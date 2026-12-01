@@ -9,6 +9,7 @@ Schémas dans [`schemas/`](../schemas/) (draft 2020-12), validés par `npm test`
 | `domain.schema.json` | `https://fabrique.local/schemas/domain/v1.json` | Domaine `domain.json` |
 | `feature.schema.json` | `https://fabrique.local/schemas/feature/v1.json` | Fonctionnalité `features/<nom>/feature.json` |
 | `roles.schema.json` | `https://fabrique.local/schemas/roles/v1.json` | Rôles `roles.json` |
+| `screen.schema.json` | `https://fabrique.local/schemas/screen/v1.json` | Écran `features/<nom>/screens/<id>.json` |
 
 Les schémas ne vérifient que la forme de chaque fichier ; les liens entre fichiers relèvent du [validateur global](validateur.md). Les références entre fichiers (un `bind` vers un attribut existant, un `display` qui nomme un attribut de l'entité, une entité `rh-socle:Agent` réellement exportée, etc.) relèvent du validateur global, pas encore écrit.
 
@@ -49,3 +50,25 @@ Choix faits à l'écriture des schémas `feature` et `roles` (1er décembre 2026
 - **Droits sur les entités** : forme courte (`"Salle": "read"`) ou longue (`access`, exceptions par `attributes`, `filter`). Niveaux `read`, `write`, `none` ; un attribut ne peut pas avoir plus de droits que son entité. Seules les entités du module sont concernées : les droits sur l'entité d'un autre module viennent des rôles de ce module, composés dans le manifeste.
 - **Filtres sur les données** : règles prédéfinies `currentUser` (le champ désigne l'utilisateur connecté) et `sameStructureAs` (même structure que l'utilisateur connecté), expression JSON Logic (`expr`) ou `toImplement`. Ces deux règles prédéfinies sont les premières de la bibliothèque citée en section 8 de la spec ; elles supposent une source « utilisateur courant » à définir.
 - **Exemple** : une troisième fonctionnalité, `gerer-salles`, porte les entrées de menu `salles` et `types-salle` (cette dernière est citée par le manifeste de la spec).
+
+## Écrans
+
+Décidé le 1er décembre 2026 : le contenu d'un écran reprend **tel quel le format JSON de wf** (v0.7.1), et la plateforme y ajoute ses propres attributs. Le format abstrait de l'exemple initial de la spec (`layout.tabs[].fields`, liste `actions`) est abandonné.
+
+Écarts relevés entre la spec initiale et wf, et ce qui a été retenu :
+
+| Point | Spec initiale | wf | Retenu |
+|---|---|---|---|
+| Structure | `layout.tabs[].fields`, `row`, `actions` | nœud `{ composant: { attributs, content, slots } }` | format wf |
+| Champ | `{ "bind": "objet" }` | `input` / `select` / `checkbox` | nouveau composant `field` (déduit du domaine) ; `bind` accepté aussi sur les composants wf |
+| Actions | liste `actions` | `button` dans le contenu | `button` avec `transition` ou `operation` |
+| Tableau | — | `columns` (libellés) + lignes fictives | `bind` = liste des colonnes (libellés déduits du domaine) |
+| Identité | `type`, `id`, `template`, `entity` | `file`, `title`, `icon`, `group`, `crumbs` | `id`, `title`, `template`, `entity` ; icône et groupe restent dans l'entrée de menu |
+| Rôles d'une action | rôle applicatif (`gestionnaire-salles`) | — | rôle **du module** (`gestionnaire`) : un module ignore les rôles du projet qui l'assemble |
+
+Autres choix :
+
+- **Valeurs d'attributs** : celles de wf (chaîne, nombre, `true`, liste de chaînes ou nombres). Les raccourcis de wf (corps chaîne, liste, `null`, `true`) sont acceptés.
+- **Registre wf** : `src/wf-registre.json`, copie des composants, attributs et slots de wf, produite par `node scripts/importer-wf.mjs <wf-app.schema.json> <version>`. Le schéma `screen` ne vérifie que la structure ; le validateur vérifie les noms de composants (erreur) et les attributs ou slots inconnus (avertissement, car wf évolue). Un composant préfixé hors `wf-` (ex. `app-planning`) est accepté avec un avertissement.
+- **Messages d'erreur** : les erreurs de schéma sont simplifiées (voir `simplifierErreurs` dans `src/schemas.js`) et certains sous-schémas portent un `message` métier en français.
+- **À faire côté wf** : accepter `field`, `bind`, `transition`, `operation` et `roles`, pour que l'éditeur et le générateur de wf ouvrent directement les écrans de defar.

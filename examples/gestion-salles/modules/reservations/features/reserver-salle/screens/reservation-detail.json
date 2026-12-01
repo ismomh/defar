@@ -1,0 +1,95 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reservation-detail",
+  "title": "Réservation",
+  "template": "form",
+  "entity": "Reservation",
+  "content": [
+    {
+      "heading": {
+        "title": "Réservation"
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Général",
+              "active": true,
+              "content": [
+                {
+                  "field": {
+                    "bind": "objet"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "salle"
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "debut"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fin"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Participants",
+              "content": [
+                {
+                  "field": {
+                    "bind": "participants"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          },
+          {
+            "button": {
+              "content": "Soumettre",
+              "transition": "soumettre"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Valider",
+              "transition": "valider",
+              "roles": [
+                "gestionnaire"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

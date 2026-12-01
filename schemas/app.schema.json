@@ -156,9 +156,11 @@
         }
       },
       "required": ["group"],
-      "oneOf": [
-        { "required": ["from"] },
-        { "required": ["items"] }
+      "allOf": [
+        {
+          "oneOf": [{ "required": ["from"] }, { "required": ["items"] }],
+          "message": "un groupe de menu reprend soit un module entier (from), soit des entrées choisies (items)"
+        }
       ],
       "additionalProperties": false
     }

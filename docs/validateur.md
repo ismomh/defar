@@ -18,7 +18,7 @@ Sans catalogue, les références vers ses modules ne sont vérifiées qu'en part
 
 ## Vérifications
 
-Chaque fichier est d'abord validé contre son schéma (code `schema`). Un fichier invalide est écarté des vérifications suivantes, pour ne pas produire d'erreurs en cascade.
+Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs simplifiées pour rester lisibles). Un fichier invalide est écarté des vérifications suivantes, pour ne pas produire d'erreurs en cascade.
 
 | Code | Fichier | Vérification |
 |---|---|---|
@@ -37,7 +37,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`). Un fichie
 | `version-dependance-obligatoire` | module.json | Un module du catalogue précise la version de chaque dépendance |
 | `element-non-exporte` | module.json | Chaque élément de `uses` est exporté par la dépendance (ou, pour `elementTypes`, fourni par elle) |
 | `cycle-dependances` | module.json | Pas de cycle entre modules |
-| `reference-inconnue` | module.json, domain.json, feature.json, roles.json | Entités, énumérations et API exportées, points d'extension sur des entités et des fonctionnalités, entités et champs des API, fonctionnalités, entités, attributs et filtres des rôles, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
+| `reference-inconnue` | module.json, domain.json, feature.json, roles.json | Entités, énumérations et API exportées, points d'extension sur des entités et des fonctionnalités, entités et champs des API, fonctionnalités, entités, attributs et filtres des rôles, entité et `bind` des écrans (y compris à travers les relations), rôles des composants, points d'extension `screens.*`, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
 | `valeur-hors-enumeration` | domain.json | La valeur par défaut d'un attribut `enum` fait partie de l'énumération |
 | `pas-une-liste-de-reference` | domain.json | Un attribut `reference` vise une entité `referenceList` |
 | `nom-en-double` | domain.json | Un attribut et une relation ne portent pas le même nom |
@@ -55,6 +55,13 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`). Un fichie
 | `role-non-declare` | module.json | Chaque rôle exporté est déclaré dans `roles.json` |
 | `droit-attribut-incoherent` | roles.json | Un attribut n'a pas plus de droits que son entité |
 | `fonctionnalite-sans-role` ⚠ | module.json | Chaque fonctionnalité est accessible à au moins un rôle |
+| `ecran-introuvable` | feature.json | L'écran ouvert par une entrée de menu existe dans une fonctionnalité du module |
+| `ecran-en-double`, `nom-ecran-incoherent` | screens/*.json | Identifiant d'écran unique dans le module, égal au nom du fichier |
+| `composant-inconnu` | screens/*.json | Chaque composant est un composant wf (registre copié) ou `field` |
+| `composant-de-projet` ⚠ | screens/*.json | Composant préfixé hors wf (ex. `app-planning`), non vérifié |
+| `attribut-inconnu` ⚠ | screens/*.json | Attribut ou slot inconnu du composant wf, ou non prévu pour `field` |
+| `bind-sans-entite`, `bind-multiple` | screens/*.json | Un `bind` suppose une entité d'écran ; une liste de `bind` est réservée aux tableaux et listes |
+| `role-sans-acces` ⚠ | screens/*.json | Le rôle d'un composant a accès à la fonctionnalité de l'écran |
 | `catalogue-non-verifie` ⚠ | app.json | Rappel quand les métadonnées du catalogue ne sont pas fournies |
 
 ⚠ : avertissement.
@@ -76,8 +83,8 @@ Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`)
 
 Ces éléments n'ont pas encore de schéma ; leurs références ne sont donc pas contrôlées :
 
-- écrans (`screens/`) : l'écran ouvert par une entrée de menu, les personnalisations `screens.*` ;
-- règles (`rules.json`) et workflow (`workflow.json`) : les transitions citées par les API `transition` ;
+- workflow (`workflow.json`) : les transitions citées par les boutons (`transition`) et par les API `transition` ;
+- règles (`rules.json`) ;
 - événements : `exports.events` ;
 - les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent.
 

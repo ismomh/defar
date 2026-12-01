@@ -1,0 +1,31 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "type-salle-list",
+  "title": "Types de salle",
+  "template": "list",
+  "entity": "TypeSalle",
+  "content": [
+    {
+      "heading": {
+        "title": "Types de salle",
+        "content": [
+          {
+            "button": {
+              "icon": "plus",
+              "content": "Ajouter",
+              "operation": "create"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "code",
+          "libelle"
+        ]
+      }
+    }
+  ]
+}

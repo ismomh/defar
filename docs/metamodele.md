@@ -222,30 +222,37 @@ Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un *
 - La librairie évolue si besoin pour couvrir le vocabulaire de la plateforme.
 - L'analyste part d'un **modèle d'écran** : liste, formulaire, maître-détail, tableau de bord, assistant multi-étapes, calendrier.
 - Choix d'un modèle + d'une entité → écran par défaut généré depuis le domaine, puis ajustement par la discussion ou directement sur le wireframe (aller-retour vers les métadonnées).
+- Un écran est un fichier `features/<fonctionnalité>/screens/<id>.json` : identité (`id`, `title`), modèle (`template`), entité (`entity`, facultative pour un tableau de bord) et contenu (`content`) **au format JSON de wf** : un nœud est une chaîne (HTML) ou un objet à une seule clé, le nom du composant (`heading`, `tabs`, `tab`, `row`, `columns`, `card`, `table`, `button`…), avec ses attributs, `content` et `slots`.
 - Ajouts propres à la plateforme par-dessus le format wireframe :
-  - `bind` : lien d'un champ ou d'une colonne vers un attribut du domaine ;
-  - `action` : bouton relié à une transition de workflow ou à une opération (export, impression…) ;
-  - `roles` : visibilité d'un composant ou d'une action.
+  - composant `field` : champ dont le composant de saisie, le libellé et le caractère obligatoire se déduisent du domaine ;
+  - `bind` : lien d'un champ, d'une colonne ou d'un composant vers un attribut de l'entité, éventuellement à travers des relations (`salle.nom`) ; une liste pour les colonnes d'un tableau ou d'une liste ;
+  - `transition` ou `operation` (`create`, `save`, `delete`, `cancel`, `export`, `print`) sur un bouton ;
+  - `roles` : rôles **du module** qui voient le composant.
+- L'icône et le groupe de menu ne figurent pas dans l'écran : ils appartiennent à l'entrée de menu de `feature.json`.
+- `wf` devra accepter ces ajouts (ses composants refusent aujourd'hui les attributs inconnus) ; en attendant, defar vérifie les composants contre une copie de son registre.
 - Le générateur Jmix fait la correspondance composant générique → composant Vaadin/Jmix.
 
 ```json
 {
-  "type": "screen",
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
   "id": "reservation-detail",
+  "title": "Réservation",
   "template": "form",
   "entity": "Reservation",
-  "layout": {
-    "tabs": [
-      { "label": "Général", "fields": [
-        { "bind": "objet" }, { "bind": "salle" },
-        { "row": [{ "bind": "debut" }, { "bind": "fin" }] }
-      ]},
-      { "label": "Participants", "fields": [{ "bind": "participants" }] }
-    ]
-  },
-  "actions": [
-    { "label": "Soumettre", "transition": "soumettre" },
-    { "label": "Valider", "transition": "valider", "roles": ["gestionnaire-salles"] }
+  "content": [
+    { "heading": { "title": "Réservation" } },
+    { "tabs": { "content": [
+      { "tab": { "label": "Général", "active": true, "content": [
+        { "field": { "bind": "objet" } },
+        { "field": { "bind": "salle" } },
+        { "row": { "content": [{ "field": { "bind": "debut" } }, { "field": { "bind": "fin" } }] } }
+      ] } },
+      { "tab": { "label": "Participants", "content": [{ "field": { "bind": "participants" } }] } }
+    ] } },
+    { "row": { "align": "end", "content": [
+      { "button": { "content": "Soumettre", "transition": "soumettre" } },
+      { "button": { "primary": true, "content": "Valider", "transition": "valider", "roles": ["gestionnaire"] } }
+    ] } }
   ]
 }
 ```
@@ -500,7 +507,8 @@ Comme les autres notions, `event` et `subscription` sont des types d'éléments 
 - Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme (amorcée : `hoursBetween`, `daysBetween`, `today`, `now`).
 - ~~Rédiger les JSON Schema `feature` et `roles`~~ : fait, voir [`schemas.md`](schemas.md).
 - ~~Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module)~~ : `exports` seule source, `visibility` retirée du domaine.
-- Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans.
+- ~~Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans~~ : écrans en nœuds wf + ajouts de la plateforme, voir [`schemas.md`](schemas.md).
+- Faire accepter par `wf` les ajouts de la plateforme (`field`, `bind`, `transition`, `operation`, `roles`).
 - Définir la bibliothèque initiale de règles prédéfinies et les sources (SIRH, annuaire).
 - Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation.
 - Prototyper le générateur Jmix sur un cas réel simple (ex. réservation de salles).

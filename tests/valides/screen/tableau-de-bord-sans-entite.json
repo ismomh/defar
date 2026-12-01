@@ -1,0 +1,15 @@
+{
+  "id": "accueil",
+  "title": "Tableau de bord",
+  "template": "dashboard",
+  "content": [
+    { "heading": { "title": "Tableau de bord", "subtitle": "Semaine en cours" } },
+    { "columns": { "cols": 2, "card": true, "content": [
+      { "kpi": { "icon": "calendar", "label": "Aujourd'hui", "value": "3" } },
+      { "wf-kpi": { "label": "En attente", "value": 2 } }
+    ] } },
+    "<p>Texte libre en HTML</p>",
+    { "table": { "columns": ["Date", "Salle"], "content": [["30/11", "Salle A1"]] } },
+    { "note": "Raccourci wf : chaîne = contenu" }
+  ]
+}

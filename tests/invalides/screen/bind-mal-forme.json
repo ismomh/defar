@@ -1,0 +1,1 @@
+{ "id": "detail", "title": "Détail", "template": "form", "entity": "Reservation", "content": [{ "field": { "bind": "salle/nom" } }] }

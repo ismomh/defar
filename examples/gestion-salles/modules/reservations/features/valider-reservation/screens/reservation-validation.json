@@ -1,0 +1,89 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reservation-validation",
+  "title": "Réservations à valider",
+  "template": "masterDetail",
+  "entity": "Reservation",
+  "content": [
+    {
+      "heading": {
+        "title": "Réservations à valider"
+      }
+    },
+    {
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "table": {
+              "bind": [
+                "objet",
+                "salle.nom",
+                "debut",
+                "demandeur.nomComplet"
+              ],
+              "selectable": true
+            }
+          },
+          {
+            "card": {
+              "title": "Détail",
+              "content": [
+                {
+                  "field": {
+                    "bind": "objet"
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "debut"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fin"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "participants"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "commentaire",
+                    "hint": "Obligatoire en cas de rejet"
+                  }
+                }
+              ],
+              "slots": {
+                "footer": [
+                  {
+                    "button": {
+                      "danger": true,
+                      "content": "Rejeter",
+                      "transition": "rejeter"
+                    }
+                  },
+                  {
+                    "button": {
+                      "primary": true,
+                      "content": "Valider",
+                      "transition": "valider"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

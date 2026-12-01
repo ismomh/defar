@@ -25,6 +25,7 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - Pas de nomenclature dans le noyau (module du catalogue si besoin) ; listes de référence via `"referenceList": true`.
 - Visibilité d'un élément vis-à-vis des autres modules : déclarée **uniquement** dans `exports` de `module.json`, jamais redéclarée dans l'élément.
 - Accès aux fonctionnalités déclaré **uniquement** dans `roles.json` (rôle → fonctionnalités) ; `feature.json` ne liste pas ses rôles.
+- Écrans : contenu **au format JSON de wf tel quel** (nœud = objet à une clé), plus les ajouts de la plateforme : composant `field`, attributs `bind`, `transition`, `operation`, `roles` (rôles du module).
 
 ## Conventions
 
@@ -34,14 +35,15 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Organisation du dépôt
 
-- `schemas/` : JSON Schema (`app`, `module`, `domain`, `feature`, `roles`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
+- `schemas/` : JSON Schema (`app`, `module`, `domain`, `feature`, `roles`, `screen`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
 - `examples/gestion-salles/` : projet de référence, doit toujours rester valide.
 - `src/schemas.js` : chargement des schémas (Ajv, mode strict) et validation avec messages en français.
 - `src/validateur.js` (+ `projet.js`, `versions.js`, `operateurs.js`, `anomalies.js`) : validateur global, documenté dans [`docs/validateur.md`](docs/validateur.md). Commande : `npm run valider -- <projet> [--catalogue <dossier>]`.
+- `src/wf-registre.json` : copie du registre des composants wf, régénérée par `node scripts/importer-wf.mjs <wf-app.schema.json> <version>` (clone de `ismomh/wf`).
 - `examples/catalogue/` : extraits de modules du catalogue (`rh-socle`, `business-lifecycle`), un dossier par module.
 - `tests/` : `node:test`. Cas valides dans `tests/valides/<schéma>/`, cas invalides dans `tests/invalides/<schéma>/` avec l'erreur attendue (chemin + mot-clé) déclarée dans `tests/invalides/attendus.json`. Le validateur global se teste par mutations de l'exemple de référence : chaque cas introduit une seule incohérence et doit produire exactement l'anomalie attendue (`tests/validateur.test.js`).
 - Lancer les tests : `npm install` puis `npm test`.
 
 ## Prochaine tâche suggérée
 
-Rédiger le JSON Schema `screen` en reprenant le format JSON de la librairie de wireframes `ismomh/wf` (à ajouter à la session pour le lire), avec les ajouts de la plateforme (`bind`, `action`, `roles`) et les écrans de l'exemple (`reservation-list`, `reservation-detail`, `reservation-validation`, `salle-list`, `type-salle-list`). Étendre le validateur : écrans ouverts par les entrées de menu, `bind` vers des attributs existants, rôles des actions déclarés dans `roles.json`, personnalisations `screens.*`. Signaler les écarts entre le vocabulaire de `wf` et celui de la spec plutôt que de les trancher seul.
+Mettre en œuvre les types d'éléments fournis par un module du catalogue (section 5 de la spec) avec le premier d'entre eux, `workflow`, apporté par `business-lifecycle` : son JSON Schema vit dans le catalogue (`examples/catalogue/business-lifecycle/schemas/workflow.schema.json`, déjà déclaré dans `elementTypes`), le validateur le charge pour valider les `workflow.json` des fonctionnalités des modules qui en dépendent. Écrire le `workflow.json` de l'exemple (machine à états de `Reservation`, transitions, circuit d'approbation), puis vérifier : `stateField` est un attribut `enum` et les états sont ses valeurs, transitions citées par les boutons et les API `transition` existantes, rôles des transitions déclarés, conditions en JSON Logic contrôlées comme les autres expressions.

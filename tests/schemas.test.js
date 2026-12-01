@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { creerAjv, valider, validerFichier, formaterErreurs, SCHEMA_PAR_FICHIER } from '../src/schemas.js';
+import { creerAjv, valider, validerFichier, formaterErreurs, schemaDuFichier } from '../src/schemas.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const ici = fileURLToPath(new URL('.', import.meta.url));
-const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles'];
+const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen'];
 const ajv = creerAjv();
 
 const lireJson = (chemin) => JSON.parse(readFileSync(chemin, 'utf8'));
@@ -18,7 +18,7 @@ function fichiersDeMetadonnees(dossier) {
   return readdirSync(dossier).flatMap((nom) => {
     const chemin = join(dossier, nom);
     if (statSync(chemin).isDirectory()) return fichiersDeMetadonnees(chemin);
-    return nom in SCHEMA_PAR_FICHIER ? [chemin] : [];
+    return schemaDuFichier(chemin) ? [chemin] : [];
   });
 }
 
@@ -31,8 +31,13 @@ describe('exemple de référence gestion-salles', () => {
       'app.json',
       'modules/reservations/domain.json',
       'modules/reservations/features/gerer-salles/feature.json',
+      'modules/reservations/features/gerer-salles/screens/salle-list.json',
+      'modules/reservations/features/gerer-salles/screens/type-salle-list.json',
       'modules/reservations/features/reserver-salle/feature.json',
+      'modules/reservations/features/reserver-salle/screens/reservation-detail.json',
+      'modules/reservations/features/reserver-salle/screens/reservation-list.json',
       'modules/reservations/features/valider-reservation/feature.json',
+      'modules/reservations/features/valider-reservation/screens/reservation-validation.json',
       'modules/reservations/module.json',
       'modules/reservations/roles.json',
     ]);
@@ -46,10 +51,7 @@ describe('exemple de référence gestion-salles', () => {
   }
 
   test('chaque fichier déclare le $schema correspondant à son nom', () => {
-    for (const fichier of fichiers) {
-      const nom = fichier.split('/').pop();
-      assert.equal(lireJson(fichier).$schema, SCHEMA_PAR_FICHIER[nom], fichier);
-    }
+    for (const fichier of fichiers) assert.equal(lireJson(fichier).$schema, schemaDuFichier(fichier), fichier);
   });
 });
 

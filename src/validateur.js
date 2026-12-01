@@ -5,6 +5,14 @@ import { chargerProjet } from './projet.js';
 import { pointeur } from './anomalies.js';
 import { parcourirExpression, OPERATEURS_PLATEFORME } from './operateurs.js';
 import { respecte, compatibles } from './versions.js';
+import { readFileSync } from 'node:fs';
+
+const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
+const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles']);
+/** Attributs du composant field, propre à la plateforme (le reste se déduit du domaine). */
+const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
+/** Composants dont bind peut être une liste (une colonne par chemin). */
+const COMPOSANTS_A_COLONNES = new Set(['wf-table', 'wf-list']);
 
 /** Charge puis vérifie un projet. Renvoie { valide, anomalies }. */
 export function validerProjet(dossier, options = {}) {
@@ -50,6 +58,7 @@ class Verification {
       this.verifierDomaine(m);
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
+      this.verifierEcrans(m);
     }
     this.verifierCycles();
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
@@ -206,6 +215,8 @@ class Verification {
         }
       } else if (categorie === 'enums' && !domaine.enums?.[nom]) {
         this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur une énumération inconnue : « ${nom} »`);
+      } else if (categorie === 'screens' && this.ecrans(m) && !this.ecrans(m).has(nom)) {
+        this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur un écran inconnu : « ${nom} »`);
       } else if (categorie === 'features' && !(module.features ?? []).includes(nom)) {
         this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur une fonctionnalité inconnue : « ${nom} »`);
       }
@@ -389,6 +400,11 @@ class Verification {
     for (const { document: feature, fichier } of m.features.values()) {
       if (!feature) continue;
       (feature.menu ?? []).forEach((entree, i) => {
+        const ecrans = this.ecrans(m);
+        if (ecrans && !ecrans.has(entree.screen)) {
+          this.erreur('ecran-introuvable', fichier, pointeur('menu', i, 'screen'),
+            `l'écran « ${entree.screen} » n'existe dans aucune fonctionnalité du module (fichier screens/${entree.screen}.json)`);
+        }
         const chemin = pointeur('menu', i, 'id');
         if (menus.has(entree.id)) {
           this.erreur('entree-menu-en-double', fichier, chemin, `l'entrée de menu « ${entree.id} » est déjà déclarée par la fonctionnalité « ${menus.get(entree.id)} »`);
@@ -479,6 +495,138 @@ class Verification {
           `aucun rôle de roles.json n'a accès à la fonctionnalité « ${f} » : elle sera inaccessible`);
       }
     });
+  }
+
+  // ---------------------------------------------------------------- écrans
+
+  /** Écrans du module (id → { document, fichier, feature }), ou null si une fonctionnalité manque. */
+  ecrans(m) {
+    if (m._ecrans !== undefined) return m._ecrans;
+    const ecrans = new Map();
+    for (const nom of m.module.features ?? []) {
+      const f = m.features.get(nom);
+      if (!f) { m._ecrans = null; return null; }
+      for (const [id, e] of f.screens ?? []) if (!ecrans.has(id)) ecrans.set(id, { ...e, feature: nom });
+    }
+    m._ecrans = ecrans;
+    return ecrans;
+  }
+
+  verifierEcrans(m) {
+    const vus = new Map();
+    for (const [nomFeature, f] of m.features) {
+      for (const [id, { document: ecran, fichier }] of f.screens ?? []) {
+        if (vus.has(id)) {
+          this.erreur('ecran-en-double', fichier, '/id', `l'écran « ${id} » existe déjà dans la fonctionnalité « ${vus.get(id)} »`);
+          continue;
+        }
+        vus.set(id, nomFeature);
+        if (!ecran) continue;
+        let entite = null;
+        if (ecran.entity) {
+          entite = m.domain.entities[ecran.entity];
+          if (!entite) this.erreur('reference-inconnue', fichier, '/entity', `l'entité « ${ecran.entity} » n'existe pas dans le module « ${m.nom} »`);
+        }
+        const contexte = { m, fichier, feature: nomFeature, entite, nomEntite: ecran.entity, ecranSansEntite: !ecran.entity };
+        this.parcourirContenu(ecran.content, ['content'], contexte);
+      }
+    }
+  }
+
+  parcourirContenu(contenu, chemin, ctx) {
+    if (Array.isArray(contenu)) {
+      contenu.forEach((n, i) => this.parcourirContenu(n, [...chemin, i], ctx));
+      return;
+    }
+    if (contenu === null || typeof contenu !== 'object') return;
+    const [nom] = Object.keys(contenu);
+    this.verifierComposant(nom, contenu[nom], [...chemin, nom], ctx);
+  }
+
+  verifierComposant(nom, corps, chemin, ctx) {
+    const { fichier } = ctx;
+    const nomWf = nom.startsWith('wf-') ? nom : `wf-${nom}`;
+    const wf = REGISTRE_WF.composants[nomWf];
+    if (nom !== 'field' && !wf) {
+      if (nom.includes('-') && !nom.startsWith('wf-')) {
+        this.avertissement('composant-de-projet', fichier, pointeur(...chemin),
+          `« ${nom} » n'est pas un composant wf ${REGISTRE_WF.version} : composant de projet, non vérifié`);
+      } else {
+        this.erreur('composant-inconnu', fichier, pointeur(...chemin), `« ${nom} » n'est ni un composant wf ${REGISTRE_WF.version} ni field`);
+      }
+      return;
+    }
+    if (Array.isArray(corps)) { this.parcourirContenu(corps, chemin, ctx); return; }
+    if (corps === null || typeof corps !== 'object') return;
+
+    for (const attribut of Object.keys(corps)) {
+      if (attribut === 'content' || attribut === 'slots') continue;
+      const connu = nom === 'field'
+        ? ATTRIBUTS_FIELD.has(attribut)
+        : ATTRIBUTS_PLATEFORME.has(attribut) || wf.attributs.includes(attribut)
+          || REGISTRE_WF.attributsGlobaux.includes(attribut) || /^(data|aria)-/.test(attribut);
+      if (!connu) {
+        this.avertissement('attribut-inconnu', fichier, pointeur(...chemin, attribut),
+          nom === 'field' ? `attribut « ${attribut} » non prévu pour field` : `attribut « ${attribut} » inconnu de ${nomWf} (wf ${REGISTRE_WF.version})`);
+      }
+    }
+    if (wf && wf.slots.length) {
+      for (const slot of Object.keys(corps.slots ?? {})) {
+        if (!wf.slots.includes(slot)) this.avertissement('attribut-inconnu', fichier, pointeur(...chemin, 'slots', slot), `slot « ${slot} » inconnu de ${nomWf} (slots : ${wf.slots.join(', ')})`);
+      }
+    }
+
+    if (corps.bind !== undefined) {
+      const liste = Array.isArray(corps.bind);
+      if (liste && !COMPOSANTS_A_COLONNES.has(nomWf)) {
+        this.erreur('bind-multiple', fichier, pointeur(...chemin, 'bind'), `seuls un tableau ou une liste acceptent plusieurs bind ; « ${nom} » n'en prend qu'un`);
+      } else if (ctx.ecranSansEntite) {
+        this.erreur('bind-sans-entite', fichier, pointeur(...chemin, 'bind'), "bind impossible : l'écran ne déclare pas d'entité");
+      } else if (ctx.entite) {
+        const chemins = liste ? corps.bind : [corps.bind];
+        chemins.forEach((b, i) => this.verifierBind(ctx, b, pointeur(...chemin, 'bind', ...(liste ? [i] : []))));
+      }
+    }
+
+    (corps.roles ?? []).forEach((role, i) => {
+      const ptr = pointeur(...chemin, 'roles', i);
+      const roles = ctx.m.roles?.roles;
+      if (!roles) return;
+      if (!roles[role]) {
+        this.erreur('reference-inconnue', fichier, ptr, `le rôle « ${role} » n'est pas déclaré dans roles.json`);
+      } else if (!(roles[role].features ?? []).includes(ctx.feature)) {
+        this.avertissement('role-sans-acces', fichier, ptr, `le rôle « ${role} » n'a pas accès à la fonctionnalité « ${ctx.feature} » : il ne verra jamais cet écran`);
+      }
+    });
+
+    if (corps.content !== undefined) this.parcourirContenu(corps.content, [...chemin, 'content'], ctx);
+    for (const [slot, contenu] of Object.entries(corps.slots ?? {})) this.parcourirContenu(contenu, [...chemin, 'slots', slot], ctx);
+  }
+
+  /** Vérifie un chemin « attribut » ou « relation.….attribut » depuis l'entité de l'écran. */
+  verifierBind(ctx, chemin, ptr) {
+    let entite = ctx.entite;
+    let nomEntite = ctx.nomEntite;
+    let module = ctx.m;
+    const segments = chemin.split('.');
+    for (const [i, segment] of segments.entries()) {
+      if (!this.membre(entite, segment)) {
+        this.erreur('reference-inconnue', ctx.fichier, ptr, `« ${segment} » n'est ni un attribut ni une relation de « ${nomEntite} » (bind « ${chemin} »)`);
+        return;
+      }
+      if (i === segments.length - 1) return;
+      const relation = entite.relations?.[segment];
+      if (!relation) {
+        this.erreur('reference-inconnue', ctx.fichier, ptr, `« ${segment} » est un attribut de « ${nomEntite} » : le chemin « ${chemin} » ne peut pas aller plus loin`);
+        return;
+      }
+      // Cible de la relation ; une cible introuvable est déjà signalée par la vérification du domaine.
+      const [prefixe, nomCible] = relation.target.includes(':') ? relation.target.split(':') : [module.nom, relation.target];
+      if (prefixe !== module.nom) module = this.examinable(prefixe);
+      entite = module?.domain?.entities?.[nomCible];
+      nomEntite = relation.target;
+      if (!entite) return;
+    }
   }
 
   // ---------------------------------------------------------------- cycles

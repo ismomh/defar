@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/screen/v1.json",
+  "title": "Écran",
+  "description": "Écran d'une fonctionnalité (fichier features/<nom>/screens/<id>.json). Le contenu reprend le format JSON de la librairie de wireframes wf (nœud = chaîne HTML ou objet à une seule clé, le nom du composant), avec les ajouts de la plateforme : composant field, attributs bind, transition, operation et roles.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "description": "Identifiant unique dans le module ; c'est aussi le nom du fichier.", "$ref": "../module/v1.json#/$defs/kebabName" },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "template": {
+      "description": "Modèle d'écran de départ.",
+      "enum": ["list", "form", "masterDetail", "dashboard", "wizard", "calendar"]
+    },
+    "entity": { "description": "Entité du module affichée par l'écran ; les bind s'y rapportent.", "$ref": "../domain/v1.json#/$defs/typeName" },
+    "content": { "$ref": "#/$defs/content" }
+  },
+  "required": ["id", "title", "template", "content"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "description": "Seul un tableau de bord peut se passer d'entité.",
+      "if": { "properties": { "template": { "not": { "const": "dashboard" } } } },
+      "then": { "required": ["entity"] }
+    }
+  ],
+
+  "$defs": {
+    "content": {
+      "description": "Chaîne (HTML), nœud, ou liste de nœuds et de lignes de tableau.",
+      "anyOf": [
+        { "type": "string" },
+        { "$ref": "#/$defs/component" },
+        {
+          "type": "array",
+          "items": { "anyOf": [{ "$ref": "#/$defs/node" }, { "$ref": "#/$defs/cells" }] }
+        }
+      ]
+    },
+    "node": {
+      "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/component" }]
+    },
+    "cells": {
+      "description": "Ligne de tableau : cellules (HTML).",
+      "type": "array",
+      "items": { "type": ["string", "number"] }
+    },
+    "component": {
+      "description": "Objet à une seule clé : le nom du composant wf (préfixe wf- facultatif), field, ou un composant de projet préfixé (ex. app-timeslots).",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/body" },
+      "allOf": [
+        {
+          "description": "Un field est toujours relié à un attribut du domaine.",
+          "if": { "required": ["field"] },
+          "then": { "properties": { "field": { "type": "object", "allOf": [{ "required": ["bind"], "message": "un field doit être relié à un attribut du domaine par bind" }] } } }
+        }
+      ]
+    },
+    "body": {
+      "anyOf": [
+        { "type": "null" },
+        { "type": "boolean" },
+        { "type": "string", "description": "Contenu (HTML)" },
+        { "type": "array", "description": "Contenu (nœuds)", "items": { "anyOf": [{ "$ref": "#/$defs/node" }, { "$ref": "#/$defs/cells" }] } },
+        { "$ref": "#/$defs/attributes" }
+      ]
+    },
+    "attributes": {
+      "type": "object",
+      "properties": {
+        "content": { "$ref": "#/$defs/content" },
+        "slots": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+          "additionalProperties": { "$ref": "#/$defs/content" }
+        },
+        "bind": {
+          "description": "Ajout de la plateforme : attribut (ou chemin à travers des relations, ex. salle.nom) de l'entité de l'écran ; liste pour les colonnes d'un tableau ou d'une liste.",
+          "oneOf": [
+            { "$ref": "#/$defs/bindPath" },
+            { "type": "array", "items": { "$ref": "#/$defs/bindPath" }, "minItems": 1, "uniqueItems": true }
+          ]
+        },
+        "transition": { "description": "Ajout de la plateforme : transition du workflow déclenchée par le bouton.", "type": "string", "minLength": 1 },
+        "operation": {
+          "description": "Ajout de la plateforme : opération déclenchée par le bouton.",
+          "enum": ["create", "save", "delete", "cancel", "export", "print"]
+        },
+        "roles": {
+          "description": "Ajout de la plateforme : rôles du module qui voient le composant.",
+          "type": "array",
+          "items": { "$ref": "../module/v1.json#/$defs/kebabName" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "patternProperties": {
+        "^(?!(content|slots|bind|transition|operation|roles)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "not": { "required": ["transition", "operation"] }, "message": "un bouton déclenche soit une transition, soit une opération, pas les deux" }
+      ]
+    },
+    "bindPath": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$"
+    },
+    "value": {
+      "description": "Valeur d'attribut wf : chaîne ou nombre ; true = attribut booléen présent ; liste = valeurs jointes par |.",
+      "anyOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "array", "items": { "type": ["string", "number"] } }
+      ]
+    }
+  }
+}

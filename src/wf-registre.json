@@ -1,0 +1,424 @@
+{
+  "$comment": "Généré par scripts/importer-wf.mjs : ne pas modifier à la main.",
+  "version": "0.7.1",
+  "source": "https://github.com/ismomh/wf",
+  "attributsGlobaux": [
+    "id",
+    "class",
+    "style",
+    "title",
+    "lang",
+    "hidden",
+    "href",
+    "slot"
+  ],
+  "composants": {
+    "wf-icon": {
+      "description": "Icône SVG. Liste : WF.icons ; ajout : WF.icons.nom = '<path d=\"...\"/>'.",
+      "attributs": [
+        "name",
+        "size"
+      ],
+      "slots": []
+    },
+    "wf-nav": {
+      "description": "Barre de navigation principale. Le contenu est placé à droite.",
+      "attributs": [
+        "brand",
+        "icon",
+        "items",
+        "active",
+        "user"
+      ],
+      "slots": []
+    },
+    "wf-sidebar": {
+      "description": "Menu latéral vertical : logo, groupes d'entrées avec icônes, entrée active, bas de menu (contenu et utilisateur). Se place dans le slot « sidebar » de wf-layout.",
+      "attributs": [
+        "items",
+        "active",
+        "brand",
+        "icon",
+        "user",
+        "collapsed"
+      ],
+      "slots": []
+    },
+    "wf-layout": {
+      "description": "Squelette d'écran d'application : barre du haut, menu latéral, contenu et pied de page optionnel. À placer une fois dans un composite (ex. app-shell) réutilisé par tous les écrans.",
+      "attributs": [
+        "sidebar-width",
+        "side",
+        "full-header",
+        "height"
+      ],
+      "slots": [
+        "header",
+        "sidebar",
+        "footer"
+      ]
+    },
+    "wf-breadcrumb": {
+      "description": "Fil d'Ariane. La dernière entrée est la page courante.",
+      "attributs": [
+        "items"
+      ],
+      "slots": []
+    },
+    "wf-heading": {
+      "description": "Titre de page ou de section. Le contenu (boutons…) est aligné à droite.",
+      "attributs": [
+        "title",
+        "subtitle",
+        "level"
+      ],
+      "slots": []
+    },
+    "wf-button": {
+      "description": "Bouton. Le contenu est le libellé ; sans libellé, bouton icône.",
+      "attributs": [
+        "primary",
+        "secondary",
+        "danger",
+        "ghost",
+        "icon",
+        "href",
+        "target",
+        "disabled",
+        "block",
+        "opens"
+      ],
+      "slots": []
+    },
+    "wf-input": {
+      "description": "Champ de saisie avec libellé. Avec rows, devient une zone de texte.",
+      "attributs": [
+        "label",
+        "required",
+        "disabled",
+        "error",
+        "hint",
+        "type",
+        "placeholder",
+        "value",
+        "rows"
+      ],
+      "slots": []
+    },
+    "wf-select": {
+      "description": "Liste déroulante avec libellé.",
+      "attributs": [
+        "label",
+        "required",
+        "disabled",
+        "error",
+        "hint",
+        "options",
+        "placeholder"
+      ],
+      "slots": []
+    },
+    "wf-checkbox": {
+      "description": "Case à cocher. Libellé via label ou contenu.",
+      "attributs": [
+        "label",
+        "checked",
+        "disabled"
+      ],
+      "slots": []
+    },
+    "wf-radio": {
+      "description": "Groupe de boutons radio.",
+      "attributs": [
+        "label",
+        "options",
+        "inline"
+      ],
+      "slots": []
+    },
+    "wf-switch": {
+      "description": "Interrupteur on/off.",
+      "attributs": [
+        "label",
+        "checked",
+        "disabled"
+      ],
+      "slots": []
+    },
+    "wf-card": {
+      "description": "Carte / panneau.",
+      "attributs": [
+        "title",
+        "subtitle"
+      ],
+      "slots": [
+        "actions",
+        "footer"
+      ]
+    },
+    "wf-columns": {
+      "description": "Grille de colonnes égales ; chaque enfant est une colonne. Passe sur une colonne en écran étroit.",
+      "attributs": [
+        "cols",
+        "card",
+        "gap"
+      ],
+      "slots": []
+    },
+    "wf-col": {
+      "description": "Colonne optionnelle dans wf-columns (grille), avec titre et étendue ; dans wf-row, colonne de largeur proportionnelle à span.",
+      "attributs": [
+        "title",
+        "span"
+      ],
+      "slots": []
+    },
+    "wf-row": {
+      "description": "Ligne horizontale (barre d'outils, filtres, boutons).",
+      "attributs": [
+        "align"
+      ],
+      "slots": []
+    },
+    "wf-table": {
+      "description": "Tableau. Contenu : une ligne par rangée, cellules séparées par | (HTML et composants autorisés). Sans contenu : rangées fictives.",
+      "attributs": [
+        "columns",
+        "rows",
+        "selectable",
+        "paged",
+        "total",
+        "empty"
+      ],
+      "slots": []
+    },
+    "wf-badge": {
+      "description": "Pastille de statut.",
+      "attributs": [
+        "variant"
+      ],
+      "slots": []
+    },
+    "wf-alert": {
+      "description": "Message d'alerte.",
+      "attributs": [
+        "variant",
+        "title"
+      ],
+      "slots": []
+    },
+    "wf-note": {
+      "description": "Annotation de conception (post-it). Masquable via la barre d'outils.",
+      "attributs": [
+        "author",
+        "label"
+      ],
+      "slots": []
+    },
+    "wf-kpi": {
+      "description": "Indicateur chiffré.",
+      "attributs": [
+        "label",
+        "value",
+        "trend",
+        "icon"
+      ],
+      "slots": []
+    },
+    "wf-placeholder": {
+      "description": "Zone réservée (image, graphique, carte, vidéo, avatar) ou lignes de texte fictives.",
+      "attributs": [
+        "kind",
+        "label",
+        "height",
+        "lines"
+      ],
+      "slots": []
+    },
+    "wf-tabs": {
+      "description": "Onglets cliquables. Enfants <wf-tab label=\"…\">, ou attribut items pour un simple sélecteur.",
+      "attributs": [
+        "items"
+      ],
+      "slots": []
+    },
+    "wf-tab": {
+      "description": "Panneau d'onglet (enfant de wf-tabs).",
+      "attributs": [
+        "label",
+        "active"
+      ],
+      "slots": []
+    },
+    "wf-modal": {
+      "description": "Fenêtre modale, dessinée dans la page (illustration d'état) ; avec closed, cachée jusqu'à un clic sur un élément opens=\"id\" (prototype).",
+      "attributs": [
+        "title",
+        "closed"
+      ],
+      "slots": [
+        "actions"
+      ]
+    },
+    "wf-drawer": {
+      "description": "Panneau latéral (filtres, détail, formulaire). Dessiné dans la page ; avec closed, caché jusqu'à un clic sur un élément opens=\"id\".",
+      "attributs": [
+        "title",
+        "side",
+        "width",
+        "height",
+        "closed"
+      ],
+      "slots": [
+        "actions"
+      ]
+    },
+    "wf-stepper": {
+      "description": "Indicateur d'étapes d'un parcours en plusieurs temps.",
+      "attributs": [
+        "steps",
+        "current",
+        "vertical"
+      ],
+      "slots": []
+    },
+    "wf-dropdown": {
+      "description": "Bouton qui ouvre un menu d'actions (cliquable). Entrées : [icône]Libellé@lien, « - » = séparateur, « ! » devant = action dangereuse.",
+      "attributs": [
+        "label",
+        "icon",
+        "items",
+        "open",
+        "align",
+        "primary",
+        "ghost"
+      ],
+      "slots": []
+    },
+    "wf-toast": {
+      "description": "Notification passagère (succès, erreur…). Dessinée dans la page ; floating la place en haut à droite de l'écran.",
+      "attributs": [
+        "variant",
+        "title",
+        "floating",
+        "closable"
+      ],
+      "slots": [
+        "actions"
+      ]
+    },
+    "wf-avatar": {
+      "description": "Avatar : initiales d'un nom ou photo fictive, avec statut optionnel.",
+      "attributs": [
+        "name",
+        "photo",
+        "size",
+        "status"
+      ],
+      "slots": []
+    },
+    "wf-list": {
+      "description": "Liste d'éléments. Contenu : une ligne par élément, « Titre | Sous-titre | À droite » (HTML autorisé ; Titre@lien pour un lien). Sans contenu : lignes fictives.",
+      "attributs": [
+        "avatar",
+        "icon",
+        "rows",
+        "chevron"
+      ],
+      "slots": []
+    },
+    "wf-accordion": {
+      "description": "Section repliable (cliquable). Plusieurs wf-accordion à la suite forment un accordéon.",
+      "attributs": [
+        "title",
+        "subtitle",
+        "open"
+      ],
+      "slots": []
+    },
+    "wf-progress": {
+      "description": "Barre (ou anneau) de progression.",
+      "attributs": [
+        "value",
+        "max",
+        "label",
+        "variant",
+        "circle",
+        "show-value"
+      ],
+      "slots": []
+    },
+    "wf-timeline": {
+      "description": "Chronologie / historique. Contenu : une ligne par événement, « Date | Titre | Détail » (HTML autorisé) ; * devant = événement en cours.",
+      "attributs": [],
+      "slots": []
+    },
+    "wf-empty": {
+      "description": "État vide : icône, titre, explication et action.",
+      "attributs": [
+        "icon",
+        "title"
+      ],
+      "slots": [
+        "actions"
+      ]
+    },
+    "wf-marker": {
+      "description": "Annotation numérotée : pastille seule, ou cadre autour du contenu avec la pastille en coin. Se détaille dans wf-specs ; masquée avec les notes.",
+      "attributs": [
+        "n",
+        "title"
+      ],
+      "slots": []
+    },
+    "wf-specs": {
+      "description": "Spécifications des annotations : liste numérotée « Titre | Détail » (HTML autorisé), à côté ou sous l'écran. Masquée avec les notes.",
+      "attributs": [
+        "title",
+        "start"
+      ],
+      "slots": []
+    },
+    "wf-states": {
+      "description": "Variantes d'un même bloc ou écran (chargement, vide, erreur, rempli) avec un sélecteur. Enfants <wf-state label=\"…\">. La classe wf-states-all sur <html> (export --all-states) les montre toutes.",
+      "attributs": [
+        "label"
+      ],
+      "slots": []
+    },
+    "wf-state": {
+      "description": "Une variante de wf-states.",
+      "attributs": [
+        "label",
+        "active"
+      ],
+      "slots": []
+    },
+    "wf-device": {
+      "description": "Cadre d'appareil (mobile, tablette, navigateur) : le contenu s'y adapte comme sur un petit écran (requêtes de conteneur).",
+      "attributs": [
+        "type",
+        "width",
+        "height",
+        "url",
+        "label"
+      ],
+      "slots": []
+    },
+    "wf-flow": {
+      "description": "Carte des écrans (parcours) : boîtes reliées par des flèches, disposées par étapes. Contenu : une ligne par lien « A > B » ou « A > B : libellé » ; Écran@page.html rend la boîte cliquable.",
+      "attributs": [
+        "height"
+      ],
+      "slots": []
+    },
+    "wf-toolbar": {
+      "description": "Barre d'outils flottante du lecteur : thème, affichage des notes, lien vers le catalogue.",
+      "attributs": [
+        "catalog",
+        "themes"
+      ],
+      "slots": []
+    }
+  }
+}

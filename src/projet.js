@@ -14,7 +14,7 @@ import { pointeur } from './anomalies.js';
  *
  * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, features, fichiers, valide }
  *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
- *   features : Map nom → { document (null si invalide), fichier }.
+ *   features : Map nom → { document (null si invalide), fichier, screens: Map id → { document, fichier } }.
  * `module` vaut null quand les métadonnées ne sont pas disponibles (catalogue non fourni ou fichier absent).
  */
 export function chargerProjet(dossier, { catalogue } = {}) {
@@ -98,7 +98,23 @@ export function chargerProjet(dossier, { catalogue } = {}) {
         return;
       }
       const lu = lire(chemin, 'feature', affichee);
-      charge.features.set(feature, { document: lu.valide ? lu.document : null, fichier: affichee });
+      const screens = new Map();
+      charge.features.set(feature, { document: lu.valide ? lu.document : null, fichier: affichee, screens });
+      const dossierEcrans = join(dossierModule, 'features', feature, 'screens');
+      if (existsSync(dossierEcrans)) {
+        for (const nomFichier of readdirSync(dossierEcrans).filter((n) => n.endsWith('.json')).sort()) {
+          const fichierEcran = `${affiche}/features/${feature}/screens/${nomFichier}`;
+          const ecran = lire(join(dossierEcrans, nomFichier), 'screen', fichierEcran);
+          const id = nomFichier.slice(0, -'.json'.length);
+          screens.set(id, { document: ecran.valide ? ecran.document : null, fichier: fichierEcran });
+          if (ecran.valide && ecran.document.id !== id) {
+            anomalies.push({
+              gravite: 'erreur', code: 'nom-ecran-incoherent', fichier: fichierEcran, chemin: '/id',
+              message: `l'écran s'appelle « ${ecran.document.id} » mais son fichier est « ${nomFichier} »`,
+            });
+          }
+        }
+      }
       if (lu.valide && lu.document.name !== feature) {
         anomalies.push({
           gravite: 'erreur', code: 'nom-fonctionnalite-incoherent', fichier: affichee, chemin: '/name',

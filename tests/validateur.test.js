@@ -18,6 +18,7 @@ const MODULE = 'modules/reservations/module.json';
 const RH = '../catalogue/rh-socle/module.json';
 const ROLES = 'modules/reservations/roles.json';
 const FEATURE = (nom) => `modules/reservations/features/${nom}/feature.json`;
+const ECRAN = (feature, id) => `modules/reservations/features/${feature}/screens/${id}.json`;
 
 const reference = chargerProjet(EXEMPLE, { catalogue: CATALOGUE });
 const sansCatalogue = chargerProjet(EXEMPLE);
@@ -28,6 +29,7 @@ const dom = (p) => res(p).domain.entities;
 const mod = (p) => res(p).module;
 const roles = (p) => res(p).roles.roles;
 const feat = (p, nom) => res(p).features.get(nom).document;
+const ecran = (p, feature, id) => res(p).features.get(feature).screens.get(id).document;
 
 function verifier(base, mutation) {
   const projet = structuredClone(base);
@@ -107,9 +109,9 @@ describe('domaine', () => {
   }
 
   test('entité exportée mais absente de uses : avertissement', () => {
-    const r = verifier(reference, (p) => { dom(p).Reservation.relations.demandeur.target = 'rh-socle:Structure'; });
+    const r = verifier(reference, (p) => { dom(p).Reservation.relations.service = { kind: 'manyToOne', target: 'rh-socle:Structure' }; });
     assert.equal(r.valide, true);
-    attendre(r, { code: 'absent-de-uses', fichier: DOMAINE, chemin: '/entities/Reservation/relations/demandeur/target', gravite: 'avertissement' });
+    attendre(r, { code: 'absent-de-uses', fichier: DOMAINE, chemin: '/entities/Reservation/relations/service/target', gravite: 'avertissement' });
   });
 
   test('les variables des opérateurs de liste ne sont pas confondues avec les attributs', () => {
@@ -248,6 +250,74 @@ describe('rôles', () => {
   });
 });
 
+describe('écrans', () => {
+  const detail = (p) => ecran(p, 'reserver-salle', 'reservation-detail');
+  const validation = (p) => ecran(p, 'valider-reservation', 'reservation-validation');
+  const colonnesValidation = (p) => validation(p).content[1].columns.content[0].table.bind;
+  const DETAIL = ECRAN('reserver-salle', 'reservation-detail');
+  const VALIDATION = ECRAN('valider-reservation', 'reservation-validation');
+  const TABLE_VALIDATION = '/content/1/columns/content/0/table/bind';
+
+  const erreurs = [
+    ['écran d\'une entrée de menu introuvable', (p) => { feat(p, 'gerer-salles').menu[0].screen = 'salles-liste'; },
+      'ecran-introuvable', FEATURE('gerer-salles'), '/menu/0/screen'],
+    ['point d\'extension sur un écran inconnu', (p) => { mod(p).extensionPoints['screens.planning'] = 'hide'; },
+      'reference-inconnue', MODULE, '/extensionPoints/screens.planning'],
+    ['entité de l\'écran inconnue', (p) => { ecran(p, 'gerer-salles', 'salle-list').entity = 'Local'; },
+      'reference-inconnue', ECRAN('gerer-salles', 'salle-list'), '/entity'],
+    ['bind vers un attribut inconnu', (p) => { detail(p).content[1].tabs.content[0].tab.content[0].field.bind = 'intitule'; },
+      'reference-inconnue', DETAIL, '/content/1/tabs/content/0/tab/content/0/field/bind'],
+    ['colonne de tableau inconnue', (p) => { ecran(p, 'reserver-salle', 'reservation-list').content[1].table.bind[4] = 'etat'; },
+      'reference-inconnue', ECRAN('reserver-salle', 'reservation-list'), '/content/1/table/bind/4'],
+    ['chemin vers un attribut inconnu de l\'entité liée', (p) => { colonnesValidation(p)[1] = 'salle.etage'; },
+      'reference-inconnue', VALIDATION, `${TABLE_VALIDATION}/1`],
+    ['chemin qui traverse un attribut', (p) => { colonnesValidation(p)[0] = 'objet.longueur'; },
+      'reference-inconnue', VALIDATION, `${TABLE_VALIDATION}/0`],
+    ['chemin vers un attribut inconnu d\'une entité d\'un autre module', (p) => { colonnesValidation(p)[3] = 'demandeur.telephone'; },
+      'reference-inconnue', VALIDATION, `${TABLE_VALIDATION}/3`],
+    ['plusieurs bind sur un champ', (p) => { detail(p).content[1].tabs.content[1].tab.content[0].field.bind = ['debut', 'fin']; },
+      'bind-multiple', DETAIL, '/content/1/tabs/content/1/tab/content/0/field/bind'],
+    ['bind dans un écran sans entité', (p) => {
+      const e = ecran(p, 'gerer-salles', 'type-salle-list');
+      e.template = 'dashboard';
+      delete e.entity;
+    }, 'bind-sans-entite', ECRAN('gerer-salles', 'type-salle-list'), '/content/1/table/bind'],
+    ['composant inconnu', (p) => { ecran(p, 'gerer-salles', 'salle-list').content.push({ grille: {} }); },
+      'composant-inconnu', ECRAN('gerer-salles', 'salle-list'), '/content/2/grille'],
+    ['rôle d\'un composant non déclaré', (p) => { detail(p).content[2].row.content[2].button.roles = ['directeur']; },
+      'reference-inconnue', DETAIL, '/content/2/row/content/2/button/roles/0'],
+    ['écran déclaré dans deux fonctionnalités', (p) => {
+      const copie = structuredClone(res(p).features.get('reserver-salle').screens.get('reservation-list'));
+      copie.fichier = ECRAN('valider-reservation', 'reservation-list');
+      res(p).features.get('valider-reservation').screens.set('reservation-list', copie);
+    }, 'ecran-en-double', ECRAN('valider-reservation', 'reservation-list'), '/id'],
+  ];
+  for (const [nom, mutation, code, fichier, chemin] of erreurs) {
+    test(nom, () => attendre(verifier(reference, mutation), { code, fichier, chemin }));
+  }
+
+  const avertissements = [
+    ['composant de projet', (p) => { ecran(p, 'gerer-salles', 'salle-list').content.push({ 'app-planning': {} }); },
+      'composant-de-projet', ECRAN('gerer-salles', 'salle-list'), '/content/2/app-planning'],
+    ['attribut inconnu d\'un composant wf', (p) => { ecran(p, 'gerer-salles', 'salle-list').content[1].table.sortable = true; },
+      'attribut-inconnu', ECRAN('gerer-salles', 'salle-list'), '/content/1/table/sortable'],
+    ['slot inconnu d\'un composant wf', (p) => { validation(p).content[1].columns.content[1].card.slots.header = ['Titre']; },
+      'attribut-inconnu', VALIDATION, '/content/1/columns/content/1/card/slots/header'],
+    ['attribut non prévu pour field', (p) => { detail(p).content[1].tabs.content[1].tab.content[0].field.type = 'number'; },
+      'attribut-inconnu', DETAIL, '/content/1/tabs/content/1/tab/content/0/field/type'],
+    ['rôle sans accès à la fonctionnalité de l\'écran', (p) => {
+      validation(p).content[1].columns.content[1].card.slots.footer[0].button.roles = ['demandeur'];
+    }, 'role-sans-acces', VALIDATION, '/content/1/columns/content/1/card/slots/footer/0/button/roles/0'],
+  ];
+  for (const [nom, mutation, code, fichier, chemin] of avertissements) {
+    test(`${nom} : avertissement`, () => {
+      const r = verifier(reference, mutation);
+      assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
+      attendre(r, { code, fichier, chemin, gravite: 'avertissement' });
+    });
+  }
+});
+
 describe('chargement depuis le disque', () => {
   /** Copie l'exemple et le catalogue dans un dossier temporaire, applique `preparer`, puis valide. */
   function surCopie(preparer, { avecCatalogue = true } = {}) {
@@ -316,8 +386,14 @@ describe('chargement depuis le disque', () => {
     attendre(r, { code: 'fonctionnalite-non-declaree', fichier: MODULE, chemin: '/features', gravite: 'avertissement' });
   });
 
+  test('id d\'écran différent du nom de son fichier', () => {
+    attendre(surCopie(({ modifierJson }) => modifierJson(ECRAN('gerer-salles', 'salle-list'), (e) => { e.id = 'salles'; })),
+      { code: 'nom-ecran-incoherent', fichier: ECRAN('gerer-salles', 'salle-list'), chemin: '/id' });
+  });
+
   for (const [fichier, alterer] of [
     [ROLES, (d) => { d.roles.demandeur.entities.Salle = 'admin'; }],
+    [ECRAN('reserver-salle', 'reservation-detail'), (d) => { d.template = 'kanban'; }],
     [FEATURE('reserver-salle'), (d) => { d.menu[0].screen = undefined; }],
   ]) {
     test(`${fichier} invalide : seules les erreurs de schéma sont signalées`, () => {

@@ -308,8 +308,8 @@
       },
       "required": ["description"],
       "oneOf": [
-        { "required": ["expr"], "not": { "required": ["toImplement"] } },
-        { "required": ["toImplement"], "not": { "required": ["expr"] } }
+        { "required": ["expr"], "allOf": [{ "not": { "required": ["toImplement"] }, "message": "un attribut calculé a soit une expression (expr), soit toImplement, pas les deux" }] },
+        { "required": ["toImplement"], "allOf": [{ "not": { "required": ["expr"] }, "message": "un attribut calculé a soit une expression (expr), soit toImplement, pas les deux" }] }
       ],
       "additionalProperties": false
     },
