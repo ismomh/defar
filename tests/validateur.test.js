@@ -120,8 +120,6 @@ describe('descripteur de module', () => {
   const cas = [
     ['entité exportée inexistante', (p) => { mod(p).exports.entities.Equipement = 'read'; },
       'reference-inconnue', MODULE, '/exports/entities/Equipement'],
-    ['entité exportée mais privée', (p) => { dom(p).Salle.visibility = 'private'; },
-      'entite-exportee-privee', MODULE, '/exports/entities/Salle'],
     ['énumération exportée inexistante', (p) => { mod(p).exports.enums = ['Statut']; },
       'reference-inconnue', MODULE, '/exports/enums/0'],
     ['point d\'extension sur une entité inconnue', (p) => { mod(p).extensionPoints['entities.Local.attributes'] = 'add'; },

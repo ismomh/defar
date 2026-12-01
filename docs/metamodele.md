@@ -105,7 +105,7 @@ Chaque entité comporte :
 - **Relations** vers d'autres entités du module ou vers les entités publiques d'un module dépendant.
 - **Contraintes** portant sur plusieurs attributs.
 - **Comportements** transverses.
-- **Visibilité** : `public` (utilisable par les autres modules) ou `private` (défaut).
+- **Visibilité** : elle ne se déclare pas dans le domaine. Une entité est privée au module, sauf si le descripteur du module l'exporte (`exports.entities`, en lecture ou en écriture) : c'est la seule source de vérité.
 
 ### Types métier des attributs
 
@@ -176,7 +176,6 @@ Les expressions utilisent JSON Logic standard, complété par une **bibliothèqu
     "Salle": {
       "label": { "singular": "Salle", "plural": "Salles" },
       "display": "nom",
-      "visibility": "public",
       "attributes": {
         "nom": { "type": "text", "required": true, "unique": true, "maxLength": 100 },
         "type": { "type": "reference", "reference": "TypeSalle", "required": true },
@@ -186,7 +185,6 @@ Les expressions utilisent JSON Logic standard, complété par une **bibliothèqu
     "Reservation": {
       "label": { "singular": "Réservation", "plural": "Réservations" },
       "display": "objet",
-      "visibility": "public",
       "attributes": {
         "objet": { "type": "text", "required": true, "maxLength": 200 },
         "debut": { "type": "datetime", "required": true },
@@ -212,7 +210,7 @@ Les expressions utilisent JSON Logic standard, complété par une **bibliothèqu
 }
 ```
 
-Le préfixe `rh-socle:` désigne une entité publique du module `rh-socle`, dont `reservations` dépend : le préfixe est toujours le nom du module, sans alias. L'exemple complet (avec la liste de référence `TypeSalle`) est dans [`examples/gestion-salles`](../examples/gestion-salles/modules/reservations/domain.json).
+Le préfixe `rh-socle:` désigne une entité exportée par le module `rh-socle`, dont `reservations` dépend : le préfixe est toujours le nom du module, sans alias. L'exemple complet (avec la liste de référence `TypeSalle`) est dans [`examples/gestion-salles`](../examples/gestion-salles/modules/reservations/domain.json).
 
 ## 8. Écrans, règles, workflows et sécurité
 
@@ -442,7 +440,7 @@ Les événements complètent les API synchrones : un module signale qu'un fait m
 
 - Un événement est nommé au passé (ex. `ReservationValidee`), rattaché à une entité, avec une **charge utile** décrite comme une liste d'attributs typés (mêmes types que le domaine).
 - Il est **versionné**, comme une API externe, pour ne pas casser les consommateurs quand le modèle évolue.
-- Visibilité : `module` (interne au module), `app` (autres modules du projet, déclaré dans `exports`), ou `external` (systèmes tiers).
+- Visibilité : `module` (interne au module), `app` (autres modules du projet, déclaré dans `exports`), ou `external` (systèmes tiers). À aligner lors de l'écriture du schéma `event` sur la règle retenue pour les entités : `exports.events` seule source pour la visibilité `app`, sans la redéclarer dans l'événement.
 
 ### Publication
 
@@ -499,7 +497,7 @@ Comme les autres notions, `event` et `subscription` sont des types d'éléments 
 - ~~Rédiger les premiers JSON Schema (`app`, `module`, `domain`)~~ : fait, voir [`schemas.md`](schemas.md).
 - ~~Écrire le validateur global, avec le contrôle des opérateurs JSON Logic~~ : fait, voir [`validateur.md`](validateur.md).
 - Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme (amorcée : `hoursBetween`, `daysBetween`, `today`, `now`).
-- Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module).
+- ~~Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module)~~ : `exports` seule source, `visibility` retirée du domaine.
 - Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans.
 - Définir la bibliothèque initiale de règles prédéfinies et les sources (SIRH, annuaire).
 - Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation.

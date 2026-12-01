@@ -25,7 +25,6 @@
       "label": { "singular": "Salle", "plural": "Salles" },
       "description": "Salle de réunion réservable.",
       "display": "nom",
-      "visibility": "public",
       "attributes": {
         "nom": { "type": "text", "required": true, "unique": true, "maxLength": 100 },
         "type": { "type": "reference", "reference": "TypeSalle", "required": true },
@@ -41,7 +40,6 @@
     "Reservation": {
       "label": { "singular": "Réservation", "plural": "Réservations" },
       "display": "objet",
-      "visibility": "public",
       "attributes": {
         "objet": { "type": "text", "required": true, "maxLength": 200 },
         "debut": { "type": "datetime", "required": true, "notInPast": true },

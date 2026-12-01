@@ -21,5 +21,6 @@
   "domain/nom-entite-minuscule.json": { "chemin": "/entities", "motCle": "propertyNames" },
   "domain/option-hors-type.json": { "chemin": "/entities/Salle/attributes/capacite", "motCle": "unevaluatedProperties" },
   "domain/toimplement-sans-description.json": { "chemin": "/entities/Reservation/constraints/0", "motCle": "required" },
+  "domain/visibilite-dans-le-domaine.json": { "chemin": "/entities/Salle", "motCle": "additionalProperties" },
   "domain/type-attribut-inconnu.json": { "chemin": "/entities/Salle/attributes/nom/type", "motCle": "enum" }
 }

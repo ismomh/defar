@@ -164,12 +164,8 @@ class Verification {
     const domaine = m.domain ?? { entities: {} };
     for (const [nom, acces] of Object.entries(module.exports?.entities ?? {})) {
       const chemin = pointeur('exports', 'entities', nom);
-      const entite = domaine.entities[nom];
-      if (!entite) {
-        this.erreur('reference-inconnue', fichier, chemin, `l'entité exportée « ${nom} » n'existe pas dans le domaine`);
-      } else if (entite.visibility !== 'public') {
-        this.erreur('entite-exportee-privee', fichier, chemin,
-          `l'entité « ${nom} » est exportée (${acces}) mais sa visibilité n'est pas « public » dans le domaine`);
+      if (!domaine.entities[nom]) {
+        this.erreur('reference-inconnue', fichier, chemin, `l'entité exportée « ${nom} » (${acces}) n'existe pas dans le domaine`);
       }
     }
     (module.exports?.enums ?? []).forEach((nom, i) => {

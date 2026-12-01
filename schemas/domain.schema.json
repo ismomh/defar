@@ -104,11 +104,6 @@
           "description": "Attribut utilisé pour afficher une instance (ex. le nom d'une salle).",
           "$ref": "#/$defs/memberName"
         },
-        "visibility": {
-          "description": "public : utilisable par les autres modules ; private (défaut) : interne au module.",
-          "enum": ["public", "private"],
-          "default": "private"
-        },
         "referenceList": {
           "description": "Liste de référence : entité modifiable par les utilisateurs, avec son écran d'administration généré.",
           "type": "boolean",

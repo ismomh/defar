@@ -36,7 +36,6 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`). Un fichie
 | `dependance-sur-soi`, `dependance-absente-du-manifeste` | module.json | Une dépendance vise un autre module déclaré dans le manifeste |
 | `version-dependance-obligatoire` | module.json | Un module du catalogue précise la version de chaque dépendance |
 | `element-non-exporte` | module.json | Chaque élément de `uses` est exporté par la dépendance (ou, pour `elementTypes`, fourni par elle) |
-| `entite-exportee-privee` | module.json | Une entité exportée est `public` dans le domaine |
 | `cycle-dependances` | module.json | Pas de cycle entre modules |
 | `reference-inconnue` | module.json, domain.json | Entités et énumérations exportées, points d'extension sur des entités, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
 | `valeur-hors-enumeration` | domain.json | La valeur par défaut d'un attribut `enum` fait partie de l'énumération |
@@ -74,8 +73,6 @@ Ces éléments n'ont pas encore de schéma ; leurs références ne sont donc pas
 - `roles.json` : les rôles exportés ne sont pas confrontés aux rôles déclarés ;
 - exports et points d'extension portant sur des écrans, règles, API et événements.
 
-## Point ouvert : `visibility` et `exports`
+## Visibilité des entités
 
-La visibilité d'une entité est déclarée deux fois : `visibility` dans le domaine et `exports.entities` dans le descripteur. Le validateur exige qu'une entité exportée soit `public`. L'exemple de la spec exportait `Reservation` tout en la déclarant `private` ; elle est passée en `public`.
-
-Recommandation : garder `exports` comme seule source et retirer `visibility` du domaine (ou la déduire des exports), pour qu'une même décision ne soit plus écrite à deux endroits.
+Décidé le 1er décembre 2026 : `exports.entities` du descripteur de module est la seule source de vérité. Le domaine ne déclare plus de `visibility` (le schéma la refuse) ; une entité non exportée est privée au module.

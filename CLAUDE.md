@@ -23,6 +23,7 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - Expressions : JSON Logic standard + **bibliothèque fermée d'opérateurs** de la plateforme ; tout opérateur inconnu est refusé.
 - Version des dépendances facultative pour un module local, obligatoire pour un module du catalogue.
 - Pas de nomenclature dans le noyau (module du catalogue si besoin) ; listes de référence via `"referenceList": true`.
+- Visibilité d'un élément vis-à-vis des autres modules : déclarée **uniquement** dans `exports` de `module.json`, jamais redéclarée dans l'élément.
 
 ## Conventions
 
@@ -42,4 +43,4 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Prochaine tâche suggérée
 
-Faire trancher le point ouvert `visibility` / `exports` (voir `docs/validateur.md`), puis rédiger les JSON Schema `feature` (libellé, rôles, points d'entrée : menus, API) et `roles` (rôles du module, droits par fonctionnalité, entité et attribut), avec les fonctionnalités `reserver-salle` et `valider-reservation` de l'exemple. Étendre ensuite le validateur : fonctionnalités présentes sur disque, entrées de menu existantes, rôles exportés déclarés dans `roles.json`.
+Rédiger les JSON Schema `feature` (libellé, rôles, points d'entrée : menus, API) et `roles` (rôles du module, droits par fonctionnalité, entité et attribut), avec les fonctionnalités `reserver-salle` et `valider-reservation` de l'exemple. Étendre ensuite le validateur : fonctionnalités présentes sur disque, entrées de menu existantes, rôles exportés déclarés dans `roles.json`.

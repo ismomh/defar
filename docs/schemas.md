@@ -35,3 +35,4 @@ Validés le 1er décembre 2026.
 3. **Opérateurs JSON Logic** : `hoursBetween` et les autres opérateurs non standard forment une bibliothèque fermée de la plateforme (définition, implémentation de référence, tests, traduction par générateur). Le validateur global refuse tout opérateur inconnu ; les cas hors bibliothèque passent par `toImplement`.
 4. **Entité `Salle`** : ajoutée à l'exemple de la spec, alignée sur `examples/gestion-salles`.
 5. **Nomenclature** : hors noyau. Si le besoin se confirme, un module du catalogue « nomenclatures » l'apportera.
+6. **Visibilité des entités** : `exports.entities` de `module.json` est la seule source ; la propriété `visibility` est retirée du domaine. Une entité non exportée est privée au module.
