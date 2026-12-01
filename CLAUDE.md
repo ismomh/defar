@@ -19,6 +19,10 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - Le modèle reste **indépendant de la stack** : rien de spécifique à Jmix dans les schémas ; la correspondance vit dans les générateurs.
 - L'utilisateur final de la plateforme est un **analyste**, pas un développeur.
 - Le moteur IA doit rester remplaçable (Claude aujourd'hui, autre modèle demain).
+- Le préfixe d'une référence inter-modules est le **nom du module** (`rh-socle:Agent`), sans alias.
+- Expressions : JSON Logic standard + **bibliothèque fermée d'opérateurs** de la plateforme ; tout opérateur inconnu est refusé.
+- Version des dépendances facultative pour un module local, obligatoire pour un module du catalogue.
+- Pas de nomenclature dans le noyau (module du catalogue si besoin) ; listes de référence via `"referenceList": true`.
 
 ## Conventions
 
@@ -36,4 +40,4 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Prochaine tâche suggérée
 
-Écrire le validateur global (section 9 de la spec) sur un dossier de projet : charger `app.json`, les modules locaux et leurs domaines, puis vérifier les références entre fichiers (modules locaux existants, `display` et `inverse` existants, cibles de relations et énumérations définies, entités d'autres modules exportées et dépendance déclarée, absence de cycle entre modules, rôles et personnalisations limités aux exports et points d'extension). Avant cela, faire trancher les écarts listés dans `docs/schemas.md`.
+Écrire le validateur global (section 9 de la spec) sur un dossier de projet : charger `app.json`, les modules locaux et leurs domaines, puis vérifier les références entre fichiers (modules locaux existants, `display` et `inverse` existants, cibles de relations et énumérations définies, entités d'autres modules exportées et dépendance déclarée, absence de cycle entre modules, rôles et personnalisations limités aux exports et points d'extension). Y inclure le refus des opérateurs JSON Logic hors bibliothèque (commencer par une bibliothèque minimale : `hoursBetween`, `daysBetween`, `today`, `now`) et la compatibilité des versions déclarées dans `dependsOn` avec celles du manifeste.

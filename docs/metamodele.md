@@ -1,6 +1,6 @@
 # Fabrique applicative — Synthèse du métamodèle
 
-Réflexion du 30 novembre et du 1er décembre 2026. Document de travail, à relire et affiner.
+Réflexion du 30 novembre et du 1er décembre 2026. Document de travail, à relire et affiner. Mis à jour le 1er décembre avec les décisions prises lors de l'écriture des premiers schémas.
 
 Source : [doc Claude](https://claude.ai/artifact/TLqQx5Rag5DxbxB9hyisZD). Ce fichier en est l'export ; en cas de divergence, c'est le dépôt qui fait foi pour le développement.
 
@@ -131,9 +131,9 @@ Options communes à tous les types : obligatoire, unique, valeur par défaut, le
 
 ### Énumérations et listes de référence
 
-- **Énumération** : liste figée dans le modèle, pour ce qui pilote la logique (ex. statuts d'un workflow). Non modifiable par les utilisateurs.
-- **Liste de référence** : entité générée avec son écran d'administration, modifiable par les utilisateurs (ex. types de salle).
-- **Nomenclature** (à confirmer) : type générique code, libellé, ordre, actif, pour éviter de créer une entité par petite liste.
+- **Énumération** : liste figée dans le modèle, pour ce qui pilote la logique (ex. statuts d'un workflow). Non modifiable par les utilisateurs. Deux écritures : forme courte (liste de codes) ou forme longue avec un libellé par code, à préférer pour l'analyste.
+- **Liste de référence** : entité marquée `"referenceList": true`, générée avec son écran d'administration, modifiable par les utilisateurs (ex. types de salle). Un attribut de type `reference` y renvoie.
+- **Nomenclature** : pas dans le noyau. Si le besoin d'un type générique (code, libellé, ordre, actif) se confirme, il sera apporté par un module du catalogue « nomenclatures ».
 
 ### Comportements
 
@@ -155,6 +155,15 @@ Trois niveaux, du plus simple au plus libre :
 
 L'analyste ne voit jamais le format technique : il formule la règle en français ou la choisit dans une liste, l'agent la traduit puis la reformule pour confirmation.
 
+### Opérateurs des expressions
+
+Les expressions utilisent JSON Logic standard, complété par une **bibliothèque fermée d'opérateurs de la plateforme** (ex. `hoursBetween`, `daysBetween`, `today`, `now`) :
+
+- chaque opérateur est déclaré avec sa définition, une implémentation de référence et des tests ;
+- chaque générateur fournit sa traduction de chaque opérateur ;
+- le validateur global refuse tout opérateur inconnu, pour que les expressions fonctionnent sur toutes les stacks ;
+- un besoin qui ne rentre pas dans la bibliothèque passe par `toImplement`, pas par un nouvel opérateur ad hoc.
+
 ### Exemple
 
 ```json
@@ -164,6 +173,16 @@ L'analyste ne voit jamais le format technique : il formule la règle en françai
     "StatutReservation": ["BROUILLON", "SOUMISE", "VALIDEE", "REJETEE"]
   },
   "entities": {
+    "Salle": {
+      "label": { "singular": "Salle", "plural": "Salles" },
+      "display": "nom",
+      "visibility": "public",
+      "attributes": {
+        "nom": { "type": "text", "required": true, "unique": true, "maxLength": 100 },
+        "type": { "type": "reference", "reference": "TypeSalle", "required": true },
+        "capacite": { "type": "integer", "required": true, "min": 1 }
+      }
+    },
     "Reservation": {
       "label": { "singular": "Réservation", "plural": "Réservations" },
       "display": "objet",
@@ -181,7 +200,7 @@ L'analyste ne voit jamais le format technique : il formule la règle en françai
       },
       "relations": {
         "salle": { "kind": "manyToOne", "target": "Salle", "required": true },
-        "demandeur": { "kind": "manyToOne", "target": "rh:Agent" }
+        "demandeur": { "kind": "manyToOne", "target": "rh-socle:Agent" }
       },
       "constraints": [
         { "rule": "after", "field": "fin", "than": "debut", "message": "La fin doit être après le début" },
@@ -193,7 +212,7 @@ L'analyste ne voit jamais le format technique : il formule la règle en françai
 }
 ```
 
-Le préfixe `rh:` désigne une entité publique d'un module dont `reservations` dépend.
+Le préfixe `rh-socle:` désigne une entité publique du module `rh-socle`, dont `reservations` dépend : le préfixe est toujours le nom du module, sans alias. L'exemple complet (avec la liste de référence `TypeSalle`) est dans [`examples/gestion-salles`](../examples/gestion-salles/modules/reservations/domain.json).
 
 ## 8. Écrans, règles, workflows et sécurité
 
@@ -374,8 +393,8 @@ Contenu :
 
 Contenu :
 
-- **Identité** : nom (sert de préfixe, ex. `rh:`), libellé, version.
-- **Dépendances** : modules dont il utilise les éléments publics, avec version.
+- **Identité** : nom (sert de préfixe, ex. `rh-socle:`), libellé, version.
+- **Dépendances** : modules dont il utilise les éléments publics. La contrainte de version est facultative pour un module local (le manifeste fixe les versions) et obligatoire pour un module publié au catalogue (contrôlé à la publication). Quand elle est déclarée, le validateur vérifie que la version retenue par le manifeste la respecte.
 - **Exports** : entités, rôles, API, événements mis à disposition des autres modules.
 - **Types d'éléments fournis** (optionnel) : schéma, éditeur et générateurs, quand le module apporte un moteur (ex. workflow).
 - **Points d'extension** : ce qu'un projet consommateur peut ajouter, masquer ou surcharger.
@@ -476,8 +495,10 @@ Comme les autres notions, `event` et `subscription` sont des types d'éléments 
 ## 11. Prochaines étapes
 
 - Relire et valider les sections 7 à 10.
-- Trancher sur le type générique « nomenclature ».
-- Rédiger les premiers JSON Schema (`app`, `module`, `domain`) et le validateur global.
+- ~~Trancher sur le type générique « nomenclature »~~ : hors noyau, module du catalogue si besoin.
+- ~~Rédiger les premiers JSON Schema (`app`, `module`, `domain`)~~ : fait, voir [`schemas.md`](schemas.md).
+- Écrire le validateur global, avec le contrôle des opérateurs JSON Logic.
+- Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme.
 - Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans.
 - Définir la bibliothèque initiale de règles prédéfinies et les sources (SIRH, annuaire).
 - Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation.
