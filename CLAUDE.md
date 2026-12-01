@@ -26,6 +26,7 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - Visibilité d'un élément vis-à-vis des autres modules : déclarée **uniquement** dans `exports` de `module.json`, jamais redéclarée dans l'élément.
 - Accès aux fonctionnalités déclaré **uniquement** dans `roles.json` (rôle → fonctionnalités) ; `feature.json` ne liste pas ses rôles.
 - Types d'éléments (workflow…) : le module fournisseur apporte dans `elementTypes` un **JSON Schema** et un **validateur JS** facultatif (contrat dans `docs/types-elements.md`) ; le type est résolu par la dépendance déclarée, sans champ `provider`.
+- Événements dans le **noyau** : `events.json` (racine du module) et `subscriptions.json` (fonctionnalité) ; visibilité par `exports.events` (+ `external` pour les tiers), émission déclarée par l'émetteur (`emit`) ou par `lifecycle`.
 - Écrans : contenu **au format JSON de wf tel quel** (nœud = objet à une clé), plus les ajouts de la plateforme : composant `field`, attributs `bind`, `transition`, `operation`, `roles` (rôles du module).
 
 ## Conventions
@@ -36,7 +37,7 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Organisation du dépôt
 
-- `schemas/` : JSON Schema (`app`, `module`, `domain`, `feature`, `roles`, `screen`, `rules`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
+- `schemas/` : JSON Schema (`app`, `module`, `domain`, `feature`, `roles`, `screen`, `rules`, `events`, `subscriptions`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
 - `examples/gestion-salles/` : projet de référence, doit toujours rester valide.
 - `src/schemas.js` : chargement des schémas (Ajv, mode strict) et validation avec messages en français.
 - `src/validateur.js` (+ `projet.js`, `types.js`, `regles.js`, `versions.js`, `operateurs.js`, `anomalies.js`) : validateur global, documenté dans [`docs/validateur.md`](docs/validateur.md). Commande : `npm run valider -- <projet> [--catalogue <dossier>]`.
@@ -47,4 +48,4 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Prochaine tâche suggérée
 
-Événements (section 10 de la spec). D'abord faire trancher : `event` et `subscription` sont-ils des fichiers du noyau (ils sont déjà cités par `exports.events` et par l'action `emit` des workflows) ou des types d'éléments fournis par un module « messagerie », comme la spec l'envisage ? Puis rédiger les schémas avec l'événement `ReservationValidee` et un abonnement de l'exemple, en appliquant la décision sur la visibilité (`exports.events` seule source pour la visibilité `app`, `external` déclaré dans l'événement), et vérifier : événements exportés et émis existants, charge utile typée, abonnements limités aux événements exportés par les dépendances, réactions (notification, workflow, règle `toImplement`).
+Prototyper le générateur Jmix (section 11 de la spec), par une première tranche vérifiable : à partir du domaine validé de `gestion-salles`, produire les classes d'entités et d'énumérations Jmix (annotations JPA/Jmix, types selon le tableau de la section 7, relations, comportements audit / suppression logique / verrouillage optimiste) dans un dossier de sortie, avec des tests par comparaison à des fichiers attendus. Le générateur vit à part du noyau (`generators/jmix/`), ne lit que des métadonnées validées, et la correspondance des types est documentée. Avant de commencer, faire trancher la version de Jmix visée et le paquetage Java racine.

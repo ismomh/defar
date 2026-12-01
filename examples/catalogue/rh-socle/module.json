@@ -16,6 +16,9 @@
     "rules": [
       "managerOf",
       "sameStructureAs"
+    ],
+    "events": [
+      "AgentParti"
     ]
   },
   "extensionPoints": {

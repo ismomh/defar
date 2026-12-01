@@ -69,6 +69,8 @@ class Verification {
       this.verifierDescripteur(m);
       this.verifierDomaine(m);
       this.verifierElements(m);
+      this.verifierEvenements(m);
+      this.verifierAbonnements(m);
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
       this.verifierEcrans(m);
@@ -393,7 +395,7 @@ class Verification {
    * Expression JSON Logic évaluée sur une entité (entite peut valoir null) ; `params` liste des
    * variables supplémentaires (paramètres d'une règle).
    */
-  verifierExpression(entite, nomEntite, expr, fichier, base, { params = [] } = {}) {
+  verifierExpression(entite, nomEntite, expr, fichier, base, { params = [], nature = 'paramètre de la règle', variablesInconnues = false } = {}) {
     parcourirExpression(expr, (type, chemin, details) => {
       const ptr = pointeur(...base, ...chemin);
       if (type === 'regle') {
@@ -407,12 +409,12 @@ class Verification {
           `l'opérateur « ${details.op} » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme (${Object.keys(OPERATEURS_PLATEFORME).join(', ')}) ; sinon, utiliser toImplement`);
       } else if (type === 'arite') {
         this.erreur('arite-operateur', fichier, ptr, `« ${details.op} » attend ${details.attendu} argument(s), ${details.obtenu} fourni(s)`);
-      } else if (type === 'variable') {
+      } else if (type === 'variable' && !variablesInconnues) {
         const racine = details.nom.split('.')[0];
         if (!params.includes(racine) && !(entite && this.membre(entite, racine))) {
           this.erreur('reference-inconnue', fichier, ptr, entite
             ? `la variable « ${details.nom} » ne correspond à aucun attribut ni relation de « ${nomEntite} »${params.length ? ` ni à un paramètre (${params.join(', ')})` : ''}`
-            : `la variable « ${details.nom} » ne correspond à aucun paramètre de la règle (et la règle ne déclare pas d'entité)`);
+            : `la variable « ${details.nom} » ne correspond à aucun ${nature}${params.length ? ` (${params.join(', ')})` : ''}`);
         }
       }
     });
@@ -639,9 +641,155 @@ class Verification {
         usages: attentes.usage ? new Set([attentes.usage]) : null,
         params: Object.fromEntries((attentes.params ?? []).map((p) => [p, null])),
       })),
+      verifierEvenement: (nom, chemin, { entity } = {}) => this.verifierEmission(m, nom, fichier, ptr(chemin), entity),
       erreur: (code, chemin, message) => this.erreur(code, fichier, ptr(chemin), message),
       avertissement: (code, chemin, message) => this.avertissement(code, fichier, ptr(chemin), message),
     };
+  }
+
+  // ---------------------------------------------------------------- événements
+
+  /** Émission d'un événement du module (action emit d'un workflow…). */
+  verifierEmission(m, nom, fichier, chemin, entite) {
+    const etat = this.etat(m);
+    (etat.emis ??= new Set()).add(nom);
+    if (m.evenementsPresents && !m.events) return true; // events.json invalide : déjà signalé
+    const def = m.events?.events?.[nom];
+    if (!def) {
+      this.erreur('evenement-inconnu', fichier, chemin, `l'événement « ${nom} » n'est pas déclaré dans events.json du module`);
+      return false;
+    }
+    if (entite && m.domain.entities[def.entity] && def.entity !== entite) {
+      this.erreur('entite-evenement-incoherente', fichier, chemin, `l'événement « ${nom} » concerne « ${def.entity} », pas « ${entite} »`);
+      return false;
+    }
+    return true;
+  }
+
+  verifierEvenements(m) {
+    const fichier = m.fichiers.events;
+    if (m.evenementsPresents && !m.events) return;
+    const evenements = m.events?.events ?? {};
+    for (const [nom, def] of Object.entries(evenements)) {
+      const base = ['events', nom];
+      const entite = m.domain.entities[def.entity];
+      if (!entite) {
+        this.erreur('reference-inconnue', fichier, pointeur(...base, 'entity'), `l'entité « ${def.entity} » n'existe pas dans le module « ${m.nom} »`);
+        continue;
+      }
+      for (const [champ, f] of Object.entries(def.payload)) {
+        if (!f.from) continue;
+        const chemin = pointeur(...base, 'payload', champ, 'from');
+        const avant = this.anomalies.length;
+        this.verifierBind({ m, fichier, entite, nomEntite: def.entity }, f.from, chemin);
+        const attribut = this.anomalies.length === avant && !f.from.includes('.') ? entite.attributes[f.from] : null;
+        if (attribut && attribut.type !== f.type) {
+          this.avertissement('type-incoherent', fichier, chemin, `« ${f.from} » est de type ${attribut.type}, le champ « ${champ} » de type ${f.type}`);
+        }
+      }
+      (def.lifecycle?.fields ?? []).forEach((membre, i) => {
+        if (!this.membre(entite, membre)) {
+          this.erreur('reference-inconnue', fichier, pointeur(...base, 'lifecycle', 'fields', i), `« ${membre} » n'est ni un attribut ni une relation de « ${def.entity} »`);
+        }
+      });
+    }
+    (m.module.exports?.events ?? []).forEach((nom, i) => {
+      if (!evenements[nom]) {
+        this.erreur('reference-inconnue', m.fichiers.module, pointeur('exports', 'events', i), `l'événement exporté « ${nom} » n'est pas déclaré dans events.json`);
+      }
+    });
+    // Un événement jamais émis ne sert à rien (on ne conclut que si tous les éléments ont été vérifiés).
+    if (this.etat(m).transitionsCompletes) {
+      const emis = this.etat(m).emis ?? new Set();
+      for (const [nom, def] of Object.entries(evenements)) {
+        if (!def.lifecycle && !emis.has(nom)) {
+          this.avertissement('evenement-jamais-emis', fichier, pointeur('events', nom),
+            `l'événement « ${nom} » n'est émis ni par un workflow (emit) ni par le cycle de vie de son entité (lifecycle)`);
+        }
+      }
+    }
+  }
+
+  /**
+   * Événement écouté : du module, ou préfixé et exporté par une dépendance. Renvoie sa définition,
+   * undefined si elle n'est pas disponible (catalogue absent), ou null après avoir signalé l'erreur.
+   */
+  resoudreEvenement(m, ref, fichier, chemin) {
+    const [prefixe, nom] = ref.includes(':') ? ref.split(':') : [m.nom, ref];
+    if (prefixe === m.nom) {
+      if (m.evenementsPresents && !m.events) return undefined;
+      const def = m.events?.events?.[nom];
+      if (!def) this.erreur('evenement-inconnu', fichier, chemin, `l'événement « ${nom} » n'est pas déclaré dans events.json du module`);
+      return def ?? null;
+    }
+    const dep = (m.module.dependsOn ?? []).find((d) => d.module === prefixe);
+    if (!dep) {
+      this.erreur('dependance-non-declaree', fichier, chemin, `« ${ref} » : le module « ${m.nom} » ne déclare pas de dépendance vers « ${prefixe} »`);
+      return null;
+    }
+    if (dep.uses && !dep.uses.includes(`events.${nom}`)) {
+      this.avertissement('absent-de-uses', fichier, chemin, `« ${ref} » est écouté mais events.${nom} ne figure pas dans uses de la dépendance`);
+    }
+    const cible = this.examinable(prefixe);
+    if (!cible) return undefined;
+    if (!(cible.module.exports?.events ?? []).includes(nom)) {
+      this.erreur('evenement-non-exporte', fichier, chemin, `le module « ${prefixe} » n'exporte pas d'événement « ${nom} »`);
+      return null;
+    }
+    return cible.events?.events?.[nom];
+  }
+
+  verifierAbonnements(m) {
+    const ids = new Map();
+    const apis = new Set();
+    for (const f of m.features.values()) for (const a of f.document?.api ?? []) apis.add(a.id);
+    for (const [nomFeature, f] of m.features) {
+      const doc = f.subscriptions?.document;
+      if (!doc) continue;
+      const fichier = f.subscriptions.fichier;
+      doc.subscriptions.forEach((abonnement, i) => {
+        const base = ['subscriptions', i];
+        if (ids.has(abonnement.id)) {
+          this.erreur('abonnement-en-double', fichier, pointeur(...base, 'id'), `l'abonnement « ${abonnement.id} » est déjà déclaré dans la fonctionnalité « ${ids.get(abonnement.id)} »`);
+        } else {
+          ids.set(abonnement.id, nomFeature);
+        }
+        const def = this.resoudreEvenement(m, abonnement.event, fichier, pointeur(...base, 'event'));
+        if (def === null) return;
+        // Variables des expressions : champs de la charge utile (non vérifiées si l'événement est inconnu).
+        const options = def ? { params: Object.keys(def.payload), nature: `champ de la charge utile de « ${abonnement.event} »` } : { variablesInconnues: true };
+        const expression = (expr, chemin) => this.verifierExpression(null, null, expr, fichier, chemin, options);
+        if (abonnement.when !== undefined) expression(abonnement.when, [...base, 'when']);
+        const { reaction } = abonnement;
+        const cheminReaction = [...base, 'reaction'];
+        if (reaction.notify) {
+          const { to } = reaction.notify;
+          if (to && typeof to === 'object' && !Array.isArray(to) && Object.keys(to).length === 1 && 'role' in to) {
+            if (!(m.rolesPresents && !m.roles) && !m.roles?.roles?.[to.role]) {
+              this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'notify', 'to', 'role'), `le rôle « ${to.role} » n'est pas déclaré dans roles.json`);
+            }
+          } else {
+            expression(to, [...cheminReaction, 'notify', 'to']);
+          }
+        }
+        if (reaction.create) {
+          const entite = m.domain.entities[reaction.create.entity];
+          if (!entite) {
+            this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'create', 'entity'), `l'entité « ${reaction.create.entity} » n'existe pas dans le module « ${m.nom} »`);
+          } else {
+            for (const [membre, valeur] of Object.entries(reaction.create.set)) {
+              if (!this.membre(entite, membre)) {
+                this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'create', 'set', membre), `« ${membre} » n'est ni un attribut ni une relation de « ${reaction.create.entity} »`);
+              }
+              expression(valeur, [...cheminReaction, 'create', 'set', membre]);
+            }
+          }
+        }
+        if (reaction.callApi && [...m.features.values()].every((x) => x.document) && !apis.has(reaction.callApi)) {
+          this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'callApi'), `l'API « ${reaction.callApi} » n'est déclarée par aucune fonctionnalité du module`);
+        }
+      });
+    }
   }
 
   // ---------------------------------------------------------------- règles

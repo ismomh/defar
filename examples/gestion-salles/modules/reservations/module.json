@@ -4,7 +4,7 @@
   "label": "Réservations",
   "version": "0.1.0",
   "dependsOn": [
-    { "module": "rh-socle", "uses": ["entities.Agent", "rules.managerOf"] },
+    { "module": "rh-socle", "uses": ["entities.Agent", "rules.managerOf", "events.AgentParti"] },
     { "module": "business-lifecycle", "uses": ["elementTypes.workflow"] }
   ],
   "exports": {

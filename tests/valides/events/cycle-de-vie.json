@@ -1,0 +1,12 @@
+{
+  "events": {
+    "CommandeModifiee": {
+      "version": 2,
+      "entity": "Commande",
+      "external": true,
+      "payload": { "numero": { "type": "text", "from": "numero", "required": true }, "montant": { "type": "amount" } },
+      "lifecycle": { "on": "updated", "fields": ["montant", "etat"] },
+      "delivery": { "guarantee": "atLeastOnce", "orderedByEntity": true, "retries": 3, "deadLetter": true }
+    }
+  }
+}

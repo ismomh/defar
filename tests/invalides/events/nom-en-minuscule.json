@@ -1,0 +1,1 @@
+{ "events": { "salleFermee": { "version": 1, "entity": "Salle", "payload": { "nom": { "type": "text" } } } } }

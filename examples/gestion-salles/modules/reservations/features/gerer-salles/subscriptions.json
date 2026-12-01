@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "preparer-salle",
+      "label": "Prévenir les gestionnaires pour préparer la salle",
+      "event": "ReservationValidee",
+      "when": { ">": [{ "var": "participants" }, 20] },
+      "reaction": { "notify": { "to": { "role": "gestionnaire" }, "template": "preparer-salle" } }
+    }
+  ]
+}

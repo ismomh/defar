@@ -508,34 +508,53 @@ Un événement peut être émis :
 - Options déclaratives : garantie (au moins une fois), ordre par entité, nombre de tentatives, file d'erreurs.
 - Pour une publication fiable, le générateur peut appliquer le patron *outbox* (événement enregistré dans la même transaction que la donnée).
 
+### Mise en œuvre (décisions du 1er décembre 2026)
+
+- Les événements font partie du **noyau** (et non d'un module « messagerie ») : ils sont cités par `exports.events`, par l'action `emit` des workflows et par les abonnements entre modules, qui sont des notions de modularité. Un module « messagerie » pourra fournir les adaptateurs de transport, pas le modèle.
+- `events.json` à la racine du module déclare ses événements : `version`, `entity`, charge utile typée (`payload`, chaque champ pouvant être alimenté par un attribut de l'entité via `from`), émission sur le cycle de vie (`lifecycle`), options de livraison (`delivery`).
+- **Visibilité** : du seul module par défaut ; des autres modules du projet si l'événement figure dans `exports.events` (seule source, pas de `visibility: app` dans l'événement) ; des systèmes tiers avec `"external": true`.
+- **Émission** : par l'action `emit` d'une transition de workflow, ou par `lifecycle`. Pas de `emittedBy` : l'émetteur le déclare, une seule fois.
+- `subscriptions.json` dans une fonctionnalité déclare les événements écoutés (du module, ou `module:Nom` exportés par une dépendance), une condition `when` sur la charge utile et une réaction : `notify`, `create` (crée une instance, ce qui démarre son workflow), `callApi` (API du module) ou `toImplement`.
+
 ### Exemple
 
 ```json
 {
-  "type": "event",
-  "name": "ReservationValidee",
-  "version": 1,
-  "entity": "Reservation",
-  "visibility": "app",
-  "payload": {
-    "reservationId": { "type": "text" },
-    "salle": { "type": "text" },
-    "debut": { "type": "datetime" },
-    "fin": { "type": "datetime" }
-  },
-  "emittedBy": { "workflow": "reservation", "transition": "valider" }
+  "$schema": "https://fabrique.local/schemas/events/v1.json",
+  "events": {
+    "ReservationValidee": {
+      "version": 1,
+      "entity": "Reservation",
+      "payload": {
+        "objet": { "type": "text", "from": "objet" },
+        "salle": { "type": "text", "from": "salle.nom" },
+        "debut": { "type": "datetime", "from": "debut", "required": true },
+        "fin": { "type": "datetime", "from": "fin", "required": true },
+        "participants": { "type": "integer", "from": "participants" }
+      },
+      "delivery": { "orderedByEntity": true, "retries": 5, "deadLetter": true }
+    }
+  }
 }
 ```
+
+Émis par le workflow : `"onComplete": [{ "emit": "ReservationValidee" }]` sur la transition `valider`. Écouté dans la fonctionnalité `gerer-salles` :
 
 ```json
 {
-  "type": "subscription",
-  "event": "reservations:ReservationValidee",
-  "reaction": { "notify": { "to": { "role": "logistique" }, "template": "preparer-salle" } }
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "preparer-salle",
+      "event": "ReservationValidee",
+      "when": { ">": [{ "var": "participants" }, 20] },
+      "reaction": { "notify": { "to": { "role": "gestionnaire" }, "template": "preparer-salle" } }
+    }
+  ]
 }
 ```
 
-Comme les autres notions, `event` et `subscription` sont des types d'éléments : un module « messagerie » pourrait les fournir avec leurs générateurs.
+Un autre module qui dépend de `reservations` s'abonnerait à `reservations:ReservationValidee`. L'exemple montre aussi l'inverse : `reservations` écoute `rh-socle:AgentParti`, exporté par `rh-socle`.
 
 ## 11. Prochaines étapes
 
@@ -545,6 +564,8 @@ Comme les autres notions, `event` et `subscription` sont des types d'éléments 
 - ~~Écrire le validateur global, avec le contrôle des opérateurs JSON Logic~~ : fait, voir [`validateur.md`](validateur.md).
 - Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme (amorcée : `hoursBetween`, `daysBetween`, `today`, `now`).
 - ~~Rédiger les JSON Schema `feature` et `roles`~~ : fait, voir [`schemas.md`](schemas.md).
+- ~~Modéliser les événements et les abonnements~~ : noyau, voir section 10.
+- Configurer le transport des événements dans le manifeste (mémoire, Kafka, RabbitMQ, webhooks).
 - ~~Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module)~~ : `exports` seule source, `visibility` retirée du domaine.
 - ~~Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans~~ : écrans en nœuds wf + ajouts de la plateforme, voir [`schemas.md`](schemas.md).
 - Faire accepter par `wf` les ajouts de la plateforme (`field`, `bind`, `transition`, `operation`, `roles`).

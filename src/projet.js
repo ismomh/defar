@@ -15,8 +15,9 @@ import { pointeur } from './anomalies.js';
  *
  * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, features, fichiers, valide }
  *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
+ *   events : contenu de events.json, de même (evenementsPresents) ;
  *   features : Map nom → { document (null si invalide), fichier, screens: Map id → { document, fichier },
- *     rules: { document (null si invalide), fichier } ou null,
+ *     rules, subscriptions : { document (null si invalide), fichier } ou null,
  *     elements: Map nom de fichier → { document (null si illisible), fichier } } ; les éléments typés (workflow.json…)
  *     ne sont validés qu'à la vérification, une fois leur type résolu ;
  *   dossier : dossier du module sur le disque ; types : types d'éléments fournis (voir types.js).
@@ -52,8 +53,8 @@ export async function chargerProjet(dossier, { catalogue } = {}) {
   projet.app = app.document;
 
   const chargerModule = (nom, origine, dossierModule, affiche, cheminDansApp) => {
-    const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json` };
-    const charge = { nom, origine, module: null, domain: null, roles: null, features: new Map(), fichiers, valide: false, dossier: null };
+    const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json`, events: `${affiche}/events.json` };
+    const charge = { nom, origine, module: null, domain: null, roles: null, events: null, features: new Map(), fichiers, valide: false, dossier: null };
     if (!projet.modules.has(nom)) projet.modules.set(nom, charge);
     if (!dossierModule) return;
 
@@ -83,6 +84,12 @@ export async function chargerProjet(dossier, { catalogue } = {}) {
       charge.roles = roles.valide ? roles.document : null;
       charge.rolesPresents = true;
     }
+    const cheminEvenements = join(dossierModule, 'events.json');
+    if (existsSync(cheminEvenements)) {
+      const evenements = lire(cheminEvenements, 'events', fichiers.events);
+      charge.events = evenements.valide ? evenements.document : null;
+      charge.evenementsPresents = true;
+    }
 
     if (!module.valide) return;
     if (module.document.name !== nom) {
@@ -106,7 +113,7 @@ export async function chargerProjet(dossier, { catalogue } = {}) {
       const lu = lire(chemin, 'feature', affichee);
       const screens = new Map();
       const elements = new Map();
-      const entree = { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements, rules: null };
+      const entree = { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements, rules: null, subscriptions: null };
       charge.features.set(feature, entree);
       // Règles de gestion (fichier du noyau).
       const cheminRegles = join(dossierModule, 'features', feature, 'rules.json');
@@ -115,8 +122,15 @@ export async function chargerProjet(dossier, { catalogue } = {}) {
         const regles = lire(cheminRegles, 'rules', fichierRegles);
         entree.rules = { document: regles.valide ? regles.document : null, fichier: fichierRegles };
       }
+      // Abonnements aux événements (fichier du noyau).
+      const cheminAbonnements = join(dossierModule, 'features', feature, 'subscriptions.json');
+      if (existsSync(cheminAbonnements)) {
+        const fichierAbonnements = `${affiche}/features/${feature}/subscriptions.json`;
+        const abonnements = lire(cheminAbonnements, 'subscriptions', fichierAbonnements);
+        entree.subscriptions = { document: abonnements.valide ? abonnements.document : null, fichier: fichierAbonnements };
+      }
       // Éléments typés : tout autre fichier JSON du dossier (workflow.json…).
-      const FICHIERS_DU_NOYAU = new Set(['feature.json', 'rules.json']);
+      const FICHIERS_DU_NOYAU = new Set(['feature.json', 'rules.json', 'subscriptions.json']);
       for (const nomFichier of readdirSync(join(dossierModule, 'features', feature)).filter((n) => n.endsWith('.json') && !FICHIERS_DU_NOYAU.has(n)).sort()) {
         const fichierElement = `${affiche}/features/${feature}/${nomFichier}`;
         try {

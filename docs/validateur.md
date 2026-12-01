@@ -37,7 +37,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `version-dependance-obligatoire` | module.json | Un module du catalogue précise la version de chaque dépendance |
 | `element-non-exporte` | module.json | Chaque élément de `uses` est exporté par la dépendance (ou, pour `elementTypes`, fourni par elle) |
 | `cycle-dependances` | module.json | Pas de cycle entre modules |
-| `reference-inconnue` | module.json, domain.json, feature.json, roles.json | Entités, énumérations et API exportées, points d'extension sur des entités et des fonctionnalités, entités et champs des API, fonctionnalités, entités, attributs et filtres des rôles, entité et `bind` des écrans (y compris à travers les relations), rôles des composants, points d'extension `screens.*` et `rules.*`, règles exportées, entité et variables des règles, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
+| `reference-inconnue` | module.json, domain.json, feature.json, roles.json | Entités, énumérations et API exportées, points d'extension sur des entités et des fonctionnalités, entités et champs des API, fonctionnalités, entités, attributs et filtres des rôles, entité et `bind` des écrans (y compris à travers les relations), rôles des composants, points d'extension `screens.*` et `rules.*`, règles exportées, entité et variables des règles, événements exportés, entité, `from` et `lifecycle` des événements, variables (champs de la charge utile), rôles, entités et API des abonnements, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
 | `valeur-hors-enumeration` | domain.json | La valeur par défaut d'un attribut `enum` fait partie de l'énumération |
 | `pas-une-liste-de-reference` | domain.json | Un attribut `reference` vise une entité `referenceList` |
 | `nom-en-double` | domain.json | Un attribut et une relation ne portent pas le même nom |
@@ -74,6 +74,12 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `entite-regle-incompatible` | partout | Une règle du module portant sur une entité est appelée sur la même entité |
 | `parametre-inconnu`, `parametre-manquant` | partout | Paramètres passés déclarés par la règle, paramètres obligatoires fournis |
 | `cycle-regles` | rules.json | Les règles du module ne s'appellent pas en boucle |
+| `evenement-inconnu` | élément, subscriptions.json | L'événement émis ou écouté est déclaré dans events.json du module |
+| `entite-evenement-incoherente` | élément | Un workflow n'émet que des événements de son entité |
+| `evenement-non-exporte` | subscriptions.json | Un événement `module:Nom` écouté est exporté par son module |
+| `abonnement-en-double` | subscriptions.json | Identifiant d'abonnement unique dans le module |
+| `evenement-jamais-emis` ⚠ | events.json | Chaque événement est émis par un workflow (`emit`) ou par `lifecycle` |
+| `type-incoherent` ⚠ | events.json | Le type d'un champ de la charge utile est celui de l'attribut qui l'alimente |
 | `catalogue-non-verifie` ⚠ | app.json | Rappel quand les métadonnées du catalogue ne sont pas fournies |
 
 ⚠ : avertissement.
@@ -97,7 +103,7 @@ Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`)
 Ces éléments n'ont pas encore de schéma ; leurs références ne sont donc pas contrôlées :
 
 - sources des règles (simple libellé `source`) ;
-- événements : `exports.events`, actions `emit` des workflows ;
+- modèles de notification (`template`) ;
 - les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent.
 
 ## Visibilité des entités

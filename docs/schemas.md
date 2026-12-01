@@ -11,6 +11,8 @@ Schémas dans [`schemas/`](../schemas/) (draft 2020-12), validés par `npm test`
 | `roles.schema.json` | `https://fabrique.local/schemas/roles/v1.json` | Rôles `roles.json` |
 | `screen.schema.json` | `https://fabrique.local/schemas/screen/v1.json` | Écran `features/<nom>/screens/<id>.json` |
 | `rules.schema.json` | `https://fabrique.local/schemas/rules/v1.json` | Règles `features/<nom>/rules.json` |
+| `events.schema.json` | `https://fabrique.local/schemas/events/v1.json` | Événements `events.json` (racine du module) |
+| `subscriptions.schema.json` | `https://fabrique.local/schemas/subscriptions/v1.json` | Abonnements `features/<nom>/subscriptions.json` |
 
 Les schémas ne vérifient que la forme de chaque fichier ; les liens entre fichiers relèvent du [validateur global](validateur.md). Les références entre fichiers (un `bind` vers un attribut existant, un `display` qui nomme un attribut de l'entité, une entité `rh-socle:Agent` réellement exportée, etc.) relèvent du validateur global, pas encore écrit.
 
@@ -96,3 +98,13 @@ Choix faits le 1er décembre 2026, à valider :
 - **Approbateurs** d'un workflow : règle du module (`chefDuDemandeur`), de la plateforme ou d'une dépendance.
 - **Opérateur JSON Logic `rule`** ajouté à la bibliothèque fermée : seul moyen d'appeler une règle nommée dans une expression.
 - **Sources** : simple libellé `source` pour l'instant ; leur déclaration reste à concevoir.
+
+## Événements et abonnements
+
+Décidé le 1er décembre 2026 : les événements sont des fichiers du **noyau**. Autres choix, à valider :
+
+- `events.json` au niveau du **module** (et non d'une fonctionnalité) : un événement est un fait métier du module, comme une entité ; `exports.events` y renvoie.
+- Écarts avec l'exemple initial de la spec : pas de `type`, de `name` (la clé est le nom), de `visibility` (règle des exports ; `external` pour les tiers) ni de `emittedBy` (l'émetteur déclare l'émission). Le champ `reservationId` de la spec, qui ne correspond à aucun attribut, est retiré de l'exemple : l'identifiant technique est l'affaire du générateur.
+- `version` obligatoire pour tout événement (la spec le demande sans distinguer interne et externe).
+- Réactions : `notify`, `create`, `callApi`, `toImplement`. « Démarrer un workflow » passe par `create` (une nouvelle instance démarre dans l'état initial de son workflow) ; « mettre à jour une entité » reste à `toImplement` tant qu'on ne sait pas désigner l'instance visée.
+- Le transport (mémoire, Kafka, RabbitMQ, webhooks) n'est pas encore configurable dans `app.json`.

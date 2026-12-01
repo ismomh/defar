@@ -45,6 +45,7 @@ Contexte `ctx` (les chemins sont des listes de segments dans l'élément, ex. `[
 | `verifierRole(role, chemin)` | Rôle déclaré dans `roles.json` ? |
 | `verifierExpression(entite, expr, chemin)` | Expression JSON Logic : opérateurs autorisés, variables existantes |
 | `verifierRegle(ref, chemin, { usage, params })` | Règle du module, de la plateforme ou exportée par une dépendance ; vérifie l'usage attendu et les noms de paramètres passés |
+| `verifierEvenement(nom, chemin, { entity })` | Événement du module émis par l'élément (déclaré dans events.json, de la même entité) |
 | `erreur(code, chemin, message)`, `avertissement(…)` | Anomalies propres au type |
 
 Valeur de retour : `{ transitions?: [{ id, entity, chemin }], incomplet?: true }`. Les transitions déclarées servent au noyau pour vérifier les boutons des écrans (`transition`) et les API de type `transition` ; `incomplet` indique qu'elles n'ont pas pu être déterminées (le noyau s'abstient alors de conclure). Si la fonction lève une exception : `validateur-en-echec`.
@@ -73,4 +74,4 @@ Vérifications du validateur du type :
 | `etat-initial-incoherent` ⚠ | L'état initial est la valeur par défaut de l'attribut d'état |
 | `circuit-inutilise` ⚠ | Chaque circuit d'approbation sert à une transition |
 
-Pas encore vérifié : `emit` (les événements n'ont pas de schéma), les modèles de notification.
+Pas encore vérifié : les modèles de notification. Les `emit` sont vérifiés par le noyau (`verifierEvenement`).

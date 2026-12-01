@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "liberer-salles-agent-parti",
+      "label": "Libérer les salles d'un agent qui quitte l'organisation",
+      "event": "rh-socle:AgentParti",
+      "reaction": { "toImplement": "Rejeter les réservations à venir dont l'agent est le demandeur, et prévenir les gestionnaires." }
+    }
+  ]
+}

@@ -55,5 +55,14 @@
   "rules/toimplement-sans-description.json": { "chemin": "/rules/x", "motCle": "required" },
   "rules/usage-inconnu.json": { "chemin": "/rules/x/usage", "motCle": "enum" },
   "rules/validation-sans-message.json": { "chemin": "/rules/x", "motCle": "required" },
-  "rules/with-sans-rule.json": { "chemin": "/rules/x", "motCle": "required" }
+  "rules/with-sans-rule.json": { "chemin": "/rules/x", "motCle": "required" },
+  "events/charge-utile-vide.json": { "chemin": "/events/SalleFermee/payload", "motCle": "minProperties" },
+  "events/fields-hors-modification.json": { "chemin": "/events/SalleCreee/lifecycle/on", "motCle": "const" },
+  "events/nom-en-minuscule.json": { "chemin": "/events", "motCle": "propertyNames" },
+  "events/sans-version.json": { "chemin": "/events/SalleFermee", "motCle": "required" },
+  "events/visibilite-dans-evenement.json": { "chemin": "/events/SalleFermee", "motCle": "additionalProperties" },
+  "subscriptions/creation-sans-valeurs.json": { "chemin": "/subscriptions/0/reaction/create", "motCle": "required" },
+  "subscriptions/evenement-mal-forme.json": { "chemin": "/subscriptions/0/event", "motCle": "pattern" },
+  "subscriptions/reaction-a-deux-cles.json": { "chemin": "/subscriptions/0/reaction", "motCle": "maxProperties" },
+  "subscriptions/sans-id.json": { "chemin": "/subscriptions/0", "motCle": "required" }
 }

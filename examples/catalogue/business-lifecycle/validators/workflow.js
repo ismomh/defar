@@ -81,6 +81,7 @@ export default function verifierWorkflow(workflow, ctx) {
         ctx.verifierExpression(workflow.entity, to, [...chemin, 'notify', 'to']);
       }
     }
+    if (action.emit) ctx.verifierEvenement(action.emit, [...chemin, 'emit'], { entity: workflow.entity });
     if (action.set) {
       ctx.verifierMembre(workflow.entity, action.set.field, [...chemin, 'set', 'field']);
       ctx.verifierExpression(workflow.entity, action.set.value, [...chemin, 'set', 'value']);

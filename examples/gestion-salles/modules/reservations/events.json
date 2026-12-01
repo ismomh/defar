@@ -1,0 +1,19 @@
+{
+  "$schema": "https://fabrique.local/schemas/events/v1.json",
+  "events": {
+    "ReservationValidee": {
+      "label": "Réservation validée",
+      "description": "Une réservation a franchi le circuit de validation.",
+      "version": 1,
+      "entity": "Reservation",
+      "payload": {
+        "objet": { "type": "text", "from": "objet" },
+        "salle": { "type": "text", "from": "salle.nom" },
+        "debut": { "type": "datetime", "from": "debut", "required": true },
+        "fin": { "type": "datetime", "from": "fin", "required": true },
+        "participants": { "type": "integer", "from": "participants" }
+      },
+      "delivery": { "orderedByEntity": true, "retries": 5, "deadLetter": true }
+    }
+  }
+}

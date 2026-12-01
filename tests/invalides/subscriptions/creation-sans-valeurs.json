@@ -1,0 +1,1 @@
+{ "subscriptions": [{ "id": "x", "event": "ReservationValidee", "reaction": { "create": { "entity": "Intervention" } } }] }

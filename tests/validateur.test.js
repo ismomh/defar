@@ -21,6 +21,8 @@ const FEATURE = (nom) => `modules/reservations/features/${nom}/feature.json`;
 const ECRAN = (feature, id) => `modules/reservations/features/${feature}/screens/${id}.json`;
 const WORKFLOW = 'modules/reservations/features/reserver-salle/workflow.json';
 const REGLES = 'modules/reservations/features/reserver-salle/rules.json';
+const EVENEMENTS = 'modules/reservations/events.json';
+const ABONNEMENTS = (feature) => `modules/reservations/features/${feature}/subscriptions.json`;
 
 const reference = await chargerProjet(EXEMPLE, { catalogue: CATALOGUE });
 const sansCatalogue = await chargerProjet(EXEMPLE);
@@ -34,6 +36,8 @@ const feat = (p, nom) => res(p).features.get(nom).document;
 const ecran = (p, feature, id) => res(p).features.get(feature).screens.get(id).document;
 const wf = (p) => res(p).features.get('reserver-salle').elements.get('workflow.json').document;
 const regles = (p) => res(p).features.get('reserver-salle').rules.document.rules;
+const evenements = (p) => res(p).events.events;
+const abonnements = (p, feature) => res(p).features.get(feature).subscriptions.document.subscriptions;
 
 function verifier(base, mutation) {
   const projet = structuredClone(base);
@@ -135,7 +139,7 @@ describe('descripteur de module', () => {
     ['point d\'extension sur une entité inconnue', (p) => { mod(p).extensionPoints['entities.Local.attributes'] = 'add'; },
       'reference-inconnue', MODULE, '/extensionPoints/entities.Local.attributes'],
     ['élément utilisé non exporté par la dépendance', (p) => { mod(p).dependsOn[0].uses.push('rules.chefDe'); },
-      'element-non-exporte', MODULE, '/dependsOn/0/uses/2'],
+      'element-non-exporte', MODULE, '/dependsOn/0/uses/3'],
     ['type d\'élément non fourni par la dépendance', (p) => { mod(p).dependsOn[1].uses = ['elementTypes.planning']; },
       'element-non-exporte', MODULE, '/dependsOn/1/uses/0'],
     ['dépendance absente du manifeste', (p) => { mod(p).dependsOn.push({ module: 'paie' }); },
@@ -457,7 +461,7 @@ describe('règles de gestion', () => {
   }
 
   test('règle d\'une dépendance absente de uses : avertissement', () => {
-    const r = verifier(reference, (p) => { mod(p).dependsOn[0].uses = ['entities.Agent']; });
+    const r = verifier(reference, (p) => { mod(p).dependsOn[0].uses = mod(p).dependsOn[0].uses.filter((u) => u !== 'rules.managerOf'); });
     assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
     attendre(r, { code: 'absent-de-uses', fichier: REGLES, chemin: '/rules/chefDuDemandeur/rule', gravite: 'avertissement' });
   });
@@ -469,6 +473,66 @@ describe('règles de gestion', () => {
     });
     assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
   });
+});
+
+describe('événements et abonnements', () => {
+  const validee = (p) => evenements(p).ReservationValidee;
+  const preparer = (p) => abonnements(p, 'gerer-salles')[0];
+  const agentParti = (p) => abonnements(p, 'reserver-salle')[0];
+  const PREPARER = ABONNEMENTS('gerer-salles');
+  const erreurs = [
+    ['événement exporté non déclaré', (p) => { mod(p).exports.events.push('SalleFermee'); },
+      'reference-inconnue', MODULE, '/exports/events/1'],
+    ['entité de l\'événement inconnue', (p) => { validee(p).entity = 'Demande'; },
+      'reference-inconnue', EVENEMENTS, '/events/ReservationValidee/entity'],
+    ['charge utile alimentée par un attribut inconnu', (p) => { validee(p).payload.salle.from = 'salle.etage'; },
+      'reference-inconnue', EVENEMENTS, '/events/ReservationValidee/payload/salle/from'],
+    ['cycle de vie sur un attribut inconnu', (p) => { validee(p).lifecycle = { on: 'updated', fields: ['etat'] }; },
+      'reference-inconnue', EVENEMENTS, '/events/ReservationValidee/lifecycle/fields/0'],
+    ['workflow émettant un événement inconnu', (p) => { wf(p).transitions[1].onComplete[1].emit = 'ReservationAcceptee'; },
+      'evenement-inconnu', WORKFLOW, '/transitions/1/onComplete/1/emit'],
+    ['workflow émettant l\'événement d\'une autre entité', (p) => {
+      evenements(p).SalleFermee = { version: 1, entity: 'Salle', payload: { nom: { type: 'text', from: 'nom' } }, lifecycle: { on: 'deleted' } };
+      wf(p).transitions[1].onComplete[1].emit = 'SalleFermee';
+    }, 'entite-evenement-incoherente', WORKFLOW, '/transitions/1/onComplete/1/emit'],
+    ['abonnement à un événement inconnu', (p) => { preparer(p).event = 'ReservationAcceptee'; },
+      'evenement-inconnu', PREPARER, '/subscriptions/0/event'],
+    ['abonnement à un événement non exporté par la dépendance', (p) => { agentParti(p).event = 'rh-socle:AgentMute'; },
+      'evenement-non-exporte', ABONNEMENTS('reserver-salle'), '/subscriptions/0/event'],
+    ['abonnement à un module dont on ne dépend pas', (p) => { agentParti(p).event = 'paie:BulletinEmis'; },
+      'dependance-non-declaree', ABONNEMENTS('reserver-salle'), '/subscriptions/0/event'],
+    ['condition sur un champ absent de la charge utile', (p) => { preparer(p).when = { '>': [{ var: 'invites' }, 20] }; },
+      'reference-inconnue', PREPARER, '/subscriptions/0/when/>/0/var'],
+    ['notification d\'un rôle non déclaré', (p) => { preparer(p).reaction.notify.to.role = 'logistique'; },
+      'reference-inconnue', PREPARER, '/subscriptions/0/reaction/notify/to/role'],
+    ['création d\'une entité inconnue', (p) => { preparer(p).reaction = { create: { entity: 'Intervention', set: { objet: { var: 'objet' } } } }; },
+      'reference-inconnue', PREPARER, '/subscriptions/0/reaction/create/entity'],
+    ['création avec un attribut inconnu', (p) => { preparer(p).reaction = { create: { entity: 'Salle', set: { etage: { var: 'salle' } } } }; },
+      'reference-inconnue', PREPARER, '/subscriptions/0/reaction/create/set/etage'],
+    ['appel d\'une API inconnue', (p) => { preparer(p).reaction = { callApi: 'preparer-salle' }; },
+      'reference-inconnue', PREPARER, '/subscriptions/0/reaction/callApi'],
+    ['abonnement déclaré deux fois', (p) => { agentParti(p).id = 'preparer-salle'; },
+      'abonnement-en-double', PREPARER, '/subscriptions/0/id'],
+  ];
+  for (const [nom, mutation, code, fichier, chemin] of erreurs) {
+    test(nom, () => attendre(verifier(reference, mutation), { code, fichier, chemin }));
+  }
+
+  const avertissements = [
+    ['événement jamais émis', (p) => { wf(p).transitions[1].onComplete.pop(); },
+      'evenement-jamais-emis', EVENEMENTS, '/events/ReservationValidee'],
+    ['type de champ différent de l\'attribut source', (p) => { validee(p).payload.participants.type = 'text'; },
+      'type-incoherent', EVENEMENTS, '/events/ReservationValidee/payload/participants/from'],
+    ['événement écouté absent de uses', (p) => { mod(p).dependsOn[0].uses = mod(p).dependsOn[0].uses.filter((u) => u !== 'events.AgentParti'); },
+      'absent-de-uses', ABONNEMENTS('reserver-salle'), '/subscriptions/0/event'],
+  ];
+  for (const [nom, mutation, code, fichier, chemin] of avertissements) {
+    test(`${nom} : avertissement`, () => {
+      const r = verifier(reference, mutation);
+      assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
+      attendre(r, { code, fichier, chemin, gravite: 'avertissement' });
+    });
+  }
 });
 
 describe('chargement depuis le disque', () => {

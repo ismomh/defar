@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "title": "Abonnements d'une fonctionnalité",
+  "description": "Événements écoutés par une fonctionnalité et réaction à chacun (fichier features/<nom>/subscriptions.json). Un module s'abonne à ses propres événements ou à ceux exportés par ses dépendances (préfixés : rh-socle:AgentParti). Les variables des expressions désignent les champs de la charge utile.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "subscriptions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/subscription" },
+      "minItems": 1
+    }
+  },
+  "required": ["subscriptions"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "subscription": {
+      "type": "object",
+      "properties": {
+        "id": { "description": "Identifiant unique dans le module.", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "label": { "type": "string" },
+        "event": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$",
+          "message": "événement attendu sous la forme Nom ou module:Nom (ex. ReservationValidee, rh-socle:AgentParti)"
+        },
+        "when": { "description": "Condition sur la charge utile (JSON Logic).", "$ref": "../domain/v1.json#/$defs/jsonLogic" },
+        "reaction": { "$ref": "#/$defs/reaction" }
+      },
+      "required": ["id", "event", "reaction"],
+      "additionalProperties": false
+    },
+    "reaction": {
+      "description": "Une seule réaction : notification, création d'une instance (qui démarre son workflow), appel d'une API du module, ou réaction à développer.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "notify": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "anyOf": [
+                { "type": "object", "properties": { "role": { "$ref": "../module/v1.json#/$defs/kebabName" } }, "required": ["role"], "additionalProperties": false },
+                { "$ref": "../domain/v1.json#/$defs/jsonLogic" }
+              ]
+            },
+            "template": { "$ref": "../module/v1.json#/$defs/kebabName" }
+          },
+          "required": ["to", "template"],
+          "additionalProperties": false
+        },
+        "create": {
+          "type": "object",
+          "properties": {
+            "entity": { "$ref": "../domain/v1.json#/$defs/typeName" },
+            "set": {
+              "type": "object",
+              "propertyNames": { "$ref": "../domain/v1.json#/$defs/memberName" },
+              "additionalProperties": { "$ref": "../domain/v1.json#/$defs/jsonLogic" },
+              "minProperties": 1
+            }
+          },
+          "required": ["entity", "set"],
+          "additionalProperties": false
+        },
+        "callApi": {
+          "description": "API déclarée par une fonctionnalité du module.",
+          "$ref": "../module/v1.json#/$defs/kebabName"
+        },
+        "toImplement": { "description": "Réaction décrite en langage naturel, à développer.", "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

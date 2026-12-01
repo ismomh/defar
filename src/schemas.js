@@ -16,6 +16,8 @@ export const SCHEMA_PAR_FICHIER = {
   'roles.json': 'https://fabrique.local/schemas/roles/v1.json',
   'feature.json': 'https://fabrique.local/schemas/feature/v1.json',
   'rules.json': 'https://fabrique.local/schemas/rules/v1.json',
+  'events.json': 'https://fabrique.local/schemas/events/v1.json',
+  'subscriptions.json': 'https://fabrique.local/schemas/subscriptions/v1.json',
 };
 
 let partagee = null;
