@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "business-lifecycle",
+  "label": "Cycle de vie métier",
+  "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
+  "version": "2.1.0",
+  "elementTypes": {
+    "workflow": {
+      "label": "Workflow",
+      "schema": "schemas/workflow.schema.json",
+      "editor": "diagramme-etats",
+      "generators": { "jmix": "business-lifecycle-jmix" }
+    }
+  }
+}

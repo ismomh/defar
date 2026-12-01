@@ -5,7 +5,8 @@
   "description": "Fabrique applicative : métamodèle JSON et générateurs",
   "type": "module",
   "scripts": {
-    "test": "node --test \"tests/**/*.test.js\""
+    "test": "node --test \"tests/**/*.test.js\"",
+    "valider": "node bin/valider.js"
   },
   "engines": {
     "node": ">=20"
@@ -14,5 +15,8 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "ajv-i18n": "4.2.0"
+  },
+  "bin": {
+    "defar-valider": "bin/valider.js"
   }
 }

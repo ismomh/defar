@@ -35,9 +35,11 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - `schemas/` : JSON Schema du noyau (`app`, `module`, `domain`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
 - `examples/gestion-salles/` : projet de référence, doit toujours rester valide.
 - `src/schemas.js` : chargement des schémas (Ajv, mode strict) et validation avec messages en français.
-- `tests/` : `node:test`. Cas valides dans `tests/valides/<schéma>/`, cas invalides dans `tests/invalides/<schéma>/` avec l'erreur attendue (chemin + mot-clé) déclarée dans `tests/invalides/attendus.json`.
+- `src/validateur.js` (+ `projet.js`, `versions.js`, `operateurs.js`, `anomalies.js`) : validateur global, documenté dans [`docs/validateur.md`](docs/validateur.md). Commande : `npm run valider -- <projet> [--catalogue <dossier>]`.
+- `examples/catalogue/` : extraits de modules du catalogue (`rh-socle`, `business-lifecycle`), un dossier par module.
+- `tests/` : `node:test`. Cas valides dans `tests/valides/<schéma>/`, cas invalides dans `tests/invalides/<schéma>/` avec l'erreur attendue (chemin + mot-clé) déclarée dans `tests/invalides/attendus.json`. Le validateur global se teste par mutations de l'exemple de référence : chaque cas introduit une seule incohérence et doit produire exactement l'anomalie attendue (`tests/validateur.test.js`).
 - Lancer les tests : `npm install` puis `npm test`.
 
 ## Prochaine tâche suggérée
 
-Écrire le validateur global (section 9 de la spec) sur un dossier de projet : charger `app.json`, les modules locaux et leurs domaines, puis vérifier les références entre fichiers (modules locaux existants, `display` et `inverse` existants, cibles de relations et énumérations définies, entités d'autres modules exportées et dépendance déclarée, absence de cycle entre modules, rôles et personnalisations limités aux exports et points d'extension). Y inclure le refus des opérateurs JSON Logic hors bibliothèque (commencer par une bibliothèque minimale : `hoursBetween`, `daysBetween`, `today`, `now`) et la compatibilité des versions déclarées dans `dependsOn` avec celles du manifeste.
+Faire trancher le point ouvert `visibility` / `exports` (voir `docs/validateur.md`), puis rédiger les JSON Schema `feature` (libellé, rôles, points d'entrée : menus, API) et `roles` (rôles du module, droits par fonctionnalité, entité et attribut), avec les fonctionnalités `reserver-salle` et `valider-reservation` de l'exemple. Étendre ensuite le validateur : fonctionnalités présentes sur disque, entrées de menu existantes, rôles exportés déclarés dans `roles.json`.

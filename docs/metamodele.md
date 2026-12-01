@@ -186,7 +186,7 @@ Les expressions utilisent JSON Logic standard, complété par une **bibliothèqu
     "Reservation": {
       "label": { "singular": "Réservation", "plural": "Réservations" },
       "display": "objet",
-      "visibility": "private",
+      "visibility": "public",
       "attributes": {
         "objet": { "type": "text", "required": true, "maxLength": 200 },
         "debut": { "type": "datetime", "required": true },
@@ -497,8 +497,9 @@ Comme les autres notions, `event` et `subscription` sont des types d'éléments 
 - Relire et valider les sections 7 à 10.
 - ~~Trancher sur le type générique « nomenclature »~~ : hors noyau, module du catalogue si besoin.
 - ~~Rédiger les premiers JSON Schema (`app`, `module`, `domain`)~~ : fait, voir [`schemas.md`](schemas.md).
-- Écrire le validateur global, avec le contrôle des opérateurs JSON Logic.
-- Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme.
+- ~~Écrire le validateur global, avec le contrôle des opérateurs JSON Logic~~ : fait, voir [`validateur.md`](validateur.md).
+- Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme (amorcée : `hoursBetween`, `daysBetween`, `today`, `now`).
+- Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module).
 - Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans.
 - Définir la bibliothèque initiale de règles prédéfinies et les sources (SIRH, annuaire).
 - Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation.

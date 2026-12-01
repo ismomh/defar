@@ -1,0 +1,390 @@
+// Validateur global : cohérence entre les fichiers d'un projet (section 9 de la spec).
+// Chaque fichier a déjà été validé contre son JSON Schema au chargement ; seuls les modules
+// valides sont examinés ici, pour ne pas produire d'erreurs en cascade.
+import { chargerProjet } from './projet.js';
+import { pointeur } from './anomalies.js';
+import { parcourirExpression, OPERATEURS_PLATEFORME } from './operateurs.js';
+import { respecte, compatibles } from './versions.js';
+
+/** Charge puis vérifie un projet. Renvoie { valide, anomalies }. */
+export function validerProjet(dossier, options = {}) {
+  return verifierProjet(chargerProjet(dossier, options));
+}
+
+/** Vérifie un projet déjà chargé (voir chargerProjet). */
+export function verifierProjet(projet) {
+  const anomalies = [...projet.anomalies];
+  if (projet.app) new Verification(projet, anomalies).executer();
+  return { valide: !anomalies.some((a) => a.gravite === 'erreur'), anomalies };
+}
+
+const CATEGORIES_EXPORTS = { entities: 'entities', enums: 'enums', roles: 'roles', rules: 'rules', api: 'api', events: 'events' };
+
+class Verification {
+  constructor(projet, anomalies) {
+    this.projet = projet;
+    this.app = projet.app;
+    this.modules = projet.modules;
+    this.anomalies = anomalies;
+  }
+
+  erreur(code, fichier, chemin, message) {
+    this.anomalies.push({ gravite: 'erreur', code, fichier, chemin, message });
+  }
+
+  avertissement(code, fichier, chemin, message) {
+    this.anomalies.push({ gravite: 'avertissement', code, fichier, chemin, message });
+  }
+
+  /** Module dont les métadonnées sont chargées et valides, sinon null. */
+  examinable(nom) {
+    const m = this.modules.get(nom);
+    return m && m.module && m.valide ? m : null;
+  }
+
+  executer() {
+    this.verifierManifeste();
+    for (const m of this.modules.values()) {
+      if (!this.examinable(m.nom)) continue;
+      this.verifierDescripteur(m);
+      this.verifierDomaine(m);
+    }
+    this.verifierCycles();
+    const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
+    if (!this.projet.catalogueFourni && nonVerifies.length) {
+      this.avertissement('catalogue-non-verifie', 'app.json', '/modules/catalog',
+        `métadonnées du catalogue non fournies : les références vers ${nonVerifies.join(', ')} ne sont vérifiées qu'en partie`);
+    }
+  }
+
+  // ---------------------------------------------------------------- manifeste
+
+  verifierManifeste() {
+    const { app } = this;
+    const locaux = new Set(app.modules.local ?? []);
+    (app.modules.catalog ?? []).forEach(({ name, version }, i) => {
+      const chemin = pointeur('modules', 'catalog', i);
+      if (locaux.has(name)) {
+        this.erreur('module-en-double', 'app.json', chemin, `« ${name} » est déclaré à la fois comme module local et comme module du catalogue`);
+      }
+      const m = this.examinable(name);
+      if (m && m.origine === 'catalogue' && !respecte(m.module.version, version)) {
+        this.erreur('version-incompatible', 'app.json', pointeur('modules', 'catalog', i, 'version'),
+          `la version ${m.module.version} de « ${name} » disponible au catalogue ne respecte pas la contrainte ${version}`);
+      }
+    });
+    const vus = new Set();
+    (app.modules.catalog ?? []).forEach(({ name }, i) => {
+      if (vus.has(name)) this.erreur('module-en-double', 'app.json', pointeur('modules', 'catalog', i), `« ${name} » est déclaré deux fois dans le catalogue`);
+      vus.add(name);
+    });
+
+    for (const [nomRole, role] of Object.entries(app.roles ?? {})) {
+      role.includes.forEach((ref, i) => {
+        const chemin = pointeur('roles', nomRole, 'includes', i);
+        const [nomModule, nom] = ref.split(':');
+        if (!this.connu(nomModule, chemin)) return;
+        const m = this.examinable(nomModule);
+        if (m && !(m.module.exports?.roles ?? []).includes(nom)) {
+          this.erreur('role-non-exporte', 'app.json', chemin, `le module « ${nomModule} » n'exporte pas de rôle « ${nom} »`);
+        }
+      });
+    }
+
+    (app.menu ?? []).forEach((groupe, i) => {
+      if (groupe.from) this.connu(groupe.from, pointeur('menu', i, 'from'));
+      (groupe.items ?? []).forEach((ref, j) => this.connu(ref.split(':')[0], pointeur('menu', i, 'items', j)));
+    });
+
+    for (const [nomModule, operations] of Object.entries(app.customizations ?? {})) {
+      const chemin = pointeur('customizations', nomModule);
+      if (!this.connu(nomModule, chemin)) continue;
+      const m = this.modules.get(nomModule);
+      if (m.origine === 'local') {
+        this.erreur('personnalisation-module-local', 'app.json', chemin,
+          `« ${nomModule} » est un module local : il se modifie directement, sans personnalisation`);
+        continue;
+      }
+      if (!this.examinable(nomModule)) continue;
+      const points = m.module.extensionPoints ?? {};
+      for (const [operation, elements] of Object.entries(operations)) {
+        elements.forEach((element, i) => {
+          const permis = [points[element] ?? []].flat();
+          if (!permis.includes(operation)) {
+            this.erreur('hors-point-extension', 'app.json', pointeur('customizations', nomModule, operation, i),
+              `« ${operation} » sur ${element} n'est pas un point d'extension déclaré par « ${nomModule} »`
+              + (permis.length ? ` (permis : ${permis.join(', ')})` : ''));
+          }
+        });
+      }
+    }
+  }
+
+  /** Le module est-il déclaré dans le manifeste ? Signale une erreur sinon. */
+  connu(nomModule, chemin, fichier = 'app.json') {
+    if (this.modules.has(nomModule)) return true;
+    this.erreur('module-inconnu', fichier, chemin, `le module « ${nomModule} » n'est déclaré ni en local ni dans le catalogue du manifeste`);
+    return false;
+  }
+
+  // ---------------------------------------------------------------- descripteur de module
+
+  verifierDescripteur(m) {
+    const { module, fichiers } = m;
+    const fichier = fichiers.module;
+
+    (module.dependsOn ?? []).forEach((dep, i) => {
+      const chemin = pointeur('dependsOn', i);
+      if (dep.module === m.nom) {
+        this.erreur('dependance-sur-soi', fichier, pointeur('dependsOn', i, 'module'), 'un module ne peut pas dépendre de lui-même');
+        return;
+      }
+      if (!this.modules.has(dep.module)) {
+        this.erreur('dependance-absente-du-manifeste', fichier, pointeur('dependsOn', i, 'module'),
+          `« ${dep.module} » n'est pas déclaré dans le manifeste du projet`);
+        return;
+      }
+      if (m.origine === 'catalogue' && !dep.version) {
+        this.erreur('version-dependance-obligatoire', fichier, chemin,
+          `un module du catalogue doit préciser la version de sa dépendance « ${dep.module} »`);
+      }
+      const cible = this.modules.get(dep.module);
+      if (dep.version) this.verifierVersionDependance(dep, cible, fichier, pointeur('dependsOn', i, 'version'));
+      const exploitable = this.examinable(dep.module);
+      if (exploitable) {
+        (dep.uses ?? []).forEach((element, j) => {
+          if (!this.estExporte(exploitable, element)) {
+            this.erreur('element-non-exporte', fichier, pointeur('dependsOn', i, 'uses', j),
+              `le module « ${dep.module} » n'exporte pas ${element}`);
+          }
+        });
+      }
+    });
+
+    const domaine = m.domain ?? { entities: {} };
+    for (const [nom, acces] of Object.entries(module.exports?.entities ?? {})) {
+      const chemin = pointeur('exports', 'entities', nom);
+      const entite = domaine.entities[nom];
+      if (!entite) {
+        this.erreur('reference-inconnue', fichier, chemin, `l'entité exportée « ${nom} » n'existe pas dans le domaine`);
+      } else if (entite.visibility !== 'public') {
+        this.erreur('entite-exportee-privee', fichier, chemin,
+          `l'entité « ${nom} » est exportée (${acces}) mais sa visibilité n'est pas « public » dans le domaine`);
+      }
+    }
+    (module.exports?.enums ?? []).forEach((nom, i) => {
+      if (!domaine.enums?.[nom]) this.erreur('reference-inconnue', fichier, pointeur('exports', 'enums', i), `l'énumération exportée « ${nom} » n'existe pas dans le domaine`);
+    });
+
+    for (const element of Object.keys(module.extensionPoints ?? {})) {
+      const [categorie, nom, sousElement] = element.split('.');
+      const chemin = pointeur('extensionPoints', element);
+      if (categorie === 'entities') {
+        const entite = domaine.entities[nom];
+        if (!entite) this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur une entité inconnue : « ${nom} »`);
+        else if (sousElement && !['attributes', 'relations', 'constraints'].includes(sousElement) && !this.membre(entite, sousElement)) {
+          this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur un élément inconnu de « ${nom} » : « ${sousElement} »`);
+        }
+      } else if (categorie === 'enums' && !domaine.enums?.[nom]) {
+        this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur une énumération inconnue : « ${nom} »`);
+      }
+    }
+  }
+
+  verifierVersionDependance(dep, cible, fichier, chemin) {
+    if (cible.module) {
+      if (!respecte(cible.module.version, dep.version)) {
+        this.erreur('version-incompatible', fichier, chemin,
+          `« ${dep.module} » est en version ${cible.module.version}, hors de la contrainte ${dep.version}`);
+      }
+      return;
+    }
+    const contrainteManifeste = (this.app.modules.catalog ?? []).find((c) => c.name === dep.module)?.version;
+    if (contrainteManifeste && !compatibles(dep.version, contrainteManifeste)) {
+      this.erreur('version-incompatible', fichier, chemin,
+        `la contrainte ${dep.version} sur « ${dep.module} » est incompatible avec celle du manifeste (${contrainteManifeste})`);
+    }
+  }
+
+  /** L'élément (« entities.Agent », « elementTypes.workflow »…) est-il mis à disposition par le module ? */
+  estExporte(m, element) {
+    const [categorie, nom] = element.split('.');
+    const exports = m.module.exports ?? {};
+    if (categorie === 'elementTypes') return Boolean(m.module.elementTypes?.[nom]);
+    if (categorie === 'entities') return Object.hasOwn(exports.entities ?? {}, nom);
+    const cle = CATEGORIES_EXPORTS[categorie];
+    return Boolean(cle && (exports[cle] ?? []).includes(nom));
+  }
+
+  // ---------------------------------------------------------------- domaine
+
+  membre(entite, nom) {
+    return Object.hasOwn(entite.attributes ?? {}, nom) || Object.hasOwn(entite.relations ?? {}, nom);
+  }
+
+  /**
+   * Résout une référence d'entité (« Salle » ou « rh-socle:Agent ») depuis le module m.
+   * Renvoie { entite, nom, locale } si elle est trouvée (entite peut valoir null quand le domaine
+   * du module cible n'est pas disponible), ou null après avoir signalé l'erreur.
+   */
+  resoudreEntite(m, ref, fichier, chemin) {
+    const [prefixe, nomSeul] = ref.includes(':') ? ref.split(':') : [null, ref];
+    if (!prefixe || prefixe === m.nom) {
+      const entite = m.domain.entities[nomSeul];
+      if (!entite) {
+        this.erreur('reference-inconnue', fichier, chemin, `l'entité « ${nomSeul} » n'existe pas dans le module « ${m.nom} »`);
+        return null;
+      }
+      return { entite, nom: nomSeul, locale: true };
+    }
+    const dep = (m.module.dependsOn ?? []).find((d) => d.module === prefixe);
+    if (!dep) {
+      this.erreur('dependance-non-declaree', fichier, chemin,
+        `« ${ref} » : le module « ${m.nom} » ne déclare pas de dépendance vers « ${prefixe} » dans module.json`);
+      return null;
+    }
+    if (dep.uses && !dep.uses.includes(`entities.${nomSeul}`)) {
+      this.avertissement('absent-de-uses', fichier, chemin, `« ${ref} » est utilisé mais entities.${nomSeul} ne figure pas dans uses de la dépendance`);
+    }
+    const cible = this.examinable(prefixe);
+    if (!cible) return { entite: null, nom: nomSeul, locale: false };
+    if (!Object.hasOwn(cible.module.exports?.entities ?? {}, nomSeul)) {
+      this.erreur('entite-non-exportee', fichier, chemin, `le module « ${prefixe} » n'exporte pas l'entité « ${nomSeul} »`);
+      return null;
+    }
+    return { entite: cible.domain?.entities?.[nomSeul] ?? null, nom: nomSeul, locale: false };
+  }
+
+  verifierDomaine(m) {
+    const fichier = m.fichiers.domain;
+    const enums = m.domain.enums ?? {};
+    for (const [nomEntite, entite] of Object.entries(m.domain.entities)) {
+      const base = ['entities', nomEntite];
+
+      if (entite.display && !this.membre(entite, entite.display)) {
+        this.erreur('reference-inconnue', fichier, pointeur(...base, 'display'),
+          `l'attribut d'affichage « ${entite.display} » n'existe pas dans « ${nomEntite} »`);
+      }
+
+      for (const nom of Object.keys(entite.relations ?? {})) {
+        if (Object.hasOwn(entite.attributes, nom)) {
+          this.erreur('nom-en-double', fichier, pointeur(...base, 'relations', nom), `« ${nom} » est à la fois un attribut et une relation de « ${nomEntite} »`);
+        }
+      }
+
+      for (const [nom, attribut] of Object.entries(entite.attributes)) {
+        const chemin = [...base, 'attributes', nom];
+        if (attribut.type === 'enum') {
+          const definition = enums[attribut.enum];
+          if (!definition) {
+            this.erreur('reference-inconnue', fichier, pointeur(...chemin, 'enum'), `l'énumération « ${attribut.enum} » n'existe pas`);
+          } else if (attribut.default !== undefined) {
+            const codes = Array.isArray(definition) ? definition : definition.values.map((v) => v.code);
+            if (!codes.includes(attribut.default)) {
+              this.erreur('valeur-hors-enumeration', fichier, pointeur(...chemin, 'default'),
+                `« ${attribut.default} » n'est pas une valeur de l'énumération « ${attribut.enum} »`);
+            }
+          }
+        }
+        if (attribut.type === 'reference') {
+          const cible = this.resoudreEntite(m, attribut.reference, fichier, pointeur(...chemin, 'reference'));
+          if (cible?.entite && !cible.entite.referenceList) {
+            this.erreur('pas-une-liste-de-reference', fichier, pointeur(...chemin, 'reference'),
+              `« ${attribut.reference} » n'est pas une liste de référence (referenceList)`);
+          }
+        }
+        if (attribut.computed?.expr !== undefined) {
+          this.verifierExpression(entite, nomEntite, attribut.computed.expr, fichier, [...chemin, 'computed', 'expr']);
+        }
+      }
+
+      for (const [nom, relation] of Object.entries(entite.relations ?? {})) {
+        const chemin = [...base, 'relations', nom];
+        const cible = this.resoudreEntite(m, relation.target, fichier, pointeur(...chemin, 'target'));
+        if (!cible || !relation.inverse) continue;
+        if (!cible.locale) {
+          this.erreur('inverse-inter-modules', fichier, pointeur(...chemin, 'inverse'),
+            `une relation vers un autre module ne peut pas déclarer d'inverse : ce serait modifier l'entité « ${relation.target} »`);
+          continue;
+        }
+        const inverse = cible.entite.relations?.[relation.inverse];
+        if (!inverse) {
+          this.erreur('reference-inconnue', fichier, pointeur(...chemin, 'inverse'),
+            `la relation inverse « ${relation.inverse} » n'existe pas dans « ${cible.nom} »`);
+        } else if (inverse.target !== nomEntite && inverse.target !== `${m.nom}:${nomEntite}`) {
+          // Une cible inexistante est déjà signalée sur la relation inverse elle-même.
+          if (m.domain.entities[inverse.target.replace(`${m.nom}:`, '')] || inverse.target.includes(':')) {
+            this.erreur('inverse-incoherente', fichier, pointeur(...chemin, 'inverse'),
+              `la relation « ${cible.nom}.${relation.inverse} » pointe vers « ${inverse.target} » et non vers « ${nomEntite} »`);
+          }
+        } else if (inverse.inverse && inverse.inverse !== nom && entite.relations[inverse.inverse]) {
+          // Si l'inverse déclaré en face n'existe pas, l'erreur est signalée de l'autre côté.
+          this.erreur('inverse-incoherente', fichier, pointeur(...chemin, 'inverse'),
+            `« ${cible.nom}.${relation.inverse} » déclare « ${inverse.inverse} » comme inverse, et non « ${nom} »`);
+        }
+      }
+
+      (entite.constraints ?? []).forEach((contrainte, i) => {
+        const chemin = [...base, 'constraints', i];
+        for (const cle of ['field', 'than']) {
+          if (contrainte[cle] && !this.membre(entite, contrainte[cle])) {
+            this.erreur('reference-inconnue', fichier, pointeur(...chemin, cle), `« ${contrainte[cle]} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
+          }
+        }
+        if (contrainte.expr !== undefined) this.verifierExpression(entite, nomEntite, contrainte.expr, fichier, [...chemin, 'expr']);
+        if (contrainte.when !== undefined) this.verifierExpression(entite, nomEntite, contrainte.when, fichier, [...chemin, 'when']);
+      });
+
+      if (entite.behaviors?.dataScope && !this.membre(entite, entite.behaviors.dataScope)) {
+        this.erreur('reference-inconnue', fichier, pointeur(...base, 'behaviors', 'dataScope'),
+          `le cloisonnement porte sur « ${entite.behaviors.dataScope} », qui n'est ni un attribut ni une relation de « ${nomEntite} »`);
+      }
+    }
+  }
+
+  verifierExpression(entite, nomEntite, expr, fichier, base) {
+    parcourirExpression(expr, (type, chemin, details) => {
+      const ptr = pointeur(...base, ...chemin);
+      if (type === 'operateur-inconnu') {
+        this.erreur('operateur-inconnu', fichier, ptr,
+          `l'opérateur « ${details.op} » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme (${Object.keys(OPERATEURS_PLATEFORME).join(', ')}) ; sinon, utiliser toImplement`);
+      } else if (type === 'arite') {
+        this.erreur('arite-operateur', fichier, ptr, `« ${details.op} » attend ${details.attendu} argument(s), ${details.obtenu} fourni(s)`);
+      } else if (type === 'variable') {
+        const racine = details.nom.split('.')[0];
+        if (!this.membre(entite, racine)) {
+          this.erreur('reference-inconnue', fichier, ptr, `la variable « ${details.nom} » ne correspond à aucun attribut ni relation de « ${nomEntite} »`);
+        }
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- cycles
+
+  verifierCycles() {
+    const etat = new Map(); // undefined : non visité, 1 : en cours, 2 : terminé
+    const pile = [];
+    const signales = new Set();
+    const visiter = (nom) => {
+      etat.set(nom, 1);
+      pile.push(nom);
+      const m = this.examinable(nom);
+      for (const dep of m?.module.dependsOn ?? []) {
+        if (dep.module === nom || !this.modules.has(dep.module)) continue;
+        if (etat.get(dep.module) === 1) {
+          const cycle = [...pile.slice(pile.indexOf(dep.module)), dep.module];
+          const cle = [...cycle].slice(0, -1).sort().join(',');
+          if (!signales.has(cle)) {
+            signales.add(cle);
+            this.erreur('cycle-dependances', m.fichiers.module, '/dependsOn', `cycle de dépendances entre modules : ${cycle.join(' → ')}`);
+          }
+        } else if (!etat.get(dep.module)) {
+          visiter(dep.module);
+        }
+      }
+      pile.pop();
+      etat.set(nom, 2);
+    };
+    for (const nom of this.modules.keys()) if (!etat.get(nom)) visiter(nom);
+  }
+}

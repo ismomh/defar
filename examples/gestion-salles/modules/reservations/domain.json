@@ -41,7 +41,7 @@
     "Reservation": {
       "label": { "singular": "Réservation", "plural": "Réservations" },
       "display": "objet",
-      "visibility": "private",
+      "visibility": "public",
       "attributes": {
         "objet": { "type": "text", "required": true, "maxLength": 200 },
         "debut": { "type": "datetime", "required": true, "notInPast": true },
