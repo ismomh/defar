@@ -1,0 +1,484 @@
+# Fabrique applicative — Synthèse du métamodèle
+
+Réflexion du 30 novembre et du 1er décembre 2026. Document de travail, à relire et affiner.
+
+Source : [doc Claude](https://claude.ai/artifact/TLqQx5Rag5DxbxB9hyisZD). Ce fichier en est l'export ; en cas de divergence, c'est le dépôt qui fait foi pour le développement.
+
+## 1. Rappel de l'idée
+
+Une plateforme web pour créer rapidement des applications de gestion interne. L'application est décrite par des métadonnées (modèle de données, écrans, règles de gestion, workflows), puis générée à partir de templates (Jmix/Vaadin aujourd'hui). Les métadonnées forment un langage de haut niveau, indépendant de la stack, réutilisable pour régénérer l'application sur une autre technologie.
+
+L'utilisateur principal est un **analyste** (non développeur) qui spécifie l'application par la discussion et l'interface graphique, avant qu'elle passe entre les mains d'un développeur.
+
+## 2. Format des métadonnées
+
+- Format : JSON, validé par JSON Schema.
+- Intérêts : validation automatique, autocomplétion dans les éditeurs, production fiable par les LLM.
+- L'humain édite peu le JSON directement : la saisie passe par la discussion et l'interface graphique.
+- Organisation en fichiers séparés par bloc, pour des diffs Git lisibles et un travail ciblé des agents.
+- Une étape de validation globale vérifie la cohérence entre fichiers (ex. un écran référence une entité existante).
+
+## 3. Structure générale
+
+### Plateforme et projets
+
+- La plateforme héberge plusieurs projets.
+- Chaque projet possède un **manifeste** à la racine : nom, version, cible de génération, design system, liste des modules, assemblage du menu.
+
+### Modules
+
+- Une application est composée d'un ou plusieurs modules. Une petite application = un seul module.
+- Chaque module a son dossier et déclare ce qu'il **expose** et ce dont il **dépend**.
+- Liens entre modules : références directes autorisées uniquement vers les éléments déclarés publics par le module cible, avec dépendance déclarée. Le validateur refuse tout le reste.
+- Bénéfice : simplicité pour les applis internes, frontières claires si un module doit un jour devenir un service séparé.
+
+### Organisation interne d'un module
+
+- Le **domaine** (entités, attributs, relations, contraintes) est partagé au niveau du module.
+- Chaque **fonctionnalité** (ex. « Réserver une salle », « Valider une réservation ») regroupe : ses écrans, ses règles de gestion, son workflow, les rôles autorisés, ses points d'entrée.
+
+## 4. Points d'entrée d'une fonctionnalité
+
+### Menus
+
+- Chaque fonctionnalité déclare ses entrées de menu : libellé, icône, catégorie suggérée.
+- Le manifeste assemble le menu final : ordre des modules, regroupements, surcharges.
+- Les droits s'appliquent automatiquement : sans accès à la fonctionnalité, l'entrée disparaît.
+
+### API
+
+- Une API est un point d'entrée au même titre qu'un écran ; écran et API partagent les mêmes règles et le même workflow.
+- Description abstraite : opération, entrées, sorties, entité concernée, rôles ou clients autorisés.
+- Génération d'un contrat OpenAPI et de l'implémentation (REST Jmix).
+- Visibilité : **interne** (entre applications) ou **externe** (partenaires).
+- Authentification déclarée (ex. OAuth2 via Keycloak pour l'externe).
+- Versionnage obligatoire pour les API externes.
+- À distinguer des éléments exposés aux autres modules en interne.
+
+### Événements
+
+- Échanges asynchrones du type « réservation validée » : voir section 10.
+
+## 5. Extensibilité par types d'éléments
+
+- Chaque élément d'une fonctionnalité a un **type** : écran, API, rapport, job, etc.
+- Chaque type est défini par son propre JSON Schema et son propre générateur, enregistrés comme **plugins**.
+- Ajouter une notion nouvelle = ajouter un schéma et un générateur, sans toucher au noyau.
+- Un module du catalogue peut **apporter ses propres types d'éléments** (ex. le module moteur de workflow fournit le type `workflow`). Plugins et catalogue sont donc un seul mécanisme ; le noyau reste minimal (projets, modules, domaine).
+- Atout pour une publication open source : la communauté peut ajouter ses propres types.
+
+Types candidats à prévoir :
+
+- Traitements planifiés (batchs, synchronisations)
+- Notifications (mails, alertes)
+- Rapports et exports (PDF, Excel)
+- Imports de données
+- Audit et historique
+- Paramètres de l'application
+- Données de référence initiales
+- Événements
+
+## 6. Catalogue de modules partagés
+
+- Des modules transverses, spécifiés et générés une fois via le même processus, sont publiés dans un **catalogue** avec une version.
+- Leurs métadonnées restent consultables ; l'artefact compilé est stocké (ex. Artifactory).
+- Un projet les référence dans son manifeste par nom et version, comme une dépendance Maven ou un add-on Jmix.
+- Le module apparaît dans le projet, ses entités publiques sont utilisables, ses entrées de menu s'intègrent. Il n'est pas régénéré.
+
+### Personnalisation
+
+- Possible uniquement si le module la prévoit.
+- Le module déclare ses **points d'extension** : ajout d'attributs à une entité, masquage d'un écran, surcharge d'une règle, etc.
+- Le validateur refuse toute modification hors de ces points.
+- Des points d'extension stables entre versions permettent les montées de version sans casse.
+
+## 7. Schéma du domaine
+
+Le domaine est défini au niveau du module, dans `domain.json`. Il décrit le métier, jamais la technique : ce sont les générateurs qui traduisent.
+
+### Entité
+
+Chaque entité comporte :
+
+- **Identité** : nom technique, libellé (singulier et pluriel), description, attribut d'affichage (ex. le nom d'une salle).
+- **Attributs** : liste typée (voir ci-dessous).
+- **Relations** vers d'autres entités du module ou vers les entités publiques d'un module dépendant.
+- **Contraintes** portant sur plusieurs attributs.
+- **Comportements** transverses.
+- **Visibilité** : `public` (utilisable par les autres modules) ou `private` (défaut).
+
+### Types métier des attributs
+
+| Type | Options principales | Traduction Jmix indicative |
+|---|---|---|
+| `text` | longueur max, multiligne, motif | String |
+| `integer` / `decimal` | min, max, précision | Integer / BigDecimal |
+| `amount` | devise, précision | BigDecimal |
+| `date` / `datetime` / `time` | min, max, « pas dans le passé » | LocalDate / LocalDateTime / LocalTime |
+| `boolean` | valeur par défaut | Boolean |
+| `email` / `phone` / `url` | format | String + validateur |
+| `file` / `image` | types acceptés, taille max | FileRef |
+| `enum` | référence à une énumération | EnumClass |
+| `reference` | référence à une liste de référence | Entité de référence |
+
+Options communes à tous les types : obligatoire, unique, valeur par défaut, lecture seule, libellé, aide à la saisie.
+
+### Relations
+
+- Cardinalités : `manyToOne`, `oneToMany`, `manyToMany`, `oneToOne`.
+- Indicateur de **composition** : les éléments liés sont créés, modifiés et supprimés avec le parent (ex. une commande et ses lignes).
+- Relation inverse optionnelle, nommée.
+
+### Énumérations et listes de référence
+
+- **Énumération** : liste figée dans le modèle, pour ce qui pilote la logique (ex. statuts d'un workflow). Non modifiable par les utilisateurs.
+- **Liste de référence** : entité générée avec son écran d'administration, modifiable par les utilisateurs (ex. types de salle).
+- **Nomenclature** (à confirmer) : type générique code, libellé, ordre, actif, pour éviter de créer une entité par petite liste.
+
+### Comportements
+
+Activés par défaut, désactivables entité par entité (ex. table de logs volumineuse) :
+
+- Audit (créé par, créé le, modifié par, modifié le)
+- Suppression logique
+- Verrouillage optimiste
+
+Optionnels : historisation des versions, cloisonnement des données (par structure, agence, etc.).
+
+### Contraintes et attributs calculés
+
+Trois niveaux, du plus simple au plus libre :
+
+1. **Contraintes prédéfinies** paramétrées : `after`, `greaterThan`, `requiredIf`, `between`…
+2. **Expressions structurées** en JSON Logic, interprétables sur toutes les stacks.
+3. **Règle à développer** : décrite en langage naturel, marquée `toImplement`. Le générateur crée le squelette, le développeur l'implémente.
+
+L'analyste ne voit jamais le format technique : il formule la règle en français ou la choisit dans une liste, l'agent la traduit puis la reformule pour confirmation.
+
+### Exemple
+
+```json
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutReservation": ["BROUILLON", "SOUMISE", "VALIDEE", "REJETEE"]
+  },
+  "entities": {
+    "Reservation": {
+      "label": { "singular": "Réservation", "plural": "Réservations" },
+      "display": "objet",
+      "visibility": "private",
+      "attributes": {
+        "objet": { "type": "text", "required": true, "maxLength": 200 },
+        "debut": { "type": "datetime", "required": true },
+        "fin": { "type": "datetime", "required": true },
+        "participants": { "type": "integer", "min": 1 },
+        "statut": { "type": "enum", "enum": "StatutReservation", "default": "BROUILLON", "readOnly": true },
+        "duree": {
+          "type": "decimal",
+          "computed": { "description": "Durée en heures entre début et fin", "expr": { "hoursBetween": [{ "var": "debut" }, { "var": "fin" }] } }
+        }
+      },
+      "relations": {
+        "salle": { "kind": "manyToOne", "target": "Salle", "required": true },
+        "demandeur": { "kind": "manyToOne", "target": "rh:Agent" }
+      },
+      "constraints": [
+        { "rule": "after", "field": "fin", "than": "debut", "message": "La fin doit être après le début" },
+        { "rule": "toImplement", "description": "Une salle ne peut pas être réservée deux fois sur le même créneau" }
+      ],
+      "behaviors": { "audit": true, "softDelete": true, "optimisticLock": true }
+    }
+  }
+}
+```
+
+Le préfixe `rh:` désigne une entité publique d'un module dont `reservations` dépend.
+
+## 8. Écrans, règles, workflows et sécurité
+
+Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un **élément typé** (section 5) : son schéma et son générateur peuvent être fournis par un module.
+
+### Écrans
+
+- Le vocabulaire des écrans **reprend le format JSON de la librairie de wireframes** (générique, maintenue en interne : `ismomh/wf`). Une seule source : le wireframe est la vue éditable de l'écran, pas un simple dessin.
+- La librairie évolue si besoin pour couvrir le vocabulaire de la plateforme.
+- L'analyste part d'un **modèle d'écran** : liste, formulaire, maître-détail, tableau de bord, assistant multi-étapes, calendrier.
+- Choix d'un modèle + d'une entité → écran par défaut généré depuis le domaine, puis ajustement par la discussion ou directement sur le wireframe (aller-retour vers les métadonnées).
+- Ajouts propres à la plateforme par-dessus le format wireframe :
+  - `bind` : lien d'un champ ou d'une colonne vers un attribut du domaine ;
+  - `action` : bouton relié à une transition de workflow ou à une opération (export, impression…) ;
+  - `roles` : visibilité d'un composant ou d'une action.
+- Le générateur Jmix fait la correspondance composant générique → composant Vaadin/Jmix.
+
+```json
+{
+  "type": "screen",
+  "id": "reservation-detail",
+  "template": "form",
+  "entity": "Reservation",
+  "layout": {
+    "tabs": [
+      { "label": "Général", "fields": [
+        { "bind": "objet" }, { "bind": "salle" },
+        { "row": [{ "bind": "debut" }, { "bind": "fin" }] }
+      ]},
+      { "label": "Participants", "fields": [{ "bind": "participants" }] }
+    ]
+  },
+  "actions": [
+    { "label": "Soumettre", "transition": "soumettre" },
+    { "label": "Valider", "transition": "valider", "roles": ["gestionnaire-salles"] }
+  ]
+}
+```
+
+### Règles de gestion
+
+Un seul mécanisme pour toutes les règles, quel que soit l'endroit où elles servent :
+
+| Usage | Exemple |
+|---|---|
+| Validation | La fin est après le début |
+| Calcul | Durée = fin − début |
+| Condition de transition | Le nombre de participants ≤ capacité de la salle |
+| Désignation d'un approbateur | Le responsable de la structure du demandeur |
+| Filtre d'accès aux données | Un agent ne voit que ses réservations |
+
+Mêmes trois niveaux que pour le domaine : prédéfinie, expression JSON Logic, ou `toImplement` décrite en langage naturel.
+
+Les règles prédéfinies les plus courantes forment une bibliothèque extensible (ex. `currentUser`, `managerOf`, `roleMembers`, `sameStructureAs`). Elles s'appuient sur des **sources** déclarées (SIRH, annuaire, table locale) sans que la règle connaisse l'implémentation.
+
+### Workflows
+
+- Le **moteur** n'appartient pas à l'application : il est apporté par un module du catalogue (ex. BusinessLifecycle, qui pourra évoluer pour suivre le modèle générique). Ce module fournit aussi le type d'élément `workflow` et son éditeur.
+- L'application ne fait que **déclarer** son workflow :
+  - une **machine à états** attachée à une entité (états, état initial, états finaux) ;
+  - des **transitions** : rôle autorisé, conditions, actions déclenchées (notification, mise à jour d'un champ, événement) ;
+  - des **circuits d'approbation** sur certains états.
+- Circuit d'approbation :
+  - une liste d'**étapes**, chacune avec son approbateur : rôle, personne, ou **règle** (approbateur dynamique) ;
+  - mode séquentiel ou parallèle ; quorum « tous » ou « un seul » ;
+  - délai avec relance ou escalade ; délégation possible ;
+  - étapes **conditionnelles** (ex. directeur au-delà d'un montant).
+- Pour l'analyste, le workflow se dessine comme un diagramme d'états.
+
+```json
+{
+  "type": "workflow",
+  "provider": "business-lifecycle",
+  "entity": "Reservation",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "transitions": [
+    { "id": "soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["agent"] },
+    { "id": "valider", "from": "SOUMISE", "to": "VALIDEE", "approval": "circuit-validation",
+      "onComplete": [{ "notify": { "to": { "var": "demandeur" }, "template": "reservation-validee" } }] },
+    { "id": "rejeter", "from": "SOUMISE", "to": "REJETEE", "requires": ["commentaire"] }
+  ],
+  "approvals": {
+    "circuit-validation": {
+      "steps": [
+        { "label": "Chef de service", "approver": { "rule": "managerOf", "of": { "var": "demandeur" } }, "timeout": "P2D", "onTimeout": "remind" },
+        { "label": "Directeur", "approver": { "role": "directeur" },
+          "when": { ">": [{ "var": "participants" }, 50] } }
+      ],
+      "mode": "sequential"
+    }
+  }
+}
+```
+
+### Sécurité
+
+- **Droits fonctionnels** : chaque module déclare ses rôles ; pour chaque rôle, les fonctionnalités accessibles, puis plus finement les entités et attributs en lecture ou écriture. Présentation analyste : une matrice rôles × fonctionnalités à cocher.
+- **Droits sur les données** : filtres exprimés comme des règles de gestion (ex. « ne voit que les réservations de son service »).
+- **Rôles des modules importés** = briques. Le projet compose ses rôles applicatifs à partir d'elles :
+  - **désactiver** : ne pas exposer un rôle du module ;
+  - **restreindre** : dériver un rôle en retirant des droits (toujours permis) ;
+  - **étendre** : ajouter des droits, uniquement via les points d'extension du module.
+- Principe : un projet peut toujours être plus strict qu'un module, jamais ouvrir ce que le module n'a pas prévu.
+- L'**authentification** (Keycloak, LDAP…) ne fait pas partie du modèle métier : elle se configure dans le manifeste.
+
+## 9. Manifeste et descripteur de module
+
+### Arborescence d'un projet
+
+```
+gestion-salles/
+├── app.json                      # manifeste du projet
+└── modules/
+    └── reservations/
+        ├── module.json           # descripteur du module
+        ├── domain.json           # entités, énumérations
+        ├── roles.json            # rôles du module
+        └── features/
+            ├── reserver-salle/
+            │   ├── feature.json  # libellé, rôles, points d'entrée
+            │   ├── screens/
+            │   ├── rules.json
+            │   └── workflow.json
+            └── valider-reservation/
+                └── …
+```
+
+Les modules du catalogue n'apparaissent pas dans `modules/` : ils sont seulement référencés dans le manifeste.
+
+### Manifeste du projet (`app.json`)
+
+Contenu :
+
+- **Identité** : nom, libellé, version, description.
+- **Cible de génération** : générateur (ex. `jmix`) et sa version, template de projet.
+- **Design system** : thème, couleurs principales, logo.
+- **Modules locaux** : liste des dossiers de `modules/`.
+- **Modules du catalogue** : nom + version (contrainte de version comme Maven).
+- **Personnalisations** des modules importés, limitées à leurs points d'extension.
+- **Rôles applicatifs** composés à partir des rôles des modules.
+- **Menu** : ordre des modules, regroupements, surcharges.
+- **Authentification** : fournisseur et paramètres.
+- **Livraison** : cible de déploiement (Compose, Kubernetes, Helm), observabilité.
+
+```json
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "gestion-salles",
+  "label": "Gestion des salles",
+  "version": "0.1.0",
+  "target": { "generator": "jmix", "generatorVersion": "2.x", "template": "jmix-standard" },
+  "designSystem": { "theme": "institutionnel", "primaryColor": "#0B3D6E" },
+  "modules": {
+    "local": ["reservations"],
+    "catalog": [
+      { "name": "rh-socle", "version": "^1.4" },
+      { "name": "business-lifecycle", "version": "^2.0" }
+    ]
+  },
+  "customizations": {
+    "rh-socle": { "hide": ["screens.agent-carriere"] }
+  },
+  "roles": {
+    "gestionnaire-salles": { "includes": ["reservations:gestionnaire", "rh-socle:lecteur"] },
+    "agent": { "includes": ["reservations:demandeur"] }
+  },
+  "menu": [
+    { "group": "Réservations", "from": "reservations" },
+    { "group": "Administration", "items": ["reservations:types-salle", "rh-socle:structures"] }
+  ],
+  "auth": { "provider": "keycloak" },
+  "delivery": { "targets": ["compose", "helm"], "observability": "opentelemetry" }
+}
+```
+
+### Descripteur de module (`module.json`)
+
+Contenu :
+
+- **Identité** : nom (sert de préfixe, ex. `rh:`), libellé, version.
+- **Dépendances** : modules dont il utilise les éléments publics, avec version.
+- **Exports** : entités, rôles, API, événements mis à disposition des autres modules.
+- **Types d'éléments fournis** (optionnel) : schéma, éditeur et générateurs, quand le module apporte un moteur (ex. workflow).
+- **Points d'extension** : ce qu'un projet consommateur peut ajouter, masquer ou surcharger.
+- **Fonctionnalités** : liste des dossiers de `features/`.
+
+```json
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "reservations",
+  "label": "Réservations",
+  "version": "0.1.0",
+  "dependsOn": [
+    { "module": "rh-socle", "uses": ["entities.Agent", "rules.managerOf"] },
+    { "module": "business-lifecycle", "uses": ["elementTypes.workflow"] }
+  ],
+  "exports": {
+    "entities": { "Salle": "read", "Reservation": "read" },
+    "roles": ["demandeur", "gestionnaire"],
+    "events": ["ReservationValidee"]
+  },
+  "extensionPoints": {
+    "entities.Salle.attributes": "add",
+    "screens.reservation-detail": ["hide", "addFields"],
+    "rules.capaciteMax": "override"
+  },
+  "features": ["reserver-salle", "valider-reservation"]
+}
+```
+
+### Validation globale
+
+Avant toute génération, un validateur vérifie :
+
+- chaque fichier contre son JSON Schema ;
+- les références : un `bind` pointe vers un attribut existant, une transition vers des états existants, une entité d'un autre module vers un export déclaré ;
+- les dépendances : pas de cycle, versions compatibles ;
+- les personnalisations : uniquement sur des points d'extension déclarés ;
+- les rôles : aucune extension de droits hors points d'extension.
+
+## 10. Événements asynchrones
+
+Les événements complètent les API synchrones : un module signale qu'un fait métier s'est produit, sans savoir qui s'y intéresse.
+
+### Modèle
+
+- Un événement est nommé au passé (ex. `ReservationValidee`), rattaché à une entité, avec une **charge utile** décrite comme une liste d'attributs typés (mêmes types que le domaine).
+- Il est **versionné**, comme une API externe, pour ne pas casser les consommateurs quand le modèle évolue.
+- Visibilité : `module` (interne au module), `app` (autres modules du projet, déclaré dans `exports`), ou `external` (systèmes tiers).
+
+### Publication
+
+Un événement peut être émis :
+
+- par une **transition de workflow** (`onComplete`) ;
+- par un **cycle de vie d'entité** (création, modification d'un champ, suppression) ;
+- par une **règle** ou un **traitement planifié**.
+
+### Abonnement
+
+- Une fonctionnalité déclare les événements qu'elle écoute et la réaction : mise à jour d'une entité, notification, démarrage d'un workflow, appel d'une API, ou règle `toImplement`.
+- Un module ne peut s'abonner qu'aux événements exportés par ses dépendances.
+
+### Livraison
+
+- Le modèle ne dit rien du transport : c'est le générateur et la configuration du manifeste qui choisissent (événements Spring en mémoire pour un seul déploiement, Kafka ou RabbitMQ entre applications, webhooks pour l'externe).
+- Options déclaratives : garantie (au moins une fois), ordre par entité, nombre de tentatives, file d'erreurs.
+- Pour une publication fiable, le générateur peut appliquer le patron *outbox* (événement enregistré dans la même transaction que la donnée).
+
+### Exemple
+
+```json
+{
+  "type": "event",
+  "name": "ReservationValidee",
+  "version": 1,
+  "entity": "Reservation",
+  "visibility": "app",
+  "payload": {
+    "reservationId": { "type": "text" },
+    "salle": { "type": "text" },
+    "debut": { "type": "datetime" },
+    "fin": { "type": "datetime" }
+  },
+  "emittedBy": { "workflow": "reservation", "transition": "valider" }
+}
+```
+
+```json
+{
+  "type": "subscription",
+  "event": "reservations:ReservationValidee",
+  "reaction": { "notify": { "to": { "role": "logistique" }, "template": "preparer-salle" } }
+}
+```
+
+Comme les autres notions, `event` et `subscription` sont des types d'éléments : un module « messagerie » pourrait les fournir avec leurs générateurs.
+
+## 11. Prochaines étapes
+
+- Relire et valider les sections 7 à 10.
+- Trancher sur le type générique « nomenclature ».
+- Rédiger les premiers JSON Schema (`app`, `module`, `domain`) et le validateur global.
+- Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans.
+- Définir la bibliothèque initiale de règles prédéfinies et les sources (SIRH, annuaire).
+- Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation.
+- Prototyper le générateur Jmix sur un cas réel simple (ex. réservation de salles).
