@@ -12,7 +12,7 @@ if (positionals.length !== 1) {
   console.error('Usage : npm run valider -- <dossier-du-projet> [--catalogue <dossier-du-catalogue>]');
   process.exit(2);
 }
-const { valide, anomalies } = validerProjet(positionals[0], { catalogue: values.catalogue });
+const { valide, anomalies } = await validerProjet(positionals[0], { catalogue: values.catalogue });
 if (anomalies.length) console.log(formaterAnomalies(anomalies));
 const nb = (g) => anomalies.filter((a) => a.gravite === g).length;
 console.log(`\n${valide ? 'Projet valide' : 'Projet invalide'} : ${nb('erreur')} erreur(s), ${nb('avertissement')} avertissement(s).`);

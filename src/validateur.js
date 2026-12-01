@@ -6,6 +6,8 @@ import { pointeur } from './anomalies.js';
 import { parcourirExpression, OPERATEURS_PLATEFORME } from './operateurs.js';
 import { respecte, compatibles } from './versions.js';
 import { readFileSync } from 'node:fs';
+import { ajvPartage, valider } from './schemas.js';
+import { validateurCharge } from './types.js';
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
 const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles']);
@@ -15,8 +17,8 @@ const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder'
 const COMPOSANTS_A_COLONNES = new Set(['wf-table', 'wf-list']);
 
 /** Charge puis vérifie un projet. Renvoie { valide, anomalies }. */
-export function validerProjet(dossier, options = {}) {
-  return verifierProjet(chargerProjet(dossier, options));
+export async function validerProjet(dossier, options = {}) {
+  return verifierProjet(await chargerProjet(dossier, options));
 }
 
 /** Vérifie un projet déjà chargé (voir chargerProjet). */
@@ -56,6 +58,7 @@ class Verification {
       if (!this.examinable(m.nom)) continue;
       this.verifierDescripteur(m);
       this.verifierDomaine(m);
+      this.verifierElements(m);
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
       this.verifierEcrans(m);
@@ -425,6 +428,7 @@ class Verification {
           this.erreur('reference-inconnue', fichier, pointeur(...base, 'entity'), `l'entité « ${api.entity} » n'existe pas dans le module « ${m.nom} »`);
           return;
         }
+        if (api.transition) this.verifierTransition(m, api.entity, api.transition, fichier, pointeur(...base, 'transition'));
         (api.fields ?? []).forEach((champ, j) => {
           if (!this.membre(entite, champ)) {
             this.erreur('reference-inconnue', fichier, pointeur(...base, 'fields', j), `« ${champ} » n'est ni un attribut ni une relation de « ${api.entity} »`);
@@ -495,6 +499,149 @@ class Verification {
           `aucun rôle de roles.json n'a accès à la fonctionnalité « ${f} » : elle sera inaccessible`);
       }
     });
+  }
+
+  // ---------------------------------------------------------------- éléments typés
+
+  /**
+   * Éléments typés des fonctionnalités (workflow.json…) : résolution du type auprès des dépendances,
+   * validation contre le schéma fourni, puis appel du validateur du type avec un contexte.
+   * Renseigne m._transitions (entité → Set d'identifiants) et m._transitionsCompletes.
+   */
+  verifierElements(m) {
+    m._transitions = new Map();
+    m._transitionsCompletes = true;
+    const origines = new Map(); // « entité:transition » → fichier qui la déclare
+    for (const f of m.features.values()) {
+      for (const { document: element, fichier } of f.elements?.values() ?? []) {
+        if (!element) { m._transitionsCompletes = false; continue; }
+        if (typeof element.type !== 'string') {
+          this.erreur('type-element-manquant', fichier, '/type', "un élément de fonctionnalité doit déclarer son type (ex. « type »: « workflow »)");
+          m._transitionsCompletes = false;
+          continue;
+        }
+        const fournisseur = this.resoudreType(m, element.type, fichier);
+        if (!fournisseur) { m._transitionsCompletes = false; continue; }
+        const { valide, erreurs } = valider(ajvPartage(), fournisseur.schemaId, element);
+        for (const e of erreurs) this.erreur('schema', fichier, e.instancePath, e.message);
+        if (!valide) { m._transitionsCompletes = false; continue; }
+        const verifier = fournisseur.validateur && validateurCharge(fournisseur.validateur);
+        if (!verifier) continue;
+        let resultat;
+        try {
+          resultat = verifier(element, this.contexteElement(m, fichier)) ?? {};
+        } catch (e) {
+          this.erreur('validateur-en-echec', fichier, '', `le validateur du type « ${element.type} » a échoué : ${e.message}`);
+          m._transitionsCompletes = false;
+          continue;
+        }
+        if (resultat.incomplet) m._transitionsCompletes = false;
+        for (const t of resultat.transitions ?? []) {
+          const cle = `${t.entity}:${t.id}`;
+          if (origines.has(cle) && origines.get(cle) !== fichier) {
+            this.erreur('transition-en-double', fichier, pointeur(...(t.chemin ?? [])), `la transition « ${t.id} » de « ${t.entity} » est déjà déclarée dans ${origines.get(cle)}`);
+            continue;
+          }
+          origines.set(cle, fichier);
+          if (!m._transitions.has(t.entity)) m._transitions.set(t.entity, new Set());
+          m._transitions.get(t.entity).add(t.id);
+        }
+      }
+    }
+  }
+
+  /** Module qui fournit le type parmi les dépendances de m, ou null (erreur signalée si on peut conclure). */
+  resoudreType(m, type, fichier) {
+    const candidats = [];
+    let inconnu = false;
+    for (const dep of m.module.dependsOn ?? []) {
+      const cible = this.examinable(dep.module);
+      if (!cible) { inconnu = true; continue; }
+      if (cible.module.elementTypes?.[type]) candidats.push({ dep, cible });
+    }
+    if (candidats.length > 1) {
+      this.erreur('type-element-ambigu', fichier, '/type', `le type « ${type} » est fourni par plusieurs dépendances : ${candidats.map((c) => c.dep.module).join(', ')}`);
+      return null;
+    }
+    if (!candidats.length) {
+      if (!inconnu) this.erreur('type-element-inconnu', fichier, '/type', `aucune dépendance du module « ${m.nom} » ne fournit le type « ${type} »`);
+      return null;
+    }
+    const [{ dep, cible }] = candidats;
+    if (dep.uses && !dep.uses.includes(`elementTypes.${type}`)) {
+      this.avertissement('absent-de-uses', fichier, '/type', `le type « ${type} » vient de « ${dep.module} » mais elementTypes.${type} ne figure pas dans uses de la dépendance`);
+    }
+    return cible.types?.[type] ?? null; // null : schéma ou validateur défectueux, déjà signalé
+  }
+
+  /** Contexte offert au validateur d'un type d'élément (voir docs/types-elements.md). */
+  contexteElement(m, fichier) {
+    const entites = m.domain.entities;
+    const ptr = (chemin) => pointeur(...chemin);
+    return {
+      fichier,
+      module: m.nom,
+      entite: (nom) => entites[nom] ?? null,
+      enumeration: (nom) => {
+        const def = m.domain.enums?.[nom];
+        if (!def) return null;
+        return Array.isArray(def) ? [...def] : def.values.map((v) => v.code);
+      },
+      verifierEntite: (nom, chemin) => {
+        if (entites[nom]) return entites[nom];
+        this.erreur('reference-inconnue', fichier, ptr(chemin), `l'entité « ${nom} » n'existe pas dans le module « ${m.nom} »`);
+        return null;
+      },
+      verifierMembre: (nomEntite, nom, chemin) => {
+        const entite = entites[nomEntite];
+        if (!entite || this.membre(entite, nom)) return Boolean(entite);
+        this.erreur('reference-inconnue', fichier, ptr(chemin), `« ${nom} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
+        return false;
+      },
+      verifierRole: (role, chemin) => {
+        if (m.rolesPresents && !m.roles) return true; // roles.json invalide : déjà signalé
+        if (m.roles?.roles?.[role]) return true;
+        this.erreur('reference-inconnue', fichier, ptr(chemin), `le rôle « ${role} » n'est pas déclaré dans roles.json`);
+        return false;
+      },
+      verifierExpression: (nomEntite, expr, chemin) => {
+        const entite = entites[nomEntite];
+        if (entite) this.verifierExpression(entite, nomEntite, expr, fichier, chemin);
+      },
+      verifierRegle: (ref, chemin) => this.verifierRegle(m, ref, fichier, ptr(chemin)),
+      erreur: (code, chemin, message) => this.erreur(code, fichier, ptr(chemin), message),
+      avertissement: (code, chemin, message) => this.avertissement(code, fichier, ptr(chemin), message),
+    };
+  }
+
+  /** Règle « module:règle » exportée par une dépendance déclarée. */
+  verifierRegle(m, ref, fichier, chemin) {
+    const [prefixe, nom] = ref.split(':');
+    const dep = (m.module.dependsOn ?? []).find((d) => d.module === prefixe);
+    if (!dep) {
+      this.erreur('dependance-non-declaree', fichier, chemin, `« ${ref} » : le module « ${m.nom} » ne déclare pas de dépendance vers « ${prefixe} »`);
+      return false;
+    }
+    if (dep.uses && !dep.uses.includes(`rules.${nom}`)) {
+      this.avertissement('absent-de-uses', fichier, chemin, `« ${ref} » est utilisée mais rules.${nom} ne figure pas dans uses de la dépendance`);
+    }
+    const cible = this.examinable(prefixe);
+    if (cible && !(cible.module.exports?.rules ?? []).includes(nom)) {
+      this.erreur('regle-non-exportee', fichier, chemin, `le module « ${prefixe} » n'exporte pas de règle « ${nom} »`);
+      return false;
+    }
+    return true;
+  }
+
+  /** La transition est-elle déclarée par un élément du module pour cette entité ? */
+  verifierTransition(m, nomEntite, transition, fichier, chemin) {
+    if (!m._transitionsCompletes) return; // un élément n'a pas pu être vérifié : on ne conclut pas
+    if (!m._transitions.get(nomEntite)?.has(transition)) {
+      const connues = [...(m._transitions.get(nomEntite) ?? [])];
+      this.erreur('transition-inconnue', fichier, chemin,
+        `aucun workflow du module ne déclare de transition « ${transition} » pour « ${nomEntite} »`
+        + (connues.length ? ` (transitions : ${connues.join(', ')})` : ''));
+    }
   }
 
   // ---------------------------------------------------------------- écrans
@@ -587,6 +734,8 @@ class Verification {
         chemins.forEach((b, i) => this.verifierBind(ctx, b, pointeur(...chemin, 'bind', ...(liste ? [i] : []))));
       }
     }
+
+    if (corps.transition && ctx.entite) this.verifierTransition(ctx.m, ctx.nomEntite, corps.transition, fichier, pointeur(...chemin, 'transition'));
 
     (corps.roles ?? []).forEach((role, i) => {
       const ptr = pointeur(...chemin, 'roles', i);

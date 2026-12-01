@@ -1,0 +1,23 @@
+{
+  "type": "workflow",
+  "entity": "Commande",
+  "stateField": "etat",
+  "initial": "SAISIE",
+  "final": ["LIVREE", "ANNULEE"],
+  "transitions": [
+    { "id": "commander", "from": "SAISIE", "to": "COMMANDEE", "when": { ">": [{ "var": "montant" }, 0] }, "approval": "achats" },
+    { "id": "livrer", "from": "COMMANDEE", "to": "LIVREE", "onComplete": [{ "set": { "field": "livreeLe", "value": { "now": [] } } }, { "emit": "CommandeLivree" }] },
+    { "id": "annuler", "from": ["SAISIE", "COMMANDEE"], "to": "ANNULEE", "onComplete": [{ "notify": { "to": { "role": "acheteur" }, "template": "commande-annulee" } }] }
+  ],
+  "approvals": {
+    "achats": {
+      "mode": "parallel",
+      "quorum": "any",
+      "delegation": true,
+      "steps": [
+        { "label": "Contrôle de gestion", "approver": { "role": "controleur" }, "timeout": "PT48H", "onTimeout": "escalate", "escalateTo": { "user": "directeur.financier" } },
+        { "label": "Responsable", "approver": { "rule": "rh-socle:managerOf", "of": { "var": "demandeur" } } }
+      ]
+    }
+  }
+}

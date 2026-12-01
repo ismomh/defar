@@ -62,7 +62,7 @@ L'utilisateur principal est un **analyste** (non développeur) qui spécifie l'a
 ## 5. Extensibilité par types d'éléments
 
 - Chaque élément d'une fonctionnalité a un **type** : écran, API, rapport, job, etc.
-- Chaque type est défini par son propre JSON Schema et son propre générateur, enregistrés comme **plugins**.
+- Chaque type est défini par son propre JSON Schema, un validateur facultatif (vérification des références) et son propre générateur, enregistrés comme **plugins** : voir [`types-elements.md`](types-elements.md).
 - Ajouter une notion nouvelle = ajouter un schéma et un générateur, sans toucher au noyau.
 - Un module du catalogue peut **apporter ses propres types d'éléments** (ex. le module moteur de workflow fournit le type `workflow`). Plugins et catalogue sont donc un seul mécanisme ; le noyau reste minimal (projets, modules, domaine).
 - Atout pour une publication open source : la communauté peut ajouter ses propres types.
@@ -287,23 +287,26 @@ Les règles prédéfinies les plus courantes forment une bibliothèque extensibl
   - étapes **conditionnelles** (ex. directeur au-delà d'un montant).
 - Pour l'analyste, le workflow se dessine comme un diagramme d'états.
 
+- Un workflow est un fichier de fonctionnalité (`workflow.json`) avec `"type": "workflow"` ; le type est résolu par la dépendance déclarée vers le module qui le fournit (pas de champ `provider`). Les rôles cités sont des rôles du module ; une règle d'approbateur venant d'un autre module est préfixée (`rh-socle:managerOf`). Détails : [`types-elements.md`](types-elements.md).
+
 ```json
 {
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
   "type": "workflow",
-  "provider": "business-lifecycle",
   "entity": "Reservation",
   "stateField": "statut",
   "initial": "BROUILLON",
+  "final": ["VALIDEE", "REJETEE"],
   "transitions": [
-    { "id": "soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["agent"] },
+    { "id": "soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur"] },
     { "id": "valider", "from": "SOUMISE", "to": "VALIDEE", "approval": "circuit-validation",
       "onComplete": [{ "notify": { "to": { "var": "demandeur" }, "template": "reservation-validee" } }] },
-    { "id": "rejeter", "from": "SOUMISE", "to": "REJETEE", "requires": ["commentaire"] }
+    { "id": "rejeter", "from": "SOUMISE", "to": "REJETEE", "roles": ["gestionnaire"], "requires": ["commentaire"] }
   ],
   "approvals": {
     "circuit-validation": {
       "steps": [
-        { "label": "Chef de service", "approver": { "rule": "managerOf", "of": { "var": "demandeur" } }, "timeout": "P2D", "onTimeout": "remind" },
+        { "label": "Chef de service", "approver": { "rule": "rh-socle:managerOf", "of": { "var": "demandeur" } }, "timeout": "P2D", "onTimeout": "remind" },
         { "label": "Directeur", "approver": { "role": "directeur" },
           "when": { ">": [{ "var": "participants" }, 50] } }
       ],
@@ -510,5 +513,5 @@ Comme les autres notions, `event` et `subscription` sont des types d'éléments 
 - ~~Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans~~ : écrans en nœuds wf + ajouts de la plateforme, voir [`schemas.md`](schemas.md).
 - Faire accepter par `wf` les ajouts de la plateforme (`field`, `bind`, `transition`, `operation`, `roles`).
 - Définir la bibliothèque initiale de règles prédéfinies et les sources (SIRH, annuaire).
-- Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation.
+- Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation (schéma et validateur du type `workflow` amorcés dans `examples/catalogue/business-lifecycle`).
 - Prototyper le générateur Jmix sur un cas réel simple (ex. réservation de salles).

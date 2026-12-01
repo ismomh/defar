@@ -8,8 +8,12 @@ import { creerAjv, valider, validerFichier, formaterErreurs, schemaDuFichier } f
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const ici = fileURLToPath(new URL('.', import.meta.url));
-const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen'];
+const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen', 'workflow'];
 const ajv = creerAjv();
+// Types d'éléments fournis par le catalogue d'exemple : leur schéma vit avec le module qui les fournit.
+const SCHEMA_WORKFLOW = JSON.parse(readFileSync(join(racine, 'examples/catalogue/business-lifecycle/schemas/workflow.schema.json'), 'utf8'));
+ajv.addSchema(SCHEMA_WORKFLOW);
+const idDe = (schema) => (schema === 'workflow' ? SCHEMA_WORKFLOW.$id : schema);
 
 const lireJson = (chemin) => JSON.parse(readFileSync(chemin, 'utf8'));
 const listerJson = (dossier) => readdirSync(dossier).filter((f) => f.endsWith('.json')).sort();
@@ -59,7 +63,7 @@ describe('exemples valides', () => {
   for (const schema of SCHEMAS) {
     for (const nom of listerJson(join(ici, 'valides', schema))) {
       test(`${schema}/${nom}`, () => {
-        const { valide, erreurs } = valider(ajv, schema, lireJson(join(ici, 'valides', schema, nom)));
+        const { valide, erreurs } = valider(ajv, idDe(schema), lireJson(join(ici, 'valides', schema, nom)));
         assert.ok(valide, `erreurs inattendues :\n${formaterErreurs(erreurs)}`);
       });
     }
@@ -77,7 +81,7 @@ describe('exemples invalides', () => {
   for (const cas of presents) {
     test(cas, () => {
       const [schema] = cas.split('/');
-      const { valide, erreurs } = valider(ajv, schema, lireJson(join(ici, 'invalides', cas)));
+      const { valide, erreurs } = valider(ajv, idDe(schema), lireJson(join(ici, 'invalides', cas)));
       assert.equal(valide, false, 'le document aurait dû être refusé');
       const { chemin, motCle } = attendus[cas];
       assert.ok(
@@ -91,7 +95,7 @@ describe('exemples invalides', () => {
 describe('schémas', () => {
   test('les schémas sont eux-mêmes valides (draft 2020-12, mode strict)', () => {
     for (const schema of SCHEMAS) {
-      assert.ok(ajv.getSchema(`https://fabrique.local/schemas/${schema}/v1.json`), schema);
+      assert.ok(ajv.getSchema(schema === "workflow" ? SCHEMA_WORKFLOW.$id : `https://fabrique.local/schemas/${schema}/v1.json`), schema);
     }
   });
 });

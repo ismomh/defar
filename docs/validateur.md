@@ -18,7 +18,7 @@ Sans catalogue, les références vers ses modules ne sont vérifiées qu'en part
 
 ## Vérifications
 
-Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs simplifiées pour rester lisibles). Un fichier invalide est écarté des vérifications suivantes, pour ne pas produire d'erreurs en cascade.
+Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs simplifiées pour rester lisibles) ; un élément typé l'est contre le schéma fourni par le module de son type, puis par le validateur de ce type (voir [`types-elements.md`](types-elements.md), qui liste aussi les vérifications du type `workflow`). Un fichier invalide est écarté des vérifications suivantes, pour ne pas produire d'erreurs en cascade.
 
 | Code | Fichier | Vérification |
 |---|---|---|
@@ -62,6 +62,12 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `attribut-inconnu` ⚠ | screens/*.json | Attribut ou slot inconnu du composant wf, ou non prévu pour `field` |
 | `bind-sans-entite`, `bind-multiple` | screens/*.json | Un `bind` suppose une entité d'écran ; une liste de `bind` est réservée aux tableaux et listes |
 | `role-sans-acces` ⚠ | screens/*.json | Le rôle d'un composant a accès à la fonctionnalité de l'écran |
+| `type-element-invalide` | module.json (fournisseur) | Le schéma et le validateur déclarés dans `elementTypes` existent et sont utilisables |
+| `type-element-manquant`, `type-element-inconnu`, `type-element-ambigu` | élément (workflow.json…) | L'élément déclare un type fourni par une seule dépendance du module |
+| `validateur-en-echec` | élément | Le validateur du type s'exécute sans exception |
+| `transition-inconnue` | screens/*.json, feature.json | Une transition citée par un bouton ou une API est déclarée par un workflow du module, pour la même entité |
+| `transition-en-double` | élément | Une transition n'est déclarée que par un seul workflow |
+| `regle-non-exportee` | élément | Une règle `module:règle` est exportée par son module |
 | `catalogue-non-verifie` ⚠ | app.json | Rappel quand les métadonnées du catalogue ne sont pas fournies |
 
 ⚠ : avertissement.
@@ -83,9 +89,8 @@ Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`)
 
 Ces éléments n'ont pas encore de schéma ; leurs références ne sont donc pas contrôlées :
 
-- workflow (`workflow.json`) : les transitions citées par les boutons (`transition`) et par les API `transition` ;
 - règles (`rules.json`) ;
-- événements : `exports.events` ;
+- événements : `exports.events`, actions `emit` des workflows ;
 - les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent.
 
 ## Visibilité des entités

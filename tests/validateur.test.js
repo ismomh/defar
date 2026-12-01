@@ -19,9 +19,10 @@ const RH = '../catalogue/rh-socle/module.json';
 const ROLES = 'modules/reservations/roles.json';
 const FEATURE = (nom) => `modules/reservations/features/${nom}/feature.json`;
 const ECRAN = (feature, id) => `modules/reservations/features/${feature}/screens/${id}.json`;
+const WORKFLOW = 'modules/reservations/features/reserver-salle/workflow.json';
 
-const reference = chargerProjet(EXEMPLE, { catalogue: CATALOGUE });
-const sansCatalogue = chargerProjet(EXEMPLE);
+const reference = await chargerProjet(EXEMPLE, { catalogue: CATALOGUE });
+const sansCatalogue = await chargerProjet(EXEMPLE);
 
 // Raccourcis vers les métadonnées d'un projet chargé.
 const res = (p) => p.modules.get('reservations');
@@ -30,6 +31,7 @@ const mod = (p) => res(p).module;
 const roles = (p) => res(p).roles.roles;
 const feat = (p, nom) => res(p).features.get(nom).document;
 const ecran = (p, feature, id) => res(p).features.get(feature).screens.get(id).document;
+const wf = (p) => res(p).features.get('reserver-salle').elements.get('workflow.json').document;
 
 function verifier(base, mutation) {
   const projet = structuredClone(base);
@@ -99,7 +101,7 @@ describe('domaine', () => {
     ['variable inconnue dans une condition requiredIf', (p) => {
       dom(p).Reservation.constraints[1].when = { '==': [{ var: 'etat' }, 'REJETEE'] };
     }, 'reference-inconnue', '/entities/Reservation/constraints/1/when/==/0/var'],
-    ['entité d\'un module sans dépendance déclarée', (p) => { mod(p).dependsOn.shift(); },
+    ['entité d\'un module sans dépendance déclarée', (p) => { dom(p).Reservation.relations.demandeur.target = 'paie:Agent'; },
       'dependance-non-declaree', '/entities/Reservation/relations/demandeur/target'],
     ['entité non exportée par le module cible', (p) => { dom(p).Reservation.relations.demandeur.target = 'rh-socle:Poste'; },
       'entite-non-exportee', '/entities/Reservation/relations/demandeur/target'],
@@ -237,7 +239,7 @@ describe('rôles', () => {
   test('rôles exportés sans roles.json', () => {
     const r = verifier(reference, (p) => { res(p).roles = null; res(p).rolesPresents = false; });
     assert.deepEqual(
-      r.anomalies.map((a) => [a.code, a.fichier, a.chemin]),
+      r.anomalies.filter((a) => a.code === 'role-non-declare').map((a) => [a.code, a.fichier, a.chemin]),
       [['role-non-declare', MODULE, '/exports/roles/0'], ['role-non-declare', MODULE, '/exports/roles/1']],
       formaterAnomalies(r.anomalies),
     );
@@ -284,7 +286,7 @@ describe('écrans', () => {
     }, 'bind-sans-entite', ECRAN('gerer-salles', 'type-salle-list'), '/content/1/table/bind'],
     ['composant inconnu', (p) => { ecran(p, 'gerer-salles', 'salle-list').content.push({ grille: {} }); },
       'composant-inconnu', ECRAN('gerer-salles', 'salle-list'), '/content/2/grille'],
-    ['rôle d\'un composant non déclaré', (p) => { detail(p).content[2].row.content[2].button.roles = ['directeur']; },
+    ['rôle d\'un composant non déclaré', (p) => { detail(p).content[2].row.content[2].button.roles = ['auditeur']; },
       'reference-inconnue', DETAIL, '/content/2/row/content/2/button/roles/0'],
     ['écran déclaré dans deux fonctionnalités', (p) => {
       const copie = structuredClone(res(p).features.get('reserver-salle').screens.get('reservation-list'));
@@ -318,9 +320,93 @@ describe('écrans', () => {
   }
 });
 
+describe('workflow (type d\'élément fourni par business-lifecycle)', () => {
+  const circuit = (p) => wf(p).approvals['circuit-validation'];
+  const erreurs = [
+    ['élément sans type', (p) => { delete wf(p).type; }, 'type-element-manquant', WORKFLOW, '/type'],
+    ['type fourni par aucune dépendance', (p) => { wf(p).type = 'planning'; }, 'type-element-inconnu', WORKFLOW, '/type'],
+    ['type fourni par deux dépendances', (p) => {
+      const rh = p.modules.get('rh-socle');
+      rh.module.elementTypes = { workflow: p.modules.get('business-lifecycle').module.elementTypes.workflow };
+      rh.types = { workflow: p.modules.get('business-lifecycle').types.workflow };
+    }, 'type-element-ambigu', WORKFLOW, '/type'],
+    ['élément invalide selon le schéma du type', (p) => { wf(p).initial = 'brouillon'; }, 'schema', WORKFLOW, '/initial'],
+    ['entité inconnue', (p) => { wf(p).entity = 'Demande'; }, 'reference-inconnue', WORKFLOW, '/entity'],
+    ['attribut d\'état inconnu', (p) => { wf(p).stateField = 'etat'; }, 'reference-inconnue', WORKFLOW, '/stateField'],
+    ['attribut d\'état qui n\'est pas une énumération', (p) => { wf(p).stateField = 'objet'; }, 'champ-etat-invalide', WORKFLOW, '/stateField'],
+    ['état inconnu', (p) => { wf(p).transitions[0].to = 'ENVOYEE'; }, 'etat-inconnu', WORKFLOW, '/transitions/0/to'],
+    ['transition depuis un état final', (p) => { wf(p).transitions[2].from = 'VALIDEE'; },
+      'transition-depuis-etat-final', WORKFLOW, '/transitions/2/from'],
+    ['transition déclarée deux fois', (p) => { wf(p).transitions.push({ id: 'soumettre', from: 'SOUMISE', to: 'BROUILLON' }); },
+      'transition-en-double', WORKFLOW, '/transitions/3/id'],
+    ['rôle de transition non déclaré', (p) => { wf(p).transitions[0].roles = ['agent']; },
+      'reference-inconnue', WORKFLOW, '/transitions/0/roles/0'],
+    ['condition avec un opérateur hors bibliothèque', (p) => { wf(p).transitions[0].when = { estComplet: [] }; },
+      'operateur-inconnu', WORKFLOW, '/transitions/0/when'],
+    ['attribut requis inconnu', (p) => { wf(p).transitions[2].requires = ['motif']; },
+      'reference-inconnue', WORKFLOW, '/transitions/2/requires/0'],
+    ['circuit d\'approbation non déclaré', (p) => { wf(p).transitions[1].approval = 'circuit-direction'; },
+      'reference-inconnue', WORKFLOW, '/transitions/1/approval'],
+    ['variable inconnue dans une étape conditionnelle', (p) => { circuit(p).steps[1].when = { '>': [{ var: 'invites' }, 50] }; },
+      'reference-inconnue', WORKFLOW, '/approvals/circuit-validation/steps/1/when/>/0/var'],
+    ['règle d\'approbateur non exportée', (p) => { circuit(p).steps[0].approver.rule = 'rh-socle:chefDe'; },
+      'regle-non-exportee', WORKFLOW, '/approvals/circuit-validation/steps/0/approver/rule'],
+    ['règle d\'un module dont on ne dépend pas', (p) => { circuit(p).steps[0].approver.rule = 'paie:responsable'; },
+      'dependance-non-declaree', WORKFLOW, '/approvals/circuit-validation/steps/0/approver/rule'],
+    ['rôle destinataire d\'une notification non déclaré', (p) => { wf(p).transitions[1].onComplete[0].notify.to = { role: 'logistique' }; },
+      'reference-inconnue', WORKFLOW, '/transitions/1/onComplete/0/notify/to/role'],
+    ['mise à jour d\'un attribut inconnu', (p) => { wf(p).transitions[1].onComplete.push({ set: { field: 'valideLe', value: { now: [] } } }); },
+      'reference-inconnue', WORKFLOW, '/transitions/1/onComplete/2/set/field'],
+    ['bouton citant une transition inconnue', (p) => {
+      ecran(p, 'reserver-salle', 'reservation-detail').content[2].row.content[1].button.transition = 'envoyer';
+    }, 'transition-inconnue', ECRAN('reserver-salle', 'reservation-detail'), '/content/2/row/content/1/button/transition'],
+    ['bouton citant une transition d\'une autre entité', (p) => {
+      ecran(p, 'gerer-salles', 'salle-list').content[0].heading.content.push({ button: { content: 'Valider', transition: 'valider' } });
+    }, 'transition-inconnue', ECRAN('gerer-salles', 'salle-list'), '/content/0/heading/content/2/button/transition'],
+    ['API citant une transition inconnue', (p) => { feat(p, 'reserver-salle').api[1].transition = 'envoyer'; },
+      'transition-inconnue', FEATURE('reserver-salle'), '/api/1/transition'],
+  ];
+  for (const [nom, mutation, code, fichier, chemin] of erreurs) {
+    test(nom, () => attendre(verifier(reference, mutation), { code, fichier, chemin }));
+  }
+
+  test('transitions déclarées par deux workflows', () => {
+    const r = verifier(reference, (p) => {
+      const copie = structuredClone(res(p).features.get('reserver-salle').elements.get('workflow.json'));
+      copie.fichier = 'modules/reservations/features/valider-reservation/workflow.json';
+      res(p).features.get('valider-reservation').elements.set('workflow.json', copie);
+    });
+    const erreursObtenues = r.anomalies.filter((a) => a.gravite === 'erreur');
+    assert.deepEqual(erreursObtenues.map((a) => a.code), ['transition-en-double', 'transition-en-double', 'transition-en-double'], formaterAnomalies(r.anomalies));
+  });
+
+  test('sans catalogue, le workflow et les transitions ne sont pas vérifiés', () => {
+    const r = verifier(sansCatalogue, (p) => { wf(p).initial = 'brouillon'; feat(p, 'reserver-salle').api[1].transition = 'envoyer'; });
+    assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
+  });
+
+  const avertissements = [
+    ['état inatteignable', (p) => { res(p).domain.enums.StatutReservation.values.push({ code: 'ANNULEE', label: 'Annulée' }); },
+      'etat-inatteignable', '/stateField'],
+    ['état non final sans issue', (p) => { wf(p).final = ['VALIDEE']; }, 'etat-sans-issue', '/stateField'],
+    ['état initial différent de la valeur par défaut', (p) => { dom(p).Reservation.attributes.statut.default = 'SOUMISE'; },
+      'etat-initial-incoherent', '/initial'],
+    ['circuit d\'approbation inutilisé', (p) => { wf(p).approvals.autre = { steps: [{ label: 'Directeur', approver: { role: 'directeur' } }] }; },
+      'circuit-inutilise', '/approvals/autre'],
+    ['type absent de uses', (p) => { mod(p).dependsOn[1].uses = []; }, 'absent-de-uses', '/type'],
+  ];
+  for (const [nom, mutation, code, chemin] of avertissements) {
+    test(`${nom} : avertissement`, () => {
+      const r = verifier(reference, mutation);
+      assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
+      attendre(r, { code, fichier: WORKFLOW, chemin, gravite: 'avertissement' });
+    });
+  }
+});
+
 describe('chargement depuis le disque', () => {
   /** Copie l'exemple et le catalogue dans un dossier temporaire, applique `preparer`, puis valide. */
-  function surCopie(preparer, { avecCatalogue = true } = {}) {
+  async function surCopie(preparer, { avecCatalogue = true } = {}) {
     const tmp = mkdtempSync(join(tmpdir(), 'defar-'));
     try {
       cpSync(EXEMPLE, join(tmp, 'gestion-salles'), { recursive: true });
@@ -333,61 +419,78 @@ describe('chargement depuis le disque', () => {
         writeFileSync(chemin, JSON.stringify(doc));
       };
       preparer({ projet, catalogue: join(tmp, 'catalogue'), modifierJson });
-      return validerProjet(projet, avecCatalogue ? { catalogue: join(tmp, 'catalogue') } : {});
+      return await validerProjet(projet, avecCatalogue ? { catalogue: join(tmp, 'catalogue') } : {});
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
   }
 
-  test('manifeste absent', () => {
-    attendre(surCopie(({ projet }) => rmSync(join(projet, 'app.json'))),
+  test('manifeste absent', async () => {
+    attendre(await surCopie(({ projet }) => rmSync(join(projet, 'app.json'))),
       { code: 'fichier-introuvable', fichier: 'app.json', chemin: '' });
   });
 
-  test('JSON illisible', () => {
-    attendre(surCopie(({ projet }) => writeFileSync(join(projet, DOMAINE), '{ "entities": ')),
+  test('JSON illisible', async () => {
+    attendre(await surCopie(({ projet }) => writeFileSync(join(projet, DOMAINE), '{ "entities": ')),
       { code: 'json-illisible', fichier: DOMAINE, chemin: '' });
   });
 
-  test('module local déclaré mais absent', () => {
-    attendre(surCopie(({ modifierJson }) => modifierJson('app.json', (a) => a.modules.local.push('facturation'))),
+  test('module local déclaré mais absent', async () => {
+    attendre(await surCopie(({ modifierJson }) => modifierJson('app.json', (a) => a.modules.local.push('facturation'))),
       { code: 'module-introuvable', fichier: 'app.json', chemin: '/modules/local/1' });
   });
 
-  test('dossier de module non déclaré : avertissement', () => {
-    const r = surCopie(({ projet }) => mkdirSync(join(projet, 'modules/archives')));
+  test('dossier de module non déclaré : avertissement', async () => {
+    const r = await surCopie(({ projet }) => mkdirSync(join(projet, 'modules/archives')));
     assert.equal(r.valide, true);
     attendre(r, { code: 'module-non-declare', fichier: 'app.json', chemin: '/modules/local', gravite: 'avertissement' });
   });
 
-  test('nom du module différent de son dossier', () => {
-    attendre(surCopie(({ modifierJson }) => modifierJson(MODULE, (m) => { m.name = 'reservation'; })),
+  test('nom du module différent de son dossier', async () => {
+    attendre(await surCopie(({ modifierJson }) => modifierJson(MODULE, (m) => { m.name = 'reservation'; })),
       { code: 'nom-module-incoherent', fichier: MODULE, chemin: '/name' });
   });
 
-  test('module du catalogue introuvable', () => {
-    attendre(surCopie(({ catalogue }) => rmSync(join(catalogue, 'business-lifecycle'), { recursive: true })),
+  test('module du catalogue introuvable', async () => {
+    attendre(await surCopie(({ catalogue }) => rmSync(join(catalogue, 'business-lifecycle'), { recursive: true })),
       { code: 'module-catalogue-introuvable', fichier: 'app.json', chemin: '/modules/catalog/1' });
   });
 
-  test('fonctionnalité déclarée mais absente', () => {
-    attendre(surCopie(({ projet }) => rmSync(join(projet, 'modules/reservations/features/gerer-salles'), { recursive: true })),
+  test('fonctionnalité déclarée mais absente', async () => {
+    attendre(await surCopie(({ projet }) => rmSync(join(projet, 'modules/reservations/features/gerer-salles'), { recursive: true })),
       { code: 'fonctionnalite-introuvable', fichier: MODULE, chemin: '/features/2' });
   });
 
-  test('nom de fonctionnalité différent de son dossier', () => {
-    attendre(surCopie(({ modifierJson }) => modifierJson(FEATURE('gerer-salles'), (f) => { f.name = 'gestion-salles'; })),
+  test('nom de fonctionnalité différent de son dossier', async () => {
+    attendre(await surCopie(({ modifierJson }) => modifierJson(FEATURE('gerer-salles'), (f) => { f.name = 'gestion-salles'; })),
       { code: 'nom-fonctionnalite-incoherent', fichier: FEATURE('gerer-salles'), chemin: '/name' });
   });
 
-  test('dossier de fonctionnalité non déclaré : avertissement', () => {
-    const r = surCopie(({ projet }) => mkdirSync(join(projet, 'modules/reservations/features/archiver')));
+  test('dossier de fonctionnalité non déclaré : avertissement', async () => {
+    const r = await surCopie(({ projet }) => mkdirSync(join(projet, 'modules/reservations/features/archiver')));
     assert.equal(r.valide, true);
     attendre(r, { code: 'fonctionnalite-non-declaree', fichier: MODULE, chemin: '/features', gravite: 'avertissement' });
   });
 
-  test('id d\'écran différent du nom de son fichier', () => {
-    attendre(surCopie(({ modifierJson }) => modifierJson(ECRAN('gerer-salles', 'salle-list'), (e) => { e.id = 'salles'; })),
+  const BL = '../catalogue/business-lifecycle/module.json';
+  test('schéma d\'un type d\'élément introuvable', async () => {
+    attendre(await surCopie(({ catalogue }) => rmSync(join(catalogue, 'business-lifecycle/schemas/workflow.schema.json'))),
+      { code: 'type-element-invalide', fichier: BL, chemin: '/elementTypes/workflow/schema' });
+  });
+
+  test('validateur d\'un type d\'élément introuvable', async () => {
+    attendre(await surCopie(({ catalogue }) => rmSync(join(catalogue, 'business-lifecycle/validators/workflow.js'))),
+      { code: 'type-element-invalide', fichier: BL, chemin: '/elementTypes/workflow/validator' });
+  });
+
+  test('validateur d\'un type d\'élément qui échoue', async () => {
+    attendre(await surCopie(({ catalogue }) => writeFileSync(join(catalogue, 'business-lifecycle/validators/workflow.js'),
+      "export default () => { throw new Error('boum'); };\n")),
+    { code: 'validateur-en-echec', fichier: WORKFLOW, chemin: '' });
+  });
+
+  test('id d\'écran différent du nom de son fichier', async () => {
+    attendre(await surCopie(({ modifierJson }) => modifierJson(ECRAN('gerer-salles', 'salle-list'), (e) => { e.id = 'salles'; })),
       { code: 'nom-ecran-incoherent', fichier: ECRAN('gerer-salles', 'salle-list'), chemin: '/id' });
   });
 
@@ -396,15 +499,15 @@ describe('chargement depuis le disque', () => {
     [ECRAN('reserver-salle', 'reservation-detail'), (d) => { d.template = 'kanban'; }],
     [FEATURE('reserver-salle'), (d) => { d.menu[0].screen = undefined; }],
   ]) {
-    test(`${fichier} invalide : seules les erreurs de schéma sont signalées`, () => {
-      const r = surCopie(({ modifierJson }) => modifierJson(fichier, alterer));
+    test(`${fichier} invalide : seules les erreurs de schéma sont signalées`, async () => {
+      const r = await surCopie(({ modifierJson }) => modifierJson(fichier, alterer));
       assert.equal(r.valide, false);
       assert.ok(r.anomalies.length > 0 && r.anomalies.every((a) => a.code === 'schema' && a.fichier === fichier), formaterAnomalies(r.anomalies));
     });
   }
 
-  test('un fichier invalide selon son schéma ne provoque pas d\'erreurs en cascade', () => {
-    const r = surCopie(({ modifierJson }) => modifierJson(DOMAINE, (d) => { d.entities.Salle.attributes.nom.type = 'string'; }));
+  test('un fichier invalide selon son schéma ne provoque pas d\'erreurs en cascade', async () => {
+    const r = await surCopie(({ modifierJson }) => modifierJson(DOMAINE, (d) => { d.entities.Salle.attributes.nom.type = 'string'; }));
     assert.equal(r.valide, false);
     assert.ok(r.anomalies.length > 0);
     assert.ok(r.anomalies.every((a) => a.code === 'schema' && a.fichier === DOMAINE), formaterAnomalies(r.anomalies));

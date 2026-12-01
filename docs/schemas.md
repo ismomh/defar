@@ -72,3 +72,14 @@ Autres choix :
 - **Registre wf** : `src/wf-registre.json`, copie des composants, attributs et slots de wf, produite par `node scripts/importer-wf.mjs <wf-app.schema.json> <version>`. Le schéma `screen` ne vérifie que la structure ; le validateur vérifie les noms de composants (erreur) et les attributs ou slots inconnus (avertissement, car wf évolue). Un composant préfixé hors `wf-` (ex. `app-planning`) est accepté avec un avertissement.
 - **Messages d'erreur** : les erreurs de schéma sont simplifiées (voir `simplifierErreurs` dans `src/schemas.js`) et certains sous-schémas portent un `message` métier en français.
 - **À faire côté wf** : accepter `field`, `bind`, `transition`, `operation` et `roles`, pour que l'éditeur et le générateur de wf ouvrent directement les écrans de defar.
+
+## Workflow (type fourni par business-lifecycle)
+
+Choix faits le 1er décembre 2026, à valider (écarts avec l'exemple initial de la spec) :
+
+- **Pas de `provider`** : le type est résolu par la dépendance `uses: ["elementTypes.workflow"]` déjà déclarée dans `module.json`.
+- **Rôles du module** dans les transitions et les approbateurs (`demandeur`, et non le rôle applicatif `agent`) ; le rôle `directeur` cité par la spec est ajouté à `roles.json` de l'exemple.
+- **Règle d'approbateur préfixée** : `rh-socle:managerOf`, conformément à la convention de préfixe inter-modules.
+- **États finaux** déclarés par `final` (la spec les mentionne sans les montrer) ; les états sont les valeurs de l'énumération portée par `stateField`.
+- `requires`, `when`, `onComplete` (`notify`, `set`, `emit`), `timeout` ISO 8601 et `onTimeout` (`remind`, `escalate` avec `escalateTo`), `quorum` et `delegation` sur les circuits.
+- Le schéma et le validateur vivent dans le module fournisseur (`examples/catalogue/business-lifecycle/`), pas dans `schemas/` : le noyau reste minimal.

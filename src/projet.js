@@ -2,7 +2,8 @@
 // avec validation de chaque fichier contre son JSON Schema.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { creerAjv, valider } from './schemas.js';
+import { ajvPartage, valider } from './schemas.js';
+import { chargerTypesFournis } from './types.js';
 import { pointeur } from './anomalies.js';
 
 /**
@@ -14,11 +15,14 @@ import { pointeur } from './anomalies.js';
  *
  * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, features, fichiers, valide }
  *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
- *   features : Map nom → { document (null si invalide), fichier, screens: Map id → { document, fichier } }.
+ *   features : Map nom → { document (null si invalide), fichier, screens: Map id → { document, fichier },
+ *     elements: Map nom de fichier → { document (null si illisible), fichier } } ; les éléments typés (workflow.json…)
+ *     ne sont validés qu'à la vérification, une fois leur type résolu ;
+ *   dossier : dossier du module sur le disque ; types : types d'éléments fournis (voir types.js).
  * `module` vaut null quand les métadonnées ne sont pas disponibles (catalogue non fourni ou fichier absent).
  */
-export function chargerProjet(dossier, { catalogue } = {}) {
-  const ajv = creerAjv();
+export async function chargerProjet(dossier, { catalogue } = {}) {
+  const ajv = ajvPartage();
   const anomalies = [];
   const projet = { dossier, app: null, modules: new Map(), catalogueFourni: Boolean(catalogue), anomalies };
 
@@ -48,7 +52,7 @@ export function chargerProjet(dossier, { catalogue } = {}) {
 
   const chargerModule = (nom, origine, dossierModule, affiche, cheminDansApp) => {
     const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json` };
-    const charge = { nom, origine, module: null, domain: null, roles: null, features: new Map(), fichiers, valide: false };
+    const charge = { nom, origine, module: null, domain: null, roles: null, features: new Map(), fichiers, valide: false, dossier: null };
     if (!projet.modules.has(nom)) projet.modules.set(nom, charge);
     if (!dossierModule) return;
 
@@ -63,6 +67,7 @@ export function chargerProjet(dossier, { catalogue } = {}) {
       });
       return;
     }
+    charge.dossier = dossierModule;
     const module = lire(cheminModule, 'module', fichiers.module);
     const cheminDomaine = join(dossierModule, 'domain.json');
     const domain = existsSync(cheminDomaine) ? lire(cheminDomaine, 'domain', fichiers.domain) : { document: { entities: {} }, valide: true };
@@ -99,7 +104,18 @@ export function chargerProjet(dossier, { catalogue } = {}) {
       }
       const lu = lire(chemin, 'feature', affichee);
       const screens = new Map();
-      charge.features.set(feature, { document: lu.valide ? lu.document : null, fichier: affichee, screens });
+      const elements = new Map();
+      charge.features.set(feature, { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements });
+      // Éléments typés : tout autre fichier JSON du dossier (workflow.json…).
+      for (const nomFichier of readdirSync(join(dossierModule, 'features', feature)).filter((n) => n.endsWith('.json') && n !== 'feature.json').sort()) {
+        const fichierElement = `${affiche}/features/${feature}/${nomFichier}`;
+        try {
+          elements.set(nomFichier, { document: JSON.parse(readFileSync(join(dossierModule, 'features', feature, nomFichier), 'utf8')), fichier: fichierElement });
+        } catch (e) {
+          anomalies.push({ gravite: 'erreur', code: 'json-illisible', fichier: fichierElement, chemin: '', message: `JSON illisible : ${e.message}` });
+          elements.set(nomFichier, { document: null, fichier: fichierElement });
+        }
+      }
       const dossierEcrans = join(dossierModule, 'features', feature, 'screens');
       if (existsSync(dossierEcrans)) {
         for (const nomFichier of readdirSync(dossierEcrans).filter((n) => n.endsWith('.json')).sort()) {
@@ -158,5 +174,6 @@ export function chargerProjet(dossier, { catalogue } = {}) {
     chargerModule(name, 'catalogue', dossierModule, affiche, pointeur('modules', 'catalog', i));
   });
 
+  await chargerTypesFournis(projet);
   return projet;
 }

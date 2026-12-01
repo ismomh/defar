@@ -9,7 +9,10 @@
       "label": "Workflow",
       "schema": "schemas/workflow.schema.json",
       "editor": "diagramme-etats",
-      "generators": { "jmix": "business-lifecycle-jmix" }
+      "generators": {
+        "jmix": "business-lifecycle-jmix"
+      },
+      "validator": "validators/workflow.js"
     }
   }
 }

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une réservation",
+  "entity": "Reservation",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["VALIDEE", "REJETEE"],
+  "transitions": [
+    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur"] },
+    {
+      "id": "valider", "label": "Valider", "from": "SOUMISE", "to": "VALIDEE", "approval": "circuit-validation",
+      "onComplete": [
+        { "notify": { "to": { "var": "demandeur" }, "template": "reservation-validee" } },
+        { "emit": "ReservationValidee" }
+      ]
+    },
+    { "id": "rejeter", "label": "Rejeter", "from": "SOUMISE", "to": "REJETEE", "roles": ["gestionnaire"], "requires": ["commentaire"] }
+  ],
+  "approvals": {
+    "circuit-validation": {
+      "label": "Validation d'une réservation",
+      "mode": "sequential",
+      "steps": [
+        { "label": "Chef de service", "approver": { "rule": "rh-socle:managerOf", "of": { "var": "demandeur" } }, "timeout": "P2D", "onTimeout": "remind" },
+        { "label": "Directeur", "approver": { "role": "directeur" }, "when": { ">": [{ "var": "participants" }, 50] } }
+      ]
+    }
+  }
+}

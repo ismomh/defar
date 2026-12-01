@@ -17,6 +17,14 @@ export const SCHEMA_PAR_FICHIER = {
   'feature.json': 'https://fabrique.local/schemas/feature/v1.json',
 };
 
+let partagee = null;
+
+/** Instance Ajv partagée : schémas du noyau et schémas des types d'éléments fournis par les modules. */
+export function ajvPartage() {
+  partagee ??= creerAjv();
+  return partagee;
+}
+
 /** Crée une instance Ajv contenant tous les schémas de schemas/. */
 export function creerAjv() {
   const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false, allowUnionTypes: true, verbose: true });

@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "title": "Workflow (business-lifecycle)",
+  "description": "Type d'élément « workflow » fourni par le module business-lifecycle : machine à états attachée à une entité, transitions et circuits d'approbation (fichier features/<nom>/workflow.json).",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "type": { "const": "workflow" },
+    "label": { "type": "string" },
+    "description": { "type": "string" },
+    "entity": { "description": "Entité du module dont le cycle de vie est décrit.", "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/typeName" },
+    "stateField": { "description": "Attribut de type enum qui porte l'état ; ses valeurs sont les états.", "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" },
+    "initial": { "$ref": "#/$defs/state" },
+    "final": {
+      "description": "États finaux : plus aucune transition n'en part.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/state" },
+      "uniqueItems": true
+    },
+    "transitions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/transition" },
+      "minItems": 1
+    },
+    "approvals": {
+      "description": "Circuits d'approbation, référencés par les transitions.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/approval" }
+    }
+  },
+  "required": ["type", "entity", "stateField", "initial", "transitions"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "state": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/enumCode" },
+    "jsonLogic": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/jsonLogic" },
+    "role": { "$ref": "https://fabrique.local/schemas/module/v1.json#/$defs/kebabName" },
+
+    "transition": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string" },
+        "from": {
+          "description": "État ou états de départ.",
+          "oneOf": [
+            { "$ref": "#/$defs/state" },
+            { "type": "array", "items": { "$ref": "#/$defs/state" }, "minItems": 1, "uniqueItems": true }
+          ]
+        },
+        "to": { "$ref": "#/$defs/state" },
+        "roles": {
+          "description": "Rôles du module autorisés à déclencher la transition.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/role" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "when": { "description": "Condition (JSON Logic) pour que la transition soit possible.", "$ref": "#/$defs/jsonLogic" },
+        "requires": {
+          "description": "Attributs à renseigner pour déclencher la transition.",
+          "type": "array",
+          "items": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "approval": { "description": "Circuit d'approbation à franchir avant d'arriver dans l'état cible.", "$ref": "#/$defs/id" },
+        "onComplete": {
+          "description": "Actions déclenchées une fois la transition effectuée.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/action" },
+          "minItems": 1
+        }
+      },
+      "required": ["id", "from", "to"],
+      "additionalProperties": false
+    },
+
+    "action": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "notify": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "description": "Destinataire : expression JSON Logic (ex. { \"var\": \"demandeur\" }) ou rôle du module.",
+              "anyOf": [
+                { "type": "object", "properties": { "role": { "$ref": "#/$defs/role" } }, "required": ["role"], "additionalProperties": false },
+                { "$ref": "#/$defs/jsonLogic" }
+              ]
+            },
+            "template": { "description": "Modèle de message.", "$ref": "#/$defs/id" }
+          },
+          "required": ["to", "template"],
+          "additionalProperties": false
+        },
+        "set": {
+          "description": "Mise à jour d'un attribut.",
+          "type": "object",
+          "properties": {
+            "field": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" },
+            "value": { "$ref": "#/$defs/jsonLogic" }
+          },
+          "required": ["field", "value"],
+          "additionalProperties": false
+        },
+        "emit": {
+          "description": "Événement publié (nom au passé, ex. ReservationValidee).",
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$"
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "approver": {
+      "description": "Approbateur : rôle du module, personne nommée, ou règle (approbateur dynamique, ex. rh-socle:managerOf).",
+      "oneOf": [
+        { "type": "object", "properties": { "role": { "$ref": "#/$defs/role" } }, "required": ["role"], "additionalProperties": false },
+        { "type": "object", "properties": { "user": { "type": "string", "minLength": 1 } }, "required": ["user"], "additionalProperties": false },
+        {
+          "type": "object",
+          "properties": {
+            "rule": { "description": "Règle exportée par une dépendance, préfixée par son module.", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][A-Za-z0-9]*$", "message": "règle attendue sous la forme module:règle (ex. rh-socle:managerOf)" },
+            "of": { "description": "Argument de la règle (JSON Logic).", "$ref": "#/$defs/jsonLogic" }
+          },
+          "required": ["rule"],
+          "additionalProperties": false
+        }
+      ]
+    },
+
+    "approval": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "mode": { "enum": ["sequential", "parallel"], "default": "sequential" },
+        "quorum": { "description": "En parallèle : tous les approbateurs, ou un seul suffit.", "enum": ["all", "any"], "default": "all" },
+        "delegation": { "description": "Un approbateur peut déléguer.", "type": "boolean" },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/step" },
+          "minItems": 1
+        }
+      },
+      "required": ["steps"],
+      "additionalProperties": false
+    },
+
+    "step": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "approver": { "$ref": "#/$defs/approver" },
+        "when": { "description": "Étape conditionnelle (JSON Logic).", "$ref": "#/$defs/jsonLogic" },
+        "timeout": { "description": "Délai (durée ISO 8601, ex. P2D).", "type": "string", "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$", "message": "délai attendu au format ISO 8601 (ex. P2D = 2 jours, PT4H = 4 heures)" },
+        "onTimeout": { "enum": ["remind", "escalate"] },
+        "escalateTo": { "$ref": "#/$defs/approver" }
+      },
+      "required": ["label", "approver"],
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "required": ["onTimeout"] }, "then": { "required": ["timeout"] } },
+        { "if": { "properties": { "onTimeout": { "const": "escalate" } }, "required": ["onTimeout"] }, "then": { "required": ["escalateTo"] } }
+      ]
+    }
+  }
+}

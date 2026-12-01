@@ -41,5 +41,13 @@
   "screen/noeud-a-deux-cles.json": { "chemin": "/content/0", "motCle": "maxProperties" },
   "screen/operation-inconnue.json": { "chemin": "/content/0/button/operation", "motCle": "enum" },
   "screen/transition-et-operation.json": { "chemin": "/content/0/button", "motCle": "not" },
-  "screen/valeur-attribut-objet.json": { "chemin": "/content/0/card/title", "motCle": "type" }
+  "screen/valeur-attribut-objet.json": { "chemin": "/content/0/card/title", "motCle": "type" },
+  "workflow/action-a-deux-cles.json": { "chemin": "/transitions/0/onComplete/0", "motCle": "maxProperties" },
+  "workflow/delai-mal-forme.json": { "chemin": "/approvals/c/steps/0/timeout", "motCle": "pattern" },
+  "workflow/escalade-sans-cible.json": { "chemin": "/approvals/c/steps/0", "motCle": "required" },
+  "workflow/regle-sans-prefixe.json": { "chemin": "/approvals/c/steps/0/approver/rule", "motCle": "pattern" },
+  "workflow/relance-sans-delai.json": { "chemin": "/approvals/c/steps/0", "motCle": "required" },
+  "workflow/sans-etat-initial.json": { "chemin": "", "motCle": "required" },
+  "workflow/sans-transition.json": { "chemin": "/transitions", "motCle": "minItems" },
+  "workflow/type-incorrect.json": { "chemin": "/type", "motCle": "const" }
 }

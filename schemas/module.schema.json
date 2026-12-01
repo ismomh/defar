@@ -141,6 +141,7 @@
         "description": { "type": "string" },
         "schema": { "description": "URI ou chemin relatif du JSON Schema du type.", "type": "string", "minLength": 1 },
         "editor": { "description": "Identifiant de l'éditeur graphique du type.", "type": "string" },
+        "validator": { "description": "Chemin relatif d'un module JavaScript qui vérifie les références des éléments de ce type (voir docs/types-elements.md).", "type": "string", "minLength": 1 },
         "generators": {
           "description": "Générateur par cible (ex. « jmix »).",
           "type": "object",
