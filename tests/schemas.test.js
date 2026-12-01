@@ -1,0 +1,87 @@
+// Valide les exemples (gestion-salles, cas valides et invalides) contre les JSON Schema.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { creerAjv, valider, validerFichier, formaterErreurs, SCHEMA_PAR_FICHIER } from '../src/schemas.js';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+const ici = fileURLToPath(new URL('.', import.meta.url));
+const SCHEMAS = ['app', 'module', 'domain'];
+const ajv = creerAjv();
+
+const lireJson = (chemin) => JSON.parse(readFileSync(chemin, 'utf8'));
+const listerJson = (dossier) => readdirSync(dossier).filter((f) => f.endsWith('.json')).sort();
+
+function fichiersDeMetadonnees(dossier) {
+  return readdirSync(dossier).flatMap((nom) => {
+    const chemin = join(dossier, nom);
+    if (statSync(chemin).isDirectory()) return fichiersDeMetadonnees(chemin);
+    return nom in SCHEMA_PAR_FICHIER ? [chemin] : [];
+  });
+}
+
+describe('exemple de référence gestion-salles', () => {
+  const fichiers = fichiersDeMetadonnees(join(racine, 'examples/gestion-salles'));
+
+  test('contient un manifeste, un descripteur de module et un domaine', () => {
+    const noms = fichiers.map((f) => relative(join(racine, 'examples/gestion-salles'), f)).sort();
+    assert.deepEqual(noms, ['app.json', 'modules/reservations/domain.json', 'modules/reservations/module.json']);
+  });
+
+  for (const fichier of fichiers) {
+    test(relative(racine, fichier), () => {
+      const { valide, erreurs } = validerFichier(ajv, fichier);
+      assert.ok(valide, `erreurs inattendues :\n${formaterErreurs(erreurs)}`);
+    });
+  }
+
+  test('chaque fichier déclare le $schema correspondant à son nom', () => {
+    for (const fichier of fichiers) {
+      const nom = fichier.split('/').pop();
+      assert.equal(lireJson(fichier).$schema, SCHEMA_PAR_FICHIER[nom], fichier);
+    }
+  });
+});
+
+describe('exemples valides', () => {
+  for (const schema of SCHEMAS) {
+    for (const nom of listerJson(join(ici, 'valides', schema))) {
+      test(`${schema}/${nom}`, () => {
+        const { valide, erreurs } = valider(ajv, schema, lireJson(join(ici, 'valides', schema, nom)));
+        assert.ok(valide, `erreurs inattendues :\n${formaterErreurs(erreurs)}`);
+      });
+    }
+  }
+});
+
+describe('exemples invalides', () => {
+  const { $comment, ...attendus } = lireJson(join(ici, 'invalides/attendus.json'));
+  const presents = SCHEMAS.flatMap((s) => listerJson(join(ici, 'invalides', s)).map((n) => `${s}/${n}`));
+
+  test('chaque exemple invalide a une erreur attendue, et inversement', () => {
+    assert.deepEqual(presents.sort(), Object.keys(attendus).sort());
+  });
+
+  for (const cas of presents) {
+    test(cas, () => {
+      const [schema] = cas.split('/');
+      const { valide, erreurs } = valider(ajv, schema, lireJson(join(ici, 'invalides', cas)));
+      assert.equal(valide, false, 'le document aurait dû être refusé');
+      const { chemin, motCle } = attendus[cas];
+      assert.ok(
+        erreurs.some((e) => e.instancePath === chemin && e.keyword === motCle),
+        `erreur attendue « ${motCle} » sur ${chemin}, obtenu :\n${formaterErreurs(erreurs)}`,
+      );
+    });
+  }
+});
+
+describe('schémas', () => {
+  test('les schémas sont eux-mêmes valides (draft 2020-12, mode strict)', () => {
+    for (const schema of SCHEMAS) {
+      assert.ok(ajv.getSchema(`https://fabrique.local/schemas/${schema}/v1.json`), schema);
+    }
+  });
+});

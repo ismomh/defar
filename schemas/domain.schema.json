@@ -1,0 +1,433 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/domain/v1.json",
+  "title": "Domaine d'un module",
+  "description": "Entités, attributs, relations, contraintes et énumérations d'un module (fichier domain.json). Décrit le métier, jamais la technique.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "enums": {
+      "description": "Énumérations figées dans le modèle, pour ce qui pilote la logique (ex. statuts).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/typeName" },
+      "additionalProperties": { "$ref": "#/$defs/enum" }
+    },
+    "entities": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/typeName" },
+      "additionalProperties": { "$ref": "#/$defs/entity" }
+    }
+  },
+  "required": ["entities"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "typeName": {
+      "description": "Nom d'entité ou d'énumération en PascalCase.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$"
+    },
+    "memberName": {
+      "description": "Nom d'attribut ou de relation en camelCase.",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*$"
+    },
+    "entityRef": {
+      "description": "Entité du module (« Salle ») ou entité publique d'un module dont on dépend (« rh-socle:Agent »).",
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9-]*:)?[A-Z][A-Za-z0-9]*$"
+    },
+    "jsonLogic": {
+      "description": "Expression JSON Logic (https://jsonlogic.com), éventuellement étendue par des opérateurs de la bibliothèque de la plateforme.",
+      "type": ["object", "array", "string", "number", "boolean", "null"]
+    },
+    "localTime": {
+      "description": "Heure locale HH:MM ou HH:MM:SS.",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$"
+    },
+    "label": {
+      "type": "object",
+      "properties": {
+        "singular": { "type": "string", "minLength": 1 },
+        "plural": { "type": "string", "minLength": 1 }
+      },
+      "required": ["singular", "plural"],
+      "additionalProperties": false
+    },
+
+    "enum": {
+      "description": "Forme courte : liste de codes. Forme longue : codes avec libellés.",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/enumCode" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        {
+          "type": "object",
+          "properties": {
+            "label": { "type": "string" },
+            "description": { "type": "string" },
+            "values": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": { "$ref": "#/$defs/enumCode" },
+                  "label": { "type": "string", "minLength": 1 }
+                },
+                "required": ["code", "label"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["values"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "enumCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+
+    "entity": {
+      "type": "object",
+      "properties": {
+        "label": { "$ref": "#/$defs/label" },
+        "description": { "type": "string" },
+        "display": {
+          "description": "Attribut utilisé pour afficher une instance (ex. le nom d'une salle).",
+          "$ref": "#/$defs/memberName"
+        },
+        "visibility": {
+          "description": "public : utilisable par les autres modules ; private (défaut) : interne au module.",
+          "enum": ["public", "private"],
+          "default": "private"
+        },
+        "referenceList": {
+          "description": "Liste de référence : entité modifiable par les utilisateurs, avec son écran d'administration généré.",
+          "type": "boolean",
+          "default": false
+        },
+        "attributes": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/memberName" },
+          "additionalProperties": { "$ref": "#/$defs/attribute" },
+          "minProperties": 1
+        },
+        "relations": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/memberName" },
+          "additionalProperties": { "$ref": "#/$defs/relation" }
+        },
+        "constraints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/constraint" }
+        },
+        "behaviors": { "$ref": "#/$defs/behaviors" }
+      },
+      "required": ["label", "attributes"],
+      "additionalProperties": false
+    },
+
+    "attribute": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "text", "integer", "decimal", "amount",
+            "date", "datetime", "time", "boolean",
+            "email", "phone", "url", "file", "image",
+            "enum", "reference"
+          ]
+        },
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "help": { "description": "Aide à la saisie affichée à l'utilisateur.", "type": "string" },
+        "required": { "type": "boolean" },
+        "unique": { "type": "boolean" },
+        "readOnly": { "type": "boolean" },
+        "default": {},
+        "computed": { "$ref": "#/$defs/computed" }
+      },
+      "required": ["type"],
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "text" } } },
+          "then": {
+            "properties": {
+              "maxLength": { "type": "integer", "minimum": 1 },
+              "multiline": { "type": "boolean" },
+              "pattern": { "type": "string", "format": "regex" },
+              "default": { "type": "string" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "integer" } } },
+          "then": {
+            "properties": {
+              "min": { "type": "integer" },
+              "max": { "type": "integer" },
+              "default": { "type": "integer" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "decimal" } } },
+          "then": {
+            "properties": {
+              "min": { "type": "number" },
+              "max": { "type": "number" },
+              "precision": { "description": "Nombre total de chiffres.", "type": "integer", "minimum": 1 },
+              "scale": { "description": "Nombre de chiffres après la virgule.", "type": "integer", "minimum": 0 },
+              "default": { "type": "number" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "amount" } } },
+          "then": {
+            "properties": {
+              "currency": { "description": "Code ISO 4217 (ex. XOF, EUR).", "type": "string", "pattern": "^[A-Z]{3}$" },
+              "precision": { "type": "integer", "minimum": 1 },
+              "scale": { "type": "integer", "minimum": 0 },
+              "min": { "type": "number" },
+              "max": { "type": "number" },
+              "default": { "type": "number" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["date", "datetime", "time"] } } },
+          "then": {
+            "properties": {
+              "min": { "type": "string" },
+              "max": { "type": "string" },
+              "notInPast": { "type": "boolean" },
+              "default": { "type": "string" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "date" } } },
+          "then": {
+            "properties": {
+              "min": { "type": "string", "format": "date" },
+              "max": { "type": "string", "format": "date" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "datetime" } } },
+          "then": {
+            "properties": {
+              "min": { "description": "Date-heure ISO 8601, fuseau facultatif (ex. 2026-01-01T08:00).", "type": "string", "format": "iso-date-time" },
+              "max": { "type": "string", "format": "iso-date-time" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "time" } } },
+          "then": {
+            "properties": {
+              "min": { "$ref": "#/$defs/localTime" },
+              "max": { "$ref": "#/$defs/localTime" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "boolean" } } },
+          "then": {
+            "properties": {
+              "default": { "type": "boolean" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["email", "phone", "url"] } } },
+          "then": {
+            "properties": {
+              "maxLength": { "type": "integer", "minimum": 1 },
+              "pattern": { "description": "Motif complémentaire au format natif du type.", "type": "string", "format": "regex" },
+              "default": { "type": "string" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["file", "image"] } } },
+          "then": {
+            "properties": {
+              "accept": {
+                "description": "Types MIME ou extensions acceptés (ex. application/pdf, .docx, image/*).",
+                "type": "array",
+                "items": { "type": "string", "pattern": "^(\\.[A-Za-z0-9]+|[a-z]+/([A-Za-z0-9.+-]+|\\*))$" },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "maxSize": {
+                "description": "Taille maximale (ex. 5MB).",
+                "type": "string",
+                "pattern": "^[1-9][0-9]*(KB|MB|GB)$"
+              },
+              "default": false
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "enum" } } },
+          "then": {
+            "properties": {
+              "enum": { "description": "Nom de l'énumération (section enums).", "$ref": "#/$defs/typeName" },
+              "default": { "$ref": "#/$defs/enumCode" }
+            },
+            "required": ["enum"]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "reference" } } },
+          "then": {
+            "properties": {
+              "reference": { "description": "Entité marquée referenceList.", "$ref": "#/$defs/entityRef" },
+              "default": { "type": "string" }
+            },
+            "required": ["reference"]
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+
+    "computed": {
+      "description": "Attribut calculé : expression JSON Logic, ou règle à développer décrite en langage naturel.",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "expr": { "$ref": "#/$defs/jsonLogic" },
+        "toImplement": { "type": "boolean", "const": true }
+      },
+      "required": ["description"],
+      "oneOf": [
+        { "required": ["expr"], "not": { "required": ["toImplement"] } },
+        { "required": ["toImplement"], "not": { "required": ["expr"] } }
+      ],
+      "additionalProperties": false
+    },
+
+    "relation": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["manyToOne", "oneToMany", "manyToMany", "oneToOne"] },
+        "target": { "$ref": "#/$defs/entityRef" },
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "required": { "type": "boolean" },
+        "composition": {
+          "description": "Les éléments liés sont créés, modifiés et supprimés avec le parent.",
+          "type": "boolean"
+        },
+        "inverse": {
+          "description": "Nom de la relation inverse sur l'entité cible.",
+          "$ref": "#/$defs/memberName"
+        }
+      },
+      "required": ["kind", "target"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "description": "Une composition ne peut se faire que vers des entités du module.",
+          "if": { "properties": { "composition": { "const": true } }, "required": ["composition"] },
+          "then": { "properties": { "target": { "type": "string", "pattern": "^[A-Z]" } } }
+        }
+      ]
+    },
+
+    "constraint": {
+      "description": "Contrainte portant sur un ou plusieurs attributs : prédéfinie, expression JSON Logic (expr) ou règle à développer (toImplement).",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "enum": ["after", "before", "greaterThan", "lessThan", "between", "requiredIf", "expr", "toImplement"]
+        },
+        "message": { "description": "Message affiché quand la contrainte n'est pas respectée.", "type": "string" }
+      },
+      "required": ["rule"],
+      "allOf": [
+        {
+          "if": { "properties": { "rule": { "enum": ["after", "before", "greaterThan", "lessThan"] } } },
+          "then": {
+            "properties": {
+              "field": { "$ref": "#/$defs/memberName" },
+              "than": { "description": "Attribut de comparaison.", "$ref": "#/$defs/memberName" },
+              "value": { "description": "Valeur fixe de comparaison.", "type": ["number", "string"] }
+            },
+            "required": ["field"],
+            "oneOf": [{ "required": ["than"] }, { "required": ["value"] }]
+          }
+        },
+        {
+          "if": { "properties": { "rule": { "const": "between" } } },
+          "then": {
+            "properties": {
+              "field": { "$ref": "#/$defs/memberName" },
+              "min": { "type": ["number", "string"] },
+              "max": { "type": ["number", "string"] }
+            },
+            "required": ["field", "min", "max"]
+          }
+        },
+        {
+          "if": { "properties": { "rule": { "const": "requiredIf" } } },
+          "then": {
+            "properties": {
+              "field": { "$ref": "#/$defs/memberName" },
+              "when": { "$ref": "#/$defs/jsonLogic" }
+            },
+            "required": ["field", "when"]
+          }
+        },
+        {
+          "if": { "properties": { "rule": { "const": "expr" } } },
+          "then": {
+            "properties": {
+              "description": { "type": "string" },
+              "expr": { "$ref": "#/$defs/jsonLogic" }
+            },
+            "required": ["expr", "message"]
+          }
+        },
+        {
+          "if": { "properties": { "rule": { "const": "toImplement" } } },
+          "then": {
+            "properties": {
+              "description": { "type": "string", "minLength": 1 }
+            },
+            "required": ["description"]
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+
+    "behaviors": {
+      "description": "Comportements transverses. audit, softDelete et optimisticLock sont activés par défaut.",
+      "type": "object",
+      "properties": {
+        "audit": { "type": "boolean", "default": true },
+        "softDelete": { "type": "boolean", "default": true },
+        "optimisticLock": { "type": "boolean", "default": true },
+        "history": { "description": "Historisation des versions.", "type": "boolean", "default": false },
+        "dataScope": {
+          "description": "Cloisonnement des données : relation qui porte la structure de rattachement (ex. structure, agence).",
+          "$ref": "#/$defs/memberName"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

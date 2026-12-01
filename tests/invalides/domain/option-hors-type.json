@@ -1,0 +1,1 @@
+{ "entities": { "Salle": { "label": { "singular": "Salle", "plural": "Salles" }, "attributes": { "capacite": { "type": "integer", "maxLength": 3 } } } } }

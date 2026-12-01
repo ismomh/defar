@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "reservations",
+  "label": "Réservations",
+  "version": "0.1.0",
+  "dependsOn": [
+    { "module": "rh-socle", "uses": ["entities.Agent", "rules.managerOf"] },
+    { "module": "business-lifecycle", "uses": ["elementTypes.workflow"] }
+  ],
+  "exports": {
+    "entities": { "Salle": "read", "Reservation": "read" },
+    "roles": ["demandeur", "gestionnaire"],
+    "events": ["ReservationValidee"]
+  },
+  "extensionPoints": {
+    "entities.Salle.attributes": "add",
+    "screens.reservation-detail": ["hide", "addFields"],
+    "rules.capaciteMax": "override"
+  },
+  "features": ["reserver-salle", "valider-reservation"]
+}

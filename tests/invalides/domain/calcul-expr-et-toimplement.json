@@ -1,0 +1,1 @@
+{ "entities": { "Reservation": { "label": { "singular": "Réservation", "plural": "Réservations" }, "attributes": { "duree": { "type": "decimal", "computed": { "description": "Durée", "expr": { "var": "x" }, "toImplement": true } } } } } }
