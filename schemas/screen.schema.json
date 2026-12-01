@@ -21,7 +21,7 @@
   "allOf": [
     {
       "description": "Seul un tableau de bord peut se passer d'entité.",
-      "if": { "properties": { "template": { "not": { "const": "dashboard" } } } },
+      "if": { "properties": { "template": { "not": { "const": "dashboard" } } }, "required": ["template"] },
       "then": { "required": ["entity"] }
     }
   ],

@@ -54,6 +54,15 @@ describe('parcours des expressions', () => {
     assert.deepEqual(signalements({ var: ['debut', null] }).map((s) => s.nom), ['debut']);
     assert.deepEqual(signalements({ var: '' }), []);
   });
+  test('appel d\'une règle nommée', () => {
+    assert.deepEqual(signalements({ and: [{ rule: 'capaciteMax' }, { rule: ['rh-socle:estChef', { agent: { var: 'demandeur' } }] }] }), [
+      { type: 'regle', chemin: ['and', 0], ref: 'capaciteMax', params: {} },
+      { type: 'regle', chemin: ['and', 1], ref: 'rh-socle:estChef', params: { agent: { var: 'demandeur' } } },
+      { type: 'variable', chemin: ['and', 1, 'rule', 1, 'agent', 'var'], nom: 'demandeur' },
+    ]);
+    assert.deepEqual(signalements({ rule: [42] }).map((s) => s.type), ['arite']);
+  });
+
   test('un objet à plusieurs clés est une donnée, pas une opération', () => {
     assert.deepEqual(signalements({ a: 1, b: { inconnu: 2 } }), []);
   });

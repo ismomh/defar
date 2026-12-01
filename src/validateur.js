@@ -8,6 +8,7 @@ import { respecte, compatibles } from './versions.js';
 import { readFileSync } from 'node:fs';
 import { ajvPartage, valider } from './schemas.js';
 import { validateurCharge } from './types.js';
+import { REGLES_PLATEFORME, USAGES_EXPRESSION } from './regles.js';
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
 const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles']);
@@ -36,6 +37,13 @@ class Verification {
     this.app = projet.app;
     this.modules = projet.modules;
     this.anomalies = anomalies;
+    this.etats = new Map(); // nom du module → résultats intermédiaires (écrans, règles, transitions)
+  }
+
+  /** Résultats intermédiaires propres à cette vérification, sans rien écrire dans le projet chargé. */
+  etat(m) {
+    if (!this.etats.has(m.nom)) this.etats.set(m.nom, {});
+    return this.etats.get(m.nom);
   }
 
   erreur(code, fichier, chemin, message) {
@@ -56,6 +64,8 @@ class Verification {
     this.verifierManifeste();
     for (const m of this.modules.values()) {
       if (!this.examinable(m.nom)) continue;
+      this.courant = m; // module dont on vérifie les fichiers (appels de règles dans les expressions)
+      this.verifierRegles(m);
       this.verifierDescripteur(m);
       this.verifierDomaine(m);
       this.verifierElements(m);
@@ -218,6 +228,8 @@ class Verification {
         }
       } else if (categorie === 'enums' && !domaine.enums?.[nom]) {
         this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur une énumération inconnue : « ${nom} »`);
+      } else if (categorie === 'rules' && this.regles(m) && !this.regles(m).has(nom)) {
+        this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur une règle inconnue : « ${nom} »`);
       } else if (categorie === 'screens' && this.ecrans(m) && !this.ecrans(m).has(nom)) {
         this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur un écran inconnu : « ${nom} »`);
       } else if (categorie === 'features' && !(module.features ?? []).includes(nom)) {
@@ -377,9 +389,19 @@ class Verification {
     }
   }
 
-  verifierExpression(entite, nomEntite, expr, fichier, base) {
+  /**
+   * Expression JSON Logic évaluée sur une entité (entite peut valoir null) ; `params` liste des
+   * variables supplémentaires (paramètres d'une règle).
+   */
+  verifierExpression(entite, nomEntite, expr, fichier, base, { params = [] } = {}) {
     parcourirExpression(expr, (type, chemin, details) => {
       const ptr = pointeur(...base, ...chemin);
+      if (type === 'regle') {
+        this.verifierAppelRegle(this.courant, details.ref, fichier, ptr, {
+          usages: USAGES_EXPRESSION, params: details.params, entite: nomEntite,
+        });
+        return;
+      }
       if (type === 'operateur-inconnu') {
         this.erreur('operateur-inconnu', fichier, ptr,
           `l'opérateur « ${details.op} » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme (${Object.keys(OPERATEURS_PLATEFORME).join(', ')}) ; sinon, utiliser toImplement`);
@@ -387,8 +409,10 @@ class Verification {
         this.erreur('arite-operateur', fichier, ptr, `« ${details.op} » attend ${details.attendu} argument(s), ${details.obtenu} fourni(s)`);
       } else if (type === 'variable') {
         const racine = details.nom.split('.')[0];
-        if (!this.membre(entite, racine)) {
-          this.erreur('reference-inconnue', fichier, ptr, `la variable « ${details.nom} » ne correspond à aucun attribut ni relation de « ${nomEntite} »`);
+        if (!params.includes(racine) && !(entite && this.membre(entite, racine))) {
+          this.erreur('reference-inconnue', fichier, ptr, entite
+            ? `la variable « ${details.nom} » ne correspond à aucun attribut ni relation de « ${nomEntite} »${params.length ? ` ni à un paramètre (${params.join(', ')})` : ''}`
+            : `la variable « ${details.nom} » ne correspond à aucun paramètre de la règle (et la règle ne déclare pas d'entité)`);
         }
       }
     });
@@ -487,10 +511,13 @@ class Verification {
           }
         }
         const filtre = droits.filter;
-        if (filtre?.field && !this.membre(entite, filtre.field)) {
-          this.erreur('reference-inconnue', fichier, pointeur(...base, 'filter', 'field'), `« ${filtre.field} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
-        }
         if (filtre?.expr !== undefined) this.verifierExpression(entite, nomEntite, filtre.expr, fichier, [...base, 'filter', 'expr']);
+        if (filtre && filtre.rule !== 'expr' && filtre.rule !== 'toImplement') {
+          const { rule, description, ...params } = filtre;
+          this.verifierAppelRegle(m, rule, fichier, pointeur(...base, 'filter', 'rule'), {
+            usages: new Set(['filter', 'condition']), params, entite: nomEntite, cheminParams: [...base, 'filter'],
+          });
+        }
       }
     }
     fonctionnalites.forEach((f, i) => {
@@ -506,25 +533,25 @@ class Verification {
   /**
    * Éléments typés des fonctionnalités (workflow.json…) : résolution du type auprès des dépendances,
    * validation contre le schéma fourni, puis appel du validateur du type avec un contexte.
-   * Renseigne m._transitions (entité → Set d'identifiants) et m._transitionsCompletes.
+   * Renseigne etat(m).transitions (entité → Set d'identifiants) et etat(m).transitionsCompletes.
    */
   verifierElements(m) {
-    m._transitions = new Map();
-    m._transitionsCompletes = true;
+    this.etat(m).transitions = new Map();
+    this.etat(m).transitionsCompletes = true;
     const origines = new Map(); // « entité:transition » → fichier qui la déclare
     for (const f of m.features.values()) {
       for (const { document: element, fichier } of f.elements?.values() ?? []) {
-        if (!element) { m._transitionsCompletes = false; continue; }
+        if (!element) { this.etat(m).transitionsCompletes = false; continue; }
         if (typeof element.type !== 'string') {
           this.erreur('type-element-manquant', fichier, '/type', "un élément de fonctionnalité doit déclarer son type (ex. « type »: « workflow »)");
-          m._transitionsCompletes = false;
+          this.etat(m).transitionsCompletes = false;
           continue;
         }
         const fournisseur = this.resoudreType(m, element.type, fichier);
-        if (!fournisseur) { m._transitionsCompletes = false; continue; }
+        if (!fournisseur) { this.etat(m).transitionsCompletes = false; continue; }
         const { valide, erreurs } = valider(ajvPartage(), fournisseur.schemaId, element);
         for (const e of erreurs) this.erreur('schema', fichier, e.instancePath, e.message);
-        if (!valide) { m._transitionsCompletes = false; continue; }
+        if (!valide) { this.etat(m).transitionsCompletes = false; continue; }
         const verifier = fournisseur.validateur && validateurCharge(fournisseur.validateur);
         if (!verifier) continue;
         let resultat;
@@ -532,10 +559,10 @@ class Verification {
           resultat = verifier(element, this.contexteElement(m, fichier)) ?? {};
         } catch (e) {
           this.erreur('validateur-en-echec', fichier, '', `le validateur du type « ${element.type} » a échoué : ${e.message}`);
-          m._transitionsCompletes = false;
+          this.etat(m).transitionsCompletes = false;
           continue;
         }
-        if (resultat.incomplet) m._transitionsCompletes = false;
+        if (resultat.incomplet) this.etat(m).transitionsCompletes = false;
         for (const t of resultat.transitions ?? []) {
           const cle = `${t.entity}:${t.id}`;
           if (origines.has(cle) && origines.get(cle) !== fichier) {
@@ -543,8 +570,8 @@ class Verification {
             continue;
           }
           origines.set(cle, fichier);
-          if (!m._transitions.has(t.entity)) m._transitions.set(t.entity, new Set());
-          m._transitions.get(t.entity).add(t.id);
+          if (!this.etat(m).transitions.has(t.entity)) this.etat(m).transitions.set(t.entity, new Set());
+          this.etat(m).transitions.get(t.entity).add(t.id);
         }
       }
     }
@@ -608,36 +635,185 @@ class Verification {
         const entite = entites[nomEntite];
         if (entite) this.verifierExpression(entite, nomEntite, expr, fichier, chemin);
       },
-      verifierRegle: (ref, chemin) => this.verifierRegle(m, ref, fichier, ptr(chemin)),
+      verifierRegle: (ref, chemin, attentes = {}) => Boolean(this.verifierAppelRegle(m, ref, fichier, ptr(chemin), {
+        usages: attentes.usage ? new Set([attentes.usage]) : null,
+        params: Object.fromEntries((attentes.params ?? []).map((p) => [p, null])),
+      })),
       erreur: (code, chemin, message) => this.erreur(code, fichier, ptr(chemin), message),
       avertissement: (code, chemin, message) => this.avertissement(code, fichier, ptr(chemin), message),
     };
   }
 
-  /** Règle « module:règle » exportée par une dépendance déclarée. */
-  verifierRegle(m, ref, fichier, chemin) {
-    const [prefixe, nom] = ref.split(':');
+  // ---------------------------------------------------------------- règles
+
+  /** Règles nommées du module (nom → { def, fichier, feature }), ou null si une fonctionnalité manque. */
+  regles(m) {
+    if (this.etat(m).regles !== undefined) return this.etat(m).regles;
+    const regles = new Map();
+    for (const nom of m.module.features ?? []) {
+      const f = m.features.get(nom);
+      if (!f || (f.rules && !f.rules.document)) { this.etat(m).regles = null; return null; }
+      for (const [nomRegle, def] of Object.entries(f.rules?.document?.rules ?? {})) {
+        if (!regles.has(nomRegle)) regles.set(nomRegle, { def, fichier: f.rules.fichier, feature: nom });
+      }
+    }
+    this.etat(m).regles = regles;
+    return regles;
+  }
+
+  /**
+   * Résout une référence de règle depuis le module m : règle du module, de la plateforme, ou
+   * exportée par une dépendance (« module:nom »). Renvoie { def, origine } (def null si les
+   * métadonnées de la dépendance manquent), ou null après avoir signalé l'erreur.
+   */
+  resoudreRegle(m, ref, fichier, chemin) {
+    const [prefixe, nom] = ref.includes(':') ? ref.split(':') : [null, ref];
+    if (!prefixe || prefixe === m.nom) {
+      const locale = this.regles(m)?.get(nom);
+      if (locale) return { def: locale.def, origine: 'local' };
+      if (!prefixe && REGLES_PLATEFORME[nom]) return { def: REGLES_PLATEFORME[nom], origine: 'plateforme' };
+      if (!this.regles(m)) return { def: null, origine: 'local' }; // fonctionnalité manquante : on ne conclut pas
+      this.erreur('regle-inconnue', fichier, chemin,
+        `la règle « ${ref} » n'existe ni dans les rules.json du module ni dans la bibliothèque de la plateforme (${Object.keys(REGLES_PLATEFORME).join(', ')})`);
+      return null;
+    }
     const dep = (m.module.dependsOn ?? []).find((d) => d.module === prefixe);
     if (!dep) {
       this.erreur('dependance-non-declaree', fichier, chemin, `« ${ref} » : le module « ${m.nom} » ne déclare pas de dépendance vers « ${prefixe} »`);
-      return false;
+      return null;
     }
     if (dep.uses && !dep.uses.includes(`rules.${nom}`)) {
       this.avertissement('absent-de-uses', fichier, chemin, `« ${ref} » est utilisée mais rules.${nom} ne figure pas dans uses de la dépendance`);
     }
     const cible = this.examinable(prefixe);
-    if (cible && !(cible.module.exports?.rules ?? []).includes(nom)) {
+    if (!cible) return { def: null, origine: 'dependance' };
+    if (!(cible.module.exports?.rules ?? []).includes(nom)) {
       this.erreur('regle-non-exportee', fichier, chemin, `le module « ${prefixe} » n'exporte pas de règle « ${nom} »`);
-      return false;
+      return null;
     }
-    return true;
+    return { def: this.regles(cible)?.get(nom)?.def ?? null, origine: 'dependance' };
+  }
+
+  /**
+   * Vérifie un appel de règle : existence, usage compatible avec l'endroit de l'appel, paramètres
+   * déclarés et obligatoires fournis, entité compatible. `params` : objet nom → valeur (null si la
+   * valeur n'est pas à vérifier). Les valeurs des paramètres « field » doivent nommer un attribut ou
+   * une relation de l'entité de l'appel.
+   */
+  verifierAppelRegle(m, ref, fichier, chemin, { usages = null, params = {}, entite = null, cheminParams = null } = {}) {
+    const resolue = this.resoudreRegle(m, ref, fichier, chemin);
+    if (!resolue?.def) return resolue;
+    const { def, origine } = resolue;
+    if (usages && !usages.has(def.usage)) {
+      this.erreur('usage-regle-incompatible', fichier, chemin,
+        `la règle « ${ref} » est de type « ${def.usage} » ; ici, il faut une règle de type ${[...usages].map((u) => `« ${u} »`).join(' ou ')}`);
+    }
+    if (origine === 'local' && def.entity && m.domain.entities[def.entity] && entite && def.entity !== entite) {
+      this.erreur('entite-regle-incompatible', fichier, chemin, `la règle « ${ref} » porte sur « ${def.entity} », pas sur « ${entite} »`);
+    }
+    const declares = def.params ?? {};
+    const cheminDe = (nom) => (cheminParams ? pointeur(...cheminParams, nom) : chemin);
+    for (const [nom, valeur] of Object.entries(params)) {
+      if (!declares[nom]) {
+        this.erreur('parametre-inconnu', fichier, cheminDe(nom), `la règle « ${ref} » n'a pas de paramètre « ${nom} »${Object.keys(declares).length ? ` (paramètres : ${Object.keys(declares).join(', ')})` : ''}`);
+      } else if (declares[nom].field && typeof valeur === 'string' && entite) {
+        const def2 = this.courant?.domain.entities[entite] ?? m.domain.entities[entite];
+        if (def2 && !this.membre(def2, valeur)) {
+          this.erreur('reference-inconnue', fichier, cheminDe(nom), `« ${valeur} » n'est ni un attribut ni une relation de « ${entite} »`);
+        }
+      }
+    }
+    for (const [nom, p] of Object.entries(declares)) {
+      if (p.required && !Object.hasOwn(params, nom)) {
+        this.erreur('parametre-manquant', fichier, chemin, `la règle « ${ref} » attend le paramètre « ${nom} »`);
+      }
+    }
+    return resolue;
+  }
+
+  /** Règles de rules.json : entité, niveau (appel, expression), noms uniques, exports, cycles. */
+  verifierRegles(m) {
+    const vues = new Map();
+    const appels = new Map(); // règle → règles locales appelées (détection des cycles)
+    for (const [nomFeature, f] of m.features) {
+      const doc = f.rules?.document;
+      if (!doc) continue;
+      for (const [nom, def] of Object.entries(doc.rules)) {
+        const base = ['rules', nom];
+        if (vues.has(nom)) {
+          this.erreur('regle-en-double', f.rules.fichier, pointeur(...base), `la règle « ${nom} » est déjà déclarée dans la fonctionnalité « ${vues.get(nom)} »`);
+          continue;
+        }
+        vues.set(nom, nomFeature);
+        let entite = null;
+        if (def.entity) {
+          entite = m.domain.entities[def.entity];
+          if (!entite) {
+            this.erreur('reference-inconnue', f.rules.fichier, pointeur(...base, 'entity'), `l'entité « ${def.entity} » n'existe pas dans le module « ${m.nom} »`);
+            continue;
+          }
+        }
+        const params = Object.keys(def.params ?? {});
+        const appelees = new Set();
+        appels.set(nom, appelees);
+        const courant = this.courant;
+        // Les appels internes sont collectés pour détecter les cycles.
+        const noter = (ref) => { if (!ref.includes(':') || ref.startsWith(`${m.nom}:`)) appelees.add(ref.replace(`${m.nom}:`, '')); };
+        if (def.rule) {
+          noter(def.rule);
+          const booleens = new Set(['validation', 'condition', 'filter']);
+          const usages = booleens.has(def.usage) ? booleens : new Set([def.usage]);
+          this.verifierAppelRegle(m, def.rule, f.rules.fichier, pointeur(...base, 'rule'), {
+            usages, params: def.with ?? {}, entite: def.entity ?? null, cheminParams: [...base, 'with'],
+          });
+          for (const [p, valeur] of Object.entries(def.with ?? {})) {
+            this.verifierExpression(entite, def.entity, valeur, f.rules.fichier, [...base, 'with', p], { params });
+          }
+        }
+        if (def.expr !== undefined) {
+          parcourirExpression(def.expr, (type, _c, d) => { if (type === 'regle') noter(d.ref); });
+          this.verifierExpression(entite, def.entity, def.expr, f.rules.fichier, [...base, 'expr'], { params });
+        }
+        this.courant = courant;
+      }
+    }
+    this.verifierCyclesRegles(m, appels);
+
+    const regles = this.regles(m);
+    if (regles) {
+      (m.module.exports?.rules ?? []).forEach((nom, i) => {
+        if (!regles.has(nom)) this.erreur('reference-inconnue', m.fichiers.module, pointeur('exports', 'rules', i), `la règle exportée « ${nom} » n'est déclarée dans aucun rules.json du module`);
+      });
+    }
+  }
+
+  verifierCyclesRegles(m, appels) {
+    const etat = new Map();
+    const pile = [];
+    const visiter = (nom) => {
+      etat.set(nom, 1);
+      pile.push(nom);
+      for (const suivante of appels.get(nom) ?? []) {
+        if (!appels.has(suivante)) continue;
+        if (etat.get(suivante) === 1) {
+          const cycle = [...pile.slice(pile.indexOf(suivante)), suivante];
+          const { fichier } = this.regles(m)?.get(suivante) ?? {};
+          this.erreur('cycle-regles', fichier ?? m.fichiers.module, pointeur('rules', suivante), `les règles s'appellent en boucle : ${cycle.join(' → ')}`);
+        } else if (!etat.get(suivante)) {
+          visiter(suivante);
+        }
+      }
+      pile.pop();
+      etat.set(nom, 2);
+    };
+    for (const nom of appels.keys()) if (!etat.get(nom)) visiter(nom);
   }
 
   /** La transition est-elle déclarée par un élément du module pour cette entité ? */
   verifierTransition(m, nomEntite, transition, fichier, chemin) {
-    if (!m._transitionsCompletes) return; // un élément n'a pas pu être vérifié : on ne conclut pas
-    if (!m._transitions.get(nomEntite)?.has(transition)) {
-      const connues = [...(m._transitions.get(nomEntite) ?? [])];
+    if (!this.etat(m).transitionsCompletes) return; // un élément n'a pas pu être vérifié : on ne conclut pas
+    if (!this.etat(m).transitions.get(nomEntite)?.has(transition)) {
+      const connues = [...(this.etat(m).transitions.get(nomEntite) ?? [])];
       this.erreur('transition-inconnue', fichier, chemin,
         `aucun workflow du module ne déclare de transition « ${transition} » pour « ${nomEntite} »`
         + (connues.length ? ` (transitions : ${connues.join(', ')})` : ''));
@@ -648,14 +824,14 @@ class Verification {
 
   /** Écrans du module (id → { document, fichier, feature }), ou null si une fonctionnalité manque. */
   ecrans(m) {
-    if (m._ecrans !== undefined) return m._ecrans;
+    if (this.etat(m).ecrans !== undefined) return this.etat(m).ecrans;
     const ecrans = new Map();
     for (const nom of m.module.features ?? []) {
       const f = m.features.get(nom);
-      if (!f) { m._ecrans = null; return null; }
+      if (!f) { this.etat(m).ecrans = null; return null; }
       for (const [id, e] of f.screens ?? []) if (!ecrans.has(id)) ecrans.set(id, { ...e, feature: nom });
     }
-    m._ecrans = ecrans;
+    this.etat(m).ecrans = ecrans;
     return ecrans;
   }
 

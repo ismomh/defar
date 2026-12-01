@@ -8,7 +8,7 @@ import { creerAjv, valider, validerFichier, formaterErreurs, schemaDuFichier } f
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const ici = fileURLToPath(new URL('.', import.meta.url));
-const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen', 'workflow'];
+const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen', 'rules', 'workflow'];
 const ajv = creerAjv();
 // Types d'éléments fournis par le catalogue d'exemple : leur schéma vit avec le module qui les fournit.
 const SCHEMA_WORKFLOW = JSON.parse(readFileSync(join(racine, 'examples/catalogue/business-lifecycle/schemas/workflow.schema.json'), 'utf8'));
@@ -38,6 +38,7 @@ describe('exemple de référence gestion-salles', () => {
       'modules/reservations/features/gerer-salles/screens/salle-list.json',
       'modules/reservations/features/gerer-salles/screens/type-salle-list.json',
       'modules/reservations/features/reserver-salle/feature.json',
+      'modules/reservations/features/reserver-salle/rules.json',
       'modules/reservations/features/reserver-salle/screens/reservation-detail.json',
       'modules/reservations/features/reserver-salle/screens/reservation-list.json',
       'modules/reservations/features/valider-reservation/feature.json',

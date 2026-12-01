@@ -10,6 +10,7 @@ Schémas dans [`schemas/`](../schemas/) (draft 2020-12), validés par `npm test`
 | `feature.schema.json` | `https://fabrique.local/schemas/feature/v1.json` | Fonctionnalité `features/<nom>/feature.json` |
 | `roles.schema.json` | `https://fabrique.local/schemas/roles/v1.json` | Rôles `roles.json` |
 | `screen.schema.json` | `https://fabrique.local/schemas/screen/v1.json` | Écran `features/<nom>/screens/<id>.json` |
+| `rules.schema.json` | `https://fabrique.local/schemas/rules/v1.json` | Règles `features/<nom>/rules.json` |
 
 Les schémas ne vérifient que la forme de chaque fichier ; les liens entre fichiers relèvent du [validateur global](validateur.md). Les références entre fichiers (un `bind` vers un attribut existant, un `display` qui nomme un attribut de l'entité, une entité `rh-socle:Agent` réellement exportée, etc.) relèvent du validateur global, pas encore écrit.
 
@@ -83,3 +84,15 @@ Choix faits le 1er décembre 2026, à valider (écarts avec l'exemple initial de
 - **États finaux** déclarés par `final` (la spec les mentionne sans les montrer) ; les états sont les valeurs de l'énumération portée par `stateField`.
 - `requires`, `when`, `onComplete` (`notify`, `set`, `emit`), `timeout` ISO 8601 et `onTimeout` (`remind`, `escalate` avec `escalateTo`), `quorum` et `delegation` sur les circuits.
 - Le schéma et le validateur vivent dans le module fournisseur (`examples/catalogue/business-lifecycle/`), pas dans `schemas/` : le noyau reste minimal.
+
+## Règles de gestion
+
+Choix faits le 1er décembre 2026, à valider :
+
+- **Usage déclaré** sur chaque règle (`validation`, `computation`, `condition`, `approver`, `filter`) : il conditionne où la règle peut être appelée (une règle `approver` ne sert pas de condition, un filtre de rôle appelle une règle `filter` ou `condition`). Une règle `validation` exige un `message`.
+- **Paramètres** : `params` déclare les paramètres (`required`, et `field` quand la valeur est le nom d'un attribut de l'entité de l'appelant, comme pour `currentUser`) ; ils sont aussi des variables de l'expression.
+- **Bibliothèque** : `currentUser` et `roleMembers` dans le noyau (`src/regles.js`) ; `managerOf` et `sameStructureAs` dans `rh-socle`, qui dispose de la source RH. Conséquence : un filtre `sameStructureAs` s'écrit désormais `rh-socle:sameStructureAs` (le schéma `roles` acceptait auparavant `sameStructureAs` sans préfixe).
+- **Filtres de rôles** généralisés : `{ "rule": <règle>, <paramètres> }`, ou `rule: expr` / `rule: toImplement` comme avant.
+- **Approbateurs** d'un workflow : règle du module (`chefDuDemandeur`), de la plateforme ou d'une dépendance.
+- **Opérateur JSON Logic `rule`** ajouté à la bibliothèque fermée : seul moyen d'appeler une règle nommée dans une expression.
+- **Sources** : simple libellé `source` pour l'instant ; leur déclaration reste à concevoir.

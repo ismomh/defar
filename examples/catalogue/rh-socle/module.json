@@ -5,13 +5,26 @@
   "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
   "version": "1.4.2",
   "exports": {
-    "entities": { "Agent": "read", "Structure": "read" },
-    "roles": ["lecteur", "administrateur"],
-    "rules": ["managerOf"]
+    "entities": {
+      "Agent": "read",
+      "Structure": "read"
+    },
+    "roles": [
+      "lecteur",
+      "administrateur"
+    ],
+    "rules": [
+      "managerOf",
+      "sameStructureAs"
+    ]
   },
   "extensionPoints": {
     "entities.Agent.attributes": "add",
     "screens.agent-carriere": "hide"
   },
-  "features": ["consulter-agents", "structures", "agent-carriere"]
+  "features": [
+    "consulter-agents",
+    "structures",
+    "agent-carriere"
+  ]
 }

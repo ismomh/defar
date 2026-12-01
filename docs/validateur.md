@@ -37,7 +37,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `version-dependance-obligatoire` | module.json | Un module du catalogue précise la version de chaque dépendance |
 | `element-non-exporte` | module.json | Chaque élément de `uses` est exporté par la dépendance (ou, pour `elementTypes`, fourni par elle) |
 | `cycle-dependances` | module.json | Pas de cycle entre modules |
-| `reference-inconnue` | module.json, domain.json, feature.json, roles.json | Entités, énumérations et API exportées, points d'extension sur des entités et des fonctionnalités, entités et champs des API, fonctionnalités, entités, attributs et filtres des rôles, entité et `bind` des écrans (y compris à travers les relations), rôles des composants, points d'extension `screens.*`, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
+| `reference-inconnue` | module.json, domain.json, feature.json, roles.json | Entités, énumérations et API exportées, points d'extension sur des entités et des fonctionnalités, entités et champs des API, fonctionnalités, entités, attributs et filtres des rôles, entité et `bind` des écrans (y compris à travers les relations), rôles des composants, points d'extension `screens.*` et `rules.*`, règles exportées, entité et variables des règles, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
 | `valeur-hors-enumeration` | domain.json | La valeur par défaut d'un attribut `enum` fait partie de l'énumération |
 | `pas-une-liste-de-reference` | domain.json | Un attribut `reference` vise une entité `referenceList` |
 | `nom-en-double` | domain.json | Un attribut et une relation ne portent pas le même nom |
@@ -67,7 +67,13 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `validateur-en-echec` | élément | Le validateur du type s'exécute sans exception |
 | `transition-inconnue` | screens/*.json, feature.json | Une transition citée par un bouton ou une API est déclarée par un workflow du module, pour la même entité |
 | `transition-en-double` | élément | Une transition n'est déclarée que par un seul workflow |
-| `regle-non-exportee` | élément | Une règle `module:règle` est exportée par son module |
+| `regle-non-exportee` | partout | Une règle `module:règle` est exportée par son module |
+| `regle-inconnue` | partout | Une règle appelée existe dans le module, la plateforme ou (préfixée) une dépendance |
+| `regle-en-double` | rules.json | Nom de règle unique dans le module |
+| `usage-regle-incompatible` | partout | La règle appelée a l'usage attendu à cet endroit |
+| `entite-regle-incompatible` | partout | Une règle du module portant sur une entité est appelée sur la même entité |
+| `parametre-inconnu`, `parametre-manquant` | partout | Paramètres passés déclarés par la règle, paramètres obligatoires fournis |
+| `cycle-regles` | rules.json | Les règles du module ne s'appellent pas en boucle |
 | `catalogue-non-verifie` ⚠ | app.json | Rappel quand les métadonnées du catalogue ne sont pas fournies |
 
 ⚠ : avertissement.
@@ -82,6 +88,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `daysBetween` | 2 | Nombre de jours calendaires entre deux dates (heures ignorées) |
 | `today` | 0 | Date du jour `AAAA-MM-JJ` |
 | `now` | 0 | Date-heure courante ISO 8601 |
+| `rule` | 1 ou 2 | Appel d'une règle nommée : `{ "rule": "capaciteMax" }` ou `{ "rule": ["nom", { paramètres }] }` |
 
 Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`), `var` désigne l'élément courant : ces variables ne sont pas contrôlées contre l'entité.
 
@@ -89,7 +96,7 @@ Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`)
 
 Ces éléments n'ont pas encore de schéma ; leurs références ne sont donc pas contrôlées :
 
-- règles (`rules.json`) ;
+- sources des règles (simple libellé `source`) ;
 - événements : `exports.events`, actions `emit` des workflows ;
 - les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent.
 

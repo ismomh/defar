@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "montantPositif": { "usage": "validation", "entity": "Commande", "expr": { ">": [{ "var": "montant" }, 0] }, "message": "Le montant doit être positif" },
+    "seuilDepasse": { "usage": "condition", "params": { "seuil": { "required": true } }, "entity": "Commande", "expr": { ">": [{ "var": "montant" }, { "var": "seuil" }] } },
+    "acheteurs": { "usage": "approver", "rule": "roleMembers", "with": { "role": "acheteur" } },
+    "remise": { "usage": "computation", "entity": "Commande", "toImplement": true, "description": "Remise selon le barème fournisseur", "source": "erp" }
+  }
+}

@@ -90,7 +90,7 @@ export default function verifierWorkflow(workflow, ctx) {
   function verifierApprobateur(approbateur, chemin) {
     if (approbateur.role) ctx.verifierRole(approbateur.role, [...chemin, 'role']);
     if (approbateur.rule) {
-      ctx.verifierRegle(approbateur.rule, [...chemin, 'rule']);
+      ctx.verifierRegle(approbateur.rule, [...chemin, 'rule'], { usage: 'approver', params: approbateur.of !== undefined ? ['of'] : [] });
       if (approbateur.of !== undefined) ctx.verifierExpression(workflow.entity, approbateur.of, [...chemin, 'of']);
     }
   }

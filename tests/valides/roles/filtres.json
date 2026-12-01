@@ -4,7 +4,7 @@
       "label": "Chef de service",
       "features": ["valider-conges"],
       "entities": {
-        "Conge": { "access": "write", "filter": { "rule": "sameStructureAs", "field": "agent" } },
+        "Conge": { "access": "write", "filter": { "rule": "rh-socle:sameStructureAs", "field": "agent" } },
         "Solde": { "access": "read", "filter": { "rule": "expr", "expr": { ">": [{ "var": "jours" }, 0] } } },
         "Historique": { "access": "read", "filter": { "rule": "toImplement", "description": "Seulement les trois dernières années" } }
       }

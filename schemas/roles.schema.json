@@ -67,22 +67,14 @@
     },
 
     "filter": {
-      "description": "Droits sur les données : seules les instances qui satisfont le filtre sont visibles. Règle prédéfinie, expression JSON Logic (expr) ou règle à développer (toImplement).",
+      "description": "Droits sur les données : seules les instances qui satisfont le filtre sont visibles. Appel d'une règle de type filter avec ses paramètres (ex. { \"rule\": \"currentUser\", \"field\": \"demandeur\" }, { \"rule\": \"rh-socle:sameStructureAs\", \"field\": \"demandeur\" }), expression JSON Logic (rule: expr) ou règle à développer (rule: toImplement).",
       "type": "object",
       "properties": {
-        "rule": { "enum": ["currentUser", "sameStructureAs", "expr", "toImplement"] },
+        "rule": { "$ref": "../rules/v1.json#/$defs/ruleRef" },
         "description": { "type": "string" }
       },
       "required": ["rule"],
       "allOf": [
-        {
-          "description": "currentUser : le champ désigne l'utilisateur connecté ; sameStructureAs : le champ désigne un agent de la même structure que l'utilisateur connecté.",
-          "if": { "properties": { "rule": { "enum": ["currentUser", "sameStructureAs"] } } },
-          "then": {
-            "properties": { "field": { "$ref": "../domain/v1.json#/$defs/memberName" } },
-            "required": ["field"]
-          }
-        },
         {
           "if": { "properties": { "rule": { "const": "expr" } } },
           "then": {
@@ -95,6 +87,13 @@
           "then": {
             "properties": { "description": { "type": "string", "minLength": 1 } },
             "required": ["description"]
+          }
+        },
+        {
+          "description": "Appel d'une règle : les autres propriétés sont ses paramètres.",
+          "if": { "properties": { "rule": { "not": { "enum": ["expr", "toImplement"] } } } },
+          "then": {
+            "patternProperties": { "^[a-z][A-Za-z0-9]*$": { "$ref": "../domain/v1.json#/$defs/jsonLogic" } }
           }
         }
       ],

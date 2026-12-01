@@ -1,0 +1,26 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "capaciteMax": {
+      "label": "Capacité de la salle respectée",
+      "usage": "condition",
+      "entity": "Reservation",
+      "expr": { "<=": [{ "var": "participants" }, { "var": "salle.capacite" }] }
+    },
+    "pasDeChevauchement": {
+      "label": "Pas de double réservation",
+      "usage": "validation",
+      "entity": "Reservation",
+      "toImplement": true,
+      "description": "Une salle ne peut pas être réservée deux fois sur des créneaux qui se chevauchent (hors réservations rejetées).",
+      "message": "La salle est déjà réservée sur ce créneau"
+    },
+    "chefDuDemandeur": {
+      "label": "Chef de service du demandeur",
+      "usage": "approver",
+      "entity": "Reservation",
+      "rule": "rh-socle:managerOf",
+      "with": { "of": { "var": "demandeur" } }
+    }
+  }
+}

@@ -16,6 +16,7 @@ import { pointeur } from './anomalies.js';
  * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, features, fichiers, valide }
  *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
  *   features : Map nom → { document (null si invalide), fichier, screens: Map id → { document, fichier },
+ *     rules: { document (null si invalide), fichier } ou null,
  *     elements: Map nom de fichier → { document (null si illisible), fichier } } ; les éléments typés (workflow.json…)
  *     ne sont validés qu'à la vérification, une fois leur type résolu ;
  *   dossier : dossier du module sur le disque ; types : types d'éléments fournis (voir types.js).
@@ -105,9 +106,18 @@ export async function chargerProjet(dossier, { catalogue } = {}) {
       const lu = lire(chemin, 'feature', affichee);
       const screens = new Map();
       const elements = new Map();
-      charge.features.set(feature, { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements });
+      const entree = { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements, rules: null };
+      charge.features.set(feature, entree);
+      // Règles de gestion (fichier du noyau).
+      const cheminRegles = join(dossierModule, 'features', feature, 'rules.json');
+      if (existsSync(cheminRegles)) {
+        const fichierRegles = `${affiche}/features/${feature}/rules.json`;
+        const regles = lire(cheminRegles, 'rules', fichierRegles);
+        entree.rules = { document: regles.valide ? regles.document : null, fichier: fichierRegles };
+      }
       // Éléments typés : tout autre fichier JSON du dossier (workflow.json…).
-      for (const nomFichier of readdirSync(join(dossierModule, 'features', feature)).filter((n) => n.endsWith('.json') && n !== 'feature.json').sort()) {
+      const FICHIERS_DU_NOYAU = new Set(['feature.json', 'rules.json']);
+      for (const nomFichier of readdirSync(join(dossierModule, 'features', feature)).filter((n) => n.endsWith('.json') && !FICHIERS_DU_NOYAU.has(n)).sort()) {
         const fichierElement = `${affiche}/features/${feature}/${nomFichier}`;
         try {
           elements.set(nomFichier, { document: JSON.parse(readFileSync(join(dossierModule, 'features', feature, nomFichier), 'utf8')), fichier: fichierElement });

@@ -119,14 +119,14 @@
     },
 
     "approver": {
-      "description": "Approbateur : rôle du module, personne nommée, ou règle (approbateur dynamique, ex. rh-socle:managerOf).",
+      "description": "Approbateur : rôle du module, personne nommée, ou règle de type approver (approbateur dynamique).",
       "oneOf": [
         { "type": "object", "properties": { "role": { "$ref": "#/$defs/role" } }, "required": ["role"], "additionalProperties": false },
         { "type": "object", "properties": { "user": { "type": "string", "minLength": 1 } }, "required": ["user"], "additionalProperties": false },
         {
           "type": "object",
           "properties": {
-            "rule": { "description": "Règle exportée par une dépendance, préfixée par son module.", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][A-Za-z0-9]*$", "message": "règle attendue sous la forme module:règle (ex. rh-socle:managerOf)" },
+            "rule": { "description": "Règle de type approver : du module (chefDuDemandeur), de la plateforme (roleMembers) ou exportée par une dépendance (rh-socle:managerOf).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][A-Za-z0-9]*$", "message": "règle attendue sous la forme nom ou module:nom (ex. chefDuDemandeur, rh-socle:managerOf)" },
             "of": { "description": "Argument de la règle (JSON Logic).", "$ref": "#/$defs/jsonLogic" }
           },
           "required": ["rule"],

@@ -14,7 +14,7 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - Références entre modules uniquement vers les éléments **exportés**, avec dépendance déclarée.
 - **Éléments typés** extensibles par plugins ; un module du catalogue peut fournir ses propres types (ex. `workflow`).
 - Modules partagés dans un **catalogue** versionné, personnalisables seulement via leurs **points d'extension**.
-- Règles à trois niveaux : prédéfinie, **JSON Logic**, ou `toImplement` (langage naturel, implémentée par un développeur).
+- Règles à trois niveaux : prédéfinie, **JSON Logic**, ou `toImplement` (langage naturel, implémentée par un développeur). Règles nommées dans `rules.json` avec un **usage** déclaré ; appel `{ "rule": …, <paramètres> }`, et opérateur JSON Logic `rule` dans les expressions. La plateforme ne fournit que les règles sans source (`currentUser`, `roleMembers`) ; les autres viennent de modules du catalogue (`rh-socle:managerOf`).
 - Écrans : vocabulaire repris du format JSON de la librairie de wireframes `ismomh/wf`.
 - Le modèle reste **indépendant de la stack** : rien de spécifique à Jmix dans les schémas ; la correspondance vit dans les générateurs.
 - L'utilisateur final de la plateforme est un **analyste**, pas un développeur.
@@ -36,10 +36,10 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Organisation du dépôt
 
-- `schemas/` : JSON Schema (`app`, `module`, `domain`, `feature`, `roles`, `screen`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
+- `schemas/` : JSON Schema (`app`, `module`, `domain`, `feature`, `roles`, `screen`, `rules`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
 - `examples/gestion-salles/` : projet de référence, doit toujours rester valide.
 - `src/schemas.js` : chargement des schémas (Ajv, mode strict) et validation avec messages en français.
-- `src/validateur.js` (+ `projet.js`, `types.js`, `versions.js`, `operateurs.js`, `anomalies.js`) : validateur global, documenté dans [`docs/validateur.md`](docs/validateur.md). Commande : `npm run valider -- <projet> [--catalogue <dossier>]`.
+- `src/validateur.js` (+ `projet.js`, `types.js`, `regles.js`, `versions.js`, `operateurs.js`, `anomalies.js`) : validateur global, documenté dans [`docs/validateur.md`](docs/validateur.md). Commande : `npm run valider -- <projet> [--catalogue <dossier>]`.
 - `src/wf-registre.json` : copie du registre des composants wf, régénérée par `node scripts/importer-wf.mjs <wf-app.schema.json> <version>` (clone de `ismomh/wf`).
 - `examples/catalogue/` : extraits de modules du catalogue (`rh-socle`, `business-lifecycle`), un dossier par module ; `business-lifecycle` fournit le type `workflow` (schéma et validateur). Mécanisme : [`docs/types-elements.md`](docs/types-elements.md).
 - `tests/` : `node:test`. Cas valides dans `tests/valides/<schéma>/`, cas invalides dans `tests/invalides/<schéma>/` avec l'erreur attendue (chemin + mot-clé) déclarée dans `tests/invalides/attendus.json`. Le validateur global se teste par mutations de l'exemple de référence : chaque cas introduit une seule incohérence et doit produire exactement l'anomalie attendue (`tests/validateur.test.js`).
@@ -47,4 +47,4 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Prochaine tâche suggérée
 
-Rédiger le JSON Schema `rules` (`rules.json` des fonctionnalités, section 8 de la spec) : règles nommées pour la validation, le calcul, les conditions de transition, la désignation d'un approbateur et les filtres d'accès, à trois niveaux (prédéfinie, JSON Logic, `toImplement`), avec la bibliothèque initiale de règles prédéfinies (`currentUser`, `managerOf`, `roleMembers`, `sameStructureAs`) et leurs sources. Ajouter `rules.json` à l'exemple (dont la règle `capaciteMax`, déjà déclarée comme point d'extension `override`), puis vérifier : règles exportées et points d'extension `rules.*` existants, références à une règle nommée depuis les workflows, rôles et contraintes, `exports.rules` des modules locaux.
+Événements (section 10 de la spec). D'abord faire trancher : `event` et `subscription` sont-ils des fichiers du noyau (ils sont déjà cités par `exports.events` et par l'action `emit` des workflows) ou des types d'éléments fournis par un module « messagerie », comme la spec l'envisage ? Puis rédiger les schémas avec l'événement `ReservationValidee` et un abonnement de l'exemple, en appliquant la décision sur la visibilité (`exports.events` seule source pour la visibilité `app`, `external` déclaré dans l'événement), et vérifier : événements exportés et émis existants, charge utile typée, abonnements limités aux événements exportés par les dépendances, réactions (notification, workflow, règle `toImplement`).

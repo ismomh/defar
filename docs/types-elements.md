@@ -44,7 +44,7 @@ Contexte `ctx` (les chemins sont des listes de segments dans l'élément, ex. `[
 | `verifierMembre(entite, nom, chemin)` | Attribut ou relation existant ? (sinon `reference-inconnue`) |
 | `verifierRole(role, chemin)` | Rôle déclaré dans `roles.json` ? |
 | `verifierExpression(entite, expr, chemin)` | Expression JSON Logic : opérateurs autorisés, variables existantes |
-| `verifierRegle(ref, chemin)` | Règle `module:règle` exportée par une dépendance déclarée |
+| `verifierRegle(ref, chemin, { usage, params })` | Règle du module, de la plateforme ou exportée par une dépendance ; vérifie l'usage attendu et les noms de paramètres passés |
 | `erreur(code, chemin, message)`, `avertissement(…)` | Anomalies propres au type |
 
 Valeur de retour : `{ transitions?: [{ id, entity, chemin }], incomplet?: true }`. Les transitions déclarées servent au noyau pour vérifier les boutons des écrans (`transition`) et les API de type `transition` ; `incomplet` indique qu'elles n'ont pas pu être déterminées (le noyau s'abstient alors de conclure). Si la fonction lève une exception : `validateur-en-echec`.
@@ -57,7 +57,7 @@ Exemple : `examples/catalogue/business-lifecycle/` (schéma et validateur) et `e
 
 - Machine à états sur une entité : `stateField` (attribut `enum` dont les valeurs sont les états), `initial`, `final`.
 - Transitions : `id`, `from` (un ou plusieurs états), `to`, `roles` (rôles du module), `when` (JSON Logic), `requires` (attributs à renseigner), `approval`, `onComplete` (`notify`, `set`, `emit`).
-- Circuits d'approbation : `mode` (`sequential`, `parallel`), `quorum` (`all`, `any`), `delegation`, étapes avec approbateur (`role`, `user` ou `rule` préfixée), `when`, `timeout` ISO 8601, `onTimeout` (`remind`, `escalate` + `escalateTo`).
+- Circuits d'approbation : `mode` (`sequential`, `parallel`), `quorum` (`all`, `any`), `delegation`, étapes avec approbateur (`role`, `user` ou `rule` de type `approver`), `when`, `timeout` ISO 8601, `onTimeout` (`remind`, `escalate` + `escalateTo`).
 
 Vérifications du validateur du type :
 

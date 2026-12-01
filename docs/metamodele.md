@@ -273,6 +273,42 @@ Mêmes trois niveaux que pour le domaine : prédéfinie, expression JSON Logic, 
 
 Les règles prédéfinies les plus courantes forment une bibliothèque extensible (ex. `currentUser`, `managerOf`, `roleMembers`, `sameStructureAs`). Elles s'appuient sur des **sources** déclarées (SIRH, annuaire, table locale) sans que la règle connaisse l'implémentation.
 
+Mise en œuvre (décisions du 1er décembre 2026) :
+
+- Les règles nommées vivent dans `features/<nom>/rules.json` ; leur nom est unique dans le module. Chacune déclare son **usage** (`validation`, `computation`, `condition`, `approver`, `filter`), ce qui permet de vérifier qu'elle est employée au bon endroit, et éventuellement une **entité** et des **paramètres**.
+- Trois niveaux : appel d'une autre règle avec ses paramètres (`rule` + `with`), expression JSON Logic (`expr`), ou `toImplement` avec une description (et la `source` dont elle dépend).
+- **Bibliothèque** : la plateforme ne fournit que les règles sans source de données, `currentUser` (filtre) et `roleMembers` (approbateurs). Les règles qui s'appuient sur une source sont fournies et exportées par des modules du catalogue : `rh-socle:managerOf`, `rh-socle:sameStructureAs`.
+- **Appel** : partout la même forme `{ "rule": "<règle>", <paramètre>: … }` (approbateur d'un workflow, filtre d'un rôle) ; dans une expression JSON Logic, l'opérateur `rule` : `{ "rule": "capaciteMax" }` ou `{ "rule": ["nom", { paramètres }] }`. Une règle d'un autre module est préfixée et doit être exportée.
+
+```json
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "capaciteMax": {
+      "label": "Capacité de la salle respectée",
+      "usage": "condition",
+      "entity": "Reservation",
+      "expr": { "<=": [{ "var": "participants" }, { "var": "salle.capacite" }] }
+    },
+    "pasDeChevauchement": {
+      "usage": "validation",
+      "entity": "Reservation",
+      "toImplement": true,
+      "description": "Une salle ne peut pas être réservée deux fois sur des créneaux qui se chevauchent.",
+      "message": "La salle est déjà réservée sur ce créneau"
+    },
+    "chefDuDemandeur": {
+      "usage": "approver",
+      "entity": "Reservation",
+      "rule": "rh-socle:managerOf",
+      "with": { "of": { "var": "demandeur" } }
+    }
+  }
+}
+```
+
+Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `soumettre`, `"approver": { "rule": "chefDuDemandeur" }` sur la première étape du circuit.
+
 ### Workflows
 
 - Le **moteur** n'appartient pas à l'application : il est apporté par un module du catalogue (ex. BusinessLifecycle, qui pourra évoluer pour suivre le modèle générique). Ce module fournit aussi le type d'élément `workflow` et son éditeur.
@@ -512,6 +548,7 @@ Comme les autres notions, `event` et `subscription` sont des types d'éléments 
 - ~~Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module)~~ : `exports` seule source, `visibility` retirée du domaine.
 - ~~Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans~~ : écrans en nœuds wf + ajouts de la plateforme, voir [`schemas.md`](schemas.md).
 - Faire accepter par `wf` les ajouts de la plateforme (`field`, `bind`, `transition`, `operation`, `roles`).
-- Définir la bibliothèque initiale de règles prédéfinies et les sources (SIRH, annuaire).
+- ~~Définir la bibliothèque initiale de règles prédéfinies~~ : `currentUser`, `roleMembers` (plateforme), `managerOf`, `sameStructureAs` (rh-socle).
+- Définir les sources (SIRH, annuaire) : aujourd'hui simple libellé `source` sur une règle.
 - Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation (schéma et validateur du type `workflow` amorcés dans `examples/catalogue/business-lifecycle`).
 - Prototyper le générateur Jmix sur un cas réel simple (ex. réservation de salles).

@@ -20,6 +20,7 @@ const ROLES = 'modules/reservations/roles.json';
 const FEATURE = (nom) => `modules/reservations/features/${nom}/feature.json`;
 const ECRAN = (feature, id) => `modules/reservations/features/${feature}/screens/${id}.json`;
 const WORKFLOW = 'modules/reservations/features/reserver-salle/workflow.json';
+const REGLES = 'modules/reservations/features/reserver-salle/rules.json';
 
 const reference = await chargerProjet(EXEMPLE, { catalogue: CATALOGUE });
 const sansCatalogue = await chargerProjet(EXEMPLE);
@@ -32,6 +33,7 @@ const roles = (p) => res(p).roles.roles;
 const feat = (p, nom) => res(p).features.get(nom).document;
 const ecran = (p, feature, id) => res(p).features.get(feature).screens.get(id).document;
 const wf = (p) => res(p).features.get('reserver-salle').elements.get('workflow.json').document;
+const regles = (p) => res(p).features.get('reserver-salle').rules.document.rules;
 
 function verifier(base, mutation) {
   const projet = structuredClone(base);
@@ -224,8 +226,6 @@ describe('rôles', () => {
     ['droit sur un attribut supérieur à celui de l\'entité', (p) => {
       roles(p).gestionnaire.entities.Salle = { access: 'read', attributes: { nom: 'write' } };
     }, 'droit-attribut-incoherent', ROLES, '/roles/gestionnaire/entities/Salle/attributes/nom'],
-    ['filtre sur un champ inconnu', (p) => { roles(p).demandeur.entities.Reservation.filter.field = 'auteur'; },
-      'reference-inconnue', ROLES, '/roles/demandeur/entities/Reservation/filter/field'],
     ['filtre avec un opérateur hors bibliothèque', (p) => {
       roles(p).demandeur.entities.Reservation.filter = { rule: 'expr', expr: { estMoi: [{ var: 'demandeur' }] } };
     }, 'operateur-inconnu', ROLES, '/roles/demandeur/entities/Reservation/filter/expr'],
@@ -402,6 +402,73 @@ describe('workflow (type d\'élément fourni par business-lifecycle)', () => {
       attendre(r, { code, fichier: WORKFLOW, chemin, gravite: 'avertissement' });
     });
   }
+});
+
+describe('règles de gestion', () => {
+  const FILTRE = '/roles/demandeur/entities/Reservation/filter';
+  const filtre = (p) => roles(p).demandeur.entities.Reservation;
+  const erreurs = [
+    ['point d\'extension sur une règle inconnue', (p) => { mod(p).extensionPoints['rules.dureeMax'] = 'override'; },
+      'reference-inconnue', MODULE, '/extensionPoints/rules.dureeMax'],
+    ['règle exportée inexistante', (p) => { mod(p).exports.rules = ['dureeMax']; },
+      'reference-inconnue', MODULE, '/exports/rules/0'],
+    ['entité de la règle inconnue', (p) => { regles(p).capaciteMax.entity = 'Demande'; },
+      'reference-inconnue', REGLES, '/rules/capaciteMax/entity'],
+    ['variable inconnue dans l\'expression d\'une règle', (p) => {
+      regles(p).capaciteMax.expr = { '<=': [{ var: 'invites' }, { var: 'salle.capacite' }] };
+    }, 'reference-inconnue', REGLES, '/rules/capaciteMax/expr/<=/0/var'],
+    ['règle déclarée dans deux fonctionnalités', (p) => {
+      res(p).features.get('valider-reservation').rules = {
+        document: { rules: { capaciteMax: { usage: 'condition', toImplement: true, description: 'Doublon' } } },
+        fichier: 'modules/reservations/features/valider-reservation/rules.json',
+      };
+    }, 'regle-en-double', 'modules/reservations/features/valider-reservation/rules.json', '/rules/capaciteMax'],
+    ['règles qui s\'appellent en boucle', (p) => {
+      regles(p).capaciteMax.expr = { rule: 'salleAssez' };
+      regles(p).salleAssez = { usage: 'condition', entity: 'Reservation', expr: { rule: 'capaciteMax' } };
+    }, 'cycle-regles', REGLES, '/rules/capaciteMax'],
+    ['paramètre inconnu', (p) => { regles(p).chefDuDemandeur.with.de = { var: 'demandeur' }; },
+      'parametre-inconnu', REGLES, '/rules/chefDuDemandeur/with/de'],
+    ['paramètre obligatoire manquant', (p) => { delete regles(p).chefDuDemandeur.with; },
+      'parametre-manquant', REGLES, '/rules/chefDuDemandeur/rule'],
+    ['règle non exportée par la dépendance', (p) => { regles(p).chefDuDemandeur.rule = 'rh-socle:chefDe'; },
+      'regle-non-exportee', REGLES, '/rules/chefDuDemandeur/rule'],
+    ['appel d\'une règle inconnue dans une condition', (p) => { wf(p).transitions[0].when = { rule: 'capaciteMaximale' }; },
+      'regle-inconnue', WORKFLOW, '/transitions/0/when'],
+    ['règle d\'approbateur utilisée comme condition', (p) => { wf(p).transitions[0].when = { rule: 'chefDuDemandeur' }; },
+      'usage-regle-incompatible', WORKFLOW, '/transitions/0/when'],
+    ['condition utilisée comme approbateur', (p) => { wf(p).approvals['circuit-validation'].steps[0].approver.rule = 'capaciteMax'; },
+      'usage-regle-incompatible', WORKFLOW, '/approvals/circuit-validation/steps/0/approver/rule'],
+    ['règle d\'une autre entité', (p) => {
+      regles(p).salleActive = { usage: 'condition', entity: 'Salle', expr: { '==': [{ var: 'active' }, true] } };
+      wf(p).transitions[0].when = { rule: 'salleActive' };
+    }, 'entite-regle-incompatible', WORKFLOW, '/transitions/0/when'],
+    ['filtre appelant une règle inconnue', (p) => { filtre(p).filter.rule = 'proprietaire'; },
+      'regle-inconnue', ROLES, `${FILTRE}/rule`],
+    ['filtre sans son paramètre obligatoire', (p) => { delete filtre(p).filter.field; },
+      'parametre-manquant', ROLES, `${FILTRE}/rule`],
+    ['filtre sur un champ inconnu (paramètre field)', (p) => { filtre(p).filter.field = 'auteur'; },
+      'reference-inconnue', ROLES, `${FILTRE}/field`],
+    ['filtre appelant une règle d\'approbateur', (p) => { filtre(p).filter = { rule: 'roleMembers', role: 'gestionnaire' }; },
+      'usage-regle-incompatible', ROLES, `${FILTRE}/rule`],
+  ];
+  for (const [nom, mutation, code, fichier, chemin] of erreurs) {
+    test(nom, () => attendre(verifier(reference, mutation), { code, fichier, chemin }));
+  }
+
+  test('règle d\'une dépendance absente de uses : avertissement', () => {
+    const r = verifier(reference, (p) => { mod(p).dependsOn[0].uses = ['entities.Agent']; });
+    assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
+    attendre(r, { code: 'absent-de-uses', fichier: REGLES, chemin: '/rules/chefDuDemandeur/rule', gravite: 'avertissement' });
+  });
+
+  test('filtre appelant une règle exportée par une dépendance', () => {
+    const r = verifier(reference, (p) => {
+      filtre(p).filter = { rule: 'rh-socle:sameStructureAs', field: 'demandeur' };
+      mod(p).dependsOn[0].uses.push('rules.sameStructureAs');
+    });
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+  });
 });
 
 describe('chargement depuis le disque', () => {

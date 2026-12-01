@@ -1,1 +1,0 @@
-{ "roles": { "lecteur": { "label": "Lecteur", "entities": { "Reservation": { "access": "read", "filter": { "rule": "currentUser" } } } } } }

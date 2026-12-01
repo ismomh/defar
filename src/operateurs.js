@@ -51,13 +51,21 @@ export const OPERATEURS_PLATEFORME = {
   },
 };
 
+/**
+ * Opérateur spécial « rule » : appelle une règle nommée (rules.json, plateforme ou dépendance).
+ * { "rule": "capaciteMax" } ou { "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }.
+ * Son évaluation dépend du registre des règles du projet : pas d'implémentation de référence ici.
+ */
+export const OPERATEUR_REGLE = 'rule';
+
 const argumentsDe = (valeur) => (Array.isArray(valeur) ? valeur : [valeur]);
 
 /**
  * Parcourt une expression JSON Logic et signale :
  *  - les opérateurs inconnus ou appelés avec une mauvaise arité ;
  *  - chaque variable lue hors d'un opérateur de liste (pour vérifier qu'elle existe).
- * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable'.
+ * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable' | 'regle'
+ * (appel d'une règle nommée : details = { ref, params } ; chemin = celui de l'objet { rule: … }).
  * Le chemin est une liste de segments relative à la racine de l'expression.
  */
 export function parcourirExpression(expr, signaler, chemin = [], dansListe = false) {
@@ -75,6 +83,16 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
   if (op === 'var') {
     const nom = argumentsDe(args)[0];
     if (!dansListe && typeof nom === 'string' && nom !== '') signaler('variable', cheminArgs, { nom });
+    return;
+  }
+  if (op === OPERATEUR_REGLE) {
+    const [ref, params] = argumentsDe(args);
+    if (typeof ref !== 'string' || (params !== undefined && (params === null || typeof params !== 'object' || Array.isArray(params))) || argumentsDe(args).length > 2) {
+      signaler('arite', chemin, { op, attendu: '1 nom de règle et, éventuellement, un objet de paramètres', obtenu: argumentsDe(args).length });
+      return;
+    }
+    signaler('regle', chemin, { ref, params: params ?? {} });
+    for (const [nom, valeur] of Object.entries(params ?? {})) parcourirExpression(valeur, signaler, [...cheminArgs, 1, nom], dansListe);
     return;
   }
   const plateforme = OPERATEURS_PLATEFORME[op];

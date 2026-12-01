@@ -15,6 +15,7 @@ export const SCHEMA_PAR_FICHIER = {
   'domain.json': 'https://fabrique.local/schemas/domain/v1.json',
   'roles.json': 'https://fabrique.local/schemas/roles/v1.json',
   'feature.json': 'https://fabrique.local/schemas/feature/v1.json',
+  'rules.json': 'https://fabrique.local/schemas/rules/v1.json',
 };
 
 let partagee = null;
@@ -73,15 +74,20 @@ const RESUMES = new Set(['anyOf', 'oneOf', 'if']);
  *  1. une erreur est écartée s'il en existe une plus profonde dans le document ;
  *  2. à un même endroit, les erreurs de type et les résumés (anyOf, oneOf, if) sont écartés
  *     dès qu'une erreur plus parlante existe (required, enum, pattern…) ;
- *  3. les erreurs de type restantes au même endroit sont fusionnées en une seule.
+ *  3. les erreurs de type restantes au même endroit sont fusionnées en une seule ;
+ *  4. un oneOf satisfait par plusieurs branches est gardé seul (voir plus bas).
  */
-export function simplifierErreurs(erreurs) {
+export function simplifierErreurs(toutes) {
+  // Un oneOf satisfait par plusieurs branches est l'erreur réelle : les échecs des autres branches
+  // (ex. « requiert la propriété rule ») ne feraient qu'égarer.
+  const ambigus = toutes.filter((e) => e.keyword === 'oneOf' && Array.isArray(e.params?.passingSchemas));
+  const erreurs = toutes.filter((e) => !ambigus.some((o) => e !== o && e.schemaPath.startsWith(`${o.schemaPath}/`)));
   const plusProfonde = (e) => erreurs.some((f) => f.instancePath.startsWith(`${e.instancePath}/`));
   const restantes = erreurs.filter((e) => !plusProfonde(e));
   const parChemin = Map.groupBy(restantes, (e) => e.instancePath);
   const resultat = [];
   for (const groupe of parChemin.values()) {
-    const parlantes = groupe.filter((e) => e.keyword !== 'type' && !RESUMES.has(e.keyword));
+    const parlantes = groupe.filter((e) => (e.keyword !== 'type' && !RESUMES.has(e.keyword)) || ambigus.includes(e));
     if (parlantes.length) {
       resultat.push(...parlantes);
       continue;
