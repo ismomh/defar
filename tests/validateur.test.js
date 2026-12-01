@@ -16,6 +16,8 @@ const CATALOGUE = join(racine, 'examples/catalogue');
 const DOMAINE = 'modules/reservations/domain.json';
 const MODULE = 'modules/reservations/module.json';
 const RH = '../catalogue/rh-socle/module.json';
+const ROLES = 'modules/reservations/roles.json';
+const FEATURE = (nom) => `modules/reservations/features/${nom}/feature.json`;
 
 const reference = chargerProjet(EXEMPLE, { catalogue: CATALOGUE });
 const sansCatalogue = chargerProjet(EXEMPLE);
@@ -24,6 +26,8 @@ const sansCatalogue = chargerProjet(EXEMPLE);
 const res = (p) => p.modules.get('reservations');
 const dom = (p) => res(p).domain.entities;
 const mod = (p) => res(p).module;
+const roles = (p) => res(p).roles.roles;
+const feat = (p, nom) => res(p).features.get(nom).document;
 
 function verifier(base, mutation) {
   const projet = structuredClone(base);
@@ -167,6 +171,10 @@ describe('manifeste', () => {
       'module-inconnu', '/menu/0/from'],
     ['entrée de menu d\'un module inconnu', (p) => { p.app.menu[1].items[1] = 'paie:bulletins'; },
       'module-inconnu', '/menu/1/items/1'],
+    ['entrée de menu inconnue d\'un module local', (p) => { p.app.menu[1].items[0] = 'reservations:equipements'; },
+      'entree-menu-inconnue', '/menu/1/items/0'],
+    ['entrée de menu inconnue d\'un module du catalogue', (p) => { p.app.menu[1].items[1] = 'rh-socle:organigramme'; },
+      'entree-menu-inconnue', '/menu/1/items/1'],
     ['personnalisation hors point d\'extension', (p) => { p.app.customizations['rh-socle'].hide = ['screens.structures']; },
       'hors-point-extension', '/customizations/rh-socle/hide/0'],
     ['opération non prévue sur un point d\'extension', (p) => { p.app.customizations['rh-socle'] = { override: ['screens.agent-carriere'] }; },
@@ -179,6 +187,65 @@ describe('manifeste', () => {
   for (const [nom, mutation, code, chemin] of cas) {
     test(nom, () => attendre(verifier(reference, mutation), { code, fichier: 'app.json', chemin }));
   }
+});
+
+describe('fonctionnalités', () => {
+  const cas = [
+    ['entrée de menu déclarée par deux fonctionnalités', (p) => { feat(p, 'gerer-salles').menu[0].id = 'mes-reservations'; },
+      'entree-menu-en-double', FEATURE('gerer-salles'), '/menu/0/id'],
+    ['API déclarée par deux fonctionnalités', (p) => { feat(p, 'valider-reservation').api[0].id = 'creer-reservation'; },
+      'api-en-double', FEATURE('valider-reservation'), '/api/0/id'],
+    ['API sur une entité inconnue', (p) => { feat(p, 'reserver-salle').api[0].entity = 'Demande'; },
+      'reference-inconnue', FEATURE('reserver-salle'), '/api/0/entity'],
+    ['API exposant un champ inconnu', (p) => { feat(p, 'reserver-salle').api[0].fields.push('etage'); },
+      'reference-inconnue', FEATURE('reserver-salle'), '/api/0/fields/5'],
+    ['API exportée déclarée par aucune fonctionnalité', (p) => { mod(p).exports.api = ['planning']; },
+      'reference-inconnue', MODULE, '/exports/api/0'],
+    ['point d\'extension sur une fonctionnalité inconnue', (p) => { mod(p).extensionPoints['features.archiver'] = 'hide'; },
+      'reference-inconnue', MODULE, '/extensionPoints/features.archiver'],
+  ];
+  for (const [nom, mutation, code, fichier, chemin] of cas) {
+    test(nom, () => attendre(verifier(reference, mutation), { code, fichier, chemin }));
+  }
+});
+
+describe('rôles', () => {
+  const cas = [
+    ['fonctionnalité inconnue', (p) => { roles(p).demandeur.features.push('annuler-reservation'); },
+      'reference-inconnue', ROLES, '/roles/demandeur/features/1'],
+    ['entité inconnue', (p) => { roles(p).demandeur.entities.Equipement = 'read'; },
+      'reference-inconnue', ROLES, '/roles/demandeur/entities/Equipement'],
+    ['attribut inconnu', (p) => { roles(p).demandeur.entities.Reservation.attributes.etat = 'read'; },
+      'reference-inconnue', ROLES, '/roles/demandeur/entities/Reservation/attributes/etat'],
+    ['droit sur un attribut supérieur à celui de l\'entité', (p) => {
+      roles(p).gestionnaire.entities.Salle = { access: 'read', attributes: { nom: 'write' } };
+    }, 'droit-attribut-incoherent', ROLES, '/roles/gestionnaire/entities/Salle/attributes/nom'],
+    ['filtre sur un champ inconnu', (p) => { roles(p).demandeur.entities.Reservation.filter.field = 'auteur'; },
+      'reference-inconnue', ROLES, '/roles/demandeur/entities/Reservation/filter/field'],
+    ['filtre avec un opérateur hors bibliothèque', (p) => {
+      roles(p).demandeur.entities.Reservation.filter = { rule: 'expr', expr: { estMoi: [{ var: 'demandeur' }] } };
+    }, 'operateur-inconnu', ROLES, '/roles/demandeur/entities/Reservation/filter/expr'],
+    ['rôle exporté non déclaré dans roles.json', (p) => { mod(p).exports.roles.push('observateur'); },
+      'role-non-declare', MODULE, '/exports/roles/2'],
+  ];
+  for (const [nom, mutation, code, fichier, chemin] of cas) {
+    test(nom, () => attendre(verifier(reference, mutation), { code, fichier, chemin }));
+  }
+
+  test('rôles exportés sans roles.json', () => {
+    const r = verifier(reference, (p) => { res(p).roles = null; res(p).rolesPresents = false; });
+    assert.deepEqual(
+      r.anomalies.map((a) => [a.code, a.fichier, a.chemin]),
+      [['role-non-declare', MODULE, '/exports/roles/0'], ['role-non-declare', MODULE, '/exports/roles/1']],
+      formaterAnomalies(r.anomalies),
+    );
+  });
+
+  test('fonctionnalité accordée à aucun rôle : avertissement', () => {
+    const r = verifier(reference, (p) => { roles(p).gestionnaire.features = ['reserver-salle', 'valider-reservation']; });
+    assert.equal(r.valide, true);
+    attendre(r, { code: 'fonctionnalite-sans-role', fichier: MODULE, chemin: '/features/2', gravite: 'avertissement' });
+  });
 });
 
 describe('chargement depuis le disque', () => {
@@ -232,6 +299,33 @@ describe('chargement depuis le disque', () => {
     attendre(surCopie(({ catalogue }) => rmSync(join(catalogue, 'business-lifecycle'), { recursive: true })),
       { code: 'module-catalogue-introuvable', fichier: 'app.json', chemin: '/modules/catalog/1' });
   });
+
+  test('fonctionnalité déclarée mais absente', () => {
+    attendre(surCopie(({ projet }) => rmSync(join(projet, 'modules/reservations/features/gerer-salles'), { recursive: true })),
+      { code: 'fonctionnalite-introuvable', fichier: MODULE, chemin: '/features/2' });
+  });
+
+  test('nom de fonctionnalité différent de son dossier', () => {
+    attendre(surCopie(({ modifierJson }) => modifierJson(FEATURE('gerer-salles'), (f) => { f.name = 'gestion-salles'; })),
+      { code: 'nom-fonctionnalite-incoherent', fichier: FEATURE('gerer-salles'), chemin: '/name' });
+  });
+
+  test('dossier de fonctionnalité non déclaré : avertissement', () => {
+    const r = surCopie(({ projet }) => mkdirSync(join(projet, 'modules/reservations/features/archiver')));
+    assert.equal(r.valide, true);
+    attendre(r, { code: 'fonctionnalite-non-declaree', fichier: MODULE, chemin: '/features', gravite: 'avertissement' });
+  });
+
+  for (const [fichier, alterer] of [
+    [ROLES, (d) => { d.roles.demandeur.entities.Salle = 'admin'; }],
+    [FEATURE('reserver-salle'), (d) => { d.menu[0].screen = undefined; }],
+  ]) {
+    test(`${fichier} invalide : seules les erreurs de schéma sont signalées`, () => {
+      const r = surCopie(({ modifierJson }) => modifierJson(fichier, alterer));
+      assert.equal(r.valide, false);
+      assert.ok(r.anomalies.length > 0 && r.anomalies.every((a) => a.code === 'schema' && a.fichier === fichier), formaterAnomalies(r.anomalies));
+    });
+  }
 
   test('un fichier invalide selon son schéma ne provoque pas d\'erreurs en cascade', () => {
     const r = surCopie(({ modifierJson }) => modifierJson(DOMAINE, (d) => { d.entities.Salle.attributes.nom.type = 'string'; }));

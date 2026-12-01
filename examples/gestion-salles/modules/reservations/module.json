@@ -17,5 +17,5 @@
     "screens.reservation-detail": ["hide", "addFields"],
     "rules.capaciteMax": "override"
   },
-  "features": ["reserver-salle", "valider-reservation"]
+  "features": ["reserver-salle", "valider-reservation", "gerer-salles"]
 }

@@ -13,6 +13,8 @@ export const SCHEMA_PAR_FICHIER = {
   'app.json': 'https://fabrique.local/schemas/app/v1.json',
   'module.json': 'https://fabrique.local/schemas/module/v1.json',
   'domain.json': 'https://fabrique.local/schemas/domain/v1.json',
+  'roles.json': 'https://fabrique.local/schemas/roles/v1.json',
+  'feature.json': 'https://fabrique.local/schemas/feature/v1.json',
 };
 
 /** Crée une instance Ajv contenant tous les schémas de schemas/. */
@@ -40,6 +42,8 @@ export function valider(ajv, schema, document) {
     // ajv-i18n ne traduit pas encore ce mot-clé de la draft 2020-12.
     if (e.keyword === 'unevaluatedProperties') {
       e.message = `propriété non prévue : ${e.params.unevaluatedProperty}`;
+    } else if (e.keyword === 'additionalProperties') {
+      e.message = `propriété non prévue : ${e.params.additionalProperty}`;
     }
   }
   return { valide, erreurs };

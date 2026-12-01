@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/feature/v1.json",
+  "title": "Fonctionnalité",
+  "description": "Identité et points d'entrée (menus, API) d'une fonctionnalité (fichier features/<nom>/feature.json). Les rôles qui y ont accès sont déclarés dans roles.json, pas ici.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "description": "Nom du dossier de la fonctionnalité.", "$ref": "../module/v1.json#/$defs/kebabName" },
+    "label": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "menu": {
+      "description": "Entrées de menu proposées ; le manifeste assemble le menu final.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/menuEntry" }
+    },
+    "api": {
+      "description": "Opérations exposées en API ; elles partagent les règles et le workflow des écrans.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/api" }
+    }
+  },
+  "required": ["name", "label"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "menuEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Identifiant unique dans le module ; le manifeste y renvoie sous la forme « module:id ».",
+          "$ref": "../module/v1.json#/$defs/kebabName"
+        },
+        "label": { "type": "string", "minLength": 1 },
+        "icon": { "description": "Nom d'icône générique (ex. calendar).", "type": "string", "minLength": 1 },
+        "category": { "description": "Catégorie de menu suggérée.", "type": "string", "minLength": 1 },
+        "screen": { "description": "Écran ouvert par l'entrée (dossier screens/ de la fonctionnalité).", "$ref": "../module/v1.json#/$defs/kebabName" }
+      },
+      "required": ["id", "label", "screen"],
+      "additionalProperties": false
+    },
+
+    "field": {
+      "type": "object",
+      "properties": {
+        "type": { "$ref": "../domain/v1.json#/$defs/attribute/properties/type" },
+        "required": { "type": "boolean" },
+        "description": { "type": "string" }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+
+    "api": {
+      "type": "object",
+      "properties": {
+        "id": { "description": "Identifiant unique dans le module.", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "operation": {
+          "description": "list, read, create, update, delete : opérations sur l'entité ; transition : déclenche une transition du workflow ; custom : opération décrite en langage naturel, à développer.",
+          "enum": ["list", "read", "create", "update", "delete", "transition", "custom"]
+        },
+        "entity": { "description": "Entité du module concernée.", "$ref": "../domain/v1.json#/$defs/typeName" },
+        "fields": {
+          "description": "Attributs et relations exposés (par défaut : tous ceux auxquels l'appelant a droit).",
+          "type": "array",
+          "items": { "$ref": "../domain/v1.json#/$defs/memberName" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "transition": { "description": "Identifiant de la transition du workflow.", "type": "string", "minLength": 1 },
+        "inputs": { "$ref": "#/$defs/payload" },
+        "outputs": { "$ref": "#/$defs/payload" },
+        "visibility": {
+          "description": "internal : entre applications de l'organisation ; external : partenaires.",
+          "enum": ["internal", "external"],
+          "default": "internal"
+        },
+        "version": { "description": "Version majeure du contrat ; obligatoire pour une API externe.", "type": "integer", "minimum": 1 },
+        "auth": { "description": "Schéma d'authentification ; obligatoire pour une API externe.", "enum": ["oauth2", "apiKey", "mtls"] }
+      },
+      "required": ["id", "operation"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "operation": { "enum": ["list", "read", "create", "update", "delete", "transition"] } } },
+          "then": { "required": ["entity"] }
+        },
+        {
+          "if": { "properties": { "operation": { "const": "transition" } } },
+          "then": { "required": ["transition"] }
+        },
+        {
+          "if": { "properties": { "operation": { "const": "custom" } } },
+          "then": { "required": ["description"] }
+        },
+        {
+          "if": { "properties": { "visibility": { "const": "external" } }, "required": ["visibility"] },
+          "then": { "required": ["version", "auth"] }
+        }
+      ]
+    },
+
+    "payload": {
+      "description": "Champs typés (mêmes types que le domaine).",
+      "type": "object",
+      "propertyNames": { "$ref": "../domain/v1.json#/$defs/memberName" },
+      "additionalProperties": { "$ref": "#/$defs/field" }
+    }
+  }
+}

@@ -8,7 +8,7 @@ import { creerAjv, valider, validerFichier, formaterErreurs, SCHEMA_PAR_FICHIER 
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const ici = fileURLToPath(new URL('.', import.meta.url));
-const SCHEMAS = ['app', 'module', 'domain'];
+const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles'];
 const ajv = creerAjv();
 
 const lireJson = (chemin) => JSON.parse(readFileSync(chemin, 'utf8'));
@@ -25,9 +25,17 @@ function fichiersDeMetadonnees(dossier) {
 describe('exemple de référence gestion-salles', () => {
   const fichiers = fichiersDeMetadonnees(join(racine, 'examples/gestion-salles'));
 
-  test('contient un manifeste, un descripteur de module et un domaine', () => {
+  test('contient un manifeste, un module complet et ses fonctionnalités', () => {
     const noms = fichiers.map((f) => relative(join(racine, 'examples/gestion-salles'), f)).sort();
-    assert.deepEqual(noms, ['app.json', 'modules/reservations/domain.json', 'modules/reservations/module.json']);
+    assert.deepEqual(noms, [
+      'app.json',
+      'modules/reservations/domain.json',
+      'modules/reservations/features/gerer-salles/feature.json',
+      'modules/reservations/features/reserver-salle/feature.json',
+      'modules/reservations/features/valider-reservation/feature.json',
+      'modules/reservations/module.json',
+      'modules/reservations/roles.json',
+    ]);
   });
 
   for (const fichier of fichiers) {

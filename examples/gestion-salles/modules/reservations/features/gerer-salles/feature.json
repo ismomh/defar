@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "gerer-salles",
+  "label": "Gérer les salles",
+  "description": "Administrer les salles et la liste de référence des types de salle.",
+  "menu": [
+    { "id": "salles", "label": "Salles", "icon": "building", "category": "Administration", "screen": "salle-list" },
+    { "id": "types-salle", "label": "Types de salle", "icon": "list", "category": "Administration", "screen": "type-salle-list" }
+  ]
+}

@@ -24,6 +24,7 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - Version des dépendances facultative pour un module local, obligatoire pour un module du catalogue.
 - Pas de nomenclature dans le noyau (module du catalogue si besoin) ; listes de référence via `"referenceList": true`.
 - Visibilité d'un élément vis-à-vis des autres modules : déclarée **uniquement** dans `exports` de `module.json`, jamais redéclarée dans l'élément.
+- Accès aux fonctionnalités déclaré **uniquement** dans `roles.json` (rôle → fonctionnalités) ; `feature.json` ne liste pas ses rôles.
 
 ## Conventions
 
@@ -33,7 +34,7 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Organisation du dépôt
 
-- `schemas/` : JSON Schema du noyau (`app`, `module`, `domain`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
+- `schemas/` : JSON Schema (`app`, `module`, `domain`, `feature`, `roles`). Choix et points ouverts : [`docs/schemas.md`](docs/schemas.md).
 - `examples/gestion-salles/` : projet de référence, doit toujours rester valide.
 - `src/schemas.js` : chargement des schémas (Ajv, mode strict) et validation avec messages en français.
 - `src/validateur.js` (+ `projet.js`, `versions.js`, `operateurs.js`, `anomalies.js`) : validateur global, documenté dans [`docs/validateur.md`](docs/validateur.md). Commande : `npm run valider -- <projet> [--catalogue <dossier>]`.
@@ -43,4 +44,4 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 
 ## Prochaine tâche suggérée
 
-Rédiger les JSON Schema `feature` (libellé, rôles, points d'entrée : menus, API) et `roles` (rôles du module, droits par fonctionnalité, entité et attribut), avec les fonctionnalités `reserver-salle` et `valider-reservation` de l'exemple. Étendre ensuite le validateur : fonctionnalités présentes sur disque, entrées de menu existantes, rôles exportés déclarés dans `roles.json`.
+Rédiger le JSON Schema `screen` en reprenant le format JSON de la librairie de wireframes `ismomh/wf` (à ajouter à la session pour le lire), avec les ajouts de la plateforme (`bind`, `action`, `roles`) et les écrans de l'exemple (`reservation-list`, `reservation-detail`, `reservation-validation`, `salle-list`, `type-salle-list`). Étendre le validateur : écrans ouverts par les entrées de menu, `bind` vers des attributs existants, rôles des actions déclarés dans `roles.json`, personnalisations `screens.*`. Signaler les écarts entre le vocabulaire de `wf` et celui de la spec plutôt que de les trancher seul.

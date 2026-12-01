@@ -37,7 +37,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`). Un fichie
 | `version-dependance-obligatoire` | module.json | Un module du catalogue précise la version de chaque dépendance |
 | `element-non-exporte` | module.json | Chaque élément de `uses` est exporté par la dépendance (ou, pour `elementTypes`, fourni par elle) |
 | `cycle-dependances` | module.json | Pas de cycle entre modules |
-| `reference-inconnue` | module.json, domain.json | Entités et énumérations exportées, points d'extension sur des entités, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
+| `reference-inconnue` | module.json, domain.json, feature.json, roles.json | Entités, énumérations et API exportées, points d'extension sur des entités et des fonctionnalités, entités et champs des API, fonctionnalités, entités, attributs et filtres des rôles, `display`, cibles de relations, `inverse`, énumérations, champs des contraintes, `dataScope` et variables des expressions désignent des éléments existants |
 | `valeur-hors-enumeration` | domain.json | La valeur par défaut d'un attribut `enum` fait partie de l'énumération |
 | `pas-une-liste-de-reference` | domain.json | Un attribut `reference` vise une entité `referenceList` |
 | `nom-en-double` | domain.json | Un attribut et une relation ne portent pas le même nom |
@@ -47,6 +47,14 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`). Un fichie
 | `entite-non-exportee` | domain.json | … et ce module l'exporte |
 | `absent-de-uses` ⚠ | domain.json | … et elle figure dans `uses` quand la dépendance en a un |
 | `operateur-inconnu`, `arite-operateur` | domain.json | Les expressions n'utilisent que JSON Logic standard et la bibliothèque de la plateforme, avec la bonne arité |
+| `fonctionnalite-introuvable` | module.json | Chaque fonctionnalité déclarée a son `features/<nom>/feature.json` |
+| `fonctionnalite-non-declaree` ⚠ | module.json | Tout dossier de `features/` est déclaré dans `features` |
+| `nom-fonctionnalite-incoherent` | feature.json | Le nom de la fonctionnalité est celui de son dossier |
+| `entree-menu-en-double`, `api-en-double` | feature.json | Identifiants d'entrées de menu et d'API uniques dans le module |
+| `entree-menu-inconnue` | app.json | Une entrée `module:id` du menu existe dans une fonctionnalité de ce module |
+| `role-non-declare` | module.json | Chaque rôle exporté est déclaré dans `roles.json` |
+| `droit-attribut-incoherent` | roles.json | Un attribut n'a pas plus de droits que son entité |
+| `fonctionnalite-sans-role` ⚠ | module.json | Chaque fonctionnalité est accessible à au moins un rôle |
 | `catalogue-non-verifie` ⚠ | app.json | Rappel quand les métadonnées du catalogue ne sont pas fournies |
 
 ⚠ : avertissement.
@@ -68,10 +76,10 @@ Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`)
 
 Ces éléments n'ont pas encore de schéma ; leurs références ne sont donc pas contrôlées :
 
-- fonctionnalités (`features/`, `feature.json`) et leur existence sur disque ;
-- entrées de menu (`reservations:types-salle`) : seul le module est vérifié ;
-- `roles.json` : les rôles exportés ne sont pas confrontés aux rôles déclarés ;
-- exports et points d'extension portant sur des écrans, règles, API et événements.
+- écrans (`screens/`) : l'écran ouvert par une entrée de menu, les personnalisations `screens.*` ;
+- règles (`rules.json`) et workflow (`workflow.json`) : les transitions citées par les API `transition` ;
+- événements : `exports.events` ;
+- les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent.
 
 ## Visibilité des entités
 

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "valider-reservation",
+  "label": "Valider une réservation",
+  "description": "Examiner les réservations soumises, les valider ou les rejeter.",
+  "menu": [
+    { "id": "reservations-a-valider", "label": "Réservations à valider", "icon": "check", "category": "Réservations", "screen": "reservation-validation" }
+  ],
+  "api": [
+    {
+      "id": "reservations-validees",
+      "label": "Réservations validées",
+      "description": "Planning des salles pour le service logistique d'un prestataire.",
+      "operation": "list",
+      "entity": "Reservation",
+      "fields": ["objet", "salle", "debut", "fin", "participants"],
+      "visibility": "external",
+      "version": 1,
+      "auth": "oauth2"
+    }
+  ]
+}

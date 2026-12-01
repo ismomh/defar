@@ -1,0 +1,1 @@
+{ "name": "salles", "label": "Salles", "api": [{ "id": "valider", "operation": "transition", "entity": "Reservation" }] }

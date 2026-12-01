@@ -48,6 +48,8 @@ class Verification {
       if (!this.examinable(m.nom)) continue;
       this.verifierDescripteur(m);
       this.verifierDomaine(m);
+      this.verifierFonctionnalites(m);
+      this.verifierRoles(m);
     }
     this.verifierCycles();
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
@@ -93,7 +95,15 @@ class Verification {
 
     (app.menu ?? []).forEach((groupe, i) => {
       if (groupe.from) this.connu(groupe.from, pointeur('menu', i, 'from'));
-      (groupe.items ?? []).forEach((ref, j) => this.connu(ref.split(':')[0], pointeur('menu', i, 'items', j)));
+      (groupe.items ?? []).forEach((ref, j) => {
+        const chemin = pointeur('menu', i, 'items', j);
+        const [nomModule, entree] = ref.split(':');
+        if (!this.connu(nomModule, chemin)) return;
+        const entrees = this.entreesDeMenu(nomModule);
+        if (entrees && !entrees.has(entree)) {
+          this.erreur('entree-menu-inconnue', 'app.json', chemin, `le module « ${nomModule} » ne propose pas d'entrée de menu « ${entree} »`);
+        }
+      });
     });
 
     for (const [nomModule, operations] of Object.entries(app.customizations ?? {})) {
@@ -118,6 +128,19 @@ class Verification {
         });
       }
     }
+  }
+
+  /** Identifiants des entrées de menu d'un module, ou null si on ne peut pas les connaître toutes. */
+  entreesDeMenu(nomModule) {
+    const m = this.examinable(nomModule);
+    if (!m) return null;
+    const entrees = new Set();
+    for (const nom of m.module.features ?? []) {
+      const f = m.features.get(nom);
+      if (!f?.document) return null;
+      for (const e of f.document.menu ?? []) entrees.add(e.id);
+    }
+    return entrees;
   }
 
   /** Le module est-il déclaré dans le manifeste ? Signale une erreur sinon. */
@@ -183,6 +206,8 @@ class Verification {
         }
       } else if (categorie === 'enums' && !domaine.enums?.[nom]) {
         this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur une énumération inconnue : « ${nom} »`);
+      } else if (categorie === 'features' && !(module.features ?? []).includes(nom)) {
+        this.erreur('reference-inconnue', fichier, chemin, `point d'extension sur une fonctionnalité inconnue : « ${nom} »`);
       }
     }
   }
@@ -351,6 +376,107 @@ class Verification {
         if (!this.membre(entite, racine)) {
           this.erreur('reference-inconnue', fichier, ptr, `la variable « ${details.nom} » ne correspond à aucun attribut ni relation de « ${nomEntite} »`);
         }
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- fonctionnalités
+
+  verifierFonctionnalites(m) {
+    const entites = m.domain.entities;
+    const menus = new Map();
+    const apis = new Map();
+    for (const { document: feature, fichier } of m.features.values()) {
+      if (!feature) continue;
+      (feature.menu ?? []).forEach((entree, i) => {
+        const chemin = pointeur('menu', i, 'id');
+        if (menus.has(entree.id)) {
+          this.erreur('entree-menu-en-double', fichier, chemin, `l'entrée de menu « ${entree.id} » est déjà déclarée par la fonctionnalité « ${menus.get(entree.id)} »`);
+        } else {
+          menus.set(entree.id, feature.name);
+        }
+      });
+      (feature.api ?? []).forEach((api, i) => {
+        const base = ['api', i];
+        if (apis.has(api.id)) {
+          this.erreur('api-en-double', fichier, pointeur(...base, 'id'), `l'API « ${api.id} » est déjà déclarée par la fonctionnalité « ${apis.get(api.id)} »`);
+        } else {
+          apis.set(api.id, feature.name);
+        }
+        if (!api.entity) return;
+        const entite = entites[api.entity];
+        if (!entite) {
+          this.erreur('reference-inconnue', fichier, pointeur(...base, 'entity'), `l'entité « ${api.entity} » n'existe pas dans le module « ${m.nom} »`);
+          return;
+        }
+        (api.fields ?? []).forEach((champ, j) => {
+          if (!this.membre(entite, champ)) {
+            this.erreur('reference-inconnue', fichier, pointeur(...base, 'fields', j), `« ${champ} » n'est ni un attribut ni une relation de « ${api.entity} »`);
+          }
+        });
+      });
+    }
+    const toutesLues = [...m.features.values()].every((f) => f.document);
+    if (toutesLues) {
+      (m.module.exports?.api ?? []).forEach((id, i) => {
+        if (!apis.has(id)) this.erreur('reference-inconnue', m.fichiers.module, pointeur('exports', 'api', i), `l'API exportée « ${id} » n'est déclarée par aucune fonctionnalité`);
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- rôles
+
+  verifierRoles(m) {
+    const fichier = m.fichiers.roles;
+    const exportes = m.module.exports?.roles ?? [];
+    if (m.rolesPresents && !m.roles) return; // roles.json invalide : déjà signalé par le schéma.
+    const roles = m.roles?.roles ?? {};
+    exportes.forEach((nom, i) => {
+      if (!roles[nom]) {
+        this.erreur('role-non-declare', m.fichiers.module, pointeur('exports', 'roles', i),
+          `le rôle exporté « ${nom} » n'est pas déclaré dans roles.json`);
+      }
+    });
+    if (!m.roles) return;
+
+    const fonctionnalites = m.module.features ?? [];
+    const accordees = new Set();
+    const NIVEAU = { none: 0, read: 1, write: 2 };
+    for (const [nomRole, role] of Object.entries(roles)) {
+      (role.features ?? []).forEach((f, i) => {
+        accordees.add(f);
+        if (!fonctionnalites.includes(f)) {
+          this.erreur('reference-inconnue', fichier, pointeur('roles', nomRole, 'features', i), `la fonctionnalité « ${f} » n'est pas déclarée dans module.json`);
+        }
+      });
+      for (const [nomEntite, droits] of Object.entries(role.entities ?? {})) {
+        const base = ['roles', nomRole, 'entities', nomEntite];
+        const entite = m.domain.entities[nomEntite];
+        if (!entite) {
+          this.erreur('reference-inconnue', fichier, pointeur(...base), `l'entité « ${nomEntite} » n'existe pas dans le module « ${m.nom} »`);
+          continue;
+        }
+        if (typeof droits === 'string') continue;
+        for (const [membre, acces] of Object.entries(droits.attributes ?? {})) {
+          const chemin = pointeur(...base, 'attributes', membre);
+          if (!this.membre(entite, membre)) {
+            this.erreur('reference-inconnue', fichier, chemin, `« ${membre} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
+          } else if (NIVEAU[acces] > NIVEAU[droits.access]) {
+            this.erreur('droit-attribut-incoherent', fichier, chemin,
+              `l'accès « ${acces} » sur « ${membre} » dépasse celui de l'entité (« ${droits.access} »)`);
+          }
+        }
+        const filtre = droits.filter;
+        if (filtre?.field && !this.membre(entite, filtre.field)) {
+          this.erreur('reference-inconnue', fichier, pointeur(...base, 'filter', 'field'), `« ${filtre.field} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
+        }
+        if (filtre?.expr !== undefined) this.verifierExpression(entite, nomEntite, filtre.expr, fichier, [...base, 'filter', 'expr']);
+      }
+    }
+    fonctionnalites.forEach((f, i) => {
+      if (!accordees.has(f)) {
+        this.avertissement('fonctionnalite-sans-role', m.fichiers.module, pointeur('features', i),
+          `aucun rôle de roles.json n'a accès à la fonctionnalité « ${f} » : elle sera inaccessible`);
       }
     });
   }

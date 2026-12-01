@@ -7,8 +7,10 @@ Schémas dans [`schemas/`](../schemas/) (draft 2020-12), validés par `npm test`
 | `app.schema.json` | `https://fabrique.local/schemas/app/v1.json` | Manifeste `app.json` |
 | `module.schema.json` | `https://fabrique.local/schemas/module/v1.json` | Descripteur `module.json` |
 | `domain.schema.json` | `https://fabrique.local/schemas/domain/v1.json` | Domaine `domain.json` |
+| `feature.schema.json` | `https://fabrique.local/schemas/feature/v1.json` | Fonctionnalité `features/<nom>/feature.json` |
+| `roles.schema.json` | `https://fabrique.local/schemas/roles/v1.json` | Rôles `roles.json` |
 
-Les schémas ne vérifient que la forme de chaque fichier. Les références entre fichiers (un `bind` vers un attribut existant, un `display` qui nomme un attribut de l'entité, une entité `rh-socle:Agent` réellement exportée, etc.) relèvent du validateur global, pas encore écrit.
+Les schémas ne vérifient que la forme de chaque fichier ; les liens entre fichiers relèvent du [validateur global](validateur.md). Les références entre fichiers (un `bind` vers un attribut existant, un `display` qui nomme un attribut de l'entité, une entité `rh-socle:Agent` réellement exportée, etc.) relèvent du validateur global, pas encore écrit.
 
 ## Choix de modélisation
 
@@ -36,3 +38,14 @@ Validés le 1er décembre 2026.
 4. **Entité `Salle`** : ajoutée à l'exemple de la spec, alignée sur `examples/gestion-salles`.
 5. **Nomenclature** : hors noyau. Si le besoin se confirme, un module du catalogue « nomenclatures » l'apportera.
 6. **Visibilité des entités** : `exports.entities` de `module.json` est la seule source ; la propriété `visibility` est retirée du domaine. Une entité non exportée est privée au module.
+
+## Fonctionnalités et rôles
+
+Choix faits à l'écriture des schémas `feature` et `roles` (1er décembre 2026), à valider :
+
+- **Accès aux fonctionnalités** : déclaré uniquement dans `roles.json` (rôle → fonctionnalités). La spec plaçait aussi « les rôles autorisés » dans `feature.json`, ce qui aurait écrit la même décision à deux endroits ; `feature.json` refuse désormais une clé `roles`.
+- **Entrées de menu** : `id` unique dans le module (le manifeste les cite en `module:id`), `label`, `icon`, `category`, et `screen` obligatoire (écran ouvert, dans `screens/`, pas encore vérifié).
+- **API** : `operation` parmi `list`, `read`, `create`, `update`, `delete` (sur `entity`, avec `fields` pour restreindre les champs exposés), `transition` (déclenche une transition du workflow) et `custom` (décrite en langage naturel, à développer, avec `inputs`/`outputs` typés). `visibility` `internal` (défaut) ou `external` ; une API externe exige `version` (entier) et `auth` (`oauth2`, `apiKey`, `mtls`). Une API hérite des droits de sa fonctionnalité.
+- **Droits sur les entités** : forme courte (`"Salle": "read"`) ou longue (`access`, exceptions par `attributes`, `filter`). Niveaux `read`, `write`, `none` ; un attribut ne peut pas avoir plus de droits que son entité. Seules les entités du module sont concernées : les droits sur l'entité d'un autre module viennent des rôles de ce module, composés dans le manifeste.
+- **Filtres sur les données** : règles prédéfinies `currentUser` (le champ désigne l'utilisateur connecté) et `sameStructureAs` (même structure que l'utilisateur connecté), expression JSON Logic (`expr`) ou `toImplement`. Ces deux règles prédéfinies sont les premières de la bibliothèque citée en section 8 de la spec ; elles supposent une source « utilisateur courant » à définir.
+- **Exemple** : une troisième fonctionnalité, `gerer-salles`, porte les entrées de menu `salles` et `types-salle` (cette dernière est citée par le manifeste de la spec).

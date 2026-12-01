@@ -22,5 +22,16 @@
   "domain/option-hors-type.json": { "chemin": "/entities/Salle/attributes/capacite", "motCle": "unevaluatedProperties" },
   "domain/toimplement-sans-description.json": { "chemin": "/entities/Reservation/constraints/0", "motCle": "required" },
   "domain/visibilite-dans-le-domaine.json": { "chemin": "/entities/Salle", "motCle": "additionalProperties" },
-  "domain/type-attribut-inconnu.json": { "chemin": "/entities/Salle/attributes/nom/type", "motCle": "enum" }
+  "domain/type-attribut-inconnu.json": { "chemin": "/entities/Salle/attributes/nom/type", "motCle": "enum" },
+  "feature/api-crud-sans-entite.json": { "chemin": "/api/0", "motCle": "required" },
+  "feature/api-externe-sans-version.json": { "chemin": "/api/0", "motCle": "required" },
+  "feature/api-operation-inconnue.json": { "chemin": "/api/0/operation", "motCle": "enum" },
+  "feature/api-transition-sans-transition.json": { "chemin": "/api/0", "motCle": "required" },
+  "feature/menu-sans-ecran.json": { "chemin": "/menu/0", "motCle": "required" },
+  "feature/roles-dans-la-fonctionnalite.json": { "chemin": "", "motCle": "additionalProperties" },
+  "roles/acces-inconnu.json": { "chemin": "/roles/lecteur/entities/Salle", "motCle": "oneOf" },
+  "roles/aucun-role.json": { "chemin": "/roles", "motCle": "minProperties" },
+  "roles/droits-sans-acces.json": { "chemin": "/roles/lecteur/entities/Salle", "motCle": "required" },
+  "roles/filtre-sans-champ.json": { "chemin": "/roles/lecteur/entities/Reservation/filter", "motCle": "required" },
+  "roles/role-sans-libelle.json": { "chemin": "/roles/lecteur", "motCle": "required" }
 }

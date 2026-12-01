@@ -12,7 +12,9 @@ import { pointeur } from './anomalies.js';
  *   contenant module.json et éventuellement domain.json
  * @returns {{ dossier, app, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, anomalies: Anomalie[] }}
  *
- * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, fichiers: { module, domain }, valide }
+ * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, features, fichiers, valide }
+ *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
+ *   features : Map nom → { document (null si invalide), fichier }.
  * `module` vaut null quand les métadonnées ne sont pas disponibles (catalogue non fourni ou fichier absent).
  */
 export function chargerProjet(dossier, { catalogue } = {}) {
@@ -45,8 +47,8 @@ export function chargerProjet(dossier, { catalogue } = {}) {
   projet.app = app.document;
 
   const chargerModule = (nom, origine, dossierModule, affiche, cheminDansApp) => {
-    const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json` };
-    const charge = { nom, origine, module: null, domain: null, fichiers, valide: false };
+    const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json` };
+    const charge = { nom, origine, module: null, domain: null, roles: null, features: new Map(), fichiers, valide: false };
     if (!projet.modules.has(nom)) projet.modules.set(nom, charge);
     if (!dossierModule) return;
 
@@ -68,11 +70,52 @@ export function chargerProjet(dossier, { catalogue } = {}) {
     charge.domain = domain.document;
     charge.valide = module.valide && domain.valide;
 
-    if (module.valide && module.document.name !== nom) {
+    // roles.json et feature.json : un fichier invalide est écarté (null) sans bloquer le reste du module.
+    const cheminRoles = join(dossierModule, 'roles.json');
+    if (existsSync(cheminRoles)) {
+      const roles = lire(cheminRoles, 'roles', fichiers.roles);
+      charge.roles = roles.valide ? roles.document : null;
+      charge.rolesPresents = true;
+    }
+
+    if (!module.valide) return;
+    if (module.document.name !== nom) {
       anomalies.push({
         gravite: 'erreur', code: 'nom-module-incoherent', fichier: fichiers.module, chemin: '/name',
         message: `le module s'appelle « ${module.document.name} » mais il est référencé sous le nom « ${nom} »`,
       });
+    }
+
+    const declarees = module.document.features ?? [];
+    declarees.forEach((feature, i) => {
+      const affichee = `${affiche}/features/${feature}/feature.json`;
+      const chemin = join(dossierModule, 'features', feature, 'feature.json');
+      if (!existsSync(chemin)) {
+        anomalies.push({
+          gravite: 'erreur', code: 'fonctionnalite-introuvable', fichier: fichiers.module, chemin: pointeur('features', i),
+          message: `fonctionnalité « ${feature} » introuvable : ${affichee} n'existe pas`,
+        });
+        return;
+      }
+      const lu = lire(chemin, 'feature', affichee);
+      charge.features.set(feature, { document: lu.valide ? lu.document : null, fichier: affichee });
+      if (lu.valide && lu.document.name !== feature) {
+        anomalies.push({
+          gravite: 'erreur', code: 'nom-fonctionnalite-incoherent', fichier: affichee, chemin: '/name',
+          message: `la fonctionnalité s'appelle « ${lu.document.name} » mais son dossier est « ${feature} »`,
+        });
+      }
+    });
+    const dossierFeatures = join(dossierModule, 'features');
+    if (existsSync(dossierFeatures)) {
+      for (const f of readdirSync(dossierFeatures)) {
+        if (statSync(join(dossierFeatures, f)).isDirectory() && !declarees.includes(f)) {
+          anomalies.push({
+            gravite: 'avertissement', code: 'fonctionnalite-non-declaree', fichier: fichiers.module, chemin: '/features',
+            message: `le dossier features/${f} n'est pas déclaré dans features du module`,
+          });
+        }
+      }
     }
   };
 

@@ -35,13 +35,13 @@ L'utilisateur principal est un **analyste** (non développeur) qui spécifie l'a
 ### Organisation interne d'un module
 
 - Le **domaine** (entités, attributs, relations, contraintes) est partagé au niveau du module.
-- Chaque **fonctionnalité** (ex. « Réserver une salle », « Valider une réservation ») regroupe : ses écrans, ses règles de gestion, son workflow, les rôles autorisés, ses points d'entrée.
+- Chaque **fonctionnalité** (ex. « Réserver une salle », « Valider une réservation ») regroupe : ses écrans, ses règles de gestion, son workflow, ses points d'entrée. Les rôles qui y ont accès sont déclarés une seule fois, dans `roles.json` du module (voir Sécurité).
 
 ## 4. Points d'entrée d'une fonctionnalité
 
 ### Menus
 
-- Chaque fonctionnalité déclare ses entrées de menu : libellé, icône, catégorie suggérée.
+- Chaque fonctionnalité déclare ses entrées de menu : identifiant (unique dans le module, cité par le manifeste sous la forme `module:id`), libellé, icône, catégorie suggérée, écran ouvert.
 - Le manifeste assemble le menu final : ordre des modules, regroupements, surcharges.
 - Les droits s'appliquent automatiquement : sans accès à la fonctionnalité, l'entrée disparaît.
 
@@ -308,7 +308,8 @@ Les règles prédéfinies les plus courantes forment une bibliothèque extensibl
 
 ### Sécurité
 
-- **Droits fonctionnels** : chaque module déclare ses rôles ; pour chaque rôle, les fonctionnalités accessibles, puis plus finement les entités et attributs en lecture ou écriture. Présentation analyste : une matrice rôles × fonctionnalités à cocher.
+- **Droits fonctionnels** : chaque module déclare ses rôles ; pour chaque rôle, les fonctionnalités accessibles, puis plus finement les entités et attributs en lecture ou écriture. Présentation analyste : une matrice rôles × fonctionnalités à cocher. Ces droits vivent dans `roles.json`, seule source : `feature.json` ne liste pas ses rôles.
+- Une API hérite des droits de sa fonctionnalité ; les clients techniques des API externes (partenaires) restent à modéliser.
 - **Droits sur les données** : filtres exprimés comme des règles de gestion (ex. « ne voit que les réservations de son service »).
 - **Rôles des modules importés** = briques. Le projet compose ses rôles applicatifs à partir d'elles :
   - **désactiver** : ne pas exposer un rôle du module ;
@@ -328,10 +329,10 @@ gestion-salles/
     └── reservations/
         ├── module.json           # descripteur du module
         ├── domain.json           # entités, énumérations
-        ├── roles.json            # rôles du module
+        ├── roles.json            # rôles du module et leurs droits
         └── features/
             ├── reserver-salle/
-            │   ├── feature.json  # libellé, rôles, points d'entrée
+            │   ├── feature.json  # libellé, points d'entrée (menus, API)
             │   ├── screens/
             │   ├── rules.json
             │   └── workflow.json
@@ -497,6 +498,7 @@ Comme les autres notions, `event` et `subscription` sont des types d'éléments 
 - ~~Rédiger les premiers JSON Schema (`app`, `module`, `domain`)~~ : fait, voir [`schemas.md`](schemas.md).
 - ~~Écrire le validateur global, avec le contrôle des opérateurs JSON Logic~~ : fait, voir [`validateur.md`](validateur.md).
 - Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme (amorcée : `hoursBetween`, `daysBetween`, `today`, `now`).
+- ~~Rédiger les JSON Schema `feature` et `roles`~~ : fait, voir [`schemas.md`](schemas.md).
 - ~~Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module)~~ : `exports` seule source, `visibility` retirée du domaine.
 - Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans.
 - Définir la bibliothèque initiale de règles prédéfinies et les sources (SIRH, annuaire).
