@@ -43,6 +43,7 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - `src/validateur.js` (+ `projet.js`, `types.js`, `regles.js`, `versions.js`, `operateurs.js`, `anomalies.js`) : validateur global, documenté dans [`docs/validateur.md`](docs/validateur.md). Commande : `npm run valider -- <projet> [--catalogue <dossier>]`.
 - `src/wf-registre.json` : copie du registre des composants wf, régénérée par `node scripts/importer-wf.mjs <wf-app.schema.json> <version>` (clone de `ismomh/wf`).
 - `examples/catalogue/` : extraits de modules du catalogue (`rh-socle`, `business-lifecycle`), un dossier par module ; `business-lifecycle` fournit le type `workflow` (schéma et validateur). Mécanisme : [`docs/types-elements.md`](docs/types-elements.md).
+- `docs/studio.md` : parcours de l'analyste dans le studio (proposition à valider), appuyés sur le rapport `reports/Parcours analyste fabrique applicative.md`.
 - `tests/` : `node:test`. Cas valides dans `tests/valides/<schéma>/`, cas invalides dans `tests/invalides/<schéma>/` avec l'erreur attendue (chemin + mot-clé) déclarée dans `tests/invalides/attendus.json`. Le validateur global se teste par mutations de l'exemple de référence : chaque cas introduit une seule incohérence et doit produire exactement l'anomalie attendue (`tests/validateur.test.js`).
 - Lancer les tests : `npm install` puis `npm test`.
 

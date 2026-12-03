@@ -1,0 +1,288 @@
+# Studio de l'analyste : parcours
+
+Proposition du 3 décembre 2026, à valider. Elle s'appuie sur le rapport [`reports/Parcours analyste fabrique applicative.md`](../reports/Parcours%20analyste%20fabrique%20applicative.md) (plateformes low-code, générateurs pilotés par l'IA, affichage des erreurs, versions, passation au développeur). Ce que les sources établissent y est distingué de ce qui est transposé pour defar ; ici, tout est proposition pour defar.
+
+Le studio est l'interface web par laquelle un analyste décrit une application sans voir le JSON. Il lit et écrit les fichiers de métadonnées décrits dans [`metamodele.md`](metamodele.md), et s'appuie sur le [validateur global](validateur.md).
+
+## Qui utilise le studio
+
+| Personne | Ce qu'elle fait dans le studio |
+|---|---|
+| **Analyste** | Cadre le besoin, modélise, essaie, corrige, fait évoluer, soumet. C'est l'utilisateur principal. |
+| **Relecteur** (responsable métier ou référent technique) | Examine une demande de revue, approuve ou demande des changements. |
+| **Développeur** | Reçoit les éléments à implémenter, complète le code, signale les incompatibilités. Il travaille surtout hors du studio, dans le dépôt Git. |
+| **Assistant IA** | Propose des changements ; ne décide jamais. Le modèle d'IA est remplaçable. |
+
+## Principes
+
+1. **Un seul studio, des vues progressives.** Pas d'outil « analyste » séparé de l'outil « développeur » : les deux profils partagent les mêmes fichiers. La frontière se nomme par la tâche (modéliser, implémenter), pas par le niveau.
+2. **Jamais de JSON à l'écran.** Chaque fichier a sa vue métier ; les messages, les différences et les anomalies parlent le vocabulaire de ces vues.
+3. **L'IA propose, l'analyste décide.** Toute proposition passe par le validateur et se présente comme une liste de changements acceptables un par un. L'édition directe reste toujours possible.
+4. **Le studio, pas l'IA, calcule ce qu'il montre.** Le résumé de chaque changement est tiré du diff des métadonnées, de façon déterministe. C'est ce qui rend le moteur IA remplaçable et le résumé fiable.
+5. **L'enregistrement n'est jamais bloqué ; la publication l'est par les erreurs.** Les avertissements ne bloquent rien, ils demandent seulement d'être lus avant publication.
+6. **« À développer » est un chemin normal.** Une règle `toImplement` n'est pas un échec de l'analyste : c'est un contrat avec le développeur, suivi jusqu'au code.
+7. **Git reste sous le capot.** L'analyste manipule des brouillons, des demandes de revue et des versions publiées.
+8. **Demander des cas concrets plutôt que des confirmations.** Quand l'IA doit lever une ambiguïté, elle demande un exemple ; une question fermée (« c'est bien ça ? ») pousse à accepter des propositions fausses.
+
+## Vue d'ensemble des parcours
+
+| Parcours | Déclencheur | Résultat | Fichiers écrits |
+|---|---|---|---|
+| [1. Cadrer](#1-cadrer) | Nouveau projet | Premier jet validé par l'analyste | `app.json`, `module.json`, `domain.json`, `roles.json`, fonctionnalités |
+| [2. Modéliser](#2-modéliser) | Compléter ou ajuster un bloc | Bloc modifié, validé en continu | Celui de la vue ouverte |
+| [3. Essayer](#3-essayer) | « Voir ce que ça donne » | Application parcourue sur des données d'exemple | Aucun (cas d'essai éventuellement enregistrés) |
+| [4. Corriger](#4-corriger) | Anomalies signalées | Zéro erreur, avertissements lus | Ceux des éléments corrigés |
+| [5. Faire évoluer](#5-faire-évoluer) | Nouvelle demande métier sur une application existante | Changements acceptés dans un brouillon | Ceux touchés par les changements acceptés |
+| [6. Soumettre](#6-soumettre) | Brouillon prêt | Version publiée | Aucun (fusion et étiquette de version) |
+| [7. Passer la main](#7-passer-la-main) | Version publiée avec des éléments à développer | Tickets suivis, squelettes générés | Aucun côté métadonnées |
+
+## Socle commun
+
+Ces éléments sont présents dans tous les parcours.
+
+**Tableau de bord du projet.** Une carte par bloc du métamodèle : domaine, fonctionnalités, écrans, règles, workflows, rôles, événements. Chaque carte montre son nombre d'erreurs, d'avertissements et d'éléments à développer, et ouvre la vue du bloc. En tête : le brouillon courant, les demandes de revue en cours, la dernière version publiée.
+
+**Barre du studio.** Le nom du brouillon, un indicateur d'erreurs (qui ne compte que les erreurs, pas les avertissements), le bouton « Essayer » et le bouton « Demander une revue ».
+
+**Panneau de l'assistant.** Toujours latéral, jamais un écran à part. Il a deux modes visibles :
+
+- **Discuter** : questions, explications (« pourquoi cette erreur ? », « qui peut valider une réservation ? »). Aucune modification.
+- **Proposer** : l'assistant prépare des changements, présentés selon la boucle décrite au [parcours 5](#5-faire-évoluer).
+
+Sélectionner un élément dans une vue (entité, attribut, composant d'écran, transition, case de la matrice, phrase de règle) cible la conversation sur cet élément.
+
+**Liste des anomalies.** Un panneau repliable qui reprend les anomalies du validateur, filtrables par gravité et par fonctionnalité. Chaque ligne mène à l'élément dans sa vue. Le même texte apparaît dans la liste et à côté de l'élément.
+
+**Vocabulaire.** Les termes techniques sont traduits une fois pour toutes :
+
+| Technique | Studio |
+|---|---|
+| commit | étape enregistrée |
+| branche | brouillon |
+| pull request | demande de revue |
+| merge | intégrer |
+| tag | version publiée |
+| `toImplement` | à développer |
+| anomalie de gravité `erreur` / `avertissement` | erreur / point d'attention |
+
+## 1. Cadrer
+
+**Objectif** : passer d'un besoin exprimé en langage naturel à un premier jet que l'analyste a relu, sans qu'aucun fichier n'existe avant sa validation.
+
+**Déroulé**
+
+1. L'analyste décrit le besoin et peut joindre des pièces : un fichier Excel existant, des captures d'une ancienne application, une note de cadrage.
+2. Le studio demande les éléments qui conditionnent la suite, sous forme de cas concrets plutôt que de questions fermées : « Donnez un exemple de réservation qui doit être refusée. »
+3. L'assistant rédige un **plan en langage métier**, présenté en trois paliers que l'analyste valide l'un après l'autre :
+   - **Acteurs et besoins** : qui utilise l'application, pour quoi faire (« Un agent réserve une salle pour une réunion »).
+   - **Objets gérés** : entités, attributs principaux, listes de référence, objets venant du catalogue (« Les agents et leurs chefs de service viennent de `rh-socle` »).
+   - **Fonctionnalités** : écrans attendus, circuits d'approbation, règles, droits par rôle.
+
+   À chaque palier, l'analyste valide, corrige en ligne ou demande une nouvelle proposition. Chaque élément ajouté par l'assistant sans appui dans la description est marqué **« ajouté par hypothèse »** et doit être confirmé explicitement.
+4. La validation du dernier palier engendre les fichiers : `app.json`, `module.json`, `domain.json`, `roles.json`, les dossiers de fonctionnalités avec écrans, règles et workflow.
+5. Le validateur passe. Le studio ouvre le **tableau de bord**, avec les anomalies éventuelles et la liste des éléments à développer.
+
+**Exemple (gestion-salles).** « Les agents réservent des salles de réunion. Une réservation est validée par le chef de service, puis par le directeur au-delà de 50 participants. Les gestionnaires administrent les salles. » Le fichier Excel des salles donne l'entité *Salle* et la liste de référence *Type de salle*. Le plan propose un statut « Annulée » que la description ne mentionnait pas : il est marqué « ajouté par hypothèse », l'analyste le refuse.
+
+**Ce qui existe déjà** : les schémas, l'exemple de référence, le validateur. **À construire** : le plan intermédiaire (format et écran), l'import de tableur, la génération du premier jet par outils typés.
+
+## 2. Modéliser
+
+**Objectif** : compléter ou ajuster un bloc dans sa vue dédiée, avec une validation continue.
+
+Une vue par bloc, chacune avec sa propre surface de saisie.
+
+**Domaine** (`domain.json`)
+
+- Une **fiche par entité** : libellés, attribut d'affichage, attributs avec leur type métier en français (texte, montant, date…) et leurs options, relations, contraintes, comportements (audit, suppression logique, historique).
+- Un **diagramme des relations** en lecture et navigation ; la saisie se fait sur les fiches.
+- L'**import de tableur** propose des entités, des attributs typés et des listes de référence.
+- Les listes de référence et les énumérations sont créées depuis l'attribut qui les utilise.
+
+**Écrans** (`screens/*.json`)
+
+- L'analyste choisit un **gabarit** (liste, formulaire, maître-détail, tableau de bord, assistant, calendrier) et une entité ; le studio génère un écran par défaut au format wf.
+- L'écran s'ajuste dans l'**éditeur de wireframes** : déplacer un champ, ajouter un onglet, relier un bouton à une transition ou à une opération, restreindre un composant à des rôles.
+- Les champs `field` proposent les attributs de l'entité, y compris à travers les relations (`salle.nom`).
+
+**Règles** (`rules.json`) : trois façons, de la plus guidée à la plus libre.
+
+1. **Choisir dans la bibliothèque** : `currentUser`, `roleMembers`, et les règles exportées par les dépendances (`rh-socle:managerOf`), avec leurs paramètres présentés comme des champs.
+2. **Écrire une condition ou un calcul** : une table de décision compacte et sans codage couleur, ou une formule de syntaxe familière (proche d'Excel). Le studio la traduit en JSON Logic et la relit en français : « Le nombre de participants ne dépasse pas la capacité de la salle. »
+3. **Décrire ce que la règle doit faire** : texte libre, qui crée une règle à développer.
+
+Chaque règle s'affiche comme une phrase, avec son usage (validation, calcul, condition, approbateur, filtre) et son niveau en badge.
+
+**Workflow** (`workflow.json`, type fourni par `business-lifecycle`)
+
+- Un **assistant de circuit d'approbation** : étapes, approbateur (rôle, personne ou règle), mode séquentiel ou parallèle, quorum, délai et relance, étape conditionnelle.
+- L'assistant engendre les états et les transitions ; l'analyste les ajuste ensuite dans le **diagramme d'états** (glisser une transition, régler ses rôles, sa condition, les champs requis, les actions).
+- Les cas délicats (N approbateurs désignés dynamiquement, retour en arrière) sont fournis comme motifs prêts à l'emploi.
+
+**Rôles** (`roles.json`)
+
+- Une **matrice rôles × fonctionnalités** sur un seul écran : cocher une case donne l'accès.
+- Une vue secondaire par rôle pour les droits sur les entités et les attributs (lecture, modification, aucun) et le filtre sur les données (« ne voit que ses réservations »).
+
+**Événements** (`events.json`, `subscriptions.json`) : des cartes « Quand *réservation validée*, si *plus de 20 participants*, alors *prévenir les gestionnaires* ».
+
+**Pendant la saisie** : contrôles locaux à la sortie d'un champ, validation globale en arrière-plan après chaque modification enregistrée (voir [parcours 4](#4-corriger)).
+
+## 3. Essayer
+
+**Objectif** : parcourir l'application telle qu'elle est décrite, avant toute génération, pour vérifier qu'elle répond au besoin.
+
+**Déroulé**
+
+1. L'analyste clique sur « Essayer ». Le studio ouvre un **aperçu interprété** du modèle : les wireframes deviennent navigables, les formulaires sont reliés au domaine, les boutons déclenchent les transitions, les règles JSON Logic sont évaluées.
+2. Des **données d'exemple** sont générées à partir des types, des listes de référence et des contraintes (une salle de 12 places, une réservation de 15 participants pour tester `capaciteMax`).
+3. Un sélecteur **« voir en tant que »** change de rôle : menus, écrans, boutons et données visibles suivent la matrice et les filtres.
+4. Une règle à développer est **simulée** : l'analyste choisit le résultat (« la salle est déjà réservée : oui / non »), et l'aperçu signale clairement qu'il s'agit d'une simulation.
+5. Un essai peut être enregistré comme **cas d'essai** (données, rôle, actions, résultat attendu). Les réponses données à l'assistant lors du cadrage en fournissent une partie.
+
+**Exemple.** En tant que *demandeur*, l'analyste crée une réservation de 15 participants dans une salle de 12 places : le bouton « Soumettre » reste inactif, avec le message de la condition. En tant que *directeur*, il ne voit que les réservations de plus de 50 participants à approuver.
+
+**À construire** : l'interpréteur (wireframes, transitions, évaluation JSON Logic avec la bibliothèque d'opérateurs et l'opérateur `rule`), le générateur de données d'exemple, le format des cas d'essai.
+
+## 4. Corriger
+
+**Objectif** : amener le projet à zéro erreur et à des points d'attention lus, sans jamais bloquer l'analyste pendant qu'il travaille.
+
+**Quand le studio valide**
+
+| Moment | Ce qui est vérifié | Effet |
+|---|---|---|
+| Sortie d'un champ | Contrôles locaux (format, obligatoire, valeurs permises) | Message sous le champ |
+| Après chaque modification enregistrée | Validation globale, en arrière-plan | Marqueurs et compteurs mis à jour, sans fenêtre |
+| Demande de revue, publication | Validation complète | Bloquante sur les erreurs ; les points d'attention doivent être lus |
+
+**Où les anomalies s'affichent.** Le validateur donne pour chaque anomalie un fichier et un pointeur JSON. Une table de correspondance les traduit en vue et en élément :
+
+| Fichier et pointeur | Vue et élément |
+|---|---|
+| `domain.json` `/entities/E/attributes/a` | Fiche de l'entité E, attribut a |
+| `domain.json` `/entities/E/relations/r` | Fiche de l'entité E, relation r ; lien sur le diagramme |
+| `roles.json` `/roles/R/features/i` | Matrice, ligne R |
+| `roles.json` `/roles/R/entities/E/filter` | Droits du rôle R sur E, filtre |
+| `screens/S.json` `/content/…` | Éditeur de l'écran S, composant désigné |
+| `workflow.json` `/transitions/i` | Diagramme d'états, transition i |
+| `workflow.json` `/approvals/c/steps/i` | Assistant de circuit c, étape i |
+| `rules.json` `/rules/n` | Phrase de la règle n |
+| `events.json` `/events/N` | Carte de l'événement N |
+| `subscriptions.json` `/subscriptions/i` | Carte « Quand… alors… » i |
+| `module.json` `/exports/…`, `/dependsOn/…` | Paramètres du module |
+| `app.json` `/menu/…`, `/roles/…`, `/customizations/…` | Paramètres du projet |
+
+Les messages du validateur sont reformulés dans ce vocabulaire de vues : « Le bouton *Soumettre* de l'écran *Réservation* déclenche une transition que le workflow ne connaît pas » plutôt que le code et le chemin.
+
+**Anomalies entre deux éléments.** Beaucoup d'anomalies relient deux éléments (un bouton et une transition, un abonnement et un événement). Elles s'affichent sur l'élément qui fait la référence, avec un lien vers l'élément visé.
+
+**Ordre de présentation.** Les erreurs d'abord, groupées par fonctionnalité. Quand une seule cause produit plusieurs anomalies (un renommage, par exemple), elles sont regroupées sous cette cause.
+
+**Aide et correctifs.** Le code stable de chaque anomalie donne accès à une aide « pourquoi » et « comment corriger », et parfois à un **correctif rapide** (« créer la transition *envoyer* », « ajouter *rules.managerOf* aux éléments utilisés »). Un correctif rapide suit la même boucle qu'une proposition de l'assistant.
+
+**Points d'attention écartés.** Un point d'attention peut être écarté avec un **motif**. Ce choix est enregistré dans le projet, visible de toute l'équipe, et montré au relecteur.
+
+**Exemple.** L'analyste renomme la transition *soumettre* en *envoyer* dans le diagramme d'états. La liste montre une seule cause, « transition renommée », qui regroupe deux erreurs : le bouton de l'écran *Réservation* et l'API *soumettre-reservation*. Le correctif rapide propose de mettre à jour les deux références.
+
+**Ce qui existe déjà** : gravités, codes stables, pointeurs, messages en français, absence de cascades après un fichier invalide. **À construire** : la table de correspondance, la reformulation par vue, le regroupement par cause, l'aide par code, les correctifs rapides, les points d'attention écartés (format versionné).
+
+## 5. Faire évoluer
+
+**Objectif** : modifier une application existante à partir d'une demande métier, sans changements silencieux ni dérive. C'est le parcours le plus risqué : il faut le prototyper en premier.
+
+**Déroulé**
+
+1. **Brouillon.** À la première modification, le studio ouvre un brouillon nommé d'après la demande. L'application publiée n'est pas touchée.
+2. **Demande.** L'analyste formule la demande dans le panneau, en mode Proposer, ou modifie directement une vue. Les deux voies produisent les mêmes changements.
+3. **Proposition.** L'assistant prépare des changements par des **outils typés** (ajouter un attribut, créer une transition, cocher une case de la matrice), jamais par du JSON écrit en texte libre.
+4. **Contrôle.** Le studio applique les changements sur une copie et lance le validateur. Si des anomalies apparaissent, elles sont renvoyées à l'assistant pour qu'il les corrige ; celles qui persistent sont montrées à l'analyste avec la proposition.
+5. **Présentation.** Le studio calcule lui-même, à partir du diff, **un résumé par changement** (« Ajout de l'attribut *motif de rejet* à *Réservation*, obligatoire »). L'assistant ne fournit que la justification. Chaque changement s'affiche aussi dans sa vue (attribut surligné sur la fiche, transition colorée sur le diagramme, case modifiée dans la matrice).
+6. **Signalements.**
+   - Tout changement **hors du périmètre** de la demande est signalé (« la demande portait sur le rejet ; ce changement touche les droits du rôle *demandeur* »).
+   - Tout élément **sans appui** dans la demande est marqué « ajouté par hypothèse ».
+   - Toute **suppression** est isolée et confirmée à part.
+7. **Décision.** L'analyste accepte ou rejette chaque changement. Les changements acceptés deviennent une étape enregistrée du brouillon ; les rejetés sont oubliés.
+8. **Ambiguïté.** Si l'assistant doit trancher un point, il demande un cas concret, et la réponse peut devenir un cas d'essai.
+
+**Exemple.** Demande : « Quand on rejette une réservation, on doit choisir un motif : salle indisponible, capacité insuffisante ou autre. » L'assistant propose :
+
+| Changement (résumé calculé par le studio) | Vue | Signalement |
+|---|---|---|
+| Nouvelle liste de référence *Motif de rejet* avec trois valeurs | Domaine | — |
+| Ajout de l'attribut *motif de rejet* à *Réservation* (liste *Motif de rejet*) | Domaine | — |
+| La transition *rejeter* exige le *motif de rejet* | Workflow | — |
+| Ajout du champ *motif de rejet* dans le détail de l'écran *Réservations à valider* | Écran | — |
+| Le *commentaire* devient obligatoire si le motif est « autre » | Règles | Ajouté par hypothèse |
+| Le rôle *demandeur* peut modifier la liste *Motif de rejet* | Rôles | Hors périmètre |
+
+Avant de proposer la cinquième ligne, l'assistant a demandé : « Pour un rejet avec le motif *autre*, que doit-on saisir d'autre ? Donnez un exemple. » L'analyste accepte les quatre premières lignes et la cinquième, et rejette la sixième.
+
+**À construire** : l'API d'édition (outils typés) partagée par les vues et l'assistant, le diff sémantique des métadonnées et ses résumés, la détection du périmètre et des hypothèses, le rendu des changements dans les vues.
+
+## 6. Soumettre
+
+**Objectif** : faire relire un brouillon et le publier.
+
+**Déroulé**
+
+1. L'analyste clique sur « Demander une revue ». La validation complète passe : la demande reste impossible tant qu'il y a des erreurs, et les points d'attention doivent avoir été lus.
+2. Le studio prépare la demande de revue :
+   - les **changements par vue**, sous forme visuelle (entités ajoutées sur le diagramme, cases changées dans la matrice, transitions colorées, phrases de règles avant et après) ;
+   - les **points d'attention écartés**, avec leur motif ;
+   - les **éléments à développer** nouveaux ou modifiés ;
+   - un lien vers l'**aperçu du brouillon**.
+3. Le relecteur commente les éléments (les commentaires sont attachés à l'identifiant de l'élément et survivent aux intégrations), puis approuve ou demande des changements.
+4. À l'approbation, le brouillon est intégré. L'intégration est **sémantique** : les éléments sont comparés par leur identifiant, et un conflit n'apparaît que si la même propriété du même élément a changé des deux côtés. Le validateur repasse après l'intégration ; une anomalie qu'elle introduit lui est attribuée.
+5. Une **version publiée** est créée. Restaurer une version antérieure crée une nouvelle version et ne réécrit jamais l'historique.
+
+**Travail à plusieurs.** Chaque analyste travaille dans son brouillon. Dans un même brouillon, un verrou léger par élément avec indicateur de présence (« Awa modifie *Salle* ») évite les modifications concurrentes ; la co-édition en temps réel n'est pas prévue.
+
+## 7. Passer la main
+
+**Objectif** : transmettre au développeur ce que l'analyste n'a pas pu exprimer, et suivre ce travail jusqu'au code.
+
+**Déroulé**
+
+1. Chaque élément à développer devient un **ticket** avec un identifiant stable. Il porte la description en langage naturel, l'usage, l'entité, les paramètres, la source, le message, et le fichier d'origine. Sont concernés : les règles `toImplement`, les attributs calculés `toImplement`, les contraintes `toImplement`, les réactions `toImplement` des abonnements.
+2. Le ticket suit un statut : **à faire**, **en cours**, **implémentée**, **à revoir**. Il peut être exporté vers Jira ou Azure DevOps.
+3. Le générateur produit pour chaque élément un **squelette** selon le motif Generation Gap : une classe ou une interface régénérée à chaque fois, et une classe d'implémentation créée une seule fois puis jamais écrasée.
+4. Si l'analyste change la signature d'un élément (un paramètre ajouté à une règle, par exemple), la régénération détecte l'implémentation devenue incompatible et passe le ticket à **à revoir**, au lieu d'écraser le code.
+5. Le nombre d'éléments à développer non couverts est un **critère de passage en production**, affiché sur le tableau de bord et dans la demande de revue.
+6. Le studio génère un **dossier de spécification** à partir des métadonnées : dictionnaire de données, matrice des rôles, règles et usages, circuits d'approbation, catalogue d'événements, liste des éléments à développer.
+
+Le flux va toujours **du modèle vers le code** : aucune synchronisation du code vers les métadonnées.
+
+**Exemple.** Dans le module `reservations`, trois éléments sont à développer : la règle *pasDeChevauchement*, la contrainte du domaine « une salle ne peut pas être réservée deux fois sur le même créneau », et la réaction *liberer-salles-agent-parti*. Côté `rh-socle`, les règles *managerOf* et *sameStructureAs* sont développées une fois, dans le module du catalogue. La règle et la contrainte disent la même chose : le studio devrait repérer ce genre de redite (voir les questions ouvertes).
+
+## Ce que les parcours demandent au noyau
+
+| Besoin | Parcours | État |
+|---|---|---|
+| Anomalies avec gravité, code stable, fichier, pointeur, message | 4, 6 | Existe |
+| Identifiant stable par élément (pour les commentaires, les tickets, l'intégration) | 5, 6, 7 | À définir : clés actuelles (noms) suffisent-elles malgré les renommages ? |
+| API d'édition par outils typés, commune aux vues, à l'assistant et aux correctifs rapides | 1, 2, 4, 5 | À construire |
+| Diff sémantique des métadonnées et résumé par changement | 5, 6 | À construire |
+| Regroupement des anomalies par cause | 4 | À construire dans le validateur |
+| Points d'attention écartés, versionnés avec le projet | 4, 6 | Format à définir |
+| Interpréteur de modèle pour l'aperçu, données d'exemple | 3 | À construire (l'évaluation JSON Logic a des implémentations de référence pour les opérateurs de la plateforme) |
+| Inventaire des éléments `toImplement` avec identifiant et statut | 7 | À construire |
+| Générateur avec Generation Gap et contrôle de signature | 7 | À construire (générateur Jmix) |
+
+## Questions ouvertes
+
+1. **Identifiants stables.** Les éléments sont aujourd'hui désignés par leur nom (entité, attribut, règle). Un renommage casse les commentaires, les tickets et l'intégration. Faut-il un identifiant technique caché, ou suivre les renommages par le diff ?
+2. **Plan de cadrage.** Faut-il un format de fichier pour le plan intermédiaire, conservé avec le projet, ou n'est-ce qu'un état temporaire du studio ?
+3. **Formules.** Quelle syntaxe pour les conditions et calculs saisis à la main : proche d'Excel, phrases guidées par listes déroulantes, ou les deux ?
+4. **Diagramme d'états ou constructeur d'étapes.** Aucune étude ne compare ces représentations chez des utilisateurs métier. L'assistant de circuit d'approbation suffit-il pour la plupart des cas, le diagramme servant aux ajustements ?
+5. **Données d'exemple.** Faut-il pouvoir importer des données réelles anonymisées dans l'aperçu ?
+6. **Relecteur.** Qui relit : le responsable métier, le référent technique, les deux ? Faut-il des règles d'approbation par type de changement (droits, règles) ?
+7. **Où s'applique une règle de validation ?** Le métamodèle ne dit pas encore quand une règle `validation` de `rules.json` est appliquée (à chaque enregistrement de son entité ? seulement quand elle est appelée ?). Dans l'exemple, elle double une contrainte `toImplement` du domaine. Il faut trancher : soit une règle de validation portant sur une entité s'applique d'office, et la contrainte du domaine disparaît ; soit la contrainte du domaine appelle la règle (`{ "rule": "expr", "expr": { "rule": "pasDeChevauchement" } }`).
+8. **Hébergement du studio.** Application web multi-projets sur la plateforme (section 3 de la spec), avec quel modèle de comptes et de droits sur les projets ?
+
+## Ordre de réalisation proposé
+
+1. **API d'édition et diff sémantique**, sans interface : une bibliothèque qui applique des outils typés aux métadonnées, calcule le diff et ses résumés, et relance le validateur. C'est le cœur des parcours 2, 4 et 5, testable sur `gestion-salles`.
+2. **Maquettes wf** des écrans du studio pour les parcours 5 et 4 (tableau de bord, panneau de l'assistant, liste des changements, rendu dans les vues, liste des anomalies), à tester avec un ou deux analystes.
+3. **Prototype du parcours 5** branché sur la bibliothèque et un modèle d'IA.
+4. Parcours 1, 3 et 7, puis 6.
