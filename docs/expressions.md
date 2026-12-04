@@ -1,0 +1,75 @@
+# Sémantique des expressions
+
+Les expressions du modèle (contraintes, règles, gardes, conditions d'étape, attributs calculés, filtres, valeurs par défaut) sont écrites en JSON Logic, limité aux opérateurs de `src/operateurs.js`. Ce document fixe leur sens, pour que toutes les mises en œuvre donnent le même résultat :
+
+- l'évaluateur de référence de la fabrique (`src/evaluation.js`), utilisé par les maquettes, l'essai d'une règle et les tests ;
+- l'évaluateur embarqué dans chaque application fabriquée (un par cible) ;
+- la traduction des filtres en requêtes.
+
+Les **vecteurs de conformité** de `tests/vecteurs/` (expression, données, résultat attendu) sont rejoués par chaque mise en œuvre : une cible n'est conforme que si elle les passe tous.
+
+## Valeurs
+
+| Type du modèle | Valeur dans une expression |
+|---|---|
+| `text`, `email`, `phone`, `url` | chaîne |
+| `integer`, `decimal`, `amount` | nombre (décimal exact dans les applications ; l'évaluateur de référence utilise les nombres JavaScript) |
+| `boolean` | booléen |
+| `date` | chaîne `AAAA-MM-JJ` |
+| `datetime` | instant ISO 8601 ramené en UTC (`2027-01-11T09:00:00Z`) |
+| `time` | chaîne `HH:MM:SS` |
+| `enum` | code (chaîne) |
+| `reference`, relation vers un enregistrement | enregistrement (objet), ou `null` |
+| relation vers plusieurs enregistrements | liste d'enregistrements |
+| `file`, `image` | objet `{ id, name, size, contentType }`, ou `null` |
+
+## Variables
+
+- `{ "var": "participants" }` lit un attribut ou une relation de l'enregistrement courant ; `{ "var": "salle.capacite" }` traverse une relation. Si une étape du chemin vaut `null`, le résultat est `null`. `{ "var": "" }` est l'enregistrement courant.
+- Les paramètres d'une règle sont des variables de son expression ; un paramètre masque un attribut de même nom.
+- Dans `map`, `filter`, `all`, `none`, `some`, `var` lit l'élément courant ; dans `reduce`, `current` et `accumulator`.
+- Dans la condition d'un abonnement, les variables sont les champs de la charge utile de l'événement.
+
+## Écarts assumés avec JSON Logic
+
+JSON Logic hérite des conversions implicites de JavaScript ; elles sont refusées ici, pour qu'une expression ait le même sens en mémoire, en Java et en SQL.
+
+1. **Égalité sans conversion.** `==` et `===` sont identiques, comme `!=` et `!==`. `1 == "1"` est faux. Deux nombres sont égaux s'ils ont la même valeur (`2 == 2.0`). Deux enregistrements sont égaux s'ils ont le même identifiant ; un enregistrement est égal à une chaîne qui est son identifiant. `null == null` est vrai ; `null == x` est faux pour tout autre `x`.
+2. **Comparaisons et `null`.** `<`, `<=`, `>`, `>=` (y compris la forme à trois arguments `{ "<=": [a, x, b] }`) sont fausses dès qu'un opérande vaut `null`, ou si les opérandes ne sont pas de même nature (deux nombres, deux dates, deux instants, deux heures, deux chaînes).
+3. **Arithmétique et `null`.** `+`, `-`, `*`, `/`, `%`, `min`, `max` rendent `null` si un opérande vaut `null`. Une division par zéro rend `null`.
+4. **Vérité.** Pour `if`, `?:`, `and`, `or`, `!`, `!!` : sont faux `null`, `false`, `0`, `""` et `[]` ; tout le reste est vrai (comme JSON Logic).
+
+Le reste suit JSON Logic : `and` et `or` rendent le premier opérande décisif, `in` teste l'appartenance à une liste ou la présence d'une sous-chaîne, `cat` concatène (`null` compte pour une chaîne vide), `substr` accepte des indices négatifs, `missing` et `missing_some` rendent les noms des variables absentes (`null` ou chaîne vide), `merge` aplatit, `log` rend son argument.
+
+## Opérateurs de la plateforme
+
+| Opérateur | Arguments | Résultat |
+|---|---|---|
+| `today` | — | Date du jour dans le fuseau de l'application |
+| `now` | — | Instant courant |
+| `hoursBetween` | deux instants | Nombre d'heures, décimal, du premier au second (négatif si le second précède) ; `null` si un argument vaut `null` |
+| `daysBetween` | deux dates ou instants | Nombre de jours calendaires du premier au second, dans le fuseau de l'application ; `null` si un argument vaut `null` |
+| `currentUser` | — | Enregistrement de l'entité des utilisateurs (`auth.userEntity` du manifeste) lié à l'utilisateur connecté, ou `null` |
+| `hasRole` | nom d'un rôle du module | Vrai si l'utilisateur connecté a ce rôle |
+
+L'horloge (`today`, `now`) est celle de l'application ; en mode essai elle peut être figée, ce qui rend les scénarios reproductibles.
+
+## Règles nommées
+
+`{ "rule": "capaciteMax" }` ou `{ "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }` évalue la règle sur l'enregistrement courant, avec les paramètres donnés (eux-mêmes des expressions), et rend son résultat. Une règle « à implémenter » appelle son implémentation ; s'il n'y en a pas, l'évaluation échoue (erreur `not-implemented`), sauf en mode essai où le comportement par défaut de son usage s'applique (voir `docs/cibles/spring-react.md`).
+
+## Sous-ensemble traduisible en requête
+
+Un filtre (règle d'usage `filter`, filtre d'un rôle, filtre d'un écran, paramètre `filter` de l'API) doit pouvoir s'exécuter dans la base de données. Il se limite à :
+
+- `var` vers un attribut, ou à travers des relations vers **un** enregistrement (`salle.type.code`) ;
+- les littéraux, `today`, `now`, `currentUser`, `hasRole` (évalués avant la requête) ;
+- `==`, `!=`, `<`, `<=`, `>`, `>=` (dont la forme à trois arguments) ;
+- `in` : appartenance d'une variable à une liste littérale, ou sous-chaîne dans une variable texte (insensible à la casse) ;
+- `and`, `or`, `!` ;
+- `!!` sur une variable : « est renseigné » ;
+- `rule` vers une règle `filter` ou `condition` elle-même traduisible (elle est développée sur place) ou « à implémenter » (son implémentation fournit le prédicat).
+
+Tout autre opérateur dans un filtre est une erreur du validateur (`filtre-non-traduisible`). L'égalité avec `null` se traduit par « est vide » ; les comparaisons gardent le sens ci-dessus (fausses sur une valeur vide).
+
+Un même filtre doit sélectionner les mêmes enregistrements qu'il soit évalué en mémoire ou traduit : les vecteurs `tests/vecteurs/filtres.json` le vérifient sur chaque cible.
