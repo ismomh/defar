@@ -1,0 +1,425 @@
+// Workflow du moteur de référence : transitions, circuits d'approbation et échéances
+// (docs/execution.md, « Workflow »). Un circuit s'ouvre quand un enregistrement entre dans l'état de
+// départ d'une transition soumise à approbation ; il vit dans la table _approvals.
+import { estVrai } from '../evaluation.js';
+import { estObjet, vide, sansVide, dureeEnMs } from './commun.js';
+import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
+import * as faits from './evenements.js';
+
+const MAX_TRANSITIONS_AUTOMATIQUES = 20;
+
+const approbations = (moteur) => moteur.magasin.tous('_approvals');
+const ouvertes = (moteur, id) => approbations(moteur).filter((a) => a.record === id && a.status === 'open');
+/** L'étape attend-elle une décision de cet utilisateur ? */
+const attend = (etape, login) => etape.status === 'pending' && login !== null && etape.approvers.includes(login);
+const definition = (moteur, a) => {
+  const { w, t } = moteur.transitions.get(a.entity).get(a.transition);
+  return { w, t, circuit: w.approvals[a.circuit] };
+};
+
+/** Identifiants des enregistrements qui attendent une décision de l'utilisateur. */
+function enAttenteDe(moteur, login) {
+  return [...new Set(approbations(moteur).filter((a) => a.status === 'open' && a.steps.some((s) => attend(s, login))).map((a) => a.record))];
+}
+
+/** Parties à implémenter que le moteur de workflow fournit lui-même. */
+export const ILOTS_INTEGRES = new Map([
+  // Règle de filtre : les instances pour lesquelles une décision de l'utilisateur connecté est attendue.
+  ['business-lifecycle:rules.awaitingDecision', ({ moteur, session }) => ({ in: [{ var: 'id' }, enAttenteDe(moteur, session.login ?? null)] })],
+]);
+
+// ---------------------------------------------------------------- lecture
+
+/** L'enregistrement est-il dans un état où il se modifie et se supprime ? (toujours, sans workflow) */
+export function modifiable(moteur, ref, enr) {
+  return (moteur.workflowsDe.get(ref) ?? []).every((w) => w.editableStates.includes(enr[w.stateField]));
+}
+
+/** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? */
+export function estApprobateur(moteur, session, ref, id) {
+  if (session.systeme || !session.login) return false;
+  return approbations(moteur).some((a) => a.record === id && a.steps.some((s) => s.approvers.includes(session.login)));
+}
+
+/** Identifiants de connexion dont une décision est attendue sur l'enregistrement. */
+export function attendus(moteur, id) {
+  return [...new Set(ouvertes(moteur, id).flatMap((a) => a.steps.filter((s) => s.status === 'pending').flatMap((s) => s.approvers)))].sort();
+}
+
+/** Règle nommée qui sert de garde ({ "rule": "nom" }), ou null. */
+function regleNommee(moteur, expr) {
+  if (!estObjet(expr) || Object.keys(expr).length !== 1 || expr.rule === undefined) return null;
+  const ref = Array.isArray(expr.rule) ? expr.rule[0] : expr.rule;
+  const def = typeof ref === 'string' ? moteur.modele.rules[ref] : null;
+  return def ? { ref, def } : null;
+}
+
+/** Refus de la garde d'une transition ({ message, errors }), ou null si elle est satisfaite. */
+function garde(moteur, session, ref, enr, t) {
+  if (t.when === undefined) return null;
+  if (estVrai(moteur.evaluer(t.when, moteur.vue(ref, enr, session), session))) return null;
+  const regle = regleNommee(moteur, t.when);
+  const message = regle?.def.message ?? `les conditions de « ${t.label} » ne sont pas réunies`;
+  return { message, errors: regle ? [{ path: '', code: 'rule', rule: regle.ref, message }] : [] };
+}
+
+/**
+ * L'utilisateur a-t-il le droit de déclencher la transition ?
+ *  - transition soumise à approbation : les approbateurs de l'étape en cours, eux seuls ;
+ *  - transition de refus d'un circuit ouvert : aussi les approbateurs de l'étape en cours ;
+ *  - transition avec rôles : un de ces rôles, s'il donne à l'utilisateur accès à cet enregistrement ;
+ *  - sinon : le droit de modifier l'enregistrement.
+ */
+function autorise(moteur, session, enr, w, t, acces) {
+  if (session.systeme) return true;
+  const enCours = ouvertes(moteur, enr.id);
+  if (t.approval) return enCours.some((a) => a.transition === t.id && a.steps.some((s) => attend(s, session.login)));
+  if (enCours.some((a) => w.approvals[a.circuit]?.onReject === t.id && a.steps.some((s) => attend(s, session.login)))) return true;
+  if (t.roles.length) return acces.roles.some((r) => t.roles.includes(r.role));
+  return acces.update;
+}
+
+/** Transitions que l'utilisateur peut déclencher maintenant sur l'enregistrement. */
+export function transitionsPossibles(moteur, session, ref, enr, acces = moteur.acces(session, ref, enr)) {
+  const possibles = [];
+  for (const w of moteur.workflowsDe.get(ref) ?? []) {
+    for (const t of w.transitions) {
+      if (!t.from.includes(enr[w.stateField]) || !autorise(moteur, session, enr, w, t, acces)) continue;
+      if (garde(moteur, session, ref, enr, t) === null) possibles.push(t.id);
+    }
+  }
+  return possibles;
+}
+
+/** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur (_approval), ou null. */
+export function approbationEnCours(moteur, session, ref, id) {
+  const a = ouvertes(moteur, id)[0];
+  if (!a) return null;
+  const { t, circuit } = definition(moteur, a);
+  return {
+    transition: a.transition,
+    transitionLabel: t.label,
+    circuit: a.circuit,
+    label: circuit.label,
+    since: a.openedAt,
+    steps: a.steps.map((s) => sansVide({
+      label: s.label,
+      status: s.status,
+      by: s.by ?? undefined,
+      at: s.at ?? undefined,
+      since: s.status === 'pending' ? s.openedAt : undefined,
+      approvers: s.status === 'pending' ? s.approvers.map((login) => ({ login, label: moteur.nomDe(login) })) : undefined,
+    })),
+    canDecide: !session.systeme && a.steps.some((s) => attend(s, session.login)),
+  };
+}
+
+/** Écran qui montre un enregistrement de l'entité, parmi ceux auxquels l'utilisateur a accès ; null sinon. */
+function ecranDe(moteur, session, ref) {
+  const acces = moteur.fonctionnalitesDe(session);
+  const candidats = Object.entries(moteur.modele.screens).filter(([, s]) => s.entity === ref && acces.has(s.feature));
+  const rang = (s) => ({ form: 0, detail: 0, masterDetail: 1, list: 3 }[s.template] ?? 2);
+  candidats.sort(([, a], [, b]) => rang(a) - rang(b));
+  return candidats[0]?.[0] ?? null;
+}
+
+/** Étapes d'approbation qui attendent une décision de l'utilisateur (GET /api/tasks), les plus anciennes d'abord. */
+export function taches(moteur, session) {
+  const liste = [];
+  for (const a of approbations(moteur)) {
+    if (a.status !== 'open') continue;
+    const enr = moteur.magasin.lire(a.entity, a.record);
+    if (!enr || enr._deleted) continue;
+    const { t, circuit } = definition(moteur, a);
+    a.steps.forEach((s, i) => {
+      if (!attend(s, session.login ?? null)) return;
+      const delai = dureeEnMs(circuit.steps[i].timeout);
+      liste.push(sansVide({
+        id: `${a.id}.${i}`,
+        entity: a.entity,
+        record: { id: enr.id, _display: moteur.affichage(a.entity, enr) },
+        transition: a.transition,
+        transitionLabel: t.label,
+        reject: circuit.onReject ?? undefined,
+        step: s.label,
+        since: s.openedAt,
+        late: delai ? moteur.maintenant() - Date.parse(s.openedAt) >= delai : undefined,
+        screen: ecranDe(moteur, session, a.entity),
+      }));
+    });
+  }
+  return liste.sort((x, y) => (x.since < y.since ? -1 : Number(x.since > y.since)));
+}
+
+// ---------------------------------------------------------------- circuits d'approbation
+
+/** Identifiants de connexion désignés par un approbateur : rôle du module, personne nommée ou règle approver. */
+function resoudreApprobateurs(moteur, approbateur, vue) {
+  if (!approbateur) return [];
+  if (approbateur.role) return moteur.membresDuRole(approbateur.role);
+  if (approbateur.user) return [approbateur.user];
+  const params = Object.fromEntries(Object.entries(approbateur.with ?? {}).map(([nom, v]) => [nom, typeof v === 'string' ? v : moteur.evaluer(v, vue)]));
+  const designes = moteur.appelerRegle(approbateur.rule, params, vue);
+  return [...new Set([].concat(designes ?? []).map((v) => moteur.loginDe(v)).filter(Boolean))].sort();
+}
+
+/** Approbateurs d'une étape : ceux que désigne sa définition, moins l'auteur de la demande (sauf allowSelfApproval). */
+function approbateursDe(moteur, circuit, etape, a, vue) {
+  const designes = resoudreApprobateurs(moteur, etape.approver, vue);
+  return circuit.allowSelfApproval || !a.openedBy ? designes : designes.filter((login) => login !== a.openedBy);
+}
+
+function demander(moteur, a, etape, enr, logins, modele = 'approval-requested') {
+  const e = moteur.modele.entities[a.entity];
+  for (const login of logins) {
+    faits.notifier(moteur, {
+      to: login,
+      template: modele,
+      donnees: moteur.vue(a.entity, enr),
+      entity: a.entity,
+      record: enr,
+      extra: { _step: etape.label, _entity: e.label.singular, _since: etape.openedAt },
+    });
+  }
+}
+
+/**
+ * Ouvre les circuits des transitions soumises à approbation qui partent de l'état de l'enregistrement.
+ * session : l'utilisateur dont l'action a fait entrer l'enregistrement dans cet état (l'auteur de la
+ * demande, écarté des approbateurs) ; le système ou un chargement de données n'écartent personne.
+ */
+export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, profondeur = 0 } = {}) {
+  for (const w of moteur.workflowsDe.get(ref) ?? []) {
+    for (const t of w.transitions) {
+      const enr = moteur.magasin.lire(ref, id);
+      if (!enr || enr._deleted) return;
+      if (!t.approval || !t.from.includes(enr[w.stateField])) continue;
+      if (ouvertes(moteur, id).some((a) => a.transition === t.id)) continue;
+      const circuit = w.approvals[t.approval];
+      const a = moteur.magasin.inserer('_approvals', {
+        id: moteur.magasin.nouvelIdentifiant(),
+        entity: ref,
+        record: id,
+        workflow: w.id,
+        transition: t.id,
+        circuit: circuit.id,
+        status: 'open',
+        openedBy: session.systeme ? null : session.login,
+        openedAt: moteur.instant(),
+        closedBy: null,
+        closedAt: null,
+        steps: circuit.steps.map((s) => ({ label: s.label, status: 'waiting', approvers: [], openedAt: null, by: null, at: null, reminders: 0, escalated: false })),
+      });
+      avancer(moteur, a.id, session, { silencieux: chargement, profondeur });
+    }
+  }
+}
+
+/**
+ * Fait avancer un circuit : ouvre l'étape suivante (ou toutes, en parallèle), passe celles qui ne
+ * s'appliquent pas, et franchit la transition quand le circuit est complet.
+ */
+function avancer(moteur, idApprobation, session, { silencieux = false, profondeur = 0 } = {}) {
+  const a = structuredClone(moteur.magasin.lire('_approvals', idApprobation));
+  const { w, t, circuit } = definition(moteur, a);
+  const enr = moteur.magasin.lire(a.entity, a.record);
+  const vue = moteur.vue(a.entity, enr);
+  const nouvelles = [];
+  const ouvrir = (i) => {
+    const def = circuit.steps[i];
+    const etape = a.steps[i];
+    if (def.when !== undefined && !estVrai(moteur.evaluer(def.when, vue))) { etape.status = 'skipped'; return; }
+    const logins = approbateursDe(moteur, circuit, def, a, vue);
+    if (!logins.length && circuit.onNoApprover === 'skip') { etape.status = 'skipped'; return; }
+    Object.assign(etape, { status: 'pending', approvers: logins, openedAt: moteur.instant() });
+    nouvelles.push(etape);
+  };
+  let complet;
+  if (circuit.mode === 'parallel') {
+    a.steps.forEach((s, i) => { if (s.status === 'waiting') ouvrir(i); });
+    const enAttente = a.steps.filter((s) => s.status === 'pending');
+    const unAccord = a.steps.some((s) => s.status === 'approved');
+    complet = circuit.quorum === 'any' ? unAccord || enAttente.length === 0 : enAttente.length === 0;
+    if (complet) for (const s of enAttente) s.status = 'skipped';
+  } else {
+    while (!a.steps.some((s) => s.status === 'pending')) {
+      const i = a.steps.findIndex((s) => s.status === 'waiting');
+      if (i === -1) break;
+      ouvrir(i);
+    }
+    complet = a.steps.every((s) => s.status === 'approved' || s.status === 'skipped');
+  }
+  moteur.magasin.remplacer('_approvals', a);
+  if (complet) {
+    franchir(moteur, session, a.entity, enr, w, t, {}, { parApprobation: true, profondeur: profondeur + 1 });
+  } else if (!silencieux) {
+    for (const etape of nouvelles) demander(moteur, a, etape, enr, etape.approvers);
+  }
+}
+
+/** Accord d'un approbateur : son étape est approuvée, puis le circuit avance. */
+function approuver(moteur, session, ref, enr, w, t, valeurs) {
+  const a = structuredClone(ouvertes(moteur, enr.id).find((x) => x.transition === t.id));
+  const circuit = w.approvals[a.circuit];
+  const siennes = a.steps.filter((s) => attend(s, session.login));
+  // En séquence, une seule étape est en cours ; en parallèle, un accord vaut pour toutes les étapes de l'approbateur.
+  for (const etape of circuit.mode === 'parallel' ? siennes : siennes.slice(0, 1)) {
+    Object.assign(etape, { status: 'approved', by: session.login, at: moteur.instant() });
+  }
+  moteur.magasin.remplacer('_approvals', a);
+  let courant = enr;
+  if (Object.keys(valeurs).length) {
+    courant = { ...enr, ...valeurs, _version: enr._version + 1 };
+    moteur.auditer(courant, session, false);
+    moteur.magasin.remplacer(ref, courant);
+    const erreurs = moteur.valider(ref, enr, courant, session);
+    if (erreurs.length) invalide(erreurs);
+    faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
+  }
+  avancer(moteur, a.id, session);
+}
+
+/** Ferme les circuits ouverts d'un enregistrement (suppression, sortie de l'état). */
+export function fermerCircuits(moteur, ref, id, statut, { transition = null, session = moteur.SYSTEME } = {}) {
+  for (const a of ouvertes(moteur, id)) {
+    const { circuit } = definition(moteur, a);
+    // Franchie : approuvé ; refusée par la transition de refus du circuit : rejeté ; sinon : annulé.
+    const issue = statut ?? (a.transition === transition ? 'approved' : circuit.onReject === transition ? 'rejected' : 'cancelled');
+    const login = session.systeme ? null : session.login;
+    const maintenant = moteur.instant();
+    moteur.magasin.remplacer('_approvals', {
+      ...a,
+      status: issue,
+      closedBy: login,
+      closedAt: maintenant,
+      steps: a.steps.map((s) => {
+        if (s.status !== 'pending' && s.status !== 'waiting') return s;
+        if (issue === 'approved') return { ...s, status: 'skipped' };
+        if (issue === 'rejected' && attend(s, login)) return { ...s, status: 'rejected', by: login, at: maintenant };
+        return { ...s, status: 'cancelled' };
+      }),
+    });
+  }
+}
+
+// ---------------------------------------------------------------- transitions
+
+/** Change l'état de l'enregistrement, exécute les actions de la transition et ouvre les circuits du nouvel état. */
+function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = false, profondeur = 0 } = {}) {
+  if (profondeur > MAX_TRANSITIONS_AUTOMATIQUES) throw new Error(`workflow « ${w.id} » : les transitions s'enchaînent sans fin`);
+  const ecrire = (avant, changements) => {
+    const apres = { ...avant, ...changements, _version: avant._version + 1 };
+    moteur.auditer(apres, session, false);
+    moteur.magasin.remplacer(ref, apres);
+    const erreurs = moteur.valider(ref, avant, apres, session);
+    if (erreurs.length) invalide(erreurs);
+    return apres;
+  };
+  let courant = ecrire(enr, { ...valeurs, [w.stateField]: t.to });
+  fermerCircuits(moteur, ref, enr.id, null, { transition: t.id, session });
+  for (const action of t.onComplete) {
+    if (action.set) {
+      const valeur = moteur.evaluer(action.set.value, moteur.vue(ref, courant, session), session);
+      courant = ecrire(courant, moteur.normaliser(ref, { [action.set.field]: valeur }));
+    } else if (action.notify) {
+      const vue = moteur.vue(ref, courant, session);
+      for (const login of faits.destinataires(moteur, action.notify.to, vue, session)) {
+        faits.notifier(moteur, { to: login, template: action.notify.template, donnees: vue, entity: ref, record: courant });
+      }
+    } else if (action.emit) {
+      faits.emettreDepuis(moteur, action.emit, ref, courant);
+    }
+  }
+  faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
+  // L'auteur de la demande est celui qui fait entrer l'enregistrement dans l'état par une transition
+  // ordinaire ; un accord d'approbation n'écarte personne des circuits suivants.
+  ouvrirCircuits(moteur, ref, enr.id, parApprobation ? moteur.SYSTEME : session, { profondeur });
+}
+
+/**
+ * Déclenche une transition (POST …/transitions/{transition}). corps : { values, _version }.
+ * Contrôles, dans l'ordre : enregistrement visible, transition connue, état de départ, droit de
+ * déclencher, version, garde, attributs exigés. Une transition soumise à approbation enregistre
+ * l'accord de l'approbateur ; l'état ne change qu'au dernier accord.
+ */
+export function declencher(moteur, session, ref, id, idTransition, corps = {}) {
+  if (!estObjet(corps)) mauvaiseRequete('le corps d\'une transition est un objet { values, _version }');
+  const e = moteur.entite(ref);
+  moteur.magasin.transaction(() => {
+    const { enr, acces } = moteur.visible(session, ref, id);
+    const trouvee = moteur.transitions.get(ref)?.get(idTransition);
+    if (!trouvee) refuser(404, 'not-found', `« ${idTransition} » n'est pas une transition de « ${e.name} »`);
+    const { w, t } = trouvee;
+    if (!t.from.includes(enr[w.stateField])) {
+      const etat = moteur.modele.enums[e.members[w.stateField]?.enum]?.values.find((x) => x.code === enr[w.stateField])?.label ?? enr[w.stateField];
+      refuser(409, 'transition-not-available', `« ${t.label} » n'est pas possible dans l'état « ${etat} »`);
+    }
+    if (!autorise(moteur, session, enr, w, t, acces)) interdit(`vous ne pouvez pas déclencher « ${t.label} » sur « ${moteur.affichage(ref, enr)} »`, 'transition-forbidden');
+    if (corps._version !== undefined && e.behaviors.optimisticLock && corps._version !== enr._version) {
+      refuser(409, 'conflict', 'cet enregistrement a été modifié entre-temps : rechargez-le');
+    }
+    const refus = garde(moteur, session, ref, enr, t);
+    if (refus) refuser(409, 'transition-not-available', refus.message, refus.errors);
+    const valeurs = moteur.normaliser(ref, corps.values ?? {});
+    for (const nom of Object.keys(valeurs)) {
+      if (!t.requires.includes(nom)) mauvaiseRequete(`« ${nom} » n'est pas attendu par la transition « ${t.label} »`);
+    }
+    const manquants = t.requires.filter((nom) => vide(valeurs[nom] === undefined ? enr[nom] : valeurs[nom]));
+    if (manquants.length) {
+      invalide(manquants.map((nom) => ({ path: nom, code: 'required', message: `« ${e.members[nom]?.label ?? nom} » est obligatoire pour « ${t.label} »` })));
+    }
+    // Le système franchit une transition soumise à approbation sans attendre les approbateurs.
+    if (t.approval && !session.systeme) approuver(moteur, session, ref, enr, w, t, valeurs);
+    else franchir(moteur, session, ref, enr, w, t, valeurs);
+  });
+  faits.livrer(moteur);
+}
+
+// ---------------------------------------------------------------- échéances
+
+/**
+ * Traite les échéances des étapes en attente : relances (remind) à chaque délai écoulé, escalade
+ * (escalate) au premier, et nouvelle recherche d'approbateurs pour une étape qui n'en avait trouvé
+ * aucun. À appeler régulièrement, et après chaque avance de l'horloge à l'essai.
+ */
+export function echeances(moteur) {
+  moteur.magasin.transaction(() => {
+    const maintenant = moteur.maintenant();
+    for (const origine of approbations(moteur).filter((x) => x.status === 'open')) {
+      const enr = moteur.magasin.lire(origine.entity, origine.record);
+      if (!enr || enr._deleted) continue;
+      const a = structuredClone(origine);
+      const { circuit } = definition(moteur, a);
+      const vue = moteur.vue(a.entity, enr);
+      let change = false;
+      a.steps.forEach((etape, i) => {
+        if (etape.status !== 'pending') return;
+        const def = circuit.steps[i];
+        if (!etape.approvers.length) {
+          const trouves = approbateursDe(moteur, circuit, def, a, vue);
+          if (trouves.length) { etape.approvers = trouves; change = true; demander(moteur, a, etape, enr, trouves); }
+          return;
+        }
+        const delai = dureeEnMs(def.timeout);
+        if (!delai) return;
+        const ecoulees = Math.floor((maintenant - Date.parse(etape.openedAt)) / delai);
+        if (def.onTimeout === 'remind') {
+          while (etape.reminders < ecoulees) {
+            etape.reminders += 1;
+            change = true;
+            demander(moteur, a, etape, enr, etape.approvers, 'approval-reminder');
+          }
+        } else if (def.onTimeout === 'escalate' && ecoulees >= 1 && !etape.escalated) {
+          // L'escalade ajoute des approbateurs : ceux de départ peuvent toujours décider.
+          const ajoutes = resoudreApprobateurs(moteur, def.escalateTo, vue).filter((login) => !etape.approvers.includes(login));
+          etape.escalated = true;
+          etape.approvers.push(...ajoutes);
+          change = true;
+          demander(moteur, a, etape, enr, ajoutes);
+        }
+      });
+      if (change) moteur.magasin.remplacer('_approvals', a);
+    }
+  });
+  faits.livrer(moteur);
+}

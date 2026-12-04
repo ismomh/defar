@@ -1,0 +1,1115 @@
+// Moteur d'exécution de référence : il exécute un modèle résolu (src/resolution.js) en mémoire, avec
+// les mêmes droits, règles, workflow et erreurs que toute application fabriquée (docs/execution.md,
+// docs/contrat-api.md). Il sert à essayer une application tout de suite, à jouer ses scénarios, et de
+// référence pour qualifier chaque cible.
+import { evaluer, estVrai, ErreurEvaluation, operateursNonTraduisibles } from '../evaluation.js';
+import { lireDate, lireHeure, lireInstant, dateDansFuseau } from '../operateurs.js';
+import { Magasin, identifiantDe } from './magasin.js';
+import { Probleme, refuser, interdit, introuvable, invalide, mauvaiseRequete } from './probleme.js';
+import { ENTITE, estObjet, vide, isoDe } from './commun.js';
+import * as flux from './workflow.js';
+import * as faits from './evenements.js';
+
+const NIVEAUX = { none: 0, read: 1, write: 2 };
+const A_UN = new Set(['manyToOne', 'oneToOne']);
+const TEXTES = new Set(['text', 'email', 'phone', 'url']);
+const NOMBRES = new Set(['integer', 'decimal', 'amount']);
+const SYSTEME = Object.freeze({ systeme: true, login: null, roles: [], appRoles: [], label: 'Système' });
+
+export { isoDe };
+
+/** Marque, parmi les variables d'une expression, qu'elle appelle une règle : ce que lit la règle n'est pas connu ici. */
+const TOUT = '*';
+
+/** Variables (premier segment) lues par une expression ; TOUT si elle appelle une règle. */
+function variablesDe(expr, vues = new Set()) {
+  if (Array.isArray(expr)) expr.forEach((e) => variablesDe(e, vues));
+  else if (estObjet(expr)) {
+    for (const [op, args] of Object.entries(expr)) {
+      if (op === 'var') {
+        const nom = Array.isArray(args) ? args[0] : args;
+        if (typeof nom === 'string' && nom !== '') vues.add(nom.split('.')[0]);
+      } else {
+        if (op === 'rule') vues.add(TOUT);
+        variablesDe(args, vues);
+      }
+    }
+  }
+  return vues;
+}
+
+export class Moteur {
+  /**
+   * @param {object} modele modèle résolu (resoudreProjet)
+   * @param {{ implementations?: Map<string, Function>, essai?: object|null }} options
+   *   implementations : élément (« module:rules.nom »…) → fonction ;
+   *   essai : jeu d'essai du projet ({ clock, personas, data }). Avec lui, le moteur est en mode essai :
+   *   les personas sont ses utilisateurs, l'horloge est figée, et une partie à implémenter absente prend
+   *   le comportement par défaut de son usage au lieu d'échouer.
+   */
+  constructor(modele, { implementations = new Map(), essai = null } = {}) {
+    this.modele = modele;
+    this.fuseau = modele.app.locale?.timezone ?? 'UTC';
+    this.implementations = new Map([...flux.ILOTS_INTEGRES, ...implementations]);
+    this.essai = essai;
+    this.modeEssai = essai !== null;
+    this.nonImplementes = new Set();
+    this.magasin = new Magasin();
+    this.horlogeFigee = null;
+    this.annuaire = new Map();
+    this.livraisonEnCours = false;
+    this.SYSTEME = SYSTEME;
+    this.definirAnnuaire(essai?.personas ?? {});
+
+    // Index du modèle.
+    this.transitions = new Map(); // entité → Map(id de transition → { w, t })
+    this.workflowsDe = new Map();
+    for (const w of modele.workflows) {
+      if (!this.workflowsDe.has(w.entity)) { this.workflowsDe.set(w.entity, []); this.transitions.set(w.entity, new Map()); }
+      this.workflowsDe.get(w.entity).push(w);
+      for (const t of w.transitions) this.transitions.get(w.entity).set(t.id, { w, t });
+    }
+    this.cycle = new Map(); // entité → événements émis par son cycle de vie
+    for (const [ref, ev] of Object.entries(modele.events)) {
+      if (!ev.lifecycle || !ev.entity) continue;
+      if (!this.cycle.has(ev.entity)) this.cycle.set(ev.entity, []);
+      this.cycle.get(ev.entity).push({ ref, ev });
+    }
+    this.abonnes = new Map();
+    for (const a of modele.subscriptions) {
+      if (!this.abonnes.has(a.event)) this.abonnes.set(a.event, []);
+      this.abonnes.get(a.event).push(a);
+    }
+    this.referents = new Map(); // entité cible → relations vers un élément qui la désignent
+    for (const [ref, e] of Object.entries(modele.entities)) {
+      for (const [nom, m] of Object.entries(e.members)) {
+        if (m.kind !== 'relation') continue;
+        if (!this.referents.has(m.target)) this.referents.set(m.target, []);
+        this.referents.get(m.target).push({ ref, nom, membre: m });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- horloge
+
+  maintenant() { return this.horlogeFigee ?? Date.now(); }
+
+  instant() { return isoDe(this.maintenant()); }
+
+  aujourdhui() { return dateDansFuseau(this.maintenant(), this.fuseau); }
+
+  /** Fige l'horloge sur un instant (valeur sans décalage lue dans le fuseau de l'application), ou la libère. */
+  figerHorloge(instant) {
+    if (instant === null) { this.horlogeFigee = null; return; }
+    const ms = lireInstant(instant, this.fuseau);
+    if (ms === null) mauvaiseRequete(`instant illisible : ${instant}`);
+    this.horlogeFigee = ms;
+  }
+
+  // ---------------------------------------------------------------- utilisateurs
+
+  /** Annuaire des utilisateurs : { identifiant: { label, login, roles: [rôles applicatifs] } }. */
+  definirAnnuaire(personas) {
+    this.annuaire = new Map();
+    for (const [id, p] of Object.entries(personas ?? {})) this.inscrire({ id, login: p.login ?? id, label: p.label ?? id, appRoles: p.roles ?? [] });
+  }
+
+  /** Inscrit (ou met à jour) un utilisateur : en production, à chaque connexion ; à l'essai, les personas. */
+  inscrire({ id, login, label, appRoles }) {
+    const roles = new Set();
+    for (const r of appRoles) for (const inclus of this.modele.roles[r]?.includes ?? []) roles.add(inclus);
+    const u = { id: id ?? login, login, label: label ?? login, appRoles: [...appRoles], roles: [...roles] };
+    this.annuaire.set(login, u);
+    return u;
+  }
+
+  /** Session d'un utilisateur désigné par son identifiant de persona ou son identifiant de connexion. */
+  session(identifiant) {
+    const u = this.annuaire.get(identifiant) ?? [...this.annuaire.values()].find((x) => x.id === identifiant);
+    if (!u) refuser(401, 'unauthenticated', `utilisateur inconnu : ${identifiant}`);
+    return u;
+  }
+
+  /** Identifiants de connexion des utilisateurs qui ont un rôle de module. */
+  membresDuRole(role) {
+    return [...this.annuaire.values()].filter((u) => u.roles.includes(role)).map((u) => u.login).sort();
+  }
+
+  /** Enregistrement de l'entité des utilisateurs lié à un identifiant de connexion, ou null. */
+  enregistrementUtilisateur(login) {
+    const u = this.modele.app.auth?.user;
+    if (!u || login === null || login === undefined) return null;
+    return this.magasin.tous(u.entity).find((x) => !x._deleted && x[u.login] === login) ?? null;
+  }
+
+  /** Identifiant de connexion désigné par une valeur : enregistrement de l'entité des utilisateurs, ou texte. */
+  loginDe(valeur) {
+    const u = this.modele.app.auth?.user;
+    if (valeur === null || valeur === undefined) return null;
+    if (typeof valeur === 'string') {
+      if (this.annuaire.has(valeur)) return valeur;
+      const enr = u ? this.magasin.lire(u.entity, valeur) : null;
+      return enr ? enr[u.login] ?? null : valeur;
+    }
+    if (estObjet(valeur) && u) {
+      if (typeof valeur[u.login] === 'string') return valeur[u.login];
+      const enr = valeur.id ? this.magasin.lire(u.entity, valeur.id) : null;
+      return enr ? enr[u.login] ?? null : null;
+    }
+    return null;
+  }
+
+  /** Nom affiché d'un utilisateur : celui de son enregistrement, à défaut celui de l'annuaire. */
+  nomDe(login) {
+    const u = this.modele.app.auth?.user;
+    const enr = this.enregistrementUtilisateur(login);
+    return enr ? this.affichage(u.entity, enr) : this.annuaire.get(login)?.label ?? login;
+  }
+
+  // ---------------------------------------------------------------- modèle
+
+  entite(ref) {
+    const e = this.modele.entities[ref];
+    if (!e) introuvable(`entité inconnue : ${ref}`);
+    return e;
+  }
+
+  /** Côté qui porte les identifiants d'une relation à plusieurs-plusieurs ou un-à-un. */
+  porteLaRelation(ref, nom, membre) {
+    if (membre.relation === 'manyToOne') return true;
+    if (membre.relation === 'oneToMany') return false;
+    if (!membre.inverse) return true;
+    return `${ref}.${nom}` < `${membre.target}.${membre.inverse}`;
+  }
+
+  // ---------------------------------------------------------------- vues (données des expressions)
+
+  /**
+   * Vue d'un enregistrement pour les expressions et les parties à implémenter : attributs, attributs
+   * calculés et relations, lus à la demande et sans filtre de droits (les règles voient tout).
+   */
+  vue(ref, enr, session = SYSTEME) {
+    if (!enr) return null;
+    const e = this.modele.entities[ref];
+    const v = {};
+    const paresseux = (nom, calcul) => {
+      let fait = false;
+      let valeur;
+      Object.defineProperty(v, nom, { enumerable: true, get: () => { if (!fait) { valeur = calcul(); fait = true; } return valeur; } });
+    };
+    Object.defineProperty(v, ENTITE, { value: ref });
+    Object.defineProperty(v, 'id', { enumerable: true, value: enr.id });
+    paresseux('_display', () => this.affichage(ref, enr));
+    for (const [nom, m] of Object.entries(e.members)) {
+      if (m.kind === 'attribute') {
+        if (m.computed) paresseux(nom, () => this.calculer(ref, m, v, session));
+        else Object.defineProperty(v, nom, { enumerable: true, value: enr[nom] ?? null });
+      } else if (A_UN.has(m.relation)) {
+        paresseux(nom, () => {
+          if (this.porteLaRelation(ref, nom, m)) return this.vue(m.target, this.magasin.lire(m.target, enr[nom]), session);
+          const lie = this.magasin.tous(m.target).find((x) => !x._deleted && x[m.inverse] === enr.id);
+          return this.vue(m.target, lie, session);
+        });
+      } else {
+        paresseux(nom, () => this.lies(ref, enr, nom, m).map((x) => this.vue(m.target, x, session)));
+      }
+    }
+    return v;
+  }
+
+  /** Enregistrements liés par une relation vers plusieurs éléments (non supprimés, dans l'ordre d'insertion). */
+  lies(ref, enr, nom, m) {
+    if (m.relation === 'manyToMany' && this.porteLaRelation(ref, nom, m)) {
+      return (enr[nom] ?? []).map((id) => this.magasin.lire(m.target, id)).filter((x) => x && !x._deleted);
+    }
+    return this.magasin.tous(m.target).filter((x) => {
+      if (x._deleted) return false;
+      const lien = x[m.inverse];
+      return Array.isArray(lien) ? lien.includes(enr.id) : lien === enr.id;
+    });
+  }
+
+  affichage(ref, enr) {
+    const e = this.modele.entities[ref];
+    const valeur = e.display ? enr[e.display] : null;
+    return valeur === null || valeur === undefined ? `${e.label.singular} ${enr.id.slice(-6)}` : String(valeur);
+  }
+
+  calculer(ref, membre, vue, session) {
+    if (membre.computed.toImplement) return this.ilot(membre.computed.element, 'computation', { enregistrement: vue }, session) ?? null;
+    return this.evaluer(membre.computed.expr, vue, session);
+  }
+
+  // ---------------------------------------------------------------- expressions et règles
+
+  contexte(session, donnees, params) {
+    const utilisateur = session.systeme
+      ? { enregistrement: null, roles: [] }
+      : { enregistrement: this.vue(this.modele.app.auth?.user?.entity, this.enregistrementUtilisateur(session.login)), roles: session.roles };
+    return {
+      donnees,
+      params,
+      horloge: new Date(this.maintenant()),
+      fuseau: this.fuseau,
+      utilisateur,
+      regles: (ref, parametres, ctx) => this.appelerRegle(ref, parametres, ctx.donnees, session),
+    };
+  }
+
+  evaluer(expr, donnees, session = SYSTEME, params) {
+    try {
+      return evaluer(expr, this.contexte(session, donnees, params));
+    } catch (e) {
+      if (e instanceof ErreurEvaluation && e.cause instanceof Probleme) throw e.cause;
+      throw e;
+    }
+  }
+
+  /** Appel d'une règle nommée sur des données : rend sa valeur (booléen, valeur calculée, approbateurs). */
+  appelerRegle(ref, params, donnees, session = SYSTEME) {
+    const regle = this.modele.rules[ref];
+    if (!regle) throw new Error(`règle inconnue : ${ref}`);
+    if (regle.kind === 'platform') {
+      if (ref === 'currentUser') return this.satisfait(this.filtreDeRegle(ref, params, session), donnees, session);
+      if (ref === 'roleMembers') {
+        // L'enregistrement de chaque membre, à défaut son identifiant de connexion.
+        return this.membresDuRole(params.role).map((login) => this.vue(this.modele.app.auth?.user?.entity, this.enregistrementUtilisateur(login)) ?? login);
+      }
+      throw new Error(`règle de la plateforme inconnue : ${ref}`);
+    }
+    if (regle.kind === 'expr') return this.evaluer(regle.expr, donnees, session, params);
+    if (regle.kind === 'call') {
+      const transmis = Object.fromEntries(Object.entries(regle.with ?? {}).map(([n, v]) => [n, typeof v === 'string' ? v : this.evaluer(v, donnees, session, params)]));
+      return this.appelerRegle(regle.rule, transmis, donnees, session);
+    }
+    // À implémenter : une règle de filtre rend une expression, évaluée ici sur les données.
+    if (regle.usage === 'filter') {
+      const filtre = this.filtreDeRegle(ref, params, session);
+      return this.satisfait(filtre, donnees, session);
+    }
+    return this.ilot(regle.element, regle.usage, { enregistrement: donnees, params }, session);
+  }
+
+  /**
+   * Appelle une partie à implémenter. Sans implémentation : échec explicite, sauf à l'essai où le
+   * comportement par défaut de l'usage s'applique (validation et condition passent, un filtre ne
+   * montre rien, un calcul est vide, personne n'approuve) et où l'absence est consignée.
+   */
+  ilot(element, usage, arguments_, session = SYSTEME) {
+    const fn = this.implementations.get(element);
+    if (!fn) {
+      if (!this.modeEssai) refuser(500, 'not-implemented', `la partie à implémenter « ${element} » n'a pas d'implémentation`);
+      this.nonImplementes.add(element);
+      return { validation: true, condition: true, filter: false, computation: null, approver: null, reaction: undefined }[usage];
+    }
+    const module = element.split(':')[0];
+    const ecriture = usage === 'reaction' || usage === 'api';
+    const contexte = {
+      ...arguments_,
+      donnees: this.accesDonnees(module, ecriture),
+      maintenant: this.instant(),
+      aujourdhui: this.aujourdhui(),
+      utilisateur: session.systeme ? null : this.vue(this.modele.app.auth?.user?.entity, this.enregistrementUtilisateur(session.login)),
+      roles: session.roles ?? [],
+    };
+    // Seules les parties fournies par le moteur lui-même reçoivent le moteur et la session.
+    return fn === flux.ILOTS_INTEGRES.get(element) ? fn({ ...contexte, moteur: this, session }) : fn(contexte);
+  }
+
+  /** Accès aux données offert aux parties à implémenter : lecture, et écriture pour les réactions. */
+  accesDonnees(module, ecriture) {
+    const q = (ref) => (ref.includes(':') ? ref : `${module}:${ref}`);
+    const lecture = {
+      lire: (ref, id) => { const r = this.magasin.lire(q(ref), id); return r && !r._deleted ? this.vue(q(ref), r) : null; },
+      chercher: (ref, filtre = null, { tri = [], limite = null } = {}) => {
+        let lignes = this.magasin.tous(q(ref)).filter((x) => !x._deleted).map((x) => this.vue(q(ref), x));
+        if (filtre !== null) lignes = lignes.filter((v) => estVrai(this.evaluer(filtre, v)));
+        if (tri.length) lignes = this.trier(lignes, tri);
+        return limite === null ? lignes : lignes.slice(0, limite);
+      },
+      compter: (ref, filtre = null) => lecture.chercher(ref, filtre).length,
+    };
+    if (!ecriture) return lecture;
+    return {
+      ...lecture,
+      creer: (ref, valeurs) => this.vue(q(ref), this.magasin.lire(q(ref), this.creer(SYSTEME, q(ref), valeurs, { interne: true }).id)),
+      modifier: (ref, id, valeurs) => this.vue(q(ref), this.magasin.lire(q(ref), this.modifier(SYSTEME, q(ref), id, valeurs, { interne: true }).id)),
+      supprimer: (ref, id) => { this.supprimer(SYSTEME, q(ref), id); },
+      transition: (ref, id, transition, valeurs = {}) => { flux.declencher(this, SYSTEME, q(ref), id, transition, { values: valeurs }); return this.vue(q(ref), this.magasin.lire(q(ref), id)); },
+    };
+  }
+
+  /** Filtre { expr, params } désigné par une règle de type filter, ou false (rien n'est visible). */
+  filtreDeRegle(ref, params, session) {
+    const regle = this.modele.rules[ref];
+    if (!regle) throw new Error(`règle inconnue : ${ref}`);
+    if (ref === 'currentUser') {
+      // Sans enregistrement lié à l'utilisateur, le filtre ne retient rien (et non les enregistrements sans valeur).
+      if (session.systeme || !this.enregistrementUtilisateur(session.login)) return false;
+      return { expr: { '==': [{ var: params.field }, { currentUser: [] }] } };
+    }
+    if (regle.kind === 'expr') return { expr: regle.expr, params };
+    if (regle.kind === 'call') {
+      const transmis = Object.fromEntries(Object.entries(regle.with ?? {}).map(([n, v]) => [n, typeof v === 'string' ? v : this.evaluer(v, {}, session, params)]));
+      return this.filtreDeRegle(regle.rule, transmis, session);
+    }
+    const filtre = this.ilot(regle.element, 'filter', { params }, session);
+    if (filtre === false || filtre === null || filtre === undefined) return false;
+    return filtre.expr !== undefined && Object.keys(filtre).every((k) => k === 'expr' || k === 'params') ? filtre : { expr: filtre };
+  }
+
+  /** Filtre d'un rôle sur une entité : null (pas de filtre), false (rien), ou { expr, params }. */
+  filtreDuRole(spec, session) {
+    if (!spec) return null;
+    if (spec.expr !== undefined) return { expr: spec.expr };
+    if (spec.toImplement) {
+      const filtre = this.ilot(spec.element, 'filter', { params: {} }, session);
+      return filtre === false || filtre === null || filtre === undefined ? false : { expr: filtre.expr ?? filtre, params: filtre.params };
+    }
+    return this.filtreDeRegle(spec.rule, spec.with ?? {}, session);
+  }
+
+  satisfait(filtre, vue, session) {
+    if (filtre === null) return true;
+    if (filtre === false) return false;
+    return estVrai(this.evaluer(filtre.expr, vue, session, filtre.params));
+  }
+
+  // ---------------------------------------------------------------- droits
+
+  /** Rôles de la session qui donnent un accès à l'entité : [{ role, droits }]. */
+  rolesSur(session, ref) {
+    const trouves = [];
+    for (const role of session.roles ?? []) {
+      const droits = this.modele.moduleRoles[role]?.entities?.[ref];
+      if (droits && droits.access !== 'none') trouves.push({ role, droits });
+    }
+    return trouves;
+  }
+
+  /**
+   * Accès d'une session à un enregistrement : les droits de ses rôles s'additionnent, chaque rôle ne
+   * comptant que pour les enregistrements que son filtre lui montre ; l'approbateur d'un circuit voit
+   * l'enregistrement en lecture.
+   */
+  acces(session, ref, enr, cache = null) {
+    if (session.systeme) return { visible: true, update: true, delete: true, niveau: () => 'write', roles: [] };
+    const vue = this.vue(ref, enr, session);
+    const roles = this.rolesSur(session, ref).filter(({ role, droits }) => {
+      let filtre;
+      if (cache?.has(role)) filtre = cache.get(role);
+      else { filtre = this.filtreDuRole(droits.filter, session); cache?.set(role, filtre); }
+      return this.satisfait(filtre, vue, session);
+    });
+    const approbateur = flux.estApprobateur(this, session, ref, enr.id);
+    return {
+      visible: roles.length > 0 || approbateur,
+      update: roles.some((r) => r.droits.update),
+      delete: roles.some((r) => r.droits.delete),
+      roles,
+      approbateur,
+      niveau: (membre) => {
+        let n = approbateur ? 1 : 0;
+        for (const { droits } of roles) n = Math.max(n, NIVEAUX[droits.attributes[membre] ?? droits.access]);
+        return ['none', 'read', 'write'][n];
+      },
+    };
+  }
+
+  /** Niveau d'accès à un attribut tous enregistrements confondus (pour les métadonnées et la création). */
+  niveauEntite(session, ref, membre, seulement = () => true) {
+    if (session.systeme) return 'write';
+    let n = 0;
+    for (const { droits } of this.rolesSur(session, ref)) {
+      if (seulement(droits)) n = Math.max(n, NIVEAUX[(membre && droits.attributes[membre]) ?? droits.access]);
+    }
+    return ['none', 'read', 'write'][n];
+  }
+
+  fonctionnalitesDe(session) {
+    const acces = new Set();
+    for (const role of session.roles ?? []) for (const f of this.modele.moduleRoles[role]?.features ?? []) acces.add(f);
+    return acces;
+  }
+
+  // ---------------------------------------------------------------- valeurs reçues
+
+  /** Convertit une valeur reçue (JSON de l'API) en valeur enregistrée ; signale les valeurs mal formées. */
+  convertir(ref, nom, m, valeur, erreurs) {
+    const erreur = (message) => { erreurs.push({ path: nom, code: 'format', message: `« ${m.label} » : ${message}` }); return undefined; };
+    if (valeur === undefined) return undefined;
+    if (m.kind === 'relation') {
+      if (A_UN.has(m.relation)) {
+        if (valeur === null || valeur === '') return null;
+        const id = estObjet(valeur) ? valeur.id : valeur;
+        return typeof id === 'string' ? id : erreur('un enregistrement se désigne par son identifiant');
+      }
+      if (!Array.isArray(valeur)) return valeur === null ? [] : erreur('une liste est attendue');
+      if (m.composition) return valeur.every(estObjet) ? valeur : erreur('une liste d\'enregistrements est attendue');
+      const ids = valeur.map((x) => (estObjet(x) ? x.id : x));
+      return ids.every((x) => typeof x === 'string') ? ids : erreur('une liste d\'identifiants est attendue');
+    }
+    if (valeur === null || valeur === '') return null;
+    if (TEXTES.has(m.type) || m.type === 'enum') return typeof valeur === 'string' ? valeur : erreur('un texte est attendu');
+    if (NOMBRES.has(m.type)) {
+      if (typeof valeur !== 'number' || !Number.isFinite(valeur)) return erreur('un nombre est attendu');
+      return m.type === 'integer' && !Number.isInteger(valeur) ? erreur('un nombre entier est attendu') : valeur;
+    }
+    if (m.type === 'boolean') return typeof valeur === 'boolean' ? valeur : erreur('vrai ou faux est attendu');
+    if (m.type === 'date') return typeof valeur === 'string' && lireDate(valeur) !== null ? valeur : erreur('une date AAAA-MM-JJ est attendue');
+    if (m.type === 'datetime') {
+      const ms = typeof valeur === 'string' ? lireInstant(valeur, this.fuseau) : null;
+      return ms === null ? erreur('une date et une heure sont attendues (ex. 2027-01-11T09:00)') : isoDe(ms);
+    }
+    if (m.type === 'time') {
+      if (typeof valeur !== 'string' || lireHeure(valeur) === null) return erreur('une heure HH:MM est attendue');
+      return valeur.length === 5 ? `${valeur}:00` : valeur;
+    }
+    if (m.type === 'file' || m.type === 'image') {
+      const id = estObjet(valeur) ? valeur.id : valeur;
+      const fichier = typeof id === 'string' ? this.magasin.lire('_files', id) : null;
+      return fichier ? { id: fichier.id, name: fichier.name, size: fichier.size, contentType: fichier.contentType } : erreur('fichier inconnu');
+    }
+    return valeur;
+  }
+
+  /** Valeurs reçues → valeurs enregistrées, membre par membre. Les propriétés techniques (_…) sont ignorées. */
+  normaliser(ref, entree) {
+    if (!estObjet(entree)) mauvaiseRequete('un objet est attendu');
+    const e = this.entite(ref);
+    const erreurs = [];
+    const valeurs = {};
+    for (const [nom, brut] of Object.entries(entree)) {
+      if (nom === 'id' || nom.startsWith('_')) continue;
+      const m = e.members[nom];
+      if (!m || m.hidden) mauvaiseRequete(`« ${nom} » n'est ni un attribut ni une relation de « ${e.name} »`);
+      const valeur = this.convertir(ref, nom, m, brut, erreurs);
+      if (valeur !== undefined) valeurs[nom] = valeur;
+    }
+    if (erreurs.length) invalide(erreurs);
+    return valeurs;
+  }
+
+  // ---------------------------------------------------------------- validation
+
+  /** Membres dont la valeur enregistrée diffère entre deux états d'un enregistrement. */
+  changements(ref, avant, apres) {
+    const e = this.modele.entities[ref];
+    const change = new Set();
+    for (const [nom, m] of Object.entries(e.members)) {
+      if (m.kind === 'attribute' && m.computed) continue;
+      if (JSON.stringify(avant?.[nom] ?? null) !== JSON.stringify(apres[nom] ?? null)) change.add(nom);
+    }
+    return change;
+  }
+
+  /**
+   * Contrôles d'un enregistrement déjà écrit dans le magasin : options des attributs, contraintes du
+   * domaine et règles de validation de l'entité. Un contrôle n'est évalué qu'à la création ou quand un
+   * membre qu'il cite a changé ; une règle à implémenter l'est toujours.
+   */
+  valider(ref, avant, apres, session = SYSTEME) {
+    const e = this.modele.entities[ref];
+    const change = this.changements(ref, avant, apres);
+    const touche = (noms) => !avant || noms.some((n) => n === TOUT || change.has(n));
+    const vue = this.vue(ref, apres, session);
+    const erreurs = [];
+    const refus = (path, code, message, plus = {}) => erreurs.push({ path, code, message, ...plus });
+    const autres = () => this.magasin.tous(ref).filter((x) => !x._deleted && x.id !== apres.id);
+    const compare = (op, a, b) => estVrai(this.evaluer({ [op]: [a, b] }, {}, session));
+
+    for (const [nom, m] of Object.entries(e.members)) {
+      if (!touche([nom]) || (m.kind === 'attribute' && m.computed)) continue;
+      const v = apres[nom] ?? null;
+      const L = `« ${m.label} »`;
+      if (m.required && vide(v)) { refus(nom, 'required', `${L} est obligatoire`); continue; }
+      if (vide(v)) continue;
+      if (m.kind === 'relation') {
+        if (m.composition) continue;
+        for (const id of Array.isArray(v) ? v : [v]) {
+          const cible = this.magasin.lire(m.target, id);
+          if (!cible || cible._deleted) refus(nom, 'reference', `${L} : l'enregistrement désigné n'existe pas`);
+        }
+        continue;
+      }
+      if (m.maxLength && typeof v === 'string' && v.length > m.maxLength) refus(nom, 'maxLength', `${L} dépasse ${m.maxLength} caractères`);
+      if (m.pattern && typeof v === 'string' && !new RegExp(`^(?:${m.pattern})$`, 'u').test(v)) refus(nom, 'pattern', `${L} n'a pas la forme attendue`);
+      if (m.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) refus(nom, 'format', `${L} n'est pas une adresse électronique`);
+      if (m.type === 'phone' && !/^\+?[0-9][0-9 ().-]{2,}$/.test(v)) refus(nom, 'format', `${L} n'est pas un numéro de téléphone`);
+      if (m.type === 'url' && !/^https?:\/\/[^\s]+$/.test(v)) refus(nom, 'format', `${L} n'est pas une adresse web`);
+      if (m.type === 'enum' && !this.modele.enums[m.enum]?.values.some((x) => x.code === v)) refus(nom, 'format', `${L} : « ${v} » n'est pas une valeur possible`);
+      if (m.scale !== undefined && typeof v === 'number' && Math.abs(v * 10 ** m.scale - Math.round(v * 10 ** m.scale)) > 1e-9) refus(nom, 'format', `${L} admet au plus ${m.scale} décimale(s)`);
+      if (m.min !== undefined && compare('<', v, m.type === 'datetime' ? isoDe(lireInstant(m.min, this.fuseau)) : m.min)) refus(nom, 'min', `${L} doit être au moins ${m.min}`);
+      if (m.max !== undefined && compare('>', v, m.type === 'datetime' ? isoDe(lireInstant(m.max, this.fuseau)) : m.max)) refus(nom, 'max', `${L} doit être au plus ${m.max}`);
+      if (m.notInPast && compare('<', v, m.type === 'date' ? this.aujourdhui() : this.instant())) refus(nom, 'notInPast', `${L} ne peut pas être dans le passé`);
+      if (m.unique && autres().some((x) => x[nom] === v)) refus(nom, 'unique', `${L} : la valeur « ${v} » est déjà utilisée`);
+    }
+
+    e.constraints.forEach((c) => {
+      const cites = [c.field, c.than, ...(c.fields ?? []), ...variablesDe(c.expr), ...variablesDe(c.when)].filter(Boolean);
+      if (!touche(cites)) return;
+      const libelle = (n) => `« ${e.members[n]?.label ?? n} »`;
+      const a = c.field ? vue[c.field] : null;
+      switch (c.rule) {
+        case 'after': case 'greaterThan': case 'before': case 'lessThan': {
+          const b = c.than ? vue[c.than] : c.value;
+          if (vide(a) || vide(b)) return;
+          const op = c.rule === 'after' || c.rule === 'greaterThan' ? '>' : '<';
+          if (!compare(op, a, b)) {
+            const sens = { after: 'après', greaterThan: 'supérieur à', before: 'avant', lessThan: 'inférieur à' }[c.rule];
+            refus(c.field, c.rule, c.message ?? `${libelle(c.field)} doit être ${sens} ${c.than ? libelle(c.than) : c.value}`);
+          }
+          return;
+        }
+        case 'between':
+          if (!vide(a) && !estVrai(this.evaluer({ '<=': [c.min, a, c.max] }, {}, session))) refus(c.field, 'between', c.message ?? `${libelle(c.field)} doit être entre ${c.min} et ${c.max}`);
+          return;
+        case 'requiredIf':
+          if (vide(a) && estVrai(this.evaluer(c.when, vue, session))) refus(c.field, 'requiredIf', c.message ?? `${libelle(c.field)} est obligatoire`);
+          return;
+        case 'unique': {
+          const cle = (x) => JSON.stringify(c.fields.map((n) => x[n] ?? null));
+          if (c.fields.every((n) => !vide(apres[n])) && autres().some((x) => cle(x) === cle(apres))) refus(c.fields[0], 'unique', c.message);
+          return;
+        }
+        default:
+          if (!estVrai(this.evaluer(c.expr, vue, session))) refus('', 'expr', c.message);
+      }
+    });
+
+    for (const refRegle of e.validations) {
+      const regle = this.modele.rules[refRegle];
+      if (regle.kind === 'expr' && !touche([...variablesDe(regle.expr)])) continue;
+      if (!estVrai(this.appelerRegle(refRegle, {}, vue, session))) refus('', 'rule', regle.message ?? `la règle « ${regle.label} » n'est pas respectée`, { rule: refRegle });
+    }
+    return erreurs;
+  }
+
+  // ---------------------------------------------------------------- écriture
+
+  /** Valeur par défaut d'un membre à la création, ou undefined. */
+  defaut(ref, nom, m, brouillon, session) {
+    if (m.state) return this.workflowsDe.get(ref)?.find((w) => w.stateField === nom)?.initial ?? m.default;
+    if (m.default === undefined) return m.type === 'boolean' && m.required ? false : undefined;
+    if (!estObjet(m.default) || m.default.expr === undefined) return m.default;
+    const valeur = this.evaluer(m.default.expr, brouillon, session);
+    if (m.kind === 'relation') return estObjet(valeur) ? valeur.id ?? null : valeur ?? null;
+    return valeur;
+  }
+
+  auditer(enr, session, creation) {
+    const qui = session.systeme ? 'système' : session.login;
+    const quand = this.instant();
+    enr._audit = creation ? { createdBy: qui, createdAt: quand, updatedBy: qui, updatedAt: quand } : { ...enr._audit, updatedBy: qui, updatedAt: quand };
+  }
+
+  /**
+   * Crée un enregistrement. options.interne : valeurs déjà au format enregistré, écrites par le
+   * système (réaction, chargement de données) — les membres en lecture seule sont alors renseignables.
+   * options.sansControle : chargement de jeux de données, sans validation ni événement.
+   */
+  creer(session, ref, entree, options = {}) {
+    const e = this.entite(ref);
+    const createurs = this.rolesSur(session, ref).filter((r) => r.droits.create);
+    if (!session.systeme && !createurs.length) interdit(`vous ne pouvez pas créer de ${e.label.singular.toLowerCase()}`);
+    const resultat = this.magasin.transaction(() => {
+      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree));
+      const enr = { id: options.id ?? this.magasin.nouvelIdentifiant(), _version: 1, _deleted: false };
+      // Valeurs par défaut d'abord : un membre en lecture seule ne peut recevoir que sa valeur par défaut.
+      const brouillon = { ...valeurs };
+      for (const [nom, m] of Object.entries(e.members)) {
+        if (m.kind === 'attribute' && m.computed) continue;
+        const d = this.defaut(ref, nom, m, brouillon, session);
+        const recu = valeurs[nom];
+        if (recu !== undefined && !options.interne && !options.sansControle) {
+          const systeme = m.state || m.readOnly || (m.kind === 'attribute' && m.computed);
+          const niveau = this.niveauEntite(session, ref, nom, (droits) => droits.create);
+          if ((systeme || niveau !== 'write') && JSON.stringify(recu) !== JSON.stringify(d ?? null)) {
+            interdit(`« ${m.label} » ne se saisit pas`, 'attribute-not-writable');
+          }
+        }
+        enr[nom] = recu !== undefined ? recu : d ?? (m.kind === 'relation' && !A_UN.has(m.relation) && this.porteLaRelation(ref, nom, m) ? [] : null);
+        if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) delete enr[nom];
+        brouillon[nom] = enr[nom];
+      }
+      for (const nom of Object.keys(valeurs)) if (e.members[nom].kind === 'attribute' && e.members[nom].computed && !options.interne) interdit(`« ${e.members[nom].label} » est calculé`, 'attribute-not-writable');
+      this.auditer(enr, session, true);
+      this.magasin.inserer(ref, enr);
+      this.ecrireCompositions(session, ref, enr, enfants, options);
+      if (options.sansControle) return enr;
+      const erreurs = this.valider(ref, null, enr, session);
+      if (erreurs.length) invalide(erreurs);
+      if (!session.systeme) {
+        const acces = this.acces(session, ref, enr);
+        if (!acces.roles.some((r) => r.droits.create)) interdit('cet enregistrement sortirait de votre périmètre');
+      }
+      faits.cycleDeVie(this, ref, 'created', null, enr);
+      flux.ouvrirCircuits(this, ref, enr.id, session);
+      return enr;
+    });
+    if (options.sansControle || options.interne) return resultat;
+    faits.livrer(this);
+    return this.presenter(session, ref, this.magasin.lire(ref, resultat.id));
+  }
+
+  separerCompositions(ref, valeurs) {
+    const e = this.modele.entities[ref];
+    const enfants = {};
+    const reste = {};
+    for (const [nom, v] of Object.entries(valeurs)) {
+      if (e.members[nom].kind === 'relation' && e.members[nom].composition) enfants[nom] = v;
+      else reste[nom] = v;
+    }
+    return { ...reste, enfants };
+  }
+
+  /** Composition : la liste reçue remplace l'ensemble des enfants (avec id : modifié ; sans : créé ; absent : supprimé). */
+  ecrireCompositions(session, ref, parent, enfants, options = {}) {
+    const e = this.modele.entities[ref];
+    for (const [nom, liste] of Object.entries(enfants ?? {})) {
+      const m = e.members[nom];
+      const existants = new Map(this.lies(ref, parent, nom, m).map((x) => [x.id, x]));
+      for (const enfant of liste) {
+        const { id, ...valeurs } = enfant;
+        if (id && existants.has(id)) {
+          this.modifier(SYSTEME, m.target, id, valeurs, { interne: true, brut: true });
+          existants.delete(id);
+        } else {
+          this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, brut: true, sansControle: options.sansControle });
+        }
+      }
+      for (const id of existants.keys()) this.supprimer(SYSTEME, m.target, id, { cascade: true });
+    }
+  }
+
+  modifier(session, ref, id, entree, options = {}) {
+    const e = this.entite(ref);
+    const resultat = this.magasin.transaction(() => {
+      const avant = this.magasin.lire(ref, id);
+      if (!avant || avant._deleted) introuvable();
+      const acces = this.acces(session, ref, avant);
+      if (!acces.visible) {
+        if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
+        introuvable();
+      }
+      if (!acces.update) interdit(`vous ne pouvez pas modifier ${this.affichage(ref, avant)}`);
+      if (!options.interne && !flux.modifiable(this, ref, avant)) refuser(409, 'not-editable', `« ${this.affichage(ref, avant)} » ne se modifie plus dans son état actuel`);
+      if (estObjet(entree) && entree._version !== undefined && e.behaviors.optimisticLock && entree._version !== avant._version) {
+        refuser(409, 'conflict', 'cet enregistrement a été modifié entre-temps : rechargez-le');
+      }
+      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree));
+      const apres = { ...avant };
+      for (const [nom, v] of Object.entries(valeurs)) {
+        const m = e.members[nom];
+        if (JSON.stringify(v) === JSON.stringify(avant[nom] ?? null)) continue;
+        if (!options.interne && (m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write')) {
+          interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
+        }
+        if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) mauvaiseRequete(`« ${nom} » se renseigne depuis ${m.target}`);
+        apres[nom] = v;
+      }
+      apres._version = avant._version + 1;
+      this.auditer(apres, session, false);
+      this.magasin.remplacer(ref, apres);
+      this.ecrireCompositions(session, ref, apres, enfants);
+      const erreurs = this.valider(ref, avant, apres, session);
+      if (erreurs.length) invalide(erreurs);
+      if (!session.systeme && !this.acces(session, ref, apres).update) interdit('cet enregistrement sortirait de votre périmètre');
+      faits.cycleDeVie(this, ref, 'updated', avant, apres);
+      return apres;
+    });
+    if (options.interne) return resultat;
+    faits.livrer(this);
+    return this.presenter(session, ref, this.magasin.lire(ref, id));
+  }
+
+  supprimer(session, ref, id, options = {}) {
+    const e = this.entite(ref);
+    this.magasin.transaction(() => {
+      const enr = this.magasin.lire(ref, id);
+      if (!enr || enr._deleted) introuvable();
+      const acces = this.acces(session, ref, enr);
+      if (!acces.visible) {
+        if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
+        introuvable();
+      }
+      if (!acces.delete) interdit(`vous ne pouvez pas supprimer ${this.affichage(ref, enr)}`);
+      if (!session.systeme && !flux.modifiable(this, ref, enr)) refuser(409, 'not-editable', `« ${this.affichage(ref, enr)} » ne se supprime plus dans son état actuel`);
+      // Un enregistrement désigné par d'autres ne se supprime pas (hors de ses propres compositions).
+      if (!options.cascade) {
+        for (const { ref: source, nom, membre } of this.referents.get(ref) ?? []) {
+          if (membre.hidden || !this.porteLaRelation(source, nom, membre)) continue;
+          const parentDeComposition = this.modele.entities[ref].members[membre.inverse]?.composition;
+          if (parentDeComposition) continue;
+          const utilise = this.magasin.tous(source).some((x) => !x._deleted && (Array.isArray(x[nom]) ? x[nom].includes(id) : x[nom] === id));
+          if (utilise) refuser(409, 'in-use', `« ${this.affichage(ref, enr)} » est utilisé par des ${this.modele.entities[source].label.plural.toLowerCase()}`);
+        }
+      }
+      for (const [nom, m] of Object.entries(e.members)) {
+        if (m.kind === 'relation' && m.composition) for (const enfant of this.lies(ref, enr, nom, m)) this.supprimer(SYSTEME, m.target, enfant.id, { cascade: true });
+      }
+      flux.fermerCircuits(this, ref, id, 'cancelled');
+      if (e.behaviors.softDelete) {
+        const supprime = { ...enr, _deleted: true, _version: enr._version + 1 };
+        this.auditer(supprime, session, false);
+        this.magasin.remplacer(ref, supprime);
+      } else {
+        this.magasin.retirer(ref, id);
+      }
+      faits.cycleDeVie(this, ref, 'deleted', enr, null);
+    });
+    if (!options.cascade && !session.systeme) faits.livrer(this);
+  }
+
+  // ---------------------------------------------------------------- lecture
+
+  /** Enregistrement visible par la session, ou refus (403 sans aucun droit sur l'entité, 404 sinon). */
+  visible(session, ref, id) {
+    const e = this.entite(ref);
+    const enr = this.magasin.lire(ref, id);
+    const acces = enr && !enr._deleted ? this.acces(session, ref, enr) : null;
+    if (!acces?.visible) {
+      if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
+      introuvable();
+    }
+    return { enr, acces };
+  }
+
+  lire(session, ref, id) {
+    const { enr, acces } = this.visible(session, ref, id);
+    return this.presenter(session, ref, enr, acces);
+  }
+
+  /** Enregistrement tel que le voit la session (docs/contrat-api.md, « Enregistrement »). */
+  presenter(session, ref, enr, acces = this.acces(session, ref, enr), { champs = null, enfant = false } = {}) {
+    const e = this.modele.entities[ref];
+    const vue = this.vue(ref, enr, session);
+    const sortie = { id: enr.id, _display: this.affichage(ref, enr) };
+    if (e.behaviors.optimisticLock) sortie._version = enr._version;
+    if (e.behaviors.audit) sortie._audit = enr._audit;
+    if (!enfant) {
+      const modifiable = flux.modifiable(this, ref, enr);
+      sortie._allowed = {
+        update: acces.update && modifiable,
+        delete: acces.delete && modifiable,
+        transitions: flux.transitionsPossibles(this, session, ref, enr, acces),
+      };
+      sortie._approval = flux.approbationEnCours(this, session, ref, enr.id);
+    }
+    const lien = (cible, x) => (x ? { id: x.id, _display: this.affichage(cible, x) } : null);
+    const voulus = champs ? new Set(champs.map((c) => c.split('.')[0])) : null;
+    for (const [nom, m] of Object.entries(e.members)) {
+      if (m.hidden || (voulus && !voulus.has(nom)) || (!enfant && acces.niveau(nom) === 'none')) continue;
+      if (m.kind === 'attribute') sortie[nom] = vue[nom] ?? null;
+      else if (A_UN.has(m.relation)) {
+        const cible = vue[nom];
+        sortie[nom] = cible ? { id: cible.id, _display: cible._display } : null;
+      } else if (m.composition) {
+        sortie[nom] = this.lies(ref, enr, nom, m).map((x) => this.presenter(session, m.target, x, acces, { enfant: true }));
+      } else if (m.relation === 'manyToMany' && this.porteLaRelation(ref, nom, m)) {
+        sortie[nom] = this.lies(ref, enr, nom, m).map((x) => lien(m.target, x));
+      }
+    }
+    // Chemins demandés à travers les relations (fields=salle.nom) : ajoutés dans l'objet de la relation.
+    for (const chemin of champs ?? []) {
+      const [relation, ...suite] = chemin.split('.');
+      if (!suite.length || !estObjet(sortie[relation])) continue;
+      let v = vue[relation];
+      for (const s of suite) v = v?.[s] ?? null;
+      sortie[relation][suite.join('.')] = estObjet(v) && v.id ? { id: v.id, _display: v._display } : v;
+    }
+    return sortie;
+  }
+
+  /** Tri de vues : chemins d'attributs, « - » devant pour décroissant ; les valeurs vides vont à la fin. */
+  trier(vues, tri) {
+    const lire = (v, chemin) => {
+      let x = v;
+      for (const s of chemin.split('.')) x = x?.[s] ?? null;
+      return estObjet(x) ? x._display ?? null : x;
+    };
+    const cles = tri.map((t) => (t.startsWith('-') ? { chemin: t.slice(1), sens: -1 } : { chemin: t, sens: 1 }));
+    return [...vues].sort((a, b) => {
+      for (const { chemin, sens } of cles) {
+        const x = lire(a, chemin);
+        const y = lire(b, chemin);
+        if (x === y) continue;
+        if (x === null) return 1;
+        if (y === null) return -1;
+        const c = typeof x === 'string' && typeof y === 'string' ? x.localeCompare(y, 'fr', { sensitivity: 'base' }) || (x < y ? -1 : 1) : x < y ? -1 : 1;
+        return c * sens;
+      }
+      return 0;
+    });
+  }
+
+  /**
+   * Liste paginée. params : page, size, sort (liste), q, filter (expression), fields (liste),
+   * rule (règle de type filter), screen (écran dont on reprend le tableau : filtre, tri, recherche),
+   * parmi (ensemble d'identifiants auquel se limiter : liste d'une relation).
+   */
+  lister(session, ref, params = {}) {
+    const e = this.entite(ref);
+    if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
+    let { sort = [], rule = null } = params;
+    let recherche = null;
+    if (params.screen) {
+      const tableau = this.tableauDe(session, params.screen, ref);
+      if (tableau.filter) rule = tableau.filter;
+      if (!sort.length && tableau.sort) sort = tableau.sort;
+      recherche = tableau.search ?? null;
+    }
+    const cache = new Map();
+    let lignes = [];
+    for (const enr of this.magasin.tous(ref)) {
+      if (enr._deleted) continue;
+      const acces = this.acces(session, ref, enr, cache);
+      if (acces.visible) lignes.push({ enr, acces, vue: this.vue(ref, enr, session) });
+    }
+    if (params.parmi) lignes = lignes.filter((l) => params.parmi.has(l.enr.id));
+    const lisible = (chemin) => this.niveauEntite(session, ref, chemin.replace(/^-/, '').split('.')[0]) !== 'none' || lignes.some((l) => l.acces.approbateur);
+    if (rule) {
+      const filtre = this.filtreDeRegle(rule, {}, session);
+      lignes = lignes.filter((l) => this.satisfait(filtre, l.vue, session));
+    }
+    if (params.filter !== undefined && params.filter !== null) {
+      const cites = [...variablesDe(params.filter)].filter((nom) => nom !== TOUT && nom !== 'id');
+      for (const nom of cites) if (!e.members[nom] || e.members[nom].hidden) mauvaiseRequete(`filtre : « ${nom} » n'est pas un attribut de « ${e.name} »`);
+      for (const nom of cites) if (!lisible(nom)) interdit(`filtre sur un attribut que vous ne pouvez pas lire : ${nom}`);
+      const hors = operateursNonTraduisibles(params.filter);
+      if (hors.length) mauvaiseRequete(`filtre : « ${hors[0].op} » ne peut pas servir dans le filtre d'une liste (docs/expressions.md)`);
+      try {
+        lignes = lignes.filter((l) => estVrai(this.evaluer(params.filter, l.vue, session)));
+      } catch (erreur) {
+        if (erreur instanceof ErreurEvaluation) mauvaiseRequete(`filtre : ${erreur.message}`);
+        throw erreur;
+      }
+    }
+    if (params.q) {
+      const texte = String(params.q).toLowerCase();
+      const ou = recherche ?? [e.display, ...Object.entries(e.members).filter(([, m]) => m.kind === 'attribute' && m.type === 'text' && !m.computed).map(([n]) => n)].filter(Boolean);
+      const lireChemin = (v, chemin) => chemin.split('.').reduce((x, s) => x?.[s] ?? null, v);
+      lignes = lignes.filter((l) => [...new Set(ou)].some((c) => l.acces.niveau(c.split('.')[0]) !== 'none' && String(lireChemin(l.vue, c) ?? '').toLowerCase().includes(texte)));
+    }
+    for (const t of sort) {
+      const premier = t.replace(/^-/, '').split('.')[0];
+      if (!e.members[premier]) mauvaiseRequete(`tri : « ${premier} » n'est pas un attribut de « ${e.name} »`);
+      if (!lisible(t)) interdit(`tri sur un attribut que vous ne pouvez pas lire : ${premier}`);
+    }
+    if (sort.length) {
+      const ordre = new Map(this.trier(lignes.map((l) => l.vue), sort).map((v, i) => [v.id, i]));
+      lignes.sort((a, b) => ordre.get(a.enr.id) - ordre.get(b.enr.id));
+    }
+    const size = Math.min(Math.max(Number(params.size) || 20, 1), 200);
+    const page = Math.max(Number(params.page) || 1, 1);
+    const tranche = lignes.slice((page - 1) * size, page * size);
+    return {
+      items: tranche.map((l) => this.presenter(session, ref, l.enr, l.acces, { champs: params.fields })),
+      page,
+      size,
+      total: lignes.length,
+    };
+  }
+
+  /** Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. */
+  tableauDe(session, refEcran, ref) {
+    const ecran = this.modele.screens[refEcran];
+    if (!ecran) introuvable(`écran inconnu : ${refEcran}`);
+    if (!session.systeme && !this.fonctionnalitesDe(session).has(ecran.feature)) interdit(`vous n'avez pas accès à l'écran « ${ecran.title} »`);
+    let trouve = null;
+    const visiter = (n) => {
+      if (trouve) return;
+      if (Array.isArray(n)) { n.forEach(visiter); return; }
+      if (!estObjet(n)) return;
+      const corps = Object.values(n)[0];
+      if (!estObjet(corps)) { visiter(corps); return; }
+      if (Array.isArray(corps.bind) && (corps.entity ?? ecran.entity) === ref && !corps.relation) { trouve = corps; return; }
+      visiter(corps.content);
+      for (const c of Object.values(corps.slots ?? {})) visiter(c);
+    };
+    visiter(ecran.content);
+    return trouve ?? {};
+  }
+
+  /** Enregistrement vierge avec les valeurs par défaut, pour un formulaire de création. */
+  defauts(session, ref) {
+    const e = this.entite(ref);
+    if (!session.systeme && !this.rolesSur(session, ref).some((r) => r.droits.create)) interdit(`vous ne pouvez pas créer de ${e.label.singular.toLowerCase()}`);
+    const brouillon = {};
+    const sortie = {};
+    for (const [nom, m] of Object.entries(e.members)) {
+      if (m.hidden || (m.kind === 'attribute' && m.computed) || (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m))) continue;
+      const d = this.defaut(ref, nom, m, brouillon, session) ?? null;
+      brouillon[nom] = d;
+      if (m.kind === 'relation' && A_UN.has(m.relation)) {
+        const cible = d ? this.magasin.lire(m.target, d) : null;
+        sortie[nom] = cible ? { id: cible.id, _display: this.affichage(m.target, cible) } : null;
+      } else sortie[nom] = d;
+    }
+    return sortie;
+  }
+
+  /** Valide un enregistrement sans l'enregistrer : { errors }. */
+  verifier(session, ref, entree) {
+    let erreurs = [];
+    const enCours = this.livraisonEnCours;
+    this.livraisonEnCours = true; // rien n'est livré : tout est annulé
+    try {
+      this.magasin.transaction(() => {
+        if (estObjet(entree) && entree.id && this.magasin.lire(ref, entree.id)) this.modifier(session, ref, entree.id, entree, { interne: false });
+        else this.creer(session, ref, entree);
+        throw new Probleme(200, 'essai-termine', '');
+      });
+    } catch (e) {
+      if (!(e instanceof Probleme)) throw e;
+      if (e.code === 'validation') erreurs = e.errors;
+      else if (e.code !== 'essai-termine') throw e;
+    } finally {
+      this.livraisonEnCours = enCours;
+    }
+    return { errors: erreurs };
+  }
+
+  // ---------------------------------------------------------------- chargement de données
+
+  /**
+   * Charge des jeux de données ([{ entity, rows }]) sans contrôle : les relations se désignent par la
+   * clé métier de la cible ou par { ref: nom }. Rend la table des noms (_ref) → { entity, id }.
+   */
+  charger(jeux, noms = new Map()) {
+    const attente = [];
+    const rangs = new Map();
+    const idDe = (entity, ligne) => {
+      const cle = this.modele.entities[entity].key;
+      if (ligne._ref) return identifiantDe(`${entity}/ref:${ligne._ref}`);
+      if (cle && ligne[cle] !== undefined) return identifiantDe(`${entity}/cle:${ligne[cle]}`);
+      const rang = rangs.get(entity) ?? this.magasin.tous(entity).length;
+      rangs.set(entity, rang + 1);
+      return identifiantDe(`${entity}/rang:${rang}`);
+    };
+    // Première passe : identifiants et noms ; seconde : valeurs (les relations se résolvent alors toutes).
+    for (const jeu of jeux) {
+      this.entite(jeu.entity);
+      for (const ligne of jeu.rows) {
+        const id = idDe(jeu.entity, ligne);
+        if (ligne._ref) noms.set(ligne._ref, { entity: jeu.entity, id });
+        attente.push({ entity: jeu.entity, ligne, id });
+      }
+    }
+    const parCle = (entity, cle) => {
+      const e = this.modele.entities[entity];
+      const prevu = attente.find((a) => a.entity === entity && e.key && a.ligne[e.key] === cle);
+      if (prevu) return prevu.id;
+      return this.magasin.tous(entity).find((x) => !x._deleted && e.key && x[e.key] === cle)?.id ?? null;
+    };
+    const resoudre = (m, valeur) => {
+      if (valeur === null) return null;
+      const parNom = estObjet(valeur) && typeof valeur.ref === 'string' && Object.keys(valeur).length === 1;
+      const id = parNom ? noms.get(valeur.ref)?.id ?? null : parCle(m.target, valeur);
+      if (id === null) mauvaiseRequete(`jeu de données : ${JSON.stringify(valeur)} ne désigne aucun enregistrement de ${m.target}`);
+      return id;
+    };
+    this.magasin.transaction(() => {
+      for (const { entity, ligne, id } of attente) {
+        const e = this.modele.entities[entity];
+        const valeurs = {};
+        for (const [nom, v] of Object.entries(ligne)) {
+          if (nom === '_ref') continue;
+          const m = e.members[nom];
+          if (m.kind === 'relation' && !m.composition) valeurs[nom] = Array.isArray(v) ? v.map((x) => resoudre(m, x)) : resoudre(m, v);
+          else valeurs[nom] = v;
+        }
+        // Une ligne déjà chargée (même clé métier) est mise à jour : c'est ainsi que se rechargent les données de référence.
+        const existant = this.magasin.lire(entity, id);
+        if (existant) this.magasin.remplacer(entity, { ...existant, ...this.normaliser(entity, valeurs), _deleted: false, _version: existant._version + 1 });
+        else this.creer(SYSTEME, entity, valeurs, { id, interne: true, sansControle: true });
+      }
+      // Les enregistrements chargés dans un état en attente d'approbation ouvrent leur circuit, sans notification.
+      for (const { entity, id } of attente) flux.ouvrirCircuits(this, entity, id, SYSTEME, { chargement: true });
+    });
+    return noms;
+  }
+}
+
+// Complété ci-dessous : méthodes de mise en service.
+Object.assign(Moteur.prototype, {
+  /** Déclenche une transition et rend l'enregistrement tel que le voit l'utilisateur. */
+  transition(session, ref, id, idTransition, corps) {
+    flux.declencher(this, session, ref, id, idTransition, corps);
+    const enr = this.magasin.lire(ref, id);
+    if (!enr || enr._deleted) return { id };
+    const acces = this.acces(session, ref, enr);
+    return acces.visible ? this.presenter(session, ref, enr, acces) : { id };
+  },
+
+  /** Dépose un fichier : { name, contentType, content (base64), entity, attribute } → { id, name, size, contentType }. */
+  deposerFichier(session, { name, contentType = 'application/octet-stream', content, entity, attribute }) {
+    if (typeof name !== 'string' || name === '' || typeof content !== 'string') mauvaiseRequete('un fichier se dépose avec name, contentType et content (contenu en base64)');
+    const size = Math.floor((content.length * 3) / 4) - (content.endsWith('==') ? 2 : Number(content.endsWith('=')));
+    if (entity !== undefined || attribute !== undefined) {
+      const m = this.entite(entity).members[attribute];
+      if (!m || (m.type !== 'file' && m.type !== 'image')) mauvaiseRequete(`« ${attribute} » n'est pas un attribut de type fichier de « ${entity} »`);
+      const erreurs = [];
+      if (m.accept && !m.accept.includes(contentType)) erreurs.push({ path: attribute, code: 'format', message: `« ${m.label} » : type de fichier non admis (${m.accept.join(', ')})` });
+      const lu = /^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB)?$/i.exec(m.maxSize ?? '');
+      const maximum = lu ? Number(lu[1]) * { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3 }[(lu[2] ?? 'B').toUpperCase()] : Infinity;
+      if (size > maximum) erreurs.push({ path: attribute, code: 'max', message: `« ${m.label} » : le fichier dépasse ${m.maxSize}` });
+      if (erreurs.length) invalide(erreurs);
+    }
+    const fichier = { id: this.magasin.nouvelIdentifiant(), name, contentType, size, content, by: session.login, at: this.instant() };
+    this.magasin.inserer('_files', fichier);
+    return { id: fichier.id, name, size, contentType };
+  },
+
+  /** Fichier que l'utilisateur a déposé, ou que référence un enregistrement qu'il peut lire. */
+  lireFichier(session, id) {
+    const fichier = this.magasin.lire('_files', id);
+    if (!fichier) introuvable('fichier inconnu');
+    if (fichier.by === session.login) return fichier;
+    for (const [ref, e] of Object.entries(this.modele.entities)) {
+      const attributs = Object.entries(e.members).filter(([, m]) => m.type === 'file' || m.type === 'image').map(([nom]) => nom);
+      if (!attributs.length || !this.rolesSur(session, ref).length) continue;
+      for (const enr of this.magasin.tous(ref)) {
+        const porteurs = enr._deleted ? [] : attributs.filter((nom) => enr[nom]?.id === id);
+        if (!porteurs.length) continue;
+        const acces = this.acces(session, ref, enr);
+        if (acces.visible && porteurs.some((nom) => acces.niveau(nom) !== 'none')) return fichier;
+      }
+    }
+    return introuvable('fichier inconnu');
+  },
+
+  /** Mise en service : charge les données de référence (seed) du modèle. */
+  installer() {
+    return this.charger(this.modele.seed);
+  },
+
+  /**
+   * Mode essai : repart d'un magasin vide, fige l'horloge et recharge les données de référence, le jeu
+   * d'essai et les données supplémentaires. Rend la table des noms (_ref) → { entity, id }.
+   */
+  reinitialiser({ horloge = this.essai?.clock ?? null, donnees = [] } = {}) {
+    if (!this.modeEssai) refuser(404, 'not-found', "le mode essai n'est pas actif");
+    this.magasin = new Magasin();
+    this.nonImplementes.clear();
+    this.livraisonEnCours = false;
+    this.horlogeFigee = null;
+    if (horloge) this.figerHorloge(horloge);
+    const noms = new Map();
+    this.charger(this.modele.seed, noms);
+    this.charger(this.essai.data ?? [], noms);
+    this.charger(donnees, noms);
+    return noms;
+  },
+
+  /** Mode essai : avance l'horloge figée d'une durée en millisecondes, puis traite les échéances. */
+  avancerHorloge(ms) {
+    this.horlogeFigee = this.maintenant() + ms;
+    flux.echeances(this);
+    return this.instant();
+  },
+});
+
+export function creerMoteur(modele, options) {
+  return new Moteur(modele, options);
+}

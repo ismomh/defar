@@ -1,0 +1,279 @@
+// Exécuteur de scénarios (docs/scenarios.md). Il ne parle qu'à l'API du contrat et à son mode essai,
+// par une fonction de transport : en direct avec le moteur de référence (transportLocal), ou en HTTP
+// avec n'importe quelle application fabriquée (transportHttp). Mêmes scénarios, même verdict.
+import { lireHeure, lireInstant } from '../operateurs.js';
+import { estObjet } from './commun.js';
+
+/** Transport direct : appelle le routeur du moteur de référence. */
+export const transportLocal = (api) => async (methode, chemin, { requete = {}, corps = null, persona = null } = {}) => (
+  api.traiter({ methode, chemin, requete, corps, identifiant: persona })
+);
+
+/** Transport HTTP : une application en mode essai, authentification Basic au nom du persona. */
+export const transportHttp = (base) => async (methode, chemin, { requete = {}, corps = null, persona = null } = {}) => {
+  const url = new URL(chemin, base);
+  for (const [nom, valeur] of Object.entries(requete)) if (valeur !== undefined && valeur !== null) url.searchParams.set(nom, String(valeur));
+  const entetes = { accept: 'application/json' };
+  if (persona) entetes.authorization = `Basic ${Buffer.from(`${persona}:${persona}`).toString('base64')}`;
+  if (corps !== null) entetes['content-type'] = 'application/json';
+  const reponse = await fetch(url, { method: methode, headers: entetes, body: corps === null ? undefined : JSON.stringify(corps) });
+  const texte = await reponse.text();
+  let lu = null;
+  try {
+    lu = texte === '' ? null : JSON.parse(texte);
+  } catch {
+    lu = { code: 'internal', detail: texte.slice(0, 500), errors: [] };
+  }
+  return { status: reponse.status, corps: lu };
+};
+
+const estRef = (v) => estObjet(v) && typeof v.ref === 'string' && Object.keys(v).length === 1;
+const cheminDe = (ref) => `/api/data/${ref.replace(':', '/')}`;
+const ecrire = (v) => JSON.stringify(v);
+
+/** Motifs d'un refus : code du problème, codes de ses erreurs, règles en cause (avec et sans module). */
+function motifs(probleme) {
+  const erreurs = Array.isArray(probleme?.errors) ? probleme.errors : [];
+  return [...new Set([probleme?.code, ...erreurs.map((e) => e.code), ...erreurs.flatMap((e) => (e.rule ? [e.rule, e.rule.split(':').pop()] : []))].filter(Boolean))];
+}
+
+function decrireRefus(probleme) {
+  const erreurs = (probleme?.errors ?? []).map((e) => e.message).filter(Boolean);
+  return `${probleme?.code ?? 'erreur'} — ${probleme?.detail ?? ''}${erreurs.length > 1 ? ` (${erreurs.join(' ; ')})` : ''}`;
+}
+
+/** Multiensembles égaux ? (comparaison de listes sans tenir compte de l'ordre) */
+function memesElements(a, b) {
+  const [x, y] = [a.map(ecrire).sort(), b.map(ecrire).sort()];
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+/**
+ * Joue des scénarios.
+ * @param {{ modele: object, essai: object, transport: Function, scenarios?: object[] }} options
+ *   modele, essai : résultat de resoudreProjet ; transport : (méthode, chemin, { requete, corps, persona }) → { status, corps } ;
+ *   scenarios : ceux à jouer (par défaut, tous ceux du jeu d'essai).
+ * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[] }>}
+ */
+export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios }) {
+  const fuseau = modele.app.locale?.timezone ?? 'UTC';
+  const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
+
+  async function jouer(scenario) {
+    const noms = new Map();
+    const reperes = { evenements: 0, notifications: 0, echecs: 0 };
+    const etapes = [];
+
+    const appel = (methode, chemin, options) => transport(methode, chemin, options);
+    const exiger = async (methode, chemin, options, quoi) => {
+      const r = await appel(methode, chemin, options);
+      if (r.status >= 400) throw new Error(`${quoi} : ${decrireRefus(r.corps)}`);
+      return r.corps;
+    };
+    /** Éléments apparus dans un journal du mode essai depuis le dernier relevé. */
+    const nouveaux = async (journal) => {
+      const lu = await exiger('GET', `/api/essai/${journal}`, { requete: { depuis: reperes[journal] } }, `lecture du journal ${journal}`);
+      reperes[journal] = lu.total;
+      return lu.items;
+    };
+
+    /** Instance désignée par un nom du scénario, ou par une entité et une clé métier. */
+    const cible = async (designation) => {
+      if (typeof designation === 'string') {
+        if (!noms.has(designation)) throw new Error(`« ${designation} » ne désigne aucune instance du scénario`);
+        return noms.get(designation);
+      }
+      const r = await exiger('POST', '/api/essai/resoudre', { corps: designation }, `« ${designation.key} » (${designation.entity})`);
+      return { entity: designation.entity, id: r.id };
+    };
+    const lien = async (ref, valeur) => {
+      if (valeur === null) return null;
+      if (estRef(valeur)) return (await cible(valeur.ref)).id;
+      return (await cible({ entity: ref, key: valeur })).id;
+    };
+    /** Valeurs d'un scénario (relations par clé métier ou { ref }) → valeurs de l'API (identifiants). */
+    const valeursPour = async (ref, valeurs = {}) => {
+      const e = modele.entities[ref];
+      const sortie = {};
+      for (const [nom, v] of Object.entries(valeurs)) {
+        const m = e?.members[nom];
+        if (!m) throw new Error(`« ${nom} » n'est pas un attribut de ${ref}`);
+        if (m.kind !== 'relation') sortie[nom] = v;
+        else if (m.composition) sortie[nom] = await Promise.all((v ?? []).map((ligne) => valeursPour(m.target, Object.fromEntries(Object.entries(ligne).filter(([k]) => k !== '_ref')))));
+        else if (Array.isArray(v)) sortie[nom] = await Promise.all(v.map((x) => lien(m.target, x)));
+        else sortie[nom] = await lien(m.target, v);
+      }
+      return sortie;
+    };
+
+    /** La valeur observée est-elle celle qu'on attend ? Une relation se compare par sa clé métier ou { ref }. */
+    const conforme = (attendu, observe) => {
+      if (estRef(attendu)) return estObjet(observe) && observe.id === noms.get(attendu.ref)?.id;
+      if (estObjet(observe) && Object.hasOwn(observe, 'key') && Object.hasOwn(observe, 'id')) return attendu !== null && (observe.key ?? observe.id) === attendu;
+      if (Array.isArray(attendu)) return Array.isArray(observe) && attendu.length === observe.length && attendu.every((a, i) => conforme(a, observe[i]));
+      if (typeof attendu === 'string' && typeof observe === 'string' && attendu !== observe) {
+        const instants = [lireInstant(attendu, fuseau), lireInstant(observe, fuseau)];
+        if (instants[0] !== null) return instants[0] === instants[1];
+        const heures = [lireHeure(attendu), lireHeure(observe)];
+        return heures[0] !== null && heures[0] === heures[1];
+      }
+      return (attendu ?? null) === (observe ?? null);
+    };
+
+    async function jouerEtape(etape) {
+      const erreurs = [];
+      const x = etape.expect ?? {};
+      const persona = etape.as ?? null;
+      let reponse;
+      let observee = null; // instance sur laquelle portent values et awaiting
+      let action;
+
+      if (etape.create) {
+        action = `create ${etape.create}`;
+        reponse = await appel('POST', cheminDe(etape.create), { persona, corps: await valeursPour(etape.create, etape.with) });
+        if (reponse.status < 300) {
+          observee = { entity: etape.create, id: reponse.corps.id };
+          if (etape.name) noms.set(etape.name, observee);
+        }
+      } else if (etape.update !== undefined) {
+        observee = await cible(etape.update);
+        action = `update ${observee.entity}`;
+        reponse = await appel('PATCH', `${cheminDe(observee.entity)}/${observee.id}`, { persona, corps: await valeursPour(observee.entity, etape.with) });
+      } else if (etape.delete !== undefined) {
+        observee = await cible(etape.delete);
+        action = `delete ${observee.entity}`;
+        reponse = await appel('DELETE', `${cheminDe(observee.entity)}/${observee.id}`, { persona });
+      } else if (etape.transition) {
+        observee = await cible(etape.on);
+        action = `transition ${etape.transition}`;
+        reponse = await appel('POST', `${cheminDe(observee.entity)}/${observee.id}/transitions/${etape.transition}`, { persona, corps: { values: await valeursPour(observee.entity, etape.with) } });
+      } else if (etape.read !== undefined) {
+        observee = await cible(etape.read);
+        action = `read ${observee.entity}`;
+        reponse = await appel('GET', `${cheminDe(observee.entity)}/${observee.id}`, { persona });
+      } else if (etape.list) {
+        action = `list ${etape.list}`;
+        const requete = { size: 200, screen: etape.screen, q: etape.search, filter: etape.filter ? ecrire({ rule: etape.filter }) : undefined };
+        reponse = await appel('GET', cheminDe(etape.list), { persona, requete });
+      } else if (etape.wait) {
+        action = `wait ${etape.wait}`;
+        reponse = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
+      } else {
+        action = `emit ${etape.emit}`;
+        const sur = etape.on === undefined ? null : await cible(etape.on);
+        reponse = await appel('POST', '/api/essai/evenement', { corps: { event: etape.emit, payload: etape.with ?? {}, record: sur?.id ?? null } });
+      }
+
+      const refuse = reponse.status >= 400;
+      const refusAttendu = x.refused !== undefined && x.refused !== false;
+      if (reponse.status >= 500) {
+        erreurs.push(`erreur de l'application : ${decrireRefus(reponse.corps)}`);
+      } else if (refusAttendu && !refuse) {
+        erreurs.push(`l'action devait être refusée${typeof x.refused === 'string' ? ` (${x.refused})` : ''}, elle a réussi`);
+      } else if (refusAttendu && typeof x.refused === 'string' && !motifs(reponse.corps).includes(x.refused)) {
+        erreurs.push(`refus attendu : ${x.refused} ; refus obtenu : ${decrireRefus(reponse.corps)}`);
+      } else if (!refusAttendu && refuse) {
+        erreurs.push(`l'action a été refusée : ${decrireRefus(reponse.corps)}`);
+      }
+
+      // Ce que l'action a produit : événements, notifications, réactions en échec.
+      let emis = (await nouveaux('evenements')).map((ev) => ev.event);
+      if (etape.emit && !refuse) emis = emis.slice(1); // l'événement simulé lui-même n'est pas « émis par l'action »
+      const notifies = (await nouveaux('notifications')).map((n) => ({ to: personaDe.get(n.to) ?? n.to, template: n.template }));
+      for (const echec of await nouveaux('echecs')) erreurs.push(`la réaction « ${echec.subscription} » à l'événement ${echec.event} a échoué : ${echec.message}`);
+
+      if (erreurs.length) return { action, erreurs };
+
+      const vu = refuse ? null : reponse.corps; // ce que voit le persona
+      if (x.values) {
+        if (!observee) erreurs.push('values : aucune instance à observer');
+        else {
+          const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: Object.keys(x.values) } }, 'observation');
+          if (!etat.exists) erreurs.push("values : l'instance n'existe plus");
+          else {
+            for (const [chemin, attendu] of Object.entries(x.values)) {
+              const observe = etat.values[chemin];
+              if (!conforme(attendu, observe)) erreurs.push(`${chemin} : attendu ${ecrire(attendu)}, obtenu ${ecrire(estObjet(observe) && Object.hasOwn(observe, 'key') ? observe.key ?? observe.id : observe)}`);
+            }
+          }
+        }
+      }
+      if (x.awaiting) {
+        if (!observee) erreurs.push('awaiting : aucune instance à observer');
+        else {
+          const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [] } }, 'observation');
+          const attendent = etat.awaiting.map((login) => personaDe.get(login) ?? login);
+          if (!memesElements(x.awaiting, attendent)) erreurs.push(`décision attendue de : ${x.awaiting.join(', ') || 'personne'} ; en réalité : ${attendent.join(', ') || 'personne'}`);
+        }
+      }
+      if (x.can || x.cannot || x.hidden) {
+        if (!estObjet(vu) || !estObjet(vu._allowed)) erreurs.push('can, cannot, hidden : le persona ne voit pas l\'instance');
+        else {
+          const peut = (quoi) => (quoi === 'update' || quoi === 'delete' ? vu._allowed[quoi] === true : (vu._allowed.transitions ?? []).includes(quoi));
+          for (const quoi of x.can ?? []) if (!peut(quoi)) erreurs.push(`${persona} devrait pouvoir : ${quoi}`);
+          for (const quoi of x.cannot ?? []) if (peut(quoi)) erreurs.push(`${persona} ne devrait pas pouvoir : ${quoi}`);
+          for (const nom of x.hidden ?? []) if (Object.hasOwn(vu, nom)) erreurs.push(`${persona} ne devrait pas voir : ${nom}`);
+        }
+      }
+      if (x.count !== undefined || x.contains || x.excludes) {
+        if (!Array.isArray(vu?.items)) erreurs.push('count, contains, excludes : la réponse n\'est pas une liste');
+        else {
+          if (x.count !== undefined && vu.total !== x.count) erreurs.push(`nombre d'instances : attendu ${x.count}, obtenu ${vu.total}`);
+          const ids = new Set(vu.items.map((i) => i.id));
+          for (const d of x.contains ?? []) if (!ids.has((await cible(d)).id)) erreurs.push(`la liste devrait contenir ${ecrire(d)}`);
+          for (const d of x.excludes ?? []) if (ids.has((await cible(d)).id)) erreurs.push(`la liste ne devrait pas contenir ${ecrire(d)}`);
+        }
+      }
+      if (x.notified && !memesElements(x.notified, notifies)) {
+        const lister = (l) => l.map((n) => `${n.template} → ${n.to}`).join(', ') || 'aucune';
+        erreurs.push(`notifications attendues : ${lister(x.notified)} ; produites : ${lister(notifies)}`);
+      }
+      if (x.emitted && !memesElements(x.emitted, emis)) erreurs.push(`événements attendus : ${x.emitted.join(', ') || 'aucun'} ; émis : ${emis.join(', ') || 'aucun'}`);
+      return { action, erreurs };
+    }
+
+    try {
+      const depart = await exiger('POST', '/api/essai/reinitialiser', { corps: { clock: scenario.at ?? essai.clock ?? undefined, given: scenario.given ?? [] } }, 'mise en place du jeu d\'essai');
+      for (const [nom, c] of Object.entries(depart.refs ?? {})) noms.set(nom, c);
+      for (const journal of Object.keys(reperes)) await nouveaux(journal);
+    } catch (e) {
+      return { ...entete(scenario), ok: false, erreur: e.message, etapes };
+    }
+    for (const [index, etape] of scenario.steps.entries()) {
+      let resultat;
+      try {
+        resultat = await jouerEtape(etape);
+      } catch (e) {
+        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
+      }
+      etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs });
+      // Une étape en échec fausse les suivantes : le scénario s'arrête là.
+      if (resultat.erreurs.length) break;
+    }
+    return { ...entete(scenario), ok: etapes.length === scenario.steps.length && etapes.every((e) => e.ok), etapes };
+  }
+
+  const resultats = [];
+  for (const scenario of scenarios) resultats.push(await jouer(scenario));
+  const reussis = resultats.filter((r) => r.ok).length;
+  return { ok: reussis === resultats.length, total: resultats.length, reussis, resultats };
+}
+
+const entete = (s) => ({ id: s.id, label: s.label, feature: s.feature, holdout: Boolean(s.holdout), covers: s.covers ?? [], steps: s.steps.length });
+
+/** Compte rendu lisible d'une exécution. */
+export function rapportTexte(bilan, { details = true } = {}) {
+  const lignes = [];
+  for (const r of bilan.resultats) {
+    lignes.push(`${r.ok ? '✔' : '✘'} ${r.id} — ${r.label}${r.holdout ? ' [tenu à l\'écart]' : ''}`);
+    if (r.ok || !details) continue;
+    if (r.erreur) lignes.push(`    ${r.erreur}`);
+    for (const e of r.etapes.filter((x) => !x.ok)) {
+      lignes.push(`    étape ${e.index}${e.label ? ` (${e.label})` : ''} — ${e.action}${e.as ? `, ${e.as}` : ''}`);
+      for (const erreur of e.erreurs) lignes.push(`      ${erreur}`);
+    }
+  }
+  lignes.push('');
+  lignes.push(`${bilan.total} scénario(s) : ${bilan.reussis} réussi(s), ${bilan.total - bilan.reussis} en échec`);
+  return lignes.join('\n');
+}

@@ -2,10 +2,11 @@
 // valeurs par défaut calculées, modèles de notification, jeux de données, jeu d'essai (personas) et
 // scénarios d'acceptation. Chaque fonction reçoit la vérification en cours (classe Verification de
 // validateur.js) et y ajoute ses anomalies.
+import { NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
 import { pointeur } from './anomalies.js';
 
 /** Notifications produites par le moteur de workflow lui-même, sans modèle dans le projet. */
-export const NOTIFICATIONS_INTEGREES = new Set(['approval-requested', 'approval-reminder']);
+export const NOTIFICATIONS_INTEGREES = new Set(Object.keys(MODELES_INTEGRES));
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const A_UN = new Set(['manyToOne', 'oneToOne']);
