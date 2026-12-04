@@ -12,7 +12,82 @@
       "generators": {
         "jmix": "business-lifecycle-jmix"
       },
-      "validator": "validators/workflow.js"
+      "validator": "validators/workflow.js",
+      "references": [
+        {
+          "motif": "/entity",
+          "genre": "entite"
+        },
+        {
+          "motif": "/stateField",
+          "genre": "membre",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/transitions/*/requires/*",
+          "genre": "membre",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/transitions/*/onComplete/*/set/field",
+          "genre": "membre",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/transitions/*/roles/*",
+          "genre": "role"
+        },
+        {
+          "motif": "/transitions/*/onComplete/*/notify/to/role",
+          "genre": "role"
+        },
+        {
+          "motif": "/approvals/*/steps/*/approver/role",
+          "genre": "role"
+        },
+        {
+          "motif": "/approvals/*/steps/*/escalateTo/role",
+          "genre": "role"
+        },
+        {
+          "motif": "/approvals/*/steps/*/approver/rule",
+          "genre": "regle"
+        },
+        {
+          "motif": "/approvals/*/steps/*/escalateTo/rule",
+          "genre": "regle"
+        },
+        {
+          "motif": "/transitions/*/when",
+          "genre": "expression",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/transitions/*/onComplete/*/notify/to",
+          "genre": "expression",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/transitions/*/onComplete/*/set/value",
+          "genre": "expression",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/approvals/*/steps/*/when",
+          "genre": "expression",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/approvals/*/steps/*/approver/of",
+          "genre": "expression",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/approvals/*/steps/*/escalateTo/of",
+          "genre": "expression",
+          "entite": "@/entity"
+        }
+      ]
     }
   }
 }

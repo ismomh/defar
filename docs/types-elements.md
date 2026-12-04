@@ -20,6 +20,7 @@ Dans `module.json`, rubrique `elementTypes` :
 
 - `schema` (obligatoire) : JSON Schema draft 2020-12 des éléments, relatif au dossier du module. Il peut référencer les définitions du noyau par leur `$id` (ex. `https://fabrique.local/schemas/domain/v1.json#/$defs/jsonLogic`) et utiliser le mot-clé d'annotation `message` pour un message métier.
 - `validator` (facultatif) : module JavaScript qui vérifie les références des éléments vers le reste du module (voir plus bas).
+- `references` (facultatif) : où les éléments font référence aux entités, membres, rôles et règles du module, pour que l'outillage puisse les renommer ; format décrit dans [`edition.md`](edition.md).
 - `editor`, `generators` : utilisés plus tard par l'éditeur et la génération.
 
 ## Utiliser un type (module consommateur)

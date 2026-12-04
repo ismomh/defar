@@ -1,0 +1,99 @@
+// Espace de travail : les fichiers de métadonnées d'un projet, tenus en mémoire pour être modifiés,
+// comparés et validés sans toucher au disque, puis écrits d'un bloc. C'est le support des
+// opérations d'édition (edition.js) et de la comparaison (comparaison.js).
+import * as disque from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { chargerProjet } from './projet.js';
+import { verifierProjet } from './validateur.js';
+
+/**
+ * Espace = { dossier (absolu), catalogue (absolu ou null), fichiers: Map<chemin relatif, document> }.
+ * Seuls les fichiers JSON du projet sont chargés ; le catalogue reste lu sur le disque.
+ */
+export function ouvrirEspace(dossier, { catalogue } = {}) {
+  const racine = resolve(dossier);
+  const fichiers = new Map();
+  const parcourir = (rep) => {
+    for (const nom of disque.readdirSync(rep).sort()) {
+      const chemin = join(rep, nom);
+      if (disque.statSync(chemin).isDirectory()) parcourir(chemin);
+      else if (nom.endsWith('.json')) fichiers.set(relative(racine, chemin).split(sep).join('/'), JSON.parse(disque.readFileSync(chemin, 'utf8')));
+    }
+  };
+  parcourir(racine);
+  return { dossier: racine, catalogue: catalogue ? resolve(catalogue) : null, fichiers };
+}
+
+/** Copie indépendante d'un espace. */
+export function clonerEspace(espace) {
+  return { ...espace, fichiers: new Map([...espace.fichiers].map(([k, v]) => [k, structuredClone(v)])) };
+}
+
+/**
+ * Système de fichiers vu par le chargeur : les fichiers du projet viennent de l'espace, tout le reste
+ * (catalogue, schémas et validateurs des types d'éléments) du disque.
+ */
+export function systemeDeFichiers(espace) {
+  const racine = espace.dossier;
+  const dansProjet = (p) => {
+    const absolu = resolve(p);
+    return absolu === racine || absolu.startsWith(racine + sep) ? relative(racine, absolu).split(sep).join('/') : null;
+  };
+  const sousDossier = (rel) => [...espace.fichiers.keys()].filter((f) => rel === '' || f.startsWith(`${rel}/`));
+  return {
+    existsSync: (p) => {
+      const rel = dansProjet(p);
+      if (rel === null) return disque.existsSync(p);
+      return espace.fichiers.has(rel) || sousDossier(rel).length > 0;
+    },
+    readFileSync: (p, encodage) => {
+      const rel = dansProjet(p);
+      if (rel === null) return disque.readFileSync(p, encodage);
+      if (!espace.fichiers.has(rel)) throw new Error(`ENOENT: fichier absent de l'espace, '${rel}'`);
+      return JSON.stringify(espace.fichiers.get(rel));
+    },
+    readdirSync: (p) => {
+      const rel = dansProjet(p);
+      if (rel === null) return disque.readdirSync(p);
+      const debut = rel === '' ? 0 : rel.length + 1;
+      return [...new Set(sousDossier(rel).map((f) => f.slice(debut).split('/')[0]))].sort();
+    },
+    statSync: (p) => {
+      const rel = dansProjet(p);
+      if (rel === null) return disque.statSync(p);
+      const dossier = !espace.fichiers.has(rel) && sousDossier(rel).length > 0;
+      return { isDirectory: () => dossier, isFile: () => !dossier };
+    },
+  };
+}
+
+/** Valide l'espace tel qu'il est en mémoire. Renvoie { valide, anomalies }. */
+export async function validerEspace(espace) {
+  const projet = await chargerProjet(espace.dossier, { catalogue: espace.catalogue ?? undefined, fs: systemeDeFichiers(espace) });
+  return verifierProjet(projet);
+}
+
+/**
+ * Écrit sur le disque les fichiers ajoutés ou modifiés, et supprime ceux qui ont disparu de l'espace.
+ * Les fichiers réécrits prennent la mise en forme standard (indentation de 2 espaces).
+ * Renvoie la liste des fichiers écrits et supprimés.
+ */
+export function ecrireEspace(espace) {
+  const ecrits = [];
+  const supprimes = [];
+  const surDisque = ouvrirEspace(espace.dossier).fichiers;
+  for (const [rel, document] of espace.fichiers) {
+    if (surDisque.has(rel) && JSON.stringify(surDisque.get(rel)) === JSON.stringify(document)) continue;
+    const chemin = join(espace.dossier, rel);
+    disque.mkdirSync(dirname(chemin), { recursive: true });
+    disque.writeFileSync(chemin, `${JSON.stringify(document, null, 2)}\n`);
+    ecrits.push(rel);
+  }
+  for (const rel of surDisque.keys()) {
+    if (!espace.fichiers.has(rel)) {
+      disque.rmSync(join(espace.dossier, rel));
+      supprimes.push(rel);
+    }
+  }
+  return { ecrits, supprimes };
+}

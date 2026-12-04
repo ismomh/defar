@@ -1,0 +1,248 @@
+// Bibliothèque d'édition et de comparaison : espace de travail, opérations typées, renommage,
+// propositions et résumés des changements, sur l'exemple de référence gestion-salles.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ouvrirEspace, clonerEspace, validerEspace, ecrireEspace } from '../src/espace.js';
+import { appliquerOperations, proposer, ErreurEdition } from '../src/edition.js';
+import { comparer } from '../src/comparaison.js';
+import { correspondances } from '../src/references.js';
+import { formaterAnomalies } from '../src/anomalies.js';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+const EXEMPLE = join(racine, 'examples/gestion-salles');
+const CATALOGUE = join(racine, 'examples/catalogue');
+const base = ouvrirEspace(EXEMPLE, { catalogue: CATALOGUE });
+
+const DOMAINE = 'modules/reservations/domain.json';
+const WORKFLOW = 'modules/reservations/features/reserver-salle/workflow.json';
+const ROLES = 'modules/reservations/roles.json';
+const doc = (espace, fichier) => espace.fichiers.get(fichier);
+const M = 'reservations';
+
+describe('espace de travail', () => {
+  test('charge les fichiers du projet et les valide en mémoire', async () => {
+    assert.ok(base.fichiers.has('app.json') && base.fichiers.has(DOMAINE) && base.fichiers.has(WORKFLOW));
+    const r = await validerEspace(base);
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+  });
+
+  test('une modification en mémoire est vue par le validateur, sans toucher au disque', async () => {
+    const e = clonerEspace(base);
+    doc(e, DOMAINE).entities.Salle.display = 'intitule';
+    const r = await validerEspace(e);
+    assert.deepEqual(r.anomalies.map((a) => [a.code, a.chemin]), [['reference-inconnue', '/entities/Salle/display']]);
+    assert.equal(doc(base, DOMAINE).entities.Salle.display, 'nom');
+  });
+
+  test('écrit les fichiers modifiés et supprime ceux qui ont disparu', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'defar-espace-'));
+    try {
+      cpSync(EXEMPLE, join(tmp, 'projet'), { recursive: true });
+      const e = ouvrirEspace(join(tmp, 'projet'), { catalogue: CATALOGUE });
+      const { espace } = appliquerOperations(e, [
+        { op: 'renommer', genre: 'entite', module: M, ancien: 'Salle', nouveau: 'Local' },
+        { op: 'supprimer', fichier: 'modules/reservations/features/gerer-salles/subscriptions.json', chemin: '' },
+      ]);
+      const { ecrits, supprimes } = ecrireEspace(espace);
+      assert.ok(ecrits.includes(DOMAINE) && ecrits.includes(ROLES));
+      assert.ok(!ecrits.includes('app.json'), 'un fichier inchangé n\'est pas réécrit');
+      assert.deepEqual(supprimes, ['modules/reservations/features/gerer-salles/subscriptions.json']);
+      assert.ok(!existsSync(join(tmp, 'projet/modules/reservations/features/gerer-salles/subscriptions.json')));
+      assert.ok(JSON.parse(readFileSync(join(tmp, 'projet', DOMAINE), 'utf8')).entities.Local);
+      const relu = await validerEspace(ouvrirEspace(join(tmp, 'projet'), { catalogue: CATALOGUE }));
+      assert.equal(relu.valide, true, formaterAnomalies(relu.anomalies));
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('motifs de références', () => {
+  test('jokers *, ** et segments mémorisés', () => {
+    const d = { a: { x: { b: 1 }, y: { b: 2 } }, c: [{ bind: 'n' }, { content: [{ bind: 'm' }] }] };
+    assert.deepEqual(correspondances(d, '/a/{k}/b').map((r) => [r.valeur, r.captures.k]), [[1, 'x'], [2, 'y']]);
+    assert.deepEqual(correspondances(d, '/c/**/bind').map((r) => r.valeur), ['n', 'm']);
+  });
+});
+
+describe('renommage', () => {
+  const cas = [
+    { genre: 'entite', ancien: 'Salle', nouveau: 'Local' },
+    { genre: 'entite', ancien: 'Reservation', nouveau: 'Demande' },
+    { genre: 'membre', entite: 'Salle', ancien: 'capacite', nouveau: 'places' },
+    { genre: 'membre', entite: 'Salle', ancien: 'nom', nouveau: 'intitule' },
+    { genre: 'membre', entite: 'Reservation', ancien: 'demandeur', nouveau: 'auteur' },
+    { genre: 'membre', entite: 'Reservation', ancien: 'salle', nouveau: 'lieu' },
+    { genre: 'membre', entite: 'Reservation', ancien: 'statut', nouveau: 'etat' },
+    { genre: 'membre', entite: 'Reservation', ancien: 'commentaire', nouveau: 'precisions' },
+    { genre: 'role', ancien: 'gestionnaire', nouveau: 'responsable' },
+    { genre: 'role', ancien: 'demandeur', nouveau: 'agent' },
+    { genre: 'regle', ancien: 'capaciteMax', nouveau: 'capaciteRespectee' },
+    { genre: 'regle', ancien: 'chefDuDemandeur', nouveau: 'chefDeService' },
+  ];
+  for (const c of cas) {
+    const libelle = `${c.genre} ${c.entite ? `${c.entite}.` : ''}${c.ancien} → ${c.nouveau}`;
+    test(`${libelle} : le projet reste valide, sans aucune anomalie`, async () => {
+      const { espace, journal } = appliquerOperations(base, [{ op: 'renommer', module: M, ...c }]);
+      assert.ok(journal[0].modifications.length > 0);
+      const r = await validerEspace(espace);
+      assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+    });
+  }
+
+  test('suit les chemins à travers les relations (salle.nom, salle.capacite)', () => {
+    const { espace } = appliquerOperations(base, [
+      { op: 'renommer', genre: 'membre', module: M, entite: 'Salle', ancien: 'capacite', nouveau: 'places' },
+      { op: 'renommer', genre: 'membre', module: M, entite: 'Salle', ancien: 'nom', nouveau: 'intitule' },
+    ]);
+    const regle = doc(espace, 'modules/reservations/features/reserver-salle/rules.json').rules.capaciteMax;
+    assert.deepEqual(regle.expr, { '<=': [{ var: 'participants' }, { var: 'salle.places' }] });
+    assert.equal(doc(espace, 'modules/reservations/events.json').events.ReservationValidee.payload.salle.from, 'salle.intitule');
+    const colonnes = doc(espace, 'modules/reservations/features/valider-reservation/screens/reservation-validation.json').content[1].columns.content[0].table.bind;
+    assert.deepEqual(colonnes, ['objet', 'salle.intitule', 'debut', 'demandeur.nomComplet']);
+  });
+
+  test('met à jour les références déclarées par un type d\'élément (workflow)', () => {
+    const { espace } = appliquerOperations(base, [
+      { op: 'renommer', genre: 'membre', module: M, entite: 'Reservation', ancien: 'demandeur', nouveau: 'auteur' },
+      { op: 'renommer', genre: 'role', module: M, ancien: 'gestionnaire', nouveau: 'responsable' },
+    ]);
+    const wf = doc(espace, WORKFLOW);
+    assert.deepEqual(wf.transitions[1].onComplete[0].notify.to, { var: 'auteur' });
+    assert.deepEqual(wf.transitions[2].roles, ['responsable']);
+    assert.deepEqual(doc(espace, 'app.json').roles['gestionnaire-salles'].includes, ['reservations:responsable', 'rh-socle:lecteur']);
+  });
+
+  test('garde la place de la clé renommée', () => {
+    const { espace } = appliquerOperations(base, [{ op: 'renommer', genre: 'entite', module: M, ancien: 'Salle', nouveau: 'Local' }]);
+    assert.deepEqual(Object.keys(doc(espace, DOMAINE).entities), ['TypeSalle', 'Local', 'Reservation']);
+  });
+
+  const refus = [
+    [{ genre: 'entite', ancien: 'Salle', nouveau: 'Reservation' }, /existe déjà/],
+    [{ genre: 'entite', ancien: 'Local', nouveau: 'Piece' }, /n'existe pas/],
+    [{ genre: 'membre', entite: 'Salle', ancien: 'nom', nouveau: 'capacite' }, /a déjà un attribut/],
+    [{ genre: 'role', ancien: 'gestionnaire', nouveau: 'directeur' }, /existe déjà/],
+    [{ genre: 'regle', ancien: 'inconnue', nouveau: 'autre' }, /n'existe pas/],
+    [{ genre: 'entite', module: 'rh-socle', ancien: 'Agent', nouveau: 'Employe' }, /n'est pas un module local/],
+  ];
+  for (const [cible, message] of refus) {
+    test(`refuse : ${JSON.stringify(cible)}`, () => {
+      assert.throws(() => appliquerOperations(base, [{ op: 'renommer', module: M, ...cible }]), (e) => e instanceof ErreurEdition && message.test(e.message));
+    });
+  }
+});
+
+describe('opérations', () => {
+  test('tout ou rien : une opération impossible n\'applique rien et donne son indice', () => {
+    const avant = JSON.stringify(doc(base, DOMAINE));
+    assert.throws(
+      () => appliquerOperations(base, [
+        { op: 'ajouterAttribut', module: M, entite: 'Salle', attribut: 'etage', definition: { type: 'integer' } },
+        { op: 'ajouterAttribut', module: M, entite: 'Salle', attribut: 'etage', definition: { type: 'integer' } },
+      ]),
+      (e) => e instanceof ErreurEdition && e.indice === 1 && /a déjà un attribut/.test(e.message),
+    );
+    assert.equal(JSON.stringify(doc(base, DOMAINE)), avant);
+  });
+
+  test('opération inconnue', () => {
+    assert.throws(() => appliquerOperations(base, [{ op: 'repeindre' }]), /opération inconnue/);
+  });
+
+  test('opérations typées du domaine et des rôles', () => {
+    const { espace } = appliquerOperations(base, [
+      { op: 'ajouterAttribut', module: M, entite: 'Salle', attribut: 'etage', definition: { type: 'integer', min: 0 } },
+      { op: 'modifierAttribut', module: M, entite: 'Salle', attribut: 'etage', changements: { required: true, min: null } },
+      { op: 'ajouterRelation', module: M, entite: 'Salle', relation: 'responsable', definition: { kind: 'manyToOne', target: 'rh-socle:Agent' } },
+      { op: 'ajouterValeurEnumeration', module: M, enumeration: 'StatutReservation', code: 'ANNULEE', label: 'Annulée' },
+      { op: 'accorderFonctionnalite', module: M, role: 'demandeur', fonctionnalite: 'gerer-salles' },
+      { op: 'retirerFonctionnalite', module: M, role: 'demandeur', fonctionnalite: 'reserver-salle' },
+      { op: 'supprimerAttribut', module: M, entite: 'Salle', attribut: 'photo' },
+    ]);
+    const salle = doc(espace, DOMAINE).entities.Salle;
+    assert.deepEqual(salle.attributes.etage, { type: 'integer', required: true });
+    assert.equal(salle.relations.responsable.target, 'rh-socle:Agent');
+    assert.ok(!salle.attributes.photo);
+    assert.deepEqual(doc(espace, DOMAINE).enums.StatutReservation.values.at(-1), { code: 'ANNULEE', label: 'Annulée' });
+    assert.deepEqual(doc(espace, ROLES).roles.demandeur.features, ['gerer-salles']);
+  });
+
+  test('opérations génériques par pointeur JSON', () => {
+    const { espace } = appliquerOperations(base, [
+      { op: 'ajouter', fichier: WORKFLOW, chemin: '/transitions/2/requires/-', valeur: 'participants' },
+      { op: 'remplacer', fichier: WORKFLOW, chemin: '/label', valeur: 'Cycle de vie' },
+      { op: 'supprimer', fichier: WORKFLOW, chemin: '/approvals/circuit-validation/steps/0/timeout' },
+    ]);
+    const wf = doc(espace, WORKFLOW);
+    assert.deepEqual(wf.transitions[2].requires, ['commentaire', 'participants']);
+    assert.equal(wf.label, 'Cycle de vie');
+    assert.ok(!('timeout' in wf.approvals['circuit-validation'].steps[0]));
+    assert.throws(() => appliquerOperations(base, [{ op: 'remplacer', fichier: WORKFLOW, chemin: '/inexistant', valeur: 1 }]), /n'existe pas/);
+  });
+});
+
+describe('propositions', () => {
+  test('scénario « motif de rejet » de docs/studio.md', async () => {
+    const p = await proposer(base, [
+      { op: 'ajouterEntite', module: M, entite: 'MotifRejet', definition: { label: { singular: 'Motif de rejet', plural: 'Motifs de rejet' }, display: 'libelle', referenceList: true, attributes: { code: { type: 'text', required: true, unique: true }, libelle: { type: 'text', required: true } } } },
+      { op: 'ajouterAttribut', module: M, entite: 'Reservation', attribut: 'motifRejet', definition: { type: 'reference', reference: 'MotifRejet', label: 'motif de rejet' } },
+      { op: 'ajouter', fichier: WORKFLOW, chemin: '/transitions/2/requires/-', valeur: 'motifRejet' },
+      { op: 'ajouter', fichier: 'modules/reservations/features/valider-reservation/screens/reservation-validation.json', chemin: '/content/1/columns/content/1/card/content/-', valeur: { field: { bind: 'motifRejet' } } },
+    ]);
+    assert.equal(p.valide, true, formaterAnomalies(p.anomalies));
+    assert.deepEqual(p.introduites, []);
+    assert.deepEqual(p.changements.map((c) => c.resume), [
+      "Ajout de l'entité « Motif de rejet », liste de référence, 2 attribut(s).",
+      "Ajout de l'attribut « motif de rejet » à « Réservation » : liste de référence « Motif de rejet ».",
+      'Modification du workflow « reserver-salle/workflow.json » (1 changement(s)).',
+      "Modification de l'écran « Réservations à valider » (1 changement(s)).",
+    ]);
+    assert.equal(doc(base, DOMAINE).entities.MotifRejet, undefined, 'l\'espace d\'origine n\'est pas modifié');
+  });
+
+  test('anomalies introduites et corrigées', async () => {
+    const casse = await proposer(base, [{ op: 'supprimerAttribut', module: M, entite: 'Salle', attribut: 'capacite' }]);
+    assert.equal(casse.valide, false, 'la règle capaciteMax lit salle.capacite');
+    assert.ok(casse.introduites.some((a) => a.code === 'reference-inconnue' && a.fichier.endsWith('rules.json')), formaterAnomalies(casse.introduites));
+    const espaceCasse = casse.espace;
+    const repare = await proposer(espaceCasse, [{ op: 'ajouterAttribut', module: M, entite: 'Salle', attribut: 'capacite', definition: { type: 'integer', required: true, min: 1 } }]);
+    assert.deepEqual(repare.introduites, []);
+    assert.ok(repare.corrigees.length > 0);
+    assert.deepEqual(repare.anomalies, []);
+  });
+});
+
+describe('comparaison', () => {
+  test('un renommage est un seul changement, avec le nombre de références', () => {
+    const { espace, journal } = appliquerOperations(base, [{ op: 'renommer', genre: 'membre', module: M, entite: 'Reservation', ancien: 'salle', nouveau: 'lieu' }]);
+    const changements = comparer(base, espace, { journal });
+    assert.equal(changements.length, 1);
+    assert.match(changements[0].resume, /^Renommage de la relation « salle » de « Réservation » en « lieu » \(\d+ référence\(s\) mise\(s\) à jour\)\.$/);
+  });
+
+  test('modifications d\'attribut, droits, accès et listes en clair', () => {
+    const { espace } = appliquerOperations(base, [
+      { op: 'modifierAttribut', module: M, entite: 'Reservation', attribut: 'objet', changements: { maxLength: 250, unique: true } },
+      { op: 'modifierAttribut', module: M, entite: 'Reservation', attribut: 'participants', changements: { required: true } },
+      { op: 'remplacer', fichier: ROLES, chemin: '/roles/directeur/entities/Salle', valeur: 'write' },
+      { op: 'accorderFonctionnalite', module: M, role: 'directeur', fonctionnalite: 'reserver-salle' },
+      { op: 'ajouterValeurEnumeration', module: M, enumeration: 'StatutReservation', code: 'ANNULEE', label: 'Annulée' },
+    ]);
+    assert.deepEqual(comparer(base, espace).map((c) => c.resume), [
+      "Modification de l'attribut « objet » de « Réservation » : longueur maximale : 200 → 250 ; devient unique.",
+      "Modification de l'attribut « participants » de « Réservation » : devient obligatoire.",
+      'Modification de la liste « StatutReservation » : valeur ANNULEE ajoutée.',
+      'Le rôle « Directeur » a désormais accès à « Réserver une salle ».',
+      'Droits du rôle « Directeur » sur « Salle » : lecture → modification.',
+    ]);
+  });
+
+  test('aucun changement entre deux espaces identiques', () => {
+    assert.deepEqual(comparer(base, clonerEspace(base)), []);
+  });
+});

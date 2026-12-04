@@ -1,6 +1,6 @@
 // Chargement d'un dossier de projet (app.json, modules locaux, modules du catalogue)
 // avec validation de chaque fichier contre son JSON Schema.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import * as disque from 'node:fs';
 import { join, relative } from 'node:path';
 import { ajvPartage, valider } from './schemas.js';
 import { chargerTypesFournis } from './types.js';
@@ -9,8 +9,9 @@ import { pointeur } from './anomalies.js';
 /**
  * Charge un projet.
  * @param {string} dossier dossier du projet (contient app.json)
- * @param {{ catalogue?: string }} options dossier du catalogue : un sous-dossier par module,
- *   contenant module.json et éventuellement domain.json
+ * @param {{ catalogue?: string, fs?: object }} options catalogue : dossier du catalogue, un sous-dossier
+ *   par module ; fs : système de fichiers (existsSync, readFileSync, readdirSync, statSync), par défaut
+ *   le disque — l'espace de travail du studio en fournit un en mémoire (voir espace.js).
  * @returns {{ dossier, app, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, anomalies: Anomalie[] }}
  *
  * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, features, fichiers, valide }
@@ -23,7 +24,8 @@ import { pointeur } from './anomalies.js';
  *   dossier : dossier du module sur le disque ; types : types d'éléments fournis (voir types.js).
  * `module` vaut null quand les métadonnées ne sont pas disponibles (catalogue non fourni ou fichier absent).
  */
-export async function chargerProjet(dossier, { catalogue } = {}) {
+export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
+  const { existsSync, readFileSync, readdirSync, statSync } = fs;
   const ajv = ajvPartage();
   const anomalies = [];
   const projet = { dossier, app: null, modules: new Map(), catalogueFourni: Boolean(catalogue), anomalies };
@@ -198,6 +200,6 @@ export async function chargerProjet(dossier, { catalogue } = {}) {
     chargerModule(name, 'catalogue', dossierModule, affiche, pointeur('modules', 'catalog', i));
   });
 
-  await chargerTypesFournis(projet);
+  await chargerTypesFournis(projet, fs);
   return projet;
 }

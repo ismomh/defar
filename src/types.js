@@ -3,7 +3,7 @@
 // des références (« validateur »). Les schémas sont ajoutés à l'instance Ajv partagée ; les
 // validateurs sont importés une fois et gardés en cache, hors du projet chargé (qui doit rester
 // clonable par structuredClone).
-import { existsSync, readFileSync } from 'node:fs';
+import * as disque from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ajvPartage } from './schemas.js';
@@ -20,7 +20,8 @@ export function validateurCharge(chemin) {
  * Charge les types d'éléments de chaque module dont les métadonnées sont disponibles.
  * Renseigne charge.types[type] = { schemaId, validateur } ; signale les fichiers manquants ou invalides.
  */
-export async function chargerTypesFournis(projet) {
+export async function chargerTypesFournis(projet, fs = disque) {
+  const { existsSync, readFileSync } = fs;
   const ajv = ajvPartage();
   for (const charge of projet.modules.values()) {
     if (!charge.valide || !charge.dossier) continue;

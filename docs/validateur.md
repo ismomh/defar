@@ -97,7 +97,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `now` | 0 | Date-heure courante ISO 8601 |
 | `rule` | 1 ou 2 | Appel d'une règle nommée : `{ "rule": "capaciteMax" }` ou `{ "rule": ["nom", { paramètres }] }` |
 
-Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`), `var` désigne l'élément courant : ces variables ne sont pas contrôlées contre l'entité.
+Une variable qui traverse des relations (`salle.capacite`) est vérifiée à chaque étape, comme un `bind` d'écran. Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`), `var` désigne l'élément courant : ces variables ne sont pas contrôlées contre l'entité.
 
 ## Pas encore vérifié
 

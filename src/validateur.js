@@ -416,6 +416,10 @@ class Verification {
           this.erreur('reference-inconnue', fichier, ptr, entite
             ? `la variable « ${details.nom} » ne correspond à aucun attribut ni relation de « ${nomEntite} »${params.length ? ` ni à un paramètre (${params.join(', ')})` : ''}`
             : `la variable « ${details.nom} » ne correspond à aucun ${nature}${params.length ? ` (${params.join(', ')})` : ''}`);
+        } else if (entite && !params.includes(racine) && details.nom.includes('.') && this.courant) {
+          // Variable qui traverse des relations (salle.capacite) : chaque étape doit exister.
+          const probleme = this.problemeDeChemin(this.courant, entite, nomEntite, details.nom);
+          if (probleme) this.erreur('reference-inconnue', fichier, ptr, `${probleme} (variable « ${details.nom} »)`);
         }
       }
     });
@@ -1102,28 +1106,31 @@ class Verification {
 
   /** Vérifie un chemin « attribut » ou « relation.….attribut » depuis l'entité de l'écran. */
   verifierBind(ctx, chemin, ptr) {
-    let entite = ctx.entite;
-    let nomEntite = ctx.nomEntite;
-    let module = ctx.m;
+    const probleme = this.problemeDeChemin(ctx.m, ctx.entite, ctx.nomEntite, chemin);
+    if (probleme) this.erreur('reference-inconnue', ctx.fichier, ptr, `${probleme} (bind « ${chemin} »)`);
+  }
+
+  /**
+   * Chemin « attribut » ou « relation.….attribut » depuis une entité : renvoie la description du
+   * problème, ou null s'il est valide (ou invérifiable : cible d'une relation introuvable, déjà signalée).
+   */
+  problemeDeChemin(m, entiteDepart, nomDepart, chemin) {
+    let entite = entiteDepart;
+    let nomEntite = nomDepart;
+    let module = m;
     const segments = chemin.split('.');
     for (const [i, segment] of segments.entries()) {
-      if (!this.membre(entite, segment)) {
-        this.erreur('reference-inconnue', ctx.fichier, ptr, `« ${segment} » n'est ni un attribut ni une relation de « ${nomEntite} » (bind « ${chemin} »)`);
-        return;
-      }
-      if (i === segments.length - 1) return;
+      if (!this.membre(entite, segment)) return `« ${segment} » n'est ni un attribut ni une relation de « ${nomEntite} »`;
+      if (i === segments.length - 1) return null;
       const relation = entite.relations?.[segment];
-      if (!relation) {
-        this.erreur('reference-inconnue', ctx.fichier, ptr, `« ${segment} » est un attribut de « ${nomEntite} » : le chemin « ${chemin} » ne peut pas aller plus loin`);
-        return;
-      }
-      // Cible de la relation ; une cible introuvable est déjà signalée par la vérification du domaine.
+      if (!relation) return `« ${segment} » est un attribut de « ${nomEntite} » : le chemin « ${chemin} » ne peut pas aller plus loin`;
       const [prefixe, nomCible] = relation.target.includes(':') ? relation.target.split(':') : [module.nom, relation.target];
       if (prefixe !== module.nom) module = this.examinable(prefixe);
       entite = module?.domain?.entities?.[nomCible];
       nomEntite = relation.target;
-      if (!entite) return;
+      if (!entite) return null;
     }
+    return null;
   }
 
   // ---------------------------------------------------------------- cycles

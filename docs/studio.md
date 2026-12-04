@@ -262,9 +262,9 @@ Le flux va toujours **du modèle vers le code** : aucune synchronisation du code
 | Besoin | Parcours | État |
 |---|---|---|
 | Anomalies avec gravité, code stable, fichier, pointeur, message | 4, 6 | Existe |
-| Désignation des éléments par leur nom, renommage comme opération tracée (commentaires, tickets, intégration) | 2, 5, 6, 7 | Décidé ; l'opération de renommage est à construire dans l'API d'édition |
-| API d'édition par outils typés, commune aux vues, à l'assistant et aux correctifs rapides | 1, 2, 4, 5 | À construire |
-| Diff sémantique des métadonnées et résumé par changement | 5, 6 | À construire |
+| Désignation des éléments par leur nom, renommage comme opération tracée (commentaires, tickets, intégration) | 2, 5, 6, 7 | Renommage des entités, membres, rôles et règles fait ; rejeu à l'intégration à construire |
+| API d'édition par outils typés, commune aux vues, à l'assistant et aux correctifs rapides | 1, 2, 4, 5 | Première version ([`edition.md`](edition.md)) |
+| Diff sémantique des métadonnées et résumé par changement | 5, 6 | Première version ([`edition.md`](edition.md)) |
 | Regroupement des anomalies par cause | 4 | À construire dans le validateur |
 | Points d'attention écartés, versionnés avec le projet | 4, 6 | Format à définir |
 | Interpréteur de modèle pour l'aperçu, données d'exemple | 3 | À construire (l'évaluation JSON Logic a des implémentations de référence pour les opérateurs de la plateforme) |
@@ -287,7 +287,7 @@ Le flux va toujours **du modèle vers le code** : aucune synchronisation du code
 
 ## Ordre de réalisation proposé
 
-1. **API d'édition et diff sémantique**, sans interface : une bibliothèque qui applique des outils typés aux métadonnées, calcule le diff et ses résumés, et relance le validateur. C'est le cœur des parcours 2, 4 et 5, testable sur `gestion-salles`.
+1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).
 2. **Maquettes wf** des écrans du studio pour les parcours 5 et 4 (tableau de bord, panneau de l'assistant, liste des changements, rendu dans les vues, liste des anomalies), à tester avec un ou deux analystes.
 3. **Prototype du parcours 5** branché sur la bibliothèque et un modèle d'IA.
 4. Parcours 1, 3 et 7, puis 6.

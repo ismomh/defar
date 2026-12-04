@@ -142,6 +142,21 @@
         "schema": { "description": "URI ou chemin relatif du JSON Schema du type.", "type": "string", "minLength": 1 },
         "editor": { "description": "Identifiant de l'éditeur graphique du type.", "type": "string" },
         "validator": { "description": "Chemin relatif d'un module JavaScript qui vérifie les références des éléments de ce type (voir docs/types-elements.md).", "type": "string", "minLength": 1 },
+        "references": {
+          "description": "Où les éléments de ce type font référence aux entités, membres, rôles et règles du module, pour que l'outillage puisse les renommer (format décrit dans docs/edition.md).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "motif": { "description": "Pointeur JSON avec jokers : *, ** et {nom}.", "type": "string", "pattern": "^(/[^/]+)+$" },
+              "genre": { "enum": ["entite", "cle-entite", "membre", "cle-membre", "chemin", "expression", "expression-regles", "role", "cle-role", "role-qualifie", "regle", "cle-regle", "element", "cle-element"] },
+              "entite": { "description": "Entité de référence : {x}, @/pointeur ou ^cle.", "type": "string", "pattern": "^(\\{\\w+\\}|@(/[^/]+)+|\\^\\w+)$" },
+              "module": { "description": "Module visé par un chemin d'élément : ^cle.", "type": "string", "pattern": "^\\^\\w+$" }
+            },
+            "required": ["motif", "genre"],
+            "additionalProperties": false
+          }
+        },
         "generators": {
           "description": "Générateur par cible (ex. « jmix »).",
           "type": "object",

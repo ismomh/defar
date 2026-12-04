@@ -421,6 +421,9 @@ describe('règles de gestion', () => {
     ['variable inconnue dans l\'expression d\'une règle', (p) => {
       regles(p).capaciteMax.expr = { '<=': [{ var: 'invites' }, { var: 'salle.capacite' }] };
     }, 'reference-inconnue', REGLES, '/rules/capaciteMax/expr/<=/0/var'],
+    ['variable qui traverse une relation vers un attribut inconnu', (p) => {
+      regles(p).capaciteMax.expr = { '<=': [{ var: 'participants' }, { var: 'salle.places' }] };
+    }, 'reference-inconnue', REGLES, '/rules/capaciteMax/expr/<=/1/var'],
     ['règle déclarée dans deux fonctionnalités', (p) => {
       res(p).features.get('valider-reservation').rules = {
         document: { rules: { capaciteMax: { usage: 'condition', toImplement: true, description: 'Doublon' } } },
