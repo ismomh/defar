@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr" data-wf-theme="sketch">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proposition de l'assistant — studio defar</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ismomh/wf@0.7.1/lib/wf.css">
+  <script src="https://cdn.jsdelivr.net/gh/ismomh/wf@0.7.1/lib/wf.js" defer></script>
+</head>
+<body>
+<!-- Maquette du studio defar (docs/studio.md). Gabarit commun : app-studio. -->
+<wf-define name="app-studio" params="active=Tableau de bord, brouillon=Aucun, erreurs=0, crumbs=Tableau de bord" description="Gabarit du studio : barre du haut (brouillon, erreurs, Essayer, Demander une revue) et menu du projet">
+  <template>
+    <wf-layout full-header height="680">
+      <wf-nav slot="header" brand="defar · gestion-salles" icon="folder" user="Awa Diop">
+        <wf-badge variant="info">Brouillon : {{brouillon}}</wf-badge>
+        <wf-button ghost icon="warning" href="anomalies.html">{{erreurs}} erreur(s)</wf-button>
+        <wf-button icon="play">Essayer</wf-button>
+        <wf-button primary icon="share">Demander une revue</wf-button>
+      </wf-nav>
+      <wf-sidebar slot="sidebar" active="{{active}}"
+        items="# Projet|[home]Tableau de bord@index.html|[warning]Anomalies@anomalies.html|# Module reservations|[file]Domaine@fiche-entite.html|[folder]Fonctionnalités|[image]Écrans|[check]Règles|[flow]Workflows@workflow.html|[users]Rôles|[bell]Événements|# Historique|[clock]Brouillons et versions">
+      </wf-sidebar>
+      <wf-breadcrumb items="{{crumbs}}"></wf-breadcrumb>
+      <wf-slot></wf-slot>
+    </wf-layout>
+  </template>
+</wf-define>
+
+<app-studio active="Tableau de bord" brouillon="motif-de-rejet" erreurs="0" crumbs="Tableau de bord@index.html|Brouillon motif-de-rejet|Proposition">
+  <wf-columns cols="12">
+    <wf-col span="8">
+      <wf-heading title="Changements proposés" subtitle="Demande : choisir un motif quand on rejette une réservation">
+        <wf-button>Tout rejeter</wf-button>
+        <wf-button primary icon="check">Appliquer la sélection</wf-button>
+      </wf-heading>
+      <wf-states label="Situation">
+        <wf-state label="Proposition" active>
+          <wf-alert variant="success" title="Contrôle de la proposition">Le projet reste valide : aucune anomalie introduite.</wf-alert>
+          <wf-table columns="Changement|Vue|Signalement|" selectable>
+            Nouvelle liste de référence « Motif de rejet » avec trois valeurs | Domaine | | <wf-button ghost icon="eye" href="fiche-entite.html">Voir</wf-button>
+            Ajout de l'attribut « motif de rejet » à « Réservation » : liste de référence « Motif de rejet » | Domaine | | <wf-button ghost icon="eye" href="fiche-entite.html">Voir</wf-button>
+            La transition « rejeter » exige le « motif de rejet » | Workflow | | <wf-button ghost icon="eye" href="workflow.html">Voir</wf-button>
+            Ajout du champ « motif de rejet » dans le détail de l'écran « Réservations à valider » | Écran | | <wf-button ghost icon="eye">Voir</wf-button>
+            Le « commentaire » devient obligatoire si le motif est « autre » | Règles | <wf-badge variant="info">Ajouté par hypothèse</wf-badge> | <wf-button ghost icon="eye">Voir</wf-button>
+            Le rôle « Demandeur » peut modifier la liste « Motif de rejet » | Rôles | <wf-badge variant="warning">Hors périmètre</wf-badge> | <wf-button ghost icon="eye">Voir</wf-button>
+          </wf-table>
+          <wf-note author="Conception">Les résumés sont calculés par le studio à partir des métadonnées, pas rédigés par l'IA. Les cases à cocher permettent d'accepter ou de rejeter chaque changement ; une suppression serait isolée en tête et demanderait une confirmation à part.</wf-note>
+        </wf-state>
+        <wf-state label="Anomalie persistante">
+          <wf-alert variant="error" title="La proposition introduit une erreur">Le champ « motif de rejet » de l'écran « Réservations à valider » renvoie à un attribut que la proposition ne crée pas. L'assistant n'a pas su la corriger.</wf-alert>
+          <wf-table columns="Changement|Vue|Signalement|" selectable rows="3"></wf-table>
+        </wf-state>
+        <wf-state label="Après acceptation">
+          <wf-toast variant="success" title="4 changements appliqués au brouillon" closable>Étape enregistrée dans le brouillon motif-de-rejet. 2 changements rejetés.<wf-button slot="actions" ghost>Annuler</wf-button></wf-toast>
+          <wf-empty title="Plus de proposition en attente" icon="check">Continuez dans les vues ou décrivez un autre changement à l'assistant.</wf-empty>
+        </wf-state>
+      </wf-states>
+    </wf-col>
+    <wf-col span="4">
+      <wf-card title="Assistant" subtitle="Mode Proposer">
+        <wf-tabs items="Discuter|*Proposer"></wf-tabs>
+        <wf-list avatar>
+          Awa Diop | Quand on rejette une réservation, on doit choisir un motif : salle indisponible, capacité insuffisante ou autre.
+          Assistant | Pour un rejet avec le motif « autre », que doit-on saisir d'autre ? Donnez un exemple.
+          Awa Diop | « Autre : réunion déplacée en visio » — il faut une précision dans le commentaire.
+          Assistant | Je propose 6 changements. 1 est une hypothèse, 1 sort de votre demande : à vous de choisir.
+        </wf-list>
+        <wf-input rows="2" placeholder="Décrivez un changement…"></wf-input>
+        <wf-row align="end"><wf-button primary icon="arrow-right">Envoyer</wf-button></wf-row>
+      </wf-card>
+      <wf-note author="Conception">L'assistant demande un cas concret plutôt qu'une confirmation : les questions fermées poussent à accepter des propositions fausses. La réponse pourra devenir un cas d'essai pour l'aperçu.</wf-note>
+    </wf-col>
+  </wf-columns>
+</app-studio>
+
+<wf-toolbar></wf-toolbar>
+</body>
+</html>

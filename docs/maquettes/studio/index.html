@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr" data-wf-theme="sketch">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tableau de bord — studio defar</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ismomh/wf@0.7.1/lib/wf.css">
+  <script src="https://cdn.jsdelivr.net/gh/ismomh/wf@0.7.1/lib/wf.js" defer></script>
+</head>
+<body>
+<!-- Maquette du studio defar (docs/studio.md). Gabarit commun : app-studio. -->
+<wf-define name="app-studio" params="active=Tableau de bord, brouillon=Aucun, erreurs=0, crumbs=Tableau de bord" description="Gabarit du studio : barre du haut (brouillon, erreurs, Essayer, Demander une revue) et menu du projet">
+  <template>
+    <wf-layout full-header height="680">
+      <wf-nav slot="header" brand="defar · gestion-salles" icon="folder" user="Awa Diop">
+        <wf-badge variant="info">Brouillon : {{brouillon}}</wf-badge>
+        <wf-button ghost icon="warning" href="anomalies.html">{{erreurs}} erreur(s)</wf-button>
+        <wf-button icon="play">Essayer</wf-button>
+        <wf-button primary icon="share">Demander une revue</wf-button>
+      </wf-nav>
+      <wf-sidebar slot="sidebar" active="{{active}}"
+        items="# Projet|[home]Tableau de bord@index.html|[warning]Anomalies@anomalies.html|# Module reservations|[file]Domaine@fiche-entite.html|[folder]Fonctionnalités|[image]Écrans|[check]Règles|[flow]Workflows@workflow.html|[users]Rôles|[bell]Événements|# Historique|[clock]Brouillons et versions">
+      </wf-sidebar>
+      <wf-breadcrumb items="{{crumbs}}"></wf-breadcrumb>
+      <wf-slot></wf-slot>
+    </wf-layout>
+  </template>
+</wf-define>
+
+<app-studio active="Tableau de bord" brouillon="motif-de-rejet" erreurs="0" crumbs="Tableau de bord">
+  <wf-heading title="Gestion des salles" subtitle="Module reservations · dernière version publiée 0.1.0">
+    <wf-button icon="plus">Nouveau brouillon</wf-button>
+  </wf-heading>
+  <wf-columns cols="12">
+    <wf-col span="8">
+      <wf-columns cols="3" card>
+        <wf-col title="Domaine">
+          <wf-kpi icon="file" label="Entités" value="3" trend="+ 1 liste de référence"></wf-kpi>
+          <wf-badge variant="success">0 erreur</wf-badge>
+          <wf-button ghost icon="arrow-right" href="fiche-entite.html">Ouvrir</wf-button>
+        </wf-col>
+        <wf-col title="Fonctionnalités">
+          <wf-kpi icon="folder" label="Fonctionnalités" value="3" trend="5 écrans"></wf-kpi>
+          <wf-badge variant="success">0 erreur</wf-badge>
+        </wf-col>
+        <wf-col title="Règles">
+          <wf-kpi icon="check" label="Règles" value="3"></wf-kpi>
+          <wf-badge variant="warning">1 à développer</wf-badge>
+        </wf-col>
+        <wf-col title="Workflows">
+          <wf-kpi icon="flow" label="Workflows" value="1" trend="Réservation · 4 états"></wf-kpi>
+          <wf-badge variant="success">0 erreur</wf-badge>
+          <wf-button ghost icon="arrow-right" href="workflow.html">Ouvrir</wf-button>
+        </wf-col>
+        <wf-col title="Rôles">
+          <wf-kpi icon="users" label="Rôles" value="3" trend="matrice 3 × 3"></wf-kpi>
+          <wf-badge variant="success">0 erreur</wf-badge>
+        </wf-col>
+        <wf-col title="Événements">
+          <wf-kpi icon="bell" label="Événements" value="1" trend="2 abonnements"></wf-kpi>
+          <wf-badge variant="warning">1 à développer</wf-badge>
+        </wf-col>
+      </wf-columns>
+      <wf-note author="Conception">Chaque carte compte les erreurs, les points d'attention et les éléments « à développer » de son bloc ; un clic ouvre la vue du bloc. L'indicateur de la barre du haut ne compte que les erreurs.</wf-note>
+      <wf-heading title="Brouillons et revues" level="2"></wf-heading>
+      <wf-table columns="Brouillon|Auteur|Changements|État|">
+        motif-de-rejet | Awa Diop | 4 acceptés | <wf-badge variant="info">En cours</wf-badge> | <wf-button ghost icon="arrow-right" href="proposition.html">Reprendre</wf-button>
+        salles-du-siege | Koffi Mensah | 7 | <wf-badge variant="warning">Revue demandée</wf-badge> | <wf-button ghost icon="eye">Voir</wf-button>
+      </wf-table>
+    </wf-col>
+    <wf-col span="4">
+      <wf-card title="À développer" subtitle="Contrat avec les développeurs">
+        <wf-list icon="file">
+          pasDeChevauchement | Règle de validation · Réservation | <wf-badge variant="warning">À faire</wf-badge>
+          liberer-salles-agent-parti | Réaction à AgentParti | <wf-badge variant="warning">À faire</wf-badge>
+        </wf-list>
+      </wf-card>
+      <wf-card title="Versions publiées">
+        <wf-timeline>
+          02/12 | 0.1.0 publiée | revue de M. Sarr
+          *Aujourd'hui | Brouillon motif-de-rejet | 4 changements
+        </wf-timeline>
+      </wf-card>
+      <wf-card title="Assistant" subtitle="Discuter · Proposer">
+          <wf-tabs items="*Discuter|Proposer"></wf-tabs>
+          <wf-placeholder kind="text" lines="2"></wf-placeholder>
+          <wf-input rows="2" placeholder="Posez une question ou décrivez un changement…"></wf-input>
+          <wf-row align="end"><wf-button primary icon="arrow-right">Envoyer</wf-button></wf-row>
+        </wf-card>
+    </wf-col>
+  </wf-columns>
+  <wf-heading title="Parcours maquettés" level="2"></wf-heading>
+  <wf-flow>
+    Tableau de bord@index.html > Proposition de l'assistant@proposition.html : Faire évoluer
+    Proposition de l'assistant@proposition.html > Fiche d'entité@fiche-entite.html : Voir dans la vue
+    Proposition de l'assistant@proposition.html > Workflow@workflow.html : Voir dans la vue
+    Tableau de bord@index.html > Anomalies@anomalies.html : Corriger
+  </wf-flow>
+</app-studio>
+
+<wf-toolbar></wf-toolbar>
+</body>
+</html>

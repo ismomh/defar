@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr" data-wf-theme="sketch">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anomalies — studio defar</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ismomh/wf@0.7.1/lib/wf.css">
+  <script src="https://cdn.jsdelivr.net/gh/ismomh/wf@0.7.1/lib/wf.js" defer></script>
+</head>
+<body>
+<!-- Maquette du studio defar (docs/studio.md). Gabarit commun : app-studio. -->
+<wf-define name="app-studio" params="active=Tableau de bord, brouillon=Aucun, erreurs=0, crumbs=Tableau de bord" description="Gabarit du studio : barre du haut (brouillon, erreurs, Essayer, Demander une revue) et menu du projet">
+  <template>
+    <wf-layout full-header height="680">
+      <wf-nav slot="header" brand="defar · gestion-salles" icon="folder" user="Awa Diop">
+        <wf-badge variant="info">Brouillon : {{brouillon}}</wf-badge>
+        <wf-button ghost icon="warning" href="anomalies.html">{{erreurs}} erreur(s)</wf-button>
+        <wf-button icon="play">Essayer</wf-button>
+        <wf-button primary icon="share">Demander une revue</wf-button>
+      </wf-nav>
+      <wf-sidebar slot="sidebar" active="{{active}}"
+        items="# Projet|[home]Tableau de bord@index.html|[warning]Anomalies@anomalies.html|# Module reservations|[file]Domaine@fiche-entite.html|[folder]Fonctionnalités|[image]Écrans|[check]Règles|[flow]Workflows@workflow.html|[users]Rôles|[bell]Événements|# Historique|[clock]Brouillons et versions">
+      </wf-sidebar>
+      <wf-breadcrumb items="{{crumbs}}"></wf-breadcrumb>
+      <wf-slot></wf-slot>
+    </wf-layout>
+  </template>
+</wf-define>
+
+<app-studio active="Anomalies" brouillon="refonte-salles" erreurs="2" crumbs="Tableau de bord@index.html|Anomalies">
+  <wf-heading title="Anomalies" subtitle="2 erreurs · 1 point d'attention · validé il y a quelques secondes">
+    <wf-select options="*Toutes les fonctionnalités|reserver-salle|valider-reservation|gerer-salles"></wf-select>
+  </wf-heading>
+  <wf-tabs items="*Erreurs (2)|Points d'attention (1)|Écartés (0)"></wf-tabs>
+  <wf-columns cols="12">
+    <wf-col span="7">
+      <wf-accordion title="Attribut « capacité » supprimé de « Salle »" subtitle="Cause probable · 2 erreurs" open>
+        <wf-list chevron>
+          Règle « Capacité de la salle respectée » | La condition lit « salle.capacite », qui n'existe plus | <wf-badge variant="error">Erreur</wf-badge>
+          Écran « Salles » | La colonne « capacité » du tableau renvoie à un attribut supprimé | <wf-badge variant="error">Erreur</wf-badge>
+        </wf-list>
+        <wf-row>
+          <wf-button primary icon="arrow-left">Rétablir l'attribut</wf-button>
+          <wf-button icon="trash">Retirer les 2 références</wf-button>
+        </wf-row>
+      </wf-accordion>
+      <wf-accordion title="Règle « salle active » jamais appliquée" subtitle="Point d'attention">
+        <wf-list>
+          Règle « salleActive » | Elle n'est appelée nulle part : elle est sans effet | <wf-badge variant="warning">Point d'attention</wf-badge>
+        </wf-list>
+        <wf-button opens="ecarter" ghost>Écarter avec un motif…</wf-button>
+      </wf-accordion>
+      <wf-note author="Conception">Les anomalies sont regroupées par cause probable : une seule suppression produit ici deux erreurs. Les correctifs rapides suivent la même boucle qu'une proposition de l'assistant (contrôle, résumé, acceptation).</wf-note>
+    </wf-col>
+    <wf-col span="5">
+      <wf-card title="Écran « Salles »" subtitle="L'erreur est montrée à l'endroit concerné">
+        <wf-heading title="Salles" level="3"><wf-button icon="plus">Ajouter une salle</wf-button></wf-heading>
+        <wf-marker n="1"><wf-table columns="Nom|Type|Capacité|Active" rows="2"></wf-table></wf-marker>
+        <wf-alert variant="error">La colonne « capacité » renvoie à un attribut supprimé de « Salle ».</wf-alert>
+      </wf-card>
+      <wf-card title="Pourquoi ? Comment corriger ?" subtitle="Aide liée au code reference-inconnue">
+        Un élément cite un attribut, une relation ou une entité qui n'existe pas (ou plus). Rétablissez l'élément cité, choisissez-en un autre, ou retirez la référence.
+      </wf-card>
+      <wf-specs>
+        Marqueur | Même texte dans la liste et à côté de l'élément ; un clic dans la liste ouvre la vue et sélectionne l'élément.
+      </wf-specs>
+    </wf-col>
+  </wf-columns>
+  <wf-modal id="ecarter" closed title="Écarter ce point d'attention ?">
+    <wf-input label="Motif" rows="2" placeholder="Ex. : règle préparée pour la prochaine version" required></wf-input>
+    Le motif est enregistré dans le projet et montré au relecteur.
+    <wf-button slot="actions" closes>Annuler</wf-button>
+    <wf-button slot="actions" primary closes>Écarter</wf-button>
+  </wf-modal>
+</app-studio>
+
+<wf-toolbar></wf-toolbar>
+</body>
+</html>

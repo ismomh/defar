@@ -285,9 +285,23 @@ Le flux va toujours **du modèle vers le code** : aucune synchronisation du code
 - **Identifiants** (4 décembre 2026) : les éléments restent désignés par leur nom. « Renommer » est une opération de l'API d'édition qui met à jour toutes les références en une étape et laisse une trace dans l'historique du brouillon ; la trace est rejouée quand on intègre un autre brouillon, et les commentaires et tickets la suivent. Renommer un élément exporté est signalé comme changement cassant.
 - **Règles de validation** (4 décembre 2026) : une règle `validation` qui porte sur une entité s'applique d'office ; les contraintes du domaine n'acceptent plus `toImplement`. La fiche d'entité affiche ensemble les contraintes du domaine et les règles de validation qui la visent.
 
+## Maquettes
+
+Les maquettes des parcours « Faire évoluer » et « Corriger » sont dans [`maquettes/studio/`](maquettes/studio/), au format wf (version 0.7.1 par le CDN ; ouvrir `index.html` dans un navigateur) :
+
+| Page | Contenu |
+|---|---|
+| `index.html` | Tableau de bord : cartes par bloc avec compteurs, éléments à développer, brouillons et revues, versions, assistant replié, carte des parcours maquettés |
+| `proposition.html` | Proposition de l'assistant : changements résumés à accepter un par un, signalements « ajouté par hypothèse » et « hors périmètre », contrôle de la proposition ; états « anomalie persistante » et « après acceptation » ; conversation en mode Proposer avec la question par cas concret |
+| `fiche-entite.html` | Rendu d'un changement dans la fiche de *Réservation* : attribut proposé surligné, contraintes et règles de validation ensemble, relations en lecture |
+| `workflow.html` | Rendu d'un changement dans le diagramme d'états : transition *rejeter* et champ requis proposé, circuit d'approbation |
+| `anomalies.html` | Liste des anomalies regroupées par cause, correctifs rapides, erreur montrée sur l'écran concerné, aide liée au code, point d'attention écarté avec un motif |
+
+Limites de wf relevées en maquettant, à proposer éventuellement au dépôt `ismomh/wf` : `wf-row` aligne ses colonnes en bas (les maquettes passent par `wf-columns cols="12"`) ; `wf-flow` ne permet pas de mettre en évidence une boîte ou une flèche (un état ou une transition « proposés »).
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).
-2. **Maquettes wf** des écrans du studio pour les parcours 5 et 4 (tableau de bord, panneau de l'assistant, liste des changements, rendu dans les vues, liste des anomalies), à tester avec un ou deux analystes.
+2. ~~**Maquettes wf** des écrans du studio pour les parcours 5 et 4~~ : faites, voir [Maquettes](#maquettes) ; reste à les tester avec un ou deux analystes.
 3. **Prototype du parcours 5** branché sur la bibliothèque et un modèle d'IA.
 4. Parcours 1, 3 et 7, puis 6.
