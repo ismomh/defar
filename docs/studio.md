@@ -297,7 +297,7 @@ Les maquettes des parcours « Faire évoluer » et « Corriger » sont dans [`ma
 | `workflow.html` | Rendu d'un changement dans le diagramme d'états : transition *rejeter* et champ requis proposé, circuit d'approbation |
 | `anomalies.html` | Liste des anomalies regroupées par cause, correctifs rapides, erreur montrée sur l'écran concerné, aide liée au code, point d'attention écarté avec un motif |
 
-Limites de wf relevées en maquettant, à proposer éventuellement au dépôt `ismomh/wf` : `wf-row` aligne ses colonnes en bas (les maquettes passent par `wf-columns cols="12"`) ; `wf-flow` ne permet pas de mettre en évidence une boîte ou une flèche (un état ou une transition « proposés »).
+Limites de wf relevées en maquettant (propositions détaillées dans [`propositions-wf.md`](propositions-wf.md), transmises pour mise en œuvre) : `wf-row` aligne ses colonnes en bas (les maquettes passent par `wf-columns cols="12"`) ; `wf-flow` ne permet pas de mettre en évidence une boîte ou une flèche (un état ou une transition « proposés »).
 
 ## Ordre de réalisation proposé
 
