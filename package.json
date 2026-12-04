@@ -2,12 +2,14 @@
   "name": "defar",
   "version": "0.1.0",
   "private": true,
-  "description": "Fabrique applicative : métamodèle JSON et générateurs",
+  "description": "Fabrique applicative : métamodèle JSON, exécution de référence et cibles",
   "type": "module",
   "scripts": {
     "test": "node --test \"tests/**/*.test.js\"",
     "valider": "node bin/valider.js",
-    "scenarios": "node bin/scenarios.js"
+    "scenarios": "node bin/scenarios.js",
+    "essayer": "node bin/essayer.js",
+    "resoudre": "node bin/resoudre.js"
   },
   "engines": {
     "node": ">=20"
@@ -19,6 +21,8 @@
   },
   "bin": {
     "defar-valider": "bin/valider.js",
-    "defar-scenarios": "bin/scenarios.js"
+    "defar-scenarios": "bin/scenarios.js",
+    "defar-essayer": "bin/essayer.js",
+    "defar-resoudre": "bin/resoudre.js"
   }
 }
