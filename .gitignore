@@ -1,1 +1,8 @@
 node_modules/
+target/
+dist/
+build/
+.vite/
+*.log
+test-results/
+playwright-report/

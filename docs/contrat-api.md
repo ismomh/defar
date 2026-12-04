@@ -163,6 +163,16 @@ Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contr
 - pour chaque attribut ou relation : `access` (`read` ou `write`) ; un attribut calculé porte `computed: true` (son expression n'est pas servie) ; une valeur par défaut calculée n'est pas servie (on la demande à `/defaults`) ;
 - pour chaque workflow : `id`, `label`, `entity`, `stateField`, `initial`, `final`, `editableStates`, et ses transitions (`id`, `label`, `from`, `to`, `requires`, `approval`, `reject`).
 
+### Conditions d'affichage
+
+Un composant d'écran peut porter `when`, le nom d'une règle de type `condition` : il n'est affiché que si elle est vraie. C'est le serveur qui l'évalue, sur ce que l'utilisateur est en train de saisir :
+
+| Méthode et chemin | Effet |
+|---|---|
+| `POST /api/screens/{module}/{écran}/conditions` | Corps : les valeurs en cours de saisie (avec `id` pour un enregistrement existant, dont les autres valeurs sont reprises). → `{ "conditions": { "module:règle": true } }` pour chaque règle citée par un `when` de l'écran |
+
+Une valeur illisible (saisie en cours) est tenue pour vide. Un écran sans `when` rend `{ "conditions": {} }` : l'interface n'a pas besoin d'appeler.
+
 ## API déclarées (`feature.json`, rubrique `api`)
 
 Les opérations déclarées par une fonctionnalité pour d'autres applications sont exposées sous `/api/services/{module}/{id}` (visibilité `internal`) et `/api/external/v{version}/{module}/{id}` (visibilité `external`), avec le même format d'enregistrement, restreint aux `fields` déclarés :

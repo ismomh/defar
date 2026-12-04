@@ -934,6 +934,43 @@ export class Moteur {
     return trouve ?? {};
   }
 
+  /**
+   * Conditions d'affichage d'un écran (attribut when de ses composants), évaluées sur un brouillon :
+   * les valeurs en cours de saisie, posées sur l'enregistrement existant quand il y en a un. Une
+   * valeur illisible est tenue pour vide : la saisie n'est pas finie. Rend { conditions: { règle: booléen } }.
+   */
+  conditions(session, refEcran, entree = {}) {
+    const ecran = this.modele.screens[refEcran];
+    if (!ecran) introuvable(`écran inconnu : ${refEcran}`);
+    if (!session.systeme && !this.fonctionnalitesDe(session).has(ecran.feature)) interdit(`vous n'avez pas accès à l'écran « ${ecran.title} »`);
+    if (!estObjet(entree)) mauvaiseRequete('un objet est attendu');
+    const regles = new Set();
+    const visiter = (n) => {
+      if (Array.isArray(n)) { n.forEach(visiter); return; }
+      if (!estObjet(n)) return;
+      const corps = Object.values(n)[0];
+      if (!estObjet(corps)) { visiter(corps); return; }
+      if (corps.when) regles.add(corps.when);
+      visiter(corps.content);
+      for (const c of Object.values(corps.slots ?? {})) visiter(c);
+    };
+    visiter(ecran.content);
+    let donnees = {};
+    if (ecran.entity && regles.size) {
+      const e = this.entite(ecran.entity);
+      const brouillon = entree.id ? { ...this.visible(session, ecran.entity, entree.id).enr } : { id: this.magasin.nouvelIdentifiant() };
+      for (const [nom, brut] of Object.entries(entree)) {
+        const m = e.members[nom];
+        if (!m || m.hidden || nom.startsWith('_') || (m.kind === 'attribute' && m.computed) || m.composition) continue;
+        if (m.kind === 'relation' && !this.porteLaRelation(ecran.entity, nom, m)) continue;
+        const valeur = this.convertir(ecran.entity, nom, m, brut, []);
+        brouillon[nom] = valeur === undefined ? null : valeur;
+      }
+      donnees = this.vue(ecran.entity, brouillon, session);
+    }
+    return { conditions: Object.fromEntries([...regles].map((r) => [r, estVrai(this.appelerRegle(r, {}, donnees, session))])) };
+  }
+
   /** Enregistrement vierge avec les valeurs par défaut, pour un formulaire de création. */
   defauts(session, ref) {
     const e = this.entite(ref);

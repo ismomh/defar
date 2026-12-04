@@ -130,6 +130,8 @@ export function creerApi(moteur) {
       return ok(moteur.lister(session, m.target, { ...parametresDeListe(requete), parmi: ids }));
     }],
 
+    ['POST', 'screens/:module/:ecran/conditions', ({ p, session, corps }) => ok(moteur.conditions(session, `${p.module}:${p.ecran}`, corps ?? {}))],
+
     ['GET', 'tasks', ({ session, requete }) => ok(paginer(flux.taches(moteur, session), requete))],
     ['GET', 'tasks/count', ({ session }) => ok({ count: flux.taches(moteur, session).length })],
 
