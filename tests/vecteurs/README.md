@@ -1,0 +1,175 @@
+# Vecteurs de conformité des expressions
+
+Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/expressions.md`](../../docs/expressions.md). Ils ne dépendent d'aucun langage : ce sont des données.
+
+| Fichier | Contenu |
+|---|---|
+| `expressions.json` | une expression, des données, la valeur attendue (ou une erreur attendue) |
+| `filtres.json` | un filtre, des enregistrements, les identifiants des enregistrements retenus |
+
+## Règle du jeu
+
+**Toute mise en œuvre des expressions doit rejouer ces vecteurs, et les passer tous** :
+
+- l'évaluateur de référence (`src/evaluation.js`) : `npm test` les rejoue dans `tests/evaluation.test.js` ;
+- l'évaluateur embarqué de chaque cible (Java, etc.) : `expressions.json` en entier, et `filtres.json` évalué en mémoire ;
+- la traduction des filtres en requêtes de chaque cible : `filtres.json`, exécuté sur une vraie base.
+
+Une cible qui échoue sur un vecteur n'est pas conforme. Si un vecteur paraît faux, on corrige d'abord la spécification, puis le vecteur, puis les mises en œuvre : jamais l'inverse.
+
+Pour ajouter un vecteur :
+
+- la valeur attendue se déduit de `docs/expressions.md`, **jamais de la sortie d'une mise en œuvre** ;
+- le nom est unique et dit ce que le vecteur vérifie ; il commence par le sujet (`égalité : …`, `today : …`) ;
+- un nouvel opérateur arrive avec ses vecteurs (le test échoue si un opérateur n'apparaît dans aucun) ;
+- un vecteur de filtre reste dans le « sous-ensemble traduisible en requête » (le test le contrôle) ;
+- pas de nombre dont le résultat dépend de l'arrondi binaire (voir « Ce que les vecteurs ne fixent pas »).
+
+## `expressions.json`
+
+Une liste de vecteurs :
+
+```json
+{
+  "nom": "comparaison : capacité, participants non renseignés",
+  "expr": { "<=": [{ "var": "participants" }, { "var": "salle.capacite" }] },
+  "donnees": { "participants": null, "salle": { "id": "s1", "capacite": 12 } },
+  "attendu": false
+}
+```
+
+| Champ | Rôle |
+|---|---|
+| `nom` | ce que le vecteur vérifie (unique dans le fichier) |
+| `expr` | l'expression à évaluer |
+| `donnees` | l'enregistrement courant, ou la charge utile de l'événement : ce que lit `var` |
+| `params` | facultatif : les paramètres de la règle (ils masquent les attributs de même nom) |
+| `contexte` | facultatif : `horloge` (instant ISO 8601), `fuseau` (nom IANA), `utilisateur` (`{ "enregistrement": …, "roles": […] }`) |
+| `attendu` | la valeur attendue (elle peut être `null`) |
+| `erreur` | `true` à la place de `attendu` : l'évaluation doit échouer |
+
+Comment rejouer un vecteur :
+
+- **Contexte.** Sans `fuseau`, le fuseau est `UTC`. Sans `utilisateur`, personne n'est connecté : `currentUser` vaut `null`, `hasRole` est faux. Un utilisateur peut n'avoir aucun enregistrement lié (`"enregistrement": null`). Tout vecteur qui emploie `today` ou `now` donne son `horloge` ; elle ne bouge pas pendant l'évaluation.
+- **Données.** Un attribut absent de `donnees` vaut `null`. Un enregistrement lié est un objet imbriqué qui porte son `id` ; une relation vers plusieurs enregistrements est une liste.
+- **Natures.** Les vecteurs ne portent pas de modèle : la nature d'une chaîne se lit à sa forme. `AAAA-MM-JJ` est une date, une chaîne ISO 8601 avec l'heure (`2027-01-11T09:00:00Z`, `2027-01-11T10:00:00+01:00`) est un instant, `HH:MM:SS` est une heure, tout le reste est un texte.
+- **Comparaison du résultat.** Le résultat doit être égal à `attendu` comme valeur JSON : même type, listes dans le même ordre, objets aux mêmes clés (l'ordre des clés ne compte pas). Deux nombres sont égaux s'ils ont la même valeur : `4` et `4.0`, `2.5` et `2.50` sont le même nombre.
+- **Erreur attendue.** L'évaluation doit échouer ; ni le code ni le message de l'erreur ne sont comparés. Une cible qui refuse l'expression avant de l'exécuter (à la validation, à la traduction) passe le vecteur.
+- **Règles nommées.** Les vecteurs n'ont pas de registre de règles : `rule` n'y apparaît que dans des cas d'erreur. L'appel d'une règle (paramètres évalués sur l'enregistrement courant, règle évaluée avec ces paramètres) est vérifié par `tests/evaluation.test.js`. Un vecteur avec `params` vaut l'évaluation de l'expression d'une règle appelée avec ces paramètres.
+
+### Vecteurs marqués « (choix) »
+
+`docs/expressions.md` ne dit pas tout. Quand un vecteur fixe un comportement que la spécification ne tranche pas, son nom le dit : `var (choix) : …`. Ces choix sont ceux de l'évaluateur de référence, pris au plus simple à traduire en SQL ; ils valent tant que la spécification ne dit pas autre chose, et sont à faire trancher :
+
+| Sujet | Choix |
+|---|---|
+| `var` avec valeur par défaut | la valeur par défaut remplace une valeur absente **ou vide** (comme `COALESCE`) |
+| `var` | pas d'accès aux propriétés du langage hôte (`objet.length`) ; le nom de la variable ne se calcule pas |
+| paramètres d'une règle | visibles aussi dans `map`, `filter`, `all`, `none`, `some`, `reduce` |
+| opérateur inconnu | refusé même dans une branche qui ne serait pas évaluée |
+| égalité | deux listes sont égales si leurs éléments le sont, dans l'ordre ; deux objets sans `id` ne sont jamais égaux |
+| `in` | un enregistrement appartient à une liste qui contient son identifiant, ou un enregistrement de même identifiant |
+| comparaison de textes | ordre des points de code (`"B" < "a"`), celui d'un tri binaire |
+| forme à trois arguments | admise aussi pour `>` et `>=` |
+| arithmétique, `min`, `max` | un opérande qui n'est pas un nombre (texte, booléen, date) est une erreur, pas une conversion |
+| `map`, `filter`, `reduce`, `all`, `none`, `some` | une valeur vide compte pour une liste vide ; toute autre valeur qui n'est pas une liste est une erreur |
+| `and`, `or` sans opérande | `and` est vrai, `or` est faux |
+| `cat` | un nombre s'écrit sans zéro superflu (`12.50` donne `12.5`) ; un enregistrement ou une liste est une erreur |
+| `substr` | une source vide donne `null` |
+| `hoursBetween` | une date, ou un texte qui n'est pas un instant, est une erreur ; une date-heure sans décalage est lue dans le fuseau de l'application |
+| `daysBetween` | un nombre, ou une date qui n'existe pas (`2027-02-30`), est une erreur |
+| `today`, `currentUser`… | `{ "today": null }` vaut `{ "today": [] }` (forme admise par le validateur) |
+| `hasRole` | le nom du rôle est un texte, sinon erreur |
+| arité | un nombre d'arguments impossible (`{ "==": [1] }`, `{ "/": [1, 2, 3] }`) est une erreur |
+
+## `filtres.json`
+
+Une liste de cas :
+
+```json
+{
+  "nom": "comparaison : négation, la valeur vide est retenue",
+  "filtre": { "!": [{ ">": [{ "var": "participants" }, 10] }] },
+  "enregistrements": [
+    { "id": "r1", "participants": 8 },
+    { "id": "r2", "participants": 10 },
+    { "id": "r3", "participants": 12 },
+    { "id": "r4", "participants": null },
+    { "id": "r5", "participants": 80 }
+  ],
+  "attendus": ["r1", "r2", "r4"]
+}
+```
+
+| Champ | Rôle |
+|---|---|
+| `nom` | ce que le cas vérifie (unique dans le fichier) |
+| `filtre` | l'expression, limitée au sous-ensemble traduisible en requête |
+| `enregistrements` | les enregistrements de l'entité filtrée ; les enregistrements liés sont imbriqués |
+| `contexte` | facultatif, comme dans `expressions.json` |
+| `attendus` | les identifiants des enregistrements retenus, dans l'ordre de `enregistrements` |
+
+Un enregistrement est retenu si le filtre, évalué sur lui, rend une valeur **vraie** au sens de la spécification (sont faux `null`, `false`, `0`, `""` et `[]`).
+
+- **En mémoire** : évaluer `filtre` sur chaque enregistrement, garder ceux dont le résultat est vrai, comparer leurs identifiants à `attendus`.
+- **En base** : créer le schéma du modèle ci-dessous, charger les enregistrements du cas (et les enregistrements liés qu'ils imbriquent, un par identifiant), traduire `filtre` en requête, l'exécuter, comparer les identifiants obtenus à `attendus` **sans tenir compte de l'ordre**. Chaque cas part d'une base vide.
+
+Les cas visent les pièges d'une traduction en SQL : la logique à trois valeurs (`NOT`, `<>`, `NOT IN` sur une valeur vide), l'égalité de deux valeurs vides (`IS NOT DISTINCT FROM`), les jointures externes le long d'un chemin, les jokers de `LIKE` (`%`, `_`, `\`), la liste vide de `IN`, la casse, le fuseau de `today`, la comparaison d'instants écrits avec des décalages différents, l'absence de conversion entre texte et nombre.
+
+### Modèle des cas
+
+Tous les cas filtrent l'entité `Reservation` du modèle ci-dessous (au format de `domain.json`). Tous les attributs sont facultatifs ; un attribut absent d'un enregistrement vaut `null`. L'entité des utilisateurs (`auth.userEntity`) est `Agent` ; les rôles sont `demandeur`, `gestionnaire` et `directeur`.
+
+```json
+{
+  "enums": {
+    "StatutReservation": { "values": [{ "code": "BROUILLON" }, { "code": "SOUMISE" }, { "code": "VALIDEE" }, { "code": "REJETEE" }] }
+  },
+  "entities": {
+    "Reservation": {
+      "attributes": {
+        "objet": { "type": "text" },
+        "commentaire": { "type": "text" },
+        "statut": { "type": "enum", "enum": "StatutReservation" },
+        "participants": { "type": "integer" },
+        "tarif": { "type": "decimal" },
+        "urgente": { "type": "boolean" },
+        "jour": { "type": "date" },
+        "heure": { "type": "time" },
+        "debut": { "type": "datetime" },
+        "fin": { "type": "datetime" }
+      },
+      "relations": {
+        "salle": { "kind": "manyToOne", "target": "Salle" },
+        "demandeur": { "kind": "manyToOne", "target": "Agent" }
+      }
+    },
+    "Salle": {
+      "attributes": {
+        "nom": { "type": "text" },
+        "capacite": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "type": { "type": "reference", "reference": "TypeSalle" }
+      }
+    },
+    "TypeSalle": { "attributes": { "code": { "type": "text" } } },
+    "Agent": {
+      "attributes": { "nomComplet": { "type": "text" } },
+      "relations": { "structure": { "kind": "manyToOne", "target": "Structure" } }
+    },
+    "Structure": { "attributes": { "code": { "type": "text" } } }
+  }
+}
+```
+
+## Ce que les vecteurs ne fixent pas
+
+Ces points restent ouverts dans la spécification ; les vecteurs les évitent pour ne pas les trancher en douce.
+
+- **Arrondi binaire.** Les applications calculent en décimal exact. Les vecteurs n'emploient que des nombres dont le résultat est le même en décimal exact et en nombres binaires (`0.5`, `0.25`, `2.5`…) : pas de `0.1 + 0.2`. L'évaluateur de référence calcule quand même en décimal exact (`0.1 + 0.2` y vaut `0.3`), ce que vérifie `tests/evaluation.test.js`.
+- **Quotient sans fin.** La précision de `1 / 3` n'est pas fixée ; les divisions des vecteurs tombent juste.
+- **Ordre des textes au-delà de l'ASCII de même casse.** Un seul vecteur (marqué « choix ») fixe l'ordre des points de code ; les filtres ne comparent que des textes dont l'ordre ne dépend pas de la collation de la base.
+- **Texte vide ou valeur vide.** Une base peut ranger `""` comme `null`. Aucun filtre ne distingue les deux : `""` n'apparaît que là où il se comporte comme `null` (`!!`).
+- **Écriture d'un instant calculé.** `now` rend un instant ; les vecteurs ne le comparent qu'à d'autres instants (`==`, `<`…), jamais à une chaîne attendue. Seule l'écriture d'une date (`today` : `AAAA-MM-JJ`) est fixée.
+- **Heure locale ambiguë.** Aucune date-heure sans décalage ne tombe dans un changement d'heure.
+- **Règles nommées dans un filtre.** `rule` fait partie du sous-ensemble traduisible, mais demande un registre de règles : pas de cas ici.

@@ -38,8 +38,9 @@ JSON Logic hérite des conversions implicites de JavaScript ; elles sont refusé
 2. **Comparaisons et `null`.** `<`, `<=`, `>`, `>=` (y compris la forme à trois arguments `{ "<=": [a, x, b] }`) sont fausses dès qu'un opérande vaut `null`, ou si les opérandes ne sont pas de même nature (deux nombres, deux dates, deux instants, deux heures, deux chaînes).
 3. **Arithmétique et `null`.** `+`, `-`, `*`, `/`, `%`, `min`, `max` rendent `null` si un opérande vaut `null`. Une division par zéro rend `null`.
 4. **Vérité.** Pour `if`, `?:`, `and`, `or`, `!`, `!!` : sont faux `null`, `false`, `0`, `""` et `[]` ; tout le reste est vrai (comme JSON Logic).
+5. **Sous-chaîne sans tenir compte de la casse.** `{ "in": ["comité", texte] }` est vrai si `texte` contient « comité », « Comité » ou « COMITÉ » ; les accents comptent (« comite » n'y est pas). C'est vrai partout, pas seulement dans un filtre : une même expression donne le même résultat en mémoire et en base.
 
-Le reste suit JSON Logic : `and` et `or` rendent le premier opérande décisif, `in` teste l'appartenance à une liste ou la présence d'une sous-chaîne, `cat` concatène (`null` compte pour une chaîne vide), `substr` accepte des indices négatifs, `missing` et `missing_some` rendent les noms des variables absentes (`null` ou chaîne vide), `merge` aplatit, `log` rend son argument.
+Le reste suit JSON Logic : `and` et `or` rendent le premier opérande décisif, `in` teste l'appartenance à une liste ou la présence d'une sous-chaîne (écart 5 pour la casse), `cat` concatène (`null` compte pour une chaîne vide), `substr` accepte des indices négatifs, `missing` et `missing_some` rendent les noms des variables absentes (`null` ou chaîne vide), `merge` aplatit, `log` rend son argument.
 
 ## Opérateurs de la plateforme
 
@@ -65,9 +66,9 @@ Un filtre (règle d'usage `filter`, filtre d'un rôle, filtre d'un écran, param
 - `var` vers un attribut, ou à travers des relations vers **un** enregistrement (`salle.type.code`) ;
 - les littéraux, `today`, `now`, `currentUser`, `hasRole` (évalués avant la requête) ;
 - `==`, `!=`, `<`, `<=`, `>`, `>=` (dont la forme à trois arguments) ;
-- `in` : appartenance d'une variable à une liste littérale, ou sous-chaîne dans une variable texte (insensible à la casse) ;
+- `in` : appartenance d'une variable à une liste littérale, ou sous-chaîne dans une variable texte (sans tenir compte de la casse, comme en mémoire : écart 5) ;
 - `and`, `or`, `!` ;
-- `!!` sur une variable : « est renseigné » ;
+- `!!` sur une variable : « est renseigné », au sens de la vérité (écart 4) : une valeur vide, `false`, `0` et `""` ne le sont pas, en base comme en mémoire ;
 - `rule` vers une règle `filter` ou `condition` elle-même traduisible (elle est développée sur place) ou « à implémenter » (son implémentation fournit le prédicat).
 
 Tout autre opérateur dans un filtre est une erreur du validateur (`filtre-non-traduisible`). L'égalité avec `null` se traduit par « est vide » ; les comparaisons gardent le sens ci-dessus (fausses sur une valeur vide).

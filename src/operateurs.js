@@ -215,7 +215,7 @@ export const OPERATEURS_PLATEFORME = {
     description: "Vrai si l'utilisateur connecté a ce rôle du module.",
     implementation: (role, utilisateur) => {
       if (typeof role !== 'string') refuser('hasRole', "le nom d'un rôle du module", role);
-      return (utilisateur?.roles ?? []).includes(role);
+      return Array.isArray(utilisateur?.roles) && utilisateur.roles.includes(role);
     },
   },
 };

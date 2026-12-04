@@ -1,9 +1,9 @@
 // Évaluateur de référence des expressions. Le sens de chaque opérateur est fixé par docs/expressions.md :
 // JSON Logic limité aux opérateurs de src/operateurs.js, sans les conversions implicites de JavaScript
 // (égalité sans conversion, comparaisons fausses sur une valeur vide ou entre natures différentes,
-// arithmétique vide sur une valeur vide, vérité de JSON Logic). Il sert aux maquettes, à l'essai d'une
-// règle et aux tests ; les vecteurs de tests/vecteurs/ le lient à l'évaluateur de chaque application
-// fabriquée et à la traduction des filtres en requêtes.
+// arithmétique vide sur une valeur vide, vérité de JSON Logic, sous-chaîne sans tenir compte de la
+// casse). Il sert aux maquettes, à l'essai d'une règle et aux tests ; les vecteurs de tests/vecteurs/
+// le lient à l'évaluateur de chaque application fabriquée et à la traduction des filtres en requêtes.
 // Aucune dépendance ni accès au disque : le module tourne aussi dans un navigateur.
 import {
   OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, parcourirExpression,
@@ -485,6 +485,7 @@ function environnement(contexte) {
   if (params !== undefined && params !== null && !estObjet(params)) invalide('les paramètres (params) sont un objet { nom: valeur }');
   if (regles !== undefined && regles !== null && typeof regles !== 'function') invalide('« regles » est une fonction (ref, params, contexte) => valeur');
   if (utilisateur !== undefined && utilisateur !== null && !estObjet(utilisateur)) invalide('l\'utilisateur est un objet { enregistrement, roles }');
+  if ((utilisateur?.roles ?? null) !== null && !Array.isArray(utilisateur.roles)) invalide('les rôles de l\'utilisateur (roles) sont une liste de noms de rôles du module');
   try {
     verifierFuseau(fuseau);
   } catch (e) {
