@@ -1,0 +1,154 @@
+# Orientation de la fabrique
+
+Ce document fixe la direction du projet après la réanalyse du 4 décembre 2026. Il s'appuie sur les notes de `research_notes/Orientation de la fabrique/` (état de l'art des « dark factories », spécifications pour agents, vérification, audit du métamodèle) et sur des essais réels (construction d'une application Spring Boot 4.2 et d'une interface React 19 dans l'environnement de travail). Là où il contredit un document plus ancien, c'est lui qui fait foi ; les décisions révisées sont listées à la fin.
+
+## Objectif
+
+Partir d'une idée d'application de gestion et, en moins d'une journée :
+
+1. cadrer le besoin avec un analyste, sur des maquettes et un aperçu qui fonctionne ;
+2. obtenir l'application finale, de niveau entreprise, vérifiée, avec la preuve de ce qui a été vérifié.
+
+## Positionnement : éclairée sur le modèle, éteinte sur le code
+
+Une « dark factory » est une chaîne où personne n'écrit ni ne relit le code : des humains fixent l'intention, des machines produisent et vérifient. Les retours d'expérience publiés en 2026 disent tous la même chose : produire du code n'est plus le goulot, **vérifier** l'est, et une spécification en prose ne suffit pas à vérifier.
+
+defar a déjà ce qui manque aux autres : une spécification **structurée et validée**, le modèle. La fabrique est donc :
+
+- **éclairée sur le modèle** : l'analyste lit, essaie et approuve le modèle (écrans, règles, cas d'essai). C'est le seul endroit où un humain décide ;
+- **éteinte sur le code** : personne ne relit le code de l'application fabriquée. Ce qui remplace la relecture, c'est une chaîne de vérification et un **bon de livraison**.
+
+## Principes
+
+1. **Le modèle est la spécification.** Tout ce que l'application fait est décrit dans le modèle ou dans une partie « à implémenter » dont le contrat est dans le modèle.
+2. **Déterministe d'abord.** Tout ce que le modèle décrit est exécuté ou généré sans IA : même modèle, même application. L'IA n'intervient qu'à trois endroits, chacun borné :
+   - le **cadrage** : l'assistant propose des changements du modèle par des opérations typées, que l'analyste accepte ou refuse ;
+   - les parties **« à implémenter »** : un agent de code écrit l'implémentation derrière une signature fixée, sans voir les cas d'essai tenus à l'écart ;
+   - la **réparation** : un nombre borné de reprises quand un contrôle échoue, puis remontée à un humain.
+3. **La vérification remplace la relecture.** Une étape est finie quand ses contrôles passent, jamais sur la parole d'un agent. Ce qui n'a pas été vérifié est écrit comme tel.
+4. **Des cas concrets plutôt que des confirmations.** Les scénarios d'acceptation et les jeux d'essai font partie du modèle : ils servent à la fois au cadrage (l'analyste voit le cas se dérouler), à la vérification de l'application et à celle des parties écrites par un agent.
+5. **Un contrat, plusieurs cibles.** Le comportement d'une application fabriquée est fixé par des documents indépendants de la pile (`docs/execution.md`, `docs/expressions.md`, `docs/contrat-api.md`) et par une suite de conformité. Une cible est conforme si elle passe la suite.
+6. **Moteur remplaçable.** L'assistant et les agents de code passent par des interfaces étroites (outils typés, commande d'agent) : changer de modèle d'IA ne change rien d'autre.
+
+## La chaîne
+
+```
+idée ──► cadrage ──► modèle validé ──► aperçu et maquettes ──► application ──► vérification ──► bon de livraison
+          (assistant,        (validateur)     (immédiat)           (cible)        (scénarios,
+           analyste)                                                               contrôles dérivés)
+```
+
+| Étape | Ce qui se passe | Durée visée |
+|---|---|---|
+| Cadrer | L'analyste décrit le besoin ; l'assistant propose le modèle par opérations typées ; chaque proposition est validée et résumée | Minutes par échange |
+| Essayer | L'aperçu exécute le modèle tel quel (exécution de référence, en mémoire) avec le jeu d'essai ; les maquettes wf en sont dérivées pour les échanges et les annotations | Secondes |
+| Vérifier le besoin | Les scénarios de l'analyste sont joués sur l'exécution de référence | Secondes |
+| Fabriquer | La cible assemble l'application : socle, modèle, migrations de base, parties « à implémenter » | Minutes |
+| Implémenter | Pour chaque partie « à implémenter » sans implémentation à jour : un agent de code, en session neuve et bornée | Minutes par partie |
+| Vérifier l'application | Compilation, démarrage, scénarios rejoués par l'API de l'application réelle, contrôles dérivés du modèle (droits, contraintes, transitions) | Minutes |
+| Livrer | Bon de livraison : ce qui a été vérifié, par quoi, et ce qui ne l'a pas été | Secondes |
+
+La chaîne est un programme ordinaire (`defar fabriquer`) : aucune IA ne décide de l'étape suivante.
+
+## Exécuter le modèle plutôt que générer du code
+
+Le choix de départ était de générer le code de chaque application par gabarits. La réanalyse conduit à aller au bout de l'idée « générateur mince, socle riche » : **le socle exécute le modèle**.
+
+- Une **exécution de référence** en JavaScript (`src/execution/`) : données en mémoire, mêmes règles, mêmes droits, même API. Elle donne l'aperçu immédiat du studio, sert d'oracle aux tests, et qualifie toute nouvelle cible.
+- Une **cible** est un socle qui exécute le même modèle sur une pile de production, plus ce qui dépend de l'application : migrations de base de données, emplacements des parties « à implémenter », conditionnement.
+
+Ce que cela apporte :
+
+- **vitesse** : essayer une application ne demande ni génération ni compilation ;
+- **qualité** : le socle est qualifié une fois par version, par la suite de conformité ; une application n'ajoute que des données (son modèle) et ses parties « à implémenter » ;
+- **surface non déterministe minimale** : le code écrit par un agent se limite aux parties « à implémenter » ;
+- **évolution** : corriger le socle corrige toutes les applications à leur prochaine fabrication.
+
+Ce que cela ne change pas : le modèle reste indépendant de la pile, et une autre cible peut tout à fait être un générateur de code (application mobile, autre architecture). Elle doit seulement respecter le même contrat.
+
+## Première cible : `spring-react`
+
+| Sujet | Choix |
+|---|---|
+| Serveur | Spring Boot 4.2, Java 21, PostgreSQL, migrations Flyway, jar exécutable ou WAR (Tomcat 11) |
+| Accès aux données | SQL paramétré construit par le socle depuis le modèle (pas de classes d'entités générées) |
+| Sécurité | Serveur de ressources OIDC (Keycloak ou autre) ; rôles applicatifs lus dans le jeton ; droits et filtres du modèle appliqués par le socle, côté serveur |
+| Interface | Client générique React 19, TypeScript, Ant Design : il dessine les écrans du modèle servis par l'API (`/api/meta/app`) ; livré construit, aucune construction par application |
+| API | Celle de `docs/contrat-api.md`, identique pour l'exécution de référence |
+| Parties « à implémenter » | Classes Java derrière des interfaces du socle, rangées dans le projet (`modules/<module>/implementations/spring-react/`) et reprises à chaque fabrication |
+| Exploitation | Santé et métriques (Actuator), journaux structurés, configuration par variables d'environnement, image de conteneur et fichier Compose |
+
+Jmix n'est plus la première cible : la pile Spring Boot et React est plus répandue, sans licence, et se prête mieux à un socle qui exécute le modèle. Rien n'empêche d'écrire une cible Jmix plus tard.
+
+## Vérification
+
+Deux étages, comme pour un compilateur et les programmes qu'il compile.
+
+**Qualification de la fabrique** (à chaque version d'un socle, d'une cible ou d'un module du catalogue) : vecteurs de conformité des expressions, scénarios des projets de référence joués sur l'exécution de référence **et** sur chaque cible, tests par mutation du modèle, revue humaine du code de la fabrique.
+
+**Vérification d'une application** (à chaque fabrication) :
+
+| Rang | Contrôle |
+|---|---|
+| 0 | Validateur global, dont les contrôles de complétude (rôle inatteignable, écran cible introuvable, partie « à implémenter » sans scénario…) |
+| 1 | Scénarios sur l'exécution de référence |
+| 2 | Assemblage, compilation, démarrage de l'application réelle |
+| 3 | Scénarios rejoués en boîte noire par l'API de l'application réelle |
+| 4 | Contrôles dérivés du modèle : matrice des droits (deux utilisateurs par rôle, cases refusées comprises), contraintes, transitions permises et interdites |
+| 5 | Parties « à implémenter » : scénarios tenus à l'écart de l'agent qui les a écrites |
+| 6 | Bon de livraison |
+
+Garde-fous : l'agent qui écrit une implémentation n'a accès ni aux scénarios tenus à l'écart ni à la chaîne ; un contrôle non exécuté compte comme non vérifié ; la chaîne ne modifie jamais un scénario pour le faire passer.
+
+## Ce qu'il fallait ajouter au métamodèle
+
+L'audit (`A1-audit-metamodele.md`) a montré que le métamodèle était un bon langage de spécification mais pas encore une entrée exécutable : huit des quatorze étapes d'une fabrication à la main de `gestion-salles` demandaient d'inventer. Les ajouts retenus :
+
+| Ajout | Où |
+|---|---|
+| Identité : entité des utilisateurs, attribut d'identification, adresse | `auth.user` du manifeste |
+| Langue, fuseau, devise | `locale` du manifeste |
+| Valeurs par défaut calculées (utilisateur connecté, date du jour), y compris sur une relation | `default: { "expr": … }` |
+| Clé métier d'une entité | `key` |
+| Jeux de données (de référence, d'essai) | `modules/<module>/data/` |
+| Personas et horloge du jeu d'essai | `trial.json` à la racine du projet |
+| Scénarios d'acceptation | `features/<fonctionnalité>/scenarios.json` |
+| Modèles de notification | `modules/<module>/notifications.json` |
+| Navigation entre écrans, filtre, tri, recherche d'un tableau | Attributs de la plateforme `screen`, `filter`, `sort`, `search`, `filters`, `entity`, `when` |
+| Circuits d'approbation exécutables | Sémantique écrite, `onReject`, `onNoApprover`, `editableStates` dans le type `workflow` |
+| Sémantique d'exécution (droits cumulés, moment des validations, transitions, événements) | `docs/execution.md` |
+
+À différer explicitement, avec un signalement du validateur quand le modèle les utilise : rapports mis en page, tâches planifiées, paramètres applicatifs, intégrations sortantes, cloisonnement par structure (`dataScope`), historisation, délégation, API externes, personnalisations autres que `hide`.
+
+## Décisions révisées
+
+| Décision antérieure | Décision actuelle |
+|---|---|
+| Générer sur une pile cible, Jmix et Vaadin en premier | Exécuter le modèle par un socle ; première cible `spring-react` |
+| Un module du catalogue n'est pas régénéré, son artefact compilé est stocké | Le catalogue distribue des métadonnées, exécutées comme le reste par la cible du projet |
+| JSON Logic standard et bibliothèque fermée d'opérateurs | Inchangé, avec une sémantique sans conversion implicite (`docs/expressions.md`) et un sous-ensemble traduisible en requête pour les filtres |
+| Ajouts de la plateforme aux écrans : `field`, `bind`, `transition`, `operation`, `roles` | Étendus (`screen`, `filter`, `sort`, `search`, `filters`, `entity`, `when`) ; valeurs toujours scalaires ou listes, conditions données par le nom d'une règle |
+| `default` : constante | Constante ou expression |
+| La plateforme fournit les règles `currentUser` et `roleMembers` | Inchangé ; s'y ajoutent les opérateurs `currentUser` et `hasRole` dans les expressions |
+
+## Choix qui restent au porteur du projet
+
+Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
+
+| Choix | Par défaut |
+|---|---|
+| Qui approuve une version du modèle et une mise en production | L'analyste approuve le modèle ; un responsable applicatif signe le bon de livraison |
+| Relecture humaine des parties « à implémenter » | Seulement au-dessus d'un seuil de risque (argent, droits, données personnelles), signalé dans le bon de livraison |
+| Indépendance du juge | Les scénarios tenus à l'écart suffisent au départ ; un second modèle d'IA comme relecteur est une option de la chaîne |
+| Référent technique humain pour le code de la fabrique (socles, cibles) | Recommandé : c'est le seul code relu par un humain |
+| Budget d'IA par application | Quelques dizaines de dollars par application et par jour de travail, à mesurer |
+
+## Feuille de route
+
+1. Compléter le métamodèle et rendre `gestion-salles` exécutable, scénarios compris.
+2. Exécution de référence et lanceur de scénarios ; maquettes wf dérivées du modèle.
+3. Client générique React ; aperçu complet dans le navigateur.
+4. Cible `spring-react` : socle, migrations, conditionnement ; scénarios rejoués sur l'application réelle.
+5. Chaîne `defar fabriquer`, agents pour les parties « à implémenter », bon de livraison.
+6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio.
+7. Seconde application de référence, intégration continue, évolutions de wf.
