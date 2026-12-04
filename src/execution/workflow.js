@@ -105,7 +105,7 @@ export function approbationEnCours(moteur, session, ref, id) {
     steps: a.steps.map((s) => sansVide({
       label: s.label,
       status: s.status,
-      by: s.by ?? undefined,
+      by: s.by ? { login: s.by, label: moteur.nomDe(s.by) } : undefined,
       at: s.at ?? undefined,
       since: s.status === 'pending' ? s.openedAt : undefined,
       approvers: s.status === 'pending' ? s.approvers.map((login) => ({ login, label: moteur.nomDe(login) })) : undefined,

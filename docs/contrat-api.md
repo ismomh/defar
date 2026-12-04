@@ -2,23 +2,23 @@
 
 Toute application fabriquée par defar expose la même API, quelle que soit la technologie du serveur, et toute interface (web, mobile) ne parle qu'à cette API. C'est la couture stable de la fabrique : on peut remplacer le serveur ou ajouter une interface sans toucher au modèle, et les scénarios (`docs/scenarios.md`) se jouent contre n'importe quelle cible.
 
-Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. La cible `spring-react` en est la première mise en œuvre (`docs/cibles/spring-react.md`).
+Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. Il a deux mises en œuvre : l'exécution de référence (`src/execution/`, commande `npm run essayer`) et la cible `spring-react` (`cibles/spring-react/`). Ce que fait le serveur derrière chaque appel (droits, validations, workflow, événements) est décrit dans `docs/execution.md`.
 
 ## Principes
 
 - JSON sur HTTP, préfixe `/api`. Les noms d'entités, d'attributs, de transitions et de rôles sont ceux du modèle.
-- Une entité se désigne par son module et son nom : `/api/data/reservations/Reservation`.
+- Une entité se désigne par son module et son nom : `/api/data/reservations/Reservation`. Dans les corps JSON, une entité, un écran, une règle ou un événement se désigne par sa référence qualifiée : `reservations:Reservation`.
 - Le serveur applique **toujours** les droits, les filtres sur les données, les validations et le workflow ; l'interface ne fait que les anticiper pour l'affichage.
-- Dates : `date` → `AAAA-MM-JJ` ; `time` → `HH:MM[:SS]` ; `datetime` → instant ISO 8601 avec décalage (`2027-01-11T09:00:00Z`). Une date-heure reçue sans décalage est lue dans le fuseau de l'application (`locale.timezone` du manifeste).
+- Dates : `date` → `AAAA-MM-JJ` ; `time` → `HH:MM[:SS]` ; `datetime` → instant ISO 8601 en temps universel (`2027-01-11T09:00:00Z`). Une date-heure reçue avec un autre décalage est acceptée ; reçue sans décalage, elle est lue dans le fuseau de l'application (`locale.timezone` du manifeste).
 - Nombres : `integer`, `decimal` et `amount` sont des nombres JSON ; le serveur les traite en décimal exact.
 - Identifiants : chaînes opaques (UUID).
 - Les propriétés techniques d'un enregistrement commencent par `_` ; aucun attribut du modèle ne peut commencer ainsi.
 
 ## Authentification
 
-- En production : jeton porteur OIDC (`Authorization: Bearer …`). Les rôles **applicatifs** (`app.json`, rubrique `roles`) sont lus dans le jeton ; le serveur en déduit les rôles de module.
-- En mode essai (voir plus bas) et en développement : authentification HTTP Basic avec les **personas** des jeux d'essai (`fixtures.json`), qui portent directement des rôles de module.
-- Sans authentification valide : `401`. Seuls `/api/meta/public` et la sonde de santé sont anonymes.
+- En production : jeton porteur OIDC (`Authorization: Bearer …`). L'utilisateur est identifié par son **identifiant de connexion** (la revendication configurée, `preferred_username` par défaut), qui est la valeur de l'attribut `auth.user.login` de l'entité des utilisateurs. Les rôles **applicatifs** (`app.json`, rubrique `roles`) sont lus dans le jeton ; le serveur en déduit les rôles de module.
+- En mode essai (voir plus bas) : authentification HTTP Basic dont le nom d'utilisateur est l'identifiant d'un **persona** du jeu d'essai (`trial.json`) ou son identifiant de connexion ; le mot de passe est ignoré. Un persona porte des rôles applicatifs, comme un vrai utilisateur.
+- Sans authentification valide : `401`. Seuls `/api/meta/public`, la sonde de santé et, en mode essai, `/api/essai/…` sont anonymes.
 
 ## Enregistrement
 
@@ -27,7 +27,7 @@ Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. 
   "id": "0193e0a2-7b1c-7c3e-9a55-2f6d1c9e4b10",
   "_display": "Comité de direction",
   "_version": 3,
-  "_audit": { "createdBy": "awa", "createdAt": "2027-01-04T08:12:00Z", "updatedBy": "awa", "updatedAt": "2027-01-04T08:15:10Z" },
+  "_audit": { "createdBy": { "login": "A001", "label": "Awa Diop" }, "createdAt": "2027-01-04T08:12:00Z", "updatedBy": { "login": "A001", "label": "Awa Diop" }, "updatedAt": "2027-01-04T08:15:10Z" },
   "_allowed": { "update": true, "delete": false, "transitions": ["soumettre"] },
   "_approval": null,
   "objet": "Comité de direction",
@@ -41,15 +41,32 @@ Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. 
 }
 ```
 
-- Attributs : valeur JSON de leur type. `enum` → code. `reference`, `manyToOne`, `oneToOne` → `{ "id", "_display" }` ou `null`. `file`, `image` → `{ "id", "name", "size", "contentType" }` ou `null`. Attribut calculé → valeur, en lecture seule.
-- `oneToMany` et `manyToMany` sans composition : absents de l'enregistrement ; on les lit par la liste de l'entité cible avec un filtre, ou par `/api/data/{module}/{Entité}/{id}/{relation}`.
-- Composition : tableau des enregistrements enfants, complets. À l'écriture, le tableau reçu **remplace** l'ensemble : un enfant avec `id` est modifié, sans `id` il est créé, absent il est supprimé.
+- Attributs : valeur JSON de leur type, `null` si vide. `enum` → code. `reference`, `manyToOne`, `oneToOne` → `{ "id", "_display" }` ou `null`. `file`, `image` → `{ "id", "name", "size", "contentType" }` ou `null`. Attribut calculé → valeur, en lecture seule.
+- `manyToMany` portée par l'entité : tableau de `{ "id", "_display" }`. `oneToMany` sans composition : absente de l'enregistrement ; on la lit par `/api/data/{module}/{Entité}/{id}/{relation}`.
+- Composition : tableau des enregistrements enfants, complets (sans `_allowed` ni `_approval`). À l'écriture, le tableau reçu **remplace** l'ensemble : un enfant avec `id` est modifié, sans `id` il est créé, absent il est supprimé.
 - Un attribut que l'utilisateur n'a pas le droit de lire est **absent**.
-- `_version` : présent si l'entité a le verrouillage optimiste. `_audit` : présent si l'entité a l'audit.
-- `_allowed` : ce que l'utilisateur courant peut faire sur cet enregistrement (droits, filtre d'écriture, état du workflow, gardes). `transitions` liste les transitions déclenchables maintenant.
-- `_approval` : si un circuit d'approbation est en cours, `{ "transition": "valider", "circuit": "circuit-validation", "steps": [{ "label": "Chef de service", "status": "pending" | "approved" | "skipped" | "waiting", "by": "moussa", "at": "…" }], "canDecide": true }`.
+- `_display` : le texte qui désigne l'enregistrement (attribut `display` de l'entité).
+- `_version` : présent si l'entité a le verrouillage optimiste. `_audit` : présent si l'entité a l'audit ; `createdBy` et `updatedBy` donnent l'identifiant de connexion et le nom affichable de l'utilisateur (`{ "login": null, "label": "Système" }` pour une action sans utilisateur).
+- `_allowed` : ce que l'utilisateur courant peut faire sur cet enregistrement **maintenant** (droits, périmètre, état du workflow, gardes). `transitions` liste les transitions qu'il peut déclencher.
+- `_approval` : `null`, ou le circuit d'approbation en cours :
 
-En écriture, on envoie les seuls attributs à créer ou modifier ; une relation s'écrit `{ "id": "…" }`, `"…"` (l'identifiant) ou `null`. Les propriétés `_…` sont ignorées, sauf `_version`.
+```json
+{
+  "transition": "valider", "transitionLabel": "Valider",
+  "circuit": "circuit-validation", "label": "Validation d'une réservation",
+  "since": "2027-01-04T08:00:00Z",
+  "steps": [
+    { "label": "Chef de service", "status": "approved", "by": { "login": "A002", "label": "Moussa Fall" }, "at": "2027-01-04T09:10:00Z" },
+    { "label": "Gestionnaire des salles", "status": "pending", "since": "2027-01-04T09:10:00Z", "approvers": [{ "login": "A003", "label": "Fatou Sarr" }] },
+    { "label": "Directeur", "status": "waiting" }
+  ],
+  "canDecide": false
+}
+```
+
+  `status` d'une étape : `waiting` (pas encore ouverte), `pending` (en attente de décision), `approved`, `skipped` (condition fausse ou aucun approbateur), `rejected`, `cancelled`. `canDecide` : l'utilisateur courant est approbateur d'une étape en attente.
+
+En écriture, on envoie les seuls attributs à créer ou modifier ; une relation s'écrit `{ "id": "…" }`, `"…"` (l'identifiant) ou `null` ; une relation `manyToMany` s'écrit comme un tableau d'identifiants ou d'objets `{ "id" }`. Les propriétés `_…` sont ignorées, sauf `_version`. Un attribut inconnu est refusé (`400`).
 
 ## Données
 
@@ -61,66 +78,90 @@ En écriture, on envoie les seuls attributs à créer ou modifier ; une relation
 | `PATCH /api/data/{module}/{Entité}/{id}` | Modification partielle → l'enregistrement |
 | `DELETE /api/data/{module}/{Entité}/{id}` | Suppression (logique si l'entité a `softDelete`) → `204` |
 | `GET /api/data/{module}/{Entité}/{id}/{relation}` | Liste des enregistrements liés (`oneToMany`, `manyToMany`), mêmes paramètres qu'une liste |
-| `GET /api/data/{module}/{Entité}/defaults` | Enregistrement vierge avec les valeurs par défaut, pour un formulaire de création |
-| `POST /api/data/{module}/{Entité}/validate` | Valide un enregistrement sans l'enregistrer → `200` `{ "errors": [...] }` |
+| `GET /api/data/{module}/{Entité}/defaults` | Valeurs par défaut d'un nouvel enregistrement, pour un formulaire de création (sans `id`) |
+| `POST /api/data/{module}/{Entité}/validate` | Valide un enregistrement sans l'enregistrer (avec `id` : une modification) → `200` `{ "errors": [...] }` |
 
 ### Paramètres d'une liste
 
 | Paramètre | Rôle |
 |---|---|
 | `page` (défaut 1), `size` (défaut 20, maximum 200) | Pagination |
-| `sort` | Tri : noms d'attributs séparés par des virgules, `-` devant pour décroissant ; chemins permis (`salle.nom`) |
-| `q` | Recherche plein texte simple, insensible à la casse, sur l'attribut d'affichage et les attributs `text` |
-| `filter` | Expression JSON Logic, encodée dans l'URL, limitée au sous-ensemble traduisible en requête (`docs/expressions.md`) |
-| `fields` | Attributs à renvoyer, séparés par des virgules ; un chemin (`salle.nom`) ajoute la valeur dans l'objet de la relation |
+| `sort` | Tri : noms d'attributs séparés par des virgules, `-` devant pour décroissant ; chemins permis (`salle.nom`) ; les valeurs vides vont à la fin ; une relation se trie sur son texte d'affichage |
+| `q` | Recherche simple, insensible à la casse : « contient », sur l'attribut d'affichage et les attributs `text` (ou sur les chemins `search` du tableau de l'écran donné par `screen`) |
+| `filter` | Expression JSON Logic, encodée dans l'URL, limitée au sous-ensemble traduisible en requête (`docs/expressions.md`). Une règle de type `filter` s'y appelle par `{"rule":"module:nom"}` |
+| `fields` | Attributs à renvoyer, séparés par des virgules ; un chemin (`salle.capacite`) ajoute la valeur dans l'objet de la relation, sous la clé du reste du chemin |
+| `screen` | Référence d'un écran (`reservations:reservation-list`) : la liste reprend le filtre (`filter`), le tri par défaut (`sort`) et les chemins de recherche (`search`) du tableau de cet écran qui affiche l'entité. L'utilisateur doit avoir accès à l'écran |
 
-Réponse : `{ "items": [ … ], "page": 1, "size": 20, "total": 134 }`.
+Réponse : `{ "items": [ … ], "page": 1, "size": 20, "total": 134 }`. Sans `sort`, l'ordre est celui de création.
 
-Le filtre de l'appelant se **combine par ET** avec les filtres de droits : il ne peut jamais élargir ce que l'utilisateur voit. Un filtre ou un tri sur un attribut illisible pour l'utilisateur est refusé (`403`).
+Le filtre de l'appelant se **combine par ET** avec les filtres de droits : il ne peut jamais élargir ce que l'utilisateur voit. Un filtre ou un tri sur un attribut inconnu est refusé (`400`), sur un attribut illisible pour l'utilisateur aussi (`403`).
 
 ### Ordre des contrôles en écriture
 
-1. Droit d'écriture sur l'entité, puis filtre d'écriture sur l'enregistrement existant (`403`, ou `404` si l'enregistrement n'est pas visible).
-2. Attributs reçus : un attribut en lecture seule pour l'utilisateur, calculé, ou portant l'état du workflow est refusé (`403`, code `attribute-not-writable`) s'il change de valeur.
-3. Valeurs par défaut (création), puis verrouillage optimiste (`409` si `_version` ne correspond plus).
-4. Validation : types et options des attributs, contraintes du domaine, règles `validation` de l'entité. Toutes les erreurs sont renvoyées ensemble (`422`).
-5. Filtre d'écriture sur l'enregistrement modifié : on ne peut pas faire sortir un enregistrement de son propre périmètre.
-6. Enregistrement, événements de cycle de vie, attributs calculés recalculés dans la réponse.
+1. Droit sur l'entité (`403`), puis visibilité de l'enregistrement existant (`404`) et droit de le modifier ou de le supprimer (`403`).
+2. État du workflow : hors des états modifiables (`editableStates`), l'enregistrement ne se modifie ni ne se supprime (`409`, `not-editable`).
+3. Verrouillage optimiste : `409` (`conflict`) si le `_version` reçu ne correspond plus.
+4. Attributs reçus : un attribut en lecture seule pour l'utilisateur, calculé, ou portant l'état du workflow est refusé (`403`, `attribute-not-writable`) s'il change de valeur.
+5. Valeurs par défaut (création), puis validation : types et options des attributs, contraintes du domaine, règles `validation` de l'entité. Toutes les erreurs sont renvoyées ensemble (`422`).
+6. Périmètre : l'enregistrement modifié doit rester visible et modifiable pour son auteur ; on ne peut pas le faire sortir de son propre périmètre (`403`).
+7. Enregistrement, événements de cycle de vie, circuits d'approbation de l'état atteint ; les attributs calculés sont recalculés dans la réponse.
+
+Suppression : refusée (`409`, `in-use`) si un autre enregistrement vivant y fait référence ; les enfants d'une composition sont supprimés avec leur parent.
 
 ## Workflow
 
 | Méthode et chemin | Effet |
 |---|---|
-| `POST /api/data/{module}/{Entité}/{id}/transitions/{transition}` | Déclenche une transition → l'enregistrement |
-| `GET /api/tasks` | Étapes d'approbation en attente pour l'utilisateur courant (`page`, `size`) |
+| `POST /api/data/{module}/{Entité}/{id}/transitions/{transition}` | Déclenche une transition → l'enregistrement (ou `{ "id" }` s'il n'est plus visible pour l'appelant) |
+| `GET /api/tasks` | Étapes d'approbation en attente pour l'utilisateur courant (`page`, `size`), les plus anciennes d'abord |
 | `GET /api/tasks/count` | `{ "count": 3 }` |
 
-Corps d'une transition : `{ "values": { "commentaire": "Salle indisponible" }, "_version": 3 }`. `values` porte les attributs exigés par la transition (`requires`) ; ils sont enregistrés avec elle.
+Corps d'une transition : `{ "values": { "commentaire": "Salle indisponible" }, "_version": 3 }`. `values` ne porte que les attributs exigés par la transition (`requires`) ; ils sont enregistrés avec elle. Tout autre attribut est refusé (`400`).
 
-Refus : `403` (`transition-forbidden` : rôle ou approbateur), `409` (`transition-not-available` : état de départ ou garde `when`), `422` (attribut exigé manquant, validation).
+Contrôles, dans l'ordre : enregistrement visible (`404`) ; transition connue (`404`) ; état de départ (`409`, `transition-not-available`) ; permission (`403`, `transition-forbidden`) ; `_version` (`409`, `conflict`) ; garde `when` (`409`, `transition-not-available`, avec la règle en cause dans `errors`) ; attributs exigés renseignés (`422`).
 
-Transition avec circuit d'approbation : chaque appel d'un approbateur de l'étape en cours enregistre son accord ; l'enregistrement ne change d'état qu'à l'accord de la dernière étape. La réponse porte `_approval` à jour.
+Transition avec circuit d'approbation : elle n'est déclenchée que par les approbateurs de l'étape en cours. Chaque appel enregistre l'accord de l'appelant ; l'enregistrement ne change d'état qu'à l'accord de la dernière étape. La réponse porte `_approval` à jour. La transition de rejet du circuit (`onReject`) est ouverte aux mêmes approbateurs.
 
-Une tâche : `{ "id", "entity": "reservations:Reservation", "record": { "id", "_display" }, "transition": "valider", "transitionLabel": "Valider", "step": "Chef de service", "since": "…", "screen": "reservations/valider-reservation/reservation-validation" }`.
+Une tâche :
+
+```json
+{
+  "id": "…", "entity": "reservations:Reservation", "record": { "id": "…", "_display": "Point projet SI" },
+  "transition": "valider", "transitionLabel": "Valider", "reject": "rejeter",
+  "step": "Chef de service", "since": "2027-01-04T08:00:00Z", "late": false,
+  "screen": "reservations:reservation-detail"
+}
+```
+
+`reject` : la transition de rejet, ou `null`. `late` : le délai de l'étape est dépassé. `screen` : l'écran où traiter la tâche (formulaire de l'entité), ou `null`.
 
 ## Notifications et fichiers
 
 | Méthode et chemin | Effet |
 |---|---|
-| `GET /api/notifications` | Notifications de l'utilisateur (`page`, `size`, `unread=true`) |
-| `POST /api/notifications/{id}/read` | Marque comme lue |
-| `POST /api/files` (multipart, champ `file`, paramètres `entity` et `attribute`) | Dépose un fichier → `{ "id", "name", "size", "contentType" }` ; contrôle `accept` et `maxSize` de l'attribut |
-| `GET /api/files/{id}` | Télécharge, si l'utilisateur peut lire un enregistrement qui le référence |
+| `GET /api/notifications` | Notifications de l'utilisateur dans l'application, les plus récentes d'abord (`page`, `size`, `unread=true`) |
+| `GET /api/notifications/count` | `{ "count": 2 }` : notifications non lues |
+| `POST /api/notifications/{id}/read` | Marque comme lue → `204` |
+| `POST /api/files` | Dépose un fichier → `201` `{ "id", "name", "size", "contentType" }` |
+| `GET /api/files/{id}` | Télécharge, si l'utilisateur a déposé le fichier ou peut lire un enregistrement qui le référence |
+
+Une notification : `{ "id", "template": "reservations:reservation-validee", "label", "channels": ["inApp", "email"], "subject", "body", "entity", "record", "screen", "at", "read" }`. `record` est l'identifiant de l'enregistrement concerné et `screen` l'écran où l'ouvrir (ou `null`).
+
+Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contrôler `accept` et `maxSize`, les champs `entity` (référence qualifiée) et `attribute`. L'objet reçu en réponse est la valeur à donner à l'attribut.
 
 ## Métadonnées
 
 | Chemin | Contenu |
 |---|---|
-| `GET /api/meta/public` | Anonyme : nom, libellé, version, thème, mode d'authentification |
-| `GET /api/meta/session` | Utilisateur courant : identifiant, nom affiché, rôles applicatifs, rôles de module, enregistrement lié (`userEntity`) |
-| `GET /api/meta/app` | Le modèle **vu par l'utilisateur courant** : menu, écrans, entités, énumérations, workflows, libellés |
+| `GET /api/meta/public` | Anonyme : `name`, `label`, `version`, `locale`, `designSystem`, `auth` (`{ "mode": "oidc", "provider": … }` ou `{ "mode": "essai" }`), `trial` (vrai en mode essai) |
+| `GET /api/meta/session` | Utilisateur courant : `id`, `login`, `label`, `roles` (applicatifs), `moduleRoles`, `userEntity`, `record` (`{ "id", "_display" }` de son enregistrement, ou `null`) |
+| `GET /api/meta/app` | Le modèle **vu par l'utilisateur courant** : `format` (`defar-meta/1`), `app`, `modules`, `menu`, `features`, `screens`, `entities`, `enums`, `workflows` |
 
-`/api/meta/app` est ce qui permet à une interface générique d'afficher l'application sans code propre à celle-ci : le serveur y retire les fonctionnalités, écrans, composants (`roles`), entités et attributs auxquels l'utilisateur n'a pas droit. Forme : celle du modèle résolu (`docs/modele-resolu.md`), réduite, avec pour chaque entité et attribut `access` (`read` ou `write`).
+`/api/meta/app` est ce qui permet à une interface générique d'afficher l'application sans code propre à celle-ci : le serveur y retire les fonctionnalités, écrans, composants (`roles`), entités et attributs auxquels l'utilisateur n'a pas droit. Forme : celle du modèle résolu (`docs/modele-resolu.md`), réduite, avec :
+
+- pour chaque entité : `access` (`read` ou `write`), `create`, `update`, `delete` (booléens : ce que ses rôles permettent, avant tout filtre) ;
+- pour chaque attribut ou relation : `access` (`read` ou `write`) ; un attribut calculé porte `computed: true` (son expression n'est pas servie) ; une valeur par défaut calculée n'est pas servie (on la demande à `/defaults`) ;
+- pour chaque workflow : `id`, `label`, `entity`, `stateField`, `initial`, `final`, `editableStates`, et ses transitions (`id`, `label`, `from`, `to`, `requires`, `approval`, `reject`).
 
 ## API déclarées (`feature.json`, rubrique `api`)
 
@@ -134,9 +175,9 @@ Les opérations déclarées par une fonctionnalité pour d'autres applications s
 | `update` | `PATCH …/{recordId}` | enregistrement partiel |
 | `delete` | `DELETE …/{recordId}` | — |
 | `transition` | `POST …/{recordId}` | `{ "values": … }` |
-| `custom` | `POST` | `inputs` → `outputs` (code à implémenter) |
+| `custom` | `POST` | `inputs` → `outputs` (partie à implémenter) |
 
-Elles partagent droits, règles et workflow avec les écrans. Le document OpenAPI de l'application (`GET /api/openapi.json`) décrit l'ensemble du contrat ; il est produit depuis le modèle.
+Elles partagent droits, règles et workflow avec les écrans ; l'appelant doit avoir accès à la fonctionnalité. Le document OpenAPI de l'application (`GET /api/openapi.json`) décrit l'ensemble du contrat ; il est produit depuis le modèle.
 
 ## Erreurs
 
@@ -161,23 +202,29 @@ Toutes les erreurs suivent la RFC 9457 (`application/problem+json`) :
 | 400 | `bad-request` | Requête illisible, filtre non traduisible, attribut inconnu |
 | 401 | `unauthenticated` | Pas d'authentification valide |
 | 403 | `forbidden`, `attribute-not-writable`, `transition-forbidden` | Droit manquant |
-| 404 | `not-found` | Enregistrement absent **ou invisible** pour l'utilisateur |
-| 409 | `conflict` (verrou optimiste), `transition-not-available`, `in-use` (suppression d'un enregistrement référencé) | État incompatible |
+| 404 | `not-found` | Chemin inconnu ; enregistrement absent **ou invisible** pour l'utilisateur |
+| 405 | `bad-request` | Méthode non admise sur ce chemin |
+| 409 | `conflict` (verrou optimiste), `not-editable` (état non modifiable), `transition-not-available`, `in-use` (suppression d'un enregistrement référencé) | État incompatible |
 | 422 | `validation` | Types, contraintes, règles de validation, attributs exigés |
-| 500 | `internal` | Erreur inattendue ; `not-implemented` pour une partie « à implémenter » absente |
+| 500 | `internal` ; `not-implemented` pour une partie « à implémenter » absente | Erreur inattendue |
 
-`errors[].path` est le nom de l'attribut (ou un chemin `lignes.2.quantite` dans une composition), vide pour une erreur portant sur l'enregistrement. `errors[].code` est celui de la contrainte (`required`, `maxLength`, `min`, `max`, `pattern`, `unique`, `notInPast`, `after`, `before`, `greaterThan`, `lessThan`, `between`, `requiredIf`, `expr`, `rule`, `format`, `reference`). Les messages sont en français, ceux du modèle quand il en donne.
+`detail` est un message en français, affichable tel quel. `errors[].path` est le nom de l'attribut (ou un chemin `lignes.2.quantite` dans une composition), vide pour une erreur portant sur l'enregistrement. `errors[].code` est celui de la contrainte (`required`, `maxLength`, `minLength`, `min`, `max`, `pattern`, `unique`, `notInPast`, `after`, `before`, `greaterThan`, `lessThan`, `between`, `requiredIf`, `expr`, `rule`, `format`, `reference`) ; pour `rule`, `errors[].rule` est la règle qualifiée. Les messages sont en français, ceux du modèle quand il en donne.
 
 ## Mode essai
 
-Un profil d'exécution réservé aux essais et à la vérification (jamais actif en production) ajoute :
+Un profil d'exécution réservé aux essais et à la vérification (**jamais actif en production**) ajoute des points d'entrée anonymes. C'est sur eux que s'appuie l'exécuteur de scénarios : même scénario, même résultat attendu, quelle que soit la cible. En mode essai, l'horloge de l'application est figée (celle de `trial.json`) tant qu'on ne la libère pas.
 
 | Méthode et chemin | Effet |
 |---|---|
-| `POST /api/essai/reinitialiser` `{ "fixtures": ["base"] }` | Vide les données et charge les jeux d'essai nommés ; renvoie la table des noms symboliques → identifiants |
-| `POST /api/essai/horloge` `{ "instant": "2027-01-04T08:00:00Z" }` | Fige l'horloge de l'application (`null` pour la libérer) |
-| `GET /api/essai/evenements` | Événements émis depuis la dernière réinitialisation (nom, version, charge utile, entité) |
-| `GET /api/essai/notifications` | Notifications produites (destinataire, modèle, contenu) |
-| `GET /api/essai/non-implementes` | Parties « à implémenter » sans implémentation |
+| `GET /api/essai/personas` | `{ "personas": { "awa": { "label", "login", "roles": [rôles applicatifs] } } }` |
+| `POST /api/essai/reinitialiser` `{ "clock"?, "given"? }` | Vide les données, fige l'horloge (`clock`, sinon celle du jeu d'essai), recharge les données de référence, le jeu d'essai, puis les jeux `given` (`[{ "entity", "rows" }]`, forme de `docs/metamodele.md`). → `{ "instant", "refs": { nom: { "entity", "id" } } }` : les enregistrements nommés (`_ref`) |
+| `POST /api/essai/resoudre` `{ "entity", "key" }` | Identifiant de l'enregistrement qui a cette clé métier → `{ "entity", "id" }` (`404` sinon) |
+| `POST /api/essai/horloge` `{ "instant" }` ou `{ "avancer": "P1D" }` | Fige l'horloge à un instant (`null` : la libère) ou l'avance d'une durée, puis traite les échéances (relances, escalades) → `{ "instant" }` |
+| `POST /api/essai/evenement` `{ "event", "payload", "record"? }` | Émet un événement comme le ferait un tiers, et le livre → `202` `{ "id" }` |
+| `POST /api/essai/observer` `{ "entity", "id", "paths" }` | Valeurs d'un enregistrement **sans contrôle de droits** → `{ "exists", "values": { chemin: valeur }, "awaiting": [identifiants de connexion des approbateurs attendus] }` ; un enregistrement lié y figure comme `{ "id", "key", "_display" }` |
+| `GET /api/essai/evenements?depuis=n` | Événements émis depuis la réinitialisation, à partir du rang `n` → `{ "items": [{ "id", "event", "version", "entity", "record", "payload", "at" }], "total" }` |
+| `GET /api/essai/notifications?depuis=n` | Notifications produites → `{ "items": [{ "id", "to", "template", "label", "channels", "subject", "body", "entity", "record", "screen", "at" }], "total" }` (`to` : identifiant de connexion) |
+| `GET /api/essai/echecs?depuis=n` | Réactions à un événement qui ont échoué → `{ "items": [{ "id", "subscription", "event", "eventId", "at", "code", "message" }], "total" }` |
+| `GET /api/essai/non-implementes` | Parties « à implémenter » sans implémentation → `{ "items": [{ "element", "usage", "description", "called" }] }` |
 
-C'est sur ce mode que s'appuie l'exécuteur de scénarios : même scénario, même résultat attendu, quelle que soit la cible.
+En mode essai, une partie « à implémenter » absente ne fait pas échouer l'appel : le comportement par défaut de son usage s'applique (`docs/execution.md`) et l'appel est consigné (`called`).

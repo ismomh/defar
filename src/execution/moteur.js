@@ -786,7 +786,10 @@ export class Moteur {
     const vue = this.vue(ref, enr, session);
     const sortie = { id: enr.id, _display: this.affichage(ref, enr) };
     if (e.behaviors.optimisticLock) sortie._version = enr._version;
-    if (e.behaviors.audit) sortie._audit = enr._audit;
+    if (e.behaviors.audit && enr._audit) {
+      const qui = (login) => (login === 'système' ? { login: null, label: 'Système' } : { login, label: this.nomDe(login) });
+      sortie._audit = { createdBy: qui(enr._audit.createdBy), createdAt: enr._audit.createdAt, updatedBy: qui(enr._audit.updatedBy), updatedAt: enr._audit.updatedAt };
+    }
     if (!enfant) {
       const modifiable = flux.modifiable(this, ref, enr);
       sortie._allowed = {
