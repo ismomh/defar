@@ -1,0 +1,683 @@
+// Vérifications des blocs qui rendent le modèle exécutable : identité des utilisateurs, clés métier,
+// valeurs par défaut calculées, modèles de notification, jeux de données, jeu d'essai (personas) et
+// scénarios d'acceptation. Chaque fonction reçoit la vérification en cours (classe Verification de
+// validateur.js) et y ajoute ses anomalies.
+import { pointeur } from './anomalies.js';
+
+/** Notifications produites par le moteur de workflow lui-même, sans modèle dans le projet. */
+export const NOTIFICATIONS_INTEGREES = new Set(['approval-requested', 'approval-reminder']);
+
+const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const A_UN = new Set(['manyToOne', 'oneToOne']);
+
+/** Parcourt les opérations d'une expression JSON Logic : visiteur(opérateur, arguments, chemin). */
+export function parcourirOperations(expr, visiteur, chemin = []) {
+  if (Array.isArray(expr)) { expr.forEach((e, i) => parcourirOperations(e, visiteur, [...chemin, i])); return; }
+  if (!estObjet(expr)) return;
+  const cles = Object.keys(expr);
+  if (cles.length !== 1) return;
+  visiteur(cles[0], expr[cles[0]], chemin);
+  parcourirOperations(expr[cles[0]], visiteur, [...chemin, cles[0]]);
+}
+
+/** Chemins {{…}} d'un modèle de message. */
+export function cheminsDuModele(texte) {
+  return [...String(texte ?? '').matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((m) => m[1]);
+}
+
+const qualifier = (m, ref) => (ref.includes(':') ? ref : `${m.nom}:${ref}`);
+
+/** Entité visée par un membre (relation, ou attribut de type reference) : « module:Entité », sinon null. */
+function cibleDuMembre(m, entite, nom) {
+  const relation = entite.relations?.[nom];
+  if (relation) return { ref: qualifier(m, relation.target), kind: relation.kind, composition: Boolean(relation.composition) };
+  const attribut = entite.attributes?.[nom];
+  if (attribut?.type === 'reference') return { ref: qualifier(m, attribut.reference), kind: 'manyToOne', composition: false, reference: true };
+  return null;
+}
+
+/** Entité « module:Entité » dans le projet : { m, entite, nom } ou null. */
+function entiteQualifiee(v, ref) {
+  const [nomModule, nom] = ref.split(':');
+  const m = v.examinable(nomModule);
+  const entite = m?.domain?.entities?.[nom];
+  return entite ? { m, entite, nom } : null;
+}
+
+// ---------------------------------------------------------------- identité
+
+/** auth.user du manifeste : l'entité des utilisateurs et ses attributs d'identification. */
+export function verifierIdentite(v) {
+  const user = v.app.auth?.user;
+  if (!user) return;
+  const [nomModule, nomEntite] = user.entity.split(':');
+  if (!v.connu(nomModule, '/auth/user/entity')) return;
+  const m = v.examinable(nomModule);
+  if (!m) return;
+  const entite = m.domain.entities[nomEntite];
+  if (!entite) {
+    v.erreur('reference-inconnue', 'app.json', '/auth/user/entity', `l'entité « ${nomEntite} » n'existe pas dans le module « ${nomModule} »`);
+    return;
+  }
+  const login = entite.attributes?.[user.login];
+  if (!login) {
+    v.erreur('reference-inconnue', 'app.json', '/auth/user/login', `« ${user.login} » n'est pas un attribut de « ${user.entity} »`);
+  } else if (!(login.required && login.unique)) {
+    v.erreur('identifiant-non-unique', 'app.json', '/auth/user/login',
+      `l'attribut « ${user.login} » identifie les utilisateurs : il doit être obligatoire et unique dans « ${user.entity} »`);
+  }
+  if (user.email && !entite.attributes?.[user.email]) {
+    v.erreur('reference-inconnue', 'app.json', '/auth/user/email', `« ${user.email} » n'est pas un attribut de « ${user.entity} »`);
+  }
+}
+
+/**
+ * Opérateurs currentUser et hasRole dans une expression : le premier suppose une entité des
+ * utilisateurs déclarée, le second un rôle du module courant.
+ */
+export function verifierOperateursDeSession(v, m, expr, fichier, base) {
+  parcourirOperations(expr, (op, args, chemin) => {
+    if (op === 'currentUser' && !v.app.auth?.user) {
+      v.erreur('utilisateur-non-defini', fichier, pointeur(...base, ...chemin),
+        "« currentUser » désigne l'utilisateur connecté, mais le manifeste ne dit pas quelle entité représente les utilisateurs (auth.user)");
+    }
+    if (op === 'hasRole' && m) {
+      const role = Array.isArray(args) ? args[0] : args;
+      if (typeof role === 'string' && !(m.rolesPresents && !m.roles) && !m.roles?.roles?.[role]) {
+        v.erreur('reference-inconnue', fichier, pointeur(...base, ...chemin), `le rôle « ${role} » n'est pas déclaré dans roles.json`);
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------- domaine
+
+/** Clés métier, valeurs par défaut calculées, unicité composée, membres jamais renseignables. */
+export function verifierDomaineExecution(v, m) {
+  const fichier = m.fichiers.domain;
+  const etats = v.etat(m).champsEtat ?? new Map(); // entité → attribut d'état d'un workflow
+  for (const [nomEntite, entite] of Object.entries(m.domain.entities)) {
+    const base = ['entities', nomEntite];
+    if (entite.key !== undefined) {
+      const cle = entite.attributes?.[entite.key];
+      if (!cle) {
+        v.erreur('reference-inconnue', fichier, pointeur(...base, 'key'), `« ${entite.key} » n'est pas un attribut de « ${nomEntite} »`);
+      } else if (!(cle.required && cle.unique) || !['text', 'integer'].includes(cle.type)) {
+        v.erreur('cle-invalide', fichier, pointeur(...base, 'key'),
+          `la clé métier « ${entite.key} » doit être un attribut de type text ou integer, obligatoire et unique`);
+      }
+    }
+    for (const [nom, attribut] of Object.entries(entite.attributes ?? {})) {
+      if (nom === 'id') {
+        v.erreur('nom-reserve', fichier, pointeur(...base, 'attributes', nom), "« id » est réservé à l'identifiant technique de l'instance");
+      }
+      if (estObjet(attribut.default) && Object.hasOwn(attribut.default, 'expr')) {
+        const chemin = [...base, 'attributes', nom, 'default', 'expr'];
+        v.verifierExpression(null, null, attribut.default.expr, fichier, chemin, { nature: 'valeur connue à la création' });
+      }
+      if (attribut.computed && (attribut.required || attribut.default !== undefined || attribut.unique)) {
+        v.erreur('calcule-incoherent', fichier, pointeur(...base, 'attributes', nom),
+          `« ${nom} » est calculé : il ne peut être ni obligatoire, ni unique, ni avoir de valeur par défaut`);
+      }
+      if (attribut.required && attribut.readOnly && attribut.default === undefined && !attribut.computed && etats.get(nomEntite) !== nom) {
+        v.avertissement('obligatoire-non-renseignable', fichier, pointeur(...base, 'attributes', nom),
+          `« ${nom} » est obligatoire et en lecture seule, sans valeur par défaut : personne ne peut le renseigner`);
+      }
+    }
+    for (const [nom, relation] of Object.entries(entite.relations ?? {})) {
+      const chemin = [...base, 'relations', nom];
+      if (relation.default !== undefined) {
+        if (!A_UN.has(relation.kind)) {
+          v.erreur('defaut-invalide', fichier, pointeur(...chemin, 'default'), `seule une relation vers un seul élément peut avoir une valeur par défaut (« ${nom} » est de type ${relation.kind})`);
+        }
+        v.verifierExpression(null, null, relation.default.expr, fichier, [...chemin, 'default', 'expr'], { nature: 'valeur connue à la création' });
+      }
+      if (relation.required && relation.readOnly && relation.default === undefined) {
+        v.avertissement('obligatoire-non-renseignable', fichier, pointeur(...chemin),
+          `« ${nom} » est obligatoire et en lecture seule, sans valeur par défaut : personne ne peut la renseigner`);
+      }
+    }
+    (entite.constraints ?? []).forEach((contrainte, i) => {
+      if (contrainte.rule !== 'unique') return;
+      contrainte.fields.forEach((champ, j) => {
+        const chemin = pointeur(...base, 'constraints', i, 'fields', j);
+        if (!v.membre(entite, champ)) {
+          v.erreur('reference-inconnue', fichier, chemin, `« ${champ} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
+        } else if (entite.relations?.[champ] && !A_UN.has(entite.relations[champ].kind)) {
+          v.erreur('unicite-invalide', fichier, chemin, `« ${champ} » est une relation vers plusieurs éléments : elle ne peut pas entrer dans une contrainte d'unicité`);
+        }
+      });
+    });
+  }
+}
+
+// ---------------------------------------------------------------- notifications
+
+/** Retient qu'un modèle de notification est cité (même si son appelant est par ailleurs en erreur). */
+export function noterNotificationUtilisee(v, m, id) {
+  (v.etat(m).notificationsUtilisees ??= new Set()).add(id);
+}
+
+/** Modèle de notification du module : existence, et compatibilité avec l'entité ou l'événement de l'appelant. */
+export function verifierAppelNotification(v, m, id, fichier, chemin, { entity = null, event = null } = {}) {
+  noterNotificationUtilisee(v, m, id);
+  if (m.notificationsPresentes && !m.notifications) return; // fichier invalide : déjà signalé
+  const def = m.notifications?.notifications?.[id];
+  if (!def) {
+    v.erreur('notification-inconnue', fichier, chemin, `le modèle de notification « ${id} » n'est pas déclaré dans notifications.json du module`);
+    return;
+  }
+  if (entity && def.entity !== entity) {
+    v.erreur('notification-incompatible', fichier, chemin,
+      def.entity ? `le modèle « ${id} » porte sur « ${def.entity} », pas sur « ${entity} »` : `le modèle « ${id} » porte sur l'événement « ${def.event} », pas sur l'entité « ${entity} »`);
+  }
+  if (event && def.event !== event) {
+    v.erreur('notification-incompatible', fichier, chemin,
+      def.event ? `le modèle « ${id} » porte sur l'événement « ${def.event} », pas sur « ${event} »` : `le modèle « ${id} » porte sur l'entité « ${def.entity} », pas sur l'événement « ${event} »`);
+  }
+}
+
+/**
+ * notifications.json : entité ou événement, chemins des messages, écran. Les modèles cités le sont
+ * par les workflows (validateur de leur type) et par les abonnements (verifierAbonnements).
+ */
+export function verifierNotifications(v, m) {
+  const doc = m.notifications;
+  if (!doc) return;
+  const fichier = m.fichiers.notifications;
+  const utilisees = v.etat(m).notificationsUtilisees ?? new Set();
+  for (const [id, def] of Object.entries(doc.notifications)) {
+    const base = ['notifications', id];
+    let verifierChemin = null;
+    if (def.entity) {
+      const entite = m.domain.entities[def.entity];
+      if (!entite) {
+        v.erreur('reference-inconnue', fichier, pointeur(...base, 'entity'), `l'entité « ${def.entity} » n'existe pas dans le module « ${m.nom} »`);
+      } else {
+        verifierChemin = (chemin) => v.problemeDeChemin(m, entite, def.entity, chemin);
+      }
+    } else {
+      const evenement = v.resoudreEvenement(m, def.event, fichier, pointeur(...base, 'event'));
+      if (evenement) {
+        verifierChemin = (chemin) => (Object.hasOwn(evenement.payload, chemin) ? null : `« ${chemin} » n'est pas un champ de la charge utile de « ${def.event} » (${Object.keys(evenement.payload).join(', ')})`);
+      }
+    }
+    if (verifierChemin) {
+      for (const partie of ['subject', 'body']) {
+        for (const chemin of cheminsDuModele(def[partie])) {
+          const probleme = verifierChemin(chemin);
+          if (probleme) v.erreur('reference-inconnue', fichier, pointeur(...base, partie), `${probleme} ({{${chemin}}})`);
+        }
+      }
+    }
+    if (def.screen) {
+      const ecrans = v.ecrans(m);
+      if (ecrans && !ecrans.has(def.screen)) {
+        v.erreur('ecran-introuvable', fichier, pointeur(...base, 'screen'), `l'écran « ${def.screen} » n'existe dans aucune fonctionnalité du module`);
+      }
+    }
+    if (v.etat(m).transitionsCompletes && !utilisees.has(id)) {
+      v.avertissement('notification-inutilisee', fichier, pointeur(...base), `le modèle de notification « ${id} » n'est cité par aucun workflow ni abonnement`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- jeux de données
+
+/**
+ * Index des lignes de tous les jeux de données du projet :
+ *   parCle : « module:Entité » → Map clé métier → { kind, fichier } ;
+ *   refs : nom (_ref) → { entite: « module:Entité », kind, fichier }.
+ */
+export function indexerDonnees(v) {
+  const parCle = new Map();
+  const refs = new Map();
+  const lignes = new Map(); // « module:Entité » → [ligne, …]
+  let complet = true;
+  for (const m of v.modules.values()) {
+    if (!v.examinable(m.nom)) { complet = false; continue; }
+    for (const { document, fichier } of m.data.values()) {
+      if (!document) { complet = false; continue; }
+      const entite = m.domain.entities[document.entity];
+      if (!entite) continue;
+      const ref = `${m.nom}:${document.entity}`;
+      if (!parCle.has(ref)) parCle.set(ref, new Map());
+      if (!lignes.has(ref)) lignes.set(ref, []);
+      document.rows.forEach((ligne, i) => {
+        lignes.get(ref).push(ligne);
+        const chemin = pointeur('rows', i);
+        if (entite.key && ligne[entite.key] !== undefined) {
+          const cle = String(ligne[entite.key]);
+          if (parCle.get(ref).has(cle)) {
+            v.erreur('cle-en-double', fichier, chemin, `une autre ligne de « ${document.entity} » a déjà la clé « ${cle} »`);
+          } else {
+            parCle.get(ref).set(cle, { kind: document.kind, fichier });
+          }
+        }
+        if (ligne._ref !== undefined) {
+          if (refs.has(ligne._ref)) {
+            v.erreur('nom-en-double', fichier, pointeur('rows', i, '_ref'), `le nom « ${ligne._ref} » désigne déjà une autre ligne (${refs.get(ligne._ref).fichier})`);
+          } else {
+            refs.set(ligne._ref, { entite: ref, kind: document.kind, fichier });
+          }
+        }
+      });
+    }
+  }
+  v.donnees = { parCle, refs, lignes, complet };
+  return v.donnees;
+}
+
+const TYPES_NOMBRE = new Set(['integer', 'decimal', 'amount']);
+const TYPES_TEXTE = new Set(['text', 'email', 'phone', 'url', 'date', 'datetime', 'time']);
+const FORMATS = {
+  date: /^\d{4}-\d{2}-\d{2}$/,
+  datetime: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/,
+  time: /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/,
+};
+
+/**
+ * Vérifie les valeurs d'une ligne (jeu de données, given ou with d'un scénario) contre une entité.
+ * options : complet (les membres obligatoires doivent être présents), kind (seed : ne cite que des
+ * lignes seed), noms (noms d'instances du scénario : nom → « module:Entité »), chemins (les clés
+ * peuvent traverser des relations : valeurs attendues d'un scénario).
+ */
+export function verifierLigne(v, m, nomEntite, entite, ligne, fichier, base, options = {}) {
+  const { complet = false, kind = 'sample', noms = null, chemins = false, etat = null } = options;
+  const donnees = v.donnees;
+  const enumerations = m.domain.enums ?? {};
+  for (const [cle, valeur] of Object.entries(ligne)) {
+    if (cle === '_ref') continue;
+    const chemin = pointeur(...base, cle);
+    if (cle.includes('.')) {
+      if (!chemins) { v.erreur('reference-inconnue', fichier, chemin, `« ${cle} » : un chemin à travers une relation n'est permis que dans les valeurs attendues`); continue; }
+      const probleme = v.problemeDeChemin(m, entite, nomEntite, cle);
+      if (probleme) v.erreur('reference-inconnue', fichier, chemin, probleme);
+      continue;
+    }
+    if (!v.membre(entite, cle)) {
+      v.erreur('reference-inconnue', fichier, chemin, `« ${cle} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
+      continue;
+    }
+    if (valeur === null) continue;
+    const attribut = entite.attributes?.[cle];
+    const cible = cibleDuMembre(m, entite, cle);
+    if (cible) {
+      verifierValeurLiee(v, m, cible, valeur, fichier, [...base, cle], { kind, noms, donnees });
+      continue;
+    }
+    if (attribut.type === 'enum') {
+      const def = enumerations[attribut.enum];
+      const codes = def ? (Array.isArray(def) ? def : def.values.map((x) => x.code)) : null;
+      if (codes && !codes.includes(valeur)) v.erreur('valeur-invalide', fichier, chemin, `« ${valeur} » n'est pas une valeur de l'énumération « ${attribut.enum} » (${codes.join(', ')})`);
+    } else if (TYPES_NOMBRE.has(attribut.type)) {
+      if (typeof valeur !== 'number' || (attribut.type === 'integer' && !Number.isInteger(valeur))) v.erreur('valeur-invalide', fichier, chemin, `« ${cle} » attend un nombre${attribut.type === 'integer' ? ' entier' : ''}`);
+    } else if (attribut.type === 'boolean') {
+      if (typeof valeur !== 'boolean') v.erreur('valeur-invalide', fichier, chemin, `« ${cle} » attend true ou false`);
+    } else if (TYPES_TEXTE.has(attribut.type)) {
+      if (typeof valeur !== 'string') v.erreur('valeur-invalide', fichier, chemin, `« ${cle} » attend un texte`);
+      else if (FORMATS[attribut.type] && !FORMATS[attribut.type].test(valeur)) {
+        const exemples = { date: '2027-01-11', datetime: '2027-01-11T09:00', time: '09:00' };
+        v.erreur('valeur-invalide', fichier, chemin, `« ${valeur} » n'est pas une valeur de type ${attribut.type} (ex. ${exemples[attribut.type]})`);
+      }
+    }
+  }
+  if (!complet) return;
+  for (const [nom, attribut] of Object.entries(entite.attributes ?? {})) {
+    if (attribut.required && attribut.default === undefined && !attribut.computed && nom !== etat && ligne[nom] === undefined) {
+      v.erreur('valeur-manquante', fichier, pointeur(...base), `« ${nom} » est obligatoire pour « ${nomEntite} »`);
+    }
+  }
+  for (const [nom, relation] of Object.entries(entite.relations ?? {})) {
+    if (relation.required && A_UN.has(relation.kind) && ligne[nom] === undefined && !(relation.default && options.defauts)) {
+      v.erreur('valeur-manquante', fichier, pointeur(...base), `« ${nom} » est obligatoire pour « ${nomEntite} »`);
+    }
+  }
+}
+
+/** Valeur d'une relation : clé métier de la cible, { ref: nom }, ou liste (relation vers plusieurs éléments). */
+function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, donnees }) {
+  const chemin = pointeur(...base);
+  const plusieurs = !A_UN.has(cible.kind);
+  if (plusieurs !== Array.isArray(valeur)) {
+    v.erreur('valeur-invalide', fichier, chemin, plusieurs ? 'une relation vers plusieurs éléments attend une liste' : 'une relation vers un seul élément attend une clé ou { "ref": nom }');
+    return;
+  }
+  const resolue = entiteQualifiee(v, cible.ref);
+  const verifierUne = (une, cheminUne) => {
+    if (cible.composition && estObjet(une) && !Object.hasOwn(une, 'ref')) {
+      if (resolue) verifierLigne(v, resolue.m, resolue.nom, resolue.entite, une, fichier, cheminUne, { kind, noms });
+      return;
+    }
+    if (estObjet(une)) {
+      if (Object.keys(une).length !== 1 || typeof une.ref !== 'string') {
+        v.erreur('valeur-invalide', fichier, pointeur(...cheminUne), 'une instance se désigne par sa clé métier ou par { "ref": nom }');
+        return;
+      }
+      const connue = noms?.get(une.ref) ?? donnees?.refs.get(une.ref)?.entite;
+      if (!connue) {
+        if (donnees?.complet !== false) v.erreur('instance-inconnue', fichier, pointeur(...cheminUne), `aucune instance ne porte le nom « ${une.ref} »`);
+      } else if (connue !== cible.ref) {
+        v.erreur('valeur-invalide', fichier, pointeur(...cheminUne), `« ${une.ref} » est une instance de « ${connue} », pas de « ${cible.ref} »`);
+      }
+      return;
+    }
+    if (!resolue) return; // module cible non disponible
+    if (cible.reference && !resolue.entite.referenceList) return; // déjà signalé sur l'attribut du domaine
+    if (!resolue.entite.key) {
+      v.erreur('cle-absente', fichier, pointeur(...cheminUne), `« ${cible.ref} » n'a pas de clé métier (key) : désigner l'instance par { "ref": nom }`);
+      return;
+    }
+    const trouvee = donnees?.parCle.get(cible.ref)?.get(String(une));
+    if (!trouvee) {
+      if (donnees?.complet !== false) v.erreur('instance-inconnue', fichier, pointeur(...cheminUne), `aucune ligne de « ${cible.ref} » n'a la clé « ${une} » dans les jeux de données`);
+    } else if (kind === 'seed' && trouvee.kind !== 'seed') {
+      v.erreur('donnee-de-reference-incoherente', fichier, pointeur(...cheminUne),
+        `une donnée de référence (seed) ne peut pas citer une ligne du jeu d'essai (« ${une} », ${trouvee.fichier})`);
+    }
+  };
+  if (plusieurs) valeur.forEach((une, i) => verifierUne(une, [...base, i]));
+  else verifierUne(valeur, base);
+}
+
+/** data/<nom>.json : entité, valeurs de chaque ligne. */
+export function verifierDonnees(v, m) {
+  const etats = v.etat(m).champsEtat ?? new Map();
+  for (const { document, fichier } of m.data.values()) {
+    if (!document) continue;
+    const entite = m.domain.entities[document.entity];
+    if (!entite) {
+      v.erreur('reference-inconnue', fichier, '/entity', `l'entité « ${document.entity} » n'existe pas dans le module « ${m.nom} »`);
+      continue;
+    }
+    if (document.kind === 'seed' && !entite.key) {
+      v.erreur('cle-absente', fichier, '/entity', `« ${document.entity} » n'a pas de clé métier (key) : ses données de référence ne pourraient pas être mises à jour`);
+    }
+    document.rows.forEach((ligne, i) => {
+      verifierLigne(v, m, document.entity, entite, ligne, fichier, ['rows', i], { complet: true, kind: document.kind, etat: etats.get(document.entity) });
+    });
+  }
+}
+
+// ---------------------------------------------------------------- jeu d'essai
+
+/** trial.json : rôles applicatifs des personas, et lien avec l'entité des utilisateurs. */
+export function verifierEssai(v) {
+  const essai = v.projet.trial;
+  if (!essai?.document) return;
+  const { fichier } = essai;
+  const rolesApp = v.app.roles ?? {};
+  const user = v.app.auth?.user;
+  const lignesUtilisateurs = user ? v.donnees?.lignes.get(user.entity) : null;
+  const rolesCouverts = new Set();
+  const logins = new Map();
+  for (const [nom, persona] of Object.entries(essai.document.personas)) {
+    persona.roles.forEach((role, i) => {
+      rolesCouverts.add(role);
+      if (!rolesApp[role]) {
+        v.erreur('role-applicatif-inconnu', fichier, pointeur('personas', nom, 'roles', i),
+          `« ${role} » n'est pas un rôle applicatif du manifeste (${Object.keys(rolesApp).join(', ') || 'aucun'})`);
+      }
+    });
+    if (!user) continue;
+    if (persona.login === undefined) {
+      v.erreur('persona-sans-utilisateur', fichier, pointeur('personas', nom),
+        `le persona « ${nom} » n'a pas de login : il ne correspond à aucune instance de « ${user.entity} »`);
+      continue;
+    }
+    if (logins.has(persona.login)) {
+      v.erreur('login-en-double', fichier, pointeur('personas', nom, 'login'), `le login « ${persona.login} » est déjà celui du persona « ${logins.get(persona.login)} »`);
+    }
+    logins.set(persona.login, nom);
+    if (v.donnees?.complet && !(lignesUtilisateurs ?? []).some((l) => String(l[user.login]) === persona.login)) {
+      v.erreur('persona-sans-utilisateur', fichier, pointeur('personas', nom, 'login'),
+        `aucune ligne de « ${user.entity} » n'a « ${user.login} » = « ${persona.login} » dans les jeux de données`);
+    }
+  }
+  for (const role of Object.keys(rolesApp)) {
+    if (!rolesCouverts.has(role)) {
+      v.avertissement('role-sans-persona', fichier, '/personas', `aucun persona n'a le rôle applicatif « ${role} » : il ne sera pas essayé`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- scénarios
+
+const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'wait', 'emit'];
+
+/** scenarios.json de chaque fonctionnalité : personas, instances, entités, transitions, attentes. */
+export function verifierScenarios(v, m) {
+  const ids = new Map();
+  const couverts = (v.etat(m).couverts ??= new Set());
+  const personas = v.projet.trial?.document?.personas ?? null;
+  const transitions = v.etat(m).transitions ?? new Map();
+  for (const [nomFeature, f] of m.features) {
+    const doc = f.scenarios?.document;
+    if (!doc) continue;
+    const { fichier } = f.scenarios;
+    if (!v.projet.trial) {
+      v.erreur('jeu-d-essai-absent', fichier, '/scenarios', "des scénarios sont décrits, mais le projet n'a pas de jeu d'essai (trial.json) : il manque les personas");
+    }
+    doc.scenarios.forEach((scenario, i) => {
+      const base = ['scenarios', i];
+      if (ids.has(scenario.id)) {
+        v.erreur('scenario-en-double', fichier, pointeur(...base, 'id'), `le scénario « ${scenario.id} » est déjà décrit dans la fonctionnalité « ${ids.get(scenario.id)} »`);
+      } else {
+        ids.set(scenario.id, nomFeature);
+      }
+      (scenario.covers ?? []).forEach((element, j) => {
+        couverts.add(element);
+        const probleme = elementInconnu(v, m, element);
+        if (probleme) v.erreur('reference-inconnue', fichier, pointeur(...base, 'covers', j), probleme);
+      });
+
+      // Instances connues du scénario : celles du jeu d'essai, de given, puis des étapes create.
+      const noms = new Map([...(v.donnees?.refs ?? [])].map(([nom, r]) => [nom, r.entite]));
+      const nommer = (nom, entite, chemin) => {
+        if (noms.has(nom)) v.erreur('nom-en-double', fichier, chemin, `le nom « ${nom} » désigne déjà une autre instance`);
+        else noms.set(nom, entite);
+      };
+      (scenario.given ?? []).forEach((jeu, j) => {
+        const resolue = v.resoudreEntite(m, jeu.entity, fichier, pointeur(...base, 'given', j, 'entity'));
+        if (!resolue?.entite) return;
+        const proprietaire = resolue.locale ? m : v.examinable(jeu.entity.split(':')[0]);
+        jeu.rows.forEach((ligne, k) => {
+          if (ligne._ref) nommer(ligne._ref, qualifier(m, jeu.entity), pointeur(...base, 'given', j, 'rows', k, '_ref'));
+        });
+        jeu.rows.forEach((ligne, k) => {
+          verifierLigne(v, proprietaire, resolue.nom, resolue.entite, ligne, fichier, [...base, 'given', j, 'rows', k], { noms });
+        });
+      });
+
+      /** Entité d'une instance désignée par une étape : { m, entite, nom, ref } ou null. */
+      const cibler = (cible, chemin) => {
+        let ref;
+        if (typeof cible === 'string') {
+          ref = noms.get(cible);
+          if (!ref) {
+            if (v.donnees?.complet !== false) v.erreur('instance-inconnue', fichier, chemin, `aucune instance ne porte le nom « ${cible} » à cette étape`);
+            return null;
+          }
+        } else {
+          const resolue = v.resoudreEntite(m, cible.entity, fichier, chemin);
+          if (!resolue?.entite) return null;
+          ref = qualifier(m, cible.entity);
+          if (!resolue.entite.key) {
+            v.erreur('cle-absente', fichier, chemin, `« ${cible.entity} » n'a pas de clé métier (key)`);
+          } else if (v.donnees?.complet && !v.donnees.parCle.get(ref)?.has(String(cible.key))) {
+            v.erreur('instance-inconnue', fichier, chemin, `aucune ligne de « ${cible.entity} » n'a la clé « ${cible.key} » dans les jeux de données`);
+          }
+        }
+        const trouvee = entiteQualifiee(v, ref);
+        return trouvee ? { ...trouvee, ref } : null;
+      };
+
+      scenario.steps.forEach((etape, j) => {
+        const cheminEtape = [...base, 'steps', j];
+        const action = ACTIONS.find((a) => etape[a] !== undefined);
+        if (etape.as !== undefined) {
+          if (personas && !personas[etape.as]) {
+            v.erreur('persona-inconnu', fichier, pointeur(...cheminEtape, 'as'), `« ${etape.as} » n'est pas un persona du jeu d'essai (${Object.keys(personas).join(', ')})`);
+          }
+        } else if (action !== 'wait' && action !== 'emit') {
+          v.erreur('persona-manquant', fichier, pointeur(...cheminEtape), `l'étape ne dit pas qui agit (as)`);
+        }
+        const attendu = etape.expect ?? {};
+        let visee = null; // instance sur laquelle portent with et expect
+        const verifierValeurs = (valeurs, chemin, options) => {
+          if (valeurs && visee) verifierLigne(v, visee.m, visee.nom, visee.entite, valeurs, fichier, chemin, { noms, ...options });
+        };
+
+        if (action === 'create' || action === 'list') {
+          const resolue = v.resoudreEntite(m, etape[action], fichier, pointeur(...cheminEtape, action));
+          if (resolue?.entite) {
+            const ref = qualifier(m, etape[action]);
+            visee = { ...entiteQualifiee(v, ref), ref };
+            if (action === 'create' && etape.name) nommer(etape.name, ref, pointeur(...cheminEtape, 'name'));
+          }
+        } else if (action === 'update' || action === 'delete' || action === 'read') {
+          visee = cibler(etape[action], pointeur(...cheminEtape, action));
+        } else if (action === 'transition') {
+          if (etape.on === undefined) {
+            v.erreur('cible-manquante', fichier, pointeur(...cheminEtape), 'une transition porte sur une instance : il manque on');
+          } else {
+            visee = cibler(etape.on, pointeur(...cheminEtape, 'on'));
+            if (visee && visee.m === m) v.verifierTransition(m, visee.nom, etape.transition, fichier, pointeur(...cheminEtape, 'transition'));
+          }
+        } else if (action === 'emit') {
+          const evenement = v.resoudreEvenement(m, etape.emit, fichier, pointeur(...cheminEtape, 'emit'), { sansUses: true });
+          if (evenement && etape.with) {
+            for (const champ of Object.keys(etape.with)) {
+              if (!Object.hasOwn(evenement.payload, champ)) {
+                v.erreur('reference-inconnue', fichier, pointeur(...cheminEtape, 'with', champ), `« ${champ} » n'est pas un champ de la charge utile de « ${etape.emit} »`);
+              }
+            }
+          }
+          if (etape.on !== undefined) cibler(etape.on, pointeur(...cheminEtape, 'on'));
+        }
+        if (action !== 'emit') verifierValeurs(etape.with, [...cheminEtape, 'with']);
+
+        if (etape.screen !== undefined) {
+          const ecran = v.ecrans(m)?.get(etape.screen);
+          if (v.ecrans(m) && !ecran) {
+            v.erreur('ecran-introuvable', fichier, pointeur(...cheminEtape, 'screen'), `l'écran « ${etape.screen} » n'existe dans aucune fonctionnalité du module`);
+          }
+        }
+        if (etape.filter !== undefined) {
+          v.verifierAppelRegle(m, etape.filter, fichier, pointeur(...cheminEtape, 'filter'), { usages: new Set(['filter']), entite: visee?.m === m ? visee.nom : null });
+        }
+
+        // Attentes.
+        const cheminAttendu = [...cheminEtape, 'expect'];
+        verifierValeurs(attendu.values, [...cheminAttendu, 'values'], { chemins: true });
+        for (const cle of ['can', 'cannot']) {
+          (attendu[cle] ?? []).forEach((nom, k) => {
+            if (nom === 'update' || nom === 'delete' || !visee || visee.m !== m) return;
+            v.verifierTransition(m, visee.nom, nom, fichier, pointeur(...cheminAttendu, cle, k));
+          });
+        }
+        (attendu.hidden ?? []).forEach((nom, k) => {
+          if (visee && !v.membre(visee.entite, nom)) {
+            v.erreur('reference-inconnue', fichier, pointeur(...cheminAttendu, 'hidden', k), `« ${nom} » n'est ni un attribut ni une relation de « ${visee.nom} »`);
+          }
+        });
+        (attendu.awaiting ?? []).forEach((nom, k) => {
+          if (personas && !personas[nom]) v.erreur('persona-inconnu', fichier, pointeur(...cheminAttendu, 'awaiting', k), `« ${nom} » n'est pas un persona du jeu d'essai`);
+        });
+        for (const cle of ['contains', 'excludes']) {
+          (attendu[cle] ?? []).forEach((cible, k) => cibler(cible, pointeur(...cheminAttendu, cle, k)));
+        }
+        (attendu.notified ?? []).forEach((n, k) => {
+          if (personas && !personas[n.to]) v.erreur('persona-inconnu', fichier, pointeur(...cheminAttendu, 'notified', k, 'to'), `« ${n.to} » n'est pas un persona du jeu d'essai`);
+          if (!NOTIFICATIONS_INTEGREES.has(n.template) && !(m.notificationsPresentes && !m.notifications) && !m.notifications?.notifications?.[n.template]) {
+            v.erreur('notification-inconnue', fichier, pointeur(...cheminAttendu, 'notified', k, 'template'),
+              `le modèle de notification « ${n.template} » n'est pas déclaré dans notifications.json du module`);
+          }
+        });
+        (attendu.emitted ?? []).forEach((nom, k) => v.resoudreEvenement(m, nom, fichier, pointeur(...cheminAttendu, 'emitted', k), { sansUses: true }));
+      });
+    });
+    void transitions;
+  }
+}
+
+/** Élément du module désigné par un chemin de covers (rules.x, entities.X, subscriptions.id…) : problème ou null. */
+function elementInconnu(v, m, element) {
+  const [categorie, nom, ...reste] = element.split('.');
+  if (categorie === 'rules') return v.regles(m) && !v.regles(m).has(nom) ? `la règle « ${nom} » n'existe pas dans le module` : null;
+  if (categorie === 'entities') {
+    const entite = m.domain.entities[nom];
+    if (!entite) return `l'entité « ${nom} » n'existe pas dans le module`;
+    if (reste.length === 2 && reste[0] === 'attributes' && !entite.attributes?.[reste[1]]) return `« ${reste[1]} » n'est pas un attribut de « ${nom} »`;
+    return null;
+  }
+  if (categorie === 'roles') return m.roles && !m.roles.roles[nom] ? `le rôle « ${nom} » n'est pas déclaré dans roles.json` : null;
+  if (categorie === 'screens') return v.ecrans(m) && !v.ecrans(m).has(nom) ? `l'écran « ${nom} » n'existe pas dans le module` : null;
+  if (categorie === 'events') return m.events && !m.events.events[nom] ? `l'événement « ${nom} » n'est pas déclaré dans events.json` : null;
+  if (categorie === 'features') return m.features.has(nom) ? null : `la fonctionnalité « ${nom} » n'existe pas dans le module`;
+  if (categorie === 'subscriptions') {
+    const connus = [...m.features.values()].flatMap((f) => (f.subscriptions?.document?.subscriptions ?? []).map((a) => a.id));
+    return connus.includes(nom) ? null : `l'abonnement « ${nom} » n'existe dans aucune fonctionnalité du module`;
+  }
+  if (categorie === 'api') {
+    const connues = [...m.features.values()].flatMap((f) => (f.document?.api ?? []).map((a) => a.id));
+    return connues.includes(nom) ? null : `l'API « ${nom} » n'est déclarée par aucune fonctionnalité du module`;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- complétude
+
+/** Parties à implémenter d'un module : [{ element, fichier, chemin, libelle }]. */
+export function partiesAImplementer(m) {
+  const parties = [];
+  for (const [nomEntite, entite] of Object.entries(m.domain?.entities ?? {})) {
+    for (const [nom, attribut] of Object.entries(entite.attributes ?? {})) {
+      if (attribut.computed?.toImplement) {
+        parties.push({ element: `entities.${nomEntite}.attributes.${nom}`, fichier: m.fichiers.domain, chemin: pointeur('entities', nomEntite, 'attributes', nom, 'computed'), libelle: `l'attribut calculé « ${nomEntite}.${nom} »` });
+      }
+    }
+  }
+  for (const [nomRole, role] of Object.entries(m.roles?.roles ?? {})) {
+    for (const [nomEntite, droits] of Object.entries(role.entities ?? {})) {
+      if (droits?.filter?.rule === 'toImplement') {
+        parties.push({ element: `roles.${nomRole}.${nomEntite}`, fichier: m.fichiers.roles, chemin: pointeur('roles', nomRole, 'entities', nomEntite, 'filter'), libelle: `le filtre du rôle « ${nomRole} » sur « ${nomEntite} »` });
+      }
+    }
+  }
+  for (const f of m.features.values()) {
+    for (const [nom, regle] of Object.entries(f.rules?.document?.rules ?? {})) {
+      if (regle.toImplement) parties.push({ element: `rules.${nom}`, fichier: f.rules.fichier, chemin: pointeur('rules', nom), libelle: `la règle « ${nom} »` });
+    }
+    (f.subscriptions?.document?.subscriptions ?? []).forEach((abonnement, i) => {
+      if (abonnement.reaction?.toImplement) {
+        parties.push({ element: `subscriptions.${abonnement.id}`, fichier: f.subscriptions.fichier, chemin: pointeur('subscriptions', i, 'reaction'), libelle: `la réaction de l'abonnement « ${abonnement.id} »` });
+      }
+    });
+  }
+  return parties;
+}
+
+/** Avertissements de complétude d'un module local : parties à implémenter sans scénario, rôle que personne ne peut avoir. */
+export function verifierCompletude(v, m) {
+  if (m.origine !== 'local') return;
+  const aDesScenarios = [...m.features.values()].some((f) => f.scenarios?.document);
+  if (aDesScenarios) {
+    const couverts = v.etat(m).couverts ?? new Set();
+    for (const partie of partiesAImplementer(m)) {
+      if (!couverts.has(partie.element)) {
+        v.avertissement('a-implementer-sans-scenario', partie.fichier, partie.chemin,
+          `${partie.libelle} est à implémenter, mais aucun scénario ne la vérifie (covers : ${partie.element})`);
+      }
+    }
+  }
+  const inclus = new Set(Object.values(v.app.roles ?? {}).flatMap((r) => r.includes));
+  if (Object.keys(v.app.roles ?? {}).length) {
+    for (const nomRole of Object.keys(m.roles?.roles ?? {})) {
+      if (!inclus.has(`${m.nom}:${nomRole}`)) {
+        v.avertissement('role-inatteignable', m.fichiers.roles, pointeur('roles', nomRole),
+          `le rôle « ${nomRole} » n'est inclus dans aucun rôle applicatif du manifeste : personne ne peut l'avoir`);
+      }
+    }
+  }
+}

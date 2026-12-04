@@ -14,7 +14,8 @@
               "primary": true,
               "icon": "plus",
               "content": "Nouvelle réservation",
-              "operation": "create"
+              "operation": "create",
+              "screen": "reservation-detail"
             }
           }
         ]
@@ -29,6 +30,18 @@
           "fin",
           "statut"
         ],
+        "filter": "mesReservations",
+        "sort": [
+          "-debut"
+        ],
+        "search": [
+          "objet"
+        ],
+        "filters": [
+          "statut",
+          "salle"
+        ],
+        "screen": "reservation-detail",
         "paged": true,
         "empty": "Aucune réservation"
       }

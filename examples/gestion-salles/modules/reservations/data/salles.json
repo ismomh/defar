@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Salle",
+  "kind": "sample",
+  "rows": [
+    { "nom": "Baobab", "type": "REUNION", "capacite": 12, "localisation": "Bâtiment A, 2e étage" },
+    { "nom": "Fromager", "type": "REUNION", "capacite": 8, "localisation": "Bâtiment A, 3e étage" },
+    { "nom": "Flamboyant", "type": "FORMATION", "capacite": 30, "localisation": "Bâtiment B, rez-de-chaussée" },
+    { "nom": "Teranga", "type": "CONFERENCE", "capacite": 120, "localisation": "Bâtiment B, 1er étage" }
+  ]
+}

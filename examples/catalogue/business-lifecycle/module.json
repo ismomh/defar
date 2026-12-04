@@ -4,13 +4,19 @@
   "label": "Cycle de vie métier",
   "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
   "version": "2.1.0",
+  "exports": {
+    "rules": [
+      "awaitingDecision"
+    ]
+  },
   "elementTypes": {
     "workflow": {
       "label": "Workflow",
       "schema": "schemas/workflow.schema.json",
       "editor": "diagramme-etats",
       "generators": {
-        "jmix": "business-lifecycle-jmix"
+        "reference": "integre",
+        "spring-react": "integre"
       },
       "validator": "validators/workflow.js",
       "references": [
@@ -89,5 +95,8 @@
         }
       ]
     }
-  }
+  },
+  "features": [
+    "approbations"
+  ]
 }

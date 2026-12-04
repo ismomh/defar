@@ -5,11 +5,11 @@
   "version": "0.1.0",
   "dependsOn": [
     { "module": "rh-socle", "uses": ["entities.Agent", "rules.managerOf", "events.AgentParti"] },
-    { "module": "business-lifecycle", "uses": ["elementTypes.workflow"] }
+    { "module": "business-lifecycle", "uses": ["elementTypes.workflow", "rules.awaitingDecision"] }
   ],
   "exports": {
     "entities": { "Salle": "read", "Reservation": "read" },
-    "roles": ["demandeur", "gestionnaire"],
+    "roles": ["demandeur", "gestionnaire", "directeur"],
     "events": ["ReservationValidee"]
   },
   "extensionPoints": {

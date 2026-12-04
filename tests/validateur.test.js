@@ -76,7 +76,7 @@ describe('domaine', () => {
       'reference-inconnue', '/entities/Salle/display'],
     ['énumération inconnue', (p) => { dom(p).Reservation.attributes.statut.enum = 'Statut'; },
       'reference-inconnue', '/entities/Reservation/attributes/statut/enum'],
-    ['valeur par défaut hors énumération', (p) => { dom(p).Reservation.attributes.statut.default = 'ANNULEE'; },
+    ['valeur par défaut hors énumération', (p) => { dom(p).Reservation.attributes.statut.default = 'ARCHIVEE'; },
       'valeur-hors-enumeration', '/entities/Reservation/attributes/statut/default'],
     ['référence vers une entité qui n\'est pas une liste de référence', (p) => { dom(p).Salle.attributes.type.reference = 'Reservation'; },
       'pas-une-liste-de-reference', '/entities/Salle/attributes/type/reference'],
@@ -201,8 +201,8 @@ describe('manifeste', () => {
 
 describe('fonctionnalités', () => {
   const cas = [
-    ['entrée de menu déclarée par deux fonctionnalités', (p) => { feat(p, 'gerer-salles').menu[0].id = 'mes-reservations'; },
-      'entree-menu-en-double', FEATURE('gerer-salles'), '/menu/0/id'],
+    ['entrée de menu déclarée par deux fonctionnalités', (p) => { feat(p, 'gerer-salles').menu.push({ ...feat(p, 'gerer-salles').menu[0], id: 'mes-reservations' }); },
+      'entree-menu-en-double', FEATURE('gerer-salles'), '/menu/2/id'],
     ['API déclarée par deux fonctionnalités', (p) => { feat(p, 'valider-reservation').api[0].id = 'creer-reservation'; },
       'api-en-double', FEATURE('valider-reservation'), '/api/0/id'],
     ['API sur une entité inconnue', (p) => { feat(p, 'reserver-salle').api[0].entity = 'Demande'; },
@@ -225,7 +225,7 @@ describe('rôles', () => {
       'reference-inconnue', ROLES, '/roles/demandeur/features/1'],
     ['entité inconnue', (p) => { roles(p).demandeur.entities.Equipement = 'read'; },
       'reference-inconnue', ROLES, '/roles/demandeur/entities/Equipement'],
-    ['attribut inconnu', (p) => { roles(p).demandeur.entities.Reservation.attributes.etat = 'read'; },
+    ['attribut inconnu', (p) => { roles(p).demandeur.entities.Reservation.attributes = { etat: 'read' }; },
       'reference-inconnue', ROLES, '/roles/demandeur/entities/Reservation/attributes/etat'],
     ['droit sur un attribut supérieur à celui de l\'entité', (p) => {
       roles(p).gestionnaire.entities.Salle = { access: 'read', attributes: { nom: 'write' } };
@@ -234,7 +234,7 @@ describe('rôles', () => {
       roles(p).demandeur.entities.Reservation.filter = { rule: 'expr', expr: { estMoi: [{ var: 'demandeur' }] } };
     }, 'operateur-inconnu', ROLES, '/roles/demandeur/entities/Reservation/filter/expr'],
     ['rôle exporté non déclaré dans roles.json', (p) => { mod(p).exports.roles.push('observateur'); },
-      'role-non-declare', MODULE, '/exports/roles/2'],
+      'role-non-declare', MODULE, '/exports/roles/3'],
   ];
   for (const [nom, mutation, code, fichier, chemin] of cas) {
     test(nom, () => attendre(verifier(reference, mutation), { code, fichier, chemin }));
@@ -244,7 +244,7 @@ describe('rôles', () => {
     const r = verifier(reference, (p) => { res(p).roles = null; res(p).rolesPresents = false; });
     assert.deepEqual(
       r.anomalies.filter((a) => a.code === 'role-non-declare').map((a) => [a.code, a.fichier, a.chemin]),
-      [['role-non-declare', MODULE, '/exports/roles/0'], ['role-non-declare', MODULE, '/exports/roles/1']],
+      [['role-non-declare', MODULE, '/exports/roles/0'], ['role-non-declare', MODULE, '/exports/roles/1'], ['role-non-declare', MODULE, '/exports/roles/2']],
       formaterAnomalies(r.anomalies),
     );
   });
@@ -339,10 +339,10 @@ describe('workflow (type d\'élément fourni par business-lifecycle)', () => {
     ['attribut d\'état inconnu', (p) => { wf(p).stateField = 'etat'; }, 'reference-inconnue', WORKFLOW, '/stateField'],
     ['attribut d\'état qui n\'est pas une énumération', (p) => { wf(p).stateField = 'objet'; }, 'champ-etat-invalide', WORKFLOW, '/stateField'],
     ['état inconnu', (p) => { wf(p).transitions[0].to = 'ENVOYEE'; }, 'etat-inconnu', WORKFLOW, '/transitions/0/to'],
-    ['transition depuis un état final', (p) => { wf(p).transitions[2].from = 'VALIDEE'; },
-      'transition-depuis-etat-final', WORKFLOW, '/transitions/2/from'],
+    ['transition depuis un état final', (p) => { wf(p).transitions.push({ id: 'rouvrir', from: 'REJETEE', to: 'BROUILLON' }); },
+      'transition-depuis-etat-final', WORKFLOW, '/transitions/4/from'],
     ['transition déclarée deux fois', (p) => { wf(p).transitions.push({ id: 'soumettre', from: 'SOUMISE', to: 'BROUILLON' }); },
-      'transition-en-double', WORKFLOW, '/transitions/3/id'],
+      'transition-en-double', WORKFLOW, '/transitions/4/id'],
     ['rôle de transition non déclaré', (p) => { wf(p).transitions[0].roles = ['agent']; },
       'reference-inconnue', WORKFLOW, '/transitions/0/roles/0'],
     ['condition avec un opérateur hors bibliothèque', (p) => { wf(p).transitions[0].when = { estComplet: [] }; },
@@ -381,7 +381,7 @@ describe('workflow (type d\'élément fourni par business-lifecycle)', () => {
       res(p).features.get('valider-reservation').elements.set('workflow.json', copie);
     });
     const erreursObtenues = r.anomalies.filter((a) => a.gravite === 'erreur');
-    assert.deepEqual(erreursObtenues.map((a) => a.code), ['transition-en-double', 'transition-en-double', 'transition-en-double'], formaterAnomalies(r.anomalies));
+    assert.deepEqual(erreursObtenues.map((a) => a.code), ['transition-en-double', 'transition-en-double', 'transition-en-double', 'transition-en-double'], formaterAnomalies(r.anomalies));
   });
 
   test('sans catalogue, le workflow et les transitions ne sont pas vérifiés', () => {
@@ -390,14 +390,14 @@ describe('workflow (type d\'élément fourni par business-lifecycle)', () => {
   });
 
   const avertissements = [
-    ['état inatteignable', (p) => { res(p).domain.enums.StatutReservation.values.push({ code: 'ANNULEE', label: 'Annulée' }); },
+    ['état inatteignable', (p) => { res(p).domain.enums.StatutReservation.values.push({ code: 'REPORTEE', label: 'Reportée' }); },
       'etat-inatteignable', '/stateField'],
-    ['état non final sans issue', (p) => { wf(p).final = ['VALIDEE']; }, 'etat-sans-issue', '/stateField'],
+    ['état non final sans issue', (p) => { wf(p).final = ['ANNULEE']; }, 'etat-sans-issue', '/stateField'],
     ['état initial différent de la valeur par défaut', (p) => { dom(p).Reservation.attributes.statut.default = 'SOUMISE'; },
       'etat-initial-incoherent', '/initial'],
     ['circuit d\'approbation inutilisé', (p) => { wf(p).approvals.autre = { steps: [{ label: 'Directeur', approver: { role: 'directeur' } }] }; },
       'circuit-inutilise', '/approvals/autre'],
-    ['type absent de uses', (p) => { mod(p).dependsOn[1].uses = []; }, 'absent-de-uses', '/type'],
+    ['type absent de uses', (p) => { mod(p).dependsOn[1].uses = mod(p).dependsOn[1].uses.filter((u) => u !== 'elementTypes.workflow'); }, 'absent-de-uses', '/type'],
   ];
   for (const [nom, mutation, code, chemin] of avertissements) {
     test(`${nom} : avertissement`, () => {
@@ -425,10 +425,7 @@ describe('règles de gestion', () => {
       regles(p).capaciteMax.expr = { '<=': [{ var: 'participants' }, { var: 'salle.places' }] };
     }, 'reference-inconnue', REGLES, '/rules/capaciteMax/expr/<=/1/var'],
     ['règle déclarée dans deux fonctionnalités', (p) => {
-      res(p).features.get('valider-reservation').rules = {
-        document: { rules: { capaciteMax: { usage: 'condition', toImplement: true, description: 'Doublon' } } },
-        fichier: 'modules/reservations/features/valider-reservation/rules.json',
-      };
+      res(p).features.get('valider-reservation').rules.document.rules.capaciteMax = { usage: 'condition', toImplement: true, description: 'Doublon' };
     }, 'regle-en-double', 'modules/reservations/features/valider-reservation/rules.json', '/rules/capaciteMax'],
     ['règles qui s\'appellent en boucle', (p) => {
       regles(p).capaciteMax.expr = { rule: 'salleAssez' };
@@ -487,7 +484,7 @@ describe('règles de gestion', () => {
 
   test('règle de validation portant sur une entité : appliquée d\'office, sans avertissement', () => {
     const r = verifier(reference, (p) => {
-      regles(p).finAvantMinuit = { usage: 'validation', entity: 'Reservation', toImplement: true, description: 'La fin est le même jour que le début', message: 'Une réservation tient sur une journée' };
+      regles(p).dureeRaisonnable = { usage: 'validation', entity: 'Reservation', expr: { '<=': [{ hoursBetween: [{ var: 'debut' }, { var: 'fin' }] }, 24] }, message: 'Une réservation tient sur une journée' };
     });
     assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
   });
@@ -545,7 +542,7 @@ describe('événements et abonnements', () => {
       'reference-inconnue', PREPARER, '/subscriptions/0/reaction/create/set/etage'],
     ['appel d\'une API inconnue', (p) => { preparer(p).reaction = { callApi: 'preparer-salle' }; },
       'reference-inconnue', PREPARER, '/subscriptions/0/reaction/callApi'],
-    ['abonnement déclaré deux fois', (p) => { agentParti(p).id = 'preparer-salle'; },
+    ['abonnement déclaré deux fois', (p) => { abonnements(p, 'reserver-salle').push(structuredClone(preparer(p))); },
       'abonnement-en-double', PREPARER, '/subscriptions/0/id'],
   ];
   for (const [nom, mutation, code, fichier, chemin] of erreurs) {

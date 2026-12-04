@@ -13,11 +13,16 @@
 // Genres : entite, cle-entite, membre, cle-membre, chemin (attribut ou chemin à travers des
 // relations, ex. salle.nom), expression (JSON Logic : variables et appels de règles),
 // expression-regles (appels de règles seulement), role, cle-role, role-qualifie (module:rôle),
-// regle, cle-regle, element (ex. entities.Salle.attributes), cle-element.
+// regle, cle-regle, element (ex. entities.Salle.attributes), cle-element, tri (chemins précédés ou
+// non de « - »), modele (texte à {{chemins}}), scenario (valeurs et attentes des étapes d'un scénario,
+// rattachées à l'entité de l'instance que l'étape désigne), appel-regle (objet { rule, …paramètres })
+// et parametres-regle (objet des paramètres d'un appel, la règle appelée étant donnée par « regle ») :
+// les paramètres déclarés « field » par la règle appelée nomment un membre de l'entité.
 import * as disque from 'node:fs';
 import { join } from 'node:path';
 import { lire, renommerCle } from './pointeurs.js';
 import { parcourirExpression } from './operateurs.js';
+import { REGLES_PLATEFORME } from './regles.js';
 
 const ref = (motif, genre, options = {}) => ({ motif, genre, ...options });
 
@@ -25,6 +30,9 @@ const ref = (motif, genre, options = {}) => ({ motif, genre, ...options });
 export const REFERENCES_NOYAU = {
   app: [
     ref('/roles/*/includes/*', 'role-qualifie'),
+    ref('/auth/user/entity', 'entite'),
+    ref('/auth/user/login', 'membre', { entite: '@/auth/user/entity' }),
+    ref('/auth/user/email', 'membre', { entite: '@/auth/user/entity' }),
   ],
   module: [
     ref('/exports/entities/*', 'cle-entite'),
@@ -47,13 +55,17 @@ export const REFERENCES_NOYAU = {
     ref('/entities/{e}/constraints/*/expr', 'expression', { entite: '{e}' }),
     ref('/entities/{e}/constraints/*/when', 'expression', { entite: '{e}' }),
     ref('/entities/{e}/attributes/*/computed/expr', 'expression', { entite: '{e}' }),
+    ref('/entities/{e}/key', 'membre', { entite: '{e}' }),
+    ref('/entities/{e}/constraints/*/fields/*', 'membre', { entite: '{e}' }),
+    ref('/entities/*/attributes/*/default/expr', 'expression-regles'),
+    ref('/entities/*/relations/*/default/expr', 'expression-regles'),
   ],
   roles: [
     ref('/roles/*', 'cle-role'),
     ref('/roles/*/entities/*', 'cle-entite'),
     ref('/roles/*/entities/{e}/attributes/*', 'cle-membre', { entite: '{e}' }),
     ref('/roles/*/entities/{e}/filter/expr', 'expression', { entite: '{e}' }),
-    ref('/roles/*/entities/{e}/filter/field', 'membre', { entite: '{e}' }),
+    ref('/roles/*/entities/{e}/filter', 'appel-regle', { entite: '{e}' }),
     ref('/roles/*/entities/*/filter/rule', 'regle'),
   ],
   events: [
@@ -64,11 +76,20 @@ export const REFERENCES_NOYAU = {
   feature: [
     ref('/api/*/entity', 'entite'),
     ref('/api/{i}/fields/*', 'membre', { entite: '@/api/{i}/entity' }),
+    ref('/api/*/filter', 'regle'),
+    ref('/api/{i}/sort', 'tri', { entite: '@/api/{i}/entity' }),
   ],
   screen: [
     ref('/entity', 'entite'),
     ref('/content/**/bind', 'chemin', { entite: '@/entity' }),
     ref('/content/**/roles/*', 'role'),
+    ref('/content/**/entity', 'entite'),
+    ref('/content/**/relation', 'membre', { entite: '@/entity' }),
+    ref('/content/**/filter', 'regle'),
+    ref('/content/**/when', 'regle'),
+    ref('/content/**/sort', 'tri', { entite: '@/entity' }),
+    ref('/content/**/search', 'chemin', { entite: '@/entity' }),
+    ref('/content/**/filters', 'chemin', { entite: '@/entity' }),
   ],
   rules: [
     ref('/rules/*', 'cle-regle'),
@@ -77,6 +98,7 @@ export const REFERENCES_NOYAU = {
     ref('/rules/{r}/expr', 'expression', { entite: '@/rules/{r}/entity' }),
     ref('/rules/{r}/with/*', 'expression', { entite: '@/rules/{r}/entity' }),
     ref('/rules/*/with/role', 'role'),
+    ref('/rules/{r}/with', 'parametres-regle', { entite: '@/rules/{r}/entity', regle: '@/rules/{r}/rule' }),
   ],
   subscriptions: [
     ref('/subscriptions/*/reaction/create/entity', 'entite'),
@@ -86,21 +108,49 @@ export const REFERENCES_NOYAU = {
     ref('/subscriptions/*/reaction/notify/to', 'expression-regles'),
     ref('/subscriptions/*/reaction/create/set/*', 'expression-regles'),
   ],
+  notifications: [
+    ref('/notifications/*/entity', 'entite'),
+    ref('/notifications/{n}/subject', 'modele', { entite: '@/notifications/{n}/entity' }),
+    ref('/notifications/{n}/body', 'modele', { entite: '@/notifications/{n}/entity' }),
+  ],
+  data: [
+    ref('/entity', 'entite'),
+    ref('/rows/*/*', 'cle-membre', { entite: '@/entity' }),
+  ],
+  scenarios: [
+    ref('/scenarios/*/given/*/entity', 'entite'),
+    ref('/scenarios/{s}/given/{g}/rows/*/*', 'cle-membre', { entite: '@/scenarios/{s}/given/{g}/entity' }),
+    ref('/scenarios/*/steps/*/create', 'entite'),
+    ref('/scenarios/*/steps/*/list', 'entite'),
+    ref('/scenarios/*/steps/*/update/entity', 'entite'),
+    ref('/scenarios/*/steps/*/delete/entity', 'entite'),
+    ref('/scenarios/*/steps/*/read/entity', 'entite'),
+    ref('/scenarios/*/steps/*/on/entity', 'entite'),
+    ref('/scenarios/*/steps/*/expect/contains/*/entity', 'entite'),
+    ref('/scenarios/*/steps/*/expect/excludes/*/entity', 'entite'),
+    ref('/scenarios/*/steps/*/filter', 'regle'),
+    ref('/scenarios/*/covers/*', 'element'),
+    ref('/scenarios/*', 'scenario'),
+  ],
+  trial: [],
 };
 
 /** Sorte d'un fichier d'après son chemin dans le projet, et module auquel il appartient. */
 export function sorteDeFichier(chemin) {
   if (chemin === 'app.json') return { sorte: 'app', module: null };
+  if (chemin === 'trial.json') return { sorte: 'trial', module: null };
   const m = /^modules\/([^/]+)\/(.+)$/.exec(chemin);
   if (!m) return { sorte: null, module: null };
   const [, module, reste] = m;
-  const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events' };
+  const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events', 'notifications.json': 'notifications' };
   if (directs[reste]) return { sorte: directs[reste], module };
+  if (/^data\/[^/]+\.json$/.test(reste)) return { sorte: 'data', module };
   const f = /^features\/[^/]+\/(.+)$/.exec(reste);
   if (!f) return { sorte: null, module };
   if (f[1] === 'feature.json') return { sorte: 'feature', module };
   if (f[1] === 'rules.json') return { sorte: 'rules', module };
   if (f[1] === 'subscriptions.json') return { sorte: 'subscriptions', module };
+  if (f[1] === 'scenarios.json') return { sorte: 'scenarios', module };
   if (/^screens\/[^/]+\.json$/.test(f[1])) return { sorte: 'screen', module };
   if (/^[^/]+\.json$/.test(f[1])) return { sorte: 'element', module };
   return { sorte: null, module };
@@ -188,6 +238,52 @@ function lecteurDeDomaines(espace) {
   };
 }
 
+/**
+ * Paramètres « field » d'une règle (leur valeur nomme un membre de l'entité de l'appelant) :
+ * règle de la plateforme, du module du fichier ou d'une dépendance (espace, puis catalogue).
+ */
+function lecteurDeChamps(espace) {
+  const cache = new Map();
+  const reglesDuModule = (module) => {
+    if (cache.has(module)) return cache.get(module);
+    const regles = {};
+    const prefixe = `modules/${module}/features/`;
+    let local = false;
+    for (const [fichier, document] of espace.fichiers) {
+      if (fichier.startsWith(`modules/${module}/`)) local = true;
+      if (fichier.startsWith(prefixe) && fichier.endsWith('/rules.json')) Object.assign(regles, document?.rules ?? {});
+    }
+    if (!local && espace.catalogue) {
+      const dossier = join(espace.catalogue, module, 'features');
+      if (disque.existsSync(dossier)) {
+        for (const f of disque.readdirSync(dossier)) {
+          const chemin = join(dossier, f, 'rules.json');
+          if (disque.existsSync(chemin)) Object.assign(regles, JSON.parse(disque.readFileSync(chemin, 'utf8')).rules ?? {});
+        }
+      }
+    }
+    cache.set(module, regles);
+    return regles;
+  };
+  return (refRegle, moduleFichier) => {
+    if (typeof refRegle !== 'string') return [];
+    const { module, nom } = resoudre(refRegle, moduleFichier);
+    const def = !refRegle.includes(':') && Object.hasOwn(REGLES_PLATEFORME, nom) ? REGLES_PLATEFORME[nom] : reglesDuModule(module)[nom];
+    return Object.entries(def?.params ?? {}).filter(([, p]) => p?.field).map(([n]) => n);
+  };
+}
+
+/** Noms (_ref) donnés aux lignes des jeux de données de l'espace : nom → { module, nom de l'entité }. */
+function nomsDesDonnees(espace) {
+  const noms = new Map();
+  for (const [fichier, document] of espace.fichiers) {
+    const { sorte, module } = sorteDeFichier(fichier);
+    if (sorte !== 'data' || typeof document?.entity !== 'string') continue;
+    for (const ligne of document.rows ?? []) if (ligne?._ref) noms.set(ligne._ref, { module, nom: document.entity });
+  }
+  return noms;
+}
+
 const resoudre = (valeur, moduleParDefaut) => {
   const i = valeur.indexOf(':');
   return i < 0 ? { module: moduleParDefaut, nom: valeur } : { module: valeur.slice(0, i), nom: valeur.slice(i + 1) };
@@ -201,6 +297,7 @@ const resoudre = (valeur, moduleParDefaut) => {
  */
 export function renommerDansEspace(espace, cible) {
   const domaine = lecteurDeDomaines(espace);
+  const champsDe = lecteurDeChamps(espace);
   const estCible = (r) => r.module === cible.module && r.nom === cible.ancien;
   const entiteCible = (r) => cible.genre === 'membre' && r && r.module === cible.module && r.nom === cible.entite;
   const nouvelleRef = (valeur) => (valeur.includes(':') ? `${valeur.slice(0, valeur.indexOf(':'))}:${cible.nouveau}` : cible.nouveau);
@@ -266,6 +363,10 @@ export function renommerDansEspace(espace, cible) {
                 const argument = lire(v, chemin);
                 if (Array.isArray(argument)) noter(fichier, [...c.chemin, ...chemin.map(String), '0'], argument[0], nouveau);
                 else noter(fichier, [...c.chemin, ...chemin.map(String)], argument, nouveau);
+              } else if (type === 'regle' && cible.genre === 'membre' && d.genre === 'expression' && entiteCible(entite)) {
+                for (const nom of champsDe(details.ref, moduleFichier)) {
+                  if (details.params[nom] === cible.ancien) noter(fichier, [...c.chemin, ...chemin.map(String), 'rule', '1', nom], cible.ancien, cible.nouveau);
+                }
               } else if (type === 'regle' && cible.genre === 'regle' && estCible(resoudre(details.ref, moduleFichier))) {
                 const appel = lire(v, chemin);
                 if (Array.isArray(appel.rule)) noter(fichier, [...c.chemin, ...chemin.map(String), 'rule', '0'], details.ref, nouvelleRef(details.ref));
@@ -273,6 +374,62 @@ export function renommerDansEspace(espace, cible) {
               }
             });
             break;
+          case 'appel-regle':
+          case 'parametres-regle': {
+            if (!entiteCible(entite) || v === null || typeof v !== 'object') break;
+            const appelee = d.genre === 'appel-regle' ? v.rule : contexte(d.regle, document, c);
+            for (const nom of champsDe(appelee, moduleFichier)) {
+              if (v[nom] === cible.ancien) noter(fichier, [...c.chemin, nom], cible.ancien, cible.nouveau);
+            }
+            break;
+          }
+          case 'tri': {
+            if (cible.genre !== 'membre' || !entite || !Array.isArray(v)) break;
+            v.forEach((p, i) => {
+              if (typeof p !== 'string') return;
+              const signe = p.startsWith('-') ? '-' : '';
+              const nouveau = reecrireChemin(p.slice(signe.length), entite);
+              if (nouveau) noter(fichier, [...c.chemin, String(i)], p, signe + nouveau);
+            });
+            break;
+          }
+          case 'modele': {
+            if (cible.genre !== 'membre' || !entite || typeof v !== 'string') break;
+            const nouveau = v.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (tout, p) => {
+              const reecrit = reecrireChemin(p, entite);
+              return reecrit ? `{{${reecrit}}}` : tout;
+            });
+            if (nouveau !== v) noter(fichier, c.chemin, v, nouveau);
+            break;
+          }
+          case 'scenario': {
+            if (cible.genre !== 'membre') break;
+            // Entité de chaque instance nommée : jeu d'essai, given, puis étapes create.
+            const noms = new Map(nomsDesDonnees(espace));
+            for (const jeu of v.given ?? []) for (const ligne of jeu.rows ?? []) if (ligne?._ref) noms.set(ligne._ref, resoudre(jeu.entity, moduleFichier));
+            const entiteDe = (designation) => {
+              if (typeof designation === 'string') return noms.get(designation) ?? null;
+              return designation?.entity ? resoudre(designation.entity, moduleFichier) : null;
+            };
+            (v.steps ?? []).forEach((etape, i) => {
+              const base = [...c.chemin, 'steps', String(i)];
+              let visee = null;
+              if (etape.create ?? etape.list) visee = resoudre(etape.create ?? etape.list, moduleFichier);
+              else visee = entiteDe(etape.update ?? etape.delete ?? etape.read ?? etape.on);
+              if (etape.create && etape.name) noms.set(etape.name, visee);
+              if (!visee || etape.emit !== undefined) return;
+              for (const [groupe, valeurs] of [[['with'], etape.with], [['expect', 'values'], etape.expect?.values]]) {
+                for (const nom of Object.keys(valeurs ?? {})) {
+                  const nouveau = reecrireChemin(nom, visee);
+                  if (nouveau) noter(fichier, [...base, ...groupe, nom], nom, nouveau, true);
+                }
+              }
+              (etape.expect?.hidden ?? []).forEach((nom, j) => {
+                if (entiteCible(visee) && nom === cible.ancien) noter(fichier, [...base, 'expect', 'hidden', String(j)], nom, cible.nouveau);
+              });
+            });
+            break;
+          }
           case 'role':
             if (cible.genre === 'role' && moduleFichier === cible.module && v === cible.ancien) noter(fichier, c.chemin, v, cible.nouveau);
             break;

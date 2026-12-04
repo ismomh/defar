@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/trial/v1.json",
+  "title": "Jeu d'essai du projet",
+  "description": "Horloge de référence et personas du jeu d'essai (fichier trial.json, à la racine du projet). Sert à l'aperçu, aux maquettes et aux scénarios ; rien de ce fichier n'est chargé en production.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "clock": {
+      "description": "Date et heure auxquelles le jeu d'essai est cohérent : l'aperçu et les scénarios démarrent à cet instant (fuseau de l'application si aucun décalage n'est donné).",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:\\d{2})?$"
+    },
+    "personas": {
+      "description": "Utilisateurs fictifs, avec leurs rôles applicatifs.",
+      "type": "object",
+      "propertyNames": { "$ref": "../module/v1.json#/$defs/kebabName" },
+      "additionalProperties": { "$ref": "#/$defs/persona" },
+      "minProperties": 1
+    }
+  },
+  "required": ["personas"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "persona": {
+      "type": "object",
+      "properties": {
+        "label": { "description": "Qui est cette personne (ex. « Awa Diop, agent du service Études »).", "type": "string", "minLength": 1 },
+        "login": { "description": "Identifiant de connexion : valeur de l'attribut désigné par auth.user.login dans l'entité des utilisateurs.", "type": "string", "minLength": 1 },
+        "roles": {
+          "description": "Rôles applicatifs du manifeste.",
+          "type": "array",
+          "items": { "$ref": "../module/v1.json#/$defs/kebabName" },
+          "uniqueItems": true
+        }
+      },
+      "required": ["label", "roles"],
+      "additionalProperties": false
+    }
+  }
+}

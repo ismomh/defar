@@ -18,6 +18,12 @@
       "items": { "$ref": "#/$defs/state" },
       "uniqueItems": true
     },
+    "editableStates": {
+      "description": "États dans lesquels l'instance peut être modifiée ou supprimée par ceux qui en ont le droit ; ailleurs, seules les transitions la font changer. Par défaut : l'état initial.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/state" },
+      "uniqueItems": true
+    },
     "transitions": {
       "type": "array",
       "items": { "$ref": "#/$defs/transition" },
@@ -142,6 +148,13 @@
         "mode": { "enum": ["sequential", "parallel"], "default": "sequential" },
         "quorum": { "description": "En parallèle : tous les approbateurs, ou un seul suffit.", "enum": ["all", "any"], "default": "all" },
         "delegation": { "description": "Un approbateur peut déléguer.", "type": "boolean" },
+        "onReject": { "description": "Transition qu'un approbateur déclenche pour refuser ; elle clôt le circuit.", "$ref": "#/$defs/id" },
+        "onNoApprover": { "description": "Quand une étape ne trouve aucun approbateur : block (l'étape attend, par défaut) ou skip (l'étape est passée).", "enum": ["block", "skip"], "default": "block" },
+        "allowSelfApproval": {
+          "description": "Vrai : l'utilisateur dont l'action a ouvert le circuit peut y approuver lui-même. Par défaut, il est écarté des approbateurs (on ne valide pas sa propre demande).",
+          "type": "boolean",
+          "default": false
+        },
         "steps": {
           "type": "array",
           "items": { "$ref": "#/$defs/step" },

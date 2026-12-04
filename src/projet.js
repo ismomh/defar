@@ -12,13 +12,16 @@ import { pointeur } from './anomalies.js';
  * @param {{ catalogue?: string, fs?: object }} options catalogue : dossier du catalogue, un sous-dossier
  *   par module ; fs : système de fichiers (existsSync, readFileSync, readdirSync, statSync), par défaut
  *   le disque — l'espace de travail du studio en fournit un en mémoire (voir espace.js).
- * @returns {{ dossier, app, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, anomalies: Anomalie[] }}
+ * @returns {{ dossier, app, trial, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, anomalies: Anomalie[] }}
+ *   trial : { document (null si invalide), fichier } pour trial.json, ou null s'il est absent.
  *
- * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, features, fichiers, valide }
+ * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, notifications, data, features, fichiers, valide }
+ *   notifications : contenu de notifications.json, de même (notificationsPresentes) ;
+ *   data : Map nom → { document (null si invalide), fichier } pour chaque jeu de données de data/ ;
  *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
  *   events : contenu de events.json, de même (evenementsPresents) ;
  *   features : Map nom → { document (null si invalide), fichier, screens: Map id → { document, fichier },
- *     rules, subscriptions : { document (null si invalide), fichier } ou null,
+ *     rules, subscriptions, scenarios : { document (null si invalide), fichier } ou null,
  *     elements: Map nom de fichier → { document (null si illisible), fichier } } ; les éléments typés (workflow.json…)
  *     ne sont validés qu'à la vérification, une fois leur type résolu ;
  *   dossier : dossier du module sur le disque ; types : types d'éléments fournis (voir types.js).
@@ -28,7 +31,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const { existsSync, readFileSync, readdirSync, statSync } = fs;
   const ajv = ajvPartage();
   const anomalies = [];
-  const projet = { dossier, app: null, modules: new Map(), catalogueFourni: Boolean(catalogue), anomalies };
+  const projet = { dossier, app: null, trial: null, modules: new Map(), catalogueFourni: Boolean(catalogue), anomalies };
 
   const lire = (chemin, schema, affiche) => {
     let document;
@@ -54,9 +57,20 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   if (!app.valide) return projet; // Sans manifeste valide, impossible d'aller plus loin.
   projet.app = app.document;
 
+  // Jeu d'essai du projet (personas, horloge) : facultatif.
+  const cheminEssai = join(dossier, 'trial.json');
+  if (existsSync(cheminEssai)) {
+    const essai = lire(cheminEssai, 'trial', 'trial.json');
+    projet.trial = { document: essai.valide ? essai.document : null, fichier: 'trial.json' };
+  }
+
   const chargerModule = (nom, origine, dossierModule, affiche, cheminDansApp) => {
     const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json`, events: `${affiche}/events.json` };
-    const charge = { nom, origine, module: null, domain: null, roles: null, events: null, features: new Map(), fichiers, valide: false, dossier: null };
+    fichiers.notifications = `${affiche}/notifications.json`;
+    const charge = {
+      nom, origine, module: null, domain: null, roles: null, events: null, notifications: null, data: new Map(),
+      features: new Map(), fichiers, valide: false, dossier: null, affiche,
+    };
     if (!projet.modules.has(nom)) projet.modules.set(nom, charge);
     if (!dossierModule) return;
 
@@ -93,6 +107,22 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
       charge.evenementsPresents = true;
     }
 
+    const cheminNotifications = join(dossierModule, 'notifications.json');
+    if (existsSync(cheminNotifications)) {
+      const notifications = lire(cheminNotifications, 'notifications', fichiers.notifications);
+      charge.notifications = notifications.valide ? notifications.document : null;
+      charge.notificationsPresentes = true;
+    }
+    // Jeux de données (data/<nom>.json) : de référence (seed) ou d'essai (sample).
+    const dossierDonnees = join(dossierModule, 'data');
+    if (existsSync(dossierDonnees)) {
+      for (const nomFichier of readdirSync(dossierDonnees).filter((n) => n.endsWith('.json')).sort()) {
+        const fichierDonnees = `${affiche}/data/${nomFichier}`;
+        const jeu = lire(join(dossierDonnees, nomFichier), 'data', fichierDonnees);
+        charge.data.set(nomFichier.slice(0, -'.json'.length), { document: jeu.valide ? jeu.document : null, fichier: fichierDonnees });
+      }
+    }
+
     if (!module.valide) return;
     if (module.document.name !== nom) {
       anomalies.push({
@@ -115,7 +145,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
       const lu = lire(chemin, 'feature', affichee);
       const screens = new Map();
       const elements = new Map();
-      const entree = { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements, rules: null, subscriptions: null };
+      const entree = { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements, rules: null, subscriptions: null, scenarios: null };
       charge.features.set(feature, entree);
       // Règles de gestion (fichier du noyau).
       const cheminRegles = join(dossierModule, 'features', feature, 'rules.json');
@@ -131,8 +161,15 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
         const abonnements = lire(cheminAbonnements, 'subscriptions', fichierAbonnements);
         entree.subscriptions = { document: abonnements.valide ? abonnements.document : null, fichier: fichierAbonnements };
       }
+      // Scénarios d'acceptation (fichier du noyau).
+      const cheminScenarios = join(dossierModule, 'features', feature, 'scenarios.json');
+      if (existsSync(cheminScenarios)) {
+        const fichierScenarios = `${affiche}/features/${feature}/scenarios.json`;
+        const scenarios = lire(cheminScenarios, 'scenarios', fichierScenarios);
+        entree.scenarios = { document: scenarios.valide ? scenarios.document : null, fichier: fichierScenarios };
+      }
       // Éléments typés : tout autre fichier JSON du dossier (workflow.json…).
-      const FICHIERS_DU_NOYAU = new Set(['feature.json', 'rules.json', 'subscriptions.json']);
+      const FICHIERS_DU_NOYAU = new Set(['feature.json', 'rules.json', 'subscriptions.json', 'scenarios.json']);
       for (const nomFichier of readdirSync(join(dossierModule, 'features', feature)).filter((n) => n.endsWith('.json') && !FICHIERS_DU_NOYAU.has(n)).sort()) {
         const fichierElement = `${affiche}/features/${feature}/${nomFichier}`;
         try {

@@ -33,21 +33,31 @@ describe('exemple de référence gestion-salles', () => {
     const noms = fichiers.map((f) => relative(join(racine, 'examples/gestion-salles'), f)).sort();
     assert.deepEqual(noms, [
       'app.json',
+      'modules/reservations/data/reservations.json',
+      'modules/reservations/data/salles.json',
+      'modules/reservations/data/types-salle.json',
       'modules/reservations/domain.json',
       'modules/reservations/events.json',
       'modules/reservations/features/gerer-salles/feature.json',
+      'modules/reservations/features/gerer-salles/scenarios.json',
+      'modules/reservations/features/gerer-salles/screens/salle-detail.json',
       'modules/reservations/features/gerer-salles/screens/salle-list.json',
       'modules/reservations/features/gerer-salles/screens/type-salle-list.json',
       'modules/reservations/features/gerer-salles/subscriptions.json',
       'modules/reservations/features/reserver-salle/feature.json',
       'modules/reservations/features/reserver-salle/rules.json',
+      'modules/reservations/features/reserver-salle/scenarios.json',
       'modules/reservations/features/reserver-salle/screens/reservation-detail.json',
       'modules/reservations/features/reserver-salle/screens/reservation-list.json',
       'modules/reservations/features/reserver-salle/subscriptions.json',
       'modules/reservations/features/valider-reservation/feature.json',
+      'modules/reservations/features/valider-reservation/rules.json',
+      'modules/reservations/features/valider-reservation/scenarios.json',
       'modules/reservations/features/valider-reservation/screens/reservation-validation.json',
       'modules/reservations/module.json',
+      'modules/reservations/notifications.json',
       'modules/reservations/roles.json',
+      'trial.json',
     ]);
   });
 

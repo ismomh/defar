@@ -7,7 +7,14 @@
   "content": [
     {
       "heading": {
-        "title": "Réservation"
+        "title": "Réservation",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
       }
     },
     {
@@ -40,8 +47,18 @@
                         "field": {
                           "bind": "fin"
                         }
+                      },
+                      {
+                        "field": {
+                          "bind": "duree"
+                        }
                       }
                     ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "demandeur"
                   }
                 }
               ]
@@ -53,7 +70,13 @@
               "content": [
                 {
                   "field": {
-                    "bind": "participants"
+                    "bind": "participants",
+                    "hint": "Ne doit pas dépasser la capacité de la salle"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "commentaire"
                   }
                 }
               ]
@@ -68,24 +91,43 @@
         "content": [
           {
             "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
               "content": "Enregistrer",
               "operation": "save"
             }
           },
           {
             "button": {
+              "primary": true,
               "content": "Soumettre",
               "transition": "soumettre"
             }
           },
           {
             "button": {
+              "danger": true,
+              "content": "Rejeter",
+              "transition": "rejeter"
+            }
+          },
+          {
+            "button": {
               "primary": true,
               "content": "Valider",
-              "transition": "valider",
-              "roles": [
-                "gestionnaire"
-              ]
+              "transition": "valider"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "content": "Annuler la réservation",
+              "transition": "annuler"
             }
           }
         ]

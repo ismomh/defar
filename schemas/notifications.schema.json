@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/notifications/v1.json",
+  "title": "Modèles de notification",
+  "description": "Messages envoyés par le module (fichier notifications.json, à la racine du module). Un modèle porte sur une entité (notification d'un workflow) ou sur un événement (notification d'un abonnement) ; les {{chemins}} de l'objet et du corps sont remplacés par les valeurs.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "notifications": {
+      "type": "object",
+      "propertyNames": { "$ref": "../module/v1.json#/$defs/kebabName" },
+      "additionalProperties": { "$ref": "#/$defs/notification" }
+    }
+  },
+  "required": ["notifications"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "notification": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "entity": {
+          "description": "Entité du module dont une instance fournit les valeurs des {{chemins}}.",
+          "$ref": "../domain/v1.json#/$defs/typeName"
+        },
+        "event": {
+          "description": "Événement dont la charge utile fournit les valeurs des {{champs}} (événement du module, ou « module:Evenement » d'une dépendance).",
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$"
+        },
+        "channels": {
+          "description": "Canaux d'envoi ; par défaut, dans l'application seulement.",
+          "type": "array",
+          "items": { "enum": ["inApp", "email"] },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "subject": { "description": "Objet du message ; {{chemin}} insère une valeur (ex. {{objet}}, {{salle.nom}}).", "type": "string", "minLength": 1 },
+        "body": { "description": "Corps du message, en texte ; mêmes {{chemins}} que l'objet.", "type": "string", "minLength": 1 },
+        "screen": {
+          "description": "Écran du module ouvert depuis la notification, sur l'instance concernée.",
+          "$ref": "../module/v1.json#/$defs/kebabName"
+        }
+      },
+      "required": ["subject"],
+      "oneOf": [
+        { "required": ["entity"] },
+        { "required": ["event"] }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

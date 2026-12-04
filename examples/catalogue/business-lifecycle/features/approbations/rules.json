@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "awaitingDecision": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "toImplement": true,
+      "source": "moteur de workflow",
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue."
+    }
+  }
+}

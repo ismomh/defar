@@ -1,0 +1,17 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "aTraiter": {
+      "label": "Réservations qui attendent ma décision",
+      "usage": "filter",
+      "entity": "Reservation",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "validees": {
+      "label": "Réservations validées",
+      "usage": "filter",
+      "entity": "Reservation",
+      "expr": { "==": [{ "var": "statut" }, "VALIDEE"] }
+    }
+  }
+}

@@ -18,6 +18,9 @@ export const SCHEMA_PAR_FICHIER = {
   'rules.json': 'https://fabrique.local/schemas/rules/v1.json',
   'events.json': 'https://fabrique.local/schemas/events/v1.json',
   'subscriptions.json': 'https://fabrique.local/schemas/subscriptions/v1.json',
+  'notifications.json': 'https://fabrique.local/schemas/notifications/v1.json',
+  'scenarios.json': 'https://fabrique.local/schemas/scenarios/v1.json',
+  'trial.json': 'https://fabrique.local/schemas/trial/v1.json',
 };
 
 let partagee = null;
@@ -112,9 +115,10 @@ export function simplifierErreurs(toutes) {
   });
 }
 
-/** Schéma d'un fichier de métadonnées d'après son nom et son dossier, ou undefined. */
+/** Schéma d'un fichier de métadonnées d'après son nom et son dossier (screens/, data/), ou undefined. */
 export function schemaDuFichier(chemin) {
   if (/[\\/]screens[\\/][^\\/]+\.json$/.test(chemin)) return 'https://fabrique.local/schemas/screen/v1.json';
+  if (/[\\/]data[\\/][^\\/]+\.json$/.test(chemin)) return 'https://fabrique.local/schemas/data/v1.json';
   return SCHEMA_PAR_FICHIER[basename(chemin)];
 }
 

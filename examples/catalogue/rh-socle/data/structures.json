@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Structure",
+  "kind": "sample",
+  "rows": [
+    { "code": "DG", "libelle": "Direction générale", "responsable": "A004" },
+    { "code": "ETU", "libelle": "Service des études", "parent": "DG", "responsable": "A002" },
+    { "code": "LOG", "libelle": "Service logistique", "parent": "DG", "responsable": "A003" }
+  ]
+}

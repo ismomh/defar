@@ -1,0 +1,27 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "reservation-validee": {
+      "label": "Réservation validée",
+      "entity": "Reservation",
+      "channels": ["inApp", "email"],
+      "subject": "Votre réservation « {{objet}} » est validée",
+      "body": "La salle {{salle.nom}} vous est réservée du {{debut}} au {{fin}}.",
+      "screen": "reservation-detail"
+    },
+    "reservation-rejetee": {
+      "label": "Réservation rejetée",
+      "entity": "Reservation",
+      "channels": ["inApp", "email"],
+      "subject": "Votre réservation « {{objet}} » est rejetée",
+      "body": "Motif : {{commentaire}}",
+      "screen": "reservation-detail"
+    },
+    "preparer-salle": {
+      "label": "Salle à préparer",
+      "event": "ReservationValidee",
+      "subject": "Salle {{salle}} à préparer pour {{participants}} participants",
+      "body": "Réunion « {{objet}} », du {{debut}} au {{fin}}."
+    }
+  }
+}

@@ -3,7 +3,8 @@
   "name": "gestion-salles",
   "label": "Gestion des salles",
   "version": "0.1.0",
-  "target": { "generator": "jmix", "generatorVersion": "2.x", "template": "jmix-standard" },
+  "target": { "generator": "spring-react", "generatorVersion": "1.x", "options": { "basePackage": "org.exemple.salles", "packaging": "jar" } },
+  "locale": { "language": "fr", "timezone": "Africa/Dakar", "currency": "XOF" },
   "designSystem": { "theme": "institutionnel", "primaryColor": "#0B3D6E" },
   "modules": {
     "local": ["reservations"],
@@ -16,13 +17,17 @@
     "rh-socle": { "hide": ["screens.agent-carriere"] }
   },
   "roles": {
-    "gestionnaire-salles": { "includes": ["reservations:gestionnaire", "rh-socle:lecteur"] },
-    "agent": { "includes": ["reservations:demandeur"] }
+    "agent": { "label": "Agent", "includes": ["reservations:demandeur"] },
+    "gestionnaire-salles": { "label": "Gestionnaire des salles", "includes": ["reservations:gestionnaire", "rh-socle:lecteur"] },
+    "directeur": { "label": "Directeur", "includes": ["reservations:directeur"] }
   },
   "menu": [
-    { "group": "Réservations", "from": "reservations" },
-    { "group": "Administration", "items": ["reservations:types-salle", "rh-socle:structures"] }
+    { "group": "Réservations", "items": ["reservations:mes-reservations", "reservations:reservations-a-valider"] },
+    { "group": "Administration", "items": ["reservations:salles", "reservations:types-salle", "rh-socle:structures"] }
   ],
-  "auth": { "provider": "keycloak" },
+  "auth": {
+    "provider": "keycloak",
+    "user": { "entity": "rh-socle:Agent", "login": "matricule", "email": "email" }
+  },
   "delivery": { "targets": ["compose", "helm"], "observability": "opentelemetry" }
 }

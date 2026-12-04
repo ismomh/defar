@@ -104,6 +104,10 @@
           "description": "Attribut utilisé pour afficher une instance (ex. le nom d'une salle).",
           "$ref": "#/$defs/memberName"
         },
+        "key": {
+          "description": "Clé métier : attribut unique et obligatoire qui désigne une instance dans les jeux de données, les scénarios et les échanges (ex. le code d'un type de salle).",
+          "$ref": "#/$defs/memberName"
+        },
         "referenceList": {
           "description": "Liste de référence : entité modifiable par les utilisateurs, avec son écran d'administration généré.",
           "type": "boolean",
@@ -159,7 +163,7 @@
               "maxLength": { "type": "integer", "minimum": 1 },
               "multiline": { "type": "boolean" },
               "pattern": { "type": "string", "format": "regex" },
-              "default": { "type": "string" }
+              "default": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/defaultExpr" }] }
             }
           }
         },
@@ -169,7 +173,7 @@
             "properties": {
               "min": { "type": "integer" },
               "max": { "type": "integer" },
-              "default": { "type": "integer" }
+              "default": { "anyOf": [{ "type": "integer" }, { "$ref": "#/$defs/defaultExpr" }] }
             }
           }
         },
@@ -181,7 +185,7 @@
               "max": { "type": "number" },
               "precision": { "description": "Nombre total de chiffres.", "type": "integer", "minimum": 1 },
               "scale": { "description": "Nombre de chiffres après la virgule.", "type": "integer", "minimum": 0 },
-              "default": { "type": "number" }
+              "default": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/defaultExpr" }] }
             }
           }
         },
@@ -194,7 +198,7 @@
               "scale": { "type": "integer", "minimum": 0 },
               "min": { "type": "number" },
               "max": { "type": "number" },
-              "default": { "type": "number" }
+              "default": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/defaultExpr" }] }
             }
           }
         },
@@ -205,7 +209,7 @@
               "min": { "type": "string" },
               "max": { "type": "string" },
               "notInPast": { "type": "boolean" },
-              "default": { "type": "string" }
+              "default": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/defaultExpr" }] }
             }
           }
         },
@@ -240,7 +244,7 @@
           "if": { "properties": { "type": { "const": "boolean" } } },
           "then": {
             "properties": {
-              "default": { "type": "boolean" }
+              "default": { "anyOf": [{ "type": "boolean" }, { "$ref": "#/$defs/defaultExpr" }] }
             }
           }
         },
@@ -250,7 +254,7 @@
             "properties": {
               "maxLength": { "type": "integer", "minimum": 1 },
               "pattern": { "description": "Motif complémentaire au format natif du type.", "type": "string", "format": "regex" },
-              "default": { "type": "string" }
+              "default": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/defaultExpr" }] }
             }
           }
         },
@@ -279,7 +283,7 @@
           "then": {
             "properties": {
               "enum": { "description": "Nom de l'énumération (section enums).", "$ref": "#/$defs/typeName" },
-              "default": { "$ref": "#/$defs/enumCode" }
+              "default": { "anyOf": [{ "$ref": "#/$defs/enumCode" }, { "$ref": "#/$defs/defaultExpr" }] }
             },
             "required": ["enum"]
           }
@@ -289,13 +293,23 @@
           "then": {
             "properties": {
               "reference": { "description": "Entité marquée referenceList.", "$ref": "#/$defs/entityRef" },
-              "default": { "type": "string" }
+              "default": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/defaultExpr" }] }
             },
             "required": ["reference"]
           }
         }
       ],
       "unevaluatedProperties": false
+    },
+
+    "defaultExpr": {
+      "description": "Valeur par défaut calculée à la création : expression JSON Logic (ex. { \"today\": [] }, { \"currentUser\": [] }).",
+      "type": "object",
+      "properties": {
+        "expr": { "$ref": "#/$defs/jsonLogic" }
+      },
+      "required": ["expr"],
+      "additionalProperties": false
     },
 
     "computed": {
@@ -329,6 +343,11 @@
         "inverse": {
           "description": "Nom de la relation inverse sur l'entité cible.",
           "$ref": "#/$defs/memberName"
+        },
+        "readOnly": { "description": "Non modifiable par l'utilisateur (renseignée par défaut ou par le système).", "type": "boolean" },
+        "default": {
+          "description": "Valeur par défaut d'une relation vers un seul élément, donnée par une expression (ex. l'utilisateur connecté).",
+          "$ref": "#/$defs/defaultExpr"
         }
       },
       "required": ["kind", "target"],
@@ -347,7 +366,7 @@
       "type": "object",
       "properties": {
         "rule": {
-          "enum": ["after", "before", "greaterThan", "lessThan", "between", "requiredIf", "expr"]
+          "enum": ["after", "before", "greaterThan", "lessThan", "between", "requiredIf", "unique", "expr"]
         },
         "message": { "description": "Message affiché quand la contrainte n'est pas respectée.", "type": "string" }
       },
@@ -374,6 +393,21 @@
               "max": { "type": ["number", "string"] }
             },
             "required": ["field", "min", "max"]
+          }
+        },
+        {
+          "if": { "properties": { "rule": { "const": "unique" } } },
+          "then": {
+            "properties": {
+              "fields": {
+                "description": "Attributs et relations vers un seul élément dont la combinaison doit être unique.",
+                "type": "array",
+                "items": { "$ref": "#/$defs/memberName" },
+                "minItems": 2,
+                "uniqueItems": true
+              }
+            },
+            "required": ["fields", "message"]
           }
         },
         {

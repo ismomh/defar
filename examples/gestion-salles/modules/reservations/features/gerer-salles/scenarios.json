@@ -1,0 +1,63 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "administration-des-salles",
+      "label": "Le gestionnaire administre les salles et leurs types ; les agents les consultent",
+      "covers": ["roles.gestionnaire"],
+      "steps": [
+        { "as": "fatou", "create": "Salle", "name": "acacia", "with": { "nom": "Acacia", "type": "REUNION", "capacite": 10 }, "expect": { "values": { "active": true, "type": "REUNION" } } },
+        { "label": "Deux salles ne portent pas le même nom", "as": "fatou", "create": "Salle", "with": { "nom": "Baobab", "type": "REUNION", "capacite": 6 }, "expect": { "refused": "unique" } },
+        { "as": "fatou", "update": { "entity": "Salle", "key": "Fromager" }, "with": { "capacite": 0 }, "expect": { "refused": "min" } },
+        { "label": "Un agent consulte les salles sans pouvoir les modifier", "as": "awa", "list": "Salle", "expect": { "count": 5, "contains": ["acacia", { "entity": "Salle", "key": "Teranga" }] } },
+        { "as": "awa", "create": "Salle", "with": { "nom": "Kapokier", "type": "REUNION", "capacite": 4 }, "expect": { "refused": "forbidden" } },
+        { "as": "awa", "update": "acacia", "with": { "capacite": 20 }, "expect": { "refused": "forbidden" } },
+        { "label": "Une salle qui a des réservations ne se supprime pas", "as": "fatou", "delete": { "entity": "Salle", "key": "Baobab" }, "expect": { "refused": "in-use" } },
+        { "as": "fatou", "delete": "acacia" },
+        { "as": "fatou", "create": "TypeSalle", "with": { "code": "VISIO", "libelle": "Visioconférence" } },
+        { "as": "awa", "create": "TypeSalle", "with": { "code": "AMPHI", "libelle": "Amphithéâtre" }, "expect": { "refused": "forbidden" } }
+      ]
+    },
+    {
+      "id": "recherche-et-tri-des-salles",
+      "label": "La liste des salles se cherche et se trie comme à l'écran",
+      "covers": ["screens.salle-list"],
+      "steps": [
+        { "as": "fatou", "list": "Salle", "screen": "salle-list", "expect": { "count": 4 } },
+        { "as": "fatou", "list": "Salle", "screen": "salle-list", "search": "bao", "expect": { "count": 1, "contains": [{ "entity": "Salle", "key": "Baobab" }] } }
+      ]
+    },
+    {
+      "id": "salle-a-preparer",
+      "label": "Au-delà de 20 participants, les gestionnaires sont prévenus pour préparer la salle",
+      "covers": ["subscriptions.preparer-salle"],
+      "steps": [
+        {
+          "as": "mariama", "create": "Reservation", "name": "formation",
+          "with": { "objet": "Formation bureautique", "salle": "Flamboyant", "debut": "2027-01-14T09:00", "fin": "2027-01-14T17:00", "participants": 25 }
+        },
+        { "label": "Le chef de service de Mariama est Fatou, qui gère aussi les salles", "as": "mariama", "transition": "soumettre", "on": "formation", "expect": { "awaiting": ["fatou"] } },
+        { "label": "Elle approuve comme chef de service…", "as": "fatou", "transition": "valider", "on": "formation", "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["fatou"] } },
+        {
+          "label": "… puis comme gestionnaire : la salle est à préparer",
+          "as": "fatou", "transition": "valider", "on": "formation",
+          "expect": {
+            "values": { "statut": "VALIDEE" },
+            "notified": [{ "to": "mariama", "template": "reservation-validee" }, { "to": "fatou", "template": "preparer-salle" }],
+            "emitted": ["ReservationValidee"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "annuaire-en-lecture",
+      "label": "Le gestionnaire consulte les agents sans voir leur adresse ; un simple agent n'y a pas accès",
+      "steps": [
+        { "as": "fatou", "read": { "entity": "rh-socle:Agent", "key": "A001" }, "expect": { "values": { "matricule": "A001" }, "hidden": ["email"], "cannot": ["update", "delete"] } },
+        { "as": "fatou", "update": { "entity": "rh-socle:Agent", "key": "A001" }, "with": { "nomComplet": "Awa Diop Fall" }, "expect": { "refused": "forbidden" } },
+        { "as": "awa", "read": { "entity": "rh-socle:Agent", "key": "A002" }, "expect": { "refused": "forbidden" } },
+        { "as": "awa", "list": "rh-socle:Agent", "expect": { "refused": "forbidden" } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/data/v1.json",
+  "title": "Jeu de données",
+  "description": "Lignes d'une entité du module (fichier data/<nom>.json). seed : données de référence, chargées à l'installation et mises à jour par leur clé métier ; sample : jeu d'essai pour l'aperçu, les maquettes et les scénarios, jamais chargé en production.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "entity": { "description": "Entité du module.", "$ref": "../domain/v1.json#/$defs/typeName" },
+    "kind": { "enum": ["seed", "sample"] },
+    "rows": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/row" },
+      "minItems": 1
+    }
+  },
+  "required": ["entity", "kind", "rows"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "rowRef": {
+      "description": "Nom donné à une ligne pour la désigner depuis une autre ligne ou un scénario.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "row": {
+      "description": "Valeurs par attribut ou relation. Une relation vers un seul élément se renseigne par la clé métier de la cible, ou par { \"ref\": nom } ; une composition par la liste de ses lignes. _ref nomme la ligne.",
+      "type": "object",
+      "properties": {
+        "_ref": { "$ref": "#/$defs/rowRef" }
+      },
+      "patternProperties": {
+        "^[a-z][A-Za-z0-9]*$": {}
+      },
+      "additionalProperties": false
+    }
+  }
+}

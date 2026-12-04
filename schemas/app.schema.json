@@ -13,11 +13,25 @@
     "target": {
       "type": "object",
       "properties": {
-        "generator": { "description": "Générateur (ex. jmix).", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-        "generatorVersion": { "description": "Version du générateur (ex. 2.x).", "type": "string", "minLength": 1 },
-        "template": { "description": "Template de projet.", "type": "string", "minLength": 1 }
+        "generator": { "description": "Cible de fabrication (ex. spring-react).", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "generatorVersion": { "description": "Version de la cible (ex. 1.x).", "type": "string", "minLength": 1 },
+        "template": { "description": "Template de projet.", "type": "string", "minLength": 1 },
+        "options": {
+          "description": "Options propres à la cible (ex. basePackage, packaging), validées par le schéma que publie la cible.",
+          "type": "object"
+        }
       },
       "required": ["generator"],
+      "additionalProperties": false
+    },
+    "locale": {
+      "description": "Langue, fuseau horaire et devise de l'application.",
+      "type": "object",
+      "properties": {
+        "language": { "description": "Langue de l'interface (ex. fr).", "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+        "timezone": { "description": "Fuseau horaire IANA dans lequel dates et heures sont lues et affichées (ex. Africa/Dakar).", "type": "string", "pattern": "^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$" },
+        "currency": { "description": "Devise par défaut des montants, code ISO 4217 (ex. XOF).", "type": "string", "pattern": "^[A-Z]{3}$" }
+      },
       "additionalProperties": false
     },
     "designSystem": {
@@ -90,7 +104,20 @@
       "type": "object",
       "properties": {
         "provider": { "enum": ["keycloak", "oidc", "ldap", "database"] },
-        "params": { "type": "object" }
+        "params": { "type": "object" },
+        "user": {
+          "description": "Entité qui représente les utilisateurs dans le modèle : c'est elle que rend l'opérateur currentUser.",
+          "type": "object",
+          "properties": {
+            "entity": { "description": "Entité des utilisateurs, préfixée par son module (ex. rh-socle:Agent).", "$ref": "#/$defs/qualifiedName" },
+            "login": { "description": "Attribut de l'entité qui porte l'identifiant de connexion (unique et obligatoire).", "$ref": "../domain/v1.json#/$defs/memberName" },
+            "email": { "description": "Attribut de l'entité qui porte l'adresse électronique, pour les notifications.", "$ref": "../domain/v1.json#/$defs/memberName" },
+            "claim": { "description": "Champ du jeton qui porte l'identifiant de connexion (par défaut preferred_username).", "type": "string", "minLength": 1 }
+          },
+          "required": ["entity", "login"],
+          "additionalProperties": false
+        },
+        "rolesClaim": { "description": "Champ du jeton qui porte les rôles applicatifs (par défaut roles).", "type": "string", "minLength": 1 }
       },
       "required": ["provider"],
       "additionalProperties": false

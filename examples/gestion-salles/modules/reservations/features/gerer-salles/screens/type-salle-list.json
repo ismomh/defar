@@ -11,6 +11,7 @@
         "content": [
           {
             "button": {
+              "primary": true,
               "icon": "plus",
               "content": "Ajouter",
               "operation": "create"
@@ -23,6 +24,9 @@
       "table": {
         "bind": [
           "code",
+          "libelle"
+        ],
+        "sort": [
           "libelle"
         ]
       }

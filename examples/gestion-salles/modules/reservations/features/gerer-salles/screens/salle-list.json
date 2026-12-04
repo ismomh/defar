@@ -11,9 +11,11 @@
         "content": [
           {
             "button": {
+              "primary": true,
               "icon": "plus",
               "content": "Ajouter une salle",
-              "operation": "create"
+              "operation": "create",
+              "screen": "salle-detail"
             }
           },
           {
@@ -35,6 +37,18 @@
           "capacite",
           "active"
         ],
+        "sort": [
+          "nom"
+        ],
+        "search": [
+          "nom",
+          "localisation"
+        ],
+        "filters": [
+          "type",
+          "active"
+        ],
+        "screen": "salle-detail",
         "paged": true
       }
     }

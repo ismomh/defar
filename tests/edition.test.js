@@ -45,13 +45,13 @@ describe('espace de travail', () => {
       const e = ouvrirEspace(join(tmp, 'projet'), { catalogue: CATALOGUE });
       const { espace } = appliquerOperations(e, [
         { op: 'renommer', genre: 'entite', module: M, ancien: 'Salle', nouveau: 'Local' },
-        { op: 'supprimer', fichier: 'modules/reservations/features/gerer-salles/subscriptions.json', chemin: '' },
+        { op: 'supprimer', fichier: 'modules/reservations/features/gerer-salles/scenarios.json', chemin: '' },
       ]);
       const { ecrits, supprimes } = ecrireEspace(espace);
       assert.ok(ecrits.includes(DOMAINE) && ecrits.includes(ROLES));
       assert.ok(!ecrits.includes('app.json'), 'un fichier inchangé n\'est pas réécrit');
-      assert.deepEqual(supprimes, ['modules/reservations/features/gerer-salles/subscriptions.json']);
-      assert.ok(!existsSync(join(tmp, 'projet/modules/reservations/features/gerer-salles/subscriptions.json')));
+      assert.deepEqual(supprimes, ['modules/reservations/features/gerer-salles/scenarios.json']);
+      assert.ok(!existsSync(join(tmp, 'projet/modules/reservations/features/gerer-salles/scenarios.json')));
       assert.ok(JSON.parse(readFileSync(join(tmp, 'projet', DOMAINE), 'utf8')).entities.Local);
       const relu = await validerEspace(ouvrirEspace(join(tmp, 'projet'), { catalogue: CATALOGUE }));
       assert.equal(relu.valide, true, formaterAnomalies(relu.anomalies));
@@ -159,7 +159,7 @@ describe('opérations', () => {
       { op: 'ajouterAttribut', module: M, entite: 'Salle', attribut: 'etage', definition: { type: 'integer', min: 0 } },
       { op: 'modifierAttribut', module: M, entite: 'Salle', attribut: 'etage', changements: { required: true, min: null } },
       { op: 'ajouterRelation', module: M, entite: 'Salle', relation: 'responsable', definition: { kind: 'manyToOne', target: 'rh-socle:Agent' } },
-      { op: 'ajouterValeurEnumeration', module: M, enumeration: 'StatutReservation', code: 'ANNULEE', label: 'Annulée' },
+      { op: 'ajouterValeurEnumeration', module: M, enumeration: 'StatutReservation', code: 'REPORTEE', label: 'Reportée' },
       { op: 'accorderFonctionnalite', module: M, role: 'demandeur', fonctionnalite: 'gerer-salles' },
       { op: 'retirerFonctionnalite', module: M, role: 'demandeur', fonctionnalite: 'reserver-salle' },
       { op: 'supprimerAttribut', module: M, entite: 'Salle', attribut: 'photo' },
@@ -168,7 +168,7 @@ describe('opérations', () => {
     assert.deepEqual(salle.attributes.etage, { type: 'integer', required: true });
     assert.equal(salle.relations.responsable.target, 'rh-socle:Agent');
     assert.ok(!salle.attributes.photo);
-    assert.deepEqual(doc(espace, DOMAINE).enums.StatutReservation.values.at(-1), { code: 'ANNULEE', label: 'Annulée' });
+    assert.deepEqual(doc(espace, DOMAINE).enums.StatutReservation.values.at(-1), { code: 'REPORTEE', label: 'Reportée' });
     assert.deepEqual(doc(espace, ROLES).roles.demandeur.features, ['gerer-salles']);
   });
 
@@ -231,12 +231,12 @@ describe('comparaison', () => {
       { op: 'modifierAttribut', module: M, entite: 'Reservation', attribut: 'participants', changements: { required: true } },
       { op: 'remplacer', fichier: ROLES, chemin: '/roles/directeur/entities/Salle', valeur: 'write' },
       { op: 'accorderFonctionnalite', module: M, role: 'directeur', fonctionnalite: 'reserver-salle' },
-      { op: 'ajouterValeurEnumeration', module: M, enumeration: 'StatutReservation', code: 'ANNULEE', label: 'Annulée' },
+      { op: 'ajouterValeurEnumeration', module: M, enumeration: 'StatutReservation', code: 'REPORTEE', label: 'Reportée' },
     ]);
     assert.deepEqual(comparer(base, espace).map((c) => c.resume), [
       "Modification de l'attribut « objet » de « Réservation » : longueur maximale : 200 → 250 ; devient unique.",
       "Modification de l'attribut « participants » de « Réservation » : devient obligatoire.",
-      'Modification de la liste « StatutReservation » : valeur ANNULEE ajoutée.',
+      'Modification de la liste « StatutReservation » : valeur REPORTEE ajoutée.',
       'Le rôle « Directeur » a désormais accès à « Réserver une salle ».',
       'Droits du rôle « Directeur » sur « Salle » : lecture → modification.',
     ]);

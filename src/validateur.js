@@ -9,9 +9,13 @@ import { readFileSync } from 'node:fs';
 import { ajvPartage, valider } from './schemas.js';
 import { validateurCharge } from './types.js';
 import { REGLES_PLATEFORME, USAGES_EXPRESSION } from './regles.js';
+import {
+  verifierIdentite, verifierOperateursDeSession, verifierDomaineExecution, verifierAppelNotification, noterNotificationUtilisee, verifierNotifications,
+  indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude,
+} from './validateur-execution.js';
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
-const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles']);
+const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when']);
 /** Attributs du composant field, propre à la plateforme (le reste se déduit du domaine). */
 const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
 /** Composants dont bind peut être une liste (une colonne par chemin). */
@@ -62,20 +66,28 @@ class Verification {
 
   executer() {
     this.verifierManifeste();
+    verifierIdentite(this);
+    indexerDonnees(this);
     for (const m of this.modules.values()) {
       if (!this.examinable(m.nom)) continue;
       this.courant = m; // module dont on vérifie les fichiers (appels de règles dans les expressions)
       this.verifierRegles(m);
       this.verifierDescripteur(m);
       this.verifierDomaine(m);
+      verifierDomaineExecution(this, m);
       this.verifierElements(m);
       this.verifierEvenements(m);
       this.verifierAbonnements(m);
+      verifierNotifications(this, m);
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
       this.verifierEcrans(m);
+      verifierDonnees(this, m);
+      verifierScenarios(this, m);
       this.verifierReglesInutilisees(m);
+      verifierCompletude(this, m);
     }
+    verifierEssai(this);
     this.verifierCycles();
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
     if (!this.projet.catalogueFourni && nonVerifies.length) {
@@ -397,6 +409,7 @@ class Verification {
    * variables supplémentaires (paramètres d'une règle).
    */
   verifierExpression(entite, nomEntite, expr, fichier, base, { params = [], nature = 'paramètre de la règle', variablesInconnues = false } = {}) {
+    verifierOperateursDeSession(this, this.courant, expr, fichier, base);
     parcourirExpression(expr, (type, chemin, details) => {
       const ptr = pointeur(...base, ...chemin);
       if (type === 'regle') {
@@ -460,6 +473,11 @@ class Verification {
           return;
         }
         if (api.transition) this.verifierTransition(m, api.entity, api.transition, fichier, pointeur(...base, 'transition'));
+        if (api.filter) this.verifierAppelRegle(m, api.filter, fichier, pointeur(...base, 'filter'), { usages: new Set(['filter']), entite: api.entity });
+        (api.sort ?? []).forEach((tri, j) => {
+          const probleme = this.problemeDeChemin(m, entite, api.entity, tri.replace(/^-/, ''));
+          if (probleme) this.erreur('reference-inconnue', fichier, pointeur(...base, 'sort', j), `${probleme} (sort « ${tri} »)`);
+        });
         (api.fields ?? []).forEach((champ, j) => {
           if (!this.membre(entite, champ)) {
             this.erreur('reference-inconnue', fichier, pointeur(...base, 'fields', j), `« ${champ} » n'est ni un attribut ni une relation de « ${api.entity} »`);
@@ -647,6 +665,7 @@ class Verification {
         params: Object.fromEntries((attentes.params ?? []).map((p) => [p, null])),
       })),
       verifierEvenement: (nom, chemin, { entity } = {}) => this.verifierEmission(m, nom, fichier, ptr(chemin), entity),
+      verifierNotification: (id, chemin, { entity } = {}) => verifierAppelNotification(this, m, id, fichier, ptr(chemin), { entity }),
       erreur: (code, chemin, message) => this.erreur(code, fichier, ptr(chemin), message),
       avertissement: (code, chemin, message) => this.avertissement(code, fichier, ptr(chemin), message),
     };
@@ -718,8 +737,9 @@ class Verification {
   /**
    * Événement écouté : du module, ou préfixé et exporté par une dépendance. Renvoie sa définition,
    * undefined si elle n'est pas disponible (catalogue absent), ou null après avoir signalé l'erreur.
+   * sansUses : ne pas rappeler que l'événement manque dans uses (l'abonnement le signale déjà).
    */
-  resoudreEvenement(m, ref, fichier, chemin) {
+  resoudreEvenement(m, ref, fichier, chemin, { sansUses = false } = {}) {
     const [prefixe, nom] = ref.includes(':') ? ref.split(':') : [m.nom, ref];
     if (prefixe === m.nom) {
       if (m.evenementsPresents && !m.events) return undefined;
@@ -732,7 +752,7 @@ class Verification {
       this.erreur('dependance-non-declaree', fichier, chemin, `« ${ref} » : le module « ${m.nom} » ne déclare pas de dépendance vers « ${prefixe} »`);
       return null;
     }
-    if (dep.uses && !dep.uses.includes(`events.${nom}`)) {
+    if (!sansUses && dep.uses && !dep.uses.includes(`events.${nom}`)) {
       this.avertissement('absent-de-uses', fichier, chemin, `« ${ref} » est écouté mais events.${nom} ne figure pas dans uses de la dépendance`);
     }
     const cible = this.examinable(prefixe);
@@ -759,8 +779,12 @@ class Verification {
         } else {
           ids.set(abonnement.id, nomFeature);
         }
+        const modele = abonnement.reaction?.notify?.template;
+        if (modele) noterNotificationUtilisee(this, m, modele);
         const def = this.resoudreEvenement(m, abonnement.event, fichier, pointeur(...base, 'event'));
         if (def === null) return;
+        // Modèle de notification : il doit porter sur l'événement écouté.
+        if (modele) verifierAppelNotification(this, m, modele, fichier, pointeur(...base, 'reaction', 'notify', 'template'), def ? { event: abonnement.event } : {});
         // Variables des expressions : champs de la charge utile (non vérifiées si l'événement est inconnu).
         const options = def ? { params: Object.keys(def.payload), nature: `champ de la charge utile de « ${abonnement.event} »` } : { variablesInconnues: true };
         const expression = (expr, chemin) => this.verifierExpression(null, null, expr, fichier, chemin, options);
@@ -1075,17 +1099,20 @@ class Verification {
       }
     }
 
+    // Entité à laquelle se rapportent les liaisons du composant : la sienne (entity, relation) ou celle de l'écran.
+    const local = this.entiteDuComposant(corps, chemin, ctx);
     if (corps.bind !== undefined) {
       const liste = Array.isArray(corps.bind);
       if (liste && !COMPOSANTS_A_COLONNES.has(nomWf)) {
         this.erreur('bind-multiple', fichier, pointeur(...chemin, 'bind'), `seuls un tableau ou une liste acceptent plusieurs bind ; « ${nom} » n'en prend qu'un`);
-      } else if (ctx.ecranSansEntite) {
+      } else if (local.sansEntite) {
         this.erreur('bind-sans-entite', fichier, pointeur(...chemin, 'bind'), "bind impossible : l'écran ne déclare pas d'entité");
-      } else if (ctx.entite) {
+      } else if (local.entite) {
         const chemins = liste ? corps.bind : [corps.bind];
-        chemins.forEach((b, i) => this.verifierBind(ctx, b, pointeur(...chemin, 'bind', ...(liste ? [i] : []))));
+        chemins.forEach((b, i) => this.verifierBind(local, b, pointeur(...chemin, 'bind', ...(liste ? [i] : []))));
       }
     }
+    this.verifierAjoutsEcran(corps, chemin, ctx, local);
 
     if (corps.transition && ctx.entite) this.verifierTransition(ctx.m, ctx.nomEntite, corps.transition, fichier, pointeur(...chemin, 'transition'));
 
@@ -1102,6 +1129,62 @@ class Verification {
 
     if (corps.content !== undefined) this.parcourirContenu(corps.content, [...chemin, 'content'], ctx);
     for (const [slot, contenu] of Object.entries(corps.slots ?? {})) this.parcourirContenu(contenu, [...chemin, 'slots', slot], ctx);
+  }
+
+  /**
+   * Entité à laquelle se rapportent bind, sort, search et filters d'un composant : celle que désigne
+   * son attribut entity (tableau de bord), la cible de sa relation, sinon celle de l'écran.
+   */
+  entiteDuComposant(corps, chemin, ctx) {
+    const { m, fichier } = ctx;
+    if (corps.entity !== undefined) {
+      const entite = m.domain.entities[corps.entity] ?? null;
+      if (!entite) this.erreur('reference-inconnue', fichier, pointeur(...chemin, 'entity'), `l'entité « ${corps.entity} » n'existe pas dans le module « ${m.nom} »`);
+      return { m, fichier, entite, nomEntite: corps.entity, sansEntite: false };
+    }
+    if (corps.relation !== undefined && ctx.entite) {
+      const relation = ctx.entite.relations?.[corps.relation];
+      if (!relation) {
+        this.erreur('reference-inconnue', fichier, pointeur(...chemin, 'relation'), `« ${corps.relation} » n'est pas une relation de « ${ctx.nomEntite} »`);
+        return { m, fichier, entite: null, nomEntite: null, sansEntite: false };
+      }
+      if (relation.kind !== 'oneToMany' && relation.kind !== 'manyToMany') {
+        this.erreur('relation-invalide', fichier, pointeur(...chemin, 'relation'), `« ${corps.relation} » mène à un seul élément : un tableau affiche une relation vers plusieurs éléments`);
+      }
+      const [prefixe, nomCible] = relation.target.includes(':') ? relation.target.split(':') : [m.nom, relation.target];
+      const cible = prefixe === m.nom ? m : this.examinable(prefixe);
+      return { m: cible ?? m, fichier, entite: cible?.domain?.entities?.[nomCible] ?? null, nomEntite: relation.target, sansEntite: false };
+    }
+    return { m, fichier, entite: ctx.entite, nomEntite: ctx.nomEntite, sansEntite: ctx.ecranSansEntite };
+  }
+
+  /** Ajouts de la plateforme qui précisent l'exécution : navigation, requête d'un tableau, condition d'affichage. */
+  verifierAjoutsEcran(corps, chemin, ctx, local) {
+    const { m, fichier } = ctx;
+    if (corps.screen !== undefined) {
+      const ecrans = this.ecrans(m);
+      if (ecrans && !ecrans.has(corps.screen)) {
+        this.erreur('ecran-introuvable', fichier, pointeur(...chemin, 'screen'), `l'écran « ${corps.screen} » n'existe dans aucune fonctionnalité du module (fichier screens/${corps.screen}.json)`);
+      }
+    }
+    const entiteRegle = local.m === m ? local.nomEntite : null;
+    if (corps.filter !== undefined) this.verifierAppelRegle(m, corps.filter, fichier, pointeur(...chemin, 'filter'), { usages: new Set(['filter']), entite: entiteRegle });
+    if (corps.when !== undefined) this.verifierAppelRegle(m, corps.when, fichier, pointeur(...chemin, 'when'), { usages: new Set(['condition']), entite: ctx.nomEntite ?? null });
+    // Sans entité, une seule anomalie par composant (celle du bind s'il y en a un).
+    let sansEntiteSignale = corps.bind !== undefined && Boolean(local.sansEntite);
+    for (const attribut of ['sort', 'search', 'filters']) {
+      (corps[attribut] ?? []).forEach((valeur, i) => {
+        const ptr = pointeur(...chemin, attribut, i);
+        if (local.sansEntite) {
+          if (!sansEntiteSignale) this.erreur('bind-sans-entite', fichier, ptr, `${attribut} impossible : ni l'écran ni le composant ne déclarent d'entité`);
+          sansEntiteSignale = true;
+          return;
+        }
+        if (!local.entite) return;
+        const probleme = this.problemeDeChemin(local.m, local.entite, local.nomEntite, attribut === 'sort' ? valeur.replace(/^-/, '') : valeur);
+        if (probleme) this.erreur('reference-inconnue', fichier, ptr, `${probleme} (${attribut} « ${valeur} »)`);
+      });
+    }
   }
 
   /** Vérifie un chemin « attribut » ou « relation.….attribut » depuis l'entité de l'écran. */
@@ -1122,12 +1205,14 @@ class Verification {
     for (const [i, segment] of segments.entries()) {
       if (!this.membre(entite, segment)) return `« ${segment} » n'est ni un attribut ni une relation de « ${nomEntite} »`;
       if (i === segments.length - 1) return null;
-      const relation = entite.relations?.[segment];
-      if (!relation) return `« ${segment} » est un attribut de « ${nomEntite} » : le chemin « ${chemin} » ne peut pas aller plus loin`;
-      const [prefixe, nomCible] = relation.target.includes(':') ? relation.target.split(':') : [module.nom, relation.target];
+      // Un attribut de type reference se traverse comme une relation vers un seul élément.
+      const attribut = entite.attributes?.[segment];
+      const cible = entite.relations?.[segment]?.target ?? (attribut?.type === 'reference' ? attribut.reference : null);
+      if (!cible) return `« ${segment} » est un attribut de « ${nomEntite} » : le chemin « ${chemin} » ne peut pas aller plus loin`;
+      const [prefixe, nomCible] = cible.includes(':') ? cible.split(':') : [module.nom, cible];
       if (prefixe !== module.nom) module = this.examinable(prefixe);
       entite = module?.domain?.entities?.[nomCible];
-      nomEntite = relation.target;
+      nomEntite = cible;
       if (!entite) return null;
     }
     return null;

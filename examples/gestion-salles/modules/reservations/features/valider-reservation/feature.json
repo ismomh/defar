@@ -14,6 +14,8 @@
       "operation": "list",
       "entity": "Reservation",
       "fields": ["objet", "salle", "debut", "fin", "participants"],
+      "filter": "validees",
+      "sort": ["debut"],
       "visibility": "external",
       "version": 1,
       "auth": "oauth2"

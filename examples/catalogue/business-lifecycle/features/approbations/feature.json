@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "approbations",
+  "label": "Approbations",
+  "description": "Règles fournies par le moteur de workflow sur les décisions d'approbation en attente."
+}

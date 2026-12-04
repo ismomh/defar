@@ -5,22 +5,16 @@
   "entity": "Reservation",
   "stateField": "statut",
   "initial": "BROUILLON",
-  "final": [
-    "VALIDEE",
-    "REJETEE"
-  ],
+  "final": ["REJETEE", "ANNULEE"],
+  "editableStates": ["BROUILLON"],
   "transitions": [
     {
       "id": "soumettre",
       "label": "Soumettre",
       "from": "BROUILLON",
       "to": "SOUMISE",
-      "roles": [
-        "demandeur"
-      ],
-      "when": {
-        "rule": "capaciteMax"
-      }
+      "roles": ["demandeur"],
+      "when": { "rule": "capaciteMax" }
     },
     {
       "id": "valider",
@@ -29,17 +23,8 @@
       "to": "VALIDEE",
       "approval": "circuit-validation",
       "onComplete": [
-        {
-          "notify": {
-            "to": {
-              "var": "demandeur"
-            },
-            "template": "reservation-validee"
-          }
-        },
-        {
-          "emit": "ReservationValidee"
-        }
+        { "notify": { "to": { "var": "demandeur" }, "template": "reservation-validee" } },
+        { "emit": "ReservationValidee" }
       ]
     },
     {
@@ -47,40 +32,41 @@
       "label": "Rejeter",
       "from": "SOUMISE",
       "to": "REJETEE",
-      "roles": [
-        "gestionnaire"
-      ],
-      "requires": [
-        "commentaire"
+      "roles": ["gestionnaire"],
+      "requires": ["commentaire"],
+      "onComplete": [
+        { "notify": { "to": { "var": "demandeur" }, "template": "reservation-rejetee" } }
       ]
+    },
+    {
+      "id": "annuler",
+      "label": "Annuler",
+      "from": ["SOUMISE", "VALIDEE"],
+      "to": "ANNULEE",
+      "roles": ["demandeur", "gestionnaire"]
     }
   ],
   "approvals": {
     "circuit-validation": {
       "label": "Validation d'une réservation",
       "mode": "sequential",
+      "onReject": "rejeter",
+      "onNoApprover": "skip",
       "steps": [
         {
           "label": "Chef de service",
-          "approver": {
-            "rule": "chefDuDemandeur"
-          },
+          "approver": { "rule": "chefDuDemandeur" },
           "timeout": "P2D",
           "onTimeout": "remind"
         },
         {
+          "label": "Gestionnaire des salles",
+          "approver": { "role": "gestionnaire" }
+        },
+        {
           "label": "Directeur",
-          "approver": {
-            "role": "directeur"
-          },
-          "when": {
-            ">": [
-              {
-                "var": "participants"
-              },
-              50
-            ]
-          }
+          "approver": { "role": "directeur" },
+          "when": { ">": [{ "var": "participants" }, 50] }
         }
       ]
     }

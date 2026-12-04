@@ -5,14 +5,15 @@
       "label": "Capacité de la salle respectée",
       "usage": "condition",
       "entity": "Reservation",
-      "expr": { "<=": [{ "var": "participants" }, { "var": "salle.capacite" }] }
+      "expr": { "<=": [{ "var": "participants" }, { "var": "salle.capacite" }] },
+      "message": "Le nombre de participants dépasse la capacité de la salle"
     },
     "pasDeChevauchement": {
       "label": "Pas de double réservation",
       "usage": "validation",
       "entity": "Reservation",
       "toImplement": true,
-      "description": "Une salle ne peut pas être réservée deux fois sur des créneaux qui se chevauchent (hors réservations rejetées).",
+      "description": "Une salle ne peut pas être réservée deux fois sur des créneaux qui se chevauchent. Deux créneaux qui se suivent (l'un finit quand l'autre commence) ne se chevauchent pas. Les réservations rejetées ou annulées ne comptent pas ; les brouillons comptent.",
       "message": "La salle est déjà réservée sur ce créneau"
     },
     "chefDuDemandeur": {
@@ -21,6 +22,13 @@
       "entity": "Reservation",
       "rule": "rh-socle:managerOf",
       "with": { "of": { "var": "demandeur" } }
+    },
+    "mesReservations": {
+      "label": "Mes réservations",
+      "usage": "filter",
+      "entity": "Reservation",
+      "rule": "currentUser",
+      "with": { "field": "demandeur" }
     }
   }
 }

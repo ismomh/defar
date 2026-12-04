@@ -97,10 +97,51 @@
           "items": { "$ref": "../module/v1.json#/$defs/kebabName" },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "screen": {
+          "description": "Ajout de la plateforme : écran du module ouvert par le bouton, le lien ou une ligne du tableau.",
+          "$ref": "../module/v1.json#/$defs/kebabName"
+        },
+        "entity": {
+          "description": "Ajout de la plateforme : entité du module affichée par le composant, quand ce n'est pas celle de l'écran (tableau de bord).",
+          "$ref": "../domain/v1.json#/$defs/typeName"
+        },
+        "relation": {
+          "description": "Ajout de la plateforme : relation vers plusieurs éléments de l'entité de l'écran, dont le tableau affiche les éléments liés.",
+          "$ref": "../domain/v1.json#/$defs/memberName"
+        },
+        "filter": {
+          "description": "Ajout de la plateforme : règle de type filter qui restreint les lignes d'un tableau, d'une liste ou d'un indicateur.",
+          "$ref": "../rules/v1.json#/$defs/ruleRef"
+        },
+        "sort": {
+          "description": "Ajout de la plateforme : tri initial ; chemins d'attributs, préfixés par - pour un tri décroissant.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^-?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "search": {
+          "description": "Ajout de la plateforme : attributs de texte dans lesquels la zone de recherche du tableau cherche.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/bindPath" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "filters": {
+          "description": "Ajout de la plateforme : attributs et relations proposés comme filtres au-dessus du tableau.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/bindPath" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "when": {
+          "description": "Ajout de la plateforme : règle de type condition ; le composant n'est affiché que si elle est vraie.",
+          "$ref": "../rules/v1.json#/$defs/ruleRef"
         }
       },
       "patternProperties": {
-        "^(?!(content|slots|bind|transition|operation|roles)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
+        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|when)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
       },
       "additionalProperties": false,
       "allOf": [

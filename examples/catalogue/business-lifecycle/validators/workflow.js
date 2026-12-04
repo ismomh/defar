@@ -35,6 +35,7 @@ export default function verifierWorkflow(workflow, ctx) {
   }
   const finals = new Set(workflow.final ?? []);
   (workflow.final ?? []).forEach((etat, i) => verifierEtat(etat, ['final', i]));
+  (workflow.editableStates ?? []).forEach((etat, i) => verifierEtat(etat, ['editableStates', i]));
 
   const approvals = workflow.approvals ?? {};
   const approvalsUtilises = new Set();
@@ -80,6 +81,7 @@ export default function verifierWorkflow(workflow, ctx) {
       } else {
         ctx.verifierExpression(workflow.entity, to, [...chemin, 'notify', 'to']);
       }
+      ctx.verifierNotification?.(action.notify.template, [...chemin, 'notify', 'template'], { entity: workflow.entity });
     }
     if (action.emit) ctx.verifierEvenement(action.emit, [...chemin, 'emit'], { entity: workflow.entity });
     if (action.set) {
@@ -99,6 +101,18 @@ export default function verifierWorkflow(workflow, ctx) {
   for (const [id, circuit] of Object.entries(approvals)) {
     if (!approvalsUtilises.has(id)) {
       ctx.avertissement('circuit-inutilise', ['approvals', id], `le circuit d'approbation « ${id} » n'est utilisé par aucune transition`);
+    }
+    if (circuit.onReject) {
+      const refus = workflow.transitions.find((t) => t.id === circuit.onReject);
+      const departs = new Set(workflow.transitions.filter((t) => t.approval === id).flatMap((t) => [t.from].flat()));
+      if (!refus) {
+        ctx.erreur('reference-inconnue', ['approvals', id, 'onReject'], `la transition de refus « ${circuit.onReject} » n'existe pas`);
+      } else if (refus.approval) {
+        ctx.erreur('transition-de-refus-invalide', ['approvals', id, 'onReject'], `la transition de refus « ${circuit.onReject} » ne peut pas porter elle-même un circuit d'approbation`);
+      } else if (departs.size && ![...departs].every((etat) => [refus.from].flat().includes(etat))) {
+        ctx.erreur('transition-de-refus-invalide', ['approvals', id, 'onReject'],
+          `la transition de refus « ${circuit.onReject} » doit partir des mêmes états que les transitions soumises au circuit (${[...departs].join(', ')})`);
+      }
     }
     circuit.steps.forEach((etape, i) => {
       const base = ['approvals', id, 'steps', i];

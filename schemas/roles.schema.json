@@ -18,7 +18,7 @@
 
   "$defs": {
     "access": {
-      "description": "read : consultation ; write : consultation et modification ; none : aucun accès (pour retirer un attribut).",
+      "description": "read : consultation ; write : consultation, création, modification et suppression ; none : aucun accès (pour retirer un attribut).",
       "enum": ["read", "write", "none"]
     },
 
@@ -60,6 +60,9 @@
           "additionalProperties": { "$ref": "#/$defs/access" },
           "minProperties": 1
         },
+        "create": { "description": "Avec write : false retire le droit de créer.", "type": "boolean" },
+        "update": { "description": "Avec write : false retire le droit de modifier.", "type": "boolean" },
+        "delete": { "description": "Avec write : false retire le droit de supprimer.", "type": "boolean" },
         "filter": { "$ref": "#/$defs/filter" }
       },
       "required": ["access"],

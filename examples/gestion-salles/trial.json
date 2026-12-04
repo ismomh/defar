@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": { "label": "Awa Diop, agent du service des études", "login": "A001", "roles": ["agent"] },
+    "moussa": { "label": "Moussa Fall, chef du service des études", "login": "A002", "roles": ["agent"] },
+    "fatou": { "label": "Fatou Ndiaye, gestionnaire des salles", "login": "A003", "roles": ["agent", "gestionnaire-salles"] },
+    "ibrahima": { "label": "Ibrahima Sow, directeur général", "login": "A004", "roles": ["agent", "directeur"] },
+    "mariama": { "label": "Mariama Ba, agent du service logistique", "login": "A005", "roles": ["agent"] }
+  }
+}

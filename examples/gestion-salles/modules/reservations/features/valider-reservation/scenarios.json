@@ -1,0 +1,114 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "grande-reunion",
+      "label": "Au-delà de 50 participants, le directeur approuve après le gestionnaire",
+      "steps": [
+        {
+          "as": "moussa", "create": "Reservation", "name": "assemblee",
+          "with": { "objet": "Assemblée générale", "salle": "Teranga", "debut": "2027-01-12T09:00", "fin": "2027-01-12T17:00", "participants": 80 }
+        },
+        {
+          "label": "Moussa dirige son service : son chef est le directeur",
+          "as": "moussa", "transition": "soumettre", "on": "assemblee",
+          "expect": { "awaiting": ["ibrahima"], "notified": [{ "to": "ibrahima", "template": "approval-requested" }] }
+        },
+        { "as": "ibrahima", "transition": "valider", "on": "assemblee", "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["fatou"] } },
+        {
+          "label": "Après le gestionnaire, l'étape du directeur s'ouvre",
+          "as": "fatou", "transition": "valider", "on": "assemblee",
+          "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["ibrahima"], "notified": [{ "to": "ibrahima", "template": "approval-requested" }] }
+        },
+        {
+          "label": "Le directeur approuve : la réservation est validée et les gestionnaires préparent la salle",
+          "as": "ibrahima", "transition": "valider", "on": "assemblee",
+          "expect": {
+            "values": { "statut": "VALIDEE" },
+            "awaiting": [],
+            "notified": [{ "to": "moussa", "template": "reservation-validee" }, { "to": "fatou", "template": "preparer-salle" }],
+            "emitted": ["ReservationValidee"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "demande-du-directeur",
+      "label": "Le directeur n'a pas de chef et ne valide pas sa propre demande : ces étapes sont passées",
+      "steps": [
+        {
+          "as": "ibrahima", "create": "Reservation", "name": "seminaire-direction",
+          "with": { "objet": "Séminaire de direction", "salle": "Teranga", "debut": "2027-01-13T09:00", "fin": "2027-01-13T18:00", "participants": 60 }
+        },
+        {
+          "label": "Sans chef de service, la demande arrive directement au gestionnaire",
+          "as": "ibrahima", "transition": "soumettre", "on": "seminaire-direction",
+          "expect": { "awaiting": ["fatou"], "notified": [{ "to": "fatou", "template": "approval-requested" }], "cannot": ["valider"] }
+        },
+        {
+          "label": "L'étape du directeur est passée, puisqu'il est le demandeur",
+          "as": "fatou", "transition": "valider", "on": "seminaire-direction",
+          "expect": {
+            "values": { "statut": "VALIDEE" },
+            "notified": [{ "to": "ibrahima", "template": "reservation-validee" }, { "to": "fatou", "template": "preparer-salle" }]
+          }
+        }
+      ]
+    },
+    {
+      "id": "refus-du-chef-de-service",
+      "label": "L'approbateur refuse en donnant un motif ; le demandeur est prévenu",
+      "description": "Le point projet d'Awa attend la décision de son chef de service, Moussa.",
+      "steps": [
+        { "as": "moussa", "read": "point-projet", "expect": { "awaiting": ["moussa"], "can": ["valider", "rejeter"], "cannot": ["update", "delete", "annuler"] } },
+        { "label": "Le demandeur ne décide pas de sa propre demande", "as": "awa", "read": "point-projet", "expect": { "cannot": ["valider", "rejeter"] } },
+        { "as": "awa", "transition": "valider", "on": "point-projet", "expect": { "refused": "transition-forbidden" } },
+        { "label": "Un rejet sans motif est refusé", "as": "moussa", "transition": "rejeter", "on": "point-projet", "expect": { "refused": "required" } },
+        {
+          "as": "moussa", "transition": "rejeter", "on": "point-projet", "with": { "commentaire": "Réunion à tenir en visioconférence" },
+          "expect": {
+            "values": { "statut": "REJETEE", "commentaire": "Réunion à tenir en visioconférence" },
+            "awaiting": [],
+            "notified": [{ "to": "awa", "template": "reservation-rejetee" }]
+          }
+        },
+        { "label": "Une fois rejetée, la réservation est close", "as": "fatou", "read": "point-projet", "expect": { "cannot": ["valider", "rejeter", "annuler", "update"] } }
+      ]
+    },
+    {
+      "id": "rejet-par-le-gestionnaire",
+      "label": "Le gestionnaire des salles rejette une demande sans attendre son tour d'approbation",
+      "steps": [
+        { "label": "Ce n'est pas encore à lui d'approuver", "as": "fatou", "read": "point-projet", "expect": { "can": ["rejeter", "annuler"], "cannot": ["valider"] } },
+        { "as": "fatou", "transition": "valider", "on": "point-projet", "expect": { "refused": "transition-forbidden" } },
+        {
+          "as": "fatou", "transition": "rejeter", "on": "point-projet", "with": { "commentaire": "Salle réquisitionnée pour des travaux" },
+          "expect": { "values": { "statut": "REJETEE" }, "awaiting": [], "notified": [{ "to": "awa", "template": "reservation-rejetee" }] }
+        }
+      ]
+    },
+    {
+      "id": "relance-de-l-approbateur",
+      "label": "Sans décision au bout de deux jours, le chef de service est relancé",
+      "steps": [
+        { "wait": "P1D", "expect": { "notified": [] } },
+        { "wait": "P2D", "expect": { "notified": [{ "to": "moussa", "template": "approval-reminder" }] } },
+        { "label": "Une fois la décision prise, plus de relance", "as": "moussa", "transition": "valider", "on": "point-projet", "expect": { "awaiting": ["fatou"] } },
+        { "wait": "P5D", "expect": { "notified": [] } }
+      ]
+    },
+    {
+      "id": "reservations-a-valider",
+      "label": "L'écran « Réservations à valider » ne montre à chacun que ce qui attend sa décision",
+      "covers": ["screens.reservation-validation", "rules.aTraiter"],
+      "steps": [
+        { "label": "Rien n'attend encore le gestionnaire", "as": "fatou", "list": "Reservation", "screen": "reservation-validation", "expect": { "count": 0 } },
+        { "label": "Le chef de service n'a pas cet écran : il décide depuis ses tâches", "as": "moussa", "list": "Reservation", "screen": "reservation-validation", "expect": { "refused": "forbidden" } },
+        { "as": "moussa", "list": "Reservation", "filter": "aTraiter", "expect": { "count": 1, "contains": ["point-projet"] } },
+        { "as": "moussa", "transition": "valider", "on": "point-projet" },
+        { "label": "Après l'accord du chef de service, la demande apparaît chez le gestionnaire", "as": "fatou", "list": "Reservation", "screen": "reservation-validation", "expect": { "count": 1, "contains": ["point-projet"] } },
+        { "as": "ibrahima", "list": "Reservation", "screen": "reservation-validation", "expect": { "count": 0 } }
+      ]
+    }
+  ]
+}

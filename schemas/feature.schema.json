@@ -70,6 +70,14 @@
           "uniqueItems": true
         },
         "transition": { "description": "Identifiant de la transition du workflow.", "type": "string", "minLength": 1 },
+        "filter": { "description": "Pour list : règle de type filter qui restreint les instances rendues.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
+        "sort": {
+          "description": "Pour list : tri ; chemins d'attributs, préfixés par - pour un tri décroissant.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^-?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
         "inputs": { "$ref": "#/$defs/payload" },
         "outputs": { "$ref": "#/$defs/payload" },
         "visibility": {
