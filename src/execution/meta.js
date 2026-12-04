@@ -14,7 +14,8 @@ export function metaPublique(moteur) {
     version: app.version,
     locale: app.locale,
     designSystem: app.designSystem,
-    auth: moteur.modeEssai ? { mode: 'essai' } : { mode: 'oidc', provider: app.auth?.provider ?? null },
+    // En production, l'émetteur et le client OIDC viennent de la configuration du serveur, pas du modèle.
+    auth: moteur.modeEssai ? { mode: 'essai' } : { mode: 'oidc', issuer: moteur.oidc?.issuer ?? null, clientId: moteur.oidc?.clientId ?? null, scope: moteur.oidc?.scope ?? 'openid profile' },
     trial: moteur.modeEssai || undefined,
   });
 }

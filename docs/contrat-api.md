@@ -153,7 +153,7 @@ Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contr
 
 | Chemin | Contenu |
 |---|---|
-| `GET /api/meta/public` | Anonyme : `name`, `label`, `version`, `locale`, `designSystem`, `auth` (`{ "mode": "oidc", "provider": … }` ou `{ "mode": "essai" }`), `trial` (vrai en mode essai) |
+| `GET /api/meta/public` | Anonyme : `name`, `label`, `version`, `locale`, `designSystem`, `auth` (`{ "mode": "oidc", "issuer", "clientId", "scope" }` — de quoi ouvrir une session par le parcours « code d'autorisation avec PKCE » — ou `{ "mode": "essai" }`), `trial` (vrai en mode essai) |
 | `GET /api/meta/session` | Utilisateur courant : `id`, `login`, `label`, `roles` (applicatifs), `moduleRoles`, `userEntity`, `record` (`{ "id", "_display" }` de son enregistrement, ou `null`) |
 | `GET /api/meta/app` | Le modèle **vu par l'utilisateur courant** : `format` (`defar-meta/1`), `app`, `modules`, `menu`, `features`, `screens`, `entities`, `enums`, `workflows` |
 
