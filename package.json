@@ -9,7 +9,9 @@
     "valider": "node bin/valider.js",
     "scenarios": "node bin/scenarios.js",
     "essayer": "node bin/essayer.js",
-    "resoudre": "node bin/resoudre.js"
+    "resoudre": "node bin/resoudre.js",
+    "fabriquer": "node bin/fabriquer.js",
+    "implementer": "node bin/implementer.js"
   },
   "engines": {
     "node": ">=20"
@@ -23,6 +25,8 @@
     "defar-valider": "bin/valider.js",
     "defar-scenarios": "bin/scenarios.js",
     "defar-essayer": "bin/essayer.js",
-    "defar-resoudre": "bin/resoudre.js"
+    "defar-resoudre": "bin/resoudre.js",
+    "defar-fabriquer": "bin/fabriquer.js",
+    "defar-implementer": "bin/implementer.js"
   }
 }
