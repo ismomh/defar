@@ -1,1 +1,0 @@
-{ "entities": { "Reservation": { "label": { "singular": "Réservation", "plural": "Réservations" }, "attributes": { "fin": { "type": "datetime" } }, "constraints": [{ "rule": "toImplement" }] } } }

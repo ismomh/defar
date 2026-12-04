@@ -27,6 +27,8 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - Accès aux fonctionnalités déclaré **uniquement** dans `roles.json` (rôle → fonctionnalités) ; `feature.json` ne liste pas ses rôles.
 - Types d'éléments (workflow…) : le module fournisseur apporte dans `elementTypes` un **JSON Schema** et un **validateur JS** facultatif (contrat dans `docs/types-elements.md`) ; le type est résolu par la dépendance déclarée, sans champ `provider`.
 - Événements dans le **noyau** : `events.json` (racine du module) et `subscriptions.json` (fonctionnalité) ; visibilité par `exports.events` (+ `external` pour les tiers), émission déclarée par l'émetteur (`emit`) ou par `lifecycle`.
+- Éléments désignés par leur **nom**, sans identifiant caché ; le **renommage** est une opération tracée de l'outillage, qui met à jour toutes les références.
+- Une règle `validation` portant sur une entité s'applique **d'office** ; les contraintes du domaine n'ont pas de niveau `toImplement` (une validation non exprimable devient une règle nommée).
 - Écrans : contenu **au format JSON de wf tel quel** (nœud = objet à une clé), plus les ajouts de la plateforme : composant `field`, attributs `bind`, `transition`, `operation`, `roles` (rôles du module).
 
 ## Conventions

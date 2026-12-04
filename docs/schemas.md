@@ -25,7 +25,7 @@ Validés le 1er décembre 2026.
 - **Options par type** : un attribut n'accepte que les options de son type (`maxLength` sur un `integer` est refusé). Ajouts : `scale` pour `decimal`/`amount`, `currency` au format ISO 4217, `maxSize` du type `5MB`, `accept` en types MIME ou extensions.
 - **Dates et heures** : bornes au format ISO, fuseau facultatif ; heure locale `HH:MM[:SS]`.
 - **Attribut calculé** : `computed` exige une `description` et soit `expr` (JSON Logic), soit `"toImplement": true`.
-- **Contraintes prédéfinies** : `after`, `before`, `greaterThan`, `lessThan` (comparaison à un attribut `than` ou à une valeur `value`), `between`, `requiredIf` (condition JSON Logic `when`), plus `expr` et `toImplement`. Liste fermée pour l'instant ; elle s'ouvrira avec la bibliothèque de règles.
+- **Contraintes prédéfinies** : `after`, `before`, `greaterThan`, `lessThan` (comparaison à un attribut `than` ou à une valeur `value`), `between`, `requiredIf` (condition JSON Logic `when`), plus `expr`. Le niveau `toImplement` est passé aux règles de validation (décision du 4 décembre 2026).
 - **Composition** : refusée vers l'entité d'un autre module.
 - **Comportements** : `history` (historisation) et `dataScope` (nom de la relation qui porte le cloisonnement) en plus des trois comportements par défaut.
 - **Chemins d'éléments** (`uses`, `extensionPoints`, `customizations`) : `catégorie.nom[.sous-élément]`, catégories `entities`, `enums`, `roles`, `rules`, `screens`, `features`, `api`, `events`, `elementTypes`.
@@ -108,3 +108,8 @@ Décidé le 1er décembre 2026 : les événements sont des fichiers du **noyau**
 - `version` obligatoire pour tout événement (la spec le demande sans distinguer interne et externe).
 - Réactions : `notify`, `create`, `callApi`, `toImplement`. « Démarrer un workflow » passe par `create` (une nouvelle instance démarre dans l'état initial de son workflow) ; « mettre à jour une entité » reste à `toImplement` tant qu'on ne sait pas désigner l'instance visée.
 - Le transport (mémoire, Kafka, RabbitMQ, webhooks) n'est pas encore configurable dans `app.json`.
+
+## Décisions du 4 décembre 2026
+
+- **Désignation par le nom** : pas d'identifiant technique caché dans les fichiers. Le renommage est une opération de l'outillage (mise à jour de toutes les références, trace dans l'historique, rejouée à l'intégration) ; voir la section 3 de la spec.
+- **Contraintes du domaine sans `toImplement`** : `constraints` n'accepte plus que les contraintes prédéfinies et `expr`. Une validation non exprimable devient une règle `validation` de `rules.json` portant sur l'entité, **appliquée d'office** à chaque création ou modification. Les autres règles ne s'appliquent que si on les appelle ; une règle du module que rien n'applique (ni appel, ni export, ni point d'extension) déclenche l'avertissement `regle-jamais-appliquee`. Les attributs calculés gardent `toImplement`.

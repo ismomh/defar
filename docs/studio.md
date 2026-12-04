@@ -98,6 +98,8 @@ Une vue par bloc, chacune avec sa propre surface de saisie.
 - Un **diagramme des relations** en lecture et navigation ; la saisie se fait sur les fiches.
 - L'**import de tableur** propose des entités, des attributs typés et des listes de référence.
 - Les listes de référence et les énumérations sont créées depuis l'attribut qui les utilise.
+- La fiche affiche aussi les **règles de validation** de `rules.json` qui visent l'entité : elles s'appliquent d'office, à côté des contraintes du domaine.
+- **Renommer** une entité, un attribut ou une relation met à jour toutes les références en une étape ; le studio montre auparavant la liste des éléments touchés.
 
 **Écrans** (`screens/*.json`)
 
@@ -253,14 +255,14 @@ Avant de proposer la cinquième ligne, l'assistant a demandé : « Pour un rejet
 
 Le flux va toujours **du modèle vers le code** : aucune synchronisation du code vers les métadonnées.
 
-**Exemple.** Dans le module `reservations`, trois éléments sont à développer : la règle *pasDeChevauchement*, la contrainte du domaine « une salle ne peut pas être réservée deux fois sur le même créneau », et la réaction *liberer-salles-agent-parti*. Côté `rh-socle`, les règles *managerOf* et *sameStructureAs* sont développées une fois, dans le module du catalogue. La règle et la contrainte disent la même chose : le studio devrait repérer ce genre de redite (voir les questions ouvertes).
+**Exemple.** Dans le module `reservations`, deux éléments sont à développer : la règle de validation *pasDeChevauchement*, appliquée d'office à chaque enregistrement d'une réservation, et la réaction *liberer-salles-agent-parti*. Côté `rh-socle`, les règles *managerOf* et *sameStructureAs* sont développées une fois, dans le module du catalogue.
 
 ## Ce que les parcours demandent au noyau
 
 | Besoin | Parcours | État |
 |---|---|---|
 | Anomalies avec gravité, code stable, fichier, pointeur, message | 4, 6 | Existe |
-| Identifiant stable par élément (pour les commentaires, les tickets, l'intégration) | 5, 6, 7 | À définir : clés actuelles (noms) suffisent-elles malgré les renommages ? |
+| Désignation des éléments par leur nom, renommage comme opération tracée (commentaires, tickets, intégration) | 2, 5, 6, 7 | Décidé ; l'opération de renommage est à construire dans l'API d'édition |
 | API d'édition par outils typés, commune aux vues, à l'assistant et aux correctifs rapides | 1, 2, 4, 5 | À construire |
 | Diff sémantique des métadonnées et résumé par changement | 5, 6 | À construire |
 | Regroupement des anomalies par cause | 4 | À construire dans le validateur |
@@ -271,14 +273,17 @@ Le flux va toujours **du modèle vers le code** : aucune synchronisation du code
 
 ## Questions ouvertes
 
-1. **Identifiants stables.** Les éléments sont aujourd'hui désignés par leur nom (entité, attribut, règle). Un renommage casse les commentaires, les tickets et l'intégration. Faut-il un identifiant technique caché, ou suivre les renommages par le diff ?
-2. **Plan de cadrage.** Faut-il un format de fichier pour le plan intermédiaire, conservé avec le projet, ou n'est-ce qu'un état temporaire du studio ?
-3. **Formules.** Quelle syntaxe pour les conditions et calculs saisis à la main : proche d'Excel, phrases guidées par listes déroulantes, ou les deux ?
-4. **Diagramme d'états ou constructeur d'étapes.** Aucune étude ne compare ces représentations chez des utilisateurs métier. L'assistant de circuit d'approbation suffit-il pour la plupart des cas, le diagramme servant aux ajustements ?
-5. **Données d'exemple.** Faut-il pouvoir importer des données réelles anonymisées dans l'aperçu ?
-6. **Relecteur.** Qui relit : le responsable métier, le référent technique, les deux ? Faut-il des règles d'approbation par type de changement (droits, règles) ?
-7. **Où s'applique une règle de validation ?** Le métamodèle ne dit pas encore quand une règle `validation` de `rules.json` est appliquée (à chaque enregistrement de son entité ? seulement quand elle est appelée ?). Dans l'exemple, elle double une contrainte `toImplement` du domaine. Il faut trancher : soit une règle de validation portant sur une entité s'applique d'office, et la contrainte du domaine disparaît ; soit la contrainte du domaine appelle la règle (`{ "rule": "expr", "expr": { "rule": "pasDeChevauchement" } }`).
-8. **Hébergement du studio.** Application web multi-projets sur la plateforme (section 3 de la spec), avec quel modèle de comptes et de droits sur les projets ?
+1. **Plan de cadrage.** Faut-il un format de fichier pour le plan intermédiaire, conservé avec le projet, ou n'est-ce qu'un état temporaire du studio ?
+2. **Formules.** Quelle syntaxe pour les conditions et calculs saisis à la main : proche d'Excel, phrases guidées par listes déroulantes, ou les deux ?
+3. **Diagramme d'états ou constructeur d'étapes.** Aucune étude ne compare ces représentations chez des utilisateurs métier. L'assistant de circuit d'approbation suffit-il pour la plupart des cas, le diagramme servant aux ajustements ?
+4. **Données d'exemple.** Faut-il pouvoir importer des données réelles anonymisées dans l'aperçu ?
+5. **Relecteur.** Qui relit : le responsable métier, le référent technique, les deux ? Faut-il des règles d'approbation par type de changement (droits, règles) ?
+6. **Hébergement du studio.** Application web multi-projets sur la plateforme (section 3 de la spec), avec quel modèle de comptes et de droits sur les projets ?
+
+## Questions tranchées
+
+- **Identifiants** (4 décembre 2026) : les éléments restent désignés par leur nom. « Renommer » est une opération de l'API d'édition qui met à jour toutes les références en une étape et laisse une trace dans l'historique du brouillon ; la trace est rejouée quand on intègre un autre brouillon, et les commentaires et tickets la suivent. Renommer un élément exporté est signalé comme changement cassant.
+- **Règles de validation** (4 décembre 2026) : une règle `validation` qui porte sur une entité s'applique d'office ; les contraintes du domaine n'acceptent plus `toImplement`. La fiche d'entité affiche ensemble les contraintes du domaine et les règles de validation qui la visent.
 
 ## Ordre de réalisation proposé
 

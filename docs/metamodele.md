@@ -32,6 +32,10 @@ L'utilisateur principal est un **analyste** (non développeur) qui spécifie l'a
 - Liens entre modules : références directes autorisées uniquement vers les éléments déclarés publics par le module cible, avec dépendance déclarée. Le validateur refuse tout le reste.
 - Bénéfice : simplicité pour les applis internes, frontières claires si un module doit un jour devenir un service séparé.
 
+### Désignation des éléments
+
+Décidé le 4 décembre 2026 : les éléments sont désignés par leur **nom** (entité, attribut, règle, transition, écran…), sans identifiant technique caché, pour que les fichiers restent lisibles par un développeur, dans un diff ou par l'IA. **Renommer** est une opération à part entière de l'outillage : elle met à jour d'un bloc toutes les références (y compris dans les autres modules du projet) et laisse une trace dans l'historique, qui permet de rejouer le renommage lors d'une intégration et de faire suivre commentaires et tickets. Renommer un élément exporté est un changement cassant pour les modules qui en dépendent. Un renommage fait à la main dans les fichiers est vu comme une suppression suivie d'un ajout ; le validateur signale alors les références cassées.
+
 ### Organisation interne d'un module
 
 - Le **domaine** (entités, attributs, relations, contraintes) est partagé au niveau du module.
@@ -153,6 +157,8 @@ Trois niveaux, du plus simple au plus libre :
 2. **Expressions structurées** en JSON Logic, interprétables sur toutes les stacks.
 3. **Règle à développer** : décrite en langage naturel, marquée `toImplement`. Le générateur crée le squelette, le développeur l'implémente.
 
+Décidé le 4 décembre 2026 : les **contraintes** du domaine (`constraints`) se limitent aux deux premiers niveaux. Une validation qu'on ne sait pas exprimer devient une **règle nommée** de type `validation` dans `rules.json`, portant sur l'entité : elle s'applique d'office et gagne un nom (donc un suivi jusqu'au code, un export, une surcharge possible). Un **attribut calculé** garde les trois niveaux (`expr` ou `toImplement`).
+
 L'analyste ne voit jamais le format technique : il formule la règle en français ou la choisit dans une liste, l'agent la traduit puis la reformule pour confirmation.
 
 ### Opérateurs des expressions
@@ -201,8 +207,7 @@ Les expressions utilisent JSON Logic standard, complété par une **bibliothèqu
         "demandeur": { "kind": "manyToOne", "target": "rh-socle:Agent" }
       },
       "constraints": [
-        { "rule": "after", "field": "fin", "than": "debut", "message": "La fin doit être après le début" },
-        { "rule": "toImplement", "description": "Une salle ne peut pas être réservée deux fois sur le même créneau" }
+        { "rule": "after", "field": "fin", "than": "debut", "message": "La fin doit être après le début" }
       ],
       "behaviors": { "audit": true, "softDelete": true, "optimisticLock": true }
     }
@@ -210,7 +215,7 @@ Les expressions utilisent JSON Logic standard, complété par une **bibliothèqu
 }
 ```
 
-Le préfixe `rh-socle:` désigne une entité exportée par le module `rh-socle`, dont `reservations` dépend : le préfixe est toujours le nom du module, sans alias. L'exemple complet (avec la liste de référence `TypeSalle`) est dans [`examples/gestion-salles`](../examples/gestion-salles/modules/reservations/domain.json).
+Le préfixe `rh-socle:` désigne une entité exportée par le module `rh-socle`, dont `reservations` dépend : le préfixe est toujours le nom du module, sans alias. Le contrôle des chevauchements de réservations, qu'on ne sait pas exprimer en JSON Logic, est la règle de validation `pasDeChevauchement` de `rules.json` (voir section 8). L'exemple complet (avec la liste de référence `TypeSalle`) est dans [`examples/gestion-salles`](../examples/gestion-salles/modules/reservations/domain.json).
 
 ## 8. Écrans, règles, workflows et sécurité
 
@@ -277,6 +282,7 @@ Mise en œuvre (décisions du 1er décembre 2026) :
 
 - Les règles nommées vivent dans `features/<nom>/rules.json` ; leur nom est unique dans le module. Chacune déclare son **usage** (`validation`, `computation`, `condition`, `approver`, `filter`), ce qui permet de vérifier qu'elle est employée au bon endroit, et éventuellement une **entité** et des **paramètres**.
 - Trois niveaux : appel d'une autre règle avec ses paramètres (`rule` + `with`), expression JSON Logic (`expr`), ou `toImplement` avec une description (et la `source` dont elle dépend).
+- **Application** (décidé le 4 décembre 2026) : une règle de type `validation` qui déclare une `entity` s'applique **d'office** à chaque création ou modification de cette entité ; toutes les autres règles ne s'appliquent que là où on les appelle. Une règle du module que rien n'applique est signalée (avertissement).
 - **Bibliothèque** : la plateforme ne fournit que les règles sans source de données, `currentUser` (filtre) et `roleMembers` (approbateurs). Les règles qui s'appuient sur une source sont fournies et exportées par des modules du catalogue : `rh-socle:managerOf`, `rh-socle:sameStructureAs`.
 - **Appel** : partout la même forme `{ "rule": "<règle>", <paramètre>: … }` (approbateur d'un workflow, filtre d'un rôle) ; dans une expression JSON Logic, l'opérateur `rule` : `{ "rule": "capaciteMax" }` ou `{ "rule": ["nom", { paramètres }] }`. Une règle d'un autre module est préfixée et doit être exportée.
 

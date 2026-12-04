@@ -74,6 +74,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `entite-regle-incompatible` | partout | Une règle du module portant sur une entité est appelée sur la même entité |
 | `parametre-inconnu`, `parametre-manquant` | partout | Paramètres passés déclarés par la règle, paramètres obligatoires fournis |
 | `cycle-regles` | rules.json | Les règles du module ne s'appellent pas en boucle |
+| `regle-jamais-appliquee` ⚠ | rules.json | Une règle du module s'applique : règle de validation portant sur une entité (appliquée d'office), règle appelée, exportée ou ouverte à la surcharge |
 | `evenement-inconnu` | élément, subscriptions.json | L'événement émis ou écouté est déclaré dans events.json du module |
 | `entite-evenement-incoherente` | élément | Un workflow n'émet que des événements de son entité |
 | `evenement-non-exporte` | subscriptions.json | Un événement `module:Nom` écouté est exporté par son module |

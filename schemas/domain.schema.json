@@ -343,11 +343,11 @@
     },
 
     "constraint": {
-      "description": "Contrainte portant sur un ou plusieurs attributs : prédéfinie, expression JSON Logic (expr) ou règle à développer (toImplement).",
+      "description": "Contrainte portant sur un ou plusieurs attributs : prédéfinie ou expression JSON Logic (expr). Une validation qu'on ne sait pas exprimer devient une règle nommée de type validation dans rules.json, appliquée d'office à son entité.",
       "type": "object",
       "properties": {
         "rule": {
-          "enum": ["after", "before", "greaterThan", "lessThan", "between", "requiredIf", "expr", "toImplement"]
+          "enum": ["after", "before", "greaterThan", "lessThan", "between", "requiredIf", "expr"]
         },
         "message": { "description": "Message affiché quand la contrainte n'est pas respectée.", "type": "string" }
       },
@@ -394,15 +394,6 @@
               "expr": { "$ref": "#/$defs/jsonLogic" }
             },
             "required": ["expr", "message"]
-          }
-        },
-        {
-          "if": { "properties": { "rule": { "const": "toImplement" } } },
-          "then": {
-            "properties": {
-              "description": { "type": "string", "minLength": 1 }
-            },
-            "required": ["description"]
           }
         }
       ],

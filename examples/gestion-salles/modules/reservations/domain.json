@@ -58,8 +58,7 @@
       },
       "constraints": [
         { "rule": "after", "field": "fin", "than": "debut", "message": "La fin doit être après le début" },
-        { "rule": "requiredIf", "field": "commentaire", "when": { "==": [{ "var": "statut" }, "REJETEE"] }, "message": "Un commentaire est obligatoire en cas de rejet" },
-        { "rule": "toImplement", "description": "Une salle ne peut pas être réservée deux fois sur le même créneau" }
+        { "rule": "requiredIf", "field": "commentaire", "when": { "==": [{ "var": "statut" }, "REJETEE"] }, "message": "Un commentaire est obligatoire en cas de rejet" }
       ],
       "behaviors": { "audit": true, "softDelete": true, "optimisticLock": true }
     }

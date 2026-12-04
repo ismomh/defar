@@ -74,6 +74,7 @@ class Verification {
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
       this.verifierEcrans(m);
+      this.verifierReglesInutilisees(m);
     }
     this.verifierCycles();
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
@@ -818,7 +819,10 @@ class Verification {
     const [prefixe, nom] = ref.includes(':') ? ref.split(':') : [null, ref];
     if (!prefixe || prefixe === m.nom) {
       const locale = this.regles(m)?.get(nom);
-      if (locale) return { def: locale.def, origine: 'local' };
+      if (locale) {
+        (this.etat(m).reglesAppelees ??= new Set()).add(nom);
+        return { def: locale.def, origine: 'local' };
+      }
       if (!prefixe && REGLES_PLATEFORME[nom]) return { def: REGLES_PLATEFORME[nom], origine: 'plateforme' };
       if (!this.regles(m)) return { def: null, origine: 'local' }; // fonctionnalité manquante : on ne conclut pas
       this.erreur('regle-inconnue', fichier, chemin,
@@ -932,6 +936,26 @@ class Verification {
       (m.module.exports?.rules ?? []).forEach((nom, i) => {
         if (!regles.has(nom)) this.erreur('reference-inconnue', m.fichiers.module, pointeur('exports', 'rules', i), `la règle exportée « ${nom} » n'est déclarée dans aucun rules.json du module`);
       });
+    }
+  }
+
+  /**
+   * Une règle du module que rien n'applique est sans effet. Une règle de validation portant sur une
+   * entité s'applique d'office (à chaque création ou modification) ; les autres doivent être appelées.
+   * Les règles exportées ou ouvertes à la surcharge peuvent servir ailleurs : elles sont ignorées.
+   */
+  verifierReglesInutilisees(m) {
+    const regles = this.regles(m);
+    if (!regles || !this.etat(m).transitionsCompletes) return; // un élément non vérifié pourrait l'appeler
+    const appelees = this.etat(m).reglesAppelees ?? new Set();
+    const exportees = new Set(m.module.exports?.rules ?? []);
+    for (const [nom, { def, fichier }] of regles) {
+      if (def.usage === 'validation' && def.entity) continue;
+      if (appelees.has(nom) || exportees.has(nom) || m.module.extensionPoints?.[`rules.${nom}`]) continue;
+      this.avertissement('regle-jamais-appliquee', fichier, pointeur('rules', nom),
+        def.usage === 'validation'
+          ? `la règle de validation « ${nom} » ne déclare pas d'entité et n'est appelée nulle part : elle ne s'applique jamais`
+          : `la règle « ${nom} » n'est appelée nulle part (workflow, rôles, expressions, autres règles) : elle est sans effet`);
     }
   }
 

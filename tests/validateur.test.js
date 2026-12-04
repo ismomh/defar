@@ -466,6 +466,37 @@ describe('règles de gestion', () => {
     attendre(r, { code: 'absent-de-uses', fichier: REGLES, chemin: '/rules/chefDuDemandeur/rule', gravite: 'avertissement' });
   });
 
+  const inutilisees = [
+    ['condition appelée nulle part', (p) => {
+      regles(p).salleActive = { usage: 'condition', entity: 'Salle', expr: { '==': [{ var: 'active' }, true] } };
+    }, '/rules/salleActive'],
+    ['règle de validation sans entité appelée nulle part', (p) => {
+      regles(p).avantVingtHeures = { usage: 'validation', params: { heure: { required: true } }, expr: { '<': [{ var: 'heure' }, 20] }, message: 'Trop tard' };
+    }, '/rules/avantVingtHeures'],
+  ];
+  for (const [nom, mutation, chemin] of inutilisees) {
+    test(`${nom} : avertissement`, () => {
+      const r = verifier(reference, mutation);
+      assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
+      attendre(r, { code: 'regle-jamais-appliquee', fichier: REGLES, chemin, gravite: 'avertissement' });
+    });
+  }
+
+  test('règle de validation portant sur une entité : appliquée d\'office, sans avertissement', () => {
+    const r = verifier(reference, (p) => {
+      regles(p).finAvantMinuit = { usage: 'validation', entity: 'Reservation', toImplement: true, description: 'La fin est le même jour que le début', message: 'Une réservation tient sur une journée' };
+    });
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+  });
+
+  test('règle exportée : peut servir ailleurs, sans avertissement', () => {
+    const r = verifier(reference, (p) => {
+      regles(p).salleActive = { usage: 'condition', entity: 'Salle', expr: { '==': [{ var: 'active' }, true] } };
+      mod(p).exports.rules = ['salleActive'];
+    });
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+  });
+
   test('filtre appelant une règle exportée par une dépendance', () => {
     const r = verifier(reference, (p) => {
       filtre(p).filter = { rule: 'rh-socle:sameStructureAs', field: 'demandeur' };

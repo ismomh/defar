@@ -20,7 +20,7 @@
   "domain/libelle-sans-pluriel.json": { "chemin": "/entities/Salle/label", "motCle": "required" },
   "domain/nom-entite-minuscule.json": { "chemin": "/entities", "motCle": "propertyNames" },
   "domain/option-hors-type.json": { "chemin": "/entities/Salle/attributes/capacite", "motCle": "unevaluatedProperties" },
-  "domain/toimplement-sans-description.json": { "chemin": "/entities/Reservation/constraints/0", "motCle": "required" },
+  "domain/contrainte-a-developper.json": { "chemin": "/entities/Reservation/constraints/0/rule", "motCle": "enum" },
   "domain/visibilite-dans-le-domaine.json": { "chemin": "/entities/Salle", "motCle": "additionalProperties" },
   "domain/type-attribut-inconnu.json": { "chemin": "/entities/Salle/attributes/nom/type", "motCle": "enum" },
   "feature/api-crud-sans-entite.json": { "chemin": "/api/0", "motCle": "required" },
