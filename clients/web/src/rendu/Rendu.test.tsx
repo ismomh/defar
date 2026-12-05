@@ -136,6 +136,15 @@ describe('ajouts de la plateforme', () => {
     expect(container.querySelector('[data-champ="note"] .df-valeur')?.textContent).toBe('—');
   });
 
+  it("écrit un décimal sans zéros imposés et arrondit la saisie à l'échelle du modèle", () => {
+    const { container, formulaire } = dessiner([{ field: { bind: 'taux' } }], { enregistrement: { ...COMMANDE, taux: 50 } });
+    const saisie = container.querySelector('[data-champ="taux"] input') as HTMLInputElement;
+    // « 50,00 » se lirait mal ; « 50,000 » passerait pour cinquante mille.
+    expect(saisie.value).toBe('50');
+    fireEvent.change(saisie, { target: { value: '1,2345' } });
+    expect(formulaire!.definir).toHaveBeenLastCalledWith('taux', 1.23);
+  });
+
   it("accroche à chaque champ les erreurs rendues par le serveur", () => {
     const { container } = dessiner([{ field: { bind: 'objet' } }, { field: { bind: 'quantite' } }], {
       enregistrement: COMMANDE, formulaire: { erreurs: { quantite: ['doit être au moins 1'] } },

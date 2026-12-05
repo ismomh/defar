@@ -21,7 +21,7 @@ import { deviseValide } from './formats/nombres';
 import { fuseauValide } from './formats/dates';
 import type { Regionalisation } from './modele/valeurs';
 import { SessionDEssai } from './session/essai';
-import type { FournisseurDeSession } from './session/fournisseur';
+import { perteDeSession, type FournisseurDeSession } from './session/fournisseur';
 import { creerGestionnaireOidc, SessionOidc } from './session/oidc';
 
 dayjs.locale('fr');
@@ -64,7 +64,10 @@ async function demarrer(): Promise<Socle> {
   let fournisseur: FournisseurDeSession | null = null;
   const api = new Api(new ClientHttp({
     autorisation: () => fournisseur?.autorisation() ?? null,
-    surSessionPerdue: () => fournisseur?.oublier(),
+    surSessionPerdue: () => {
+      if (fournisseur?.estConnecte()) perteDeSession.survenue = true;
+      fournisseur?.oublier();
+    },
   }));
   const publique = await api.metaPublique();
   fournisseur = creerFournisseur(publique);

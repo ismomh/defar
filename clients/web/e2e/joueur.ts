@@ -100,7 +100,7 @@ export class Joueur {
     private readonly modele: Objet,
     private readonly essai: Objet,
     /** Réponses d'erreur que le navigateur consignera dans sa console et qui sont attendues. */
-    private readonly tolerer: (status: number) => void,
+    private readonly tolerer: (status: number, adresse?: string) => void,
   ) {
     this.fuseau = modele.app.locale?.timezone ?? 'UTC';
     this.personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [(p as Objet).login ?? id, id]));
@@ -224,6 +224,10 @@ export class Joueur {
       await this.page.goto('/');
       await this.page.locator(`[data-persona="${persona}"]`).click();
     } else {
+      // La page reste où elle est : un enregistrement que le nouveau persona ne voit pas lui est
+      // « introuvable » (404 attendu pour cette seule adresse).
+      const ouvert = /^\/e\/[^/]+\/[^/]+\/([^/]+)$/.exec(new URL(this.page.url()).pathname)?.[1];
+      if (ouvert && ouvert !== 'nouveau') this.tolerer(404, `/${ouvert}`);
       await this.page.getByRole('combobox', { name: 'Persona courant' }).click();
       await this.page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: this.essai.personas[persona].label }).first().click();
       const accord = this.page.getByRole('dialog').filter({ hasText: 'Changer de persona ?' });

@@ -42,3 +42,9 @@ export class Abonnes {
     for (const ecouteur of [...this.ecouteurs]) ecouteur();
   }
 }
+
+/**
+ * Dernière perte de session (le serveur a répondu 401 à un utilisateur connecté) : l'écran de
+ * connexion l'explique au lieu de s'afficher sans un mot. Elle est oubliée à la connexion suivante.
+ */
+export const perteDeSession = { survenue: false };

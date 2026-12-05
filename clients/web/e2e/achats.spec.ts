@@ -40,8 +40,33 @@ test('demande en brouillon : étapes du workflow, radio liée, validation crois�
 
   await page.getByRole('tab', { name: 'Lignes' }).click();
   const tableau = page.locator('.df-composition');
-  await expect(tableau.locator('tbody tr.ant-table-row')).toHaveCount(2);
-  await expect(tableau).toContainText('Ramette A4 80 g');
+  const rangees = tableau.locator('tbody tr.ant-table-row');
+  await expect(rangees).toHaveCount(2);
+  // Les lignes d'une composition se saisissent sur place (entité enfant servie avec son parent).
+  await expect(tableau.getByRole('textbox', { name: 'Désignation, ligne 1' })).toHaveValue('Ramette A4 80 g');
+  await expect(tableau.getByRole('spinbutton', { name: 'Quantité, ligne 1' })).toHaveValue('50');
+  await expect(champ(page, 'total')).toContainText(/229\s500\sF\sCFA/);
+
+  // Une ligne ajoutée, une quantité décimale ; une erreur portée par une ligne s'affiche sur sa cellule.
+  await tableau.getByRole('button', { name: 'Ajouter une ligne' }).click();
+  await expect(rangees).toHaveCount(3);
+  await tableau.getByRole('textbox', { name: 'Désignation, ligne 3' }).fill('Agrafes');
+  await tableau.getByRole('spinbutton', { name: 'Quantité, ligne 3' }).fill('0');
+  await tableau.getByRole('spinbutton', { name: 'Prix unitaire, ligne 3' }).fill('1250');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(rangees.nth(2)).toContainText('La quantité doit être positive');
+  await tableau.getByRole('spinbutton', { name: 'Quantité, ligne 3' }).fill('2,5');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(message(page, 'Modifications enregistrées')).toBeVisible();
+  // Montant de la ligne et total recalculés par le serveur : 229 500 + 2,5 × 1 250 = 232 625.
+  await expect(rangees.nth(2)).toContainText(/3\s125\sF\sCFA/);
+  await expect(champ(page, 'total')).toContainText(/232\s625\sF\sCFA/);
+
+  // Retrait d'une ligne.
+  await tableau.getByRole('button', { name: 'Retirer la ligne 3' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(message(page, 'Modifications enregistrées')).toBeVisible();
+  await expect(rangees).toHaveCount(2);
   await expect(champ(page, 'total')).toContainText(/229\s500\sF\sCFA/);
 });
 

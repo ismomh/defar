@@ -24,8 +24,8 @@ export function declarerScenarios(application: string): void {
   for (const scenario of essai.scenarios) {
     test(`scénario ${scenario.id} — ${scenario.label}`, async ({ page, request, console: messages }, info) => {
       test.setTimeout(240_000);
-      const toleres: number[] = [];
-      const joueur = new Joueur(page, request, modele, essai, (status) => { toleres.push(status); });
+      const toleres: { status: number; adresse?: string }[] = [];
+      const joueur = new Joueur(page, request, modele, essai, (status, adresse) => { toleres.push({ status, adresse }); });
       await joueur.preparer(scenario);
       try {
         for (const [i, etape] of scenario.steps.entries()) {
@@ -42,7 +42,7 @@ export function declarerScenarios(application: string): void {
       }
       // Les refus attendus du serveur (404 d'un enregistrement invisible, 409, 422…) sont consignés par le
       // navigateur dans sa console : eux seuls sont admis.
-      const admis = (m: string) => toleres.some((s) => m.includes(`status of ${s}`));
+      const admis = (m: string) => toleres.some((t) => m.includes(`status of ${t.status}`) && (!t.adresse || m.includes(t.adresse)));
       const restants = messages.filter((m) => !admis(m));
       messages.length = 0;
       messages.push(...restants);

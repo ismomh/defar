@@ -7,6 +7,7 @@ import { LoginOutlined, RightOutlined } from '@ant-design/icons';
 import { estErreurApi } from '../api/client';
 import { useSocle } from '../contexte';
 import { cles } from '../outils';
+import { perteDeSession } from '../session/fournisseur';
 import { initiales } from '../rendu/Tableau';
 
 export function Connexion() {
@@ -15,12 +16,14 @@ export function Connexion() {
   const essai = fournisseur.mode === 'essai';
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
+  const [expiree] = useState(() => perteDeSession.survenue);
   const personas = useQuery({ queryKey: cles.essai('personas'), queryFn: ({ signal }) => api.personas(signal), enabled: essai, staleTime: Infinity });
   document.title = `Connexion — ${nom}`;
 
   const connecter = async (persona?: string) => {
     setErreur(null);
     setEnvoi(true);
+    perteDeSession.survenue = false;
     try {
       await fournisseur.connecter({ persona, retour: `${window.location.pathname}${window.location.search}` });
     } catch (e) {
@@ -34,6 +37,7 @@ export function Connexion() {
     <main className="df-connexion">
       <Card className="df-connexion-carte">
         <h1 className="df-connexion-titre">{nom}</h1>
+        {expiree ? <Alert className="df-connexion-expiree" type="warning" showIcon title="Votre session a expiré" description="Reconnectez-vous pour reprendre là où vous en étiez ; une saisie non enregistrée a été perdue." /> : null}
         {essai ? (
           <>
             <p className="df-connexion-texte"><Tag color="gold">Mode essai</Tag> Choisissez le persona avec lequel essayer l'application.</p>

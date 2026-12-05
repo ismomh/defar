@@ -35,6 +35,13 @@ export interface ProprietesDeSaisie {
 
 const estLien = (v: unknown): v is Lien => v !== null && typeof v === 'object' && typeof (v as Lien).id === 'string';
 
+/** Arrondit à un nombre de décimales (sans arrondi si l'échelle n'est pas connue). */
+export function arrondir(nombre: number, decimales: number | undefined): number {
+  if (decimales === undefined) return nombre;
+  const facteur = 10 ** decimales;
+  return Math.round((nombre + Number.EPSILON) * facteur) / facteur;
+}
+
 export function Saisie(p: ProprietesDeSaisie) {
   const { membre, valeur, onChange, id, invalide, invite, nomAccessible } = p;
   const { meta } = useApplication();
@@ -74,13 +81,15 @@ export function Saisie(p: ProprietesDeSaisie) {
       // Pas de bornes dans le composant : il ramènerait la saisie à la borne sans rien dire. Le serveur
       // valide et explique (« doit être au moins 1 »).
       const decimales = sorte === 'entier' ? 0 : membre.scale ?? (sorte === 'montant' ? decimalesDeDevise(devise) : undefined);
+      // Les décimales sont un maximum, pas un affichage imposé : « 50 » et non « 50,000 », qu'un
+      // lecteur pourrait prendre pour cinquante mille. La saisie est arrondie à l'échelle du modèle.
       return (
         <InputNumber
           {...communs}
           className="df-nombre"
           value={typeof valeur === 'number' ? valeur : null}
-          onChange={(v) => onChange(typeof v === 'number' ? v : null)}
-          precision={decimales}
+          onChange={(v) => onChange(typeof v === 'number' ? arrondir(v, decimales) : null)}
+          precision={sorte === 'entier' ? 0 : undefined}
           decimalSeparator=","
           placeholder={invite}
           suffix={sorte === 'montant' && devise ? symboleDeDevise(devise, region.langue) : undefined}
