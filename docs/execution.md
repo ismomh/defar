@@ -1,0 +1,374 @@
+# Exécution de référence
+
+Ce document décrit ce que fait une application fabriquée **derrière** chaque appel du [contrat d'API](contrat-api.md) : droits, validations, calculs, workflow, approbations, événements, notifications. Il est écrit d'après le moteur de référence (`src/execution/`), qui exécute le [modèle résolu](modele-resolu.md) en mémoire, en JavaScript. Ce moteur sert à essayer une application tout de suite (`npm run essayer`), à jouer ses scénarios (`npm run scenarios`, voir [`scenarios.md`](scenarios.md)) et d'**oracle** pour toute cible : une cible (Java, mobile…) est conforme si, sur le même modèle, elle rend les mêmes réponses et passe les mêmes scénarios.
+
+Chaque section distingue ce qui est **garanti** (toute cible doit le reproduire) de ce qui est **propre à la référence** (choix d'implémentation qu'une cible n'a pas à copier). En cas de doute, le code fait foi ; un écart entre ce document et le code est une anomalie à signaler.
+
+| Fichier | Rôle |
+|---|---|
+| `src/execution/demarrage.js` | chargement, validation, résolution, implémentations, moteur, API |
+| `src/execution/moteur.js` | données, droits, validation, lecture, écriture, chargement, horloge |
+| `src/execution/workflow.js` | transitions, circuits d'approbation, échéances, tâches |
+| `src/execution/evenements.js` | émission et livraison des événements, réactions, notifications |
+| `src/execution/api.js` | routeur du contrat (sans HTTP) ; `meta.js` : métadonnées servies |
+| `src/execution/serveur.js` | habillage HTTP du routeur (essai seulement) |
+| `src/execution/implementations.js` | chargement des parties à implémenter |
+| `src/evaluation.js` | évaluateur des expressions ([`expressions.md`](expressions.md)) |
+
+## Mise en route
+
+```
+npm run essayer -- <projet> [--catalogue <dossier>] [--port 8080] [--hote 127.0.0.1] [--interface <dossier>] [--horloge-reelle]
+```
+
+`demarrer(dossier, { catalogue, essai })` charge le projet, le valide (un projet invalide n'est pas exécuté), le résout, charge les implémentations de la cible `reference`, crée le moteur et son API. En **mode essai** (par défaut) le moteur repart du jeu d'essai (`reinitialiser`) ; sinon il charge les seules données de référence (`installer`).
+
+`npm run essayer` sert l'API sur HTTP (et l'interface construite de `clients/web/dist` si elle existe), avec l'authentification du mode essai : HTTP Basic dont le nom d'utilisateur est un persona (ou son identifiant de connexion), mot de passe ignoré. La sonde de santé est `GET /sante` → `{"status":"UP"}`.
+
+**Propre à la référence** : le moteur est mono-processus, sans concurrence ; il n'a ni OIDC, ni persistance, ni envoi de courriel. Ce n'est pas une application de production.
+
+## Utilisateurs et sessions
+
+- Un utilisateur a un identifiant de connexion (`login`), un nom affichable et des **rôles applicatifs**. Ses **rôles de module** sont l'union des `includes` de ses rôles applicatifs (`modele.roles`) ; un rôle applicatif inconnu du modèle ne donne rien.
+- À l'essai, les utilisateurs sont les personas du jeu d'essai (`login` vaut l'identifiant du persona s'il n'est pas donné). Une requête authentifiée par un nom inconnu reçoit `401`.
+- **Enregistrement de l'utilisateur** : l'enregistrement de `app.auth.user.entity` dont l'attribut `app.auth.user.login` vaut le login (non supprimé). C'est lui que rendent `currentUser` et `{ "var": … }` sur l'utilisateur, et son `_display` est le nom affiché de l'utilisateur (`_audit`, approbateurs, `/api/meta/session`) ; à défaut, le libellé de l'annuaire.
+- **Désigner un utilisateur** (destinataire d'une notification, approbateur rendu par une règle) : une valeur se ramène à un login ainsi — un enregistrement de l'entité des utilisateurs donne son attribut de login ; une chaîne qui est un login connu reste telle quelle, une chaîne qui est l'identifiant d'un enregistrement des utilisateurs donne son login, toute autre chaîne est prise pour un login.
+- **Le système** agit sans utilisateur (réactions, chargement, actions internes) : il voit et peut tout, n'a pas de login, et figure dans `_audit` comme `{ "login": null, "label": "Système" }`.
+
+## Données
+
+### Stockage (propre à la référence)
+
+Une table en mémoire par entité, plus des tables du système : `_approvals` (circuits), `_events`, `_notifications`, `_failures` (réactions en échec), `_files`. Chaque enregistrement stocké porte ses attributs non calculés, les identifiants des relations qu'il porte (voir « côté porteur » dans [`modele-resolu.md`](modele-resolu.md#members)), `_version`, `_deleted`, `_audit` et un rang d'insertion.
+
+Chaque opération est **tout ou rien** : le magasin tient un journal d'annulation, et toute erreur annule tout ce que l'opération a écrit (transactions imbriquées absorbées par la plus externe). Une cible obtient la même chose avec une transaction de base de données.
+
+Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution reçoivent `00000000-0000-4000-8000-<compteur>` ; ceux des jeux de données un identifiant **déterministe** (forme v5, dérivé de l'entité et du `_ref`, sinon de la clé métier, sinon du rang). **Seul le caractère opaque des identifiants est garanti** ; les scénarios ne dépendent jamais de leur valeur.
+
+### Comportements
+
+- `optimisticLock` : `_version` vaut 1 à la création et augmente de 1 à chaque écriture de l'enregistrement (modification, transition, accord d'approbation qui apporte des valeurs, suppression logique). Un accord d'approbation sans valeurs ne change pas `_version`.
+- `audit` : `createdBy/createdAt/updatedBy/updatedAt`, mis à jour à chaque écriture, à l'instant de l'horloge de l'application.
+- `softDelete` : la suppression marque l'enregistrement supprimé ; il disparaît de toute lecture, liste, relation, contrôle d'unicité et contrôle `in-use`. Sans `softDelete`, il est retiré.
+- `history` n'a aucun effet dans la référence.
+
+### Chargement des données
+
+`charger(jeux)` charge des jeux `[{ entity, rows }]` (données de référence `seed`, jeu d'essai, `given` d'un scénario) :
+
+- **sans contrôle** : ni droits, ni validation, ni événement ; les membres en lecture seule et l'état du workflow se renseignent librement ; les valeurs par défaut s'appliquent aux membres absents ;
+- en deux passes, si bien qu'une ligne peut désigner une ligne chargée après elle : une relation se renseigne par la **clé métier** de la cible ou par `{ "ref": nom }` (le `_ref` d'une ligne) ; une composition par la liste de ses lignes ; une valeur qui ne désigne rien fait échouer le chargement (`400`) ;
+- une ligne dont l'identifiant existe déjà (même clé métier, même `_ref`) **met à jour** l'enregistrement : c'est ainsi que se rechargent les données de référence ;
+- après chargement, les enregistrements qui se trouvent dans l'état de départ d'une transition soumise à approbation **ouvrent leur circuit**, sans notification et sans auteur (personne n'est écarté des approbateurs).
+
+Rend la table des noms `_ref` → `{ entity, id }`.
+
+## Horloge
+
+- L'horloge de l'application donne « maintenant » à toutes les expressions (`now`, `today`), à `notInPast`, à l'audit, aux événements, aux notifications et aux échéances. « Aujourd'hui » est la date courante **dans le fuseau de l'application** (`app.locale.timezone`).
+- En mode essai, elle est **figée** sur `clock` du jeu d'essai (une valeur sans décalage est lue dans le fuseau de l'application) ; `POST /api/essai/horloge` la fige ailleurs, la libère (`null`) ou l'avance d'une durée ISO 8601, puis traite les échéances. `--horloge-reelle` la libère et traite les échéances chaque minute.
+- Les durées sont **fixes** : un jour vaut 24 heures, une semaine 7 jours, un mois 30 jours, une année 365 jours (`dureeEnMs`).
+
+## Droits et cloisonnement
+
+Garanti :
+
+- **Accès à une entité** : la session a au moins un rôle de module dont `entities[entité].access` n'est pas `none`. Sans aucun, toute lecture, liste ou écriture sur l'entité est refusée (`403`).
+- **Visibilité d'un enregistrement** : chaque rôle ne compte que pour les enregistrements que son `filter` lui montre ; l'enregistrement est visible si au moins un rôle le voit. Les droits **s'additionnent** : `update` (resp. `delete`) si l'un des rôles qui le voient a `update` (resp. `delete`). Un enregistrement invisible répond comme un enregistrement absent (`404`).
+- **Approbateurs** : un utilisateur désigné comme approbateur dans un circuit de l'enregistrement (ouvert ou fermé) le voit, en lecture, avec tous ses membres.
+- **Niveau d'un membre** pour un enregistrement : le plus haut des niveaux donnés par les rôles qui le voient, le niveau d'un rôle étant `attributes[membre]` s'il est déclaré, sinon `access` ; au moins `read` pour un approbateur. Un membre de niveau `none` est **absent** de l'enregistrement servi.
+- **Filtres de rôle** : `null` (tout), expression, règle de type `filter`, ou partie à implémenter. La règle `currentUser` (`{ "field": f }`) retient les enregistrements dont `f` désigne l'enregistrement de l'utilisateur ; un utilisateur sans enregistrement lié ne voit **rien** (et non les enregistrements où `f` est vide).
+- **Création** : il faut un rôle avec `create` ; un membre se saisit à la création si un rôle avec `create` lui donne `write`.
+- **Périmètre** : après une création, l'enregistrement doit être visible par un rôle qui a `create` ; après une modification, il doit rester modifiable par l'auteur. Sinon `403` (« cet enregistrement sortirait de votre périmètre »).
+- **Fonctionnalités** : l'accès à une fonctionnalité (écran, API déclarée) vient de `moduleRoles.*.features`.
+- Les expressions et les parties à implémenter **voient tout** : les droits ne s'appliquent qu'aux échanges avec l'utilisateur.
+
+## Lecture
+
+Forme d'un enregistrement : [contrat, « Enregistrement »](contrat-api.md#enregistrement). Garanti en plus :
+
+- `_display` : valeur de l'attribut `display`, sinon `"<libellé singulier> <6 derniers caractères de l'id>"`.
+- `_allowed.update` / `.delete` : droit cumulé **et** enregistrement dans un état modifiable (`editableStates` de chacun de ses workflows ; toujours, sans workflow). `_allowed.transitions` : transitions dont l'état de départ correspond, que l'utilisateur a le droit de déclencher et dont la garde est vraie.
+- `_approval` : le premier circuit ouvert sur l'enregistrement (forme du contrat), ou `null`.
+- Les enfants d'une composition sont servis complets (tous leurs membres sauf le lien caché), sans `_allowed` ni `_approval`.
+- `oneToMany` sans composition, et le côté non porteur d'une `manyToMany`, sont absents ; on les lit par `/api/data/{module}/{Entité}/{id}/{relation}` (même filtrage de droits que la liste de l'entité cible).
+
+### Listes
+
+Ordre des traitements de `GET /api/data/{module}/{Entité}` :
+
+1. Accès à l'entité (`403`).
+2. Avec `screen` : l'écran doit exister (`404`) et appartenir à une fonctionnalité de l'utilisateur (`403`) ; on prend le premier nœud de son contenu qui a un `bind` tableau, n'a pas de `relation` et affiche l'entité (son `entity`, sinon celle de l'écran) : son `filter` (règle), son `sort` (si la requête n'en donne pas) et son `search`.
+3. Enregistrements non supprimés et visibles, dans l'ordre de création.
+4. Règle de filtre de l'écran.
+5. `filter` de la requête : chaque attribut cité (premier segment) doit exister (`400`) et être lisible (`403`) ; l'expression doit être traduisible en requête (`400`, [`expressions.md`](expressions.md)). Il se combine par ET avec les droits.
+6. `q` : « contient », insensible à la casse, sur les chemins `search` de l'écran, sinon sur `display` et les attributs `text` non calculés ; un chemin illisible pour l'enregistrement est ignoré.
+7. `sort` : premier segment connu (`400`) et lisible (`403`). Tri stable ; textes comparés à la française, insensibles à la casse et aux accents (à égalité, par code de caractère) ; une relation se trie sur son `_display` ; les valeurs vides **toujours à la fin**, quel que soit le sens.
+8. Pagination : `size` entre 1 et 200 (20 par défaut), `page` à partir de 1. `total` compte toutes les lignes retenues.
+
+`fields` réduit les membres servis (premier segment) ; `id`, `_display` et les propriétés techniques restent.
+
+## Écriture
+
+### Création — `POST /api/data/{module}/{Entité}`
+
+Dans l'ordre :
+
+1. Droit de création (`403`).
+2. Lecture du corps : un attribut inconnu ou caché est refusé (`400`) ; `id` et les propriétés `_…` sont ignorés ; chaque valeur est convertie selon son type, une valeur mal formée donne une erreur `format` (`422`, toutes ensemble). Conversions : une date-heure est ramenée à un instant UTC (`…Z`), une heure `HH:MM` devient `HH:MM:00`, une relation `{ id }` ou un identifiant, un fichier doit avoir été déposé.
+3. Valeurs par défaut et attributs reçus, membre par membre : l'attribut d'état reçoit l'état initial du workflow ; un membre `readOnly`, d'état, ou que l'utilisateur ne peut pas écrire est refusé (`403`, `attribute-not-writable`) **s'il diffère de sa valeur par défaut** ; un attribut calculé reçu est refusé (`403`). Un booléen obligatoire sans défaut vaut `false`.
+4. Enregistrement, puis écriture des compositions.
+5. Validation (voir plus bas) : erreurs des enfants d'abord, **seules** ; sinon contrôles du parent. `422`.
+6. Périmètre (`403`).
+7. Événements `lifecycle: created`, puis ouverture des circuits d'approbation de l'état initial (l'utilisateur est l'auteur de la demande).
+8. Fin de la transaction, **livraison des événements**, réponse `201` avec l'enregistrement tel que le voit l'utilisateur.
+
+### Modification — `PATCH /api/data/{module}/{Entité}/{id}`
+
+1. Enregistrement absent ou supprimé : `404`. Invisible : `403` si l'utilisateur n'a aucun accès à l'entité, `404` sinon.
+2. Droit de modifier (`403`).
+3. État modifiable (`409`, `not-editable`).
+4. `_version` reçu différent de la version courante, si l'entité a le verrouillage optimiste (`409`, `conflict`).
+5. Lecture du corps (`400`, `422` `format`, comme à la création).
+6. Pour chaque valeur reçue : un attribut calculé renvoyé tel qu'il a été lu, ou une valeur inchangée, est ignoré ; sinon un membre `readOnly`, d'état, calculé ou de niveau inférieur à `write` est refusé (`403`, `attribute-not-writable`) ; le côté non porteur d'une relation est refusé (`400`).
+7. Écriture (`_version` + 1, audit), compositions, validation (`422`), périmètre (`403`).
+8. Événements `lifecycle: updated`, fin de la transaction, livraison, réponse.
+
+Une modification ne change jamais l'état d'un workflow : elle n'ouvre ni ne ferme de circuit.
+
+### Compositions
+
+Le tableau reçu **remplace** les enfants : avec un `id` connu, l'enfant est modifié ; sans `id` (ou avec un `id` inconnu), il est créé et rattaché au parent par le lien inverse (le lien reçu est ignoré) ; un enfant existant absent du tableau est supprimé. Les enfants s'écrivent au nom du système (leurs droits sont ceux de la composition). Leurs erreurs de validation remontent avec un chemin préfixé : `lignes.2.quantite` (rang dans le tableau reçu, à partir de 0).
+
+### Suppression — `DELETE /api/data/{module}/{Entité}/{id}`
+
+1. Absent : `404` ; invisible : `403` ou `404` comme pour la modification.
+2. Droit de supprimer (`403`).
+3. État modifiable (`409`, `not-editable`), sauf pour le système.
+4. Enregistrement **utilisé** : un enregistrement vivant d'une entité qui porte une relation vers lui (hors lien caché et hors parent de composition) → `409`, `in-use`.
+5. Suppression en cascade des enfants de ses compositions ; fermeture de ses circuits ouverts (`cancelled`) ; suppression logique ou physique ; événements `lifecycle: deleted` (aussi pour chaque enfant).
+6. Livraison des événements, `204`.
+
+### Validation sans enregistrement — `POST …/validate`
+
+La création (ou, avec un `id` existant, la modification) est jouée puis **entièrement annulée**, sans livraison d'événements. Rend `{ "errors": [...] }` pour un refus `422` ; tout autre refus (`400`, `403`, `409`) est rendu tel quel.
+
+### Valeurs par défaut — `GET …/defaults`
+
+Pour chaque membre non caché, non calculé, porté par l'entité : sa valeur par défaut (état initial pour l'attribut d'état ; expression évaluée pour l'utilisateur, dans l'ordre des membres, chaque défaut voyant les précédents), une relation servie `{ id, _display }`. Exige le droit de création.
+
+## Validation
+
+Garanti : quels contrôles, quels codes, quels chemins ; et **quand** ils s'appliquent.
+
+**Moment.** À la création, tout est contrôlé. À une écriture ultérieure (modification, transition, action `set`, accord avec valeurs), un contrôle n'est évalué que si un membre qu'il cite a changé (les membres lus par un attribut calculé comptent, de proche en proche ; une composition reçue compte comme changée). Les règles de validation de `kind: call` ou `toImplement`, et toute règle ou calcul qui appelle une autre règle, sont évalués **à chaque écriture**. Ainsi, la transition `rejeter` (qui change `statut`) déclenche la contrainte `requiredIf` sur `commentaire`, qui cite `statut`.
+
+**Ordre.** Les erreurs sont rendues ensemble, dans cet ordre :
+
+1. **Membres**, dans l'ordre de l'entité (sauf calculés, et sauf ceux qui n'ont pas changé) :
+   - `required` (valeur vide : `null`, `""`, liste vide) — et rien d'autre pour ce membre ;
+   - relation : chaque enregistrement désigné doit exister et être vivant (`reference`) ; une composition n'est pas contrôlée ici ;
+   - `maxLength` ; `pattern` (expression ancrée, Unicode) → `pattern` ;
+   - `format` : `email`, `phone`, `url` (expressions de `moteur.js`), code d'énumération inconnu, plus de `scale` décimales ;
+   - `min`, `max` (bornes d'une date-heure lues dans le fuseau de l'application), comparés comme en expression ;
+   - `notInPast` : une `date` comparée à aujourd'hui, une date-heure à maintenant ;
+   - `unique` : aucun autre enregistrement vivant n'a la même valeur (égalité stricte).
+2. **Contraintes** du domaine, dans l'ordre déclaré : `after`/`greaterThan`/`before`/`lessThan` (comparaison avec `than` ou `value`, ignorée si l'un des deux est vide ; chemin = `field`), `between` (`min <= valeur <= max`), `requiredIf` (vide alors que `when` est vrai), `unique` sur plusieurs champs (tous renseignés ; chemin = le premier), expression (`expr`, chemin vide, code `expr`).
+3. **Règles de validation** de l'entité (`entity.validations`) : une règle fausse donne `{ path: "", code: "rule", rule: "module:nom", message }`.
+
+Messages : celui du modèle (`message` de la contrainte ou de la règle) s'il existe, sinon un message français construit à partir du libellé du membre (« « Objet » est obligatoire »). Les messages par défaut ne sont pas garantis mot pour mot ; les codes et chemins le sont.
+
+**Non contrôlés par la référence** : `precision` (nombre total de chiffres), `currency`.
+
+## Calculs, valeurs par défaut et vues
+
+- Un attribut calculé n'est **jamais stocké** : il est évalué à chaque lecture, sur l'enregistrement courant (expression, ou partie à implémenter d'usage `computation`).
+- Les expressions voient une **vue** de l'enregistrement : `id`, `_display`, attributs, attributs calculés, relations vers un enregistrement (vue de la cible, ou `null`), relations vers plusieurs (liste de vues, enregistrements vivants, ordre de création). La vue est lue à la demande et sans droits.
+- Valeur par défaut calculée (`{ expr }`) : évaluée à la création sur les valeurs reçues et les défauts déjà calculés ; pour une relation, une vue rendue devient son identifiant (`currentUser` comme défaut de `demandeur`).
+
+## Expressions et règles
+
+L'évaluation des expressions est spécifiée par [`expressions.md`](expressions.md) et vérifiée par les vecteurs `tests/vecteurs/`. Le contexte d'évaluation fourni par le moteur : données courantes, paramètres de la règle, horloge, fuseau, utilisateur (son enregistrement et ses rôles de module ; rien pour le système) et l'appel des règles nommées.
+
+Appel d'une règle (`rules[réf]`) :
+
+| `kind` | Résultat |
+|---|---|
+| `platform` `currentUser` | vrai si `params.field` désigne l'enregistrement de l'utilisateur (faux sans enregistrement lié) |
+| `platform` `roleMembers` | les utilisateurs du rôle `params.role` : leur enregistrement, à défaut leur login, triés par login |
+| `expr` | l'expression, évaluée avec les paramètres |
+| `call` | la règle cible, avec `with` (chaîne : transmise telle quelle ; sinon évaluée sur les données courantes) |
+| `toImplement` | l'implémentation ; pour l'usage `filter`, l'expression qu'elle rend est évaluée sur l'enregistrement |
+
+Usages : `validation` et `condition` (vrai/faux), `filter` (une règle de filtre se traduit en expression sur l'entité), `computation` (une valeur), `approver` (un ou plusieurs utilisateurs).
+
+## Workflow
+
+### Déclencher une transition — `POST …/{id}/transitions/{transition}`
+
+Contrôles, dans l'ordre (identiques à ceux du contrat) :
+
+1. Enregistrement visible (`404`, ou `403` sans aucun accès à l'entité).
+2. Transition connue de l'entité (`404`).
+3. État de départ (`from`) (`409`, `transition-not-available`).
+4. Droit de déclencher (`403`, `transition-forbidden`) :
+   - transition soumise à approbation : les seuls approbateurs **en attente** de l'étape en cours de son circuit ;
+   - transition `onReject` d'un circuit ouvert : aussi ces approbateurs en attente ;
+   - transition avec `roles` : un de ces rôles, **s'il donne accès à cet enregistrement** (son filtre le montre) ;
+   - sinon : le droit de modifier l'enregistrement.
+5. `_version` (`409`, `conflict`), si fourni et si l'entité a le verrouillage optimiste.
+6. Garde `when` fausse (`409`, `transition-not-available` ; si la garde est exactement `{ "rule": réf }`, le message de la règle et `errors: [{ path: "", code: "rule", rule }]`).
+7. `values` : lecture comme une écriture (`400`, `422` `format`) ; un attribut hors de `requires` est refusé (`400`).
+8. Attributs exigés (`requires`) vides, valeur reçue ou valeur enregistrée (`422`, `required`).
+
+Puis :
+
+- **Transition soumise à approbation, déclenchée par un utilisateur** : c'est un **accord** (voir « Circuits »). L'état ne change qu'au dernier accord.
+- **Sinon** (ou si c'est le système qui déclenche) : la transition est **franchie**.
+
+La réponse est l'enregistrement vu par l'utilisateur, ou `{ "id" }` s'il ne le voit plus.
+
+### Franchir une transition
+
+Dans la transaction de l'appel :
+
+1. Écriture de l'état d'arrivée et des `values` (`_version` + 1, audit), puis validation (`422`).
+2. Fermeture des circuits ouverts de l'enregistrement : celui de cette transition → `approved` (étapes non décidées : `skipped`) ; celui dont elle est le `onReject` → `rejected` (étapes en attente de l'appelant : `rejected`, les autres `cancelled`) ; les autres → `cancelled`.
+3. Actions `onComplete`, dans l'ordre : `set` (valeur évaluée sur l'enregistrement, écrite et validée comme une écriture interne), `notify` (destinataires évalués sur l'enregistrement), `emit` (charge utile tirée de l'enregistrement à ce moment).
+4. Événements `lifecycle: updated` (comparaison avant la transition / après les actions).
+5. Ouverture des circuits des transitions soumises à approbation qui partent du nouvel état. L'auteur de la demande est l'appelant ; si la transition a été franchie par l'aboutissement d'un circuit, l'auteur du circuit précédent est conservé (l'approbateur ne devient pas l'auteur).
+
+Les transitions franchies automatiquement en chaîne (circuit dont toutes les étapes sont passées) sont limitées à 20 ; au-delà, erreur `500`.
+
+### Circuits d'approbation
+
+Un **circuit** s'ouvre quand l'enregistrement entre dans l'état de départ d'une transition qui porte `approval` (création, franchissement, chargement), s'il n'y en a pas déjà un ouvert pour cette transition. Il garde : la transition, l'auteur de la demande (`openedBy`, aucun pour le système ou un chargement), l'instant d'ouverture, et pour chaque étape son statut (`waiting`, `pending`, `approved`, `skipped`, `rejected`, `cancelled`), ses approbateurs, l'instant d'ouverture, la décision.
+
+**Ouvrir une étape** :
+
+1. `when` fausse (évaluée sur l'enregistrement) → `skipped`.
+2. Approbateurs : `{ role }` → les utilisateurs qui ont ce rôle de module ; `{ user }` → ce login ; `{ rule, with }` → la règle d'usage `approver` (paramètres évalués sur l'enregistrement), dont le résultat (un ou plusieurs enregistrements ou logins) est ramené à des logins (voir « Utilisateurs »). Sauf `allowSelfApproval`, **l'auteur de la demande en est retiré**.
+3. Aucun approbateur et `onNoApprover: "skip"` → `skipped`. Avec `block`, l'étape reste `pending` sans approbateur : les échéances recherchent à nouveau ses approbateurs.
+4. Sinon `pending`, et chaque approbateur reçoit la notification `approval-requested` (sauf ouverture par chargement).
+
+**Avancer** : en `sequential`, on ouvre les étapes une à une jusqu'à en avoir une `pending` ; le circuit est complet quand toutes sont `approved` ou `skipped`. En `parallel`, toutes les étapes sont ouvertes ensemble ; complet quand plus aucune n'est `pending` (`quorum: all`) ou dès un accord (`quorum: any`, les étapes restantes passent `skipped`). Un circuit complet **franchit** sa transition (au nom de l'auteur du dernier accord, en conservant l'auteur de la demande).
+
+**Accord** (un approbateur déclenche la transition soumise à approbation) : son étape en attente passe `approved` (en parallèle, toutes ses étapes en attente) ; les `values` éventuelles sont écrites, validées et donnent un événement `updated` ; puis le circuit avance.
+
+**Refus** : en déclenchant la transition `onReject`, un approbateur en attente ferme le circuit en `rejected`.
+
+**Suppression** de l'enregistrement : circuits `cancelled`.
+
+**Le système** franchit une transition soumise à approbation sans attendre les approbateurs.
+
+### Échéances
+
+`echeances` (après chaque `POST /api/essai/horloge`, chaque minute avec l'horloge réelle) parcourt les étapes `pending` des circuits ouverts :
+
+- étape sans approbateur : nouvelle recherche ; s'il y en a, ils reçoivent `approval-requested` ;
+- `timeout` + `onTimeout: "remind"` : une relance (`approval-reminder`, aux approbateurs) **par délai écoulé** depuis l'ouverture de l'étape (deux délais écoulés d'un coup : deux relances) ;
+- `timeout` + `onTimeout: "escalate"` : au premier délai écoulé, une fois, les approbateurs de `escalateTo` sont **ajoutés** (sans l'auteur, sauf `allowSelfApproval`) et reçoivent `approval-requested` ; ceux de départ peuvent toujours décider.
+
+### Tâches — `GET /api/tasks`
+
+Une tâche par étape `pending` dont l'utilisateur est approbateur, sur un enregistrement vivant ; `id` = `<circuit>.<rang de l'étape>` ; triées par ouverture de l'étape. `late` : délai de l'étape dépassé ; `screen` : l'écran d'une fonctionnalité de l'utilisateur qui affiche l'entité, de préférence un `form` ou `detail`, puis `masterDetail`, puis un autre, puis `list`.
+
+## Événements
+
+Garanti :
+
+- **Émission**, dans la transaction de l'action : par une action `emit` d'une transition, par le cycle de vie (`created` après validation d'une création ; `updated` après une modification, un franchissement ou un accord avec valeurs, filtré par `lifecycle.fields` si présent ; `deleted` après suppression), ou par un tiers (`POST /api/essai/evenement` à l'essai). Les écritures internes (réactions, enfants de compositions) émettent aussi ; un chargement de données n'émet rien.
+- **Charge utile** : chaque champ `from` est lu par son chemin sur l'enregistrement ; un enregistrement y figure par sa **clé métier**, à défaut son identifiant ; un champ sans `from`, ou un chemin interrompu, vaut `null`. L'événement porte `event`, `version` (1 par défaut), `entity`, `record` (identifiant), `payload`, `at`.
+- **Livraison après la transaction.** Les événements ne sont livrés qu'une fois l'action enregistrée ; si l'action échoue, ils n'existent pas. La livraison traite les événements dans l'ordre d'émission, jusqu'à épuisement (une réaction peut en émettre d'autres) ; plus de 500 en chaîne → erreur.
+- **Réactions** : pour chaque abonnement à l'événement, dans l'ordre du modèle, chacune **dans sa propre transaction** : `when` évalué sur la charge utile ; puis `notify` (destinataires : rôle de module, ou expression sur la charge utile), `create` (valeurs évaluées sur la charge utile, une relation donnée par clé métier ou identifiant, création par le système avec validation), `callApi` (API déclarée `create`, `update` ou `transition` sur `record`, ou `custom`), ou la partie à implémenter. **L'échec d'une réaction annule ses seules écritures**, est consigné (`subscription`, `event`, `eventId`, `at`, `code`, `message`, `errors`) et n'empêche ni les autres réactions ni l'action d'origine ; l'événement est tenu pour livré.
+
+**Propre à la référence** : la livraison est **synchrone**, dans le même appel, avant la réponse HTTP. Les scénarios lisent les événements, notifications et échecs juste après chaque étape : une cible qui livre de façon asynchrone doit, en mode essai, avoir fini de livrer avant de répondre (ou avant que les journaux `/api/essai/…` soient lus). Les options `delivery` (`retries`, `deadLetter`, `orderedByEntity`) et `external` ne changent rien dans la référence (pas de transport, pas de nouvelle tentative).
+
+## Notifications
+
+- Une notification est produite pour **un** destinataire (login) à partir d'un modèle : `subject` et `body` sont rendus en remplaçant `{{chemin}}` par la valeur lue sur l'enregistrement (ou la charge utile d'un événement), ou par une variable du moteur (`{{_step}}` libellé de l'étape, `{{_entity}}` libellé singulier de l'entité, `{{_since}}` ouverture de l'étape).
+- Rendu des valeurs (dans la langue de l'application) : vide → `""` ; liste → valeurs séparées par `, ` ; booléen → `oui`/`non` ; nombre → format local ; enregistrement → son `_display` ; code d'énumération (quand le chemin désigne un attribut `enum` de l'entité) → son libellé ; date → date courte ; instant → date et heure courtes **dans le fuseau de l'application** (en français : `11/01/2027 09:00`).
+- Champs : `id`, `to`, `template`, `label`, `channels`, `subject`, `body`, `entity`, `record`, `screen` (celui du modèle), `at`, `read`.
+- `/api/notifications` ne sert que les notifications du canal `inApp` de l'utilisateur, les plus récentes d'abord ; le journal d'essai `/api/essai/notifications` les sert toutes, tous canaux.
+- **Propre à la référence** : le canal `email` est consigné, jamais envoyé.
+
+Sources de notifications : actions `notify` des transitions, réactions `notify`, et moteur de workflow (`approval-requested`, `approval-reminder`).
+
+## Fichiers et conditions d'affichage
+
+- `POST /api/files` : le routeur reçoit `{ name, contentType, content (base64), entity?, attribute? }` ; le serveur HTTP y convertit un envoi `multipart/form-data` (champ `file`). Avec `entity` et `attribute`, `accept` (type MIME) et `maxSize` (`B`, `KB`, `MB`, `GB`, multiples de 1024) sont contrôlés (`422`, codes `format` et `max`). Un fichier se lit (`GET /api/files/{id}`) par celui qui l'a déposé, ou par qui peut lire un enregistrement vivant qui le référence dans un attribut lisible.
+- `POST /api/screens/{module}/{écran}/conditions` : écran connu (`404`) et accessible (`403`) ; les règles citées par un `when` du contenu sont évaluées sur un brouillon (enregistrement existant si `id`, valeurs reçues posées dessus, une valeur illisible tenue pour vide).
+
+## API déclarées
+
+`/api/services/{module}/{id}` (`internal`) et `/api/external/v{version}/{module}/{id}` (`external`, version 1 par défaut) servent les opérations de `features.*.api`. L'appelant doit avoir accès à la fonctionnalité (`403`) ; une méthode ou une forme de chemin qui ne correspond pas à l'opération donne `404`. Les opérations du modèle passent par les mêmes chemins que l'API de données (droits, validation, workflow) ; `fields` restreint l'entrée (`400` sur un champ hors liste) et la sortie ; `list` applique `filter` et `sort` de la déclaration. `custom` appelle la partie à implémenter `module:api.<id>` avec `{ entree }`.
+
+## Parties à implémenter
+
+Une partie « à implémenter » (`modele.toImplement`) est le seul code propre à une application. Dans la référence, la partie `module:chemin` est le fichier `<dossier du module>/implementations/reference/<chemin>.js` (ex. `reservations/implementations/reference/rules.pasDeChevauchement.js`), qui **exporte par défaut une fonction**. Elle est relue si le fichier change. Le contrat d'une autre cible est le sien (pour `spring-react` : [`cibles/spring-react.md`](cibles/spring-react.md#parties--à-implémenter-)), mais les entrées, les sorties et la sémantique sont les mêmes.
+
+La fonction reçoit un objet :
+
+| Propriété | Toujours | Contenu |
+|---|---|---|
+| `donnees` | oui | `lire(entité, id)`, `chercher(entité, filtre?, { tri?, limite? })`, `compter(entité, filtre?)` : vues sans droits, enregistrements vivants ; entité courte (module de la partie) ou qualifiée ; filtre = expression. Pour `reaction` et `api`, en plus : `creer`, `modifier`, `supprimer`, `transition(entité, id, transition, valeurs?)`, au nom du système, validés comme toute écriture, dans la transaction de la partie |
+| `maintenant`, `aujourdhui` | oui | instant ISO et date du jour (fuseau de l'application) |
+| `utilisateur`, `roles` | oui | vue de l'enregistrement de l'utilisateur (`null` pour le système) ; ses rôles de module |
+
+et, selon l'usage :
+
+| Usage (`kind`) | Arguments | Rend |
+|---|---|---|
+| `validation`, `condition` (`rule`) | `enregistrement` (vue), `params` | vrai si la règle est respectée |
+| `filter` (`rule`, `roleFilter`) | `params` | une expression sur l'entité (ou `{ expr, params }`) ; `false` ou `null` : rien n'est visible |
+| `computation` (`computed`) | `enregistrement` | la valeur |
+| `approver` (`rule`) | `enregistrement`, `params` | un ou plusieurs utilisateurs (enregistrements ou logins), ou `null` |
+| `reaction` | `charge` (charge utile), `evenement` (`{ name, version, at, record }`) | rien |
+| `api` (`custom`) | `entree` (corps de l'appel) | la réponse |
+
+Dans `params`, une valeur de paramètre qui désigne un enregistrement est sa vue (`params.of` pour `managerOf`), un nom de champ reste une chaîne (`params.field`).
+
+**Partie absente.** En production : l'appel échoue (`500`, `not-implemented`). En mode essai : il n'échoue pas, l'absence est consignée (`GET /api/essai/non-implementes`, `called: true`) et le comportement par défaut de l'usage s'applique :
+
+| Usage | Comportement par défaut à l'essai |
+|---|---|
+| `validation`, `condition` | vraie |
+| `filter` | rien n'est visible |
+| `computation` | vide (`null`) |
+| `approver` | personne |
+| `reaction`, `api` | rien |
+
+### Parties fournies par le moteur
+
+`business-lifecycle:rules.awaitingDecision` (filtre « enregistrements qui attendent une décision de l'utilisateur ») est une partie à implémenter du module `business-lifecycle` que **le moteur de workflow fournit lui-même** (`ILOTS_INTEGRES`) : elle retient les enregistrements dont un circuit ouvert a une étape `pending` qui attend l'utilisateur. Toute cible doit la fournir de même ; elle ne figure pas parmi les parties absentes.
+
+## Erreurs
+
+Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`). Une exception inattendue donne `500`, `internal` : en mode essai avec le message de l'exception et une `trace` (propre à la référence), en production avec « erreur inattendue ». Un chemin inconnu donne `404` ; un chemin connu avec une méthode non admise, `405` (`bad-request`).
+
+## Correspondance avec le contrat d'API
+
+| Contrat ([`contrat-api.md`](contrat-api.md)) | Ici | Code |
+|---|---|---|
+| Authentification, mode essai | Utilisateurs et sessions | `moteur.js` (`session`, `inscrire`), `serveur.js` |
+| Enregistrement | Lecture | `moteur.js` (`presenter`) |
+| Données, paramètres d'une liste | Lecture, Listes | `moteur.js` (`lister`, `lire`, `tableauDe`) |
+| Ordre des contrôles en écriture | Écriture, Validation | `moteur.js` (`creer`, `modifier`, `supprimer`, `valider`) |
+| Workflow, tâches | Workflow | `workflow.js` |
+| Notifications et fichiers | Notifications, Fichiers | `evenements.js`, `moteur.js` (`deposerFichier`, `lireFichier`) |
+| Métadonnées, conditions d'affichage | Droits ; Fichiers et conditions | `meta.js`, `moteur.js` (`conditions`) |
+| API déclarées | API déclarées | `api.js` (`servir`), `evenements.js` (`appelerApi`) |
+| Erreurs | Erreurs | `probleme.js` |
+| Mode essai | Chargement, Horloge, Événements, Parties à implémenter | `api.js` (routes `essai/…`), `moteur.js` (`reinitialiser`, `avancerHorloge`) |
+
+## Écarts connus entre la référence et le contrat
+
+À trancher (corriger le code ou le contrat) ; une cible suit la référence tant que ce n'est pas fait, puisque les scénarios sont joués contre elle :
+
+- `GET /api/openapi.json`, annoncé par le contrat, n'est pas servi par la référence.
+- Ordre des contrôles en écriture : la référence refuse un attribut inconnu (`400`) ou une valeur mal formée (`422`, `format`) **avant** un attribut non modifiable (`403`), alors que le contrat place les attributs non modifiables (étape 4) avant la validation (étape 5). Les erreurs `format` sont rendues seules, avant les autres erreurs de validation.
+- Les erreurs de validation des enfants d'une composition sont rendues **seules** (le parent n'est pas contrôlé) ; le contrat dit « toutes les erreurs ensemble ».
+- Modification ou suppression d'un identifiant inexistant sans aucun droit sur l'entité : `404` (la lecture rend `403` dans ce cas ; le contrat met le droit sur l'entité en premier).
+- Tâches : `reject` et `late` sont **absents** quand il n'y a pas de transition de rejet ou pas de délai, au lieu de `null` / `false`.
+- `/api/meta/public` : `trial` est absent hors mode essai (au lieu de `false`). `/api/meta/session` ajoute `description` (libellé du persona).
+- Le code `minLength` cité par le contrat n'est jamais produit (le domaine n'a pas d'option `minLength`) ; `precision` n'est pas contrôlée.
