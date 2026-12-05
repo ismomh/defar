@@ -91,11 +91,12 @@
       "slots": []
     },
     "wf-input": {
-      "description": "Champ de saisie avec libellé. Avec rows, devient une zone de texte.",
+      "description": "Champ de saisie avec libellé. Avec rows, devient une zone de texte. type=\"file\" : sélecteur de fichier (value = nom du fichier choisi). readonly (lecture seule) et disabled (désactivé) ont chacun leur style.",
       "attributs": [
         "label",
         "required",
         "disabled",
+        "readonly",
         "error",
         "hint",
         "type",
@@ -111,6 +112,7 @@
         "label",
         "required",
         "disabled",
+        "readonly",
         "error",
         "hint",
         "options",
@@ -132,7 +134,8 @@
       "attributs": [
         "label",
         "options",
-        "inline"
+        "inline",
+        "disabled"
       ],
       "slots": []
     },
@@ -182,14 +185,16 @@
       "slots": []
     },
     "wf-table": {
-      "description": "Tableau. Contenu : une ligne par rangée, cellules séparées par | (HTML et composants autorisés). Sans contenu : rangées fictives.",
+      "description": "Tableau. Contenu : une ligne par rangée, cellules séparées par | (HTML et composants autorisés ; \\| pour une barre dans une cellule). * en tête de ligne = rangée sélectionnée. Rangée entière cliquable : href (toutes les rangées) ou link (colonne dont les cellules « Libellé@lien » donnent le lien de leur rangée). Sans contenu : rangées fictives.",
       "attributs": [
         "columns",
         "rows",
         "selectable",
         "paged",
         "total",
-        "empty"
+        "empty",
+        "href",
+        "link"
       ],
       "slots": []
     },
@@ -319,7 +324,7 @@
       "slots": []
     },
     "wf-list": {
-      "description": "Liste d'éléments. Contenu : une ligne par élément, « Titre | Sous-titre | À droite » (HTML autorisé ; Titre@lien pour un lien). Sans contenu : lignes fictives.",
+      "description": "Liste d'éléments. Contenu : une ligne par élément, « Titre | Sous-titre | À droite » (HTML autorisé ; Titre@lien pour un lien ; *Titre = élément sélectionné). Sans contenu : lignes fictives.",
       "attributs": [
         "avatar",
         "icon",
@@ -407,7 +412,7 @@
       "slots": []
     },
     "wf-flow": {
-      "description": "Carte des écrans (parcours), diagramme d'états ou de relations : boîtes reliées par des flèches, disposées par étapes. Contenu : une ligne par lien « A > B » ou « A > B : libellé », ou une boîte seule « A » ; Écran@page.html rend la boîte cliquable. Mise en évidence : *Nom = boîte mise en avant, +Nom = boîte nouvelle ou proposée (la marque vaut pour toutes les apparitions de la boîte, *+Nom cumule) ; « A => B » = flèche mise en avant, « A ~> B » = flèche nouvelle ou proposée.",
+      "description": "Carte des écrans (parcours), diagramme d'états ou de relations : boîtes reliées par des flèches, disposées par étapes. Contenu : une ligne par lien « A > B » ou « A > B : libellé », ou une boîte seule « A » ; Écran@page.html rend la boîte cliquable. Mise en évidence : *Nom = boîte mise en avant, +Nom = boîte nouvelle ou proposée, !Nom = état final (double cadre) ; la marque vaut pour toutes les apparitions de la boîte et les marques se cumulent (*!Nom) ; \\*, \\+, \\! ou \\@ pour ces caractères en texte. « A => B » = flèche mise en avant, « A ~> B » = flèche nouvelle ou proposée. Les libellés de flèches se décalent le long de leur flèche pour ne pas se chevaucher.",
       "attributs": [
         "height"
       ],
