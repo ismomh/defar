@@ -1,4 +1,4 @@
-# Intégration continue de la fabrique : tout ce qui se vérifie sans service extérieur.
+# Intégration continue de la fabrique.
 name: CI
 
 on:
@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   fabrique:
-    name: Fabrique (schémas, validateur, moteur de référence, chaîne)
+    name: Fabrique (schémas, validateur, moteur de référence, chaîne, assistant, maquettes)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,12 +21,91 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Fabriquer l'application de référence (cible « reference »)
-        run: npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --sortie sortie/gestion-salles
-      - name: Bon de livraison
+      - name: Fabriquer les applications d'exemple (cible « reference »)
+        run: |
+          npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --sortie sortie/reference/gestion-salles
+          npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --sortie sortie/reference/suivi-achats
+      - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bon-de-livraison-gestion-salles
-          path: sortie/gestion-salles/bon-de-livraison.*
+          name: bons-de-livraison-reference
+          path: sortie/reference/*/bon-de-livraison.*
+          if-no-files-found: ignore
+
+  client-web:
+    name: Client web générique
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            clients/web/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: clients/web
+      - run: npm run build
+        working-directory: clients/web
+      - run: npm test
+        working-directory: clients/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: clients/web
+      - run: npm run e2e
+        working-directory: clients/web
+      - name: Rapport des parcours
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parcours-client-web
+          path: clients/web/test-results
+          if-no-files-found: ignore
+
+  spring-react:
+    name: Cible spring-react (socle Java et applications fabriquées)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: defar
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U defar" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DEFAR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/postgres?user=defar
+      DEFAR_PG_PORT: '5432'
+      DEFAR_PG_BIN: /usr/bin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - name: Socle (mvn verify)
+        run: mvn -B -f cibles/spring-react/pom.xml install
+      - name: Fabriquer les applications d'exemple (cible « spring-react »)
+        run: |
+          npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/gestion-salles
+          npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/suivi-achats
+      - name: Bons de livraison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bons-de-livraison-spring-react
+          path: sortie/spring-react/*/bon-de-livraison.*
           if-no-files-found: ignore
