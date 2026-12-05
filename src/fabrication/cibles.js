@@ -88,7 +88,8 @@ export async function chargerCible(nom) {
  * @returns {{ integree: boolean, fichiers: string[] }}
  */
 export function fichiersDeLIlot(projet, element, cible) {
-  if (ILOTS_INTEGRES.has(element) && cible.nom === cibleDeReference.nom) return { integree: true, fichiers: [] };
+  const integres = cible.nom === cibleDeReference.nom ? ILOTS_INTEGRES : new Set(cible.ilotsIntegres ?? []);
+  if (integres.has(element)) return { integree: true, fichiers: [] };
   const [module, chemin] = element.split(':');
   const dossierModule = projet.modules.get(module)?.dossier;
   const dossier = dossierModule ? join(dossierModule, 'implementations', cible.ilots?.dossier ?? cible.nom) : null;

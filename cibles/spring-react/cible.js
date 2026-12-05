@@ -38,7 +38,7 @@ const VERSION_SPRING_BOOT = /<artifactId>spring-boot-starter-parent<\/artifactId
 const CONTRAT_JAVA = {
   commun: `Une classe Java publique du paquetage defar.ilots.<module> (sous-paquetage libre), annotée
 @defar.socle.ilots.Ilot("<référence de l'élément>") — par exemple @Ilot("reservations:rules.pasDeChevauchement") — et qui
-implémente l'interface du socle de son usage. Le contexte reçu donne : donnees (lire(entité, id), chercher(entité, filtre
+implémente l'interface du socle de son usage ; la classe porte le nom du fichier demandé. Le contexte reçu donne : donnees (lire(entité, id), chercher(entité, filtre
 JSON Logic écrit en Map/List Java, tri, limite), compter(entité, filtre) ; les entités du module se désignent par leur nom,
 celles d'un autre module par « module:Entite »), maintenant (instant ISO), aujourdhui (date AAAA-MM-JJ dans le fuseau de
 l'application), utilisateur (enregistrement de l'utilisateur connecté, ou null) et roles (ses rôles de module). Un
@@ -140,6 +140,18 @@ function ilotsDuModule(dossierModule) {
     });
 }
 
+/**
+ * Nom de la classe d'un îlot : le dernier segment du chemin de l'élément, en casse « Pascal »
+ * (rules.pasDeChevauchement → PasDeChevauchement, subscriptions.liberer-salles-agent-parti →
+ * LibererSallesAgentParti). Java exige qu'une classe publique porte le nom de son fichier.
+ */
+export function classeDeLIlot(element) {
+  const dernier = element.split(':').at(-1).split('.').at(-1);
+  const mots = dernier.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const nom = mots.map((m) => m[0].toUpperCase() + m.slice(1)).join('');
+  return /^[0-9]/.test(nom) ? `Ilot${nom}` : nom;
+}
+
 function nomJava(texte) {
   return texte.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
@@ -149,6 +161,10 @@ const cible = {
   description: 'Spring Boot 4.2, Java 21, PostgreSQL 16 : le socle defar exécute le modèle résolu ; interface web générique',
   ilots: { dossier: DOSSIER_ILOTS, extensions: ['java'] },
   contratIlot: (usage) => `${CONTRAT_JAVA.commun}\n\n${CONTRAT_JAVA[usage] ?? ''}`.trim(),
+  /** Parties que le socle fournit lui-même (MoteurDeProcessus.EN_ATTENTE_DE_DECISION) : rien à écrire. */
+  ilotsIntegres: ['business-lifecycle:rules.awaitingDecision'],
+  /** Le fichier d'un îlot porte le nom de sa classe publique. */
+  fichierIlot: ({ element }) => `${classeDeLIlot(element)}.java`,
 
   /**
    * Écrit le projet Maven de l'application dans `sortie` : tout y est réécrit sauf `migrations/`

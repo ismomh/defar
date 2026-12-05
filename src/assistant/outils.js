@@ -12,6 +12,9 @@ import Ajv from 'ajv/dist/2020.js';
 import { empreinteEspace, ouvrirRegistre } from './propositions.js';
 import { avecLieux } from '../anomalies.js';
 import { lecteurEspace } from '../lieux.js';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const texte = (description) => ({ type: 'string', description });
 const objet = (description) => ({ type: 'object', description });
@@ -34,6 +37,13 @@ const PARAMETRES = {
   accorderFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
   retirerFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
   renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle'] }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
+  creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
+  ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
+  ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
+  ajouterFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
+  ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
+  exporter: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'role', 'regle', 'evenement'] }, element: texte('Nom de l\'élément exporté'), acces: { type: 'string', enum: ['read', 'write'], description: 'Pour une entité : accès accordé aux autres modules (défaut read)' } },
+  ajouterRoleApplication: { role: texte('Nom du rôle applicatif (kebab-case)'), label: texte('Libellé'), description: texte('Description'), inclut: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Rôles de module inclus (module:rôle)' } },
   ajouter: { fichier: texte('Fichier du projet (chemin relatif)'), chemin: texte('Pointeur JSON ; « - » = fin d\'une liste ; vide = fichier entier'), valeur: { description: 'Valeur à ajouter' } },
   remplacer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON'), valeur: { description: 'Nouvelle valeur' } },
   supprimer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON ; vide = fichier entier') },
@@ -44,7 +54,10 @@ const OBLIGATOIRES = {
   supprimerAttribut: ['module', 'entite', 'attribut'], ajouterRelation: ['module', 'entite', 'relation', 'definition'],
   supprimerRelation: ['module', 'entite', 'relation'], ajouterEnumeration: ['module', 'enumeration', 'valeurs'], ajouterValeurEnumeration: ['module', 'enumeration', 'code'],
   accorderFonctionnalite: ['module', 'role', 'fonctionnalite'], retirerFonctionnalite: ['module', 'role', 'fonctionnalite'],
-  renommer: ['module', 'genre', 'ancien', 'nouveau'], ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
+  renommer: ['module', 'genre', 'ancien', 'nouveau'],
+  creerApplication: ['nom', 'label'], ajouterModule: ['module', 'label'], ajouterDependance: ['module', 'dependance'],
+  ajouterFonctionnalite: ['module', 'fonctionnalite', 'label'], ajouterRole: ['module', 'role', 'label'], ajouterRoleApplication: ['role', 'label', 'inclut'], exporter: ['module', 'genre', 'element'],
+  ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
 };
 for (const nom of NOMS_OPERATIONS) if (!PARAMETRES[nom]) throw new Error(`opération sans schéma d'outil : ${nom}`);
 
@@ -56,6 +69,8 @@ export const SCHEMA_OPERATION = {
     required: ['op', ...OBLIGATOIRES[op], 'pourquoi'],
   })),
 };
+
+const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json']);
 
 /** Ce que touche une opération : module et, selon le cas, entité, fonctionnalité, rôle ou règle. */
 export function cibleDe(op) {
@@ -71,7 +86,10 @@ export function cibleDe(op) {
     if (reste === 'domain.json' && seg[0] === 'enums' && seg[1]) return { module, enumeration: seg[1] };
     return { module, fichier: reste };
   }
+  if (op.op === 'creerApplication' || op.op === 'ajouterRoleApplication') return { module: null, fichier: 'app.json' };
   const c = { module: op.module };
+  if (op.op === 'ajouterFonctionnalite') return { module: op.module, fonctionnalite: op.fonctionnalite };
+  if (op.op === 'exporter') return { module: op.module, ...({ entite: { entite: op.element }, role: { role: op.element }, regle: { regle: op.element } }[op.genre] ?? {}) };
   if (op.op === 'renommer') {
     if (op.genre === 'entite') c.entite = op.ancien;
     else if (op.genre === 'membre') c.entite = op.entite;
@@ -92,6 +110,9 @@ export function cibleDe(op) {
  */
 export function dansPerimetre(op, perimetre) {
   const c = cibleDe(op);
+  // Les fichiers de la racine (manifeste app.json, jeu d'essai trial.json) n'appartiennent à aucun module :
+  // ils sont couverts par { application: true }.
+  if (c.module === null) return FICHIERS_APPLICATION.has(c.fichier) && perimetre.some((p) => p.application === true);
   return perimetre.some((p) => {
     if (p.module !== c.module) return false;
     if (c.role && !p.role) return false;
@@ -160,6 +181,65 @@ export function resumerProjet(espace) {
   return { app: espace.fichiers.get('app.json')?.name ?? null, modules };
 }
 
+function fichiersJson(dossier, base = dossier) {
+  return readdirSync(dossier, { withFileTypes: true }).flatMap((d) => {
+    if (d.name.startsWith('.')) return [];
+    const chemin = join(dossier, d.name);
+    if (d.isDirectory()) return fichiersJson(chemin, base);
+    return d.name.endsWith('.json') || d.name.endsWith('.js') ? [relative(base, chemin).split(sep).join('/')] : [];
+  });
+}
+
+/** Résumé du catalogue pour l'assistant : ce qu'un module local peut réutiliser par une dépendance. */
+export function resumerCatalogue(dossier) {
+  if (!dossier || !existsSync(dossier)) return { modules: {} };
+  const modules = {};
+  for (const nom of readdirSync(dossier).sort()) {
+    const chemin = join(dossier, nom, 'module.json');
+    if (!existsSync(chemin)) continue;
+    const m = JSON.parse(readFileSync(chemin, 'utf8'));
+    modules[m.name ?? nom] = {
+      label: m.label ?? null, version: m.version ?? null, description: m.description ?? null,
+      exports: m.exports ?? {}, elementTypes: Object.keys(m.elementTypes ?? {}), extensionPoints: m.extensionPoints ?? {},
+      fichiers: fichiersJson(join(dossier, nom)).map((f) => `${nom}/${f}`),
+    };
+  }
+  return { modules };
+}
+
+export function lireDansCatalogue(dossier, fichier) {
+  if (!dossier) throw new ErreurEdition('aucun catalogue n\'est ouvert (option --catalogue)');
+  const ok = typeof fichier === 'string' && /\.(json|js)$/.test(fichier) && fichier.split('/').every((s) => s && !s.startsWith('.'));
+  const chemin = ok ? resolve(dossier, fichier) : null;
+  if (!chemin || !chemin.startsWith(resolve(dossier) + sep) || !existsSync(chemin)) throw new ErreurEdition(`le fichier « ${fichier} » n'existe pas dans le catalogue`);
+  const contenu = readFileSync(chemin, 'utf8');
+  return fichier.endsWith('.json') ? JSON.parse(contenu) : contenu;
+}
+
+const RACINE_PLATEFORME = fileURLToPath(new URL('../..', import.meta.url));
+const DOSSIERS_REFERENCE = ['docs', 'schemas', 'examples/gestion-salles', 'examples/suivi-achats'];
+
+/**
+ * Documentation de référence de la plateforme, en lecture seule (spécification, schémas, exemples) :
+ * sans fichier, la liste ; sinon le contenu (JSON analysé, texte sinon). Rien hors de ces dossiers.
+ */
+export function lireReference(fichier) {
+  const liste = () => DOSSIERS_REFERENCE.flatMap((d) => {
+    const abs = join(RACINE_PLATEFORME, d);
+    if (!existsSync(abs)) return [];
+    const tous = (rep) => readdirSync(rep, { withFileTypes: true }).flatMap((e) => {
+      if (e.name.startsWith('.')) return [];
+      const c = join(rep, e.name);
+      return e.isDirectory() ? tous(c) : /\.(md|json|js|java)$/.test(e.name) ? [relative(RACINE_PLATEFORME, c).split(sep).join('/')] : [];
+    });
+    return tous(abs);
+  });
+  if (fichier === undefined || fichier === null || fichier === '') return liste();
+  if (!liste().includes(fichier)) throw new ErreurEdition(`« ${fichier} » n'est pas un fichier de la documentation de référence (appelez reference_lire sans argument pour la liste)`);
+  const contenu = readFileSync(join(RACINE_PLATEFORME, fichier), 'utf8');
+  return fichier.endsWith('.json') ? JSON.parse(contenu) : contenu;
+}
+
 /** Un validateur par opération : un message précis plutôt que les erreurs d'un oneOf. */
 let validateurs = null;
 function validateurDe(op) {
@@ -181,8 +261,8 @@ const messageAjv = (e) => {
 export function verifierEntree(entree) {
   if (!entree || typeof entree !== 'object') throw new ErreurEdition('proposition illisible : un objet { demande, perimetre, operations } est attendu');
   if (entree.demande !== undefined && entree.demande !== null && typeof entree.demande !== 'string') throw new ErreurEdition('la demande doit être un texte');
-  if (entree.perimetre !== undefined && (!Array.isArray(entree.perimetre) || entree.perimetre.some((p) => !p || typeof p.module !== 'string'))) {
-    throw new ErreurEdition('le périmètre doit être une liste d\'éléments { module, … }');
+  if (entree.perimetre !== undefined && (!Array.isArray(entree.perimetre) || entree.perimetre.some((p) => !p || (typeof p.module !== 'string' && p.application !== true)))) {
+    throw new ErreurEdition('le périmètre doit être une liste d\'éléments { module, … } ou { application: true }');
   }
   if (!Array.isArray(entree.operations) || entree.operations.length === 0) throw new ErreurEdition('la proposition doit contenir au moins une opération');
   entree.operations.forEach((operation, indice) => {
@@ -248,6 +328,10 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       return espace.fichiers.get(fichier);
     },
     fichiers: () => [...actualiser().fichiers.keys()],
+    /** Modules du catalogue : nom, libellé, version, exports, types d'éléments et fichiers. */
+    catalogue: () => resumerCatalogue(espace.catalogue),
+    /** Contenu d'un fichier JSON du catalogue (chemin relatif au dossier du catalogue). */
+    lireCatalogue: (fichier) => lireDansCatalogue(espace.catalogue, fichier),
     valider: () => validerEspace(actualiser()),
     async proposer(entree, { source: origine = source } = {}) {
       verifierEntree(entree);

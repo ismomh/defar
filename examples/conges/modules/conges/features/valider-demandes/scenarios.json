@@ -1,0 +1,834 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "au-dela-de-dix-jours",
+      "label": "Au-delà de 10 jours ouvrés, la DRH valide après le chef de service",
+      "covers": [
+        "rules.plusDeJoursQue",
+        "rules.chefDeLAgent",
+        "entities.DemandeConge.attributes.joursOuvres"
+      ],
+      "steps": [
+        {
+          "label": "10 jours ouvrés exactement",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "dix",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-02-26"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 10
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "dix",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le chef de service suffit",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "dix",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "11 jours ouvrés",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "onze",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-15"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 11
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "onze",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ]
+          }
+        },
+        {
+          "label": "La DRH n'intervient qu'après le chef de service",
+          "as": "mariama",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "mariama"
+            ],
+            "notified": [
+              {
+                "to": "mariama",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le chef de service ne valide pas deux fois",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "chef-de-l-agent",
+      "label": "Chaque demande va au chef de service de l'agent ; celle d'un chef va à son supérieur",
+      "covers": [
+        "rules.chefDeLAgent"
+      ],
+      "steps": [
+        {
+          "label": "La demande de Fatou, cheffe du service logistique, va au directeur général",
+          "as": "fatou",
+          "transition": "soumettre",
+          "on": "brouillon-fatou",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "ibrahima"
+            ],
+            "notified": [
+              {
+                "to": "ibrahima",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Celle de Mariama, agent du service logistique, va à Fatou",
+          "as": "mariama",
+          "create": "DemandeConge",
+          "name": "grippe",
+          "with": {
+            "type": "MALADIE",
+            "dateDebut": "2027-01-11",
+            "dateFin": "2027-01-12"
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "soumettre",
+          "on": "grippe",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le directeur général n'a pas de supérieur : sa courte demande est validée dès sa soumission",
+          "as": "ibrahima",
+          "create": "DemandeConge",
+          "name": "dg",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-02-01",
+            "dateFin": "2027-02-02"
+          }
+        },
+        {
+          "as": "ibrahima",
+          "transition": "soumettre",
+          "on": "dg",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "ibrahima",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "refus-motive",
+      "label": "Le chef de service ou la DRH refuse une demande en motivant son refus",
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "pont",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-20",
+            "dateFin": "2027-01-21"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "pont"
+        },
+        {
+          "label": "Un refus sans motif n'est pas accepté",
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "pont",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "label": "L'agent ne refuse pas sa propre demande",
+          "as": "awa",
+          "transition": "refuser",
+          "on": "pont",
+          "with": {
+            "motifRefus": "Je me ravise."
+          },
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "pont",
+          "with": {
+            "motifRefus": "Réunion de service ces jours-là."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Réunion de service ces jours-là."
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-refusee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une demande refusée ne se valide plus",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "pont",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pont",
+          "expect": {
+            "cannot": [
+              "soumettre",
+              "update",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "label": "La DRH refuse une demande qui attend encore le chef de service",
+          "as": "mariama",
+          "transition": "refuser",
+          "on": "conge-moussa",
+          "with": {
+            "motifRefus": "Période de clôture budgétaire."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "demande-refusee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une demande validée ne se refuse plus",
+          "as": "mariama",
+          "transition": "refuser",
+          "on": "conge-fevrier",
+          "with": {
+            "motifRefus": "Trop tard."
+          },
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        }
+      ]
+    },
+    {
+      "id": "perimetres",
+      "label": "L'agent voit ses demandes, le chef de service celles de son service, la DRH toutes",
+      "covers": [
+        "rules.mesDemandes",
+        "rules.mesSoldes",
+        "rules.demandesDeMonService",
+        "rules.soldesDeMonService",
+        "screens.demande-service-list",
+        "features.valider-demandes"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "list": "DemandeConge",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "conge-fevrier",
+              "refusee-awa",
+              "formation-awa"
+            ]
+          }
+        },
+        {
+          "label": "Moussa voit les demandes du service des études, dont la sienne",
+          "as": "moussa",
+          "list": "DemandeConge",
+          "expect": {
+            "count": 4,
+            "contains": [
+              "conge-fevrier",
+              "refusee-awa",
+              "formation-awa",
+              "conge-moussa"
+            ],
+            "excludes": [
+              "maladie-mariama",
+              "brouillon-fatou",
+              "fetes-fatou"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "list": "DemandeConge",
+          "screen": "demande-service-list",
+          "expect": {
+            "count": 4
+          }
+        },
+        {
+          "label": "Fatou voit celles du service logistique",
+          "as": "fatou",
+          "list": "DemandeConge",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "maladie-mariama",
+              "brouillon-fatou",
+              "fetes-fatou"
+            ],
+            "excludes": [
+              "conge-fevrier",
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "label": "La DRH voit tout",
+          "as": "mariama",
+          "list": "DemandeConge",
+          "expect": {
+            "count": 7
+          }
+        },
+        {
+          "as": "fatou",
+          "read": "conge-fevrier",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "maladie-mariama",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le chef de service consulte sans modifier",
+          "as": "moussa",
+          "read": "formation-awa",
+          "expect": {
+            "cannot": [
+              "update",
+              "delete",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "list": "SoldeConge",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "solde-awa"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "list": "SoldeConge",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "solde-awa",
+              "solde-moussa"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "SoldeConge",
+          "expect": {
+            "count": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "demandes-a-valider",
+      "label": "Chaque valideur retrouve les demandes qui attendent sa décision",
+      "covers": [
+        "rules.aTraiter",
+        "screens.demande-validation",
+        "entities.SoldeConge.attributes.joursPris"
+      ],
+      "steps": [
+        {
+          "label": "La demande de 15 jours de Moussa attend le directeur général, son supérieur",
+          "as": "ibrahima",
+          "list": "DemandeConge",
+          "filter": "aTraiter",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "as": "ibrahima",
+          "list": "DemandeConge",
+          "screen": "demande-validation",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "list": "DemandeConge",
+          "filter": "aTraiter",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "ibrahima",
+          "transition": "valider",
+          "on": "conge-moussa",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "mariama"
+            ],
+            "notified": [
+              {
+                "to": "mariama",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "ibrahima",
+          "list": "DemandeConge",
+          "filter": "aTraiter",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "DemandeConge",
+          "filter": "aTraiter",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "conge-moussa",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Les 15 jours sont pris sur le solde de Moussa",
+          "as": "mariama",
+          "read": "solde-moussa",
+          "expect": {
+            "values": {
+              "joursPris": 15,
+              "solde": 15
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cloisonnement-des-decisions",
+      "label": "Un chef de service ne décide que pour les agents dont il est le chef",
+      "covers": [
+        "rules.chefDeLAgent",
+        "rules.demandesDeMonService"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "etudes",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-20",
+            "dateFin": "2027-01-21"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "etudes",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ]
+          }
+        },
+        {
+          "label": "La cheffe du service logistique ne voit pas la demande d'un agent des études",
+          "as": "fatou",
+          "read": "etudes",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Elle ne peut ni la valider ni la refuser",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "etudes",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "fatou",
+          "transition": "refuser",
+          "on": "etudes",
+          "with": {
+            "motifRefus": "Essai hors périmètre."
+          },
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le directeur général, qui n'est pas le chef d'Awa, ne valide pas à la place de Moussa",
+          "as": "ibrahima",
+          "transition": "valider",
+          "on": "etudes",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "moussa",
+          "read": "etudes",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "can": [
+              "valider",
+              "refuser"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "drh-propre-demande",
+      "label": "La DRH ne valide pas sa propre demande de plus de 10 jours : l'étape DRH est passée",
+      "description": "Conséquence de l'hypothèse « une seule DRH, Mariama Ba » et de onNoApprover: skip. À confirmer par l'analyste.",
+      "covers": [
+        "rules.plusDeJoursQue"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "DemandeConge",
+          "name": "longue-drh",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-15"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 11
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "soumettre",
+          "on": "longue-drh",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "longue-drh",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Après sa cheffe de service, personne d'autre que Mariama n'a le rôle DRH : la demande est validée",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "longue-drh",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "solde-revu-a-la-validation",
+      "label": "Le solde est contrôlé de nouveau quand le chef valide, et la DRH refuse avec motif à son étape",
+      "covers": [
+        "rules.soldeSuffisant"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "mars",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-08",
+            "dateFin": "2027-03-12"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 5
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "mars"
+        },
+        {
+          "label": "La DRH ramène les droits d'Awa à 8 jours (5 déjà pris) : la demande soumise ne passe plus",
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 8
+          }
+        },
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "onze-jours",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-04-12",
+            "dateFin": "2027-04-26"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 11
+            }
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "mars",
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "as": "moussa",
+          "read": "mars",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "onze-jours"
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "onze-jours",
+          "expect": {
+            "awaiting": [
+              "mariama"
+            ]
+          }
+        },
+        {
+          "label": "À son étape, la DRH ne refuse pas sans motif",
+          "as": "mariama",
+          "transition": "refuser",
+          "on": "onze-jours",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "refuser",
+          "on": "onze-jours",
+          "with": {
+            "motifRefus": "Absence trop longue en période d'inventaire."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-refusee"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

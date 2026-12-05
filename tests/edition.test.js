@@ -383,3 +383,45 @@ describe('comparaison', () => {
     assert.deepEqual(comparer(base, clonerEspace(base)), []);
   });
 });
+
+describe('création depuis rien', () => {
+  const vide = () => ({ dossier: join(racine, 'inexistant'), catalogue: CATALOGUE, fichiers: new Map() });
+
+  test('application, module, dépendance, fonctionnalité, rôles et export donnent un projet valide', async () => {
+    const { espace } = appliquerOperations(vide(), [
+      { op: 'creerApplication', nom: 'essai', label: 'Essai', fuseau: 'Africa/Dakar', devise: 'XOF' },
+      { op: 'ajouterModule', module: 'noyau', label: 'Noyau' },
+      { op: 'ajouterDependance', module: 'noyau', dependance: 'rh-socle', version: '^1.4', utilise: ['entities.Agent'] },
+      { op: 'ajouterDependance', module: 'noyau', dependance: 'rh-socle', utilise: ['rules.managerOf'] },
+      { op: 'ajouterFonctionnalite', module: 'noyau', fonctionnalite: 'consulter', label: 'Consulter' },
+      { op: 'ajouterRole', module: 'noyau', role: 'lecteur', label: 'Lecteur', fonctionnalites: ['consulter'] },
+      { op: 'exporter', module: 'noyau', genre: 'role', element: 'lecteur' },
+      { op: 'ajouterRoleApplication', role: 'agent', label: 'Agent', inclut: ['noyau:lecteur'] },
+    ]);
+    const r = await validerEspace(espace);
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+    assert.deepEqual(doc(espace, 'modules/noyau/module.json').dependsOn, [{ module: 'rh-socle', version: '^1.4', uses: ['entities.Agent', 'rules.managerOf'] }]);
+    assert.deepEqual(doc(espace, 'app.json').modules.catalog, [{ name: 'rh-socle', version: '^1.4' }], 'le module du catalogue est déclaré une fois dans le manifeste');
+    assert.deepEqual(doc(espace, 'modules/noyau/module.json').features, ['consulter']);
+  });
+
+  test('les créations impossibles sont refusées avec un message pour l\'analyste', () => {
+    const refuse = (ops, motif) => assert.throws(() => appliquerOperations(vide(), ops), (e) => e instanceof ErreurEdition && motif.test(e.message));
+    const app = { op: 'creerApplication', nom: 'essai', label: 'Essai' };
+    const mod = { op: 'ajouterModule', module: 'noyau', label: 'Noyau' };
+    refuse([mod], /créez d'abord l'application/);
+    refuse([app, app], /déjà un manifeste/);
+    refuse([{ ...app, nom: 'Essai Congés' }], /minuscules, chiffres et tirets/);
+    refuse([app, mod, mod], /existe déjà/);
+    refuse([app, mod, { op: 'ajouterDependance', module: 'noyau', dependance: 'rh-socle' }], /version est obligatoire/);
+    refuse([app, mod, { op: 'ajouterRole', module: 'noyau', role: 'r', label: 'R', fonctionnalites: ['absente'] }], /n'existe pas/);
+    refuse([app, mod, { op: 'exporter', module: 'noyau', genre: 'ecran', element: 'x' }], /genre « ecran »/);
+    refuse([app, { op: 'ajouterRoleApplication', role: 'agent', label: 'Agent', inclut: [] }], /au moins un rôle/);
+  });
+
+  test('la base de référence accepte les mêmes opérations sur un projet existant', () => {
+    const { espace } = appliquerOperations(base, [{ op: 'ajouterFonctionnalite', module: M, fonctionnalite: 'statistiques', label: 'Statistiques' }]);
+    assert.ok(doc(espace, 'modules/reservations/module.json').features.includes('statistiques'));
+    assert.equal(doc(espace, 'modules/reservations/features/statistiques/feature.json').name, 'statistiques');
+  });
+});

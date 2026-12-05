@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "saisir-demandes",
+  "label": "Saisir ses demandes",
+  "description": "Saisir une demande de congé, la soumettre, suivre ses demandes et son solde, annuler une demande validée avant son début.",
+  "menu": [
+    {
+      "id": "mes-demandes",
+      "label": "Mes demandes",
+      "icon": "file",
+      "category": "Congés",
+      "screen": "demande-list"
+    }
+  ]
+}

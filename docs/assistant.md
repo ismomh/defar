@@ -22,15 +22,20 @@ Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json
 |---|---|
 | `projet_resume` | Modules, entités (attributs, relations), énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités |
 | `projet_fichiers`, `projet_lire` | Liste et contenu des fichiers de métadonnées |
+| `catalogue_resume`, `catalogue_lire` | Modules du catalogue (version, exports, types d'éléments, points d'extension, fichiers) et contenu d'un de leurs fichiers |
+| `reference_lire` | Documentation de la plateforme en lecture seule : spécification (`docs/`), schémas (`schemas/`), applications d'exemple (`gestion-salles`, `suivi-achats`) |
 | `projet_valider` | Anomalies du projet tel qu'il est |
 | `proposer` | `demande` (les mots de l'analyste), `perimetre`, `operations` → proposition (rien n'est écrit) |
 | `accepter` | `id` d'une proposition, `indices` des lignes acceptées → écrit seulement celles-là |
+| `refuser` | `id` d'une proposition en attente (remplacée par une autre, par exemple) → rien n'est écrit, elle reste visible, refusée, dans le studio |
+
+La réponse de `proposer` ne répète pas les opérations (seulement leur nom `op` par ligne) : une grosse proposition restait sinon illisible pour le client.
 
 Les opérations sont celles de [`edition.md`](edition.md), chacune avec son schéma (`SCHEMA_OPERATION` dans `src/assistant/outils.js`), plus deux champs : `pourquoi` (obligatoire : ce qui, dans la demande, justifie l'opération) et `hypothese` (vrai quand la demande ne le dit pas).
 
 ## Périmètre et signalements
 
-L'assistant déclare ce que la demande touche : une liste de `{ module }` (tout le module) ou `{ module, entite | fonctionnalite | role | regle | enumeration }`. La plateforme calcule, opération par opération, ce qu'elle touche vraiment, et signale :
+L'assistant déclare ce que la demande touche : une liste de `{ module }` (tout le module), `{ module, entite | fonctionnalite | role | regle | enumeration }`, ou `{ application: true }` pour le manifeste `app.json`. La plateforme calcule, opération par opération, ce qu'elle touche vraiment, et signale :
 
 - **hors périmètre** : l'opération touche autre chose que ce qui est déclaré. Les droits (une opération qui vise un rôle) ne sont couverts que si le rôle est déclaré nommément, même quand tout le module l'est : toucher aux droits est toujours un changement à part.
 - **ajouté par hypothèse** : l'opération porte `hypothese: true`.
@@ -43,6 +48,10 @@ La proposition rend, pour chaque ligne, l'opération, sa justification, les chan
 ## Essai
 
 Sur la demande d'exemple de `studio.md` (« Quand on rejette une réservation, on doit choisir un motif… »), un agent de code passant par ce serveur a lu le projet, proposé six changements valides du premier coup (liste des motifs, attribut, contrainte, transition *rejeter* qui exige le motif, deux écrans), marqué l'un d'eux comme hypothèse, et posé à l'analyste deux questions par cas concrets. Il a aussi révélé qu'aucune opération typée ne créait une énumération : `ajouterEnumeration` a été ajoutée.
+
+## Créer une application depuis rien
+
+Lancé sur un dossier qui n'existe pas encore, le serveur le crée vide. L'assistant construit alors l'application par les mêmes propositions : `creerApplication`, `ajouterModule`, `ajouterDependance`, `ajouterFonctionnalite`, `ajouterRole`, `exporter`, `ajouterRoleApplication` (voir [`edition.md`](edition.md)), puis le domaine et, par les opérations génériques, les autres blocs. Essai pilote : [`pilote-conges.md`](pilote-conges.md).
 
 ## Limites
 

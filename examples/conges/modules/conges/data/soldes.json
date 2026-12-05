@@ -1,0 +1,37 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "SoldeConge",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "solde-awa",
+      "agent": "A001",
+      "annee": 2027,
+      "droits": 24
+    },
+    {
+      "_ref": "solde-moussa",
+      "agent": "A002",
+      "annee": 2027,
+      "droits": 30
+    },
+    {
+      "_ref": "solde-fatou",
+      "agent": "A003",
+      "annee": 2027,
+      "droits": 30
+    },
+    {
+      "_ref": "solde-ibrahima",
+      "agent": "A004",
+      "annee": 2027,
+      "droits": 30
+    },
+    {
+      "_ref": "solde-mariama",
+      "agent": "A005",
+      "annee": 2027,
+      "droits": 30
+    }
+  ]
+}

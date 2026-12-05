@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui saisit ses demandes de congé et suit son solde.",
+      "features": [
+        "saisir-demandes"
+      ],
+      "entities": {
+        "DemandeConge": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandes",
+            "description": "Un agent ne voit que ses demandes"
+          },
+          "attributes": {
+            "motifRefus": "read"
+          }
+        },
+        "SoldeConge": {
+          "access": "read",
+          "filter": {
+            "rule": "mesSoldes",
+            "description": "Un agent ne voit que ses soldes"
+          }
+        },
+        "JourFerie": "read"
+      }
+    },
+    "responsable": {
+      "label": "Chef de service",
+      "description": "Valide ou refuse les demandes de ses agents et suit les absences de son service.",
+      "features": [
+        "valider-demandes",
+        "tableau-de-bord"
+      ],
+      "entities": {
+        "DemandeConge": {
+          "access": "read",
+          "filter": {
+            "rule": "demandesDeMonService",
+            "description": "Les demandes des agents de son service"
+          }
+        },
+        "SoldeConge": {
+          "access": "read",
+          "filter": {
+            "rule": "soldesDeMonService",
+            "description": "Les soldes des agents de son service"
+          }
+        },
+        "JourFerie": "read"
+      }
+    },
+    "drh": {
+      "label": "DRH",
+      "description": "Valide les demandes de plus de 10 jours ouvrés, voit toutes les demandes et tient les soldes.",
+      "features": [
+        "valider-demandes",
+        "gerer-soldes",
+        "tableau-de-bord"
+      ],
+      "entities": {
+        "DemandeConge": "read",
+        "SoldeConge": "write",
+        "JourFerie": "write"
+      }
+    }
+  }
+}

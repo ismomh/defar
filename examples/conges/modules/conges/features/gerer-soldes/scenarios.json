@@ -1,0 +1,189 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "tenir-les-soldes",
+      "label": "La DRH tient les soldes ; un agent consulte le sien sans le modifier",
+      "covers": [
+        "features.gerer-soldes",
+        "screens.solde-list"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "SoldeConge",
+          "name": "fatou-2028",
+          "with": {
+            "agent": "A003",
+            "annee": 2028,
+            "droits": 30
+          },
+          "expect": {
+            "values": {
+              "intitule": "Fatou Ndiaye — 2028",
+              "joursPris": 0,
+              "solde": 30
+            }
+          }
+        },
+        {
+          "label": "Un seul solde par agent et par année",
+          "as": "mariama",
+          "create": "SoldeConge",
+          "with": {
+            "agent": "A003",
+            "annee": 2027,
+            "droits": 20
+          },
+          "expect": {
+            "refused": "unique"
+          }
+        },
+        {
+          "as": "mariama",
+          "create": "SoldeConge",
+          "with": {
+            "agent": "A001",
+            "annee": 2028,
+            "droits": -1
+          },
+          "expect": {
+            "refused": "min"
+          }
+        },
+        {
+          "label": "Un agent ne crée pas de solde",
+          "as": "awa",
+          "create": "SoldeConge",
+          "with": {
+            "agent": "A001",
+            "annee": 2028,
+            "droits": 30
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "solde-awa",
+          "expect": {
+            "values": {
+              "droits": 24
+            },
+            "cannot": [
+              "update",
+              "delete"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "solde-fatou",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le solde ne devient jamais négatif : les droits ne descendent pas sous les 5 jours déjà pris",
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 4
+          },
+          "expect": {
+            "refused": "expr"
+          }
+        },
+        {
+          "label": "Ramenés à 5, le solde tombe exactement à zéro",
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 5
+          },
+          "expect": {
+            "values": {
+              "solde": 0
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 26
+          },
+          "expect": {
+            "values": {
+              "droits": 26,
+              "solde": 21
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "SoldeConge",
+          "screen": "solde-list",
+          "expect": {
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "jours-feries",
+      "label": "La DRH tient la liste des jours fériés",
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "JourFerie",
+          "with": {
+            "date": "2027-01-13",
+            "libelle": "Journée de deuil national"
+          }
+        },
+        {
+          "label": "Une date ne figure qu'une fois",
+          "as": "mariama",
+          "create": "JourFerie",
+          "with": {
+            "date": "2027-01-01",
+            "libelle": "Doublon"
+          },
+          "expect": {
+            "refused": "unique"
+          }
+        },
+        {
+          "label": "Un agent consulte la liste sans la modifier",
+          "as": "awa",
+          "create": "JourFerie",
+          "with": {
+            "date": "2027-02-02",
+            "libelle": "Essai"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "awa",
+          "list": "JourFerie",
+          "expect": {
+            "count": 9
+          }
+        },
+        {
+          "label": "L'écran d'administration est réservé à la DRH",
+          "as": "moussa",
+          "list": "JourFerie",
+          "screen": "jour-ferie-list",
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    }
+  ]
+}

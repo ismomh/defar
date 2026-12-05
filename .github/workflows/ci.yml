@@ -25,6 +25,7 @@ jobs:
         run: |
           npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --sortie sortie/reference/gestion-salles
           npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --sortie sortie/reference/suivi-achats
+          npm run fabriquer -- examples/conges --catalogue examples/catalogue --sortie sortie/reference/conges
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4
@@ -102,6 +103,7 @@ jobs:
         run: |
           npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/gestion-salles
           npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/suivi-achats
+          npm run fabriquer -- examples/conges --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/conges
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4

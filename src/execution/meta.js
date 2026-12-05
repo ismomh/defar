@@ -3,6 +3,9 @@
 // l'application à partir de ce seul document.
 import { estObjet, sansVide } from './commun.js';
 
+/** Réglages d'apparence de l'application, absents des métadonnées s'ils sont vides (comme sur toute cible). */
+const apparence = (app) => (app.designSystem && Object.keys(app.designSystem).length ? app.designSystem : undefined);
+
 export const FORMAT_META = 'defar-meta/1';
 
 /** Anonyme : de quoi afficher la page de connexion. */
@@ -13,7 +16,7 @@ export function metaPublique(moteur) {
     label: app.label,
     version: app.version,
     locale: app.locale,
-    designSystem: app.designSystem,
+    designSystem: apparence(app),
     // En production, l'émetteur et le client OIDC viennent de la configuration du serveur, pas du modèle.
     auth: moteur.modeEssai ? { mode: 'essai' } : { mode: 'oidc', issuer: moteur.oidc?.issuer ?? null, clientId: moteur.oidc?.clientId ?? null, scope: moteur.oidc?.scope ?? 'openid profile' },
     trial: Boolean(moteur.modeEssai),
@@ -178,7 +181,7 @@ export function metaApplication(moteur, session) {
 
   return {
     format: FORMAT_META,
-    app: sansVide({ name: modele.app.name, label: modele.app.label, version: modele.app.version, locale: modele.app.locale, designSystem: modele.app.designSystem }),
+    app: sansVide({ name: modele.app.name, label: modele.app.label, version: modele.app.version, locale: modele.app.locale, designSystem: apparence(modele.app) }),
     modules: Object.fromEntries(Object.entries(modele.modules).map(([nom, m]) => [nom, { label: m.label }])),
     menu,
     features: Object.fromEntries(Object.entries(modele.features).filter(([ref]) => fonctionnalites.has(ref)).map(([ref, f]) => [ref, sansVide({ label: f.label, description: f.description, screens: f.screens.filter((s) => ecrans[s]) })])),

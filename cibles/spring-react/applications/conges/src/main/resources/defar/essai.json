@@ -1,0 +1,2207 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent du service des études",
+      "login": "A001",
+      "roles": [
+        "agent"
+      ]
+    },
+    "moussa": {
+      "label": "Moussa Fall, chef du service des études",
+      "login": "A002",
+      "roles": [
+        "chef-service"
+      ]
+    },
+    "fatou": {
+      "label": "Fatou Ndiaye, cheffe du service logistique",
+      "login": "A003",
+      "roles": [
+        "chef-service"
+      ]
+    },
+    "mariama": {
+      "label": "Mariama Ba, DRH (agent du service logistique)",
+      "login": "A005",
+      "roles": [
+        "drh"
+      ]
+    },
+    "ibrahima": {
+      "label": "Ibrahima Sow, directeur général, chef des chefs de service",
+      "login": "A004",
+      "roles": [
+        "chef-service"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "conges:DemandeConge",
+      "rows": [
+        {
+          "_ref": "conge-fevrier",
+          "agent": "A001",
+          "type": "ANNUEL",
+          "dateDebut": "2027-02-08",
+          "dateFin": "2027-02-12",
+          "statut": "VALIDEE",
+          "dateSoumission": "2026-12-15"
+        },
+        {
+          "_ref": "refusee-awa",
+          "agent": "A001",
+          "type": "ANNUEL",
+          "dateDebut": "2027-03-01",
+          "dateFin": "2027-03-05",
+          "statut": "REFUSEE",
+          "dateSoumission": "2026-12-20",
+          "motifRefus": "Période de clôture des études."
+        },
+        {
+          "_ref": "formation-awa",
+          "agent": "A001",
+          "type": "EXCEPTIONNEL",
+          "dateDebut": "2027-01-25",
+          "dateFin": "2027-01-26",
+          "statut": "VALIDEE",
+          "dateSoumission": "2026-12-22",
+          "motif": "Concours administratif"
+        },
+        {
+          "_ref": "conge-moussa",
+          "agent": "A002",
+          "type": "ANNUEL",
+          "dateDebut": "2027-01-18",
+          "dateFin": "2027-02-05",
+          "statut": "SOUMISE",
+          "dateSoumission": "2027-01-02"
+        },
+        {
+          "_ref": "maladie-mariama",
+          "agent": "A005",
+          "type": "MALADIE",
+          "dateDebut": "2027-01-04",
+          "dateFin": "2027-01-06",
+          "statut": "VALIDEE",
+          "dateSoumission": "2027-01-04"
+        },
+        {
+          "_ref": "brouillon-fatou",
+          "agent": "A003",
+          "type": "EXCEPTIONNEL",
+          "dateDebut": "2027-01-14",
+          "dateFin": "2027-01-15",
+          "statut": "BROUILLON",
+          "motif": "Mariage d'un proche"
+        },
+        {
+          "_ref": "fetes-fatou",
+          "agent": "A003",
+          "type": "ANNUEL",
+          "dateDebut": "2026-12-28",
+          "dateFin": "2027-01-05",
+          "statut": "VALIDEE",
+          "dateSoumission": "2026-12-01"
+        }
+      ]
+    },
+    {
+      "entity": "conges:JourFerie",
+      "rows": [
+        {
+          "_ref": "jour-an-2027",
+          "date": "2027-01-01",
+          "libelle": "Jour de l'an"
+        },
+        {
+          "_ref": "paques-2027",
+          "date": "2027-03-29",
+          "libelle": "Lundi de Pâques"
+        },
+        {
+          "_ref": "independance-2027",
+          "date": "2027-04-04",
+          "libelle": "Fête de l'indépendance"
+        },
+        {
+          "_ref": "travail-2027",
+          "date": "2027-05-01",
+          "libelle": "Fête du travail"
+        },
+        {
+          "_ref": "ascension-2027",
+          "date": "2027-05-06",
+          "libelle": "Ascension"
+        },
+        {
+          "_ref": "assomption-2027",
+          "date": "2027-08-15",
+          "libelle": "Assomption"
+        },
+        {
+          "_ref": "toussaint-2027",
+          "date": "2027-11-01",
+          "libelle": "Toussaint"
+        },
+        {
+          "_ref": "noel-2027",
+          "date": "2027-12-25",
+          "libelle": "Noël"
+        }
+      ]
+    },
+    {
+      "entity": "conges:SoldeConge",
+      "rows": [
+        {
+          "_ref": "solde-awa",
+          "agent": "A001",
+          "annee": 2027,
+          "droits": 24
+        },
+        {
+          "_ref": "solde-moussa",
+          "agent": "A002",
+          "annee": 2027,
+          "droits": 30
+        },
+        {
+          "_ref": "solde-fatou",
+          "agent": "A003",
+          "annee": 2027,
+          "droits": 30
+        },
+        {
+          "_ref": "solde-ibrahima",
+          "agent": "A004",
+          "annee": 2027,
+          "droits": 30
+        },
+        {
+          "_ref": "solde-mariama",
+          "agent": "A005",
+          "annee": 2027,
+          "droits": 30
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "A001",
+          "nomComplet": "Awa Diop",
+          "email": "awa.diop@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A002",
+          "nomComplet": "Moussa Fall",
+          "email": "moussa.fall@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A003",
+          "nomComplet": "Fatou Ndiaye",
+          "email": "fatou.ndiaye@exemple.org",
+          "structure": "LOG"
+        },
+        {
+          "matricule": "A004",
+          "nomComplet": "Ibrahima Sow",
+          "email": "ibrahima.sow@exemple.org",
+          "structure": "DG"
+        },
+        {
+          "matricule": "A005",
+          "nomComplet": "Mariama Ba",
+          "email": "mariama.ba@exemple.org",
+          "structure": "LOG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "DG",
+          "libelle": "Direction générale",
+          "responsable": "A004"
+        },
+        {
+          "code": "ETU",
+          "libelle": "Service des études",
+          "parent": "DG",
+          "responsable": "A002"
+        },
+        {
+          "code": "LOG",
+          "libelle": "Service logistique",
+          "parent": "DG",
+          "responsable": "A003"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "conges:demande-nominale",
+      "label": "Awa saisit une demande de congé annuel, la soumet, son chef de service la valide",
+      "covers": [
+        "conges:features.saisir-demandes",
+        "conges:entities.DemandeConge.attributes.joursOuvres"
+      ],
+      "steps": [
+        {
+          "label": "Awa prépare sa demande : elle en est l'agent, les jours ouvrés se calculent",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "conge-janvier",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-01-11",
+            "dateFin": "2027-01-15",
+            "motif": "Voyage familial"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "agent": "A001",
+              "joursOuvres": 5
+            },
+            "can": [
+              "update",
+              "delete",
+              "soumettre"
+            ],
+            "cannot": [
+              "valider",
+              "refuser",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "label": "Soumise, elle attend son chef de service, qui est prévenu",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "conge-janvier",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ],
+            "cannot": [
+              "update",
+              "delete",
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "read": "conge-janvier",
+          "expect": {
+            "can": [
+              "valider",
+              "refuser"
+            ],
+            "cannot": [
+              "update",
+              "annuler",
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "label": "Awa ne valide pas sa propre demande",
+          "as": "awa",
+          "transition": "valider",
+          "on": "conge-janvier",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Cinq jours ouvrés : le chef de service suffit, Awa est prévenue",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "conge-janvier",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "conges:demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "conge-janvier",
+          "expect": {
+            "can": [
+              "annuler"
+            ],
+            "cannot": [
+              "update",
+              "delete"
+            ]
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:saisir-demandes"
+    },
+    {
+      "id": "conges:dates-incoherentes",
+      "label": "Une demande dont la fin précède le début est refusée",
+      "steps": [
+        {
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-15",
+            "dateFin": "2027-01-11"
+          },
+          "expect": {
+            "refused": "expr"
+          }
+        },
+        {
+          "label": "Un congé d'un jour a la même date de début et de fin",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-15",
+            "dateFin": "2027-01-15"
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:saisir-demandes"
+    },
+    {
+      "id": "conges:jours-ouvres-et-feries",
+      "label": "Les jours ouvrés excluent les samedis, dimanches et jours fériés",
+      "covers": [
+        "conges:entities.DemandeConge.attributes.joursOuvres"
+      ],
+      "steps": [
+        {
+          "label": "Du vendredi 26 mars au vendredi 2 avril : le lundi de Pâques ne compte pas",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "paques",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-03-26",
+            "dateFin": "2027-04-02"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 5
+            }
+          }
+        },
+        {
+          "label": "Un week-end seul ne compte aucun jour ouvré",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "week-end",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-09",
+            "dateFin": "2027-01-10"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 0
+            }
+          }
+        },
+        {
+          "label": "Un mardi seul compte un jour",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "un-jour",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-12",
+            "dateFin": "2027-01-12"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 1
+            }
+          }
+        },
+        {
+          "label": "Prolongée jusqu'au jeudi, la demande compte trois jours",
+          "as": "awa",
+          "update": "un-jour",
+          "with": {
+            "dateFin": "2027-01-14"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 3
+            }
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:saisir-demandes"
+    },
+    {
+      "id": "conges:jours-ouvres-cas-limites",
+      "label": "Jours ouvrés : fin d'année, férié un samedi, férié en semaine, férié ajouté après coup",
+      "covers": [
+        "conges:entities.DemandeConge.attributes.joursOuvres"
+      ],
+      "holdout": true,
+      "steps": [
+        {
+          "label": "Du lundi 27 décembre 2027 au lundi 3 janvier 2028 : six jours, Noël et le jour de l'an tombent un samedi",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-12-27",
+            "dateFin": "2028-01-03"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 6
+            }
+          }
+        },
+        {
+          "label": "Le 1er mai 2027 tombe un samedi : il ne retire rien",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-04-30",
+            "dateFin": "2027-05-03"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 2
+            }
+          }
+        },
+        {
+          "label": "L'Ascension, un jeudi, ne compte pas",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-05-03",
+            "dateFin": "2027-05-07"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 4
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "semaine",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-11",
+            "dateFin": "2027-01-15"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 5
+            }
+          }
+        },
+        {
+          "label": "La DRH déclare un jour férié exceptionnel le mercredi 13 janvier",
+          "as": "mariama",
+          "create": "conges:JourFerie",
+          "with": {
+            "date": "2027-01-13",
+            "libelle": "Journée de deuil national"
+          }
+        },
+        {
+          "label": "La demande existante ne compte plus que quatre jours",
+          "as": "awa",
+          "read": "semaine",
+          "expect": {
+            "values": {
+              "joursOuvres": 4
+            }
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:saisir-demandes"
+    },
+    {
+      "id": "conges:solde-insuffisant",
+      "label": "Une demande de congé annuel qui ferait passer le solde sous zéro est refusée",
+      "description": "Awa a 24 jours de droits en 2027 ; 5 sont déjà pris (congé de février validé).",
+      "covers": [
+        "conges:rules.soldeSuffisant"
+      ],
+      "steps": [
+        {
+          "label": "19 jours ouvrés : le solde tombe exactement à zéro, c'est accepté",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "longues",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-08",
+            "dateFin": "2027-04-02"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 19
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "longues",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "moussa"
+            ]
+          }
+        },
+        {
+          "label": "Une journée de plus serait de trop : la demande soumise compte déjà",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-04-05",
+            "dateFin": "2027-04-05"
+          },
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "label": "Un arrêt maladie n'est pas pris sur le solde",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "MALADIE",
+            "dateDebut": "2027-04-05",
+            "dateFin": "2027-04-05"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 1
+            }
+          }
+        },
+        {
+          "label": "La DRH porte les droits d'Awa à 25 jours",
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 25
+          }
+        },
+        {
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-04-05",
+            "dateFin": "2027-04-05"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:saisir-demandes"
+    },
+    {
+      "id": "conges:solde-cas-limites",
+      "label": "Solde : demandes en attente, refusées, annulées, en brouillon, à cheval sur deux années, année sans solde",
+      "covers": [
+        "conges:rules.soldeSuffisant",
+        "conges:entities.SoldeConge.attributes.joursPris"
+      ],
+      "holdout": true,
+      "steps": [
+        {
+          "label": "Seul le congé annuel validé de février est pris : ni la demande refusée de mars, ni le congé exceptionnel",
+          "as": "awa",
+          "read": "solde-awa",
+          "expect": {
+            "values": {
+              "droits": 24,
+              "joursPris": 5,
+              "solde": 19
+            }
+          }
+        },
+        {
+          "label": "Le congé de Fatou commencé en décembre 2026 ne compte pas en 2027",
+          "as": "fatou",
+          "read": "solde-fatou",
+          "expect": {
+            "values": {
+              "joursPris": 0,
+              "solde": 30
+            }
+          }
+        },
+        {
+          "label": "Une demande soumise n'est pas encore prise",
+          "as": "moussa",
+          "read": "solde-moussa",
+          "expect": {
+            "values": {
+              "joursPris": 0,
+              "solde": 30
+            }
+          }
+        },
+        {
+          "label": "Mais elle compte dans le contrôle : 15 jours en attente + 16 dépassent ses 30 jours",
+          "as": "moussa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-22"
+          },
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "label": "15 + 15 = 30 : accepté",
+          "as": "moussa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-19"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 15
+            }
+          }
+        },
+        {
+          "label": "Aucun solde 2028 : un seul jour de congé annuel en 2028 est refusé",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2028-01-10",
+            "dateFin": "2028-01-10"
+          },
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "label": "Un arrêt maladie n'est jamais pris sur le solde",
+          "as": "mariama",
+          "read": "solde-mariama",
+          "expect": {
+            "values": {
+              "joursPris": 0
+            }
+          }
+        },
+        {
+          "label": "Awa annule son congé de février : ses jours lui sont rendus",
+          "as": "awa",
+          "transition": "annuler",
+          "on": "conge-fevrier",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "read": "solde-awa",
+          "expect": {
+            "values": {
+              "joursPris": 0,
+              "solde": 24
+            }
+          }
+        },
+        {
+          "label": "20 jours en février et mars : la demande refusée de mars ne gêne pas",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "vingt",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-03-12"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 20
+            }
+          }
+        },
+        {
+          "label": "Le brouillon de 20 jours ne compte pas pour une autre demande : 5 jours de plus passent",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "cinq",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-15",
+            "dateFin": "2027-03-19"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 5
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "cinq",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        },
+        {
+          "label": "Une fois les 5 jours soumis, le brouillon de 20 jours ne peut plus être soumis (25 > 24)",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "vingt",
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "vingt",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:saisir-demandes"
+    },
+    {
+      "id": "conges:annulation-avant-debut",
+      "label": "L'agent annule une demande validée tant qu'elle n'a pas commencé",
+      "covers": [
+        "conges:rules.annulable"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "read": "conge-fevrier",
+          "expect": {
+            "can": [
+              "annuler"
+            ],
+            "cannot": [
+              "update",
+              "delete"
+            ]
+          }
+        },
+        {
+          "label": "Une demande seulement soumise ne s'annule pas : seule une demande validée s'annule",
+          "as": "moussa",
+          "transition": "annuler",
+          "on": "conge-moussa",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        },
+        {
+          "label": "Son chef de service ne l'annule pas à sa place",
+          "as": "moussa",
+          "transition": "annuler",
+          "on": "conge-fevrier",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "L'arrêt maladie de Mariama a commencé aujourd'hui : il ne s'annule plus",
+          "as": "mariama",
+          "read": "maladie-mariama",
+          "expect": {
+            "cannot": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "annuler",
+          "on": "maladie-mariama",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "annuler",
+          "on": "conge-fevrier",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            },
+            "notified": [],
+            "cannot": [
+              "annuler",
+              "soumettre",
+              "update"
+            ]
+          }
+        },
+        {
+          "label": "Le 25 janvier, premier jour de sa formation, Awa ne peut plus l'annuler",
+          "wait": "P21D"
+        },
+        {
+          "as": "awa",
+          "read": "formation-awa",
+          "expect": {
+            "cannot": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "annuler",
+          "on": "formation-awa",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:saisir-demandes"
+    },
+    {
+      "id": "conges:au-dela-de-dix-jours",
+      "label": "Au-delà de 10 jours ouvrés, la DRH valide après le chef de service",
+      "covers": [
+        "conges:rules.plusDeJoursQue",
+        "conges:rules.chefDeLAgent",
+        "conges:entities.DemandeConge.attributes.joursOuvres"
+      ],
+      "steps": [
+        {
+          "label": "10 jours ouvrés exactement",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "dix",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-02-26"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 10
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "dix",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le chef de service suffit",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "dix",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "conges:demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "11 jours ouvrés",
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "onze",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-15"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 11
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "onze",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ]
+          }
+        },
+        {
+          "label": "La DRH n'intervient qu'après le chef de service",
+          "as": "mariama",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "mariama"
+            ],
+            "notified": [
+              {
+                "to": "mariama",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le chef de service ne valide pas deux fois",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "conges:demande-validee"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:valider-demandes"
+    },
+    {
+      "id": "conges:chef-de-l-agent",
+      "label": "Chaque demande va au chef de service de l'agent ; celle d'un chef va à son supérieur",
+      "covers": [
+        "conges:rules.chefDeLAgent"
+      ],
+      "steps": [
+        {
+          "label": "La demande de Fatou, cheffe du service logistique, va au directeur général",
+          "as": "fatou",
+          "transition": "soumettre",
+          "on": "brouillon-fatou",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "ibrahima"
+            ],
+            "notified": [
+              {
+                "to": "ibrahima",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Celle de Mariama, agent du service logistique, va à Fatou",
+          "as": "mariama",
+          "create": "conges:DemandeConge",
+          "name": "grippe",
+          "with": {
+            "type": "MALADIE",
+            "dateDebut": "2027-01-11",
+            "dateFin": "2027-01-12"
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "soumettre",
+          "on": "grippe",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le directeur général n'a pas de supérieur : sa courte demande est validée dès sa soumission",
+          "as": "ibrahima",
+          "create": "conges:DemandeConge",
+          "name": "dg",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-02-01",
+            "dateFin": "2027-02-02"
+          }
+        },
+        {
+          "as": "ibrahima",
+          "transition": "soumettre",
+          "on": "dg",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "ibrahima",
+                "template": "conges:demande-validee"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:valider-demandes"
+    },
+    {
+      "id": "conges:refus-motive",
+      "label": "Le chef de service ou la DRH refuse une demande en motivant son refus",
+      "steps": [
+        {
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "pont",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-20",
+            "dateFin": "2027-01-21"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "pont"
+        },
+        {
+          "label": "Un refus sans motif n'est pas accepté",
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "pont",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "label": "L'agent ne refuse pas sa propre demande",
+          "as": "awa",
+          "transition": "refuser",
+          "on": "pont",
+          "with": {
+            "motifRefus": "Je me ravise."
+          },
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "pont",
+          "with": {
+            "motifRefus": "Réunion de service ces jours-là."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Réunion de service ces jours-là."
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "conges:demande-refusee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une demande refusée ne se valide plus",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "pont",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pont",
+          "expect": {
+            "cannot": [
+              "soumettre",
+              "update",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "label": "La DRH refuse une demande qui attend encore le chef de service",
+          "as": "mariama",
+          "transition": "refuser",
+          "on": "conge-moussa",
+          "with": {
+            "motifRefus": "Période de clôture budgétaire."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "conges:demande-refusee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une demande validée ne se refuse plus",
+          "as": "mariama",
+          "transition": "refuser",
+          "on": "conge-fevrier",
+          "with": {
+            "motifRefus": "Trop tard."
+          },
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:valider-demandes"
+    },
+    {
+      "id": "conges:perimetres",
+      "label": "L'agent voit ses demandes, le chef de service celles de son service, la DRH toutes",
+      "covers": [
+        "conges:rules.mesDemandes",
+        "conges:rules.mesSoldes",
+        "conges:rules.demandesDeMonService",
+        "conges:rules.soldesDeMonService",
+        "conges:screens.demande-service-list",
+        "conges:features.valider-demandes"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "list": "conges:DemandeConge",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "conge-fevrier",
+              "refusee-awa",
+              "formation-awa"
+            ]
+          }
+        },
+        {
+          "label": "Moussa voit les demandes du service des études, dont la sienne",
+          "as": "moussa",
+          "list": "conges:DemandeConge",
+          "expect": {
+            "count": 4,
+            "contains": [
+              "conge-fevrier",
+              "refusee-awa",
+              "formation-awa",
+              "conge-moussa"
+            ],
+            "excludes": [
+              "maladie-mariama",
+              "brouillon-fatou",
+              "fetes-fatou"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "list": "conges:DemandeConge",
+          "screen": "conges:demande-service-list",
+          "expect": {
+            "count": 4
+          }
+        },
+        {
+          "label": "Fatou voit celles du service logistique",
+          "as": "fatou",
+          "list": "conges:DemandeConge",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "maladie-mariama",
+              "brouillon-fatou",
+              "fetes-fatou"
+            ],
+            "excludes": [
+              "conge-fevrier",
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "label": "La DRH voit tout",
+          "as": "mariama",
+          "list": "conges:DemandeConge",
+          "expect": {
+            "count": 7
+          }
+        },
+        {
+          "as": "fatou",
+          "read": "conge-fevrier",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "maladie-mariama",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le chef de service consulte sans modifier",
+          "as": "moussa",
+          "read": "formation-awa",
+          "expect": {
+            "cannot": [
+              "update",
+              "delete",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "list": "conges:SoldeConge",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "solde-awa"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "list": "conges:SoldeConge",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "solde-awa",
+              "solde-moussa"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "conges:SoldeConge",
+          "expect": {
+            "count": 5
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:valider-demandes"
+    },
+    {
+      "id": "conges:demandes-a-valider",
+      "label": "Chaque valideur retrouve les demandes qui attendent sa décision",
+      "covers": [
+        "conges:rules.aTraiter",
+        "conges:screens.demande-validation",
+        "conges:entities.SoldeConge.attributes.joursPris"
+      ],
+      "steps": [
+        {
+          "label": "La demande de 15 jours de Moussa attend le directeur général, son supérieur",
+          "as": "ibrahima",
+          "list": "conges:DemandeConge",
+          "filter": "conges:aTraiter",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "as": "ibrahima",
+          "list": "conges:DemandeConge",
+          "screen": "conges:demande-validation",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "list": "conges:DemandeConge",
+          "filter": "conges:aTraiter",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "ibrahima",
+          "transition": "valider",
+          "on": "conge-moussa",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "mariama"
+            ],
+            "notified": [
+              {
+                "to": "mariama",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "ibrahima",
+          "list": "conges:DemandeConge",
+          "filter": "conges:aTraiter",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "conges:DemandeConge",
+          "filter": "conges:aTraiter",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "conge-moussa",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "conges:demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Les 15 jours sont pris sur le solde de Moussa",
+          "as": "mariama",
+          "read": "solde-moussa",
+          "expect": {
+            "values": {
+              "joursPris": 15,
+              "solde": 15
+            }
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:valider-demandes"
+    },
+    {
+      "id": "conges:cloisonnement-des-decisions",
+      "label": "Un chef de service ne décide que pour les agents dont il est le chef",
+      "covers": [
+        "conges:rules.chefDeLAgent",
+        "conges:rules.demandesDeMonService"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "etudes",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-20",
+            "dateFin": "2027-01-21"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "etudes",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ]
+          }
+        },
+        {
+          "label": "La cheffe du service logistique ne voit pas la demande d'un agent des études",
+          "as": "fatou",
+          "read": "etudes",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Elle ne peut ni la valider ni la refuser",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "etudes",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "fatou",
+          "transition": "refuser",
+          "on": "etudes",
+          "with": {
+            "motifRefus": "Essai hors périmètre."
+          },
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le directeur général, qui n'est pas le chef d'Awa, ne valide pas à la place de Moussa",
+          "as": "ibrahima",
+          "transition": "valider",
+          "on": "etudes",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "moussa",
+          "read": "etudes",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "can": [
+              "valider",
+              "refuser"
+            ]
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:valider-demandes"
+    },
+    {
+      "id": "conges:drh-propre-demande",
+      "label": "La DRH ne valide pas sa propre demande de plus de 10 jours : l'étape DRH est passée",
+      "description": "Conséquence de l'hypothèse « une seule DRH, Mariama Ba » et de onNoApprover: skip. À confirmer par l'analyste.",
+      "covers": [
+        "conges:rules.plusDeJoursQue"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "conges:DemandeConge",
+          "name": "longue-drh",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-15"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 11
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "soumettre",
+          "on": "longue-drh",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "longue-drh",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Après sa cheffe de service, personne d'autre que Mariama n'a le rôle DRH : la demande est validée",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "longue-drh",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:valider-demandes"
+    },
+    {
+      "id": "conges:solde-revu-a-la-validation",
+      "label": "Le solde est contrôlé de nouveau quand le chef valide, et la DRH refuse avec motif à son étape",
+      "covers": [
+        "conges:rules.soldeSuffisant"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "mars",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-08",
+            "dateFin": "2027-03-12"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 5
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "mars"
+        },
+        {
+          "label": "La DRH ramène les droits d'Awa à 8 jours (5 déjà pris) : la demande soumise ne passe plus",
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 8
+          }
+        },
+        {
+          "as": "awa",
+          "create": "conges:DemandeConge",
+          "name": "onze-jours",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-04-12",
+            "dateFin": "2027-04-26"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 11
+            }
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "mars",
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "as": "moussa",
+          "read": "mars",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "onze-jours"
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "onze-jours",
+          "expect": {
+            "awaiting": [
+              "mariama"
+            ]
+          }
+        },
+        {
+          "label": "À son étape, la DRH ne refuse pas sans motif",
+          "as": "mariama",
+          "transition": "refuser",
+          "on": "onze-jours",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "refuser",
+          "on": "onze-jours",
+          "with": {
+            "motifRefus": "Absence trop longue en période d'inventaire."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "conges:demande-refusee"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:valider-demandes"
+    },
+    {
+      "id": "conges:tenir-les-soldes",
+      "label": "La DRH tient les soldes ; un agent consulte le sien sans le modifier",
+      "covers": [
+        "conges:features.gerer-soldes",
+        "conges:screens.solde-list"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "conges:SoldeConge",
+          "name": "fatou-2028",
+          "with": {
+            "agent": "A003",
+            "annee": 2028,
+            "droits": 30
+          },
+          "expect": {
+            "values": {
+              "intitule": "Fatou Ndiaye — 2028",
+              "joursPris": 0,
+              "solde": 30
+            }
+          }
+        },
+        {
+          "label": "Un seul solde par agent et par année",
+          "as": "mariama",
+          "create": "conges:SoldeConge",
+          "with": {
+            "agent": "A003",
+            "annee": 2027,
+            "droits": 20
+          },
+          "expect": {
+            "refused": "unique"
+          }
+        },
+        {
+          "as": "mariama",
+          "create": "conges:SoldeConge",
+          "with": {
+            "agent": "A001",
+            "annee": 2028,
+            "droits": -1
+          },
+          "expect": {
+            "refused": "min"
+          }
+        },
+        {
+          "label": "Un agent ne crée pas de solde",
+          "as": "awa",
+          "create": "conges:SoldeConge",
+          "with": {
+            "agent": "A001",
+            "annee": 2028,
+            "droits": 30
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "solde-awa",
+          "expect": {
+            "values": {
+              "droits": 24
+            },
+            "cannot": [
+              "update",
+              "delete"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "solde-fatou",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le solde ne devient jamais négatif : les droits ne descendent pas sous les 5 jours déjà pris",
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 4
+          },
+          "expect": {
+            "refused": "expr"
+          }
+        },
+        {
+          "label": "Ramenés à 5, le solde tombe exactement à zéro",
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 5
+          },
+          "expect": {
+            "values": {
+              "solde": 0
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "update": "solde-awa",
+          "with": {
+            "droits": 26
+          },
+          "expect": {
+            "values": {
+              "droits": 26,
+              "solde": 21
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "conges:SoldeConge",
+          "screen": "conges:solde-list",
+          "expect": {
+            "count": 6
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:gerer-soldes"
+    },
+    {
+      "id": "conges:jours-feries",
+      "label": "La DRH tient la liste des jours fériés",
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "conges:JourFerie",
+          "with": {
+            "date": "2027-01-13",
+            "libelle": "Journée de deuil national"
+          }
+        },
+        {
+          "label": "Une date ne figure qu'une fois",
+          "as": "mariama",
+          "create": "conges:JourFerie",
+          "with": {
+            "date": "2027-01-01",
+            "libelle": "Doublon"
+          },
+          "expect": {
+            "refused": "unique"
+          }
+        },
+        {
+          "label": "Un agent consulte la liste sans la modifier",
+          "as": "awa",
+          "create": "conges:JourFerie",
+          "with": {
+            "date": "2027-02-02",
+            "libelle": "Essai"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "awa",
+          "list": "conges:JourFerie",
+          "expect": {
+            "count": 9
+          }
+        },
+        {
+          "label": "L'écran d'administration est réservé à la DRH",
+          "as": "moussa",
+          "list": "conges:JourFerie",
+          "screen": "conges:jour-ferie-list",
+          "expect": {
+            "refused": true
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:gerer-soldes"
+    },
+    {
+      "id": "conges:absences-du-mois",
+      "label": "Le tableau de bord montre les absences validées du mois, par service selon le périmètre",
+      "covers": [
+        "conges:rules.absencesDuMois",
+        "conges:screens.tableau-absences",
+        "conges:features.tableau-de-bord"
+      ],
+      "steps": [
+        {
+          "label": "En janvier : la formation d'Awa, l'arrêt de Mariama et la fin du congé de Fatou commencé en décembre",
+          "as": "mariama",
+          "list": "conges:DemandeConge",
+          "filter": "conges:absencesDuMois",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "formation-awa",
+              "maladie-mariama",
+              "fetes-fatou"
+            ],
+            "excludes": [
+              "conge-fevrier",
+              "conge-moussa",
+              "refusee-awa",
+              "brouillon-fatou"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "conges:DemandeConge",
+          "screen": "conges:tableau-absences",
+          "expect": {
+            "count": 3
+          }
+        },
+        {
+          "label": "Le chef du service des études ne voit que son service",
+          "as": "moussa",
+          "list": "conges:DemandeConge",
+          "screen": "conges:tableau-absences",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "formation-awa"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "list": "conges:DemandeConge",
+          "screen": "conges:tableau-absences",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "maladie-mariama",
+              "fetes-fatou"
+            ]
+          }
+        },
+        {
+          "label": "Un agent n'a pas accès au tableau de bord",
+          "as": "awa",
+          "list": "conges:DemandeConge",
+          "screen": "conges:tableau-absences",
+          "expect": {
+            "refused": true
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:tableau-de-bord"
+    },
+    {
+      "id": "conges:en-attente",
+      "label": "Le tableau de bord compte les demandes en attente de validation",
+      "covers": [
+        "conges:rules.enAttenteDeValidation"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "list": "conges:DemandeConge",
+          "filter": "conges:enAttenteDeValidation",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "transition": "soumettre",
+          "on": "brouillon-fatou"
+        },
+        {
+          "as": "mariama",
+          "list": "conges:DemandeConge",
+          "filter": "conges:enAttenteDeValidation",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "conge-moussa",
+              "brouillon-fatou"
+            ]
+          }
+        },
+        {
+          "label": "Chaque chef de service ne compte que son service",
+          "as": "moussa",
+          "list": "conges:DemandeConge",
+          "filter": "conges:enAttenteDeValidation",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:tableau-de-bord"
+    },
+    {
+      "id": "conges:absences-limites-du-mois",
+      "label": "Absences du mois : premier et dernier jour du mois, demandes annulées ou en attente, changement de mois",
+      "covers": [
+        "conges:rules.absencesDuMois"
+      ],
+      "holdout": true,
+      "at": "2027-02-01T08:00",
+      "given": [
+        {
+          "entity": "conges:DemandeConge",
+          "rows": [
+            {
+              "_ref": "fin-janvier",
+              "agent": "A001",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-28",
+              "dateFin": "2027-01-31",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "a-cheval",
+              "agent": "A002",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-29",
+              "dateFin": "2027-02-01",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "dernier-jour",
+              "agent": "A003",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-02-28",
+              "dateFin": "2027-03-02",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "mars",
+              "agent": "A005",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-03-01",
+              "dateFin": "2027-03-03",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "annulee-fevrier",
+              "agent": "A001",
+              "type": "ANNUEL",
+              "dateDebut": "2027-02-15",
+              "dateFin": "2027-02-16",
+              "statut": "ANNULEE"
+            },
+            {
+              "_ref": "soumise-fevrier",
+              "agent": "A003",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-02-10",
+              "dateFin": "2027-02-11",
+              "statut": "SOUMISE"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "En février : le congé de février d'Awa, la demande qui finit le 1er février et celle qui commence le 28",
+          "as": "mariama",
+          "list": "conges:DemandeConge",
+          "filter": "conges:absencesDuMois",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "conge-fevrier",
+              "a-cheval",
+              "dernier-jour"
+            ],
+            "excludes": [
+              "fin-janvier",
+              "mars",
+              "annulee-fevrier",
+              "soumise-fevrier",
+              "formation-awa",
+              "conge-moussa",
+              "fetes-fatou"
+            ]
+          }
+        },
+        {
+          "label": "Le mois change le 1er mars",
+          "wait": "P28D"
+        },
+        {
+          "as": "mariama",
+          "list": "conges:DemandeConge",
+          "filter": "conges:absencesDuMois",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "dernier-jour",
+              "mars"
+            ]
+          }
+        },
+        {
+          "label": "Le service des études n'a personne d'absent en mars",
+          "as": "moussa",
+          "list": "conges:DemandeConge",
+          "screen": "conges:tableau-absences",
+          "expect": {
+            "count": 0
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:tableau-de-bord"
+    }
+  ]
+}

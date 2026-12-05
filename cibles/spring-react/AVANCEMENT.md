@@ -14,6 +14,7 @@ cibles/spring-react/outils/postgres-local.sh arreter
 cibles/spring-react/outils/modeles-de-test.sh                 # régénère les modèles résolus (tests, applications d'essai)
 cibles/spring-react/outils/essai-gestion-salles.sh            # application d'essai sur 127.0.0.1:18201
 cibles/spring-react/outils/essai-suivi-achats.sh              # application d'essai sur 127.0.0.1:18202
+cibles/spring-react/outils/essai-conges.sh                    # application d'essai sur 127.0.0.1:18203 (pilote congés)
 cibles/spring-react/outils/comparer-avec-reference.sh         # comparaison différentielle avec le moteur de référence
 node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --essai --construire --demarrer --port 18201
 ```

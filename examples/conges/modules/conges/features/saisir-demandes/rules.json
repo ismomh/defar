@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandes": {
+      "label": "Mes demandes",
+      "usage": "filter",
+      "entity": "DemandeConge",
+      "rule": "currentUser",
+      "with": {
+        "field": "agent"
+      }
+    },
+    "mesSoldes": {
+      "label": "Mes soldes",
+      "usage": "filter",
+      "entity": "SoldeConge",
+      "rule": "currentUser",
+      "with": {
+        "field": "agent"
+      }
+    },
+    "soldeSuffisant": {
+      "label": "Solde de congé annuel suffisant",
+      "usage": "validation",
+      "entity": "DemandeConge",
+      "toImplement": true,
+      "description": "Une demande de congé annuel (type ANNUEL) qui n'est ni refusée ni annulée ne doit pas faire passer sous zéro le solde de l'agent pour l'année de sa date de début. Soit D les droits (droits) du solde SoldeConge de l'agent pour cette année, ou 0 si l'agent n'a pas de solde pour cette année. On additionne les jours ouvrés (joursOuvres) de la demande elle-même et ceux des autres demandes de congé annuel du même agent dont la date de début tombe dans la même année et qui sont à l'état SOUMISE ou VALIDEE. La règle est respectée si ce total ne dépasse pas D : un solde qui tombe exactement à zéro est accepté. Les autres demandes en brouillon, refusées ou annulées ne comptent pas ; une demande à cheval sur deux années compte entièrement pour l'année de sa date de début. Les demandes de maladie et les congés exceptionnels ne sont jamais contrôlés et ne comptent pas. Une demande dont les jours ouvrés sont vides (dates manquantes ou incohérentes) respecte la règle (d'autres contrôles la refusent). Le contrôle est refait à chaque enregistrement et à chaque transition de la demande, donc aussi à la soumission et à la validation.",
+      "message": "Le solde de congé annuel de l'agent ne permet pas cette demande"
+    },
+    "annulable": {
+      "label": "Demande pas encore commencée",
+      "usage": "condition",
+      "entity": "DemandeConge",
+      "expr": {
+        ">": [
+          {
+            "var": "dateDebut"
+          },
+          {
+            "today": []
+          }
+        ]
+      },
+      "message": "Une demande ne peut plus être annulée à partir de son premier jour"
+    }
+  }
+}

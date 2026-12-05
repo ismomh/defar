@@ -277,6 +277,22 @@ describe('atelier des parties à implémenter', () => {
     assert.deepEqual(statuts(bon), RANGS.map(() => 'réussi'));
   });
 
+  test("une partie qui dépend d'une autre est reprise une fois l'autre écrite (conges : joursPris somme les joursOuvres)", async () => {
+    const dossier = join(temporaire, 'agent-dependances');
+    const projet = join(dossier, 'projet');
+    cpSync(join(racine, 'examples/conges'), projet, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
+    cpSync(CATALOGUE, join(dossier, 'catalogue'), { recursive: true });
+    const ilots = join(projet, 'modules/conges/implementations/reference');
+    const JOURS_PRIS = 'conges:entities.SoldeConge.attributes.joursPris';
+    const JOURS_OUVRES = 'conges:entities.DemandeConge.attributes.joursOuvres';
+    for (const element of [JOURS_PRIS, JOURS_OUVRES]) rmSync(join(ilots, `${element.slice('conges:'.length)}.js`));
+    const suivis = [];
+    const bilan = await implementer({ dossierProjet: projet, catalogue: join(dossier, 'catalogue'), agent: agentDe('conges'), essais: 1, atelier: join(dossier, 'atelier'), suivre: (r) => r.statut !== 'en cours' && suivis.push([r.element, r.statut]) });
+    assert.deepEqual(suivis, [[JOURS_PRIS, 'abandonnée'], [JOURS_OUVRES, 'écrite'], [JOURS_PRIS, 'écrite']]);
+    assert.equal(bilan.ok, true, JSON.stringify(bilan.resultats));
+    assert.deepEqual(bilan.resultats.map((r) => [r.element, r.statut]), [[JOURS_PRIS, 'écrite'], [JOURS_OUVRES, 'écrite']]);
+  });
+
   test('un agent complaisant est refusé par les scénarios visibles, et rien n\'entre dans le projet', async () => {
     const c = copie('agent-complaisant');
     rmSync(join(c.projet, ILOT));

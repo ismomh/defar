@@ -1,0 +1,66 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "solde-list",
+  "title": "Soldes de congé annuel",
+  "template": "list",
+  "entity": "SoldeConge",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Administration",
+          "Soldes de congé"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Soldes de congé annuel",
+        "subtitle": "Droits acquis par agent et par année",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouveau solde",
+              "operation": "create",
+              "screen": "solde-detail"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "icon": "download",
+              "content": "Exporter",
+              "operation": "export"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "agent",
+          "annee",
+          "droits",
+          "joursPris",
+          "solde"
+        ],
+        "sort": [
+          "-annee",
+          "agent"
+        ],
+        "search": [
+          "agent.nomComplet"
+        ],
+        "filters": [
+          "annee"
+        ],
+        "screen": "solde-detail",
+        "paged": true,
+        "empty": "Aucun solde"
+      }
+    }
+  ]
+}

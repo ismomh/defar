@@ -1,0 +1,61 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "aTraiter": {
+      "label": "Demandes qui attendent ma décision",
+      "usage": "filter",
+      "entity": "DemandeConge",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "chefDeLAgent": {
+      "label": "Chef de service de l'agent",
+      "usage": "approver",
+      "entity": "DemandeConge",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "agent"
+        }
+      }
+    },
+    "plusDeJoursQue": {
+      "label": "Demande de plus de N jours ouvrés",
+      "usage": "condition",
+      "entity": "DemandeConge",
+      "params": {
+        "seuil": {
+          "required": true,
+          "description": "Nombre de jours ouvrés à dépasser"
+        }
+      },
+      "expr": {
+        ">": [
+          {
+            "var": "joursOuvres"
+          },
+          {
+            "var": "seuil"
+          }
+        ]
+      }
+    },
+    "demandesDeMonService": {
+      "label": "Demandes de mon service",
+      "usage": "filter",
+      "entity": "DemandeConge",
+      "rule": "rh-socle:sameStructureAs",
+      "with": {
+        "field": "agent"
+      }
+    },
+    "soldesDeMonService": {
+      "label": "Soldes des agents de mon service",
+      "usage": "filter",
+      "entity": "SoldeConge",
+      "rule": "rh-socle:sameStructureAs",
+      "with": {
+        "field": "agent"
+      }
+    }
+  }
+}

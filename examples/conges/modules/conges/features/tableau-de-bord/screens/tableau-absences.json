@@ -1,0 +1,82 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "tableau-absences",
+  "title": "Absences du mois",
+  "template": "dashboard",
+  "content": [
+    {
+      "heading": {
+        "title": "Absences du mois",
+        "subtitle": "Demandes validées qui touchent le mois en cours, par service"
+      }
+    },
+    {
+      "columns": {
+        "cols": 3,
+        "content": [
+          {
+            "kpi": {
+              "label": "Absences du mois",
+              "icon": "users",
+              "entity": "DemandeConge",
+              "filter": "absencesDuMois"
+            }
+          },
+          {
+            "kpi": {
+              "label": "En attente de validation",
+              "icon": "inbox",
+              "entity": "DemandeConge",
+              "filter": "enAttenteDeValidation"
+            }
+          },
+          {
+            "kpi": {
+              "label": "À valider par moi",
+              "icon": "check",
+              "entity": "DemandeConge",
+              "filter": "aTraiter"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "Absences du mois par service",
+        "content": [
+          {
+            "table": {
+              "entity": "DemandeConge",
+              "bind": [
+                "agent.structure.libelle",
+                "agent.nomComplet",
+                "type",
+                "dateDebut",
+                "dateFin",
+                "joursOuvres"
+              ],
+              "filter": "absencesDuMois",
+              "sort": [
+                "agent.structure.libelle",
+                "dateDebut"
+              ],
+              "filters": [
+                "type"
+              ],
+              "screen": "demande-fiche",
+              "empty": "Aucune absence ce mois-ci"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "placeholder": {
+        "kind": "chart",
+        "label": "Jours d'absence du mois par service",
+        "height": 240
+      }
+    }
+  ]
+}

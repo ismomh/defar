@@ -53,6 +53,17 @@ function roles(espace, module) {
   return doc;
 }
 
+function manifeste(espace) {
+  const app = espace.fichiers.get('app.json');
+  if (!app) echec('le projet n\'a pas encore de manifeste app.json : créez d\'abord l\'application (creerApplication)');
+  return app;
+}
+
+/** Nom de projet, de module ou de fonctionnalité : minuscules, chiffres et tirets (kebab-case). */
+function verifierNom(nom, quoi) {
+  if (typeof nom !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(nom)) echec(`le nom de ${quoi} « ${nom} » doit être en minuscules, chiffres et tirets (ex. gestion-conges)`);
+}
+
 /** Applique une opération en place ; renvoie les détails à garder dans le journal. */
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
@@ -144,6 +155,87 @@ const OPERATIONS = {
       echec(`on ne sait pas encore renommer un élément de genre « ${genre} »`);
     }
     return { modifications: renommerDansEspace(espace, cible) };
+  },
+  // Création depuis rien : l'application, ses modules, leurs fonctionnalités, rôles et dépendances.
+  creerApplication(espace, { nom, label, description, version = '0.1.0', cible = 'spring-react', langue = 'fr', fuseau, devise }) {
+    if (espace.fichiers.has('app.json')) echec('le projet a déjà un manifeste app.json');
+    verifierNom(nom, 'l\'application');
+    const locale = { language: langue, ...(fuseau ? { timezone: fuseau } : {}), ...(devise ? { currency: devise } : {}) };
+    espace.fichiers.set('app.json', {
+      $schema: 'https://fabrique.local/schemas/app/v1.json',
+      name: nom, label, ...(description ? { description } : {}), version,
+      target: { generator: cible }, locale, modules: { local: [] },
+    });
+  },
+  ajouterModule(espace, { module, label, description, version = '0.1.0' }) {
+    const app = manifeste(espace);
+    verifierNom(module, 'le module');
+    if (espace.fichiers.has(`modules/${module}/module.json`) || (app.modules?.local ?? []).includes(module)) echec(`le module « ${module} » existe déjà`);
+    if ((app.modules?.catalog ?? []).some((c) => c.name === module)) echec(`« ${module} » est déjà un module du catalogue du projet`);
+    espace.fichiers.set(`modules/${module}/module.json`, {
+      $schema: 'https://fabrique.local/schemas/module/v1.json', name: module, label, ...(description ? { description } : {}), version, features: [],
+    });
+    espace.fichiers.set(`modules/${module}/domain.json`, { $schema: 'https://fabrique.local/schemas/domain/v1.json', entities: {} });
+    espace.fichiers.set(`modules/${module}/roles.json`, { $schema: 'https://fabrique.local/schemas/roles/v1.json', roles: {} });
+    ((app.modules ??= {}).local ??= []).push(module);
+  },
+  ajouterDependance(espace, { module, dependance, version, utilise = [] }) {
+    const chemin = fichierModule(espace, module, 'module.json');
+    const desc = espace.fichiers.get(chemin);
+    if (dependance === module) echec('un module ne dépend pas de lui-même');
+    const app = manifeste(espace);
+    const local = (app.modules?.local ?? []).includes(dependance);
+    const existante = (desc.dependsOn ??= []).find((d) => d.module === dependance);
+    if (!local && !version && !existante) echec(`la version est obligatoire pour « ${dependance} », qui n'est pas un module local`);
+    if (existante) {
+      const nouveaux = utilise.filter((u) => !(existante.uses ?? []).includes(u));
+      if (!nouveaux.length) echec(`« ${module} » dépend déjà de « ${dependance} » pour tout cela`);
+      (existante.uses ??= []).push(...nouveaux);
+      if (version && !local) existante.version = version;
+    } else {
+      desc.dependsOn.push({ module: dependance, ...(version && !local ? { version } : {}), ...(utilise.length ? { uses: [...utilise] } : {}) });
+    }
+    // Un module du catalogue est aussi déclaré dans le manifeste, avec sa contrainte de version.
+    if (!local && !(app.modules.catalog ??= []).some((c) => c.name === dependance)) app.modules.catalog.push({ name: dependance, version });
+  },
+  ajouterFonctionnalite(espace, { module, fonctionnalite, label, description }) {
+    const desc = espace.fichiers.get(fichierModule(espace, module, 'module.json'));
+    verifierNom(fonctionnalite, 'la fonctionnalité');
+    if ((desc.features ?? []).includes(fonctionnalite)) echec(`la fonctionnalité « ${fonctionnalite} » existe déjà dans le module « ${module} »`);
+    (desc.features ??= []).push(fonctionnalite);
+    espace.fichiers.set(`modules/${module}/features/${fonctionnalite}/feature.json`, {
+      $schema: 'https://fabrique.local/schemas/feature/v1.json', name: fonctionnalite, label, ...(description ? { description } : {}),
+    });
+  },
+  ajouterRole(espace, { module, role, label, description, fonctionnalites = [], entites }) {
+    const chemin = fichierModule(espace, module, 'roles.json');
+    if (!espace.fichiers.has(chemin)) espace.fichiers.set(chemin, { $schema: 'https://fabrique.local/schemas/roles/v1.json', roles: {} });
+    const doc = espace.fichiers.get(chemin);
+    if (doc.roles[role]) echec(`le rôle « ${role} » existe déjà dans le module « ${module} »`);
+    const existantes = espace.fichiers.get(`modules/${module}/module.json`).features ?? [];
+    const inconnue = fonctionnalites.find((f) => !existantes.includes(f));
+    if (inconnue) echec(`la fonctionnalité « ${inconnue} » n'existe pas dans le module « ${module} »`);
+    doc.roles[role] = { label, ...(description ? { description } : {}), features: [...fonctionnalites], ...(entites ? { entities: structuredClone(entites) } : {}) };
+  },
+  exporter(espace, { module, genre, element, acces = 'read' }) {
+    const desc = espace.fichiers.get(fichierModule(espace, module, 'module.json'));
+    const cle = { entite: 'entities', role: 'roles', regle: 'rules', evenement: 'events' }[genre];
+    if (!cle) echec(`on ne sait pas exporter un élément de genre « ${genre} » (entite, role, regle, evenement)`);
+    const exports = (desc.exports ??= {});
+    if (cle === 'entities') {
+      if (!['read', 'write'].includes(acces)) echec('l\'accès exporté à une entité vaut read ou write');
+      if (exports.entities?.[element] === acces) echec(`« ${element} » est déjà exporté par « ${module} »`);
+      (exports.entities ??= {})[element] = acces;
+    } else {
+      if ((exports[cle] ?? []).includes(element)) echec(`« ${element} » est déjà exporté par « ${module} »`);
+      (exports[cle] ??= []).push(element);
+    }
+  },
+  ajouterRoleApplication(espace, { role, label, description, inclut }) {
+    const app = manifeste(espace);
+    if (app.roles?.[role]) echec(`le rôle applicatif « ${role} » existe déjà`);
+    if (!Array.isArray(inclut) || !inclut.length) echec(`le rôle applicatif « ${role} » doit inclure au moins un rôle de module (module:rôle)`);
+    (app.roles ??= {})[role] = { label, ...(description ? { description } : {}), includes: [...inclut] };
   },
   // Opérations génériques, pour ce qui n'a pas encore d'opération typée (écrans, workflows…).
   ajouter(espace, { fichier, chemin, valeur }) {

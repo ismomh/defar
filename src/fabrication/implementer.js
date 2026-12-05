@@ -194,7 +194,12 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
   const base = atelier ?? mkdtempSync(join(tmpdir(), 'defar-atelier-'));
   const resultats = [];
   try {
-    for (const [rang, partie] of aFaire.entries()) {
+    // Une partie peut dépendre d'une autre (un calcul qui en somme un autre) : celles abandonnées sont
+    // reprises après un tour où une autre partie a été écrite, tant que cela fait avancer.
+    let numero = 0;
+    const traiter = async (partie) => {
+      const rang = numero;
+      numero += 1;
       suivre({ element: partie.element, statut: 'en cours' });
       // L'atelier de cette partie : ce que voit l'agent (racine) et, à côté, ce qu'il ne voit pas (journaux, constructions).
       const racine = join(base, `${rang + 1}`, 'atelier');
@@ -309,8 +314,20 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
         }
         break;
       }
-      resultats.push(resultat);
       suivre(resultat);
+      return resultat;
+    };
+    let file = aFaire;
+    while (file.length) {
+      const abandonnees = [];
+      let ecrites = 0;
+      for (const partie of file) {
+        const resultat = await traiter(partie);
+        const precedent = resultats.findIndex((r) => r.element === partie.element);
+        if (precedent >= 0) resultats[precedent] = resultat; else resultats.push(resultat);
+        if (resultat.statut === 'abandonnée') abandonnees.push(partie); else ecrites += 1;
+      }
+      file = ecrites && abandonnees.length < file.length ? abandonnees : [];
     }
   } finally {
     if (!atelier) rmSync(base, { recursive: true, force: true });

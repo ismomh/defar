@@ -1,0 +1,41 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent du service des études",
+      "login": "A001",
+      "roles": [
+        "agent"
+      ]
+    },
+    "moussa": {
+      "label": "Moussa Fall, chef du service des études",
+      "login": "A002",
+      "roles": [
+        "chef-service"
+      ]
+    },
+    "fatou": {
+      "label": "Fatou Ndiaye, cheffe du service logistique",
+      "login": "A003",
+      "roles": [
+        "chef-service"
+      ]
+    },
+    "mariama": {
+      "label": "Mariama Ba, DRH (agent du service logistique)",
+      "login": "A005",
+      "roles": [
+        "drh"
+      ]
+    },
+    "ibrahima": {
+      "label": "Ibrahima Sow, directeur général, chef des chefs de service",
+      "login": "A004",
+      "roles": [
+        "chef-service"
+      ]
+    }
+  }
+}

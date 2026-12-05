@@ -37,6 +37,13 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterValeurEnumeration` | `module`, `enumeration`, `code`, `label` |
 | `accorderFonctionnalite`, `retirerFonctionnalite` | `module`, `role`, `fonctionnalite` |
 | `renommer` | `module`, `genre` (`entite`, `membre`, `role`, `regle`), `ancien`, `nouveau`, `entite` (pour un membre) |
+| `creerApplication` | `nom`, `label`, `description`, `version` (0.1.0), `cible` (spring-react), `langue` (fr), `fuseau`, `devise` — crée `app.json` dans un projet vide |
+| `ajouterModule` | `module`, `label`, `description`, `version` — crée `module.json`, `domain.json`, `roles.json` et inscrit le module dans `app.json` (`modules.local`) |
+| `ajouterDependance` | `module`, `dependance`, `version` (obligatoire pour un module du catalogue, à la première déclaration), `utilise` (éléments exportés) — complète une dépendance existante ; un module du catalogue est aussi déclaré dans `app.json` (`modules.catalog`) |
+| `ajouterFonctionnalite` | `module`, `fonctionnalite`, `label`, `description` — crée `features/<nom>/feature.json` et l'inscrit dans `module.json` |
+| `ajouterRole` | `module`, `role`, `label`, `description`, `fonctionnalites`, `entites` (droits, forme de `roles.json`) |
+| `exporter` | `module`, `genre` (`entite`, `role`, `regle`, `evenement`), `element`, `acces` (entité : `read` ou `write`) |
+| `ajouterRoleApplication` | `role`, `label`, `description`, `inclut` (`module:rôle`) — rôle applicatif du manifeste |
 | `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour ce qui n'a pas encore d'opération typée (écrans, workflows…) |
 
 Une opération générique ne vise qu'un fichier `.json` du projet : chemin relatif, sans `..` ni dossier caché (`cheminDeProjetValide`, `src/espace.js`, vérifié aussi par `ecrireEspace`). L'espace ignore les dossiers cachés (`.defar/`, `.git`).

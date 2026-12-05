@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "jour-ferie-list",
+  "title": "Jours fériés",
+  "template": "list",
+  "entity": "JourFerie",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Administration",
+          "Jours fériés"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Jours fériés",
+        "subtitle": "Jours chômés, non comptés dans les jours ouvrés",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouveau jour férié",
+              "operation": "create",
+              "screen": "jour-ferie-detail"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "date",
+          "libelle"
+        ],
+        "sort": [
+          "date"
+        ],
+        "screen": "jour-ferie-detail",
+        "empty": "Aucun jour férié"
+      }
+    }
+  ]
+}

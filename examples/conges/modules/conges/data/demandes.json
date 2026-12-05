@@ -1,0 +1,72 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DemandeConge",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "conge-fevrier",
+      "agent": "A001",
+      "type": "ANNUEL",
+      "dateDebut": "2027-02-08",
+      "dateFin": "2027-02-12",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-15"
+    },
+    {
+      "_ref": "refusee-awa",
+      "agent": "A001",
+      "type": "ANNUEL",
+      "dateDebut": "2027-03-01",
+      "dateFin": "2027-03-05",
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-20",
+      "motifRefus": "Période de clôture des études."
+    },
+    {
+      "_ref": "formation-awa",
+      "agent": "A001",
+      "type": "EXCEPTIONNEL",
+      "dateDebut": "2027-01-25",
+      "dateFin": "2027-01-26",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-22",
+      "motif": "Concours administratif"
+    },
+    {
+      "_ref": "conge-moussa",
+      "agent": "A002",
+      "type": "ANNUEL",
+      "dateDebut": "2027-01-18",
+      "dateFin": "2027-02-05",
+      "statut": "SOUMISE",
+      "dateSoumission": "2027-01-02"
+    },
+    {
+      "_ref": "maladie-mariama",
+      "agent": "A005",
+      "type": "MALADIE",
+      "dateDebut": "2027-01-04",
+      "dateFin": "2027-01-06",
+      "statut": "VALIDEE",
+      "dateSoumission": "2027-01-04"
+    },
+    {
+      "_ref": "brouillon-fatou",
+      "agent": "A003",
+      "type": "EXCEPTIONNEL",
+      "dateDebut": "2027-01-14",
+      "dateFin": "2027-01-15",
+      "statut": "BROUILLON",
+      "motif": "Mariage d'un proche"
+    },
+    {
+      "_ref": "fetes-fatou",
+      "agent": "A003",
+      "type": "ANNUEL",
+      "dateDebut": "2026-12-28",
+      "dateFin": "2027-01-05",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-01"
+    }
+  ]
+}

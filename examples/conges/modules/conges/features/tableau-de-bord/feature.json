@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "tableau-de-bord",
+  "label": "Tableau de bord des absences",
+  "description": "Absences du mois en cours, par service, et demandes en attente.",
+  "menu": [
+    {
+      "id": "absences-du-mois",
+      "label": "Absences du mois",
+      "icon": "inbox",
+      "category": "Pilotage",
+      "screen": "tableau-absences"
+    }
+  ]
+}

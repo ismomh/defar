@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "JourFerie",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "jour-an-2027",
+      "date": "2027-01-01",
+      "libelle": "Jour de l'an"
+    },
+    {
+      "_ref": "paques-2027",
+      "date": "2027-03-29",
+      "libelle": "Lundi de Pâques"
+    },
+    {
+      "_ref": "independance-2027",
+      "date": "2027-04-04",
+      "libelle": "Fête de l'indépendance"
+    },
+    {
+      "_ref": "travail-2027",
+      "date": "2027-05-01",
+      "libelle": "Fête du travail"
+    },
+    {
+      "_ref": "ascension-2027",
+      "date": "2027-05-06",
+      "libelle": "Ascension"
+    },
+    {
+      "_ref": "assomption-2027",
+      "date": "2027-08-15",
+      "libelle": "Assomption"
+    },
+    {
+      "_ref": "toussaint-2027",
+      "date": "2027-11-01",
+      "libelle": "Toussaint"
+    },
+    {
+      "_ref": "noel-2027",
+      "date": "2027-12-25",
+      "libelle": "Noël"
+    }
+  ]
+}

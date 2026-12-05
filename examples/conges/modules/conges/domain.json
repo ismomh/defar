@@ -1,0 +1,326 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "entities": {
+    "JourFerie": {
+      "label": {
+        "singular": "Jour férié",
+        "plural": "Jours fériés"
+      },
+      "description": "Jour chômé qui ne compte pas comme jour ouvré.",
+      "display": "libelle",
+      "referenceList": true,
+      "attributes": {
+        "date": {
+          "type": "date",
+          "required": true,
+          "unique": true
+        },
+        "libelle": {
+          "type": "text",
+          "required": true,
+          "maxLength": 100,
+          "label": "Libellé"
+        }
+      },
+      "behaviors": {
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "SoldeConge": {
+      "label": {
+        "singular": "Solde de congé annuel",
+        "plural": "Soldes de congé annuel"
+      },
+      "description": "Droits à congé annuel d'un agent pour une année civile, et ce qu'il en reste.",
+      "display": "intitule",
+      "attributes": {
+        "annee": {
+          "type": "integer",
+          "required": true,
+          "min": 2000,
+          "max": 2100,
+          "label": "Année"
+        },
+        "droits": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 365,
+          "label": "Droits acquis (jours ouvrés)"
+        },
+        "joursPris": {
+          "type": "integer",
+          "label": "Jours pris",
+          "computed": {
+            "description": "Somme des jours ouvrés (joursOuvres) des demandes de congé annuel (type ANNUEL) de l'agent à l'état VALIDEE dont la date de début tombe dans l'année du solde. Les demandes en brouillon, soumises, refusées ou annulées ne comptent pas ; une demande à cheval sur deux années compte entièrement pour l'année de sa date de début ; une demande dont les jours ouvrés sont vides compte pour zéro. Zéro s'il n'y en a aucune.",
+            "toImplement": true
+          }
+        },
+        "solde": {
+          "type": "integer",
+          "label": "Solde restant",
+          "computed": {
+            "description": "Droits acquis moins jours pris.",
+            "expr": {
+              "-": [
+                {
+                  "var": "droits"
+                },
+                {
+                  "var": "joursPris"
+                }
+              ]
+            }
+          }
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Nom de l'agent et année.",
+            "expr": {
+              "cat": [
+                {
+                  "var": "agent.nomComplet"
+                },
+                " — ",
+                {
+                  "var": "annee"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "agent": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true
+        }
+      },
+      "constraints": [
+        {
+          "rule": "unique",
+          "fields": [
+            "agent",
+            "annee"
+          ],
+          "message": "Cet agent a déjà un solde pour cette année"
+        },
+        {
+          "rule": "expr",
+          "description": "Le solde de congé annuel ne devient jamais négatif : les droits ne descendent pas sous les jours déjà pris.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "droits"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "solde"
+                  },
+                  0
+                ]
+              }
+            ]
+          },
+          "message": "Les droits ne peuvent pas descendre sous les jours déjà pris : le solde deviendrait négatif"
+        }
+      ]
+    },
+    "DemandeConge": {
+      "label": {
+        "singular": "Demande de congé",
+        "plural": "Demandes de congé"
+      },
+      "description": "Absence demandée par un agent pour une période.",
+      "display": "intitule",
+      "attributes": {
+        "type": {
+          "type": "enum",
+          "enum": "TypeConge",
+          "required": true,
+          "default": "ANNUEL",
+          "label": "Type de congé"
+        },
+        "dateDebut": {
+          "type": "date",
+          "required": true,
+          "label": "Date de début"
+        },
+        "dateFin": {
+          "type": "date",
+          "required": true,
+          "label": "Date de fin",
+          "help": "Dernier jour d'absence, inclus."
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "joursOuvres": {
+          "type": "integer",
+          "label": "Jours ouvrés",
+          "computed": {
+            "description": "Nombre de jours ouvrés de la période, date de début et date de fin comprises : on compte les jours du lundi au vendredi qui ne figurent pas dans la liste des jours fériés (JourFerie). Un jour férié qui tombe un samedi ou un dimanche ne retire rien. Une période d'un seul jour ouvré vaut 1 ; une période qui ne contient que des samedis, dimanches ou jours fériés vaut 0. Vide si l'une des deux dates manque ou si la date de fin précède la date de début. Une période à cheval sur deux années est comptée en entier. La liste des jours fériés est lue au moment du calcul.",
+            "toImplement": true
+          }
+        },
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Agent et période de la demande.",
+            "expr": {
+              "cat": [
+                {
+                  "var": "agent.nomComplet"
+                },
+                " du ",
+                {
+                  "var": "dateDebut"
+                },
+                " au ",
+                {
+                  "var": "dateFin"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "agent": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Agent",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        }
+      },
+      "constraints": [
+        {
+          "rule": "expr",
+          "description": "La date de fin n'est pas avant la date de début (un congé d'un jour a la même date de début et de fin).",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              },
+              {
+                "!": [
+                  {
+                    "var": "dateFin"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "dateFin"
+                  },
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La date de fin ne peut pas précéder la date de début"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus doit être motivé"
+        }
+      ]
+    }
+  },
+  "enums": {
+    "TypeConge": {
+      "label": "Type de congé",
+      "values": [
+        {
+          "code": "ANNUEL",
+          "label": "Congé annuel"
+        },
+        {
+          "code": "MALADIE",
+          "label": "Maladie"
+        },
+        {
+          "code": "EXCEPTIONNEL",
+          "label": "Congé exceptionnel"
+        }
+      ]
+    },
+    "StatutDemande": {
+      "label": "Statut d'une demande de congé",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    }
+  }
+}

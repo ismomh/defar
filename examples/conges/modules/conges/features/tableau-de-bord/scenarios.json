@@ -1,0 +1,240 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "absences-du-mois",
+      "label": "Le tableau de bord montre les absences validées du mois, par service selon le périmètre",
+      "covers": [
+        "rules.absencesDuMois",
+        "screens.tableau-absences",
+        "features.tableau-de-bord"
+      ],
+      "steps": [
+        {
+          "label": "En janvier : la formation d'Awa, l'arrêt de Mariama et la fin du congé de Fatou commencé en décembre",
+          "as": "mariama",
+          "list": "DemandeConge",
+          "filter": "absencesDuMois",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "formation-awa",
+              "maladie-mariama",
+              "fetes-fatou"
+            ],
+            "excludes": [
+              "conge-fevrier",
+              "conge-moussa",
+              "refusee-awa",
+              "brouillon-fatou"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "DemandeConge",
+          "screen": "tableau-absences",
+          "expect": {
+            "count": 3
+          }
+        },
+        {
+          "label": "Le chef du service des études ne voit que son service",
+          "as": "moussa",
+          "list": "DemandeConge",
+          "screen": "tableau-absences",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "formation-awa"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "list": "DemandeConge",
+          "screen": "tableau-absences",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "maladie-mariama",
+              "fetes-fatou"
+            ]
+          }
+        },
+        {
+          "label": "Un agent n'a pas accès au tableau de bord",
+          "as": "awa",
+          "list": "DemandeConge",
+          "screen": "tableau-absences",
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "en-attente",
+      "label": "Le tableau de bord compte les demandes en attente de validation",
+      "covers": [
+        "rules.enAttenteDeValidation"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "list": "DemandeConge",
+          "filter": "enAttenteDeValidation",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "transition": "soumettre",
+          "on": "brouillon-fatou"
+        },
+        {
+          "as": "mariama",
+          "list": "DemandeConge",
+          "filter": "enAttenteDeValidation",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "conge-moussa",
+              "brouillon-fatou"
+            ]
+          }
+        },
+        {
+          "label": "Chaque chef de service ne compte que son service",
+          "as": "moussa",
+          "list": "DemandeConge",
+          "filter": "enAttenteDeValidation",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "conge-moussa"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "absences-limites-du-mois",
+      "label": "Absences du mois : premier et dernier jour du mois, demandes annulées ou en attente, changement de mois",
+      "covers": [
+        "rules.absencesDuMois"
+      ],
+      "holdout": true,
+      "at": "2027-02-01T08:00",
+      "given": [
+        {
+          "entity": "DemandeConge",
+          "rows": [
+            {
+              "_ref": "fin-janvier",
+              "agent": "A001",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-28",
+              "dateFin": "2027-01-31",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "a-cheval",
+              "agent": "A002",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-29",
+              "dateFin": "2027-02-01",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "dernier-jour",
+              "agent": "A003",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-02-28",
+              "dateFin": "2027-03-02",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "mars",
+              "agent": "A005",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-03-01",
+              "dateFin": "2027-03-03",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "annulee-fevrier",
+              "agent": "A001",
+              "type": "ANNUEL",
+              "dateDebut": "2027-02-15",
+              "dateFin": "2027-02-16",
+              "statut": "ANNULEE"
+            },
+            {
+              "_ref": "soumise-fevrier",
+              "agent": "A003",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-02-10",
+              "dateFin": "2027-02-11",
+              "statut": "SOUMISE"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "En février : le congé de février d'Awa, la demande qui finit le 1er février et celle qui commence le 28",
+          "as": "mariama",
+          "list": "DemandeConge",
+          "filter": "absencesDuMois",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "conge-fevrier",
+              "a-cheval",
+              "dernier-jour"
+            ],
+            "excludes": [
+              "fin-janvier",
+              "mars",
+              "annulee-fevrier",
+              "soumise-fevrier",
+              "formation-awa",
+              "conge-moussa",
+              "fetes-fatou"
+            ]
+          }
+        },
+        {
+          "label": "Le mois change le 1er mars",
+          "wait": "P28D"
+        },
+        {
+          "as": "mariama",
+          "list": "DemandeConge",
+          "filter": "absencesDuMois",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "dernier-jour",
+              "mars"
+            ]
+          }
+        },
+        {
+          "label": "Le service des études n'a personne d'absent en mars",
+          "as": "moussa",
+          "list": "DemandeConge",
+          "screen": "tableau-absences",
+          "expect": {
+            "count": 0
+          }
+        }
+      ]
+    }
+  ]
+}

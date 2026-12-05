@@ -1,0 +1,26 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "absencesDuMois": {
+      "label": "Absences du mois en cours",
+      "usage": "filter",
+      "entity": "DemandeConge",
+      "toImplement": true,
+      "description": "Les demandes à l'état VALIDEE dont la période chevauche le mois civil en cours (dans le fuseau de l'application) : date de début au plus tard le dernier jour du mois et date de fin au plus tôt le premier jour du mois. Une demande qui commence le mois précédent et finit dans le mois, ou qui commence le dernier jour du mois, en fait partie ; une demande qui finit la veille du premier jour du mois ou commence le premier jour du mois suivant n'en fait pas partie. Les demandes en brouillon, soumises, refusées ou annulées n'en font jamais partie. Le mois en cours suit l'horloge de l'application.",
+      "source": "horloge de l'application"
+    },
+    "enAttenteDeValidation": {
+      "label": "Demandes en attente de validation",
+      "usage": "filter",
+      "entity": "DemandeConge",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "SOUMISE"
+        ]
+      }
+    }
+  }
+}

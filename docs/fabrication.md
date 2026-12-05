@@ -95,6 +95,7 @@ export default {
   ilots: { dossier: 'spring-react', extensions: ['java'] },   // <module>/implementations/<dossier>/
   contratIlot(usage) { /* texte remis à qui écrit une partie à implémenter de cet usage */ },
   fichierIlot({ element, usage }) { /* nom du fichier attendu (facultatif) */ },
+  ilotsIntegres: ['business-lifecycle:rules.awaitingDecision'], // parties fournies par le socle (facultatif)
   async assembler({ dossierProjet, catalogue, sortie, essai }) { return { dossier }; },
   async construire({ dossier }) { return { artefact }; },
   async demarrer({ dossier, dossierProjet, catalogue, port, essai }) { return { url, arreter }; },
@@ -120,6 +121,8 @@ Pour chaque partie sans implémentation sur la cible :
 3. **Contrôles de l'atelier.** Rien d'autre que le fichier demandé n'a changé (toute autre modification est annulée et fait rejeter l'essai) ; le fichier existe ; les scénarios visibles passent — ceux qui couvrent la partie, et tous ceux qui réussissaient avant. Un scénario qui échouait déjà pour une autre raison (une autre partie reste à écrire) n'est pas imputé à l'agent, et la consigne le lui dit. En cas d'échec, l'agent est relancé avec le compte rendu, dans la limite de `--essais`.
 4. **Entrée dans le projet.** Le fichier est copié dans le vrai projet, et sa provenance consignée dans `provenance.json` à côté de lui : auteur, commande, date, nombre d'essais, empreinte.
 5. **Scénarios tenus à l'écart.** Ils sont joués sur le vrai projet, hors de la vue de l'agent. Un échec donne le statut `à revoir` ; rien n'en est dit à l'agent, pour qu'ils gardent leur valeur.
+
+Une partie peut dépendre d'une autre (un calcul qui somme un autre calcul) : une partie `abandonnée` est reprise après le tour, tant qu'au moins une autre partie y a été écrite. L'ordre de `toImplement` n'a donc pas à suivre les dépendances.
 
 Statuts : `écrite`, `à revoir` (les scénarios tenus à l'écart échouent : la chaîne refusera l'application), `abandonnée` (aucun essai n'a passé les contrôles de l'atelier ; rien n'entre dans le projet).
 

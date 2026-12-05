@@ -1,0 +1,98 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-fiche",
+  "title": "Demande de congé",
+  "template": "form",
+  "entity": "DemandeConge",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Congés",
+          "Demandes du service",
+          "Demande"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demande de congé",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "field": {
+        "bind": "agent"
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "type"
+            }
+          },
+          {
+            "field": {
+              "bind": "dateDebut"
+            }
+          },
+          {
+            "field": {
+              "bind": "dateFin"
+            }
+          },
+          {
+            "field": {
+              "bind": "joursOuvres"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "field": {
+        "bind": "motif"
+      }
+    },
+    {
+      "field": {
+        "bind": "dateSoumission"
+      }
+    },
+    {
+      "field": {
+        "bind": "motifRefus",
+        "hint": "Obligatoire pour refuser"
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "danger": true,
+              "content": "Refuser",
+              "transition": "refuser"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Valider",
+              "transition": "valider"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

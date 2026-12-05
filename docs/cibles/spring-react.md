@@ -288,6 +288,8 @@ détaillées dans le README de l'application fabriquée) :
 ## Contrat d'un îlot Java
 
 Une partie « à implémenter » est un fichier `<module>/implementations/spring-react/<Classe>.java` :
+la classe publique porte le nom du fichier, que l'atelier tire du dernier segment de l'élément en casse
+« Pascal » (`rules.pasDeChevauchement` → `PasDeChevauchement.java`, `cible.fichierIlot`) ;
 paquetage `defar.ilots.<module>` (sans tiret), annotation `@Ilot("<module>:<chemin de l'élément>")`,
 interface de l'usage (section « Parties à implémenter »), aucun état partagé entre appels, accès aux données
 par le contexte seulement. Exemple réel (`examples/gestion-salles/.../PasDeChevauchement.java`) :
@@ -345,5 +347,7 @@ cibles/spring-react/outils/essai-gestion-salles.sh            # http://127.0.0.1
 npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18201
 cibles/spring-react/outils/essai-suivi-achats.sh              # http://127.0.0.1:18202
 npm run scenarios -- examples/suivi-achats --catalogue examples/catalogue --url http://127.0.0.1:18202
+cibles/spring-react/outils/essai-conges.sh                    # http://127.0.0.1:18203 (application du pilote)
+npm run scenarios -- examples/conges --catalogue examples/catalogue --url http://127.0.0.1:18203
 cibles/spring-react/outils/comparer-avec-reference.sh         # mêmes requêtes aux deux serveurs, écarts classés
 ```

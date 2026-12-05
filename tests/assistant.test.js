@@ -2,7 +2,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -131,18 +131,73 @@ describe('serveur MCP', () => {
       assert.equal(init.result.serverInfo.name, 'defar-assistant');
       serveur.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
       const liste = await appeler('tools/list', {});
-      assert.deepEqual(liste.result.tools.map((t) => t.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'projet_valider', 'proposer', 'accepter']);
+      assert.deepEqual(liste.result.tools.map((t) => t.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'proposer', 'accepter', 'refuser']);
       const resume = JSON.parse((await appeler('tools/call', { name: 'projet_resume', arguments: {} })).result.content[0].text);
       assert.deepEqual(Object.keys(resume.modules.reservations.entites), ['TypeSalle', 'Salle', 'Reservation']);
       const p = JSON.parse((await appeler('tools/call', { name: 'proposer', arguments: { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) } })).result.content[0].text);
       assert.equal(p.id, 'p1');
+      assert.equal(p.lignes[0].op, 'ajouterEntite');
+      assert.equal(p.lignes[0].operation, undefined, 'la réponse ne répète pas les opérations');
       const a = JSON.parse((await appeler('tools/call', { name: 'accepter', arguments: { id: 'p1' } })).result.content[0].text);
       assert.equal(a.acceptees, 2);
       const erreur = await appeler('tools/call', { name: 'projet_lire', arguments: { fichier: 'absent.json' } });
       assert.equal(erreur.result.isError, true);
       assert.equal((await appeler('inconnue', {})).error.code, -32601);
+      const p2 = JSON.parse((await appeler('tools/call', { name: 'proposer', arguments: { demande: 'x', perimetre: [], operations: [OPERATIONS[3]] } })).result.content[0].text);
+      assert.deepEqual(JSON.parse((await appeler('tools/call', { name: 'refuser', arguments: { id: p2.id } })).result.content[0].text), { id: p2.id, statut: 'refusée' });
+      assert.equal((await appeler('tools/call', { name: 'refuser', arguments: { id: p2.id } })).result.isError, true);
+      const cat = JSON.parse((await appeler('tools/call', { name: 'catalogue_resume', arguments: {} })).result.content[0].text);
+      assert.deepEqual(cat.modules['rh-socle'].exports.rules, ['managerOf', 'sameStructureAs']);
+      assert.deepEqual(cat.modules['business-lifecycle'].elementTypes, ['workflow']);
+      const dom = JSON.parse((await appeler('tools/call', { name: 'catalogue_lire', arguments: { fichier: 'rh-socle/domain.json' } })).result.content[0].text);
+      assert.ok(dom.entities.Agent);
+      assert.equal((await appeler('tools/call', { name: 'catalogue_lire', arguments: { fichier: '../package.json' } })).result.isError, true, 'pas de lecture hors du catalogue');
+      const docs = JSON.parse((await appeler('tools/call', { name: 'reference_lire', arguments: {} })).result.content[0].text);
+      assert.ok(docs.includes('docs/metamodele.md') && docs.includes('schemas/domain.schema.json') && docs.includes('examples/suivi-achats/app.json'));
+      assert.match(JSON.parse((await appeler('tools/call', { name: 'reference_lire', arguments: { fichier: 'docs/scenarios.md' } })).result.content[0].text), /holdout/);
+      assert.equal((await appeler('tools/call', { name: 'reference_lire', arguments: { fichier: 'package.json' } })).result.isError, true, 'rien hors de la documentation de référence');
     } finally {
       serveur.stdin.end();
     }
+  });
+});
+
+// Essai pilote (docs/pilote-conges.md) : l'assistant construit une application depuis un dossier vide,
+// uniquement par ses opérations typées, proposées puis acceptées.
+describe('création depuis rien', () => {
+  const CREATION = [
+    { op: 'creerApplication', nom: 'essai-vide', label: 'Essai', fuseau: 'Africa/Dakar', pourquoi: 'nouvelle application' },
+    { op: 'ajouterModule', module: 'noyau', label: 'Noyau', pourquoi: 'un module local' },
+    { op: 'ajouterDependance', module: 'noyau', dependance: 'rh-socle', version: '^1.4', utilise: ['entities.Agent'], pourquoi: 'les agents viennent du socle RH' },
+    { op: 'ajouterFonctionnalite', module: 'noyau', fonctionnalite: 'consulter', label: 'Consulter', pourquoi: 'consulter' },
+    { op: 'ajouterRole', module: 'noyau', role: 'lecteur', label: 'Lecteur', fonctionnalites: ['consulter'], pourquoi: 'qui consulte' },
+    { op: 'exporter', module: 'noyau', genre: 'role', element: 'lecteur', pourquoi: 'rôle utilisable par l\'application' },
+    { op: 'ajouterRoleApplication', role: 'agent', label: 'Agent', inclut: ['noyau:lecteur'], pourquoi: 'tout agent consulte' },
+  ];
+
+  test('le périmètre { application: true } couvre le manifeste, et lui seul', () => {
+    assert.deepEqual(cibleDe(CREATION[0]), { module: null, fichier: 'app.json' });
+    assert.ok(dansPerimetre(CREATION[0], [{ application: true }]));
+    assert.ok(!dansPerimetre(CREATION[0], [{ module: 'noyau' }]));
+    assert.ok(!dansPerimetre(CREATION[1], [{ application: true }]));
+    const essai = { op: 'ajouter', fichier: 'trial.json', chemin: '', valeur: {} };
+    assert.ok(dansPerimetre(essai, [{ application: true }]), 'le jeu d\'essai est un fichier de l\'application');
+    assert.deepEqual(cibleDe(CREATION[3]), { module: 'noyau', fonctionnalite: 'consulter' });
+    assert.deepEqual(cibleDe(CREATION[5]), { module: 'noyau', role: 'lecteur' });
+  });
+
+  test('un dossier vide devient un projet valide par une proposition acceptée', async () => {
+    const dossier = join(temporaire, 'vide');
+    mkdirSync(dossier);
+    const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
+    const p = await session.proposer({ demande: 'Créer l\'application', perimetre: [{ application: true }, { module: 'noyau' }, { module: 'noyau', role: 'lecteur' }], operations: CREATION });
+    assert.equal(p.valide, true, JSON.stringify(p.introduites));
+    assert.deepEqual(p.lignes.map((l) => l.signalements), CREATION.map(() => []));
+    const r = await session.accepter(p.id);
+    assert.equal(r.valide, true);
+    assert.deepEqual(r.ecrits.sort(), ['app.json', 'modules/noyau/domain.json', 'modules/noyau/features/consulter/feature.json', 'modules/noyau/module.json', 'modules/noyau/roles.json']);
+    const app = JSON.parse(readFileSync(join(dossier, 'app.json'), 'utf8'));
+    assert.deepEqual(app.modules, { local: ['noyau'], catalog: [{ name: 'rh-socle', version: '^1.4' }] });
+    assert.equal(session.propositions()[0].statut, 'acceptée');
   });
 });

@@ -1,0 +1,2515 @@
+{
+  "format": "defar-modele/1",
+  "app": {
+    "name": "conges",
+    "label": "Gestion des congés",
+    "description": "Demandes de congés des agents d'une direction : saisie, calcul des jours ouvrés, contrôle du solde de congé annuel, validation par le chef de service et, au-delà de 10 jours ouvrés, par la DRH ; tableau de bord des absences du mois.",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Africa/Dakar"
+    },
+    "designSystem": {},
+    "target": {
+      "generator": "spring-react"
+    },
+    "auth": {
+      "provider": "keycloak",
+      "user": {
+        "entity": "rh-socle:Agent",
+        "login": "matricule",
+        "email": "email"
+      }
+    }
+  },
+  "modules": {
+    "conges": {
+      "name": "conges",
+      "label": "Congés",
+      "description": "Demandes de congés, circuit de validation, soldes de congé annuel et absences.",
+      "version": "0.1.0",
+      "origin": "local"
+    },
+    "rh-socle": {
+      "name": "rh-socle",
+      "label": "Socle RH",
+      "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
+      "version": "1.4.2",
+      "origin": "catalog"
+    },
+    "business-lifecycle": {
+      "name": "business-lifecycle",
+      "label": "Cycle de vie métier",
+      "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
+      "version": "2.1.0",
+      "origin": "catalog"
+    }
+  },
+  "roles": {
+    "agent": {
+      "name": "agent",
+      "label": "Agent",
+      "description": "Tout agent saisit ses demandes de congé.",
+      "includes": [
+        "conges:demandeur"
+      ]
+    },
+    "chef-service": {
+      "name": "chef-service",
+      "label": "Chef de service",
+      "description": "Saisit ses propres demandes et valide celles de son service.",
+      "includes": [
+        "conges:demandeur",
+        "conges:responsable"
+      ]
+    },
+    "drh": {
+      "name": "drh",
+      "label": "DRH",
+      "description": "Saisit ses propres demandes, valide au-delà de 10 jours, voit tout, tient les soldes et consulte le fichier des agents.",
+      "includes": [
+        "conges:demandeur",
+        "conges:drh",
+        "rh-socle:lecteur"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Congés",
+      "items": [
+        {
+          "id": "conges:mes-demandes",
+          "label": "Mes demandes",
+          "icon": "file",
+          "category": "Congés",
+          "screen": "conges:demande-list",
+          "feature": "conges:saisir-demandes"
+        },
+        {
+          "id": "conges:demandes-a-valider",
+          "label": "Demandes à valider",
+          "icon": "check",
+          "category": "Congés",
+          "screen": "conges:demande-validation",
+          "feature": "conges:valider-demandes"
+        },
+        {
+          "id": "conges:demandes-du-service",
+          "label": "Demandes du service",
+          "icon": "users",
+          "category": "Congés",
+          "screen": "conges:demande-service-list",
+          "feature": "conges:valider-demandes"
+        }
+      ]
+    },
+    {
+      "group": "Pilotage",
+      "items": [
+        {
+          "id": "conges:absences-du-mois",
+          "label": "Absences du mois",
+          "icon": "inbox",
+          "category": "Pilotage",
+          "screen": "conges:tableau-absences",
+          "feature": "conges:tableau-de-bord"
+        }
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        {
+          "id": "conges:soldes",
+          "label": "Soldes de congé",
+          "icon": "users",
+          "category": "Administration",
+          "screen": "conges:solde-list",
+          "feature": "conges:gerer-soldes"
+        },
+        {
+          "id": "conges:jours-feries",
+          "label": "Jours fériés",
+          "icon": "calendar",
+          "category": "Administration",
+          "screen": "conges:jour-ferie-list",
+          "feature": "conges:gerer-soldes"
+        },
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        },
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ]
+    }
+  ],
+  "enums": {
+    "conges:TypeConge": {
+      "label": "Type de congé",
+      "values": [
+        {
+          "code": "ANNUEL",
+          "label": "Congé annuel"
+        },
+        {
+          "code": "MALADIE",
+          "label": "Maladie"
+        },
+        {
+          "code": "EXCEPTIONNEL",
+          "label": "Congé exceptionnel"
+        }
+      ]
+    },
+    "conges:StatutDemande": {
+      "label": "Statut d'une demande de congé",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "conges:JourFerie": {
+      "module": "conges",
+      "name": "JourFerie",
+      "label": {
+        "singular": "Jour férié",
+        "plural": "Jours fériés"
+      },
+      "description": "Jour chômé qui ne compte pas comme jour ouvré.",
+      "display": "libelle",
+      "key": null,
+      "referenceList": true,
+      "behaviors": {
+        "audit": true,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "date": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "date",
+          "label": "Date",
+          "required": true,
+          "unique": true
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 100
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "conges:SoldeConge": {
+      "module": "conges",
+      "name": "SoldeConge",
+      "label": {
+        "singular": "Solde de congé annuel",
+        "plural": "Soldes de congé annuel"
+      },
+      "description": "Droits à congé annuel d'un agent pour une année civile, et ce qu'il en reste.",
+      "display": "intitule",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "annee": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "annee",
+          "label": "Année",
+          "required": true,
+          "min": 2000,
+          "max": 2100
+        },
+        "droits": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "droits",
+          "label": "Droits acquis (jours ouvrés)",
+          "required": true,
+          "min": 0,
+          "max": 365
+        },
+        "joursPris": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "joursPris",
+          "label": "Jours pris",
+          "computed": {
+            "toImplement": true,
+            "element": "conges:entities.SoldeConge.attributes.joursPris",
+            "description": "Somme des jours ouvrés (joursOuvres) des demandes de congé annuel (type ANNUEL) de l'agent à l'état VALIDEE dont la date de début tombe dans l'année du solde. Les demandes en brouillon, soumises, refusées ou annulées ne comptent pas ; une demande à cheval sur deux années compte entièrement pour l'année de sa date de début ; une demande dont les jours ouvrés sont vides compte pour zéro. Zéro s'il n'y en a aucune."
+          }
+        },
+        "solde": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "solde",
+          "label": "Solde restant",
+          "computed": {
+            "expr": {
+              "-": [
+                {
+                  "var": "droits"
+                },
+                {
+                  "var": "joursPris"
+                }
+              ]
+            },
+            "description": "Droits acquis moins jours pris."
+          }
+        },
+        "intitule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "intitule",
+          "label": "Intitulé",
+          "computed": {
+            "expr": {
+              "cat": [
+                {
+                  "var": "agent.nomComplet"
+                },
+                " — ",
+                {
+                  "var": "annee"
+                }
+              ]
+            },
+            "description": "Nom de l'agent et année."
+          }
+        },
+        "agent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "agent",
+          "label": "Agent",
+          "required": true
+        }
+      },
+      "constraints": [
+        {
+          "rule": "unique",
+          "fields": [
+            "agent",
+            "annee"
+          ],
+          "message": "Cet agent a déjà un solde pour cette année"
+        },
+        {
+          "rule": "expr",
+          "description": "Le solde de congé annuel ne devient jamais négatif : les droits ne descendent pas sous les jours déjà pris.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "droits"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "solde"
+                  },
+                  0
+                ]
+              }
+            ]
+          },
+          "message": "Les droits ne peuvent pas descendre sous les jours déjà pris : le solde deviendrait négatif"
+        }
+      ],
+      "validations": [],
+      "workflows": []
+    },
+    "conges:DemandeConge": {
+      "module": "conges",
+      "name": "DemandeConge",
+      "label": {
+        "singular": "Demande de congé",
+        "plural": "Demandes de congé"
+      },
+      "description": "Absence demandée par un agent pour une période.",
+      "display": "intitule",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "type": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "type",
+          "label": "Type de congé",
+          "required": true,
+          "default": "ANNUEL",
+          "enum": "conges:TypeConge"
+        },
+        "dateDebut": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateDebut",
+          "label": "Date de début",
+          "required": true
+        },
+        "dateFin": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateFin",
+          "label": "Date de fin",
+          "help": "Dernier jour d'absence, inclus.",
+          "required": true
+        },
+        "motif": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "motif",
+          "label": "Motif",
+          "multiline": true,
+          "maxLength": 1000
+        },
+        "joursOuvres": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "joursOuvres",
+          "label": "Jours ouvrés",
+          "computed": {
+            "toImplement": true,
+            "element": "conges:entities.DemandeConge.attributes.joursOuvres",
+            "description": "Nombre de jours ouvrés de la période, date de début et date de fin comprises : on compte les jours du lundi au vendredi qui ne figurent pas dans la liste des jours fériés (JourFerie). Un jour férié qui tombe un samedi ou un dimanche ne retire rien. Une période d'un seul jour ouvré vaut 1 ; une période qui ne contient que des samedis, dimanches ou jours fériés vaut 0. Vide si l'une des deux dates manque ou si la date de fin précède la date de début. Une période à cheval sur deux années est comptée en entier. La liste des jours fériés est lue au moment du calcul."
+          }
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "conges:StatutDemande",
+          "state": true
+        },
+        "dateSoumission": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateSoumission",
+          "label": "Date de soumission",
+          "readOnly": true
+        },
+        "motifRefus": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "motifRefus",
+          "label": "Motif du refus",
+          "multiline": true,
+          "maxLength": 1000
+        },
+        "intitule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "intitule",
+          "label": "Intitulé",
+          "computed": {
+            "expr": {
+              "cat": [
+                {
+                  "var": "agent.nomComplet"
+                },
+                " du ",
+                {
+                  "var": "dateDebut"
+                },
+                " au ",
+                {
+                  "var": "dateFin"
+                }
+              ]
+            },
+            "description": "Agent et période de la demande."
+          }
+        },
+        "agent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "agent",
+          "label": "Agent",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        }
+      },
+      "constraints": [
+        {
+          "rule": "expr",
+          "description": "La date de fin n'est pas avant la date de début (un congé d'un jour a la même date de début et de fin).",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              },
+              {
+                "!": [
+                  {
+                    "var": "dateFin"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "dateFin"
+                  },
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La date de fin ne peut pas précéder la date de début"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus doit être motivé"
+        }
+      ],
+      "validations": [
+        "conges:soldeSuffisant"
+      ],
+      "workflows": [
+        "conges:saisir-demandes/workflow"
+      ]
+    },
+    "rh-socle:Structure": {
+      "module": "rh-socle",
+      "name": "Structure",
+      "label": {
+        "singular": "Structure",
+        "plural": "Structures"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 200
+        },
+        "parent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "parent",
+          "label": "Parent"
+        },
+        "responsable": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "responsable",
+          "label": "Responsable"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Agent": {
+      "module": "rh-socle",
+      "name": "Agent",
+      "label": {
+        "singular": "Agent",
+        "plural": "Agents"
+      },
+      "display": "nomComplet",
+      "key": "matricule",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "matricule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "matricule",
+          "label": "Matricule",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "nomComplet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nomComplet",
+          "label": "Nom complet",
+          "required": true,
+          "maxLength": 200
+        },
+        "email": {
+          "kind": "attribute",
+          "type": "email",
+          "name": "email",
+          "label": "Adresse électronique"
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {
+    "currentUser": {
+      "name": "currentUser",
+      "platform": true,
+      "usage": "filter",
+      "description": "Le champ désigne l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation de l'entité qui désigne un agent"
+        }
+      },
+      "kind": "platform"
+    },
+    "roleMembers": {
+      "name": "roleMembers",
+      "platform": true,
+      "usage": "approver",
+      "description": "Les utilisateurs qui ont un rôle du module.",
+      "params": {
+        "role": {
+          "required": true,
+          "description": "Rôle du module"
+        }
+      },
+      "kind": "platform"
+    },
+    "conges:mesDemandes": {
+      "module": "conges",
+      "name": "mesDemandes",
+      "feature": "conges:saisir-demandes",
+      "usage": "filter",
+      "entity": "conges:DemandeConge",
+      "label": "Mes demandes",
+      "kind": "call",
+      "rule": "currentUser",
+      "with": {
+        "field": "agent"
+      }
+    },
+    "conges:mesSoldes": {
+      "module": "conges",
+      "name": "mesSoldes",
+      "feature": "conges:saisir-demandes",
+      "usage": "filter",
+      "entity": "conges:SoldeConge",
+      "label": "Mes soldes",
+      "kind": "call",
+      "rule": "currentUser",
+      "with": {
+        "field": "agent"
+      }
+    },
+    "conges:soldeSuffisant": {
+      "module": "conges",
+      "name": "soldeSuffisant",
+      "feature": "conges:saisir-demandes",
+      "usage": "validation",
+      "entity": "conges:DemandeConge",
+      "label": "Solde de congé annuel suffisant",
+      "description": "Une demande de congé annuel (type ANNUEL) qui n'est ni refusée ni annulée ne doit pas faire passer sous zéro le solde de l'agent pour l'année de sa date de début. Soit D les droits (droits) du solde SoldeConge de l'agent pour cette année, ou 0 si l'agent n'a pas de solde pour cette année. On additionne les jours ouvrés (joursOuvres) de la demande elle-même et ceux des autres demandes de congé annuel du même agent dont la date de début tombe dans la même année et qui sont à l'état SOUMISE ou VALIDEE. La règle est respectée si ce total ne dépasse pas D : un solde qui tombe exactement à zéro est accepté. Les autres demandes en brouillon, refusées ou annulées ne comptent pas ; une demande à cheval sur deux années compte entièrement pour l'année de sa date de début. Les demandes de maladie et les congés exceptionnels ne sont jamais contrôlés et ne comptent pas. Une demande dont les jours ouvrés sont vides (dates manquantes ou incohérentes) respecte la règle (d'autres contrôles la refusent). Le contrôle est refait à chaque enregistrement et à chaque transition de la demande, donc aussi à la soumission et à la validation.",
+      "message": "Le solde de congé annuel de l'agent ne permet pas cette demande",
+      "kind": "toImplement",
+      "element": "conges:rules.soldeSuffisant"
+    },
+    "conges:annulable": {
+      "module": "conges",
+      "name": "annulable",
+      "feature": "conges:saisir-demandes",
+      "usage": "condition",
+      "entity": "conges:DemandeConge",
+      "label": "Demande pas encore commencée",
+      "message": "Une demande ne peut plus être annulée à partir de son premier jour",
+      "kind": "expr",
+      "expr": {
+        ">": [
+          {
+            "var": "dateDebut"
+          },
+          {
+            "today": []
+          }
+        ]
+      }
+    },
+    "conges:aTraiter": {
+      "module": "conges",
+      "name": "aTraiter",
+      "feature": "conges:valider-demandes",
+      "usage": "filter",
+      "entity": "conges:DemandeConge",
+      "label": "Demandes qui attendent ma décision",
+      "kind": "call",
+      "rule": "business-lifecycle:awaitingDecision",
+      "with": {}
+    },
+    "conges:chefDeLAgent": {
+      "module": "conges",
+      "name": "chefDeLAgent",
+      "feature": "conges:valider-demandes",
+      "usage": "approver",
+      "entity": "conges:DemandeConge",
+      "label": "Chef de service de l'agent",
+      "kind": "call",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "agent"
+        }
+      }
+    },
+    "conges:plusDeJoursQue": {
+      "module": "conges",
+      "name": "plusDeJoursQue",
+      "feature": "conges:valider-demandes",
+      "usage": "condition",
+      "entity": "conges:DemandeConge",
+      "label": "Demande de plus de N jours ouvrés",
+      "params": {
+        "seuil": {
+          "required": true,
+          "description": "Nombre de jours ouvrés à dépasser"
+        }
+      },
+      "kind": "expr",
+      "expr": {
+        ">": [
+          {
+            "var": "joursOuvres"
+          },
+          {
+            "var": "seuil"
+          }
+        ]
+      }
+    },
+    "conges:demandesDeMonService": {
+      "module": "conges",
+      "name": "demandesDeMonService",
+      "feature": "conges:valider-demandes",
+      "usage": "filter",
+      "entity": "conges:DemandeConge",
+      "label": "Demandes de mon service",
+      "kind": "call",
+      "rule": "rh-socle:sameStructureAs",
+      "with": {
+        "field": "agent"
+      }
+    },
+    "conges:soldesDeMonService": {
+      "module": "conges",
+      "name": "soldesDeMonService",
+      "feature": "conges:valider-demandes",
+      "usage": "filter",
+      "entity": "conges:SoldeConge",
+      "label": "Soldes des agents de mon service",
+      "kind": "call",
+      "rule": "rh-socle:sameStructureAs",
+      "with": {
+        "field": "agent"
+      }
+    },
+    "conges:absencesDuMois": {
+      "module": "conges",
+      "name": "absencesDuMois",
+      "feature": "conges:tableau-de-bord",
+      "usage": "filter",
+      "entity": "conges:DemandeConge",
+      "label": "Absences du mois en cours",
+      "description": "Les demandes à l'état VALIDEE dont la période chevauche le mois civil en cours (dans le fuseau de l'application) : date de début au plus tard le dernier jour du mois et date de fin au plus tôt le premier jour du mois. Une demande qui commence le mois précédent et finit dans le mois, ou qui commence le dernier jour du mois, en fait partie ; une demande qui finit la veille du premier jour du mois ou commence le premier jour du mois suivant n'en fait pas partie. Les demandes en brouillon, soumises, refusées ou annulées n'en font jamais partie. Le mois en cours suit l'horloge de l'application.",
+      "source": "horloge de l'application",
+      "kind": "toImplement",
+      "element": "conges:rules.absencesDuMois"
+    },
+    "conges:enAttenteDeValidation": {
+      "module": "conges",
+      "name": "enAttenteDeValidation",
+      "feature": "conges:tableau-de-bord",
+      "usage": "filter",
+      "entity": "conges:DemandeConge",
+      "label": "Demandes en attente de validation",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "SOUMISE"
+        ]
+      }
+    },
+    "rh-socle:managerOf": {
+      "module": "rh-socle",
+      "name": "managerOf",
+      "feature": "rh-socle:structures",
+      "usage": "approver",
+      "entity": null,
+      "label": "Responsable hiérarchique",
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.managerOf"
+    },
+    "rh-socle:sameStructureAs": {
+      "module": "rh-socle",
+      "name": "sameStructureAs",
+      "feature": "rh-socle:structures",
+      "usage": "filter",
+      "entity": null,
+      "label": "Même structure que l'utilisateur connecté",
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.sameStructureAs"
+    },
+    "business-lifecycle:awaitingDecision": {
+      "module": "business-lifecycle",
+      "name": "awaitingDecision",
+      "feature": "business-lifecycle:approbations",
+      "usage": "filter",
+      "entity": null,
+      "label": "En attente de ma décision",
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow",
+      "kind": "toImplement",
+      "element": "business-lifecycle:rules.awaitingDecision"
+    }
+  },
+  "moduleRoles": {
+    "conges:demandeur": {
+      "module": "conges",
+      "name": "demandeur",
+      "label": "Demandeur",
+      "description": "Agent qui saisit ses demandes de congé et suit son solde.",
+      "features": [
+        "conges:saisir-demandes"
+      ],
+      "entities": {
+        "conges:DemandeConge": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {
+            "motifRefus": "read"
+          },
+          "filter": {
+            "rule": "conges:mesDemandes",
+            "with": {}
+          }
+        },
+        "conges:SoldeConge": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": {
+            "rule": "conges:mesSoldes",
+            "with": {}
+          }
+        },
+        "conges:JourFerie": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "conges:responsable": {
+      "module": "conges",
+      "name": "responsable",
+      "label": "Chef de service",
+      "description": "Valide ou refuse les demandes de ses agents et suit les absences de son service.",
+      "features": [
+        "conges:valider-demandes",
+        "conges:tableau-de-bord"
+      ],
+      "entities": {
+        "conges:DemandeConge": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": {
+            "rule": "conges:demandesDeMonService",
+            "with": {}
+          }
+        },
+        "conges:SoldeConge": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": {
+            "rule": "conges:soldesDeMonService",
+            "with": {}
+          }
+        },
+        "conges:JourFerie": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "conges:drh": {
+      "module": "conges",
+      "name": "drh",
+      "label": "DRH",
+      "description": "Valide les demandes de plus de 10 jours ouvrés, voit toutes les demandes et tient les soldes.",
+      "features": [
+        "conges:valider-demandes",
+        "conges:gerer-soldes",
+        "conges:tableau-de-bord"
+      ],
+      "entities": {
+        "conges:DemandeConge": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "conges:SoldeConge": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "conges:JourFerie": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:lecteur": {
+      "module": "rh-socle",
+      "name": "lecteur",
+      "label": "Lecteur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "email": "none"
+          },
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:administrateur": {
+      "module": "rh-socle",
+      "name": "administrateur",
+      "label": "Administrateur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures",
+        "rh-socle:agent-carriere"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    }
+  },
+  "features": {
+    "conges:saisir-demandes": {
+      "module": "conges",
+      "name": "saisir-demandes",
+      "label": "Saisir ses demandes",
+      "description": "Saisir une demande de congé, la soumettre, suivre ses demandes et son solde, annuler une demande validée avant son début.",
+      "screens": [
+        "conges:demande-detail",
+        "conges:demande-list"
+      ],
+      "menu": [
+        {
+          "id": "conges:mes-demandes",
+          "label": "Mes demandes",
+          "icon": "file",
+          "category": "Congés",
+          "screen": "conges:demande-list",
+          "feature": "conges:saisir-demandes"
+        }
+      ],
+      "api": []
+    },
+    "conges:valider-demandes": {
+      "module": "conges",
+      "name": "valider-demandes",
+      "label": "Valider les demandes",
+      "description": "Valider ou refuser (avec motif) les demandes qui attendent sa décision ; suivre les demandes de son périmètre.",
+      "screens": [
+        "conges:demande-fiche",
+        "conges:demande-service-list",
+        "conges:demande-validation"
+      ],
+      "menu": [
+        {
+          "id": "conges:demandes-a-valider",
+          "label": "Demandes à valider",
+          "icon": "check",
+          "category": "Congés",
+          "screen": "conges:demande-validation",
+          "feature": "conges:valider-demandes"
+        },
+        {
+          "id": "conges:demandes-du-service",
+          "label": "Demandes du service",
+          "icon": "users",
+          "category": "Congés",
+          "screen": "conges:demande-service-list",
+          "feature": "conges:valider-demandes"
+        }
+      ],
+      "api": []
+    },
+    "conges:gerer-soldes": {
+      "module": "conges",
+      "name": "gerer-soldes",
+      "label": "Gérer les soldes",
+      "description": "Tenir les droits à congé annuel de chaque agent par année et la liste des jours fériés.",
+      "screens": [
+        "conges:jour-ferie-detail",
+        "conges:jour-ferie-list",
+        "conges:solde-detail",
+        "conges:solde-list"
+      ],
+      "menu": [
+        {
+          "id": "conges:soldes",
+          "label": "Soldes de congé",
+          "icon": "users",
+          "category": "Administration",
+          "screen": "conges:solde-list",
+          "feature": "conges:gerer-soldes"
+        },
+        {
+          "id": "conges:jours-feries",
+          "label": "Jours fériés",
+          "icon": "calendar",
+          "category": "Administration",
+          "screen": "conges:jour-ferie-list",
+          "feature": "conges:gerer-soldes"
+        }
+      ],
+      "api": []
+    },
+    "conges:tableau-de-bord": {
+      "module": "conges",
+      "name": "tableau-de-bord",
+      "label": "Tableau de bord des absences",
+      "description": "Absences du mois en cours, par service, et demandes en attente.",
+      "screens": [
+        "conges:tableau-absences"
+      ],
+      "menu": [
+        {
+          "id": "conges:absences-du-mois",
+          "label": "Absences du mois",
+          "icon": "inbox",
+          "category": "Pilotage",
+          "screen": "conges:tableau-absences",
+          "feature": "conges:tableau-de-bord"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:consulter-agents": {
+      "module": "rh-socle",
+      "name": "consulter-agents",
+      "label": "Consulter les agents",
+      "screens": [
+        "rh-socle:agent-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:structures": {
+      "module": "rh-socle",
+      "name": "structures",
+      "label": "Structures",
+      "screens": [
+        "rh-socle:structure-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:agent-carriere": {
+      "module": "rh-socle",
+      "name": "agent-carriere",
+      "label": "Carrière d'un agent",
+      "screens": [
+        "rh-socle:agent-carriere"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:carriere",
+          "label": "Carrière",
+          "category": "RH",
+          "screen": "rh-socle:agent-carriere",
+          "feature": "rh-socle:agent-carriere"
+        }
+      ],
+      "api": []
+    },
+    "business-lifecycle:approbations": {
+      "module": "business-lifecycle",
+      "name": "approbations",
+      "label": "Approbations",
+      "description": "Règles fournies par le moteur de workflow sur les décisions d'approbation en attente.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    }
+  },
+  "screens": {
+    "conges:demande-detail": {
+      "module": "conges",
+      "feature": "conges:saisir-demandes",
+      "id": "demande-detail",
+      "title": "Demande de congé",
+      "template": "form",
+      "entity": "conges:DemandeConge",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Congés",
+              "Mes demandes",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande de congé",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stepper": {
+            "steps": [
+              "Brouillon",
+              "Soumise",
+              "Validée"
+            ],
+            "current": 1
+          }
+        },
+        {
+          "tabs": {
+            "content": [
+              {
+                "tab": {
+                  "label": "Demande",
+                  "active": true,
+                  "content": [
+                    {
+                      "radio": {
+                        "label": "Type de congé",
+                        "bind": "type",
+                        "inline": true
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "dateDebut"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "dateFin"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "joursOuvres"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "motif",
+                        "hint": "Facultatif",
+                        "rows": 3
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "avatar": {
+                              "bind": "agent",
+                              "size": "sm"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "agent"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "tab": {
+                  "label": "Suivi",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "dateSoumission"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "motifRefus"
+                      }
+                    },
+                    {
+                      "timeline": {
+                        "content": [
+                          "Saisie | Par l'agent",
+                          "* Validation | Par le chef de service",
+                          "Validation DRH | Au-delà de 10 jours ouvrés"
+                        ]
+                      }
+                    },
+                    {
+                      "note": {
+                        "label": "Circuit",
+                        "content": "Le chef de service valide ; au-delà de 10 jours ouvrés, la DRH valide ensuite. Une demande validée peut être annulée jusqu'à la veille de son premier jour."
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Annuler la demande",
+                  "transition": "annuler"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "conges:demande-list": {
+      "module": "conges",
+      "feature": "conges:saisir-demandes",
+      "id": "demande-list",
+      "title": "Mes demandes de congé",
+      "template": "list",
+      "entity": "conges:DemandeConge",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Congés",
+              "Mes demandes"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Mes demandes de congé",
+            "subtitle": "Les demandes que vous avez saisies",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle demande",
+                  "operation": "create",
+                  "screen": "conges:demande-detail"
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "icon": "download",
+                  "content": "Exporter",
+                  "operation": "export"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "type",
+              "dateDebut",
+              "dateFin",
+              "joursOuvres",
+              "statut"
+            ],
+            "filter": "conges:mesDemandes",
+            "sort": [
+              "-dateDebut"
+            ],
+            "search": [
+              "motif"
+            ],
+            "filters": [
+              "statut",
+              "type"
+            ],
+            "screen": "conges:demande-detail",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        },
+        {
+          "card": {
+            "title": "Mon solde de congé annuel",
+            "content": [
+              {
+                "table": {
+                  "entity": "conges:SoldeConge",
+                  "bind": [
+                    "annee",
+                    "droits",
+                    "joursPris",
+                    "solde"
+                  ],
+                  "filter": "conges:mesSoldes",
+                  "sort": [
+                    "-annee"
+                  ],
+                  "empty": "Aucun solde enregistré : adressez-vous à la DRH"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "conges:demande-fiche": {
+      "module": "conges",
+      "feature": "conges:valider-demandes",
+      "id": "demande-fiche",
+      "title": "Demande de congé",
+      "template": "form",
+      "entity": "conges:DemandeConge",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Congés",
+              "Demandes du service",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande de congé",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "agent"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "type"
+                }
+              },
+              {
+                "field": {
+                  "bind": "dateDebut"
+                }
+              },
+              {
+                "field": {
+                  "bind": "dateFin"
+                }
+              },
+              {
+                "field": {
+                  "bind": "joursOuvres"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "motif"
+          }
+        },
+        {
+          "field": {
+            "bind": "dateSoumission"
+          }
+        },
+        {
+          "field": {
+            "bind": "motifRefus",
+            "hint": "Obligatoire pour refuser"
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "danger": true,
+                  "content": "Refuser",
+                  "transition": "refuser"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Valider",
+                  "transition": "valider"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "conges:demande-service-list": {
+      "module": "conges",
+      "feature": "conges:valider-demandes",
+      "id": "demande-service-list",
+      "title": "Demandes du service",
+      "template": "list",
+      "entity": "conges:DemandeConge",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Congés",
+              "Demandes du service"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes du service",
+            "subtitle": "Les demandes des agents de votre périmètre",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "icon": "download",
+                  "content": "Exporter",
+                  "operation": "export"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "agent.nomComplet",
+              "agent.structure.libelle",
+              "type",
+              "dateDebut",
+              "dateFin",
+              "joursOuvres",
+              "statut"
+            ],
+            "sort": [
+              "-dateDebut"
+            ],
+            "search": [
+              "agent.nomComplet",
+              "motif"
+            ],
+            "filters": [
+              "statut",
+              "type"
+            ],
+            "screen": "conges:demande-fiche",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        }
+      ]
+    },
+    "conges:demande-validation": {
+      "module": "conges",
+      "feature": "conges:valider-demandes",
+      "id": "demande-validation",
+      "title": "Demandes à valider",
+      "template": "masterDetail",
+      "entity": "conges:DemandeConge",
+      "content": [
+        {
+          "heading": {
+            "title": "Demandes à valider",
+            "subtitle": "Les demandes qui attendent votre décision"
+          }
+        },
+        {
+          "columns": {
+            "cols": 2,
+            "content": [
+              {
+                "col": {
+                  "title": "En attente",
+                  "content": [
+                    {
+                      "table": {
+                        "bind": [
+                          "agent.nomComplet",
+                          "type",
+                          "dateDebut",
+                          "dateFin",
+                          "joursOuvres",
+                          "dateSoumission"
+                        ],
+                        "filter": "conges:aTraiter",
+                        "sort": [
+                          "dateSoumission"
+                        ],
+                        "selectable": true,
+                        "empty": "Aucune demande à valider"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "col": {
+                  "title": "Demande",
+                  "content": [
+                    {
+                      "card": {
+                        "title": "Détail",
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "agent"
+                            }
+                          },
+                          {
+                            "row": {
+                              "content": [
+                                {
+                                  "field": {
+                                    "bind": "type"
+                                  }
+                                },
+                                {
+                                  "field": {
+                                    "bind": "dateDebut"
+                                  }
+                                },
+                                {
+                                  "field": {
+                                    "bind": "dateFin"
+                                  }
+                                },
+                                {
+                                  "field": {
+                                    "bind": "joursOuvres"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "motif"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "motifRefus",
+                              "hint": "Obligatoire pour refuser"
+                            }
+                          }
+                        ],
+                        "slots": {
+                          "footer": [
+                            {
+                              "button": {
+                                "danger": true,
+                                "content": "Refuser",
+                                "transition": "refuser"
+                              }
+                            },
+                            {
+                              "button": {
+                                "primary": true,
+                                "content": "Valider",
+                                "transition": "valider"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "conges:jour-ferie-detail": {
+      "module": "conges",
+      "feature": "conges:gerer-soldes",
+      "id": "jour-ferie-detail",
+      "title": "Jour férié",
+      "template": "form",
+      "entity": "conges:JourFerie",
+      "content": [
+        {
+          "heading": {
+            "title": "Jour férié"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "date"
+                }
+              },
+              {
+                "field": {
+                  "bind": "libelle"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "conges:jour-ferie-list": {
+      "module": "conges",
+      "feature": "conges:gerer-soldes",
+      "id": "jour-ferie-list",
+      "title": "Jours fériés",
+      "template": "list",
+      "entity": "conges:JourFerie",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Administration",
+              "Jours fériés"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Jours fériés",
+            "subtitle": "Jours chômés, non comptés dans les jours ouvrés",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouveau jour férié",
+                  "operation": "create",
+                  "screen": "conges:jour-ferie-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "date",
+              "libelle"
+            ],
+            "sort": [
+              "date"
+            ],
+            "screen": "conges:jour-ferie-detail",
+            "empty": "Aucun jour férié"
+          }
+        }
+      ]
+    },
+    "conges:solde-detail": {
+      "module": "conges",
+      "feature": "conges:gerer-soldes",
+      "id": "solde-detail",
+      "title": "Solde de congé annuel",
+      "template": "form",
+      "entity": "conges:SoldeConge",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Administration",
+              "Soldes de congé",
+              "Solde"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Solde de congé annuel"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "agent"
+                }
+              },
+              {
+                "field": {
+                  "bind": "annee"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "droits"
+                }
+              },
+              {
+                "field": {
+                  "bind": "joursPris"
+                }
+              },
+              {
+                "field": {
+                  "bind": "solde"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "note": {
+            "label": "Jours pris",
+            "content": "Somme des jours ouvrés des demandes de congé annuel validées qui commencent dans l'année."
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "conges:solde-list": {
+      "module": "conges",
+      "feature": "conges:gerer-soldes",
+      "id": "solde-list",
+      "title": "Soldes de congé annuel",
+      "template": "list",
+      "entity": "conges:SoldeConge",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Administration",
+              "Soldes de congé"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Soldes de congé annuel",
+            "subtitle": "Droits acquis par agent et par année",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouveau solde",
+                  "operation": "create",
+                  "screen": "conges:solde-detail"
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "icon": "download",
+                  "content": "Exporter",
+                  "operation": "export"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "agent",
+              "annee",
+              "droits",
+              "joursPris",
+              "solde"
+            ],
+            "sort": [
+              "-annee",
+              "agent"
+            ],
+            "search": [
+              "agent.nomComplet"
+            ],
+            "filters": [
+              "annee"
+            ],
+            "screen": "conges:solde-detail",
+            "paged": true,
+            "empty": "Aucun solde"
+          }
+        }
+      ]
+    },
+    "conges:tableau-absences": {
+      "module": "conges",
+      "feature": "conges:tableau-de-bord",
+      "id": "tableau-absences",
+      "title": "Absences du mois",
+      "template": "dashboard",
+      "entity": null,
+      "content": [
+        {
+          "heading": {
+            "title": "Absences du mois",
+            "subtitle": "Demandes validées qui touchent le mois en cours, par service"
+          }
+        },
+        {
+          "columns": {
+            "cols": 3,
+            "content": [
+              {
+                "kpi": {
+                  "label": "Absences du mois",
+                  "icon": "users",
+                  "entity": "conges:DemandeConge",
+                  "filter": "conges:absencesDuMois"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "En attente de validation",
+                  "icon": "inbox",
+                  "entity": "conges:DemandeConge",
+                  "filter": "conges:enAttenteDeValidation"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "À valider par moi",
+                  "icon": "check",
+                  "entity": "conges:DemandeConge",
+                  "filter": "conges:aTraiter"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "card": {
+            "title": "Absences du mois par service",
+            "content": [
+              {
+                "table": {
+                  "entity": "conges:DemandeConge",
+                  "bind": [
+                    "agent.structure.libelle",
+                    "agent.nomComplet",
+                    "type",
+                    "dateDebut",
+                    "dateFin",
+                    "joursOuvres"
+                  ],
+                  "filter": "conges:absencesDuMois",
+                  "sort": [
+                    "agent.structure.libelle",
+                    "dateDebut"
+                  ],
+                  "filters": [
+                    "type"
+                  ],
+                  "screen": "conges:demande-fiche",
+                  "empty": "Aucune absence ce mois-ci"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "placeholder": {
+            "kind": "chart",
+            "label": "Jours d'absence du mois par service",
+            "height": 240
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:consulter-agents",
+      "id": "agent-list",
+      "title": "Agents",
+      "template": "list",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Agents"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "matricule",
+              "nomComplet",
+              "structure.libelle"
+            ],
+            "paged": true
+          }
+        }
+      ]
+    },
+    "rh-socle:structure-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:structures",
+      "id": "structure-list",
+      "title": "Structures",
+      "template": "list",
+      "entity": "rh-socle:Structure",
+      "content": [
+        {
+          "heading": {
+            "title": "Structures"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle",
+              "parent",
+              "responsable"
+            ]
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-carriere": {
+      "module": "rh-socle",
+      "feature": "rh-socle:agent-carriere",
+      "id": "agent-carriere",
+      "title": "Carrière d'un agent",
+      "template": "form",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Carrière d'un agent"
+          }
+        },
+        {
+          "field": {
+            "bind": "nomComplet"
+          }
+        },
+        {
+          "placeholder": {
+            "kind": "text",
+            "lines": 4
+          }
+        }
+      ]
+    }
+  },
+  "workflows": [
+    {
+      "id": "conges:saisir-demandes/workflow",
+      "module": "conges",
+      "feature": "conges:saisir-demandes",
+      "label": "Cycle de vie d'une demande de congé",
+      "entity": "conges:DemandeConge",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "REFUSEE",
+        "ANNULEE"
+      ],
+      "editableStates": [
+        "BROUILLON"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "roles": [
+            "conges:demandeur"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": [
+            {
+              "set": {
+                "field": "dateSoumission",
+                "value": {
+                  "today": []
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "roles": [],
+          "requires": [],
+          "approval": "validation",
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "agent"
+                },
+                "template": "conges:demande-validee"
+              }
+            }
+          ]
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REFUSEE",
+          "roles": [
+            "conges:drh"
+          ],
+          "requires": [
+            "motifRefus"
+          ],
+          "approval": null,
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "agent"
+                },
+                "template": "conges:demande-refusee"
+              }
+            }
+          ]
+        },
+        {
+          "id": "annuler",
+          "label": "Annuler la demande",
+          "from": [
+            "VALIDEE"
+          ],
+          "to": "ANNULEE",
+          "roles": [
+            "conges:demandeur"
+          ],
+          "when": {
+            "rule": "conges:annulable"
+          },
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        }
+      ],
+      "approvals": {
+        "validation": {
+          "id": "validation",
+          "label": "Validation de la demande",
+          "mode": "sequential",
+          "quorum": "all",
+          "onReject": "refuser",
+          "onNoApprover": "skip",
+          "allowSelfApproval": false,
+          "steps": [
+            {
+              "label": "Chef de service",
+              "approver": {
+                "rule": "conges:chefDeLAgent",
+                "with": {}
+              }
+            },
+            {
+              "label": "DRH",
+              "approver": {
+                "role": "conges:drh"
+              },
+              "when": {
+                "rule": [
+                  "conges:plusDeJoursQue",
+                  {
+                    "seuil": 10
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "events": {
+    "rh-socle:AgentParti": {
+      "module": "rh-socle",
+      "name": "AgentParti",
+      "label": "Agent parti",
+      "description": "Un agent a quitté l'organisation.",
+      "version": 1,
+      "entity": "rh-socle:Agent",
+      "payload": {
+        "matricule": {
+          "type": "text",
+          "from": "matricule",
+          "required": true
+        },
+        "structure": {
+          "type": "text",
+          "from": "structure.code"
+        }
+      },
+      "lifecycle": {
+        "on": "deleted"
+      },
+      "exported": true,
+      "external": false
+    }
+  },
+  "subscriptions": [],
+  "notifications": {
+    "approval-requested": {
+      "id": "approval-requested",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Demande d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre décision est attendue : {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} »."
+    },
+    "approval-reminder": {
+      "id": "approval-reminder",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Relance d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Relance : votre décision est attendue pour {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    },
+    "conges:demande-validee": {
+      "module": "conges",
+      "id": "demande-validee",
+      "label": "Demande validée",
+      "entity": "conges:DemandeConge",
+      "event": null,
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre demande de congé du {{dateDebut}} au {{dateFin}} est validée",
+      "body": "{{type}} : {{joursOuvres}} jour(s) ouvré(s).",
+      "screen": "conges:demande-detail"
+    },
+    "conges:demande-refusee": {
+      "module": "conges",
+      "id": "demande-refusee",
+      "label": "Demande refusée",
+      "entity": "conges:DemandeConge",
+      "event": null,
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre demande de congé du {{dateDebut}} au {{dateFin}} est refusée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "conges:demande-detail"
+    }
+  },
+  "elements": [],
+  "seed": [],
+  "toImplement": [
+    {
+      "element": "conges:entities.SoldeConge.attributes.joursPris",
+      "module": "conges",
+      "kind": "computed",
+      "usage": "computation",
+      "entity": "conges:SoldeConge",
+      "description": "Somme des jours ouvrés (joursOuvres) des demandes de congé annuel (type ANNUEL) de l'agent à l'état VALIDEE dont la date de début tombe dans l'année du solde. Les demandes en brouillon, soumises, refusées ou annulées ne comptent pas ; une demande à cheval sur deux années compte entièrement pour l'année de sa date de début ; une demande dont les jours ouvrés sont vides compte pour zéro. Zéro s'il n'y en a aucune."
+    },
+    {
+      "element": "conges:entities.DemandeConge.attributes.joursOuvres",
+      "module": "conges",
+      "kind": "computed",
+      "usage": "computation",
+      "entity": "conges:DemandeConge",
+      "description": "Nombre de jours ouvrés de la période, date de début et date de fin comprises : on compte les jours du lundi au vendredi qui ne figurent pas dans la liste des jours fériés (JourFerie). Un jour férié qui tombe un samedi ou un dimanche ne retire rien. Une période d'un seul jour ouvré vaut 1 ; une période qui ne contient que des samedis, dimanches ou jours fériés vaut 0. Vide si l'une des deux dates manque ou si la date de fin précède la date de début. Une période à cheval sur deux années est comptée en entier. La liste des jours fériés est lue au moment du calcul."
+    },
+    {
+      "element": "conges:rules.soldeSuffisant",
+      "module": "conges",
+      "kind": "rule",
+      "usage": "validation",
+      "entity": "conges:DemandeConge",
+      "description": "Une demande de congé annuel (type ANNUEL) qui n'est ni refusée ni annulée ne doit pas faire passer sous zéro le solde de l'agent pour l'année de sa date de début. Soit D les droits (droits) du solde SoldeConge de l'agent pour cette année, ou 0 si l'agent n'a pas de solde pour cette année. On additionne les jours ouvrés (joursOuvres) de la demande elle-même et ceux des autres demandes de congé annuel du même agent dont la date de début tombe dans la même année et qui sont à l'état SOUMISE ou VALIDEE. La règle est respectée si ce total ne dépasse pas D : un solde qui tombe exactement à zéro est accepté. Les autres demandes en brouillon, refusées ou annulées ne comptent pas ; une demande à cheval sur deux années compte entièrement pour l'année de sa date de début. Les demandes de maladie et les congés exceptionnels ne sont jamais contrôlés et ne comptent pas. Une demande dont les jours ouvrés sont vides (dates manquantes ou incohérentes) respecte la règle (d'autres contrôles la refusent). Le contrôle est refait à chaque enregistrement et à chaque transition de la demande, donc aussi à la soumission et à la validation.",
+      "message": "Le solde de congé annuel de l'agent ne permet pas cette demande"
+    },
+    {
+      "element": "conges:rules.absencesDuMois",
+      "module": "conges",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": "conges:DemandeConge",
+      "description": "Les demandes à l'état VALIDEE dont la période chevauche le mois civil en cours (dans le fuseau de l'application) : date de début au plus tard le dernier jour du mois et date de fin au plus tôt le premier jour du mois. Une demande qui commence le mois précédent et finit dans le mois, ou qui commence le dernier jour du mois, en fait partie ; une demande qui finit la veille du premier jour du mois ou commence le premier jour du mois suivant n'en fait pas partie. Les demandes en brouillon, soumises, refusées ou annulées n'en font jamais partie. Le mois en cours suit l'horloge de l'application.",
+      "source": "horloge de l'application"
+    },
+    {
+      "element": "rh-socle:rules.managerOf",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "approver",
+      "entity": null,
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "rh-socle:rules.sameStructureAs",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "business-lifecycle:rules.awaitingDecision",
+      "module": "business-lifecycle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow"
+    }
+  ]
+}
