@@ -4,7 +4,7 @@
   "label": "Traiter les commandes",
   "description": "Passer les commandes des demandes approuvées, suivre les livraisons et tenir le fichier des fournisseurs.",
   "menu": [
-    { "id": "commandes", "label": "Commandes", "icon": "truck", "category": "Achats", "screen": "commande-list" },
+    { "id": "commandes", "label": "Commandes", "icon": "download", "category": "Achats", "screen": "commande-list" },
     { "id": "pilotage-achats", "label": "Pilotage des achats", "icon": "chart", "category": "Pilotage", "screen": "pilotage-achats" },
     { "id": "fournisseurs", "label": "Fournisseurs", "icon": "building", "category": "Administration", "screen": "fournisseur-list" }
   ],

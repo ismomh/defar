@@ -5,6 +5,6 @@
   "description": "Administrer les salles et la liste de référence des types de salle.",
   "menu": [
     { "id": "salles", "label": "Salles", "icon": "building", "category": "Administration", "screen": "salle-list" },
-    { "id": "types-salle", "label": "Types de salle", "icon": "list", "category": "Administration", "screen": "type-salle-list" }
+    { "id": "types-salle", "label": "Types de salle", "icon": "menu", "category": "Administration", "screen": "type-salle-list" }
   ]
 }

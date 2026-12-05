@@ -67,7 +67,7 @@ Annotations : `wf-marker` (pastilles numérotées sur les tableaux et les compos
 - Les pages montrent l'état du jeu d'essai (éventuellement après `--scenario`) : aucune action n'est jouée au clic ; les boutons de transition et d'enregistrement ne mènent nulle part.
 - Pas de pagination réelle (20 lignes au plus), recherche et filtres dessinés mais inactifs.
 - Dates et heures en `wf-input type="text"` (valeur formatée) ; nombres en `type="number"` avec la valeur brute.
-- Un composant de projet (`app-…`) sans définition devient une zone réservée ; une icône inconnue de wf s'affiche en carré pointillé (ex. `list`, `alert`, `truck` dans les exemples).
+- Un composant de projet (`app-…`) sans définition devient une zone réservée ; une icône inconnue de wf s'affiche en carré pointillé (wf la signale à la génération depuis sa version suivant la 0.7.1).
 - Les étiquettes des flèches de `wf-flow` sont placées près de leur source et peuvent se chevaucher quand plusieurs transitions partent d'un même état (dans suivi-achats, l'étiquette « Annuler la demande » couvre la boîte « Refusée ») ; un workflow de sept états en chaîne est plus large que la page et défile horizontalement.
 - Un tableau de cinq colonnes ou plus dans une colonne de `wf-columns` défile horizontalement (`wf-table-scroll`), comme dans « Demandes à approuver » de suivi-achats.
 - La règle de style des champs non modifiables n'existe que dans les pages produites par `bin/maquettes.js`, pas dans celles que `wf generate` produit depuis `editeur/<persona>/app.json`.

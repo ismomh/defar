@@ -7,7 +7,7 @@
     {
       "id": "receptions",
       "label": "Réceptions",
-      "icon": "package",
+      "icon": "inbox",
       "category": "Achats",
       "screen": "reception-list"
     }

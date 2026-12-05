@@ -4,7 +4,7 @@
   "label": "Administrer les listes de référence",
   "description": "Tenir à jour les catégories d'achat et les unités de mesure.",
   "menu": [
-    { "id": "categories-achat", "label": "Catégories d'achat", "icon": "list", "category": "Administration", "screen": "categorie-list" },
-    { "id": "unites-mesure", "label": "Unités de mesure", "icon": "list", "category": "Administration", "screen": "unite-list" }
+    { "id": "categories-achat", "label": "Catégories d'achat", "icon": "menu", "category": "Administration", "screen": "categorie-list" },
+    { "id": "unites-mesure", "label": "Unités de mesure", "icon": "menu", "category": "Administration", "screen": "unite-list" }
   ]
 }

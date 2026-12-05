@@ -9,7 +9,7 @@
       "columns": {
         "cols": 3,
         "content": [
-          { "kpi": { "label": "Lignes en dépassement", "icon": "alert", "entity": "LigneBudgetaire", "filter": "enDepassement" } },
+          { "kpi": { "label": "Lignes en dépassement", "icon": "warning", "entity": "LigneBudgetaire", "filter": "enDepassement" } },
           { "kpi": { "label": "Engagements en cours", "icon": "lock", "entity": "Engagement", "filter": "engagementsEnCours" } },
           { "kpi": { "label": "Alertes à traiter", "icon": "bell", "entity": "AlerteBudgetaire", "filter": "alertesATraiter" } }
         ]

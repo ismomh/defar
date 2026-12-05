@@ -126,7 +126,7 @@
         {
           "id": "achats:mes-demandes",
           "label": "Mes demandes",
-          "icon": "shopping-cart",
+          "icon": "file",
           "category": "Achats",
           "screen": "achats:demande-list",
           "feature": "achats:demander-achat"
@@ -142,7 +142,7 @@
         {
           "id": "achats:commandes",
           "label": "Commandes",
-          "icon": "truck",
+          "icon": "download",
           "category": "Achats",
           "screen": "achats:commande-list",
           "feature": "achats:traiter-commandes"
@@ -150,7 +150,7 @@
         {
           "id": "achats:receptions",
           "label": "Réceptions",
-          "icon": "package",
+          "icon": "inbox",
           "category": "Achats",
           "screen": "achats:reception-list",
           "feature": "achats:receptionner"
@@ -179,7 +179,7 @@
         {
           "id": "budget:lignes-budgetaires",
           "label": "Lignes budgétaires",
-          "icon": "list",
+          "icon": "menu",
           "category": "Pilotage",
           "screen": "budget:ligne-budgetaire-list",
           "feature": "budget:suivre-budget"
@@ -200,7 +200,7 @@
         {
           "id": "achats:categories-achat",
           "label": "Catégories d'achat",
-          "icon": "list",
+          "icon": "menu",
           "category": "Administration",
           "screen": "achats:categorie-list",
           "feature": "achats:administrer-referentiels"
@@ -208,7 +208,7 @@
         {
           "id": "achats:unites-mesure",
           "label": "Unités de mesure",
-          "icon": "list",
+          "icon": "menu",
           "category": "Administration",
           "screen": "achats:unite-list",
           "feature": "achats:administrer-referentiels"
@@ -2573,7 +2573,7 @@
         {
           "id": "achats:mes-demandes",
           "label": "Mes demandes",
-          "icon": "shopping-cart",
+          "icon": "file",
           "category": "Achats",
           "screen": "achats:demande-list",
           "feature": "achats:demander-achat"
@@ -2654,7 +2654,7 @@
         {
           "id": "achats:commandes",
           "label": "Commandes",
-          "icon": "truck",
+          "icon": "download",
           "category": "Achats",
           "screen": "achats:commande-list",
           "feature": "achats:traiter-commandes"
@@ -2713,7 +2713,7 @@
         {
           "id": "achats:receptions",
           "label": "Réceptions",
-          "icon": "package",
+          "icon": "inbox",
           "category": "Achats",
           "screen": "achats:reception-list",
           "feature": "achats:receptionner"
@@ -2780,7 +2780,7 @@
         {
           "id": "achats:categories-achat",
           "label": "Catégories d'achat",
-          "icon": "list",
+          "icon": "menu",
           "category": "Administration",
           "screen": "achats:categorie-list",
           "feature": "achats:administrer-referentiels"
@@ -2788,7 +2788,7 @@
         {
           "id": "achats:unites-mesure",
           "label": "Unités de mesure",
-          "icon": "list",
+          "icon": "menu",
           "category": "Administration",
           "screen": "achats:unite-list",
           "feature": "achats:administrer-referentiels"
@@ -2818,7 +2818,7 @@
         {
           "id": "budget:lignes-budgetaires",
           "label": "Lignes budgétaires",
-          "icon": "list",
+          "icon": "menu",
           "category": "Pilotage",
           "screen": "budget:ligne-budgetaire-list",
           "feature": "budget:suivre-budget"
@@ -3194,7 +3194,7 @@
               {
                 "button": {
                   "primary": true,
-                  "icon": "truck",
+                  "icon": "download",
                   "content": "Commander",
                   "transition": "commander",
                   "roles": [
@@ -3790,7 +3790,7 @@
               {
                 "kpi": {
                   "label": "Urgentes en cours",
-                  "icon": "alert",
+                  "icon": "warning",
                   "entity": "achats:DemandeAchat",
                   "filter": "achats:urgentesEnCours"
                 }
@@ -3798,7 +3798,7 @@
               {
                 "kpi": {
                   "label": "À commander",
-                  "icon": "shopping-cart",
+                  "icon": "file",
                   "entity": "achats:DemandeAchat",
                   "filter": "achats:aCommander"
                 }
@@ -3806,7 +3806,7 @@
               {
                 "kpi": {
                   "label": "Livraisons en retard",
-                  "icon": "alert",
+                  "icon": "warning",
                   "entity": "achats:DemandeAchat",
                   "filter": "achats:enRetard"
                 }
@@ -4126,7 +4126,7 @@
               {
                 "kpi": {
                   "label": "Lignes en dépassement",
-                  "icon": "alert",
+                  "icon": "warning",
                   "entity": "budget:LigneBudgetaire",
                   "filter": "budget:enDepassement"
                 }

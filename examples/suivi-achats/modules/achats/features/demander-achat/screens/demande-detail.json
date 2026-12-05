@@ -292,7 +292,7 @@
           {
             "button": {
               "primary": true,
-              "icon": "truck",
+              "icon": "download",
               "content": "Commander",
               "transition": "commander",
               "roles": [

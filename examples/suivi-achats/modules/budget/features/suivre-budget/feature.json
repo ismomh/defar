@@ -5,7 +5,7 @@
   "description": "Tenir les lignes budgétaires, suivre les engagements nés des demandes approuvées et traiter les alertes.",
   "menu": [
     { "id": "tableau-de-bord-budget", "label": "Budget", "icon": "chart", "category": "Pilotage", "screen": "budget-tableau-de-bord" },
-    { "id": "lignes-budgetaires", "label": "Lignes budgétaires", "icon": "list", "category": "Pilotage", "screen": "ligne-budgetaire-list" }
+    { "id": "lignes-budgetaires", "label": "Lignes budgétaires", "icon": "menu", "category": "Pilotage", "screen": "ligne-budgetaire-list" }
   ],
   "api": [
     {

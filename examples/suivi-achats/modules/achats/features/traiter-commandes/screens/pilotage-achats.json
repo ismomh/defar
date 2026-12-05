@@ -25,7 +25,7 @@
           {
             "kpi": {
               "label": "Urgentes en cours",
-              "icon": "alert",
+              "icon": "warning",
               "entity": "DemandeAchat",
               "filter": "urgentesEnCours"
             }
@@ -33,7 +33,7 @@
           {
             "kpi": {
               "label": "À commander",
-              "icon": "shopping-cart",
+              "icon": "file",
               "entity": "DemandeAchat",
               "filter": "aCommander"
             }
@@ -41,7 +41,7 @@
           {
             "kpi": {
               "label": "Livraisons en retard",
-              "icon": "alert",
+              "icon": "warning",
               "entity": "DemandeAchat",
               "filter": "enRetard"
             }

@@ -4,7 +4,7 @@
   "label": "Demander un achat",
   "description": "Saisir une demande d'achat ligne par ligne, la soumettre et suivre ses demandes.",
   "menu": [
-    { "id": "mes-demandes", "label": "Mes demandes", "icon": "shopping-cart", "category": "Achats", "screen": "demande-list" }
+    { "id": "mes-demandes", "label": "Mes demandes", "icon": "file", "category": "Achats", "screen": "demande-list" }
   ],
   "api": [
     {

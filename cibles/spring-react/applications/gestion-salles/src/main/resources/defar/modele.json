@@ -112,7 +112,7 @@
         {
           "id": "reservations:types-salle",
           "label": "Types de salle",
-          "icon": "list",
+          "icon": "menu",
           "category": "Administration",
           "screen": "reservations:type-salle-list",
           "feature": "reservations:gerer-salles"
@@ -964,7 +964,7 @@
         {
           "id": "reservations:types-salle",
           "label": "Types de salle",
-          "icon": "list",
+          "icon": "menu",
           "category": "Administration",
           "screen": "reservations:type-salle-list",
           "feature": "reservations:gerer-salles"
