@@ -72,14 +72,13 @@ Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signa
 
 ## État des travaux et suite
 
-Feuille de route dans `docs/orientation.md`. Fait : métamodèle pour l'exécution, évaluateur et vecteurs, moteur de référence (20 scénarios de `gestion-salles`), contrat d'API, chaîne de fabrication et atelier sur la cible `reference`.
+Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèle pour l'exécution et son outillage (cas de schémas, mutations, renommage), évaluateur et vecteurs, moteur de référence, contrat d'API (OpenAPI par utilisateur, motifs d'indisponibilité, validation à blanc), deux applications de référence (`gestion-salles` 20 scénarios, `suivi-achats` 41), chaîne de fabrication et atelier, cible `spring-react` conforme sur les deux applications, client web générique recetté (98 parcours), maquettes wf, écrans dans l'éditeur de wf (aller-retour), assistant (serveur MCP) et première page du studio, intégration continue (trois jobs), wf 0.8.0.
 
-En cours ou à faire, par ordre de priorité :
+À faire, par ordre de priorité :
 
-1. Seconde application `examples/suivi-achats` (scénarios, parties à implémenter, corrections du moteur qu'elle révèle).
-2. Client web générique `clients/web` (toute application, sans code par application), puis sa recette.
-3. Socle `cibles/spring-react` : fondations (modèle, expressions, filtres en SQL, schéma), données, processus, production (OIDC, migrations, `cible.js` pour `npm run fabriquer -- --cible spring-react`).
-4. Maquettes wf navigables générées depuis le modèle (`bin/maquettes.js`, `src/maquettes/`).
-5. Assistant de cadrage : opérations de `src/edition.js` exposées comme outils typés (serveur MCP, moteur remplaçable), périmètre déclaré et ajouts par hypothèse signalés, première page du studio (faite ; suite : brouillons, panneau de l'assistant, rendu dans les vues).
-6. Outillage du métamodèle : cas valides et invalides des nouveaux schémas, tests par mutation de `src/validateur-execution.js`, renommage étendu aux nouveaux blocs, documentation à jour.
-7. Intégration continue ; évolutions de wf (`docs/propositions-wf.md`).
+1. Application pilote réelle : cadrer un besoin avec l'assistant et le studio, fabriquer, mesurer le temps et le coût d'IA.
+2. Studio : brouillons, panneau de conversation avec l'assistant (moteur remplaçable), rendu des changements dans les vues métier (fiche d'entité, diagramme d'états), libellés du catalogue dans les résumés.
+3. Production de `spring-react` : OIDC contre un vrai fournisseur, migrations d'une version du modèle à l'autre éprouvées, conditionnement (image, configuration), attributs calculés dans les filtres et tris en SQL.
+4. Seconde cible (mobile ou autre stack) pour éprouver l'indépendance du modèle ; comparaison différentielle étendue à `suivi-achats`.
+5. Client web : modèles d'écran `calendar` et `wizard`, graphiques, découpage du paquet, revue tablette.
+6. wf : disposition de `wf-flow` sur plusieurs rangées, pagination de `wf-table` cohérente avec `total`.

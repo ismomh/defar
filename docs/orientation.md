@@ -151,10 +151,10 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 |---|---|
 | 1. Compléter le métamodèle et rendre `gestion-salles` exécutable, scénarios compris | Fait (20 scénarios) |
 | 2. Exécution de référence et lanceur de scénarios ; maquettes wf dérivées du modèle | Fait (`npm run essayer`, `npm run scenarios`, `npm run maquettes`) |
-| 3. Client générique React ; aperçu complet dans le navigateur | Fait, recette en cours (`clients/web`, parcours Playwright sur les deux applications) |
+| 3. Client générique React ; aperçu complet dans le navigateur | Fait et recetté (`clients/web`, 98 parcours Playwright, dont les 61 scénarios joués à l'écran) |
 | 4. Cible `spring-react` : socle, migrations, conditionnement ; scénarios rejoués sur l'application réelle | Fait : les deux applications passent tous leurs scénarios et contrôles dérivés sur PostgreSQL ; OIDC réel et migrations d'une version à l'autre restent à éprouver en conditions de production |
 | 5. Chaîne `defar fabriquer`, agents pour les parties « à implémenter », bon de livraison | Fait (contrôles dérivés, comparaison à l'oracle, atelier, provenance) |
-| 6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio | Outils et serveur MCP faits (`npm run assistant`) ; page du studio à faire |
-| 7. Seconde application de référence, intégration continue, évolutions de wf | `suivi-achats` (41 scénarios) et intégration continue (trois jobs) faites ; évolutions de wf en partie fusionnées (`valign`, marques de `wf-flow`), vocabulaire d'extension à faire |
+| 6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio | Fait : outils et serveur MCP (`npm run assistant`), première page du studio (`npm run studio`) ; écrans modifiables dans l'éditeur de wf (`npm run ecrans-wf`) |
+| 7. Seconde application de référence, intégration continue, évolutions de wf | `suivi-achats` (41 scénarios) et intégration continue (trois jobs) faites ; évolutions de wf publiées en 0.8.0 (vocabulaire d'extension, états des champs, rangées cliquables, états finaux) |
 
-Suite : studio de l'analyste (proposition, revue, acceptation), vocabulaire d'extension de wf pour ouvrir les écrans de defar dans l'éditeur de wf, seconde cible (mobile ou autre stack) pour éprouver l'indépendance du modèle, mise en production d'une application pilote.
+Suite : application pilote réelle, studio enrichi (brouillons, conversation, vues métier), seconde cible (mobile ou autre stack) pour éprouver l'indépendance du modèle, mise en production d'une application pilote.
