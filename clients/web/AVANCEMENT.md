@@ -5,9 +5,10 @@ Passage de témoin : ce fichier dit où en est le travail. Il est tenu à jour a
 ## Fait et vérifié (recette contradictoire du 5 décembre 2026)
 
 - `npm run build` : vérification des types (strict) et construction de `dist/`, sans erreur.
-- `npm test` (Vitest) : 13 fichiers, 170 tests verts.
+- `npm test` (Vitest) : 13 fichiers, 171 tests verts.
 - `npm run e2e` (Playwright, client construit servi par le serveur de référence) : 98 tests verts, 0 échec,
-  0 test ignoré, en 7,8 min. Ils se répartissent ainsi :
+  0 test ignoré, en 7,7 min (après les compléments du contrat : horloge lue, motifs des transitions,
+  validation à blanc). Ils se répartissent ainsi :
   - 37 parcours écrits à la main : gestion-salles, suivi-achats, mode essai et 13 cas de robustesse (`e2e/robustesse.spec.ts`) ;
   - 61 scénarios du modèle joués à l'écran, 20 de gestion-salles et 41 de suivi-achats (`e2e/joueur.ts`).
   La console du navigateur est vérifiée dans chaque test. Seuls sont admis les refus que le scénario
@@ -52,10 +53,11 @@ Passage de témoin : ce fichier dit où en est le travail. Il est tenu à jour a
 
 - Versions : React 19.3, Ant Design 6.7, TanStack Query 5, React Router 8, Vite 8, TypeScript 7, Vitest 5.
 - Playwright 1.63.0, la version qui correspond au Chromium installé ; l'exécutable est lu dans `DEFAR_CHROMIUM`.
-- Toute écriture est précédée d'un appel à `POST …/validate` : une saisie invalide est signalée sans réponse 422. Une transition, elle, n'a pas de validation à blanc : son refus (422) s'affiche dans sa fenêtre.
+- Toute écriture est précédée d'un appel à `POST …/validate`, toute transition d'un appel à `POST …/transitions/{t}/validate` : une saisie invalide est signalée sans réponse 422.
+- Transition non permise : masquée, sauf motif `condition` (`_allowed.unavailable`) : bouton désactivé, motif en infobulle sur une enveloppe atteignable au clavier (un bouton désactivé ne reçoit ni survol ni focus).
 - Nombres : au plus l'échelle du modèle, sans zéros forcés. Montants : échelle du modèle si elle est donnée ; sinon, au moins les décimales usuelles de la devise, sans jamais masquer de centimes.
 - Pas de bornes min/max dans les champs numériques : le serveur valide et explique.
-- L'instant de l'horloge d'essai est lu par une avance nulle (`PT0S`), faute de lecture dans le contrat.
+- L'instant de l'horloge d'essai est lu par `GET /api/essai/horloge` (`{ instant, frozen }`) ; « (horloge réelle) » s'affiche quand elle n'est pas figée.
 - Un composant de saisie wf qui porte un `bind` devient un champ du modèle.
 - Un `stepper` dont les étapes reprennent les libellés des états du workflow suit l'état de l'enregistrement.
 - Fuseau : les dates sont saisies et relues dans le fuseau de l'application, jamais dans celui du navigateur. Les tests tournent avec le navigateur en Asia/Tokyo et l'application en Africa/Dakar.

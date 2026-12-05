@@ -211,3 +211,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helv
   .df-contenu { padding: 0; }
   body { background: #fff; }
 }
+
+/* Transition dont la condition n'est pas remplie : bouton désactivé, motif en infobulle sur l'enveloppe. */
+.df-transition-indisponible { display: inline-block; cursor: not-allowed; border-radius: 6px; }
+.df-transition-indisponible .ant-btn { pointer-events: none; }
+.df-transition-indisponible:focus-visible { outline: 2px solid var(--ant-color-primary, #1677ff); outline-offset: 2px; }

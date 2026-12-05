@@ -22,6 +22,7 @@ import defar.socle.json.Json;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Enumeration;
 import defar.socle.modele.Membre;
+import defar.socle.modele.NiveauAcces;
 import defar.socle.modele.Regle;
 import defar.socle.moteur.Acces;
 import defar.socle.moteur.Lecture;
@@ -160,23 +161,72 @@ final class MoteurDeWorkflow {
         return acces.modification();
     }
 
-    /** Transitions que l'utilisateur peut déclencher maintenant sur l'enregistrement. */
-    List<String> transitionsPossibles(Session session, String ref, Map<String, Object> enr, Acces acces) {
-        List<Workflow> deLEntite = workflows.de(ref);
-        if (deLEntite.isEmpty()) {
-            return List.of();
-        }
-        Entite e = moteur.modele().entite(ref);
-        List<Approbation> enCours = session.systeme() ? List.of() : approbations.ouvertes((String) enr.get(Magasin.ID), false);
+    /**
+     * Transitions de l'enregistrement pour l'utilisateur : celles qu'il peut déclencher maintenant
+     * ({@code transitions}) et, pour chacune des autres, le motif ({@code unavailable}).
+     */
+    Map<String, Object> transitionsPermises(Session session, String ref, Map<String, Object> enr, Acces acces) {
         List<String> possibles = new ArrayList<>();
-        for (Workflow w : deLEntite) {
-            for (Transition t : w.transitions()) {
-                if (t.depuis().contains(enr.get(w.champEtat())) && autorise(session, w, t, acces, enCours) && garde(session, e, enr, t) == null) {
-                    possibles.add(t.id());
+        Map<String, Object> indisponibles = new LinkedHashMap<>();
+        List<Workflow> deLEntite = workflows.de(ref);
+        if (!deLEntite.isEmpty()) {
+            Entite e = moteur.modele().entite(ref);
+            List<Approbation> enCours = session.systeme() ? List.of() : approbations.ouvertes((String) enr.get(Magasin.ID), false);
+            for (Workflow w : deLEntite) {
+                for (Transition t : w.transitions()) {
+                    Map<String, Object> motif = indisponibilite(session, e, enr, w, t, acces, enCours);
+                    if (motif == null) {
+                        possibles.add(t.id());
+                    } else {
+                        indisponibles.putIfAbsent(t.id(), motif);
+                    }
                 }
             }
         }
-        return possibles;
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        sortie.put("transitions", possibles);
+        sortie.put("unavailable", indisponibles);
+        return sortie;
+    }
+
+    /**
+     * Motif pour lequel l'utilisateur ne peut pas déclencher la transition maintenant ({@code { code,
+     * message, rule? }}), ou {@code null} s'il le peut. Les contrôles suivent l'ordre de {@link #declencher} ;
+     * la garde n'est évaluée que pour qui a le droit de déclencher (docs/contrat-api.md, « Enregistrement ») :
+     * {@code state}, {@code approval}, {@code forbidden}, {@code condition}.
+     */
+    private Map<String, Object> indisponibilite(Session session, Entite e, Map<String, Object> enr, Workflow w, Transition t, Acces acces,
+            List<Approbation> enCours) {
+        Map<String, Object> motif = new LinkedHashMap<>();
+        if (!t.depuis().contains(enr.get(w.champEtat()))) {
+            boolean lisible = session.systeme() || acces.niveau(w.champEtat()) != NiveauAcces.NONE;
+            motif.put("code", "state");
+            motif.put("message", lisible ? "Impossible dans l'état « " + libelleEtat(e, w, enr) + " »" : "Impossible dans l'état actuel");
+            return motif;
+        }
+        if (!autorise(session, w, t, acces, enCours)) {
+            Approbation circuit = t.circuit() == null ? null : enCours.stream().filter(a -> a.transition.equals(t.id())).findFirst().orElse(null);
+            if (circuit != null) {
+                List<String> etapes = circuit.etapes.stream().filter(s -> Approbation.Etape.OUVERTE.equals(s.statut)).map(s -> "« " + s.libelle + " »").toList();
+                motif.put("code", "approval");
+                motif.put("message", etapes.isEmpty() ? "En attente d'approbation" : "En attente d'approbation : " + String.join(", ", etapes));
+            } else {
+                motif.put("code", "forbidden");
+                motif.put("message", "Vous ne pouvez pas déclencher « " + t.libelle() + " »");
+            }
+            return motif;
+        }
+        Probleme refus = garde(session, e, enr, t);
+        if (refus == null) {
+            return null;
+        }
+        String message = refus.getMessage();
+        motif.put("code", "condition");
+        motif.put("message", message == null || message.isEmpty() ? message : Character.toUpperCase(message.charAt(0)) + message.substring(1));
+        if (!refus.erreurs().isEmpty() && refus.erreurs().get(0).get("rule") != null) {
+            motif.put("rule", refus.erreurs().get(0).get("rule"));
+        }
+        return motif;
     }
 
     /** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */

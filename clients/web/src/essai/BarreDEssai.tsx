@@ -24,8 +24,7 @@ export function BarreDEssai() {
 
   const personas = useQuery({ queryKey: cles.essai('personas'), queryFn: ({ signal }) => api.personas(signal), staleTime: Infinity });
   const manquantes = useQuery({ queryKey: cles.essai('non-implementes'), queryFn: ({ signal }) => api.nonImplementes(signal), refetchInterval: 60_000 });
-  // L'instant de l'horloge n'a pas de lecture dans le contrat : une avance nulle le rend sans rien changer.
-  const horloge = useQuery({ queryKey: cles.essai('horloge'), queryFn: () => api.lireHorloge(), staleTime: Infinity, retry: false });
+  const horloge = useQuery({ queryKey: cles.essai('horloge'), queryFn: ({ signal }) => api.lireHorloge(signal), staleTime: Infinity, retry: false });
   const courant = instant ?? horloge.data?.instant ?? null;
 
   const toutRelire = async () => {

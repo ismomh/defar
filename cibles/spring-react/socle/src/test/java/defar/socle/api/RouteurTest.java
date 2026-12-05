@@ -108,7 +108,13 @@ class RouteurTest {
         assertEquals(Identifiants.deTexte("reservations:Reservation/ref:comite-direction"), valeur(remise, "refs.comite-direction.id"));
         assertEquals(Identifiants.deTexte("reservations:Salle/cle:Baobab"), socle.id("reservations:Salle", "Baobab"));
 
+        assertEquals(Map.of("instant", "2027-02-01T10:00:00Z", "frozen", true), socle.lire("/api/essai/horloge", null).corps());
         assertEquals("2027-02-02T10:00:00Z", valeur(socle.appeler("POST", "/api/essai/horloge", null, Map.of("avancer", "P1D")), "instant"));
+        assertEquals(Map.of("instant", "2027-02-02T10:00:00Z", "frozen", true), socle.lire("/api/essai/horloge", null).corps());
+        Map<String, Object> liberer = new LinkedHashMap<>();
+        liberer.put("instant", null);
+        assertEquals(false, valeur(socle.appeler("POST", "/api/essai/horloge", null, liberer), "frozen"));
+        assertEquals(false, valeur(socle.lire("/api/essai/horloge", null), "frozen"));
         refus(socle.appeler("POST", "/api/essai/horloge", null, Map.of("avancer", "demain")), 400, "bad-request", "durée illisible : demain");
         Map<String, Object> observation = new LinkedHashMap<>();
         observation.put("entity", "reservations:Reservation");
@@ -172,7 +178,10 @@ class RouteurTest {
         assertEquals("Système", valeur(enr, "_audit.createdBy.label"));
         assertEquals(null, valeur(enr, "_audit.createdBy.login"));
         assertEquals("2027-01-04T08:00:00Z", valeur(enr, "_audit.createdAt"));
-        assertEquals(Map.of("update", true, "delete", true, "transitions", List.of("soumettre")), enr.get("_allowed"));
+        Map<String, Object> etat = Map.of("code", "state", "message", "Impossible dans l'état « Brouillon »");
+        assertEquals(Map.of("update", true, "delete", true, "transitions", List.of("soumettre"),
+                "unavailable", Map.of("valider", etat, "rejeter", etat, "annuler", etat)), enr.get("_allowed"));
+        assertEquals(List.of("valider", "rejeter", "annuler"), List.copyOf(((Map<?, ?>) valeur(enr, "_allowed.unavailable")).keySet()));
         assertEquals("2027-01-07T14:00:00Z", enr.get("debut"));
         assertEquals(0, new BigDecimal(2).compareTo((BigDecimal) enr.get("duree")));
         assertEquals(Map.of("id", socle.id("reservations:Salle", "Fromager"), "_display", "Fromager"), enr.get("salle"));
@@ -210,6 +219,12 @@ class RouteurTest {
         assertEquals(2, ((Number) valeur(page, "page")).intValue());
         assertEquals(3, ((Number) valeur(page, "size")).intValue());
         assertEquals(200, ((Number) valeur(socle.lire(S, "awa", Map.of("size", "500")), "size")).intValue());
+        // La première page est la page 1 ; 0, négatif ou illisible : page 1.
+        Reponse premiere = socle.lire(S, "awa", Map.of("sort", "nom", "size", "3", "page", "1"));
+        for (String illisible : List.of("0", "-2", "x")) {
+            assertEquals(premiere.corps(), socle.lire(S, "awa", Map.of("sort", "nom", "size", "3", "page", illisible)).corps());
+        }
+        assertEquals(1, ((Number) valeur(premiere, "page")).intValue());
 
         Map<?, ?> restreint = (Map<?, ?>) items(socle.lire(S, "awa", Map.of("sort", "nom", "fields", "nom,type.libelle"))).get(0);
         assertEquals(List.of("id", "_display", "_version", "_audit", "_allowed", "_approval", "nom", "type"), List.copyOf(restreint.keySet()));

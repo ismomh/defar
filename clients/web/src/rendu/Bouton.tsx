@@ -1,8 +1,9 @@
 // Composant « button » et ses ajouts de la plateforme : operation, transition, screen. Un bouton
-// n'apparaît que si son action est permise MAINTENANT sur l'enregistrement affiché.
+// n'apparaît que si son action est permise MAINTENANT sur l'enregistrement affiché ; une transition
+// dont seule la condition n'est pas remplie est montrée désactivée, avec son motif.
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { Alert, App, Button, Form, Modal } from 'antd';
+import { Alert, App, Button, Form, Modal, Tooltip } from 'antd';
 import type { Valeurs } from '../api/types';
 import { adresses, useApplication } from '../contexte';
 import { ecranDeListe, estFormulaire, transitionDe } from '../modele/modele';
@@ -57,11 +58,27 @@ export function Bouton({ c }: { c: Composant }) {
 
   // ---- transition du workflow
   if (transition) {
-    if (!f || !enr || !enr._allowed?.transitions.includes(transition)) return null;
+    if (!f || !enr) return null;
+    const permise = enr._allowed?.transitions.includes(transition) ?? false;
+    const motif = enr._allowed?.unavailable?.[transition];
+    // Non permise : masquée, sauf si l'utilisateur a le droit de la déclencher mais que sa condition
+    // n'est pas remplie (motif « condition ») : désactivée, le motif en infobulle.
+    if (!permise && motif?.code !== 'condition') return null;
     const definition = transitionDe(meta, f.entite, transition);
     const exiges = definition?.transition.requires ?? [];
     const terminale = definition ? definition.workflow.final.includes(definition.transition.to) : false;
     const nom = libelle || definition?.transition.label || transition;
+    if (!permise && motif) {
+      return (
+        // Un bouton désactivé ne reçoit ni survol ni focus : l'infobulle s'accroche à son enveloppe,
+        // atteignable au clavier.
+        <Tooltip title={motif.message}>
+          <span className="df-transition-indisponible" tabIndex={0}>
+            <Button {...apparence} disabled aria-description={motif.message} data-motif={motif.code} data-regle={motif.rule}>{contenu ?? nom}</Button>
+          </span>
+        </Tooltip>
+      );
+    }
     const executer = async (valeurs?: Valeurs): Promise<boolean> => {
       const resultat = await f.declencher(transition, valeurs);
       if (!resultat) return false;

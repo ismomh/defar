@@ -130,6 +130,8 @@ public final class Routeur {
         });
         route("POST", "data/:module/:entite/:id/transitions/:transition",
                 c -> Reponse.ok(moteur.transition(c.session(), entite(c), c.p().get("id"), c.p().get("transition"), corpsDeTransition(c.corps()))));
+        route("POST", "data/:module/:entite/:id/transitions/:transition/validate",
+                c -> Reponse.ok(moteur.verifierTransition(c.session(), entite(c), c.p().get("id"), c.p().get("transition"), corpsDeTransition(c.corps()))));
         route("GET", "data/:module/:entite/:id/:relation",
                 c -> Reponse.ok(moteur.lecture().listerLies(c.session(), entite(c), c.p().get("id"), c.p().get("relation"), parametresDeListe(c.requete()))));
 
@@ -212,6 +214,14 @@ public final class Routeur {
         } catch (NumberFormatException e) {
             return parDefaut;
         }
+    }
+
+    /** Horloge de l'essai : {@code { instant, frozen }}. */
+    private Map<String, Object> horloge() {
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        sortie.put("instant", moteur.instant());
+        sortie.put("frozen", moteur.horlogeFigee());
+        return sortie;
     }
 
     private static Map<String, Object> paginer(List<Map<String, Object>> items, Map<String, String> requete) {
@@ -357,8 +367,9 @@ public final class Routeur {
                 moteur.figerHorloge(corps.get("instant"));
                 moteur.processus().echeances();
             }
-            return Reponse.ok(Map.of("instant", moteur.instant()));
+            return Reponse.ok(horloge());
         });
+        essai("GET", "horloge", c -> Reponse.ok(horloge()));
         essai("POST", "evenement", c -> {
             Map<String, Object> corps = objet(c.corps());
             Map<String, Object> def = modele.evenements().get(corps.get("event"));

@@ -42,7 +42,7 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 | `input`, `select`, `checkbox`, `radio`, `switch` + `bind` | Même champ, présenté comme le composant le demande (boutons radio, case à cocher) |
 | `table` / `list` + `bind` (liste de colonnes) | Données de l'entité de l'écran (ou `entity`) : pagination, tri (`sort`), recherche, filtres proposés (`filters`), filtre par règle (`filter`), ouverture d'une ligne (`screen`), lignes liées (`relation`), export CSV. Le tableau principal passe par le paramètre `screen` de l'API |
 | `button` + `operation` | `create`, `save`, `delete`, `cancel`, `export`, `print` ; montré seulement si l'action est permise (droits de l'entité, `_allowed`) |
-| `button` + `transition` | Montré si la transition est dans `_allowed.transitions` ; fenêtre de saisie pour les attributs exigés (`requires`), confirmation pour une action définitive |
+| `button` + `transition` | Montré si la transition est dans `_allowed.transitions` ; désactivé, le motif en infobulle, si `_allowed.unavailable` dit que seule sa condition manque (`condition`) ; masqué sinon (état, approbation en cours par d'autres, droit manquant). Fenêtre de saisie pour les attributs exigés (`requires`), confirmation pour une action définitive |
 | `button` + `screen` / `opens` | Navigation vers un écran ; ouverture d'un `modal` ou d'un `drawer` |
 | `kpi`, `badge` + `entity` / `filter` | Nombre d'enregistrements ; avec `bind`, valeur de l'enregistrement |
 | `stepper` | Suit l'état de l'enregistrement quand ses étapes reprennent les libellés des états du workflow |
@@ -71,7 +71,7 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 - Un enregistrement en cours d'approbation montre son circuit (`_approval`) ; « Mes tâches » et son
   compteur mènent aux décisions attendues ; les états sont des pastilles colorées d'après le workflow.
 - Sans écran de formulaire pour une entité, un formulaire est généré depuis ses membres.
-- Une transition qui exige des attributs ouvre une fenêtre ; son refus (422) s'y affiche, champ par champ. Le contrat n'a pas de validation à blanc d'une transition. Les erreurs qui ne portent pas sur un champ de la fenêtre (règle générale, champ du formulaire) s'affichent en tête de la fenêtre, avec « Fermer et corriger » quand un champ du formulaire est en cause ; elles restent signalées sur le formulaire.
+- Une transition est d'abord validée à blanc (`POST …/transitions/{t}/validate`) : ses erreurs s'affichent sans réponse 422. Une transition qui exige des attributs ouvre une fenêtre ; ses erreurs s'y affichent, champ par champ. Les erreurs qui ne portent pas sur un champ de la fenêtre (règle générale, champ du formulaire) s'affichent en tête de la fenêtre, avec « Fermer et corriger » quand un champ du formulaire est en cause ; elles restent signalées sur le formulaire.
 - 403, 404, serveur injoignable : pages d'erreur en français, jamais une page blanche. Ouvrir `…/nouveau`
   sans le droit de créer affiche « Accès refusé » sans interroger le serveur.
 - Session perdue (401) : retour à la connexion, avec un message qui le dit, puis à la page demandée.

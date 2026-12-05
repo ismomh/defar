@@ -1,0 +1,211 @@
+# Scénarios
+
+Un scénario est un cas concret qui dit ce que l'application doit faire : il part du jeu d'essai, fait agir des personas étape par étape et vérifie ce qui en résulte. Les mêmes scénarios servent au cadrage (l'analyste les relit), à la vérification de l'application (rangs de [`fabrication.md`](fabrication.md)) et à celle des parties à implémenter. Ils ne parlent qu'au [contrat d'API](contrat-api.md) et à son **mode essai** : ils se jouent contre le moteur de référence ([`execution.md`](execution.md)) ou contre n'importe quelle cible, avec le même verdict.
+
+| Fichier | Rôle |
+|---|---|
+| `features/<nom>/scenarios.json` | scénarios d'une fonctionnalité (schéma `schemas/scenarios.schema.json`) |
+| `trial.json` (racine du projet) | jeu d'essai : horloge et personas (schéma `schemas/trial.schema.json`) |
+| `data/*.json` | données de référence (`kind: "seed"`, livrées) et d'essai (`kind: "sample"`, essai seulement) |
+| `src/execution/scenarios.js` | exécuteur (`jouerScenarios`, transports local et HTTP, compte rendu) |
+| `bin/scenarios.js` | commande `npm run scenarios` |
+
+## Le jeu d'essai
+
+`trial.json` :
+
+```json
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": { "label": "Awa Diop, agent du service des études", "login": "A001", "roles": ["agent"] },
+    "fatou": { "label": "Fatou Ndiaye, gestionnaire des salles", "login": "A003", "roles": ["agent", "gestionnaire-salles"] }
+  }
+}
+```
+
+- `clock` : l'instant auquel le jeu d'essai est cohérent (fuseau de l'application sans décalage). Chaque scénario démarre à cet instant, sauf son propre `at`. Sans `clock`, l'horloge n'est pas figée.
+- `personas` : utilisateurs fictifs, désignés dans les scénarios par leur identifiant (`awa`). `login` est leur identifiant de connexion, c'est-à-dire la valeur de l'attribut `auth.user.login` de leur enregistrement (`rh-socle:Agent.matricule = "A001"`) ; il vaut l'identifiant du persona s'il n'est pas donné. `roles` : rôles **applicatifs** du manifeste.
+
+Les données d'essai (`kind: "sample"`) suivent la forme des jeux de données : une ligne par enregistrement, `_ref` pour la nommer, une relation par la clé métier de la cible ou par `{ "ref": nom }` :
+
+```json
+{ "_ref": "point-projet", "objet": "Point projet SI", "salle": "Baobab", "demandeur": "A001",
+  "debut": "2027-01-05T10:00", "fin": "2027-01-05T11:00", "participants": 6, "statut": "SOUMISE" }
+```
+
+Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sortie`) contient `clock`, `personas`, `data` (jeux d'essai, entités qualifiées) et `scenarios` (voir « Résolution »).
+
+## Format d'un scénario
+
+```json
+{
+  "id": "reservation-nominale",
+  "label": "Une réservation soumise est validée par le chef de service, puis par le gestionnaire des salles",
+  "steps": [
+    {
+      "label": "Awa prépare sa réservation : elle en est le demandeur, et la durée se calcule",
+      "as": "awa", "create": "Reservation", "name": "reunion",
+      "with": { "objet": "Réunion d'équipe", "salle": "Baobab", "debut": "2027-01-11T09:00", "fin": "2027-01-11T10:30", "participants": 8 },
+      "expect": {
+        "values": { "statut": "BROUILLON", "demandeur": "A001", "duree": 1.5, "salle.capacite": 12 },
+        "can": ["update", "delete", "soumettre"],
+        "cannot": ["valider", "rejeter", "annuler"]
+      }
+    },
+    {
+      "as": "awa", "transition": "soumettre", "on": "reunion",
+      "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["moussa"], "notified": [{ "to": "moussa", "template": "approval-requested" }] }
+    }
+  ]
+}
+```
+
+| Propriété | Rôle |
+|---|---|
+| `id` | identifiant unique dans le module (kebab-case) |
+| `label` | ce que le scénario démontre, en une phrase |
+| `description` | facultatif |
+| `at` | instant de départ, à la place de l'horloge du jeu d'essai |
+| `given` | données ajoutées au jeu d'essai avant la première étape : `[{ "entity", "rows" }]`, lignes comme dans un jeu de données (`_ref` compris) |
+| `covers` | éléments du module que le scénario vérifie : `rules.<nom>`, `subscriptions.<id>`, `roles.<nom>`, `screens.<id>`, `features.<nom>`, `api.<id>`, `events.<Nom>`, `entities.<Entité>.attributes.<attribut>` |
+| `holdout` | scénario **tenu à l'écart** : jamais montré à qui écrit une partie à implémenter, joué ensuite pour la vérifier |
+| `steps` | étapes, dans l'ordre |
+
+`covers` relie un scénario aux parties à implémenter qu'il exerce (par l'`element` de [`modele-resolu.md`](modele-resolu.md#toimplement)) : c'est ce que lit le rang 5 de la chaîne et ce que donne l'atelier à l'agent. `holdout` n'a aucun effet sur l'exécution elle-même : l'exécuteur joue tous les scénarios et marque `[tenu à l'écart]` dans son compte rendu ; c'est l'atelier (`npm run implementer`) qui retire ces scénarios de la copie de travail ([`fabrication.md`](fabrication.md#implémenter--latelier-des-parties-à-implémenter)).
+
+### Désigner une instance
+
+- par un **nom** : `_ref` d'une ligne du jeu d'essai ou de `given`, ou `name` donné par une étape `create` précédente (`"on": "reunion"`) ;
+- par son **entité et sa clé métier** : `{ "entity": "Salle", "key": "Baobab" }` (entité du module, ou `module:Entité`).
+
+### Valeurs (`with`, `expect.values`)
+
+Comme dans un jeu de données : un attribut par sa valeur JSON ; une relation par la **clé métier** de la cible ou `{ "ref": nom }` ; une relation vers plusieurs par une liste ; une composition par la liste de ses lignes. Dans `expect.values`, les clés peuvent être des chemins à travers les relations (`"salle.capacite"`).
+
+## Étapes
+
+Une étape contient **une seule action**, éventuellement `as` (le persona qui agit), `label`, et `expect` (ce qu'on attend). **Sans `expect`, l'action doit réussir.**
+
+| Action | Propriétés | Appel du contrat | Instance observée |
+|---|---|---|---|
+| `create: <Entité>` | `with`, `name` | `POST /api/data/{module}/{Entité}` | l'instance créée (et nommée par `name`) |
+| `update: <instance>` | `with` | `PATCH /api/data/…/{id}` | l'instance |
+| `delete: <instance>` | — | `DELETE /api/data/…/{id}` | l'instance |
+| `transition: <id>` | `on`, `with` (attributs exigés) | `POST /api/data/…/{id}/transitions/{id}` corps `{ "values": with }` | l'instance de `on` |
+| `read: <instance>` | — | `GET /api/data/…/{id}` | l'instance |
+| `list: <Entité>` | `screen`, `filter` (règle `filter`), `search` | `GET /api/data/{module}/{Entité}` avec `size=200`, `screen`, `q`, `filter={"rule":…}` | aucune |
+| `wait: <durée>` | — | `POST /api/essai/horloge` `{ "avancer": durée }` (anonyme) | aucune |
+| `emit: <Événement>` | `with` (charge utile), `on` | `POST /api/essai/evenement` `{ event, payload: with, record }` (anonyme) | aucune |
+
+- `as` : les appels sont faits au nom de ce persona (en HTTP : authentification Basic `persona:persona`). Sans `as`, l'appel est anonyme (à réserver à `wait` et `emit`).
+- Les valeurs de `with` sont traduites pour l'API : chaque relation désignée par clé métier ou `{ ref }` devient l'identifiant de l'enregistrement (`POST /api/essai/resoudre` pour une clé métier). La charge utile d'un `emit` est transmise **telle quelle** (un enregistrement y figure par sa clé métier, comme dans un vrai événement).
+- `wait` : durée ISO 8601 en jours, heures, minutes (`P3D`, `PT2H`) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
+
+## Constats (`expect`)
+
+| Constat | Vérifie |
+|---|---|
+| `refused` | `true` : l'action est refusée (statut 400 à 499). Une chaîne : refusée **et** ce motif figure dans le refus : le `code` du problème (`forbidden`, `not-found`, `transition-not-available`, `in-use`, `conflict`…), le `code` d'une de ses erreurs (`required`, `after`, `unique`, `min`…) ou la règle en cause, avec ou sans module (`pasDeChevauchement`, `reservations:pasDeChevauchement`) |
+| `values` | valeurs de l'instance observée **après** l'action, lues sans contrôle de droits (`POST /api/essai/observer`) |
+| `awaiting` | personas dont une décision d'approbation est attendue sur l'instance observée (ensemble, ordre indifférent ; `[]` : personne) |
+| `can`, `cannot` | ce que le persona peut (ne peut pas) faire sur l'instance **dans la réponse** : `update`, `delete` (`_allowed.update/delete`) ou un identifiant de transition (`_allowed.transitions`) |
+| `hidden` | attributs **absents** de la réponse (illisibles pour le persona) |
+| `count` | avec `list` : `total` de la liste |
+| `contains`, `excludes` | avec `list` : instances présentes (absentes) dans la page rendue (taille 200) |
+| `notified` | notifications produites par l'action : ensemble exact de `{ to: persona, template }`, ordre indifférent ; `[]` : aucune |
+| `emitted` | événements émis par l'action : ensemble exact (avec répétitions), ordre indifférent ; `[]` : aucun |
+
+Règles communes :
+
+- **Une réponse 5xx fait toujours échouer l'étape.** Une action refusée sans `refused`, ou réussie avec `refused`, aussi.
+- **Toute réaction en échec** consignée pendant l'étape (`/api/essai/echecs`) fait échouer l'étape, qu'un constat la concerne ou non.
+- `notified` et `emitted` ne sont contrôlés que s'ils sont présents. Ils portent sur ce qui est apparu dans les journaux d'essai **pendant l'étape** (actions, réactions aux événements, échéances). Pour une étape `emit`, l'événement simulé lui-même n'est pas compté parmi les événements émis.
+- `notified.to` est un persona : le login du destinataire est ramené au persona qui le porte. `template` est qualifié par le module du scénario, sauf les modèles intégrés `approval-requested` et `approval-reminder`.
+- `values`, `awaiting` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste.
+
+### Comparaison des valeurs
+
+- Une relation observée (`{ id, key, _display }`) se compare à sa **clé métier** (à défaut son identifiant), ou à `{ "ref": nom }` par identifiant.
+- Deux chaînes qui sont des instants se comparent comme instants (une valeur sans décalage est lue dans le fuseau de l'application) : `"2027-01-11T09:00"` égale `"2027-01-11T09:00:00Z"` à Dakar. Deux heures se comparent comme heures (`"09:00"` égale `"09:00:00"`).
+- Une liste se compare élément par élément, dans l'ordre.
+- Sinon, égalité stricte (`1.5` n'égale pas `"1.5"`) ; une valeur absente vaut `null`.
+
+## Déroulement
+
+Pour chaque scénario :
+
+1. `POST /api/essai/reinitialiser` avec `clock` = `at` du scénario, sinon `clock` du jeu d'essai, et `given` : les données sont vidées, l'horloge figée, puis rechargées les données de référence, les données d'essai et `given`. Les noms `_ref` rendus (`refs`) deviennent les noms du scénario.
+2. Les journaux d'essai (`evenements`, `notifications`, `echecs`) sont relevés, pour ne compter ensuite que ce que produit chaque étape.
+3. Chaque étape : l'action, puis lecture des nouveautés des journaux, puis les constats.
+4. **La première étape en échec arrête le scénario** (les suivantes en dépendent). Un échec de mise en place (réinitialisation) fait échouer le scénario sans étape.
+
+Les scénarios sont indépendants : chacun repart du jeu d'essai.
+
+Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état `SOUMISE` le 4 janvier à 8 h, a ouvert son circuit au chargement, sans notification ; l'étape « Chef de service » a un délai `P2D` avec relance.
+
+```json
+{ "wait": "P1D", "expect": { "notified": [] } },
+{ "wait": "P2D", "expect": { "notified": [{ "to": "moussa", "template": "approval-reminder" }] } },
+{ "as": "moussa", "transition": "valider", "on": "point-projet", "expect": { "awaiting": ["fatou"] } },
+{ "wait": "P5D", "expect": { "notified": [] } }
+```
+
+## Résolution
+
+`resoudreProjet` (voir [`modele-resolu.md`](modele-resolu.md)) rend les scénarios de tous les modules dans `essai.scenarios`, références qualifiées par le module du fichier :
+
+- `id` → `module:id` ; ajout de `module` et `feature` (qualifiée) ; `covers` → `module:catégorie.nom` ;
+- `given[].entity`, `create`, `list`, `emit` → qualifiés ; les instances `{ entity, key }` de `update`, `delete`, `read`, `on`, `contains`, `excludes` → entité qualifiée (un nom reste un nom) ;
+- `screen` → `module:écran` ; `filter` → règle qualifiée ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés.
+
+```json
+{ "id": "reservations:agent-parti", "module": "reservations", "feature": "reservations:reserver-salle",
+  "covers": ["reservations:subscriptions.liberer-salles-agent-parti"],
+  "given": [ { "entity": "reservations:Reservation", "rows": [ … ] } ],
+  "steps": [ { "label": "Le socle RH annonce le départ d'Awa", "emit": "rh-socle:AgentParti", "with": { "matricule": "A001", "structure": "ETU" } }, … ] }
+```
+
+## Exécuteur
+
+```
+npm run scenarios -- <projet> [--catalogue <dossier>] [--seulement <id>]… [--url <http://hôte:port>] [--json]
+```
+
+- Sans `--url` : contre le moteur de référence, dans le processus (transport local : le routeur de l'API est appelé directement, sans HTTP).
+- Avec `--url` : contre une application **démarrée en mode essai** à cette adresse (transport HTTP). Le projet est tout de même chargé et résolu localement : l'exécuteur en tire le modèle (entités, pour traduire les valeurs), le jeu d'essai et les scénarios.
+- `--seulement` : identifiant qualifié (`reservations:agent-parti`) ou court (`agent-parti`), répétable.
+- `--json` : le bilan `{ ok, total, reussis, resultats, absentes }`, chaque résultat portant `id`, `label`, `feature`, `holdout`, `covers`, `steps`, `ok`, `etapes` (`index`, `label`, `as`, `action`, `ok`, `erreurs`), ou `erreur` si la mise en place a échoué. Sans `--json`, un compte rendu lisible (`✔`/`✘` par scénario, étapes en échec détaillées) et, contre la référence, la liste des parties à implémenter sans implémentation.
+- Code de sortie : 0 si tous les scénarios passent, 1 sinon (ou si le projet est invalide).
+
+```
+$ npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue
+✔ reservations:reservation-nominale — Une réservation soumise est validée par le chef de service, puis par le gestionnaire des salles
+✔ reservations:creneaux-qui-se-suivent — Deux créneaux qui se suivent, ou dont l'un contient l'autre [tenu à l'écart]
+…
+20 scénario(s) : 20 réussi(s), 0 en échec
+```
+
+En programme : `jouerScenarios({ modele, essai, transport, scenarios? })`, avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona }) → { status, corps }`.
+
+## Ce qu'une cible doit fournir pour passer les scénarios
+
+L'exécuteur n'utilise que ces points d'entrée ; une cible les sert en mode essai exactement comme le décrit le [contrat](contrat-api.md#mode-essai) :
+
+| Usage par l'exécuteur | Point d'entrée |
+|---|---|
+| Actions des personas | `/api/data/…` (création, lecture, modification, suppression, transitions, listes avec `size`, `screen`, `q`, `filter`), authentification Basic par persona |
+| Mise en place | `POST /api/essai/reinitialiser` (`clock`, `given`) → `refs` |
+| Clé métier → identifiant | `POST /api/essai/resoudre` |
+| `wait` | `POST /api/essai/horloge` `{ "avancer" }`, échéances traitées avant la réponse |
+| `emit` | `POST /api/essai/evenement`, événement livré avant la réponse |
+| `values`, `awaiting` | `POST /api/essai/observer` (sans droits ; relation → `{ id, key, _display }` ; `awaiting` : logins) |
+| `emitted`, `notified`, réactions en échec | `GET /api/essai/evenements`, `/notifications`, `/echecs` avec `depuis` (rang) → `{ items, total }` |
+
+Points d'attention pour une cible :
+
+- **Livraison avant la réponse.** Les journaux sont lus juste après chaque action : en mode essai, les événements d'une action (et les notifications de leurs réactions) doivent être livrés avant que l'action ne réponde.
+- **Mêmes refus.** `refused` compare des codes (`forbidden`, `transition-not-available`…) et des codes d'erreurs de validation : l'ordre des contrôles d'[`execution.md`](execution.md) détermine lequel sort quand plusieurs s'appliquent.
+- **Journaux complets.** `/api/essai/notifications` compte toutes les notifications, quel que soit le canal ; `total` est le nombre total depuis la réinitialisation, `depuis` un rang dans ce journal.
+- **Identifiants indifférents.** Les scénarios ne lisent jamais un identifiant : seuls comptent les noms `_ref`, les clés métier et `/api/essai/resoudre`.
+- Les parties à implémenter de la cible doivent être présentes : une partie absente prend à l'essai son comportement par défaut, ce qui fait échouer les scénarios qui l'exercent.

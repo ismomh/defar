@@ -183,6 +183,29 @@ describe('ajouts de la plateforme', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Enregistrer', 'Clore', 'Simple']);
   });
 
+  it("montre désactivée, avec son motif, une transition dont seule la condition n'est pas remplie", async () => {
+    dessiner([
+      { button: { content: 'Clore', transition: 'clore' } },
+      { button: { content: 'Refuser', transition: 'refuser' } },
+      { button: { content: 'Livrer', transition: 'livrer' } },
+      { button: { content: 'Valider', transition: 'valider' } },
+    ], {
+      enregistrement: { ...COMMANDE, _allowed: { update: true, delete: false, transitions: [], unavailable: {
+        clore: { code: 'condition', message: 'La commande doit avoir une ligne', rule: 'atelier:aDesLignes' },
+        refuser: { code: 'forbidden', message: 'Vous ne pouvez pas déclencher « Refuser »' },
+        livrer: { code: 'state', message: 'Impossible dans l\'état « Validée »' },
+        valider: { code: 'approval', message: 'En attente d\'approbation : « Direction »' },
+      } } },
+    });
+    const clore = screen.getByRole('button', { name: 'Clore' });
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Clore']);
+    expect((clore as HTMLButtonElement).disabled).toBe(true);
+    expect(clore.getAttribute('aria-description')).toBe('La commande doit avoir une ligne');
+    expect(clore.dataset.regle).toBe('atelier:aDesLignes');
+    fireEvent.mouseEnter(clore.closest('.df-transition-indisponible')!);
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('La commande doit avoir une ligne'));
+  });
+
   it('enregistre et déclenche une transition par le formulaire', async () => {
     const { formulaire } = dessiner([{ button: { content: 'Enregistrer', operation: 'save' } }, { button: { content: 'Clore', transition: 'clore' } }], { enregistrement: COMMANDE });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));

@@ -28,7 +28,10 @@ Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. 
   "_display": "Comité de direction",
   "_version": 3,
   "_audit": { "createdBy": { "login": "A001", "label": "Awa Diop" }, "createdAt": "2027-01-04T08:12:00Z", "updatedBy": { "login": "A001", "label": "Awa Diop" }, "updatedAt": "2027-01-04T08:15:10Z" },
-  "_allowed": { "update": true, "delete": false, "transitions": ["soumettre"] },
+  "_allowed": {
+    "update": true, "delete": false, "transitions": ["soumettre"],
+    "unavailable": { "valider": { "code": "state", "message": "Impossible dans l'état « Brouillon »" } }
+  },
   "_approval": null,
   "objet": "Comité de direction",
   "debut": "2027-01-11T09:00:00Z",
@@ -47,7 +50,16 @@ Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. 
 - Un attribut que l'utilisateur n'a pas le droit de lire est **absent**.
 - `_display` : le texte qui désigne l'enregistrement (attribut `display` de l'entité).
 - `_version` : présent si l'entité a le verrouillage optimiste. `_audit` : présent si l'entité a l'audit ; `createdBy` et `updatedBy` donnent l'identifiant de connexion et le nom affichable de l'utilisateur (`{ "login": null, "label": "Système" }` pour une action sans utilisateur).
-- `_allowed` : ce que l'utilisateur courant peut faire sur cet enregistrement **maintenant** (droits, périmètre, état du workflow, gardes). `transitions` liste les transitions qu'il peut déclencher.
+- `_allowed` : ce que l'utilisateur courant peut faire sur cet enregistrement **maintenant** (droits, périmètre, état du workflow, gardes). `transitions` liste les transitions qu'il peut déclencher. `unavailable` donne, pour **chacune des autres** transitions des workflows de l'entité (dans leur ordre), le motif de l'indisponibilité : `{ "code", "message", "rule"? }`. Les contrôles suivent l'ordre de ceux d'une transition (« Workflow ») et seul le premier qui échoue est donné :
+
+  | `code` | Cas | `message` | Refus si on déclenche |
+  |---|---|---|---|
+  | `state` | L'état n'est pas un état de départ de la transition | `Impossible dans l'état « Brouillon »` ; `Impossible dans l'état actuel` si l'utilisateur ne lit pas l'attribut d'état | `409` |
+  | `approval` | Transition soumise à approbation, circuit ouvert, l'utilisateur n'est pas approbateur de l'étape en cours | `En attente d'approbation : « Chef de service »` (étapes en attente, déjà lisibles dans `_approval`) | `403` |
+  | `forbidden` | L'utilisateur n'a pas le droit de la déclencher (rôle de la transition, droit de modifier, approbateur) | `Vous ne pouvez pas déclencher « Rejeter »` | `403` |
+  | `condition` | Il a ce droit, mais la garde `when` est fausse | Le message du refus `409` (celui de la règle nommée, sinon « Les conditions de « … » ne sont pas réunies »), avec une majuscule ; `rule` : la règle qualifiée quand la garde en est une | `409` |
+
+  Le motif ne dit rien que l'utilisateur ne puisse déjà apprendre : les transitions et leurs états de départ sont servis dans `/api/meta/app`, les étapes dans `_approval`, et la garde n'est évaluée que pour qui a le droit de déclencher (elle lui serait opposée par le refus `409`). Pour un utilisateur qui ne lit pas l'attribut d'état, le code `state` indique seulement que l'état courant n'est pas un état de départ de la transition (ce que le refus `409` lui dirait aussi), sans nommer l'état. Une interface **masque** une transition de code `state`, `approval` ou `forbidden`, et montre **désactivée**, avec le motif, une transition de code `condition` : l'utilisateur pourra la déclencher une fois la condition remplie. `unavailable` vaut `{}` pour une entité sans workflow.
 - `_approval` : `null`, ou le circuit d'approbation en cours :
 
 ```json
@@ -94,6 +106,8 @@ En écriture, on envoie les seuls attributs à créer ou modifier ; une relation
 
 Réponse : `{ "items": [ … ], "page": 1, "size": 20, "total": 134 }`. Sans `sort`, l'ordre est celui de création.
 
+Les pages sont numérotées **à partir de 1** : `page=1` est la première, `page=2` commence au rang `size`. Pour `page`, une valeur absente, nulle, négative ou illisible vaut 1 ; une valeur décimale est tronquée. Pour `size`, une valeur absente, nulle ou illisible (ou inférieure à 1 une fois tronquée) vaut 20, une valeur négative 1, une valeur au-delà de 200 vaut 200. Une page au-delà de la dernière rend `items` vide (avec le `total`). Il en va de même pour `/api/tasks` et `/api/notifications`.
+
 Le filtre de l'appelant se **combine par ET** avec les filtres de droits : il ne peut jamais élargir ce que l'utilisateur voit. Un filtre ou un tri sur un attribut inconnu est refusé (`400`), sur un attribut illisible pour l'utilisateur aussi (`403`).
 
 ### Ordre des contrôles en écriture
@@ -113,12 +127,15 @@ Suppression : refusée (`409`, `in-use`) si un autre enregistrement vivant y fai
 | Méthode et chemin | Effet |
 |---|---|
 | `POST /api/data/{module}/{Entité}/{id}/transitions/{transition}` | Déclenche une transition → l'enregistrement (ou `{ "id" }` s'il n'est plus visible pour l'appelant) |
+| `POST /api/data/{module}/{Entité}/{id}/transitions/{transition}/validate` | Validation à blanc, même corps : mêmes contrôles, puis tout est annulé (rien n'est enregistré, aucun événement ni notification, un accord d'approbation n'est pas compté) → `200` `{ "errors": [...] }` |
 | `GET /api/tasks` | Étapes d'approbation en attente pour l'utilisateur courant (`page`, `size`), les plus anciennes d'abord |
 | `GET /api/tasks/count` | `{ "count": 3 }` |
 
 Corps d'une transition : `{ "values": { "commentaire": "Salle indisponible" }, "_version": 3 }`. `values` ne porte que les attributs exigés par la transition (`requires`) ; ils sont enregistrés avec elle. Tout autre attribut est refusé (`400`).
 
-Contrôles, dans l'ordre : enregistrement visible (`404`) ; transition connue (`404`) ; état de départ (`409`, `transition-not-available`) ; permission (`403`, `transition-forbidden`) ; `_version` (`409`, `conflict`) ; garde `when` (`409`, `transition-not-available`, avec la règle en cause dans `errors`) ; attributs exigés renseignés (`422`).
+Contrôles, dans l'ordre : enregistrement visible (`404`) ; transition connue (`404`) ; état de départ (`409`, `transition-not-available`) ; permission (`403`, `transition-forbidden`) ; `_version` (`409`, `conflict`) ; garde `when` (`409`, `transition-not-available`, avec la règle en cause dans `errors`) ; attributs exigés renseignés (`422`) ; puis validation de l'enregistrement dans son nouvel état (`422`).
+
+La validation à blanc rend dans `errors` ce qui serait refusé en `422` ; les autres refus (`400`, `403`, `404`, `409`) restent des refus, que `_allowed` permet d'anticiper. Une interface l'appelle avant de déclencher, comme `…/validate` avant d'écrire.
 
 Transition avec circuit d'approbation : elle n'est déclenchée que par les approbateurs de l'étape en cours. Chaque appel enregistre l'accord de l'appelant ; l'enregistrement ne change d'état qu'à l'accord de la dernière étape. La réponse porte `_approval` à jour. La transition de rejet du circuit (`onReject`) est ouverte aux mêmes approbateurs.
 
@@ -154,8 +171,14 @@ Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contr
 | Chemin | Contenu |
 |---|---|
 | `GET /api/meta/public` | Anonyme : `name`, `label`, `version`, `locale`, `designSystem`, `auth` (`{ "mode": "oidc", "issuer", "clientId", "scope" }` — de quoi ouvrir une session par le parcours « code d'autorisation avec PKCE » — ou `{ "mode": "essai" }`), `trial` (vrai en mode essai) |
-| `GET /api/meta/session` | Utilisateur courant : `id`, `login`, `label`, `roles` (applicatifs), `moduleRoles`, `userEntity`, `record` (`{ "id", "_display" }` de son enregistrement, ou `null`) |
+| `GET /api/meta/session` | Utilisateur courant : `id`, `login`, `label`, `description`, `roles` (applicatifs), `moduleRoles`, `userEntity`, `record` (`{ "id", "_display" }` de son enregistrement, ou `null`) |
 | `GET /api/meta/app` | Le modèle **vu par l'utilisateur courant** : `format` (`defar-meta/1`), `app`, `modules`, `menu`, `features`, `screens`, `entities`, `enums`, `workflows` |
+
+Dans `/api/meta/session` :
+
+- `id` : l'identifiant du persona à l'essai, l'identifiant de connexion en production ;
+- `label` : le nom à afficher pour l'utilisateur, le même que dans `_audit` et les approbateurs : le texte d'affichage (`_display`) de son enregistrement dans l'entité des utilisateurs (`userEntity`) ; **sans fiche** (`record` vaut `null`, ou l'application n'a pas d'entité des utilisateurs), le libellé de l'annuaire, c'est-à-dire le `label` du persona à l'essai ou la revendication `name` du jeton en production, et à défaut l'identifiant de connexion ;
+- `description` : le libellé de l'annuaire, tel quel (`label` du persona, revendication `name` du jeton, à défaut l'identifiant de connexion) ; à l'essai il décrit le persona (« Awa Diop, agent du service des études ») et peut servir d'infobulle.
 
 `/api/meta/app` est ce qui permet à une interface générique d'afficher l'application sans code propre à celle-ci : le serveur y retire les fonctionnalités, écrans, composants (`roles`), entités et attributs auxquels l'utilisateur n'a pas droit. Forme : celle du modèle résolu (`docs/modele-resolu.md`), réduite, avec :
 
@@ -228,9 +251,10 @@ Un profil d'exécution réservé aux essais et à la vérification (**jamais act
 | Méthode et chemin | Effet |
 |---|---|
 | `GET /api/essai/personas` | `{ "personas": { "awa": { "label", "login", "roles": [rôles applicatifs] } } }` |
-| `POST /api/essai/reinitialiser` `{ "clock"?, "given"? }` | Vide les données, fige l'horloge (`clock`, sinon celle du jeu d'essai), recharge les données de référence, le jeu d'essai, puis les jeux `given` (`[{ "entity", "rows" }]`, forme de `docs/metamodele.md`). → `{ "instant", "refs": { nom: { "entity", "id" } } }` : les enregistrements nommés (`_ref`) |
+| `POST /api/essai/reinitialiser` `{ "clock"?, "given"? }` | Vide les données, fige l'horloge (`clock`, sinon celle du jeu d'essai), recharge les données de référence, le jeu d'essai, puis les jeux `given` (`[{ "entity", "rows" }]`, forme des jeux de données, voir `docs/scenarios.md`). → `{ "instant", "refs": { nom: { "entity", "id" } } }` : les enregistrements nommés (`_ref`) |
 | `POST /api/essai/resoudre` `{ "entity", "key" }` | Identifiant de l'enregistrement qui a cette clé métier → `{ "entity", "id" }` (`404` sinon) |
-| `POST /api/essai/horloge` `{ "instant" }` ou `{ "avancer": "P1D" }` | Fige l'horloge à un instant (`null` : la libère) ou l'avance d'une durée, puis traite les échéances (relances, escalades) → `{ "instant" }` |
+| `GET /api/essai/horloge` | Lit l'horloge sans la changer → `{ "instant", "frozen" }` (`frozen` : figée ; sinon elle suit l'heure réelle) |
+| `POST /api/essai/horloge` `{ "instant" }` ou `{ "avancer": "P1D" }` | Fige l'horloge à un instant (`null` : la libère) ou l'avance d'une durée, puis traite les échéances (relances, escalades) → `{ "instant", "frozen" }` |
 | `POST /api/essai/evenement` `{ "event", "payload", "record"? }` | Émet un événement comme le ferait un tiers, et le livre → `202` `{ "id" }` |
 | `POST /api/essai/observer` `{ "entity", "id", "paths" }` | Valeurs d'un enregistrement **sans contrôle de droits** → `{ "exists", "values": { chemin: valeur }, "awaiting": [identifiants de connexion des approbateurs attendus] }` ; un enregistrement lié y figure comme `{ "id", "key", "_display" }` |
 | `GET /api/essai/evenements?depuis=n` | Événements émis depuis la réinitialisation, à partir du rang `n` → `{ "items": [{ "id", "event", "version", "entity", "record", "payload", "at" }], "total" }` |
@@ -238,4 +262,4 @@ Un profil d'exécution réservé aux essais et à la vérification (**jamais act
 | `GET /api/essai/echecs?depuis=n` | Réactions à un événement qui ont échoué → `{ "items": [{ "id", "subscription", "event", "eventId", "at", "code", "message" }], "total" }` |
 | `GET /api/essai/non-implementes` | Parties « à implémenter » sans implémentation → `{ "items": [{ "element", "usage", "description", "called" }] }` |
 
-En mode essai, une partie « à implémenter » absente ne fait pas échouer l'appel : le comportement par défaut de son usage s'applique (`docs/execution.md`) et l'appel est consigné (`called`).
+En mode essai, une partie « à implémenter » absente ne fait pas échouer l'appel : le comportement par défaut de son usage s'applique (`docs/execution.md`, « Parties à implémenter ») et l'appel est consigné (`called`).

@@ -21,8 +21,11 @@ public interface Processus {
     /** Condition SQL « l'utilisateur est approbateur d'un circuit de cette ligne », ou {@code null} s'il ne l'est d'aucune. */
     Fragment conditionApprobateur(Session session, Requete requete);
 
-    /** Transitions que l'utilisateur peut déclencher maintenant sur l'enregistrement. */
-    List<String> transitionsPossibles(Session session, String entite, Map<String, Object> enr, Acces acces);
+    /**
+     * Transitions de l'enregistrement pour l'utilisateur : {@code { transitions, unavailable }}, celles qu'il
+     * peut déclencher maintenant et le motif de chacune des autres ({@code { code, message, rule? }}).
+     */
+    Map<String, Object> transitionsPermises(Session session, String entite, Map<String, Object> enr, Acces acces);
 
     /** Circuit d'approbation en cours tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */
     Map<String, Object> approbationEnCours(Session session, String entite, String id);
@@ -62,6 +65,12 @@ public interface Processus {
 
     /** Déclenche une transition (corps : {@code values}, {@code _version}). */
     void declencher(Session session, String entite, String id, String transition, Map<String, Object> corps);
+
+    /**
+     * Validation à blanc d'une transition : les contrôles de {@link #declencher}, puis tout est annulé.
+     * Rend les erreurs de validation (422) ; les autres refus remontent.
+     */
+    List<Map<String, Object>> verifierTransition(Session session, String entite, String id, String transition, Map<String, Object> corps);
 
     /** Étapes d'approbation qui attendent une décision de l'utilisateur, les plus anciennes d'abord. */
     List<Map<String, Object>> taches(Session session);

@@ -257,6 +257,11 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
               const depuisCetEtat = t.from.includes(etat);
               const attendus = depuisCetEtat ? [403, 409] : [409];
               noter('transitions', `${persona.id} ne peut pas déclencher « ${t.id} » sur « ${nom} » (${etat})${depuisCetEtat ? '' : ' : la transition ne part pas de cet état'}`, attendus.includes(r.status), `réponse : ${dire(r)}`);
+              // Le motif annoncé (_allowed.unavailable) correspond au refus obtenu.
+              const motif = x._allowed?.unavailable?.[t.id];
+              const statutDuMotif = { state: 409, condition: 409, approval: 403, forbidden: 403 }[motif?.code];
+              noter('transitions', `${persona.id} : le motif annoncé pour « ${t.id} » sur « ${nom} » (${motif?.code ?? 'aucun'}) correspond au refus`,
+                Boolean(motif?.message) && statutDuMotif === r.status && (motif.code !== 'state' || !depuisCetEtat), `motif : ${JSON.stringify(motif ?? null)}, réponse : ${dire(r)}`);
               if (r.status >= 200 && r.status < 300) { ecrit = true; break; }
             }
             if (ecrit) break;
@@ -326,6 +331,9 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
     await reinitialiser();
     const r0 = await reference('POST', '/api/essai/reinitialiser', { corps: {} });
     if (r0.status >= 400 || r0.status === 0) throw new Error(`réinitialisation de l'exécution de référence impossible : ${dire(r0)}`);
+    const [h1, h2] = [await reference('GET', '/api/essai/horloge'), await appel('GET', '/api/essai/horloge')];
+    const ecartHorloge = h1.status !== h2.status ? `statut attendu ${h1.status}, reçu ${dire(h2)}` : premierEcart(h1.corps, h2.corps);
+    noter('reference', 'GET /api/essai/horloge répond comme l\'exécution de référence', !ecartHorloge, ecartHorloge);
     const trie = (liste) => liste.map(sansIdentifiants).map((x) => [JSON.stringify(x), x]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, x]) => x);
     for (const persona of personas) {
       // Les métadonnées pilotent le client : elles se comparent telles quelles, ordre compris.
@@ -370,7 +378,7 @@ export const FAMILLES = {
   anonyme: 'Rien n\'est servi sans authentification',
   droits: 'Matrice des droits : chaque persona, chaque entité, chaque attribut, refus compris',
   cloisonnement: 'Accès direct refusé à ce qu\'une liste ne montre pas',
-  transitions: 'Transitions interdites refusées ; l\'état ne change que par une transition',
+  transitions: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition',
   validation: 'Contraintes des attributs et membres obligatoires',
   reference: 'Mêmes métadonnées, mêmes listes et mêmes tâches que l\'exécution de référence',
 };

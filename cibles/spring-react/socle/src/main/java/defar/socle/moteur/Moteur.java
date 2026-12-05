@@ -173,6 +173,11 @@ public final class Moteur {
         horlogeFigee = lu.truncatedTo(ChronoUnit.MILLIS);
     }
 
+    /** L'horloge est-elle figée (mode essai) ? */
+    public boolean horlogeFigee() {
+        return horlogeFigee != null;
+    }
+
     /** Mode essai : avance l'horloge figée d'une durée en millisecondes, puis traite les échéances. */
     public String avancerHorloge(long millisecondes) {
         horlogeFigee = maintenant().plusMillis(millisecondes);
@@ -521,6 +526,14 @@ public final class Moteur {
             Acces acces = enr == null || supprime(enr) ? null : acces(session, entite, enr);
             return acces != null && acces.visible() ? lecture.presenter(session, entite, enr, acces, null, false) : Map.<String, Object>of("id", id);
         });
+    }
+
+    /** Validation à blanc d'une transition : {@code { errors }} (docs/contrat-api.md, « Workflow »). */
+    public Map<String, Object> verifierTransition(Session session, String ref, String id, String transition, Map<String, Object> corps) {
+        entite(ref);
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        sortie.put("errors", processus.verifierTransition(session, ref, id, transition, corps));
+        return sortie;
     }
 
     /** Parties à implémenter appelées sans implémentation depuis la dernière réinitialisation (mode essai). */

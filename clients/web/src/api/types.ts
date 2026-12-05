@@ -217,10 +217,22 @@ export interface Approbation {
   canDecide: boolean;
 }
 
+/**
+ * Motif pour lequel une transition n'est pas permise maintenant (_allowed.unavailable) :
+ * état incompatible, approbation en cours par d'autres, droit manquant, ou garde fausse (condition).
+ */
+export interface MotifIndisponible {
+  code: 'state' | 'approval' | 'forbidden' | 'condition';
+  message: string;
+  rule?: string;
+}
+
 export interface Permis {
   update: boolean;
   delete: boolean;
   transitions: string[];
+  /** Pour chaque transition du workflow non permise, son motif. */
+  unavailable?: Record<string, MotifIndisponible>;
 }
 
 export interface Fichier {

@@ -394,3 +394,10 @@ et pour suivi-achats `achats:api.solder-demande`, `achats:entities.DemandeAchat.
   l'instance.
 - Non éprouvés : vrai Keycloak, image Docker et `compose.yaml` (pas de Docker ici), CSP dans un navigateur
   avec le client web.
+
+## Compléments du contrat demandés par le client web (5 décembre 2026)
+
+- `GET /api/essai/horloge` → `{ instant, frozen }` ; `POST /api/essai/horloge` rend aussi `frozen` (`Routeur.horloge()`, `Moteur.horlogeFigee()`).
+- `_allowed.unavailable` : motif de chaque transition non permise (`state`, `approval`, `forbidden`, `condition`), mêmes contrôles et même ordre que `declencher` ; la garde n'est évaluée que pour qui a le droit (`MoteurDeWorkflow.transitionsPermises` / `indisponibilite`, `Processus.transitionsPermises`).
+- `POST …/transitions/{t}/validate` : validation à blanc dans `Magasin.essayer` (transaction annulée, rien livré) ; `422` → `{ errors }`, autres refus inchangés (`Processus.verifierTransition`).
+- Tests : `ProcessusTest` (motifs, validation à blanc), `RouteurTest` (horloge, `_allowed` complet, page 1). Contrôles de la fabrique : la famille `reference` compare `_allowed` (donc `unavailable`) et `GET /api/essai/horloge` ; la famille `transitions` vérifie que chaque motif annonce le refus obtenu.

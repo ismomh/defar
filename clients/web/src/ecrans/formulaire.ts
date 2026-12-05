@@ -263,10 +263,14 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
         memoire.setQueryData(cles.enregistrement(cle, entite, id), enregistre);
         version = enregistre._version;
       }
-      const resultat = await api.declencher(entite, id, transition, {
-        values: corpsDEcriture(meta, definition.members, exiges, Object.keys(exiges)),
-        _version: version,
-      });
+      const corps = { values: corpsDEcriture(meta, definition.members, exiges, Object.keys(exiges)), _version: version };
+      // Validation à blanc d'abord : un refus de validation s'affiche sans réponse 422.
+      const erreurs = await api.validerTransition(entite, id, transition, corps);
+      if (erreurs.length) {
+        montrerLesErreurs(erreurs, undefined, Object.keys(exiges));
+        return null;
+      }
+      const resultat = await api.declencher(entite, id, transition, corps);
       oublierLaSaisie();
       if (resultat._allowed) memoire.setQueryData(cles.enregistrement(cle, entite, id), resultat);
       else memoire.removeQueries({ queryKey: cles.enregistrement(cle, entite, id) });
@@ -281,7 +285,7 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
     } finally {
       setOccupation(null);
     }
-  }, [api, cle, definition, ecrire, enregistrement, entite, id, memoire, meta, modifies, occupation, oublierLaSaisie, signaler, valeurs]);
+  }, [api, cle, definition, ecrire, enregistrement, entite, id, memoire, meta, modifies, montrerLesErreurs, occupation, oublierLaSaisie, signaler, valeurs]);
 
   return useMemo<Formulaire | null>(() => {
     if (!actif || !definition) return null;

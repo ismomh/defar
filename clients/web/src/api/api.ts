@@ -14,6 +14,14 @@ export function decouperReference(ref: Reference): { module: string; nom: string
 
 const segment = (s: string) => encodeURIComponent(s);
 
+/** Corps d'une transition : les attributs exigés (s'il y en a) et la version lue. */
+function corpsDeTransition(corps: { values?: Valeurs; _version?: number }): { values?: Valeurs; _version?: number } {
+  const envoi: { values?: Valeurs; _version?: number } = {};
+  if (corps.values && Object.keys(corps.values).length) envoi.values = corps.values;
+  if (corps._version !== undefined) envoi._version = corps._version;
+  return envoi;
+}
+
 /** Chemin des données d'une entité : /data/{module}/{Entité}. */
 export function cheminDesDonnees(entite: Reference): string {
   const { module, nom } = decouperReference(entite);
@@ -87,10 +95,16 @@ export class Api {
 
   /** Déclenche une transition ; rend l'enregistrement, ou { id } s'il n'est plus visible pour l'appelant. */
   declencher(entite: Reference, id: string, transition: string, corps: { values?: Valeurs; _version?: number }): Promise<Enregistrement> {
-    const envoi: { values?: Valeurs; _version?: number } = {};
-    if (corps.values && Object.keys(corps.values).length) envoi.values = corps.values;
-    if (corps._version !== undefined) envoi._version = corps._version;
-    return this.http.post(`${cheminDesDonnees(entite)}/${segment(id)}/transitions/${segment(transition)}`, envoi);
+    return this.http.post(`${cheminDesDonnees(entite)}/${segment(id)}/transitions/${segment(transition)}`, corpsDeTransition(corps));
+  }
+
+  /**
+   * Validation à blanc d'une transition : mêmes contrôles que pour la déclencher, rien n'est enregistré.
+   * Rend les erreurs de validation ; les autres refus (403, 404, 409) sont des ErreurApi.
+   */
+  async validerTransition(entite: Reference, id: string, transition: string, corps: { values?: Valeurs; _version?: number }): Promise<ErreurDeChamp[]> {
+    const reponse = await this.http.post<{ errors?: ErreurDeChamp[] }>(`${cheminDesDonnees(entite)}/${segment(id)}/transitions/${segment(transition)}/validate`, corpsDeTransition(corps));
+    return Array.isArray(reponse?.errors) ? reponse.errors : [];
   }
 
   /** Conditions d'affichage d'un écran (attribut when), évaluées sur les valeurs en cours de saisie. */
@@ -150,18 +164,10 @@ export class Api {
     return (await this.http.appeler<{ instant: string }>('POST', '/essai/horloge', { anonyme: true, corps: { avancer: duree } })).instant;
   }
 
-  /**
-   * Instant de l'horloge de l'essai. Le contrat n'a pas de lecture de l'horloge : une avance nulle rend
-   * l'instant sans le changer. Si l'horloge n'était pas figée (elle suit l'heure réelle), cette avance
-   * nulle vient de la figer : on la libère aussitôt, pour ne rien changer.
-   */
-  async lireHorloge(maintenant: () => number = Date.now): Promise<{ instant: string; reelle: boolean }> {
-    const avant = maintenant();
-    const instant = await this.avancerHorloge('PT0S');
-    const lu = Date.parse(instant);
-    const reelle = Number.isFinite(lu) && lu >= avant - 2000 && lu <= maintenant() + 2000;
-    if (reelle) await this.http.appeler('POST', '/essai/horloge', { anonyme: true, corps: { instant: null } });
-    return { instant, reelle };
+  /** Instant de l'horloge de l'essai ; reelle : elle n'est pas figée et suit l'heure réelle. */
+  async lireHorloge(signal?: AbortSignal): Promise<{ instant: string; reelle: boolean }> {
+    const { instant, frozen } = await this.http.appeler<{ instant: string; frozen: boolean }>('GET', '/essai/horloge', { anonyme: true, signal });
+    return { instant, reelle: !frozen };
   }
 
   /** Recharge le jeu d'essai ; rend l'instant de l'horloge. */

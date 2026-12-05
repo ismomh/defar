@@ -174,6 +174,50 @@ class ProcessusTest {
         assertEquals(List.of(), attendus(id), "le circuit est fermé");
     }
 
+    @Test
+    void chaqueTransitionIndisponibleDitPourquoiSansRienDevoilerDePlus() {
+        String id = reservation("awa", "Revue", "2027-01-11T09:00", "2027-01-11T10:30", 30);
+        Map<?, ?> garde = (Map<?, ?>) valeur(socle.lire(R + "/" + id, "awa"), "_allowed.unavailable.soumettre");
+        Reponse refus = transition("awa", id, "soumettre", null);
+        assertEquals(Map.of("code", "condition", "message", valeur(refus, "detail"), "rule", "reservations:capaciteMax"), garde);
+        // Fatou n'a pas le rôle demandeur : la garde n'est pas évaluée pour elle.
+        assertEquals(Map.of("code", "forbidden", "message", "Vous ne pouvez pas déclencher « Soumettre »"),
+                valeur(socle.lire(R + "/" + id, "fatou"), "_allowed.unavailable.soumettre"));
+        assertEquals(200, socle.appeler("PATCH", R + "/" + id, "awa", Map.of("participants", 8)).statut());
+        reussie("awa", id, "soumettre", null);
+        Map<?, ?> vue = (Map<?, ?>) valeur(socle.lire(R + "/" + id, "awa"), "_allowed");
+        assertEquals(List.of("annuler"), vue.get("transitions"));
+        assertEquals(Map.of("soumettre", Map.of("code", "state", "message", "Impossible dans l'état « Soumise »"),
+                "valider", Map.of("code", "approval", "message", "En attente d'approbation : « Chef de service »"),
+                "rejeter", Map.of("code", "forbidden", "message", "Vous ne pouvez pas déclencher « Rejeter »")), vue.get("unavailable"));
+        assertTrue(((List<?>) valeur(socle.lire(R + "/" + id, "moussa"), "_allowed.transitions")).contains("valider"));
+    }
+
+    @Test
+    void uneTransitionSeValideABlancSansRienChanger() {
+        String id = reservation("awa", "Revue", "2027-01-11T09:00", "2027-01-11T10:30", 8);
+        reussie("awa", id, "soumettre", null);
+        int notifications = nombre("notifications");
+        int evenements = nombre("evenements");
+        Object version = valeur(socle.lire(R + "/" + id, "fatou"), "_version");
+        String chemin = R + "/" + id + "/transitions/rejeter/validate";
+        Reponse sansMotif = socle.appeler("POST", chemin, "fatou", null);
+        assertEquals(200, sansMotif.statut());
+        assertEquals("commentaire", valeur(sansMotif, "errors.0.path"));
+        assertEquals("required", valeur(sansMotif, "errors.0.code"));
+        assertEquals(Map.of("errors", List.of()), socle.appeler("POST", chemin, "fatou", Map.of("values", Map.of("commentaire", "Salle en travaux"))).corps());
+        assertEquals(Map.of("errors", List.of()), socle.appeler("POST", R + "/" + id + "/transitions/valider/validate", "moussa", null).corps());
+        Reponse apres = socle.lire(R + "/" + id, "fatou");
+        assertEquals("SOUMISE", valeur(apres, "statut"));
+        assertEquals(version, valeur(apres, "_version"));
+        assertEquals(List.of("A002"), attendus(id), "l'accord à blanc n'a pas fait avancer le circuit");
+        assertEquals(notifications, nombre("notifications"));
+        assertEquals(evenements, nombre("evenements"));
+        refus(socle.appeler("POST", chemin, "awa", null), 403, "transition-forbidden", null);
+        refus(socle.appeler("POST", R + "/" + id + "/transitions/soumettre/validate", "awa", null), 409, "transition-not-available", null);
+        refus(socle.appeler("POST", R + "/" + id + "/transitions/inconnue/validate", "fatou", null), 404, "not-found", null);
+    }
+
     // ---------------------------------------------------------------- circuits d'approbation
 
     @Test

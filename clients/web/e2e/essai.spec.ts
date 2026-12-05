@@ -20,9 +20,15 @@ test('changement de persona : l\'utilisateur, le menu et les données suivent', 
 });
 
 test('avance de l\'horloge de l\'essai', async ({ page }) => {
+  // L'horloge se lit (GET /api/essai/horloge) : rien ne l'avance tant qu'on ne le demande pas.
+  const avances: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/essai/horloge')) avances.push(r.postData() ?? ''); });
+  const lecture = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith('/api/essai/horloge'));
   await connecter(page, 'awa');
+  expect(await (await lecture).json()).toEqual({ instant: '2027-01-04T08:00:00Z', frozen: true });
   const horloge = page.locator('.df-essai-horloge');
   await expect(horloge).toHaveText('lundi 4 janvier 2027 à 08:00');
+  expect(avances).toEqual([]);
   await page.getByRole('button', { name: '+ 1 heure' }).click();
   await expect(horloge).toHaveText('lundi 4 janvier 2027 à 09:00');
   await page.getByRole('button', { name: '+ 1 jour' }).click();

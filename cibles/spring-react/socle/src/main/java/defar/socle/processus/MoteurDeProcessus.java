@@ -8,6 +8,7 @@ import defar.socle.donnees.Fragment;
 import defar.socle.donnees.Requete;
 import defar.socle.moteur.Acces;
 import defar.socle.moteur.Moteur;
+import defar.socle.moteur.Probleme;
 import defar.socle.moteur.Processus;
 import defar.socle.moteur.Session;
 
@@ -49,8 +50,8 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
-    public List<String> transitionsPossibles(Session session, String entite, Map<String, Object> enr, Acces acces) {
-        return workflow.transitionsPossibles(session, entite, enr, acces);
+    public Map<String, Object> transitionsPermises(Session session, String entite, Map<String, Object> enr, Acces acces) {
+        return workflow.transitionsPermises(session, entite, enr, acces);
     }
 
     @Override
@@ -118,6 +119,22 @@ public final class MoteurDeProcessus implements Processus {
             return null;
         });
         evenements.livrer();
+    }
+
+    @Override
+    public List<Map<String, Object>> verifierTransition(Session session, String entite, String id, String transition, Map<String, Object> corps) {
+        // Rien n'est livré : les événements émis sont annulés avec le reste.
+        return moteur.transaction(() -> moteur.magasin().essayer(() -> {
+            try {
+                workflow.declencher(session, entite, id, transition, corps);
+                return List.<Map<String, Object>>of();
+            } catch (Probleme probleme) {
+                if (!probleme.code().equals(Probleme.VALIDATION)) {
+                    throw probleme;
+                }
+                return probleme.erreurs();
+            }
+        }));
     }
 
     @Override

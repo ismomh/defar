@@ -57,7 +57,7 @@ L'horloge (`today`, `now`) est celle de l'application ; en mode essai elle peut 
 
 ## Règles nommées
 
-`{ "rule": "capaciteMax" }` ou `{ "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }` évalue la règle sur l'enregistrement courant, avec les paramètres donnés (eux-mêmes des expressions), et rend son résultat. Une règle « à implémenter » appelle son implémentation ; s'il n'y en a pas, l'évaluation échoue (erreur `not-implemented`), sauf en mode essai où le comportement par défaut de son usage s'applique (voir `docs/cibles/spring-react.md`).
+`{ "rule": "capaciteMax" }` ou `{ "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }` évalue la règle sur l'enregistrement courant, avec les paramètres donnés (eux-mêmes des expressions), et rend son résultat. Une règle « à implémenter » appelle son implémentation ; s'il n'y en a pas, l'évaluation échoue (erreur `not-implemented`), sauf en mode essai où le comportement par défaut de son usage s'applique (voir `docs/execution.md`, « Parties à implémenter »).
 
 ## Sous-ensemble traduisible en requête
 

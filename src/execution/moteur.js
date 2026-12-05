@@ -831,11 +831,8 @@ export class Moteur {
     }
     if (!enfant) {
       const modifiable = flux.modifiable(this, ref, enr);
-      sortie._allowed = {
-        update: acces.update && modifiable,
-        delete: acces.delete && modifiable,
-        transitions: flux.transitionsPossibles(this, session, ref, enr, acces),
-      };
+      const { transitions, unavailable } = flux.transitionsPermises(this, session, ref, enr, acces);
+      sortie._allowed = { update: acces.update && modifiable, delete: acces.delete && modifiable, transitions, unavailable };
       sortie._approval = flux.approbationEnCours(this, session, ref, enr.id);
     }
     const lien = (cible, x) => (x ? { id: x.id, _display: this.affichage(cible, x) } : null);
@@ -942,8 +939,8 @@ export class Moteur {
       const ordre = new Map(this.trier(lignes.map((l) => l.vue), sort).map((v, i) => [v.id, i]));
       lignes.sort((a, b) => ordre.get(a.enr.id) - ordre.get(b.enr.id));
     }
-    const size = Math.min(Math.max(Number(params.size) || 20, 1), 200);
-    const page = Math.max(Number(params.page) || 1, 1);
+    const size = Math.min(Math.max(Math.trunc(Number(params.size)) || 20, 1), 200);
+    const page = Math.max(Math.trunc(Number(params.page)) || 1, 1);
     const tranche = lignes.slice((page - 1) * size, page * size);
     return {
       items: tranche.map((l) => this.presenter(session, ref, l.enr, l.acces, { champs: params.fields })),
@@ -1128,6 +1125,30 @@ Object.assign(Moteur.prototype, {
     if (!enr || enr._deleted) return { id };
     const acces = this.acces(session, ref, enr);
     return acces.visible ? this.presenter(session, ref, enr, acces) : { id };
+  },
+
+  /**
+   * Validation à blanc d'une transition (POST …/transitions/{transition}/validate) : les mêmes contrôles
+   * que pour la déclencher, puis tout est annulé. Les refus de validation (422) sont rendus { errors } ;
+   * les autres (404, 403, 409, 400) restent des refus.
+   */
+  verifierTransition(session, ref, id, idTransition, corps) {
+    let erreurs = [];
+    const enCours = this.livraisonEnCours;
+    this.livraisonEnCours = true; // rien n'est livré : tout est annulé
+    try {
+      this.magasin.transaction(() => {
+        flux.declencher(this, session, ref, id, idTransition, corps);
+        throw new Probleme(200, 'essai-termine', '');
+      });
+    } catch (e) {
+      if (!(e instanceof Probleme)) throw e;
+      if (e.code === 'validation') erreurs = e.errors;
+      else if (e.code !== 'essai-termine') throw e;
+    } finally {
+      this.livraisonEnCours = enCours;
+    }
+    return { errors: erreurs };
   },
 
   /** Dépose un fichier : { name, contentType, content (base64), entity, attribute } → { id, name, size, contentType }. */

@@ -33,8 +33,8 @@ function parametresDeListe(requete) {
 }
 
 const paginer = (items, requete) => {
-  const size = Math.min(Math.max(Number(requete.size) || 20, 1), 200);
-  const page = Math.max(Number(requete.page) || 1, 1);
+  const size = Math.min(Math.max(Math.trunc(Number(requete.size)) || 20, 1), 200);
+  const page = Math.max(Math.trunc(Number(requete.page)) || 1, 1);
   return { items: items.slice((page - 1) * size, page * size), page, size, total: items.length };
 };
 
@@ -120,6 +120,7 @@ export function creerApi(moteur) {
     ['PATCH', 'data/:module/:entite/:id', ({ p, session, corps }) => ok(moteur.modifier(session, entiteDe(p), p.id, objet(corps)))],
     ['DELETE', 'data/:module/:entite/:id', ({ p, session }) => { moteur.supprimer(session, entiteDe(p), p.id); return ok(null, 204); }],
     ['POST', 'data/:module/:entite/:id/transitions/:transition', ({ p, session, corps }) => ok(moteur.transition(session, entiteDe(p), p.id, p.transition, corps ?? {}))],
+    ['POST', 'data/:module/:entite/:id/transitions/:transition/validate', ({ p, session, corps }) => ok(moteur.verifierTransition(session, entiteDe(p), p.id, p.transition, corps ?? {}))],
     ['GET', 'data/:module/:entite/:id/:relation', ({ p, session, requete }) => {
       const ref = entiteDe(p);
       const { enr, acces } = moteur.visible(session, ref, p.id);
@@ -163,6 +164,7 @@ export function creerApi(moteur) {
       if (!enr) introuvable(`aucun enregistrement de ${entity} n'a pour clé ${JSON.stringify(key)}`);
       return ok({ entity, id: enr.id });
     }), { anonyme: true }],
+    ['GET', 'essai/horloge', essai(() => ok({ instant: moteur.instant(), frozen: moteur.horlogeFigee !== null })), { anonyme: true }],
     ['POST', 'essai/horloge', essai(({ corps }) => {
       const { instant, avancer } = objet(corps);
       if (avancer !== undefined) {
@@ -173,7 +175,7 @@ export function creerApi(moteur) {
         moteur.figerHorloge(instant ?? null);
         flux.echeances(moteur);
       }
-      return ok({ instant: moteur.instant() });
+      return ok({ instant: moteur.instant(), frozen: moteur.horlogeFigee !== null });
     }), { anonyme: true }],
     ['POST', 'essai/evenement', essai(({ corps }) => {
       const { event, payload = {}, record = null } = objet(corps);

@@ -108,6 +108,15 @@ describe('opérations du contrat', () => {
     expect(appels[1]!.corps).toEqual({});
   });
 
+  it('valide une transition à blanc et rend ses erreurs de validation', async () => {
+    const { api, appels } = apiSimulee([{ errors: [{ path: 'motifRefus', code: 'required', message: 'Obligatoire' }] }, { errors: [] }]);
+    await expect(api.validerTransition('m:E', '1', 'refuser', { values: {}, _version: 4 })).resolves.toEqual([{ path: 'motifRefus', code: 'required', message: 'Obligatoire' }]);
+    await expect(api.validerTransition('m:E', '1', 'refuser', { values: { motifRefus: 'Non' } })).resolves.toEqual([]);
+    expect(appels[0]!.adresse).toBe('/api/data/m/E/1/transitions/refuser/validate');
+    expect(appels[0]!.corps).toEqual({ _version: 4 });
+    expect(appels[1]!.corps).toEqual({ values: { motifRefus: 'Non' } });
+  });
+
   it("évalue les conditions d'affichage d'un écran", async () => {
     const { api, appels } = apiSimulee([{ conditions: { 'm:estGrande': true } }, {}]);
     await expect(api.conditions('m:detail', { capacite: 40 })).resolves.toEqual({ 'm:estGrande': true });
@@ -149,16 +158,11 @@ describe('opérations du contrat', () => {
     expect(appels.every((a) => a.autorisation === undefined)).toBe(true);
   });
 
-  it("lit l'horloge figée sans la changer", async () => {
-    const { api, appels } = apiSimulee([{ instant: '2027-01-04T08:00:00Z' }]);
-    await expect(api.lireHorloge(() => Date.parse('2026-06-01T00:00:00Z'))).resolves.toEqual({ instant: '2027-01-04T08:00:00Z', reelle: false });
-    expect(appels).toHaveLength(1);
-    expect(appels[0]!.corps).toEqual({ avancer: 'PT0S' });
-  });
-
-  it("libère l'horloge quand elle suivait l'heure réelle", async () => {
-    const { api, appels } = apiSimulee([{ instant: '2026-06-01T00:00:00.500Z' }, { instant: '2026-06-01T00:00:01Z' }]);
-    await expect(api.lireHorloge(() => Date.parse('2026-06-01T00:00:00Z'))).resolves.toMatchObject({ reelle: true });
-    expect(appels[1]!.corps).toEqual({ instant: null });
+  it("lit l'horloge de l'essai sans la changer (GET /api/essai/horloge)", async () => {
+    const { api, appels } = apiSimulee([{ instant: '2027-01-04T08:00:00Z', frozen: true }, { instant: '2026-06-01T00:00:00.500Z', frozen: false }]);
+    await expect(api.lireHorloge()).resolves.toEqual({ instant: '2027-01-04T08:00:00Z', reelle: false });
+    await expect(api.lireHorloge()).resolves.toEqual({ instant: '2026-06-01T00:00:00.500Z', reelle: true });
+    expect(appels.map((a) => `${a.methode} ${a.adresse}`)).toEqual(['GET /api/essai/horloge', 'GET /api/essai/horloge']);
+    expect(appels.every((a) => a.autorisation === undefined)).toBe(true);
   });
 });

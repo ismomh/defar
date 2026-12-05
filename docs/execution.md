@@ -66,7 +66,7 @@ Rend la table des noms `_ref` → `{ entity, id }`.
 ## Horloge
 
 - L'horloge de l'application donne « maintenant » à toutes les expressions (`now`, `today`), à `notInPast`, à l'audit, aux événements, aux notifications et aux échéances. « Aujourd'hui » est la date courante **dans le fuseau de l'application** (`app.locale.timezone`).
-- En mode essai, elle est **figée** sur `clock` du jeu d'essai (une valeur sans décalage est lue dans le fuseau de l'application) ; `POST /api/essai/horloge` la fige ailleurs, la libère (`null`) ou l'avance d'une durée ISO 8601, puis traite les échéances. `--horloge-reelle` la libère et traite les échéances chaque minute.
+- En mode essai, elle est **figée** sur `clock` du jeu d'essai (une valeur sans décalage est lue dans le fuseau de l'application) ; `POST /api/essai/horloge` la fige ailleurs, la libère (`null`) ou l'avance d'une durée ISO 8601, puis traite les échéances ; `GET /api/essai/horloge` la lit (`{ instant, frozen }`) sans la changer. `--horloge-reelle` la libère et traite les échéances chaque minute.
 - Les durées sont **fixes** : un jour vaut 24 heures, une semaine 7 jours, un mois 30 jours, une année 365 jours (`dureeEnMs`).
 
 ## Droits et cloisonnement
@@ -88,7 +88,7 @@ Garanti :
 Forme d'un enregistrement : [contrat, « Enregistrement »](contrat-api.md#enregistrement). Garanti en plus :
 
 - `_display` : valeur de l'attribut `display`, sinon `"<libellé singulier> <6 derniers caractères de l'id>"`.
-- `_allowed.update` / `.delete` : droit cumulé **et** enregistrement dans un état modifiable (`editableStates` de chacun de ses workflows ; toujours, sans workflow). `_allowed.transitions` : transitions dont l'état de départ correspond, que l'utilisateur a le droit de déclencher et dont la garde est vraie.
+- `_allowed.update` / `.delete` : droit cumulé **et** enregistrement dans un état modifiable (`editableStates` de chacun de ses workflows ; toujours, sans workflow). `_allowed.transitions` : transitions dont l'état de départ correspond, que l'utilisateur a le droit de déclencher et dont la garde est vraie. `_allowed.unavailable` : pour chacune des autres, le premier contrôle qui échoue (`state`, `approval`, `forbidden`, `condition`) et son message ; la garde n'est évaluée que pour qui a le droit de déclencher (`docs/contrat-api.md`, « Enregistrement »).
 - `_approval` : le premier circuit ouvert sur l'enregistrement (forme du contrat), ou `null`.
 - Les enfants d'une composition sont servis complets (tous leurs membres sauf le lien caché), sans `_allowed` ni `_approval`.
 - `oneToMany` sans composition, et le côté non porteur d'une `manyToMany`, sont absents ; on les lit par `/api/data/{module}/{Entité}/{id}/{relation}` (même filtrage de droits que la liste de l'entité cible).
@@ -227,6 +227,8 @@ Puis :
 - **Sinon** (ou si c'est le système qui déclenche) : la transition est **franchie**.
 
 La réponse est l'enregistrement vu par l'utilisateur, ou `{ "id" }` s'il ne le voit plus.
+
+`POST …/transitions/{transition}/validate` (validation à blanc) fait la même chose dans une transaction qui est toujours annulée, sans rien livrer : il rend `{ errors }` pour un refus `422` et laisse passer les autres refus.
 
 ### Franchir une transition
 
@@ -370,5 +372,6 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 - Les erreurs de validation des enfants d'une composition sont rendues **seules** (le parent n'est pas contrôlé) ; le contrat dit « toutes les erreurs ensemble ».
 - Modification ou suppression d'un identifiant inexistant sans aucun droit sur l'entité : `404` (la lecture rend `403` dans ce cas ; le contrat met le droit sur l'entité en premier).
 - Tâches : `reject` et `late` sont **absents** quand il n'y a pas de transition de rejet ou pas de délai, au lieu de `null` / `false`.
-- `/api/meta/public` : `trial` est absent hors mode essai (au lieu de `false`). `/api/meta/session` ajoute `description` (libellé du persona).
+- `/api/meta/public` : `trial` est absent hors mode essai (au lieu de `false`).
+- Refus `409` d'une transition qui ne part pas de l'état courant : son message nomme l'état, même pour un utilisateur qui ne lit pas l'attribut d'état (le motif `state` de `_allowed.unavailable`, lui, ne le nomme pas).
 - Le code `minLength` cité par le contrat n'est jamais produit (le domaine n'a pas d'option `minLength`) ; `precision` n'est pas contrôlée.

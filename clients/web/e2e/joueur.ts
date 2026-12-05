@@ -669,6 +669,21 @@ export class Joueur {
       }
       return;
     }
+    // Bouton désactivé : la condition de la transition n'est pas remplie ; son motif est en infobulle.
+    if (await bouton.first().isDisabled() && (await bouton.first().getAttribute('data-motif')) === 'condition') {
+      expect(refus, 'la transition est proposée désactivée alors que le scénario la déclenche').toBe(true);
+      await bouton.first().locator('xpath=ancestor::*[contains(@class, "df-transition-indisponible")][1]').hover();
+      const bulle = this.page.locator('.ant-tooltip:visible');
+      await expect(bulle).toBeVisible();
+      const texte = propre(await bulle.innerText());
+      expect(texte, 'le motif de l\'indisponibilité est affiché').toBe(propre(await bouton.first().getAttribute('aria-description') ?? ''));
+      const regle = await bouton.first().getAttribute('data-regle');
+      const probleme = { code: 'transition-not-available', detail: texte, errors: regle ? [{ path: '', code: 'rule', rule: regle, message: texte }] : [] };
+      if (typeof x.refused === 'string') expect(motifs(probleme), `action : refus attendu « ${x.refused} »`).toContain(x.refused);
+      await this.page.mouse.move(0, 0);
+      this.note('action', 'ecran', `bouton désactivé, motif en infobulle : ${texte}`);
+      return;
+    }
     const definition = (this.modele.workflows as Objet[]).flatMap((w) => (w.entity === instance.entity ? w.transitions as Objet[] : [])).find((t) => t.id === transition);
     const exiges: string[] = definition?.requires ?? [];
     const hors = Object.keys(etape.with ?? {}).filter((nom) => !exiges.includes(nom));
@@ -678,7 +693,8 @@ export class Joueur {
     }
     const depuis = this.reponses.length;
     await bouton.first().click();
-    const estTransition = (r: Reponse) => r.url.includes('/transitions/') || (Joueur.estIssueDEcriture(r) && (r.url.endsWith('/validate') || r.status >= 400));
+    // La validation à blanc de la transition (…/transitions/t/validate) ne compte que si elle a trouvé des erreurs.
+    const estTransition = (r: Reponse) => (r.url.includes('/transitions/') && !r.url.endsWith('/validate')) || (Joueur.estIssueDEcriture(r) && (r.url.endsWith('/validate') || r.status >= 400));
     if (exiges.length) {
       const fenetre = this.page.locator('.ant-modal:visible').filter({ has: this.page.locator('[id^="df-transition-"]') });
       await expect(fenetre).toBeVisible();
@@ -842,9 +858,16 @@ export class Joueur {
       const o = await this.ouvrir(instance, besoin);
       expect(o.etat, `${nom} : l'enregistrement s'ouvre`).toBe('ouvert');
       const bouton = this.racine().locator(besoin.transition ? `[data-transition="${besoin.transition}"]:visible` : `[data-operation="${besoin.operation}"]:visible`);
-      if (attendu) await expect(bouton.first(), `${nom} : bouton proposé`).toBeVisible();
-      else await expect(bouton, `${nom} : bouton absent`).toHaveCount(0);
-      this.note(nom, 'ecran', attendu ? 'bouton proposé' : 'bouton absent');
+      // Une transition dont seule la condition manque est proposée désactivée, avec son motif.
+      const actif = bouton.and(this.page.locator(':not([disabled])'));
+      if (attendu) {
+        await expect(actif.first(), `${nom} : bouton proposé`).toBeVisible();
+        this.note(nom, 'ecran', 'bouton proposé');
+      } else {
+        await expect(actif, `${nom} : bouton absent ou désactivé`).toHaveCount(0);
+        const motif = await bouton.count() ? await bouton.first().getAttribute('aria-description') : null;
+        this.note(nom, 'ecran', motif ? `bouton désactivé : ${motif}` : 'bouton absent');
+      }
     }
   }
 

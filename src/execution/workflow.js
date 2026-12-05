@@ -79,16 +79,62 @@ function autorise(moteur, session, enr, w, t, acces) {
   return acces.update;
 }
 
-/** Transitions que l'utilisateur peut déclencher maintenant sur l'enregistrement. */
-export function transitionsPossibles(moteur, session, ref, enr, acces = moteur.acces(session, ref, enr)) {
-  const possibles = [];
+const majuscule = (texte) => (texte ? texte[0].toUpperCase() + texte.slice(1) : texte);
+
+/** Libellé de l'état de l'enregistrement dans le workflow (le code, faute de libellé). */
+function libelleEtat(moteur, ref, enr, w) {
+  const e = moteur.modele.entities[ref];
+  return moteur.modele.enums[e.members[w.stateField]?.enum]?.values.find((x) => x.code === enr[w.stateField])?.label ?? enr[w.stateField];
+}
+
+/**
+ * Motif pour lequel l'utilisateur ne peut pas déclencher la transition maintenant ({ code, message,
+ * rule? }), ou null s'il le peut. Les contrôles suivent l'ordre de declencher ; la garde n'est évaluée
+ * que pour qui a le droit de déclencher, et un motif ne dit rien que l'utilisateur ne puisse déjà lire
+ * (docs/contrat-api.md, « Enregistrement ») :
+ *  - state : l'état n'est pas un état de départ (son libellé, si l'utilisateur lit l'attribut d'état) ;
+ *  - approval : transition soumise à approbation, circuit ouvert, l'utilisateur n'est pas attendu ;
+ *  - forbidden : l'utilisateur n'a pas le droit de la déclencher ;
+ *  - condition : la garde est fausse (message et règle, comme dans le refus 409).
+ */
+function indisponibilite(moteur, session, ref, enr, w, t, acces) {
+  if (!t.from.includes(enr[w.stateField])) {
+    const lisible = session.systeme || acces.niveau(w.stateField) !== 'none';
+    return { code: 'state', message: lisible ? `Impossible dans l'état « ${libelleEtat(moteur, ref, enr, w)} »` : 'Impossible dans l\'état actuel' };
+  }
+  if (!autorise(moteur, session, enr, w, t, acces)) {
+    const circuit = t.approval ? ouvertes(moteur, enr.id).find((a) => a.transition === t.id) : null;
+    if (circuit) {
+      const etapes = circuit.steps.filter((s) => s.status === 'pending').map((s) => `« ${s.label} »`);
+      return { code: 'approval', message: etapes.length ? `En attente d'approbation : ${etapes.join(', ')}` : 'En attente d\'approbation' };
+    }
+    return { code: 'forbidden', message: `Vous ne pouvez pas déclencher « ${t.label} »` };
+  }
+  const refus = garde(moteur, session, ref, enr, t);
+  if (refus) return sansVide({ code: 'condition', message: majuscule(refus.message), rule: refus.errors[0]?.rule });
+  return null;
+}
+
+/**
+ * Transitions de l'enregistrement pour l'utilisateur : celles qu'il peut déclencher maintenant
+ * (transitions) et, pour chacune des autres, le motif (unavailable).
+ */
+export function transitionsPermises(moteur, session, ref, enr, acces = moteur.acces(session, ref, enr)) {
+  const transitions = [];
+  const unavailable = {};
   for (const w of moteur.workflowsDe.get(ref) ?? []) {
     for (const t of w.transitions) {
-      if (!t.from.includes(enr[w.stateField]) || !autorise(moteur, session, enr, w, t, acces)) continue;
-      if (garde(moteur, session, ref, enr, t) === null) possibles.push(t.id);
+      const motif = indisponibilite(moteur, session, ref, enr, w, t, acces);
+      if (motif === null) transitions.push(t.id);
+      else unavailable[t.id] ??= motif;
     }
   }
-  return possibles;
+  return { transitions, unavailable };
+}
+
+/** Transitions que l'utilisateur peut déclencher maintenant sur l'enregistrement. */
+export function transitionsPossibles(moteur, session, ref, enr, acces = moteur.acces(session, ref, enr)) {
+  return transitionsPermises(moteur, session, ref, enr, acces).transitions;
 }
 
 /** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur (_approval), ou null. */
@@ -352,8 +398,7 @@ export function declencher(moteur, session, ref, id, idTransition, corps = {}) {
     if (!trouvee) refuser(404, 'not-found', `« ${idTransition} » n'est pas une transition de « ${e.name} »`);
     const { w, t } = trouvee;
     if (!t.from.includes(enr[w.stateField])) {
-      const etat = moteur.modele.enums[e.members[w.stateField]?.enum]?.values.find((x) => x.code === enr[w.stateField])?.label ?? enr[w.stateField];
-      refuser(409, 'transition-not-available', `« ${t.label} » n'est pas possible dans l'état « ${etat} »`);
+      refuser(409, 'transition-not-available', `« ${t.label} » n'est pas possible dans l'état « ${libelleEtat(moteur, ref, enr, w)} »`);
     }
     if (!autorise(moteur, session, enr, w, t, acces)) interdit(`vous ne pouvez pas déclencher « ${t.label} » sur « ${moteur.affichage(ref, enr)} »`, 'transition-forbidden');
     if (corps._version !== undefined && e.behaviors.optimisticLock && corps._version !== enr._version) {

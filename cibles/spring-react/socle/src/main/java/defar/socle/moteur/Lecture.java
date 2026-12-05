@@ -128,7 +128,7 @@ public final class Lecture {
             Map<String, Object> permis = new LinkedHashMap<>();
             permis.put("update", acces.modification() && modifiable);
             permis.put("delete", acces.suppression() && modifiable);
-            permis.put("transitions", moteur.processus().transitionsPossibles(session, ref, enr, acces));
+            permis.putAll(moteur.processus().transitionsPermises(session, ref, enr, acces));
             sortie.put("_allowed", permis);
             sortie.put("_approval", moteur.processus().approbationEnCours(session, ref, (String) enr.get(Magasin.ID)));
         }
