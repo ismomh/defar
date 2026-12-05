@@ -5,7 +5,7 @@
 ## Référence
 
 - Direction du projet : [`docs/orientation.md`](docs/orientation.md). La fabrique est « éclairée sur le modèle, éteinte sur le code » : le socle d'une cible **exécute le modèle** (pas de génération de code par application), on relit le modèle, les scénarios et le bon de livraison, jamais le code produit.
-- Spécification du métamodèle : [`docs/metamodele.md`](docs/metamodele.md) (manifeste, modules, fonctionnalités, domaine, écrans, règles, workflows, sécurité, événements, données, personas, scénarios), avec des exemples JSON.
+- Spécification du métamodèle : [`docs/metamodele.md`](docs/metamodele.md) (manifeste, modules, fonctionnalités, domaine, écrans, règles, workflows, sécurité, événements), avec des exemples JSON ; jeux de données, personas (`trial.json`) et scénarios : [`docs/scenarios.md`](docs/scenarios.md).
 - Contrat entre le serveur et les clients d'une application fabriquée : [`docs/contrat-api.md`](docs/contrat-api.md).
 - Modèle résolu `defar-modele/1` (ce qu'exécutent le moteur de référence et les cibles) : [`docs/modele-resolu.md`](docs/modele-resolu.md) ; comportement à reproduire derrière chaque appel : [`docs/execution.md`](docs/execution.md) ; format et exécution des scénarios : [`docs/scenarios.md`](docs/scenarios.md).
 

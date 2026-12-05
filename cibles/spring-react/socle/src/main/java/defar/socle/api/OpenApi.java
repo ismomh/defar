@@ -1,0 +1,526 @@
+package defar.socle.api;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Document OpenAPI 3.1 de l'application ({@code GET /api/openapi.json}, docs/contrat-api.md) : le contrat
+ * d'API décrit pour l'utilisateur courant, déduit de ce que lui sert {@code /api/meta/app} et des API
+ * déclarées des fonctionnalités qui lui sont ouvertes. Portage de {@code src/execution/openapi.js} :
+ * même entrée, même document.
+ */
+final class OpenApi {
+
+    private OpenApi() {
+    }
+
+    // ---------------------------------------------------------------- petits constructeurs
+
+    /** Table ordonnée, à partir de paires clé, valeur. */
+    static Map<String, Object> o(Object... paires) {
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        for (int i = 0; i < paires.length; i += 2) {
+            sortie.put((String) paires[i], paires[i + 1]);
+        }
+        return sortie;
+    }
+
+    private static Map<String, Object> ref(String nom) {
+        return o("$ref", "#/components/schemas/" + nom);
+    }
+
+    private static Map<String, Object> parametre(String nom) {
+        return o("$ref", "#/components/parameters/" + nom);
+    }
+
+    private static final Map<String, Object> PROBLEME = o("$ref", "#/components/responses/Probleme");
+    private static final List<Object> LISTE = List.of(parametre("page"), parametre("size"), parametre("sort"), parametre("q"),
+            parametre("filter"), parametre("fields"), parametre("screen"));
+    private static final List<Object> PAGINATION = List.of(parametre("page"), parametre("size"));
+
+    private static Map<String, Object> nul() {
+        return o("type", "null");
+    }
+
+    private static Map<String, Object> nullable(Map<String, Object> schema) {
+        if (!schema.containsKey("type")) {
+            return o("anyOf", List.of(schema, nul()));
+        }
+        Map<String, Object> s = new LinkedHashMap<>(schema);
+        s.put("type", List.of(schema.get("type"), "null"));
+        if (s.get("enum") instanceof List<?> valeurs) {
+            List<Object> avecNul = new ArrayList<>(valeurs);
+            avecNul.add(null);
+            s.put("enum", avecNul);
+        }
+        return s;
+    }
+
+    private static String nomDe(String ref) {
+        return ref.replaceFirst(":", ".");
+    }
+
+    private static Map<String, Object> json(Object schema) {
+        return o("application/json", o("schema", schema));
+    }
+
+    private static Map<String, Object> reponse(String description, Object schema) {
+        return schema != null ? o("description", description, "content", json(schema)) : o("description", description);
+    }
+
+    private static Map<String, Object> reponses(Object code, Map<String, Object> reussite) {
+        return o(String.valueOf(code), reussite, "default", PROBLEME);
+    }
+
+    private static Map<String, Object> operation(String id, String resume, String module, Consumer<Map<String, Object>> plus) {
+        Map<String, Object> op = o("operationId", id, "summary", resume, "tags", List.of(module));
+        plus.accept(op);
+        return op;
+    }
+
+    private static Map<String, Object> page(Object items) {
+        return o("type", "object",
+                "required", List.of("items", "page", "size", "total"),
+                "properties", o("items", o("type", "array", "items", items), "page", o("type", "integer"), "size", o("type", "integer"),
+                        "total", o("type", "integer")));
+    }
+
+    private static Map<?, ?> table(Object valeur) {
+        return valeur instanceof Map<?, ?> table ? table : Map.of();
+    }
+
+    private static String texte(Object valeur, String defaut) {
+        return valeur instanceof String texte ? texte : defaut;
+    }
+
+    // ---------------------------------------------------------------- schémas
+
+    private static Map<String, Object> schemaAttribut(Map<?, ?> meta, Map<?, ?> m, boolean ecriture) {
+        Map<String, Object> s;
+        switch (texte(m.get("type"), "")) {
+            case "text", "phone" -> s = o("type", "string");
+            case "email" -> s = o("type", "string", "format", "email");
+            case "url" -> s = o("type", "string", "format", "uri");
+            case "enum" -> {
+                List<Object> codes = new ArrayList<>();
+                if (table(table(meta.get("enums")).get(m.get("enum"))).get("values") instanceof List<?> valeurs) {
+                    valeurs.forEach(v -> codes.add(table(v).get("code")));
+                }
+                s = o("type", "string", "enum", codes);
+            }
+            case "integer" -> s = o("type", "integer");
+            case "decimal", "amount" -> s = o("type", "number");
+            case "boolean" -> s = o("type", "boolean");
+            case "date" -> s = o("type", "string", "format", "date");
+            case "datetime" -> s = o("type", "string", "format", "date-time");
+            case "time" -> s = o("type", "string", "pattern", "^\\d{2}:\\d{2}(:\\d{2})?$");
+            case "file", "image" -> {
+                // En écriture, un fichier déposé se désigne par son identifiant (ou { id }), comme un lien.
+                return nullable(ref(ecriture ? "LienEcrit" : "Fichier"));
+            }
+            default -> s = o();
+        }
+        if (m.get("maxLength") instanceof Number n) {
+            s.put("maxLength", n);
+        }
+        if (m.get("pattern") instanceof String motif) {
+            s.put("pattern", "^(?:" + motif + ")$");
+        }
+        if (m.get("min") instanceof Number n && !"string".equals(s.get("type"))) {
+            s.put("minimum", n);
+        }
+        if (m.get("max") instanceof Number n && !"string".equals(s.get("type"))) {
+            s.put("maximum", n);
+        }
+        return s.containsKey("type") ? nullable(s) : s;
+    }
+
+    /** Schéma d'un membre, ou {@code null} s'il ne figure pas dans l'enregistrement (oneToMany sans composition). */
+    private static Map<String, Object> schemaMembre(Map<?, ?> meta, Map<?, ?> m, boolean ecriture) {
+        Map<String, Object> s;
+        if ("relation".equals(m.get("kind"))) {
+            Map<String, Object> lien = ecriture ? ref("LienEcrit") : ref("Lien");
+            String relation = texte(m.get("relation"), "");
+            if (Boolean.TRUE.equals(m.get("composition"))) {
+                s = o("type", "array", "items", ref(nomDe((String) m.get("target")) + (ecriture ? ".ecriture" : "")));
+            } else if (relation.equals("manyToOne") || relation.equals("oneToOne")) {
+                s = nullable(lien);
+            } else if (relation.equals("manyToMany")) {
+                s = o("type", "array", "items", lien);
+            } else {
+                return null;
+            }
+        } else {
+            s = schemaAttribut(meta, m, ecriture);
+        }
+        Map<String, Object> plus = o("title", m.get("label"));
+        if (m.get("description") instanceof String description) {
+            plus.put("description", description);
+        }
+        if (!ecriture && "read".equals(m.get("access"))) {
+            plus.put("readOnly", true);
+        }
+        Map<String, Object> sortie;
+        if (s.containsKey("$ref")) {
+            sortie = o("allOf", List.of(s));
+        } else {
+            sortie = new LinkedHashMap<>(s);
+        }
+        sortie.putAll(plus);
+        return sortie;
+    }
+
+    private static void schemasEntite(Map<?, ?> meta, String ref, Map<?, ?> e, Map<String, Object> schemas) {
+        boolean enfant = e.get("compositionOf") != null;
+        Map<?, ?> comportements = table(e.get("behaviors"));
+        Map<String, Object> lu = o("id", o("type", "string"), "_display", o("type", "string"));
+        if (Boolean.TRUE.equals(comportements.get("optimisticLock"))) {
+            lu.put("_version", o("type", "integer"));
+        }
+        if (Boolean.TRUE.equals(comportements.get("audit"))) {
+            lu.put("_audit", ref("Audit"));
+        }
+        if (!enfant) {
+            lu.put("_allowed", ref("Permissions"));
+            lu.put("_approval", nullable(ref("Approbation")));
+        }
+        Map<String, Object> ecrit = o();
+        if (enfant) {
+            ecrit.put("id", o("type", "string"));
+        }
+        if (Boolean.TRUE.equals(comportements.get("optimisticLock")) && !enfant) {
+            ecrit.put("_version", o("type", "integer"));
+        }
+        table(e.get("members")).forEach((nom, membre) -> {
+            Map<?, ?> m = table(membre);
+            Map<String, Object> s = schemaMembre(meta, m, false);
+            if (s == null) {
+                return;
+            }
+            lu.put((String) nom, s);
+            if ("write".equals(m.get("access")) && !Boolean.TRUE.equals(m.get("computed"))) {
+                ecrit.put((String) nom, schemaMembre(meta, m, true));
+            }
+        });
+        Object titre = table(e.get("label")).get("singular") != null ? table(e.get("label")).get("singular") : e.get("name");
+        Map<String, Object> lecture = o("type", "object", "title", titre);
+        if (e.get("description") instanceof String description) {
+            lecture.put("description", description);
+        }
+        lecture.put("required", List.of("id", "_display"));
+        lecture.put("properties", lu);
+        schemas.put(nomDe(ref), lecture);
+        schemas.put(nomDe(ref) + ".ecriture", o("type", "object", "title", titre + " (écriture)", "properties", ecrit,
+                "patternProperties", o("^_", o()), "additionalProperties", false));
+    }
+
+    // ---------------------------------------------------------------- chemins
+
+    private static void cheminsEntite(Map<?, ?> meta, String ref, Map<?, ?> e, Map<String, Object> chemins) {
+        String module = (String) e.get("module");
+        String base = "/api/data/" + module + "/" + e.get("name");
+        Map<String, Object> lu = ref(nomDe(ref));
+        Map<String, Object> corps = o("required", true, "content", json(ref(nomDe(ref) + ".ecriture")));
+        String n = nomDe(ref);
+        String libelle = texte(table(e.get("label")).get("plural"), (String) e.get("name"));
+        Map<String, Object> id = parametre("id");
+        boolean creer = Boolean.TRUE.equals(e.get("create"));
+        boolean modifier = Boolean.TRUE.equals(e.get("update"));
+        boolean supprimer = Boolean.TRUE.equals(e.get("delete"));
+
+        Map<String, Object> liste = o("get", operation("lister." + n, "Liste : " + libelle, module, op -> {
+            op.put("parameters", LISTE);
+            op.put("responses", reponses(200, reponse("Liste paginée", page(lu))));
+        }));
+        if (creer) {
+            liste.put("post", operation("creer." + n, "Création : " + libelle, module, op -> {
+                op.put("requestBody", corps);
+                op.put("responses", reponses(201, reponse("Enregistrement créé", lu)));
+            }));
+        }
+        chemins.put(base, liste);
+        if (creer) {
+            chemins.put(base + "/defaults", o("get", operation("defauts." + n, "Valeurs par défaut : " + libelle, module,
+                    op -> op.put("responses", reponses(200, reponse("Valeurs par défaut (sans id)", o("type", "object")))))));
+        }
+        if (creer || modifier) {
+            chemins.put(base + "/validate", o("post", operation("valider." + n, "Validation sans enregistrement : " + libelle, module, op -> {
+                op.put("requestBody", corps);
+                op.put("responses", reponses(200, reponse("Erreurs de validation", ref("Erreurs"))));
+            })));
+        }
+        Map<String, Object> un = o("parameters", List.of(id), "get", operation("lire." + n, "Lecture : " + libelle, module,
+                op -> op.put("responses", reponses(200, reponse("Enregistrement", lu)))));
+        if (modifier) {
+            un.put("patch", operation("modifier." + n, "Modification : " + libelle, module, op -> {
+                op.put("requestBody", corps);
+                op.put("responses", reponses(200, reponse("Enregistrement modifié", lu)));
+            }));
+        }
+        if (supprimer) {
+            un.put("delete", operation("supprimer." + n, "Suppression : " + libelle, module, op -> op.put("responses", reponses(204, reponse("Supprimé", null)))));
+        }
+        chemins.put(base + "/{id}", un);
+
+        table(e.get("members")).forEach((nom, membre) -> {
+            Map<?, ?> m = table(membre);
+            String relation = texte(m.get("relation"), "");
+            if (!"relation".equals(m.get("kind")) || Boolean.TRUE.equals(m.get("composition")) || !(relation.equals("oneToMany") || relation.equals("manyToMany"))) {
+                return;
+            }
+            Object cible = table(meta.get("entities")).containsKey(m.get("target")) ? ref(nomDe((String) m.get("target"))) : o("type", "object");
+            chemins.put(base + "/{id}/" + nom, o("parameters", List.of(id),
+                    "get", operation("lies." + n + "." + nom, m.get("label") + " (enregistrements liés)", module, op -> {
+                        op.put("parameters", LISTE);
+                        op.put("responses", reponses(200, reponse("Liste paginée", page(cible))));
+                    })));
+        });
+
+        if (meta.get("workflows") instanceof List<?> workflows) {
+            for (Object workflow : workflows) {
+                Map<?, ?> w = table(workflow);
+                if (!ref.equals(w.get("entity")) || !(w.get("transitions") instanceof List<?> transitions)) {
+                    continue;
+                }
+                for (Object transition : transitions) {
+                    Map<?, ?> t = table(transition);
+                    String tid = (String) t.get("id");
+                    String tLibelle = texte(t.get("label"), tid);
+                    Map<String, Object> corpsTransition = o("content", json(ref("CorpsTransition")));
+                    Map<String, Object> seulementId = o("type", "object", "required", List.of("id"), "properties", o("id", o("type", "string")));
+                    chemins.put(base + "/{id}/transitions/" + tid, o("parameters", List.of(id),
+                            "post", operation("transition." + n + "." + tid, "Transition : " + tLibelle, module, op -> {
+                                op.put("requestBody", corpsTransition);
+                                op.put("responses", reponses(200, reponse("L'enregistrement, ou { id } s'il n'est plus visible", o("anyOf", List.of(lu, seulementId)))));
+                            })));
+                    chemins.put(base + "/{id}/transitions/" + tid + "/validate", o("parameters", List.of(id),
+                            "post", operation("validerTransition." + n + "." + tid, "Validation à blanc : " + tLibelle, module, op -> {
+                                op.put("requestBody", corpsTransition);
+                                op.put("responses", reponses(200, reponse("Erreurs de validation", ref("Erreurs"))));
+                            })));
+                }
+            }
+        }
+    }
+
+    private static void cheminsApis(Map<?, ?> meta, List<Map<String, Object>> apis, Map<String, Object> chemins) {
+        Map<?, ?> entites = table(meta.get("entities"));
+        for (Map<String, Object> def : apis) {
+            String[] parties = ((String) def.get("id")).split(":", 2);
+            String module = parties[0];
+            String nom = parties[1];
+            String version = def.get("version") == null ? "1" : defar.socle.moteur.Moteur.texte(def.get("version"));
+            String base = "external".equals(def.get("visibility")) ? "/api/external/v" + version + "/" + module + "/" + nom : "/api/services/" + module + "/" + nom;
+            boolean connue = def.get("entity") != null && entites.containsKey(def.get("entity"));
+            Object lu = connue ? ref(nomDe((String) def.get("entity"))) : o("type", "object");
+            Object ecrit = connue ? ref(nomDe((String) def.get("entity")) + ".ecriture") : o("type", "object");
+            String operationApi = texte(def.get("operation"), "");
+            String methode = switch (operationApi) {
+                case "list", "read" -> "get";
+                case "create", "transition", "custom" -> "post";
+                case "update" -> "patch";
+                case "delete" -> "delete";
+                default -> null;
+            };
+            if (methode == null) {
+                continue;
+            }
+            boolean surEnregistrement = List.of("read", "update", "delete", "transition").contains(operationApi);
+            Object[] reussite = switch (operationApi) {
+                case "list" -> new Object[] {200, reponse("Liste paginée", page(lu))};
+                case "read" -> new Object[] {200, reponse("Enregistrement", lu)};
+                case "create" -> new Object[] {201, reponse("Enregistrement créé", lu)};
+                case "update" -> new Object[] {200, reponse("Enregistrement modifié", lu)};
+                case "delete" -> new Object[] {204, reponse("Supprimé", null)};
+                case "transition" -> new Object[] {200, reponse("Enregistrement", lu)};
+                default -> new Object[] {200, reponse("Résultat", o())};
+            };
+            Map<String, Object> op = operation("api." + nomDe((String) def.get("id")), texte(def.get("label"), (String) def.get("id")), module, plus -> {
+                switch (operationApi) {
+                    case "list" -> plus.put("parameters", LISTE);
+                    case "create", "update" -> plus.put("requestBody", o("required", true, "content", json(ecrit)));
+                    case "transition" -> plus.put("requestBody", o("content", json(ref("CorpsTransition"))));
+                    case "custom" -> plus.put("requestBody", o("content", json(o("type", "object"))));
+                    default -> { }
+                }
+                @SuppressWarnings("unchecked")
+                Map<String, Object> succes = (Map<String, Object>) reussite[1];
+                plus.put("responses", reponses(reussite[0], succes));
+            });
+            if (def.get("description") instanceof String description) {
+                op.put("description", description);
+            }
+            if (def.get("fields") instanceof List<?> champs) {
+                // Seulement les attributs que l'utilisateur voit (rien de plus que /api/meta/app).
+                Map<?, ?> membres = table(table(entites.get(def.get("entity"))).get("members"));
+                op.put("x-defar-fields", champs.stream().filter(membres::containsKey).toList());
+            }
+            if (surEnregistrement) {
+                chemins.put(base + "/{recordId}", o("parameters", List.of(parametre("recordId")), methode, op));
+            } else {
+                chemins.put(base, o(methode, op));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- objets communs
+
+    private static Map<String, Object> composants() {
+        Map<String, Object> s = new LinkedHashMap<>();
+        Map<String, Object> chaine = o("type", "string");
+        s.put("Probleme", o("type", "object",
+                "required", List.of("type", "title", "status", "code"),
+                "properties", o("type", chaine, "title", chaine, "status", o("type", "integer"), "code", chaine, "detail", chaine,
+                        "errors", o("type", "array", "items", ref("Erreur")))));
+        s.put("Erreur", o("type", "object",
+                "required", List.of("path", "code", "message"),
+                "properties", o("path", chaine, "code", chaine, "message", chaine, "rule", chaine)));
+        s.put("Erreurs", o("type", "object", "required", List.of("errors"), "properties", o("errors", o("type", "array", "items", ref("Erreur")))));
+        s.put("Lien", o("type", "object", "required", List.of("id", "_display"), "properties", o("id", chaine, "_display", chaine)));
+        s.put("LienEcrit", o("anyOf", List.of(chaine, o("type", "object", "required", List.of("id"), "properties", o("id", chaine)))));
+        s.put("Fichier", o("type", "object",
+                "required", List.of("id", "name", "size", "contentType"),
+                "properties", o("id", chaine, "name", chaine, "size", o("type", "integer"), "contentType", chaine)));
+        s.put("Utilisateur", o("type", "object", "required", List.of("login", "label"),
+                "properties", o("login", o("type", List.of("string", "null")), "label", chaine)));
+        Map<String, Object> instant = o("type", "string", "format", "date-time");
+        s.put("Audit", o("type", "object",
+                "properties", o("createdBy", ref("Utilisateur"), "createdAt", instant, "updatedBy", ref("Utilisateur"), "updatedAt", instant)));
+        s.put("Permissions", o("type", "object",
+                "required", List.of("update", "delete", "transitions", "unavailable"),
+                "properties", o(
+                        "update", o("type", "boolean"), "delete", o("type", "boolean"), "transitions", o("type", "array", "items", chaine),
+                        "unavailable", o("type", "object",
+                                "additionalProperties", o("type", "object", "required", List.of("code", "message"),
+                                        "properties", o("code", o("enum", List.of("state", "approval", "forbidden", "condition")), "message", chaine, "rule", chaine))))));
+        s.put("Approbation", o("type", "object",
+                "properties", o(
+                        "transition", chaine, "transitionLabel", chaine, "circuit", chaine, "label", chaine,
+                        "since", instant, "canDecide", o("type", "boolean"),
+                        "steps", o("type", "array",
+                                "items", o("type", "object", "required", List.of("label", "status"),
+                                        "properties", o(
+                                                "label", chaine, "status", o("enum", List.of("waiting", "pending", "approved", "skipped", "rejected", "cancelled")),
+                                                "by", ref("Utilisateur"), "at", chaine, "since", chaine, "approvers", o("type", "array", "items", ref("Utilisateur"))))))));
+        s.put("CorpsTransition", o("type", "object", "properties", o("values", o("type", "object"), "_version", o("type", "integer"))));
+        Map<String, Object> chaineOuNul = o("type", List.of("string", "null"));
+        s.put("Tache", o("type", "object",
+                "required", List.of("id", "entity", "record", "transition", "transitionLabel", "reject", "step", "since", "late", "screen"),
+                "properties", o(
+                        "id", chaine, "entity", chaine, "record", ref("Lien"), "transition", chaine, "transitionLabel", chaine,
+                        "reject", chaineOuNul, "step", chaine, "since", instant, "late", o("type", "boolean"), "screen", chaineOuNul)));
+        s.put("Notification", o("type", "object",
+                "properties", o(
+                        "id", chaine, "template", chaine, "label", chaine, "channels", o("type", "array", "items", chaine),
+                        "subject", chaineOuNul, "body", chaineOuNul, "entity", chaineOuNul, "record", chaineOuNul,
+                        "screen", chaineOuNul, "at", instant, "read", o("type", "boolean"))));
+        s.put("Compte", o("type", "object", "required", List.of("count"), "properties", o("count", o("type", "integer"))));
+        return s;
+    }
+
+    private static Map<String, Object> parametres() {
+        Map<String, Object> chaine = o("type", "string");
+        return o(
+                "id", o("name", "id", "in", "path", "required", true, "schema", chaine, "description", "Identifiant de l'enregistrement"),
+                "recordId", o("name", "recordId", "in", "path", "required", true, "schema", chaine, "description", "Identifiant de l'enregistrement"),
+                "page", o("name", "page", "in", "query", "schema", o("type", "integer", "minimum", 1, "default", 1), "description", "Page, à partir de 1"),
+                "size", o("name", "size", "in", "query", "schema", o("type", "integer", "minimum", 1, "maximum", 200, "default", 20), "description", "Taille de la page"),
+                "sort", o("name", "sort", "in", "query", "schema", chaine, "description", "Attributs séparés par des virgules, - devant pour décroissant"),
+                "q", o("name", "q", "in", "query", "schema", chaine, "description", "Recherche simple"),
+                "filter", o("name", "filter", "in", "query", "schema", chaine, "description", "Expression JSON Logic (sous-ensemble traduisible en requête)"),
+                "fields", o("name", "fields", "in", "query", "schema", chaine, "description", "Attributs à renvoyer, séparés par des virgules"),
+                "screen", o("name", "screen", "in", "query", "schema", chaine, "description", "Référence d'un écran dont la liste reprend filtre, tri et recherche"));
+    }
+
+    private static Map<String, Object> cheminsCommuns() {
+        Map<String, Object> objet = o("type", "object");
+        Map<String, Object> chaine = o("type", "string");
+        java.util.function.BiFunction<String, String, Map<String, Object>> op = (id, resume) -> o("operationId", id, "summary", resume, "tags", List.of("application"));
+        java.util.function.Function<Object[], Map<String, Object>> lire = a -> {
+            Map<String, Object> get = op.apply((String) a[0], (String) a[1]);
+            if (a.length > 3) {
+                get.put("parameters", a[3]);
+            }
+            get.put("responses", reponses(200, reponse((String) a[1], a[2])));
+            return o("get", get);
+        };
+        Map<String, Object> chemins = new LinkedHashMap<>();
+        chemins.put("/api/openapi.json", lire.apply(new Object[] {"openapi", "Document OpenAPI de l'application (vu par l'utilisateur courant)", objet}));
+        Map<String, Object> publique = op.apply("metaPublique", "Métadonnées publiques");
+        publique.put("security", List.of());
+        publique.put("responses", reponses(200, reponse("Métadonnées publiques", objet)));
+        chemins.put("/api/meta/public", o("get", publique));
+        chemins.put("/api/meta/session", lire.apply(new Object[] {"metaSession", "Utilisateur courant", objet}));
+        chemins.put("/api/meta/app", lire.apply(new Object[] {"metaApplication", "Le modèle vu par l'utilisateur courant (defar-meta/1)", objet}));
+        chemins.put("/api/tasks", lire.apply(new Object[] {"taches", "Étapes d'approbation en attente", page(ref("Tache")), PAGINATION}));
+        chemins.put("/api/tasks/count", lire.apply(new Object[] {"nombreDeTaches", "Nombre de tâches", ref("Compte")}));
+        List<Object> parametresNotifications = new ArrayList<>(PAGINATION);
+        parametresNotifications.add(o("name", "unread", "in", "query", "schema", o("type", "boolean"), "description", "Seulement les non lues"));
+        chemins.put("/api/notifications", lire.apply(new Object[] {"notifications", "Notifications", page(ref("Notification")), parametresNotifications}));
+        chemins.put("/api/notifications/count", lire.apply(new Object[] {"nombreDeNotifications", "Notifications non lues", ref("Compte")}));
+        Map<String, Object> marquer = op.apply("lireNotification", "Marque une notification comme lue");
+        marquer.put("responses", reponses(204, reponse("Lue", null)));
+        chemins.put("/api/notifications/{id}/read", o("parameters", List.of(o("name", "id", "in", "path", "required", true, "schema", chaine)), "post", marquer));
+        Map<String, Object> deposer = op.apply("deposerFichier", "Dépose un fichier");
+        deposer.put("requestBody", o("required", true, "content", o("multipart/form-data", o("schema", o("type", "object", "required", List.of("file"),
+                "properties", o("file", o("type", "string", "contentMediaType", "application/octet-stream"), "entity", chaine, "attribute", chaine))))));
+        deposer.put("responses", reponses(201, reponse("Fichier déposé", ref("Fichier"))));
+        chemins.put("/api/files", o("post", deposer));
+        Map<String, Object> telecharger = op.apply("lireFichier", "Télécharge un fichier");
+        telecharger.put("responses", reponses(200, o("description", "Contenu du fichier", "content", o("application/octet-stream", o()))));
+        chemins.put("/api/files/{id}", o("parameters", List.of(o("name", "id", "in", "path", "required", true, "schema", chaine)), "get", telecharger));
+        Map<String, Object> conditions = op.apply("conditions", "Conditions d'affichage d'un écran");
+        conditions.put("requestBody", o("content", json(objet)));
+        conditions.put("responses", reponses(200, reponse("Valeur de chaque règle citée par un when", o("type", "object", "required", List.of("conditions"),
+                "properties", o("conditions", o("type", "object", "additionalProperties", o("type", "boolean")))))));
+        chemins.put("/api/screens/{module}/{screen}/conditions", o(
+                "parameters", List.of(o("name", "module", "in", "path", "required", true, "schema", chaine), o("name", "screen", "in", "path", "required", true, "schema", chaine)),
+                "post", conditions));
+        return chemins;
+    }
+
+    // ---------------------------------------------------------------- document
+
+    /**
+     * Document OpenAPI 3.1.
+     *
+     * @param meta  le document {@code /api/meta/app} de l'utilisateur
+     * @param apis  les API déclarées des fonctionnalités qui lui sont ouvertes (modèle résolu, rubrique {@code api})
+     * @param essai mode essai (authentification HTTP Basic) ou production (jeton porteur OIDC)
+     */
+    static Map<String, Object> document(Map<String, Object> meta, List<Map<String, Object>> apis, boolean essai) {
+        Map<String, Object> schemas = composants();
+        Map<String, Object> chemins = cheminsCommuns();
+        table(meta.get("entities")).forEach((ref, entite) -> {
+            Map<?, ?> e = table(entite);
+            schemasEntite(meta, (String) ref, e, schemas);
+            if (e.get("compositionOf") == null) {
+                cheminsEntite(meta, (String) ref, e, chemins);
+            }
+        });
+        cheminsApis(meta, apis, chemins);
+        Map<?, ?> app = table(meta.get("app"));
+        Map<String, Object> info = o("title", app.get("label") != null ? app.get("label") : app.get("name"), "version", app.get("version") != null ? app.get("version") : "0.0.0");
+        Map<String, Object> authentification = essai
+                ? o("essai", o("type", "http", "scheme", "basic", "description", "Mode essai : identifiant d'un persona, mot de passe ignoré"))
+                : o("oidc", o("type", "http", "scheme", "bearer", "bearerFormat", "JWT", "description", "Jeton porteur OIDC"));
+        List<Object> etiquettes = new ArrayList<>();
+        etiquettes.add(o("name", "application"));
+        table(meta.get("modules")).forEach((nom, module) -> etiquettes.add(table(module).get("label") instanceof String libelle
+                ? o("name", nom, "description", libelle) : o("name", nom)));
+        return o(
+                "openapi", "3.1.0",
+                "info", info,
+                "tags", etiquettes,
+                "security", List.of(o(authentification.keySet().iterator().next(), List.of())),
+                "paths", chemins,
+                "components", o(
+                        "schemas", schemas,
+                        "parameters", parametres(),
+                        "responses", o("Probleme", o("description", "Erreur (RFC 9457)", "content", o("application/problem+json", o("schema", ref("Probleme"))))),
+                        "securitySchemes", authentification));
+    }
+}

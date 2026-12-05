@@ -245,7 +245,8 @@ export function resoudreProjet(projet) {
       }
       modele.moduleRoles[`${M}:${nom}`] = sansVide({
         module: M, name: nom, label: role.label, description: role.description,
-        features: (role.features ?? []).map((f) => `${M}:${f}`),
+        // Une fonctionnalité masquée n'existe pas dans le modèle résolu : les rôles ne la citent plus.
+        features: (role.features ?? []).filter((f) => !masques.has(`${M}:features.${f}`)).map((f) => `${M}:${f}`),
         entities: entites,
       });
     }

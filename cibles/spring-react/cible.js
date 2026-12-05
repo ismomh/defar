@@ -205,12 +205,11 @@ const cible = {
     for (const fichier of ['Dockerfile', 'compose.yaml', 'README.md']) ecrire(fichier, rendre(gabarit(fichier), valeurs));
     ecrire('.gitignore', gabarit('gitignore'));
 
-    // Modèle résolu, jeu d'essai (seulement si demandé), document OpenAPI du projet s'il en a un.
+    // Modèle résolu et jeu d'essai (seulement si demandé). Le document OpenAPI n'est pas joint : le socle
+    // le produit depuis le modèle, pour chaque utilisateur (GET /api/openapi.json).
     const modeleResolu = join(sortie, 'src', 'main', 'resources', 'defar', 'modele.json');
     ecrire(relative(sortie, modeleResolu), `${JSON.stringify(resolu.modele, null, 2)}\n`);
     if (essai) ecrire('src/main/resources/defar/essai.json', `${JSON.stringify(resolu.essai, null, 2)}\n`);
-    const openapi = join(dossierProjet, 'openapi.json');
-    if (existsSync(openapi)) ecrire('src/main/resources/defar/openapi.json', readFileSync(openapi));
 
     // Îlots Java de chaque module (projet et catalogue), rangés selon leur paquetage.
     const ilots = [];

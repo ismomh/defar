@@ -277,8 +277,10 @@ class RouteurTest {
         malFormee.put("participants", 1.5);
         Reponse format = socle.appeler("POST", R, "awa", malFormee);
         refus(format, 422, "validation", null);
-        assertEquals(List.of("debut", "participants"), ((List<?>) valeur(format, "errors")).stream().map(e -> ((Map<?, ?>) e).get("path")).toList());
+        // Les valeurs mal formées d'abord, puis les autres erreurs (ici, la salle désignée par son nom n'existe pas).
+        assertEquals(List.of("debut", "participants", "salle"), ((List<?>) valeur(format, "errors")).stream().map(e -> ((Map<?, ?>) e).get("path")).toList());
         assertEquals("« Participants » : un nombre entier est attendu", valeur(format, "errors.1.message"));
+        assertEquals("reference", valeur(format, "errors.2.code"));
 
         Reponse aLEnvers = socle.appeler("POST", R, "awa", reservation("À l'envers", "2027-01-12T10:00", "2027-01-12T09:00", socle.id("reservations:Salle", "Teranga")));
         refus(aLEnvers, 422, "validation", "La fin doit être après le début");

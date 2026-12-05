@@ -43,21 +43,30 @@ final class SocleDeTest implements AutoCloseable {
 
     /** Socle de gestion-salles, données d'essai chargées ; ignore les tests si la base n'est pas configurée. */
     static SocleDeTest gestionSalles(Ilots ilots) {
+        return de("gestion-salles", Modeles.gestionSalles(), ilots);
+    }
+
+    /** Socle de suivi-achats, données d'essai chargées (parties à implémenter absentes : comportement par défaut du mode essai). */
+    static SocleDeTest suiviAchats(Ilots ilots) {
+        return de("suivi-achats", Modeles.suiviAchats(), ilots);
+    }
+
+    /** Socle d'un projet dont le modèle a été retouché (même jeu d'essai). */
+    static SocleDeTest de(String projet, Modele modele, Ilots ilots) {
         String adresse = BaseDeTest.adresseOuIgnorer();
         String schema = BaseDeTest.nouveauSchema();
         JdbcTemplate administration = new JdbcTemplate(new DriverManagerDataSource(adresse));
         administration.execute("CREATE SCHEMA " + Nommage.citer(schema));
         DriverManagerDataSource donnees = new DriverManagerDataSource(adresse + (adresse.contains("?") ? "&" : "?") + "currentSchema=" + schema);
-        Modele modele = Modeles.gestionSalles();
         Magasin magasin = new Magasin(new JdbcTemplate(donnees), new DataSourceTransactionManager(donnees), modele);
-        Moteur moteur = new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, jeuDEssai());
+        Moteur moteur = new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, jeuDEssai(projet));
         magasin.recreerSchema();
         moteur.chargement().reinitialiser(null, List.of());
         return new SocleDeTest(administration, schema, moteur);
     }
 
-    private static JeuDEssai jeuDEssai() {
-        try (InputStream flux = SocleDeTest.class.getResourceAsStream("/defar/gestion-salles/essai.json")) {
+    private static JeuDEssai jeuDEssai(String projet) {
+        try (InputStream flux = SocleDeTest.class.getResourceAsStream("/defar/" + projet + "/essai.json")) {
             return JeuDEssai.charger(flux);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

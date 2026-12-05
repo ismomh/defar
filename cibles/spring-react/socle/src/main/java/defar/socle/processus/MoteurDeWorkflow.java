@@ -319,15 +319,12 @@ final class MoteurDeWorkflow {
                 tache.put("record", enregistrement);
                 tache.put("transition", a.transition);
                 tache.put("transitionLabel", d.t().libelle());
-                if (d.circuit().refus() != null) {
-                    tache.put("reject", d.circuit().refus());
-                }
+                tache.put("reject", d.circuit().refus());
                 tache.put("step", s.libelle);
                 tache.put("since", s.ouverteLe);
                 Long delai = Temps.dureeEnMs(d.circuit().etapes().get(i).delai());
-                if (delai != null && delai > 0) {
-                    tache.put("late", moteur.maintenant().toEpochMilli() - Instant.parse(s.ouverteLe).toEpochMilli() >= delai);
-                }
+                tache.put("late", delai != null && delai > 0
+                        && moteur.maintenant().toEpochMilli() - Instant.parse(s.ouverteLe).toEpochMilli() >= delai);
                 tache.put("screen", ecranDe(session, a.entite));
                 liste.add(tache);
             }
@@ -588,7 +585,10 @@ final class MoteurDeWorkflow {
         Workflow w = td.workflow();
         Transition t = td.transition();
         if (!t.depuis().contains(enr.get(w.champEtat()))) {
-            throw new Probleme(409, "transition-not-available", "« " + t.libelle() + " » n'est pas possible dans l'état « " + libelleEtat(e, w, enr) + " »");
+            // L'état n'est nommé que pour qui lit l'attribut d'état (même motif que _allowed.unavailable).
+            boolean lisible = session.systeme() || visible.acces().niveau(w.champEtat()) != NiveauAcces.NONE;
+            throw new Probleme(409, "transition-not-available", "« " + t.libelle() + " » n'est pas possible dans l'état "
+                    + (lisible ? "« " + libelleEtat(e, w, enr) + " »" : "actuel"));
         }
         List<Approbation> enCours = session.systeme() ? List.of() : approbations.ouvertes(id, false);
         if (!autorise(session, w, t, visible.acces(), enCours)) {

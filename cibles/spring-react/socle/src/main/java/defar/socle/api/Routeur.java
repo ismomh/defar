@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -117,6 +118,7 @@ public final class Routeur {
         anonyme("GET", "meta/public", c -> Reponse.ok(meta.publique()));
         route("GET", "meta/session", c -> Reponse.ok(moteur.transaction(() -> meta.session(c.session()))));
         route("GET", "meta/app", c -> Reponse.ok(meta.application(c.session())));
+        route("GET", "openapi.json", c -> Reponse.ok(openApi(c.session())));
 
         route("GET", "data/:module/:entite", c -> Reponse.ok(moteur.lecture().lister(c.session(), entite(c), parametresDeListe(c.requete()))));
         route("POST", "data/:module/:entite", c -> Reponse.de(201, moteur.ecriture().creer(c.session(), entite(c), objet(c.corps()))));
@@ -234,6 +236,19 @@ public final class Routeur {
         sortie.put("size", taille);
         sortie.put("total", items.size());
         return sortie;
+    }
+
+    /** Document OpenAPI vu par la session : son /api/meta/app et les API déclarées des fonctionnalités qui lui sont ouvertes. */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> openApi(Session session) {
+        Set<String> ouvertes = moteur.fonctionnalitesDe(session);
+        List<Map<String, Object>> apis = new ArrayList<>();
+        modele.fonctionnalites().forEach((ref, f) -> {
+            if (ouvertes.contains(ref) && f.get("api") instanceof List<?> declarees) {
+                declarees.forEach(api -> apis.add((Map<String, Object>) api));
+            }
+        });
+        return OpenApi.document(meta.application(session), apis, moteur.modeEssai());
     }
 
     // ---------------------------------------------------------------- API déclarées par les fonctionnalités

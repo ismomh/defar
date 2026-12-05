@@ -1,0 +1,360 @@
+// Document OpenAPI 3.1 de l'application (GET /api/openapi.json, docs/contrat-api.md) : le contrat
+// d'API décrit pour l'utilisateur courant. Il se déduit de ce que lui sert /api/meta/app (entités,
+// attributs, workflows auxquels il a droit) et des API déclarées des fonctionnalités qui lui sont
+// ouvertes : rien n'y est écrit à la main, et il ne décrit rien que l'utilisateur ne puisse déjà lire.
+// Le socle spring-react en est le portage (defar.socle.api.OpenApi) : même entrée, même document.
+
+const REF = (nom) => ({ $ref: `#/components/schemas/${nom}` });
+const NUL = { type: 'null' };
+const nullable = (schema) => {
+  if (!schema.type) return { anyOf: [schema, NUL] };
+  const s = { ...schema, type: [schema.type, 'null'] };
+  if (s.enum) s.enum = [...s.enum, null];
+  return s;
+};
+const nomDe = (ref) => ref.replace(':', '.');
+const json = (schema) => ({ 'application/json': { schema } });
+const reponse = (description, schema) => (schema ? { description, content: json(schema) } : { description });
+const PROBLEME = { $ref: '#/components/responses/Probleme' };
+const PARAMETRE = (nom) => ({ $ref: `#/components/parameters/${nom}` });
+const LISTE = ['page', 'size', 'sort', 'q', 'filter', 'fields', 'screen'].map(PARAMETRE);
+const PAGINATION = ['page', 'size'].map(PARAMETRE);
+
+/** Schéma de la valeur d'un attribut (lecture, ou écriture : ecriture vrai). */
+function schemaAttribut(meta, m, ecriture = false) {
+  let s;
+  switch (m.type) {
+    case 'text': case 'phone': s = { type: 'string' }; break;
+    case 'email': s = { type: 'string', format: 'email' }; break;
+    case 'url': s = { type: 'string', format: 'uri' }; break;
+    case 'enum': s = { type: 'string', enum: (meta.enums[m.enum]?.values ?? []).map((v) => v.code) }; break;
+    case 'integer': s = { type: 'integer' }; break;
+    case 'decimal': case 'amount': s = { type: 'number' }; break;
+    case 'boolean': s = { type: 'boolean' }; break;
+    case 'date': s = { type: 'string', format: 'date' }; break;
+    case 'datetime': s = { type: 'string', format: 'date-time' }; break;
+    case 'time': s = { type: 'string', pattern: '^\\d{2}:\\d{2}(:\\d{2})?$' }; break;
+    // En écriture, un fichier déposé se désigne par son identifiant (ou { id }), comme un lien.
+    case 'file': case 'image': return nullable(REF(ecriture ? 'LienEcrit' : 'Fichier'));
+    default: s = {};
+  }
+  if (typeof m.maxLength === 'number') s.maxLength = m.maxLength;
+  if (typeof m.pattern === 'string') s.pattern = `^(?:${m.pattern})$`;
+  if (typeof m.min === 'number' && s.type !== 'string') s.minimum = m.min;
+  if (typeof m.max === 'number' && s.type !== 'string') s.maximum = m.max;
+  return s.type ? nullable(s) : s;
+}
+
+/** Schéma d'un membre, ou null s'il ne figure pas dans l'enregistrement (oneToMany sans composition). */
+function schemaMembre(meta, m, ecriture) {
+  let s;
+  if (m.kind === 'relation') {
+    const lien = ecriture ? REF('LienEcrit') : REF('Lien');
+    if (m.composition) s = { type: 'array', items: REF(nomDe(m.target) + (ecriture ? '.ecriture' : '')) };
+    else if (m.relation === 'manyToOne' || m.relation === 'oneToOne') s = nullable(lien);
+    else if (m.relation === 'manyToMany') s = { type: 'array', items: lien };
+    else return null;
+  } else {
+    s = schemaAttribut(meta, m, ecriture);
+  }
+  const plus = { title: m.label };
+  if (typeof m.description === 'string') plus.description = m.description;
+  if (!ecriture && m.access === 'read') plus.readOnly = true;
+  return s.$ref ? { allOf: [s], ...plus } : { ...s, ...plus };
+}
+
+/** Schémas d'une entité : l'enregistrement lu, et ce qu'on peut écrire. */
+function schemasEntite(meta, ref, e) {
+  const enfant = Boolean(e.compositionOf);
+  const lu = { id: { type: 'string' }, _display: { type: 'string' } };
+  if (e.behaviors?.optimisticLock) lu._version = { type: 'integer' };
+  if (e.behaviors?.audit) lu._audit = REF('Audit');
+  if (!enfant) {
+    lu._allowed = REF('Permissions');
+    lu._approval = nullable(REF('Approbation'));
+  }
+  const ecrit = {};
+  if (enfant) ecrit.id = { type: 'string' };
+  if (e.behaviors?.optimisticLock && !enfant) ecrit._version = { type: 'integer' };
+  for (const [nom, m] of Object.entries(e.members)) {
+    const s = schemaMembre(meta, m, false);
+    if (!s) continue;
+    lu[nom] = s;
+    if (m.access === 'write' && !m.computed) ecrit[nom] = schemaMembre(meta, m, true);
+  }
+  const titre = e.label?.singular ?? e.name;
+  const description = typeof e.description === 'string' ? { description: e.description } : {};
+  return {
+    [nomDe(ref)]: { type: 'object', title: titre, ...description, required: ['id', '_display'], properties: lu },
+    [`${nomDe(ref)}.ecriture`]: { type: 'object', title: `${titre} (écriture)`, properties: ecrit, patternProperties: { '^_': {} }, additionalProperties: false },
+  };
+}
+
+const page = (items) => ({
+  type: 'object',
+  required: ['items', 'page', 'size', 'total'],
+  properties: { items: { type: 'array', items }, page: { type: 'integer' }, size: { type: 'integer' }, total: { type: 'integer' } },
+});
+
+const operation = (id, resume, module, plus = {}) => ({ operationId: id, summary: resume, tags: [module], ...plus });
+
+/** Chemins de l'API des données d'une entité (docs/contrat-api.md, « Données » et « Workflow »). */
+function cheminsEntite(meta, ref, e) {
+  const chemins = {};
+  const base = `/api/data/${e.module}/${e.name}`;
+  const lu = REF(nomDe(ref));
+  const ecrit = REF(`${nomDe(ref)}.ecriture`);
+  const corps = { required: true, content: json(ecrit) };
+  const n = nomDe(ref);
+  const libelle = e.label?.plural ?? e.name;
+  const id = PARAMETRE('id');
+
+  const liste = { get: operation(`lister.${n}`, `Liste : ${libelle}`, e.module, { parameters: LISTE, responses: { 200: reponse('Liste paginée', page(lu)), default: PROBLEME } }) };
+  if (e.create) liste.post = operation(`creer.${n}`, `Création : ${libelle}`, e.module, { requestBody: corps, responses: { 201: reponse('Enregistrement créé', lu), default: PROBLEME } });
+  chemins[base] = liste;
+  if (e.create) chemins[`${base}/defaults`] = { get: operation(`defauts.${n}`, `Valeurs par défaut : ${libelle}`, e.module, { responses: { 200: reponse('Valeurs par défaut (sans id)', { type: 'object' }), default: PROBLEME } }) };
+  if (e.create || e.update) {
+    chemins[`${base}/validate`] = { post: operation(`valider.${n}`, `Validation sans enregistrement : ${libelle}`, e.module, { requestBody: corps, responses: { 200: reponse('Erreurs de validation', REF('Erreurs')), default: PROBLEME } }) };
+  }
+  const un = { parameters: [id], get: operation(`lire.${n}`, `Lecture : ${libelle}`, e.module, { responses: { 200: reponse('Enregistrement', lu), default: PROBLEME } }) };
+  if (e.update) un.patch = operation(`modifier.${n}`, `Modification : ${libelle}`, e.module, { requestBody: corps, responses: { 200: reponse('Enregistrement modifié', lu), default: PROBLEME } });
+  if (e.delete) un.delete = operation(`supprimer.${n}`, `Suppression : ${libelle}`, e.module, { responses: { 204: reponse('Supprimé'), default: PROBLEME } });
+  chemins[`${base}/{id}`] = un;
+
+  for (const [nom, m] of Object.entries(e.members)) {
+    if (m.kind !== 'relation' || m.composition || (m.relation !== 'oneToMany' && m.relation !== 'manyToMany')) continue;
+    const cible = meta.entities[m.target] ? REF(nomDe(m.target)) : { type: 'object' };
+    chemins[`${base}/{id}/${nom}`] = {
+      parameters: [id],
+      get: operation(`lies.${n}.${nom}`, `${m.label} (enregistrements liés)`, e.module, { parameters: LISTE, responses: { 200: reponse('Liste paginée', page(cible)), default: PROBLEME } }),
+    };
+  }
+
+  for (const w of meta.workflows.filter((x) => x.entity === ref)) {
+    for (const t of w.transitions) {
+      const corpsTransition = { content: json(REF('CorpsTransition')) };
+      chemins[`${base}/{id}/transitions/${t.id}`] = {
+        parameters: [id],
+        post: operation(`transition.${n}.${t.id}`, `Transition : ${t.label ?? t.id}`, e.module, {
+          requestBody: corpsTransition,
+          responses: { 200: reponse("L'enregistrement, ou { id } s'il n'est plus visible", { anyOf: [lu, { type: 'object', required: ['id'], properties: { id: { type: 'string' } } }] }), default: PROBLEME },
+        }),
+      };
+      chemins[`${base}/{id}/transitions/${t.id}/validate`] = {
+        parameters: [id],
+        post: operation(`validerTransition.${n}.${t.id}`, `Validation à blanc : ${t.label ?? t.id}`, e.module, { requestBody: corpsTransition, responses: { 200: reponse('Erreurs de validation', REF('Erreurs')), default: PROBLEME } }),
+      };
+    }
+  }
+  return chemins;
+}
+
+/** Chemins des API déclarées par les fonctionnalités ouvertes à l'utilisateur (rubrique api de feature.json). */
+function cheminsApis(meta, apis) {
+  const chemins = {};
+  for (const def of apis) {
+    const [module, nom] = def.id.split(':');
+    const base = def.visibility === 'external' ? `/api/external/v${def.version ?? 1}/${module}/${nom}` : `/api/services/${module}/${nom}`;
+    const lu = def.entity && meta.entities[def.entity] ? REF(nomDe(def.entity)) : { type: 'object' };
+    const ecrit = def.entity && meta.entities[def.entity] ? REF(`${nomDe(def.entity)}.ecriture`) : { type: 'object' };
+    const resume = def.label ?? def.id;
+    const id = `api.${nomDe(def.id)}`;
+    const surEnregistrement = ['read', 'update', 'delete', 'transition'].includes(def.operation);
+    const methode = { list: 'get', read: 'get', create: 'post', update: 'patch', delete: 'delete', transition: 'post', custom: 'post' }[def.operation];
+    if (!methode) continue;
+    const plus = {};
+    if (def.operation === 'list') plus.parameters = LISTE;
+    if (def.operation === 'create' || def.operation === 'update') plus.requestBody = { required: true, content: json(ecrit) };
+    if (def.operation === 'transition') plus.requestBody = { content: json(REF('CorpsTransition')) };
+    if (def.operation === 'custom') plus.requestBody = { content: json({ type: 'object' }) };
+    const reussite = {
+      list: [200, reponse('Liste paginée', page(lu))],
+      read: [200, reponse('Enregistrement', lu)],
+      create: [201, reponse('Enregistrement créé', lu)],
+      update: [200, reponse('Enregistrement modifié', lu)],
+      delete: [204, reponse('Supprimé')],
+      transition: [200, reponse('Enregistrement', lu)],
+      custom: [200, reponse('Résultat', {})],
+    }[def.operation];
+    const op = operation(id, resume, module, { ...plus, responses: { [reussite[0]]: reussite[1], default: PROBLEME } });
+    if (typeof def.description === 'string') op.description = def.description;
+    // Seulement les attributs que l'utilisateur voit (rien de plus que /api/meta/app).
+    if (def.fields) op['x-defar-fields'] = def.fields.filter((f) => meta.entities[def.entity]?.members?.[f]);
+    if (surEnregistrement) chemins[`${base}/{recordId}`] = { parameters: [PARAMETRE('recordId')], [methode]: op };
+    else chemins[base] = { [methode]: op };
+  }
+  return chemins;
+}
+
+const COMPOSANTS = {
+  Probleme: {
+    type: 'object',
+    required: ['type', 'title', 'status', 'code'],
+    properties: {
+      type: { type: 'string' }, title: { type: 'string' }, status: { type: 'integer' }, code: { type: 'string' }, detail: { type: 'string' },
+      errors: { type: 'array', items: REF('Erreur') },
+    },
+  },
+  Erreur: {
+    type: 'object',
+    required: ['path', 'code', 'message'],
+    properties: { path: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, rule: { type: 'string' } },
+  },
+  Erreurs: { type: 'object', required: ['errors'], properties: { errors: { type: 'array', items: REF('Erreur') } } },
+  Lien: { type: 'object', required: ['id', '_display'], properties: { id: { type: 'string' }, _display: { type: 'string' } } },
+  LienEcrit: { anyOf: [{ type: 'string' }, { type: 'object', required: ['id'], properties: { id: { type: 'string' } } }] },
+  Fichier: {
+    type: 'object',
+    required: ['id', 'name', 'size', 'contentType'],
+    properties: { id: { type: 'string' }, name: { type: 'string' }, size: { type: 'integer' }, contentType: { type: 'string' } },
+  },
+  Utilisateur: { type: 'object', required: ['login', 'label'], properties: { login: { type: ['string', 'null'] }, label: { type: 'string' } } },
+  Audit: {
+    type: 'object',
+    properties: { createdBy: REF('Utilisateur'), createdAt: { type: 'string', format: 'date-time' }, updatedBy: REF('Utilisateur'), updatedAt: { type: 'string', format: 'date-time' } },
+  },
+  Permissions: {
+    type: 'object',
+    required: ['update', 'delete', 'transitions', 'unavailable'],
+    properties: {
+      update: { type: 'boolean' }, delete: { type: 'boolean' }, transitions: { type: 'array', items: { type: 'string' } },
+      unavailable: {
+        type: 'object',
+        additionalProperties: {
+          type: 'object', required: ['code', 'message'],
+          properties: { code: { enum: ['state', 'approval', 'forbidden', 'condition'] }, message: { type: 'string' }, rule: { type: 'string' } },
+        },
+      },
+    },
+  },
+  Approbation: {
+    type: 'object',
+    properties: {
+      transition: { type: 'string' }, transitionLabel: { type: 'string' }, circuit: { type: 'string' }, label: { type: 'string' },
+      since: { type: 'string', format: 'date-time' }, canDecide: { type: 'boolean' },
+      steps: {
+        type: 'array',
+        items: {
+          type: 'object', required: ['label', 'status'],
+          properties: {
+            label: { type: 'string' }, status: { enum: ['waiting', 'pending', 'approved', 'skipped', 'rejected', 'cancelled'] },
+            by: REF('Utilisateur'), at: { type: 'string' }, since: { type: 'string' }, approvers: { type: 'array', items: REF('Utilisateur') },
+          },
+        },
+      },
+    },
+  },
+  CorpsTransition: { type: 'object', properties: { values: { type: 'object' }, _version: { type: 'integer' } } },
+  Tache: {
+    type: 'object',
+    required: ['id', 'entity', 'record', 'transition', 'transitionLabel', 'reject', 'step', 'since', 'late', 'screen'],
+    properties: {
+      id: { type: 'string' }, entity: { type: 'string' }, record: REF('Lien'), transition: { type: 'string' }, transitionLabel: { type: 'string' },
+      reject: { type: ['string', 'null'] }, step: { type: 'string' }, since: { type: 'string', format: 'date-time' }, late: { type: 'boolean' }, screen: { type: ['string', 'null'] },
+    },
+  },
+  Notification: {
+    type: 'object',
+    properties: {
+      id: { type: 'string' }, template: { type: 'string' }, label: { type: 'string' }, channels: { type: 'array', items: { type: 'string' } },
+      subject: { type: ['string', 'null'] }, body: { type: ['string', 'null'] }, entity: { type: ['string', 'null'] }, record: { type: ['string', 'null'] },
+      screen: { type: ['string', 'null'] }, at: { type: 'string', format: 'date-time' }, read: { type: 'boolean' },
+    },
+  },
+  Compte: { type: 'object', required: ['count'], properties: { count: { type: 'integer' } } },
+};
+
+const PARAMETRES = {
+  id: { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: "Identifiant de l'enregistrement" },
+  recordId: { name: 'recordId', in: 'path', required: true, schema: { type: 'string' }, description: "Identifiant de l'enregistrement" },
+  page: { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 }, description: 'Page, à partir de 1' },
+  size: { name: 'size', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200, default: 20 }, description: 'Taille de la page' },
+  sort: { name: 'sort', in: 'query', schema: { type: 'string' }, description: 'Attributs séparés par des virgules, - devant pour décroissant' },
+  q: { name: 'q', in: 'query', schema: { type: 'string' }, description: 'Recherche simple' },
+  filter: { name: 'filter', in: 'query', schema: { type: 'string' }, description: 'Expression JSON Logic (sous-ensemble traduisible en requête)' },
+  fields: { name: 'fields', in: 'query', schema: { type: 'string' }, description: 'Attributs à renvoyer, séparés par des virgules' },
+  screen: { name: 'screen', in: 'query', schema: { type: 'string' }, description: "Référence d'un écran dont la liste reprend filtre, tri et recherche" },
+};
+
+/** Chemins communs à toute application (métadonnées, tâches, notifications, fichiers, conditions d'affichage). */
+function cheminsCommuns() {
+  const objet = { type: 'object' };
+  const op = (id, resume, plus) => operation(id, resume, 'application', plus);
+  const lire = (id, resume, schema, plus = {}) => ({ get: op(id, resume, { ...plus, responses: { 200: reponse(resume, schema), default: PROBLEME } }) });
+  return {
+    '/api/openapi.json': lire('openapi', 'Document OpenAPI de l\'application (vu par l\'utilisateur courant)', objet),
+    '/api/meta/public': { get: op('metaPublique', 'Métadonnées publiques', { security: [], responses: { 200: reponse('Métadonnées publiques', objet), default: PROBLEME } }) },
+    '/api/meta/session': lire('metaSession', 'Utilisateur courant', objet),
+    '/api/meta/app': lire('metaApplication', "Le modèle vu par l'utilisateur courant (defar-meta/1)", objet),
+    '/api/tasks': lire('taches', "Étapes d'approbation en attente", page(REF('Tache')), { parameters: PAGINATION }),
+    '/api/tasks/count': lire('nombreDeTaches', 'Nombre de tâches', REF('Compte')),
+    '/api/notifications': lire('notifications', 'Notifications', page(REF('Notification')), {
+      parameters: [...PAGINATION, { name: 'unread', in: 'query', schema: { type: 'boolean' }, description: 'Seulement les non lues' }],
+    }),
+    '/api/notifications/count': lire('nombreDeNotifications', 'Notifications non lues', REF('Compte')),
+    '/api/notifications/{id}/read': {
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      post: op('lireNotification', 'Marque une notification comme lue', { responses: { 204: reponse('Lue'), default: PROBLEME } }),
+    },
+    '/api/files': {
+      post: op('deposerFichier', 'Dépose un fichier', {
+        requestBody: {
+          required: true,
+          content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', contentMediaType: 'application/octet-stream' }, entity: { type: 'string' }, attribute: { type: 'string' } } } } },
+        },
+        responses: { 201: reponse('Fichier déposé', REF('Fichier')), default: PROBLEME },
+      }),
+    },
+    '/api/files/{id}': {
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      get: op('lireFichier', 'Télécharge un fichier', { responses: { 200: { description: 'Contenu du fichier', content: { 'application/octet-stream': {} } }, default: PROBLEME } }),
+    },
+    '/api/screens/{module}/{screen}/conditions': {
+      parameters: [
+        { name: 'module', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'screen', in: 'path', required: true, schema: { type: 'string' } },
+      ],
+      post: op('conditions', "Conditions d'affichage d'un écran", {
+        requestBody: { content: json(objet) },
+        responses: { 200: reponse('Valeur de chaque règle citée par un when', { type: 'object', required: ['conditions'], properties: { conditions: { type: 'object', additionalProperties: { type: 'boolean' } } } }), default: PROBLEME },
+      }),
+    },
+  };
+}
+
+/**
+ * Document OpenAPI 3.1. meta : le document /api/meta/app de l'utilisateur ; apis : les API déclarées
+ * des fonctionnalités qui lui sont ouvertes (modèle résolu, rubrique api) ; essai : mode essai
+ * (authentification HTTP Basic) ou production (jeton porteur OIDC).
+ */
+export function documentOpenApi(meta, apis, { essai = false } = {}) {
+  const schemas = { ...COMPOSANTS };
+  const paths = cheminsCommuns();
+  for (const [ref, e] of Object.entries(meta.entities)) {
+    Object.assign(schemas, schemasEntite(meta, ref, e));
+    if (!e.compositionOf) Object.assign(paths, cheminsEntite(meta, ref, e));
+  }
+  Object.assign(paths, cheminsApis(meta, apis));
+  const info = { title: meta.app.label ?? meta.app.name, version: meta.app.version ?? '0.0.0' };
+  const schemeAuth = essai ? { essai: { type: 'http', scheme: 'basic', description: 'Mode essai : identifiant d\'un persona, mot de passe ignoré' } } : { oidc: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Jeton porteur OIDC' } };
+  return {
+    openapi: '3.1.0',
+    info,
+    tags: [{ name: 'application' }, ...Object.entries(meta.modules).map(([nom, m]) => (typeof m.label === 'string' ? { name: nom, description: m.label } : { name: nom }))],
+    security: [{ [Object.keys(schemeAuth)[0]]: [] }],
+    paths,
+    components: {
+      schemas,
+      parameters: PARAMETRES,
+      responses: { Probleme: { description: 'Erreur (RFC 9457)', content: { 'application/problem+json': { schema: REF('Probleme') } } } },
+      securitySchemes: schemeAuth,
+    },
+  };
+}
+
+/** Document OpenAPI vu par une session du moteur de référence. */
+export function openApiPour(moteur, session, meta) {
+  const fonctionnalites = moteur.fonctionnalitesDe(session);
+  const apis = Object.entries(moteur.modele.features).filter(([ref]) => fonctionnalites.has(ref)).flatMap(([, f]) => f.api ?? []);
+  return documentOpenApi(meta, apis, { essai: moteur.modeEssai });
+}

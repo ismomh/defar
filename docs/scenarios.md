@@ -100,7 +100,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 
 - `as` : les appels sont faits au nom de ce persona (en HTTP : authentification Basic `persona:persona`). Sans `as`, l'appel est anonyme (à réserver à `wait` et `emit`).
 - Les valeurs de `with` sont traduites pour l'API : chaque relation désignée par clé métier ou `{ ref }` devient l'identifiant de l'enregistrement (`POST /api/essai/resoudre` pour une clé métier). La charge utile d'un `emit` est transmise **telle quelle** (un enregistrement y figure par sa clé métier, comme dans un vrai événement).
-- `wait` : durée ISO 8601 en jours, heures, minutes (`P3D`, `PT2H`) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
+- `wait` : durée ISO 8601 (`P3D`, `PT2H`, `P1W`, `PT30S` ; années, mois, semaines, jours, heures, minutes, secondes, comme les délais des circuits ; les durées sont fixes : un mois vaut 30 jours, une année 365) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
 
 ## Constats (`expect`)
 

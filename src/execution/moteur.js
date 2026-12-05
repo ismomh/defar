@@ -21,6 +21,19 @@ export { isoDe };
 /** Marque, parmi les variables d'une expression, qu'elle appelle une règle : ce que lit la règle n'est pas connu ici. */
 const TOUT = '*';
 
+/** Nombre de chiffres de la partie entière d'un nombre (0 pour une valeur inférieure à 1 en valeur absolue). */
+function chiffresEntiers(v) {
+  const n = Math.trunc(Math.abs(v));
+  if (n === 0) return 0;
+  return n < 1e21 ? n.toFixed(0).length : Math.floor(Math.log10(n)) + 1;
+}
+
+/** Nombre de chiffres après la virgule de l'écriture la plus courte d'un nombre. */
+function decimalesDe(v) {
+  const [mantisse, exposant = '0'] = Math.abs(v).toString().split('e');
+  return Math.max(0, (mantisse.split('.')[1]?.length ?? 0) - Number(exposant));
+}
+
 /** Variables (premier segment) lues par une expression ; TOUT si elle appelle une règle. */
 function variablesDe(expr, vues = new Set()) {
   if (Array.isArray(expr)) expr.forEach((e) => variablesDe(e, vues));
@@ -476,11 +489,14 @@ export class Moteur {
   /**
    * Valeurs reçues → valeurs enregistrées, membre par membre. Les propriétés techniques (_…) sont
    * ignorées, sauf, pour le moteur lui-même (technique), le lien masqué d'un enfant vers son parent.
+   * Un attribut inconnu est refusé (400). Une valeur mal formée (format) est refusée (422), sauf si
+   * l'appelant fournit la liste formats : l'erreur y est alors ajoutée et la valeur omise, pour être
+   * rendue avec les autres erreurs de validation (docs/contrat-api.md, « Ordre des contrôles en écriture »).
    */
-  normaliser(ref, entree, { technique = false } = {}) {
+  normaliser(ref, entree, { technique = false, formats = null } = {}) {
     if (!estObjet(entree)) mauvaiseRequete('un objet est attendu');
     const e = this.entite(ref);
-    const erreurs = [];
+    const erreurs = formats ?? [];
     const valeurs = {};
     for (const [nom, brut] of Object.entries(entree)) {
       const m = e.members[nom];
@@ -490,8 +506,14 @@ export class Moteur {
       const valeur = this.convertir(ref, nom, m, brut, erreurs);
       if (valeur !== undefined) valeurs[nom] = valeur;
     }
-    if (erreurs.length) invalide(erreurs);
+    if (!formats && erreurs.length) invalide(erreurs);
     return valeurs;
+  }
+
+  /** Erreurs de validation rendues ensemble : valeurs mal formées, puis les autres sauf celles qui portent sur un membre mal formé. */
+  static ensemble(formats, erreurs) {
+    const malformes = new Set(formats.map((x) => x.path));
+    return [...formats, ...erreurs.filter((x) => !malformes.has(x.path))];
   }
 
   // ---------------------------------------------------------------- validation
@@ -557,6 +579,10 @@ export class Moteur {
       if (m.type === 'url' && !/^https?:\/\/[^\s]+$/.test(v)) refus(nom, 'format', `${L} n'est pas une adresse web`);
       if (m.type === 'enum' && !this.modele.enums[m.enum]?.values.some((x) => x.code === v)) refus(nom, 'format', `${L} : « ${v} » n'est pas une valeur possible`);
       if (m.scale !== undefined && typeof v === 'number' && Math.abs(v * 10 ** m.scale - Math.round(v * 10 ** m.scale)) > 1e-9) refus(nom, 'format', `${L} admet au plus ${m.scale} décimale(s)`);
+      // precision : nombre total de chiffres, dont scale après la virgule (comme un numeric(precision, scale)).
+      if (m.precision !== undefined && typeof v === 'number' && chiffresEntiers(v) + (m.scale ?? decimalesDe(v)) > m.precision) {
+        refus(nom, 'format', `${L} admet au plus ${m.precision} chiffre(s)${m.scale !== undefined ? ` dont ${m.scale} décimale(s)` : ''}`);
+      }
       if (m.min !== undefined && compare('<', v, m.type === 'datetime' ? isoDe(lireInstant(m.min, this.fuseau)) : m.min)) refus(nom, 'min', `${L} doit être au moins ${m.min}`);
       if (m.max !== undefined && compare('>', v, m.type === 'datetime' ? isoDe(lireInstant(m.max, this.fuseau)) : m.max)) refus(nom, 'max', `${L} doit être au plus ${m.max}`);
       if (m.notInPast && compare('<', v, m.type === 'date' ? this.aujourdhui() : this.instant())) refus(nom, 'notInPast', `${L} ne peut pas être dans le passé`);
@@ -631,7 +657,11 @@ export class Moteur {
     const createurs = this.rolesSur(session, ref).filter((r) => r.droits.create);
     if (!session.systeme && !createurs.length) interdit(`vous ne pouvez pas créer de ${e.label.singular.toLowerCase()}`);
     const resultat = this.magasin.transaction(() => {
-      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree, { technique: Boolean(options.technique) }));
+      // Les valeurs mal formées sont rendues avec les autres erreurs de validation, après le contrôle
+      // des attributs non modifiables (sauf au chargement de données, qui ne valide pas).
+      const formats = options.sansControle ? null : [];
+      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree, { technique: Boolean(options.technique), formats }));
+      const malformes = new Set((formats ?? []).map((x) => x.path));
       const enr = { id: options.id ?? this.magasin.nouvelIdentifiant(), _version: 1, _deleted: false };
       // Valeurs par défaut d'abord : un membre en lecture seule ne peut recevoir que sa valeur par défaut.
       const brouillon = { ...valeurs };
@@ -639,10 +669,11 @@ export class Moteur {
         if (m.kind === 'attribute' && m.computed) continue;
         const d = this.defaut(ref, nom, m, brouillon, session);
         const recu = valeurs[nom];
-        if (recu !== undefined && !options.interne && !options.sansControle) {
+        if ((recu !== undefined || malformes.has(nom)) && !options.interne && !options.sansControle) {
           const systeme = m.state || m.readOnly || (m.kind === 'attribute' && m.computed);
           const niveau = this.niveauEntite(session, ref, nom, (droits) => droits.create);
-          if ((systeme || niveau !== 'write') && JSON.stringify(recu) !== JSON.stringify(d ?? null)) {
+          // Une valeur mal formée diffère toujours de la valeur par défaut.
+          if ((systeme || niveau !== 'write') && (malformes.has(nom) || JSON.stringify(recu) !== JSON.stringify(d ?? null))) {
             interdit(`« ${m.label} » ne se saisit pas`, 'attribute-not-writable');
           }
         }
@@ -650,13 +681,13 @@ export class Moteur {
         if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) delete enr[nom];
         brouillon[nom] = enr[nom];
       }
-      for (const nom of Object.keys(valeurs)) if (e.members[nom].kind === 'attribute' && e.members[nom].computed && !options.interne) interdit(`« ${e.members[nom].label} » est calculé`, 'attribute-not-writable');
+      for (const nom of [...Object.keys(valeurs), ...malformes]) if (e.members[nom].kind === 'attribute' && e.members[nom].computed && !options.interne) interdit(`« ${e.members[nom].label} » est calculé`, 'attribute-not-writable');
       this.auditer(enr, session, true);
       this.magasin.inserer(ref, enr);
       const erreursEnfants = this.ecrireCompositions(session, ref, enr, enfants, options);
       if (options.sansControle) return enr;
-      // Les erreurs des enfants d'abord, seules : le parent ne se juge pas sur des enfants invalides.
-      const erreurs = erreursEnfants.length ? erreursEnfants : this.valider(ref, null, enr, session);
+      // Toutes les erreurs ensemble : celles du parent (jugé avec ses enfants tels qu'ils ont été reçus), puis celles des enfants.
+      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, null, enr, session)), ...erreursEnfants];
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme) {
         const acces = this.acces(session, ref, enr);
@@ -716,19 +747,28 @@ export class Moteur {
   modifier(session, ref, id, entree, options = {}) {
     const e = this.entite(ref);
     const resultat = this.magasin.transaction(() => {
+      // Le droit sur l'entité d'abord : sans lui, 403 que l'enregistrement existe ou non (comme la lecture).
+      this.exigerDroitSurEntite(session, ref);
       const avant = this.magasin.lire(ref, id);
       if (!avant || avant._deleted) introuvable();
       const acces = this.acces(session, ref, avant);
-      if (!acces.visible) {
-        if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
-        introuvable();
-      }
+      if (!acces.visible) introuvable();
       if (!acces.update) interdit(`vous ne pouvez pas modifier ${this.affichage(ref, avant)}`);
       if (!options.interne && !flux.modifiable(this, ref, avant)) refuser(409, 'not-editable', `« ${this.affichage(ref, avant)} » ne se modifie plus dans son état actuel`);
       if (estObjet(entree) && entree._version !== undefined && e.behaviors.optimisticLock && entree._version !== avant._version) {
         refuser(409, 'conflict', 'cet enregistrement a été modifié entre-temps : rechargez-le');
       }
-      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree));
+      const formats = [];
+      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree, { formats }));
+      const malformes = new Set(formats.map((x) => x.path));
+      // Une valeur mal formée change toujours : elle passe le contrôle des attributs non modifiables, puis
+      // le membre garde sa valeur et l'erreur est rendue avec les autres erreurs de validation.
+      for (const nom of malformes) {
+        const m = e.members[nom];
+        if (options.interne) continue;
+        if (m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write') interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
+        if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) mauvaiseRequete(`« ${nom} » se renseigne depuis ${m.target}`);
+      }
       const apres = { ...avant };
       let calcules = null; // valeurs calculées en cours, lues seulement si le client en renvoie
       for (const [nom, v] of Object.entries(valeurs)) {
@@ -751,7 +791,7 @@ export class Moteur {
       this.auditer(apres, session, false);
       this.magasin.remplacer(ref, apres);
       const erreursEnfants = this.ecrireCompositions(session, ref, apres, enfants);
-      const erreurs = erreursEnfants.length ? erreursEnfants : this.valider(ref, avant, apres, session, { ecrites: Object.keys(enfants) });
+      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, avant, apres, session, { ecrites: Object.keys(enfants) })), ...erreursEnfants];
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme && !this.acces(session, ref, apres).update) interdit('cet enregistrement sortirait de votre périmètre');
       faits.cycleDeVie(this, ref, 'updated', avant, apres);
@@ -765,13 +805,11 @@ export class Moteur {
   supprimer(session, ref, id, options = {}) {
     const e = this.entite(ref);
     this.magasin.transaction(() => {
+      this.exigerDroitSurEntite(session, ref);
       const enr = this.magasin.lire(ref, id);
       if (!enr || enr._deleted) introuvable();
       const acces = this.acces(session, ref, enr);
-      if (!acces.visible) {
-        if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
-        introuvable();
-      }
+      if (!acces.visible) introuvable();
       if (!acces.delete) interdit(`vous ne pouvez pas supprimer ${this.affichage(ref, enr)}`);
       if (!session.systeme && !flux.modifiable(this, ref, enr)) refuser(409, 'not-editable', `« ${this.affichage(ref, enr)} » ne se supprime plus dans son état actuel`);
       // Un enregistrement désigné par d'autres ne se supprime pas (hors de ses propres compositions).
@@ -802,15 +840,18 @@ export class Moteur {
 
   // ---------------------------------------------------------------- lecture
 
+  /** Refus 403 si la session n'a aucun droit sur l'entité (avant toute recherche d'enregistrement). */
+  exigerDroitSurEntite(session, ref) {
+    const e = this.entite(ref);
+    if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
+  }
+
   /** Enregistrement visible par la session, ou refus (403 sans aucun droit sur l'entité, 404 sinon). */
   visible(session, ref, id) {
-    const e = this.entite(ref);
+    this.exigerDroitSurEntite(session, ref);
     const enr = this.magasin.lire(ref, id);
     const acces = enr && !enr._deleted ? this.acces(session, ref, enr) : null;
-    if (!acces?.visible) {
-      if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
-      introuvable();
-    }
+    if (!acces?.visible) introuvable();
     return { enr, acces };
   }
 

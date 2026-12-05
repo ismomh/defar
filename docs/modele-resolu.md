@@ -106,7 +106,7 @@ Les éléments masqués par le manifeste (`"rh-socle": { "hide": ["screens.agent
 - `features.<nom>` : la fonctionnalité entière disparaît, avec ses règles, écrans, workflows, abonnements et API ;
 - `screens.<id>` : l'écran disparaît, ainsi que les entrées de menu qui y mènent ; sa fonctionnalité reste (avec `screens: []` s'il était le seul).
 
-Les listes `features` des rôles de module ne sont pas filtrées : elles peuvent citer une fonctionnalité masquée, qu'une cible ignore.
+Les listes `features` des rôles de module ne citent pas les fonctionnalités masquées : elles en sont retirées.
 
 ### `roles` (rôles applicatifs)
 

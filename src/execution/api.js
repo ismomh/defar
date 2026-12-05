@@ -7,6 +7,7 @@ import { ENTITE, estObjet, dureeEnMs, auChemin } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import { metaPublique, metaSession, metaApplication } from './meta.js';
+import { openApiPour } from './openapi.js';
 
 const ok = (corps, status = 200) => ({ status, corps });
 
@@ -111,6 +112,7 @@ export function creerApi(moteur) {
     ['GET', 'meta/public', () => ok(metaPublique(moteur)), { anonyme: true }],
     ['GET', 'meta/session', ({ session }) => ok(metaSession(moteur, session))],
     ['GET', 'meta/app', ({ session }) => ok(metaApplication(moteur, session))],
+    ['GET', 'openapi.json', ({ session }) => ok(openApiPour(moteur, session, metaApplication(moteur, session)))],
 
     ['GET', 'data/:module/:entite', ({ p, session, requete }) => ok(moteur.lister(session, entiteDe(p), parametresDeListe(requete)))],
     ['POST', 'data/:module/:entite', ({ p, session, corps }) => ok(moteur.creer(session, entiteDe(p), objet(corps)), 201)],

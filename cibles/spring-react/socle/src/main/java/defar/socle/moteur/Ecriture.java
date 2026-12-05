@@ -127,12 +127,19 @@ public final class Ecriture {
     /**
      * Valeurs reçues → valeurs enregistrées, membre par membre. Les propriétés techniques (_…) sont
      * ignorées, sauf, pour le moteur lui-même (technique), le lien masqué d'un enfant vers son parent.
+     * Un attribut inconnu est refusé (400). Une valeur mal formée ({@code format}) est refusée (422), sauf
+     * si l'appelant fournit la liste {@code formats} : l'erreur y est alors ajoutée et la valeur omise, pour
+     * être rendue avec les autres erreurs de validation (docs/contrat-api.md, « Ordre des contrôles en écriture »).
      */
     Map<String, Object> normaliser(Entite e, Object entree, boolean technique) {
+        return normaliser(e, entree, technique, null);
+    }
+
+    private Map<String, Object> normaliser(Entite e, Object entree, boolean technique, List<Map<String, Object>> formats) {
         if (!(entree instanceof Map<?, ?> objet)) {
             throw Probleme.mauvaiseRequete("un objet est attendu");
         }
-        List<Map<String, Object>> erreurs = new ArrayList<>();
+        List<Map<String, Object>> erreurs = formats != null ? formats : new ArrayList<>();
         Map<String, Object> valeurs = new LinkedHashMap<>();
         for (Map.Entry<?, ?> recue : objet.entrySet()) {
             String nom = String.valueOf(recue.getKey());
@@ -152,10 +159,29 @@ public final class Ecriture {
                 valeurs.put(nom, valeur);
             }
         }
-        if (!erreurs.isEmpty()) {
+        if (formats == null && !erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
         }
         return valeurs;
+    }
+
+    /** Membres dont la valeur reçue est mal formée. */
+    private static Set<String> malformes(List<Map<String, Object>> formats) {
+        Set<String> noms = new java.util.LinkedHashSet<>();
+        formats.forEach(x -> noms.add((String) x.get("path")));
+        return noms;
+    }
+
+    /**
+     * Erreurs de validation rendues ensemble : valeurs mal formées, puis celles du parent (sauf celles qui
+     * portent sur un membre mal formé), puis celles des enfants des compositions.
+     */
+    private static List<Map<String, Object>> ensemble(List<Map<String, Object>> formats, List<Map<String, Object>> erreurs, List<Map<String, Object>> erreursEnfants) {
+        Set<String> malformes = malformes(formats);
+        List<Map<String, Object>> toutes = new ArrayList<>(formats);
+        erreurs.stream().filter(x -> !malformes.contains(x.get("path"))).forEach(toutes::add);
+        toutes.addAll(erreursEnfants);
+        return toutes;
     }
 
     /** Valeurs reçues (ou calculées par le workflow) → valeurs enregistrées ; refus {@code 400} ou {@code 422} si elles sont mal formées. */
@@ -231,7 +257,11 @@ public final class Ecriture {
         if (!session.systeme() && moteur.rolesSur(session, ref).stream().noneMatch(r -> r.droits().creer())) {
             throw Probleme.interdit("vous ne pouvez pas créer de " + e.singulier().toLowerCase(Locale.ROOT));
         }
-        Map<String, Object> valeurs = normaliser(e, entree, options.technique());
+        // Les valeurs mal formées sont rendues avec les autres erreurs de validation, après le contrôle
+        // des attributs non modifiables (sauf au chargement de données, qui ne valide pas).
+        List<Map<String, Object>> formats = options.sansControle() ? null : new ArrayList<>();
+        Map<String, Object> valeurs = normaliser(e, entree, options.technique(), formats);
+        Set<String> malformes = formats == null ? Set.of() : malformes(formats);
         Map<String, List<Map<String, Object>>> enfants = separerCompositions(e, valeurs);
         Map<String, Object> enr = new LinkedHashMap<>();
         enr.put(Magasin.ID, options.id() != null ? options.id() : Identifiants.nouveau());
@@ -246,10 +276,11 @@ public final class Ecriture {
             String nom = m.nom();
             Object d = defaut(e, m, brouillon, session);
             boolean recu = valeurs.containsKey(nom);
-            if (recu && !options.interne() && !options.sansControle()) {
+            if ((recu || malformes.contains(nom)) && !options.interne() && !options.sansControle()) {
                 boolean systeme = m.etat() || m.lectureSeule();
                 NiveauAcces niveau = moteur.niveauEntite(session, ref, nom, droits -> droits.creer());
-                if ((systeme || niveau != NiveauAcces.WRITE) && !Moteur.memeJson(valeurs.get(nom), d == ABSENT ? null : d)) {
+                // Une valeur mal formée diffère toujours de la valeur par défaut.
+                if ((systeme || niveau != NiveauAcces.WRITE) && (malformes.contains(nom) || !Moteur.memeJson(valeurs.get(nom), d == ABSENT ? null : d))) {
                     throw Probleme.nonModifiable("« " + m.libelle() + " » ne se saisit pas");
                 }
             }
@@ -262,7 +293,9 @@ public final class Ecriture {
             enr.put(nom, valeur);
             brouillon.put(nom, valeur);
         }
-        for (String nom : valeurs.keySet()) {
+        List<String> recus = new ArrayList<>(valeurs.keySet());
+        recus.addAll(malformes);
+        for (String nom : recus) {
             if (e.membre(nom).estCalcule() && !options.interne()) {
                 throw Probleme.nonModifiable("« " + e.membre(nom).libelle() + " » est calculé");
             }
@@ -273,8 +306,8 @@ public final class Ecriture {
         if (options.sansControle()) {
             return enr;
         }
-        // Les erreurs des enfants d'abord, seules : le parent ne se juge pas sur des enfants invalides.
-        List<Map<String, Object>> erreurs = erreursEnfants.isEmpty() ? validation.valider(e, null, enr, session, Set.of()) : erreursEnfants;
+        // Toutes les erreurs ensemble : celles du parent (jugé avec ses enfants tels qu'ils ont été reçus), puis celles des enfants.
+        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, null, enr, session, Set.of()), erreursEnfants);
         if (!erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
         }
@@ -344,12 +377,16 @@ public final class Ecriture {
 
     /** Refuse l'accès à un enregistrement que la session ne voit pas : 403 sans aucun droit sur l'entité, 404 sinon. */
     private Acces accesExige(Session session, Entite e, Map<String, Object> enr) {
+        // Le droit sur l'entité d'abord : sans lui, 403 que l'enregistrement existe ou non (comme la lecture).
+        if (!session.systeme() && moteur.rolesSur(session, e.ref()).isEmpty()) {
+            throw moteur.sansAcces(e);
+        }
         if (enr == null || Moteur.supprime(enr)) {
             throw Probleme.introuvable();
         }
         Acces acces = moteur.acces(session, e, enr);
         if (!acces.visible()) {
-            throw !session.systeme() && moteur.rolesSur(session, e.ref()).isEmpty() ? moteur.sansAcces(e) : Probleme.introuvable();
+            throw Probleme.introuvable();
         }
         return acces;
     }
@@ -369,8 +406,23 @@ public final class Ecriture {
                 && !Moteur.memeJson(objet.get(Magasin.VERSION), avant.get(Magasin.VERSION))) {
             throw new Probleme(409, "conflict", "cet enregistrement a été modifié entre-temps : rechargez-le");
         }
-        Map<String, Object> valeurs = normaliser(e, entree, false);
+        List<Map<String, Object>> formats = new ArrayList<>();
+        Map<String, Object> valeurs = normaliser(e, entree, false, formats);
         Map<String, List<Map<String, Object>>> enfants = separerCompositions(e, valeurs);
+        // Une valeur mal formée change toujours : elle passe le contrôle des attributs non modifiables, puis
+        // le membre garde sa valeur et l'erreur est rendue avec les autres erreurs de validation.
+        for (String nom : malformes(formats)) {
+            Membre m = e.membre(nom);
+            if (interne) {
+                continue;
+            }
+            if (m.etat() || m.lectureSeule() || m.estCalcule() || acces.niveau(nom) != NiveauAcces.WRITE) {
+                throw Probleme.nonModifiable("« " + m.libelle() + " » ne se modifie pas");
+            }
+            if (m.estRelation() && !moteur.modele.porteLaRelation(e, m)) {
+                throw Probleme.mauvaiseRequete("« " + nom + " » se renseigne depuis " + m.cible());
+            }
+        }
         Map<String, Object> apres = new LinkedHashMap<>(avant);
         Vue calcules = null; // valeurs calculées en cours, lues seulement si le client en renvoie
         for (Map.Entry<String, Object> recue : valeurs.entrySet()) {
@@ -400,7 +452,7 @@ public final class Ecriture {
         auditer(apres, session, false);
         moteur.magasin.remplacer(e, apres);
         List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, apres, enfants, false);
-        List<Map<String, Object>> erreurs = erreursEnfants.isEmpty() ? validation.valider(e, avant, apres, session, enfants.keySet()) : erreursEnfants;
+        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, avant, apres, session, enfants.keySet()), erreursEnfants);
         if (!erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
         }

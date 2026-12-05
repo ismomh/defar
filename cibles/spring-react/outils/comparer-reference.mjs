@@ -186,6 +186,7 @@ function valeurHorsRegles(m) {
 
 async function comparerLeGeneral(paire) {
   await paire.comparer('méta publique', 'GET', '/api/meta/public');
+  await paire.comparer('document OpenAPI sans authentification', 'GET', '/api/openapi.json');
   await paire.comparer('personas', 'GET', '/api/essai/personas');
   await paire.comparer('sans authentification', 'GET', '/api/meta/session');
   await paire.comparer('persona inconnu', 'GET', '/api/meta/session', { persona: 'inconnu' });
@@ -219,6 +220,7 @@ async function comparerLesLectures(paire, persona, meta, tous) {
   const chemin = (ref) => `/api/data/${ref.replace(':', '/')}`;
   await paire.comparer('session', 'GET', '/api/meta/session', { persona });
   await paire.comparer('métadonnées', 'GET', '/api/meta/app', { persona });
+  await paire.comparer('document OpenAPI', 'GET', '/api/openapi.json', { persona });
   for (const [ref, ids] of tous) {
     const e = meta.toutes[ref];
     const lister = (libelle, requete) => paire.comparer(`${ref} : ${libelle}`, 'GET', chemin(ref), { persona, requete });

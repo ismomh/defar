@@ -175,8 +175,8 @@ et `demarrer` (rend `{ url, journal, arreter }`). L'assemblage :
 2. réécrit le dossier de sortie (sauf `migrations/` et `target/`) depuis `gabarit/` : `pom.xml`, classe de
    lancement dans le paquetage `target.options.basePackage` (par défaut `defar.applications.<nom>`),
    `application.properties`, `application-essai.properties`, `Dockerfile`, `compose.yaml`, `README.md` ;
-3. range `src/main/resources/defar/modele.json`, `essai.json` avec `--essai` seulement, et `openapi.json`
-   si le projet en a un ;
+3. range `src/main/resources/defar/modele.json` et `essai.json` avec `--essai` seulement (le document
+   OpenAPI n'est pas joint : le socle le produit depuis le modèle, `GET /api/openapi.json`) ;
 4. copie les îlots Java des modules (`<module>/implementations/spring-react/*.java`) selon leur paquetage,
    qui doit être sous `defar.ilots` ;
 5. joint l'interface web construite (`clients/web/dist`) dans `static/` : elle est servie à la racine, et
@@ -322,7 +322,6 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 - Repli en mémoire des listes sur attribut calculé borné à 10 000 candidats.
 - Annuaire : `roleMembers` et les destinataires par rôle ne connaissent que les utilisateurs déjà vus
   (inscrits à leur premier appel authentifié, en mémoire, non persistés) ou déclarés par la configuration.
-- Pas d'`openapi.json` produit par la plateforme : il n'est joint que si le projet en apporte un.
 - Non éprouvés ici : un vrai Keycloak (seulement des jetons signés par une clé de test et un JWKS local),
   la politique CSP avec le client web dans un navigateur, l'image Docker et `compose.yaml` (pas de Docker).
 

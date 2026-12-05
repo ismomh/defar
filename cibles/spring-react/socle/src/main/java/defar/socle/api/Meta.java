@@ -74,6 +74,7 @@ final class Meta {
             auth.put("mode", "oidc");
             auth.putAll(oidc);
             sortie.put("auth", auth);
+            sortie.put("trial", false);
         }
         return sortie;
     }

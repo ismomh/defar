@@ -79,6 +79,7 @@
   "scenarios/cible-sans-cle.json": { "chemin": "/scenarios/0/steps/0/read", "motCle": "required" },
   "scenarios/covers-sans-categorie.json": { "chemin": "/scenarios/0/covers/0", "motCle": "pattern" },
   "scenarios/delai-mal-forme.json": { "chemin": "/scenarios/0/steps/0/wait", "motCle": "pattern" },
+  "scenarios/delai-sans-unite.json": { "chemin": "/scenarios/0/steps/0/wait", "motCle": "pattern" },
   "scenarios/etape-a-deux-actions.json": { "chemin": "/scenarios/0/steps/0", "motCle": "oneOf" },
   "scenarios/notification-sans-modele.json": { "chemin": "/scenarios/0/steps/0/expect/notified/0", "motCle": "required" },
   "scenarios/sans-etape.json": { "chemin": "/scenarios/0/steps", "motCle": "minItems" },

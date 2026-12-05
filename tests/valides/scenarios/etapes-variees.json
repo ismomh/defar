@@ -15,6 +15,8 @@
         },
         { "as": "awa", "transition": "soumettre", "on": "reunion", "expect": { "awaiting": ["moussa"], "notified": [{ "to": "moussa", "template": "approval-requested" }] } },
         { "wait": "P3D" },
+        { "wait": "P1W" },
+        { "wait": "PT30S" },
         { "as": "fatou", "read": { "entity": "Salle", "key": "Baobab" }, "expect": { "hidden": ["localisation"] } },
         { "as": "fatou", "list": "Reservation", "screen": "reservation-list", "filter": "aValider", "search": "Réunion", "expect": { "contains": ["reunion"], "excludes": ["ancienne"], "count": 1 } },
         { "emit": "rh-socle:AgentParti", "with": { "matricule": "A001" }, "expect": { "emitted": ["ReservationAnnulee"] } }

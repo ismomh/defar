@@ -103,7 +103,7 @@
         "transition": { "description": "Déclenche cette transition du workflow sur l'instance désignée par on.", "type": "string", "minLength": 1 },
         "read": { "description": "Consulte l'instance.", "$ref": "#/$defs/target" },
         "list": { "description": "Liste les instances de cette entité visibles par le persona.", "$ref": "#/$defs/entityRef" },
-        "wait": { "description": "Laisse passer du temps (durée ISO 8601, ex. P3D, PT2H) : relances et échéances se déclenchent.", "type": "string", "pattern": "^P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?)?$" },
+        "wait": { "description": "Laisse passer du temps (durée ISO 8601, ex. P3D, PT2H, P1W ; un mois vaut 30 jours, une année 365) : relances et échéances se déclenchent.", "type": "string", "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$" },
         "emit": { "description": "Simule l'arrivée de cet événement (du module ou « module:Evenement »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },
         "on": { "description": "Instance concernée par la transition ou l'événement.", "$ref": "#/$defs/target" },
         "with": { "description": "Valeurs saisies (create, update, transition) ou charge utile (emit).", "$ref": "#/$defs/values" },

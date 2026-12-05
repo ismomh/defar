@@ -28,7 +28,7 @@ export interface MetaPublique {
   locale?: Locale;
   designSystem?: SystemeDeDesign;
   auth: AuthPublique;
-  trial?: boolean;
+  trial: boolean;
 }
 
 export interface Lien {
@@ -284,10 +284,10 @@ export interface Tache {
   record: Lien;
   transition: string;
   transitionLabel: string;
-  reject?: string | null;
+  reject: string | null;
   step: string;
   since: string;
-  late?: boolean;
+  late: boolean;
   screen?: Reference | null;
 }
 

@@ -227,6 +227,17 @@ final class Validation {
             if (m.option("scale") instanceof Number echelle && nombre != null && nombre.stripTrailingZeros().scale() > echelle.intValue()) {
                 refus(nom, "format", libelle + " admet au plus " + Moteur.texte(echelle) + " décimale(s)");
             }
+            // precision : nombre total de chiffres, dont scale après la virgule (comme un numeric(precision, scale)).
+            if (m.option("precision") instanceof Number precision && nombre != null) {
+                BigDecimal entier = nombre.abs().setScale(0, java.math.RoundingMode.DOWN);
+                int entiers = entier.signum() == 0 ? 0 : entier.precision();
+                Object echelle = m.option("scale");
+                int decimales = echelle instanceof Number n ? n.intValue() : Math.max(0, nombre.stripTrailingZeros().scale());
+                if (entiers + decimales > precision.intValue()) {
+                    refus(nom, "format", libelle + " admet au plus " + Moteur.texte(precision) + " chiffre(s)"
+                            + (echelle instanceof Number ? " dont " + Moteur.texte(echelle) + " décimale(s)" : ""));
+                }
+            }
             Object minimum = m.option("min");
             if (minimum != null && compare("<", v, borne(m, minimum))) {
                 refus(nom, "min", libelle + " doit être au moins " + Moteur.texte(minimum));

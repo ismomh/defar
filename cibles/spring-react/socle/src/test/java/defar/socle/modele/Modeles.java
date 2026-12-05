@@ -15,6 +15,11 @@ public final class Modeles {
         return charger("gestion-salles");
     }
 
+    /** Modèle de la seconde application d'exemple, produit par {@code outils/modeles-de-test.sh}. */
+    public static Modele suiviAchats() {
+        return charger("suivi-achats");
+    }
+
     /** Modèle des cas de {@code tests/vecteurs/filtres.json} (README des vecteurs), plus quelques règles nommées. */
     public static Modele vecteurs() {
         return charger("vecteurs");

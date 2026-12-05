@@ -186,10 +186,10 @@ export function taches(moteur, session) {
         record: { id: enr.id, _display: moteur.affichage(a.entity, enr) },
         transition: a.transition,
         transitionLabel: t.label,
-        reject: circuit.onReject ?? undefined,
+        reject: circuit.onReject ?? null,
         step: s.label,
         since: s.openedAt,
-        late: delai ? moteur.maintenant() - Date.parse(s.openedAt) >= delai : undefined,
+        late: delai ? moteur.maintenant() - Date.parse(s.openedAt) >= delai : false,
         screen: ecranDe(moteur, session, a.entity),
       }));
     });
@@ -398,7 +398,9 @@ export function declencher(moteur, session, ref, id, idTransition, corps = {}) {
     if (!trouvee) refuser(404, 'not-found', `« ${idTransition} » n'est pas une transition de « ${e.name} »`);
     const { w, t } = trouvee;
     if (!t.from.includes(enr[w.stateField])) {
-      refuser(409, 'transition-not-available', `« ${t.label} » n'est pas possible dans l'état « ${libelleEtat(moteur, ref, enr, w)} »`);
+      // L'état n'est nommé que pour qui lit l'attribut d'état (même motif que _allowed.unavailable).
+      const lisible = session.systeme || acces.niveau(w.stateField) !== 'none';
+      refuser(409, 'transition-not-available', `« ${t.label} » n'est pas possible dans l'état ${lisible ? `« ${libelleEtat(moteur, ref, enr, w)} »` : 'actuel'}`);
     }
     if (!autorise(moteur, session, enr, w, t, acces)) interdit(`vous ne pouvez pas déclencher « ${t.label} » sur « ${moteur.affichage(ref, enr)} »`, 'transition-forbidden');
     if (corps._version !== undefined && e.behaviors.optimisticLock && corps._version !== enr._version) {

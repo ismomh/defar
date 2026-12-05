@@ -112,11 +112,11 @@ Le filtre de l'appelant se **combine par ET** avec les filtres de droits : il ne
 
 ### Ordre des contrôles en écriture
 
-1. Droit sur l'entité (`403`), puis visibilité de l'enregistrement existant (`404`) et droit de le modifier ou de le supprimer (`403`).
+1. Droit sur l'entité (`403`, que l'enregistrement visé existe ou non), puis visibilité de l'enregistrement existant (`404`) et droit de le modifier ou de le supprimer (`403`).
 2. État du workflow : hors des états modifiables (`editableStates`), l'enregistrement ne se modifie ni ne se supprime (`409`, `not-editable`).
 3. Verrouillage optimiste : `409` (`conflict`) si le `_version` reçu ne correspond plus.
-4. Attributs reçus : un attribut en lecture seule pour l'utilisateur, calculé, ou portant l'état du workflow est refusé (`403`, `attribute-not-writable`) s'il change de valeur.
-5. Valeurs par défaut (création), puis validation : types et options des attributs, contraintes du domaine, règles `validation` de l'entité. Toutes les erreurs sont renvoyées ensemble (`422`).
+4. Attributs reçus : un attribut inconnu est refusé (`400`) ; un attribut en lecture seule pour l'utilisateur, calculé, ou portant l'état du workflow est refusé (`403`, `attribute-not-writable`) s'il change de valeur (une valeur mal formée change toujours).
+5. Valeurs par défaut (création), puis validation : forme des valeurs reçues (`format`), types et options des attributs, contraintes du domaine, règles `validation` de l'entité, lignes des compositions. Toutes les erreurs sont renvoyées ensemble (`422`) : d'abord les valeurs mal formées (le membre garde alors sa valeur précédente, ou sa valeur par défaut, et aucune autre erreur n'est rendue sur lui), puis les autres erreurs de l'enregistrement, jugé avec ses lignes telles qu'elles ont été reçues, puis celles des lignes (chemin `lignes.2.quantite`).
 6. Périmètre : l'enregistrement modifié doit rester visible et modifiable pour son auteur ; on ne peut pas le faire sortir de son propre périmètre (`403`).
 7. Enregistrement, événements de cycle de vie, circuits d'approbation de l'état atteint ; les attributs calculés sont recalculés dans la réponse.
 
@@ -133,7 +133,7 @@ Suppression : refusée (`409`, `in-use`) si un autre enregistrement vivant y fai
 
 Corps d'une transition : `{ "values": { "commentaire": "Salle indisponible" }, "_version": 3 }`. `values` ne porte que les attributs exigés par la transition (`requires`) ; ils sont enregistrés avec elle. Tout autre attribut est refusé (`400`).
 
-Contrôles, dans l'ordre : enregistrement visible (`404`) ; transition connue (`404`) ; état de départ (`409`, `transition-not-available`) ; permission (`403`, `transition-forbidden`) ; `_version` (`409`, `conflict`) ; garde `when` (`409`, `transition-not-available`, avec la règle en cause dans `errors`) ; attributs exigés renseignés (`422`) ; puis validation de l'enregistrement dans son nouvel état (`422`).
+Contrôles, dans l'ordre : droit sur l'entité (`403`) puis enregistrement visible (`404`) ; transition connue (`404`) ; état de départ (`409`, `transition-not-available` ; le message ne nomme l'état que pour qui lit l'attribut d'état, sinon « … n'est pas possible dans l'état actuel ») ; permission (`403`, `transition-forbidden`) ; `_version` (`409`, `conflict`) ; garde `when` (`409`, `transition-not-available`, avec la règle en cause dans `errors`) ; attributs exigés renseignés (`422`) ; puis validation de l'enregistrement dans son nouvel état (`422`).
 
 La validation à blanc rend dans `errors` ce qui serait refusé en `422` ; les autres refus (`400`, `403`, `404`, `409`) restent des refus, que `_allowed` permet d'anticiper. Une interface l'appelle avant de déclencher, comme `…/validate` avant d'écrire.
 
@@ -170,9 +170,10 @@ Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contr
 
 | Chemin | Contenu |
 |---|---|
-| `GET /api/meta/public` | Anonyme : `name`, `label`, `version`, `locale`, `designSystem`, `auth` (`{ "mode": "oidc", "issuer", "clientId", "scope" }` — de quoi ouvrir une session par le parcours « code d'autorisation avec PKCE » — ou `{ "mode": "essai" }`), `trial` (vrai en mode essai) |
+| `GET /api/meta/public` | Anonyme : `name`, `label`, `version`, `locale`, `designSystem`, `auth` (`{ "mode": "oidc", "issuer", "clientId", "scope" }` — de quoi ouvrir une session par le parcours « code d'autorisation avec PKCE » — ou `{ "mode": "essai" }`), `trial` (vrai en mode essai, faux sinon) |
 | `GET /api/meta/session` | Utilisateur courant : `id`, `login`, `label`, `description`, `roles` (applicatifs), `moduleRoles`, `userEntity`, `record` (`{ "id", "_display" }` de son enregistrement, ou `null`) |
 | `GET /api/meta/app` | Le modèle **vu par l'utilisateur courant** : `format` (`defar-meta/1`), `app`, `modules`, `menu`, `features`, `screens`, `entities`, `enums`, `workflows` |
+| `GET /api/openapi.json` | Le document OpenAPI 3.1 de l'application **vu par l'utilisateur courant** (voir plus bas) |
 
 Dans `/api/meta/session` :
 
@@ -211,7 +212,11 @@ Les opérations déclarées par une fonctionnalité pour d'autres applications s
 | `transition` | `POST …/{recordId}` | `{ "values": … }` |
 | `custom` | `POST` | `inputs` → `outputs` (partie à implémenter) |
 
-Elles partagent droits, règles et workflow avec les écrans ; l'appelant doit avoir accès à la fonctionnalité. Le document OpenAPI de l'application (`GET /api/openapi.json`) décrit l'ensemble du contrat ; il est produit depuis le modèle.
+Elles partagent droits, règles et workflow avec les écrans ; l'appelant doit avoir accès à la fonctionnalité.
+
+## Document OpenAPI
+
+`GET /api/openapi.json` (authentifié, comme `/api/meta/app`) rend un document OpenAPI 3.1 produit depuis le modèle, **pour l'utilisateur courant** : il se déduit de ce que lui sert `/api/meta/app` et des API déclarées des fonctionnalités qui lui sont ouvertes, et ne décrit donc rien qu'il ne puisse déjà lire. On y trouve les chemins communs (métadonnées, tâches, notifications, fichiers, conditions d'affichage), pour chaque entité servie (hors lignes de composition) les chemins des données que ses droits permettent (liste, lecture, et selon `create`, `update`, `delete` : création, valeurs par défaut, validation, modification, suppression), les listes liées, les transitions et leur validation à blanc, puis les API déclarées (`x-defar-fields` : leurs attributs que l'utilisateur voit) ; dans `components.schemas`, deux schémas par entité, `module.Entité` (enregistrement lu ; un attribut en lecture seule pour l'utilisateur y porte `readOnly`) et `module.Entité.ecriture` (ce qu'il peut écrire ; un fichier s'y désigne par son identifiant, et un attribut non modifiable n'y figure pas, même si le serveur tolère qu'on le renvoie inchangé), et les objets communs (`Probleme`, `Lien`, `Fichier`, `Permissions`, `Approbation`, `Tache`…). L'authentification déclarée est HTTP Basic en mode essai, le jeton porteur sinon. Un client s'en sert pour se générer des types ou documenter l'API ; `/api/meta/app` reste la source d'une interface générique.
 
 ## Erreurs
 
@@ -242,7 +247,7 @@ Toutes les erreurs suivent la RFC 9457 (`application/problem+json`) :
 | 422 | `validation` | Types, contraintes, règles de validation, attributs exigés |
 | 500 | `internal` ; `not-implemented` pour une partie « à implémenter » absente | Erreur inattendue |
 
-`detail` est un message en français, affichable tel quel. `errors[].path` est le nom de l'attribut (ou un chemin `lignes.2.quantite` dans une composition), vide pour une erreur portant sur l'enregistrement. `errors[].code` est celui de la contrainte (`required`, `maxLength`, `minLength`, `min`, `max`, `pattern`, `unique`, `notInPast`, `after`, `before`, `greaterThan`, `lessThan`, `between`, `requiredIf`, `expr`, `rule`, `format`, `reference`) ; pour `rule`, `errors[].rule` est la règle qualifiée. Les messages sont en français, ceux du modèle quand il en donne.
+`detail` est un message en français, affichable tel quel. `errors[].path` est le nom de l'attribut (ou un chemin `lignes.2.quantite` dans une composition), vide pour une erreur portant sur l'enregistrement. `errors[].code` est celui de la contrainte (`required`, `maxLength`, `min`, `max`, `pattern`, `unique`, `notInPast`, `after`, `before`, `greaterThan`, `lessThan`, `between`, `requiredIf`, `expr`, `rule`, `format`, `reference`) ; pour `rule`, `errors[].rule` est la règle qualifiée. `format` couvre une valeur mal formée pour son type, une adresse, un numéro ou une valeur d'énumération invalide, et un nombre qui dépasse `scale` décimales ou `precision` chiffres (`precision` compte tous les chiffres, dont les `scale` décimales). Les messages sont en français, ceux du modèle quand il en donne.
 
 ## Mode essai
 

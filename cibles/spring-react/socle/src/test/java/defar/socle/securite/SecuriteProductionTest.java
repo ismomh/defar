@@ -121,7 +121,7 @@ class SecuriteProductionTest {
                 .andExpect(jsonPath("$.auth.issuer").value(JetonsDeTest.EMETTEUR))
                 .andExpect(jsonPath("$.auth.clientId").value("gestion-salles"))
                 .andExpect(jsonPath("$.auth.scope").value("openid profile"))
-                .andExpect(jsonPath("$.trial").doesNotExist())
+                .andExpect(jsonPath("$.trial").value(false))
                 .andExpect(header().string("Content-Security-Policy", containsString("connect-src 'self' https://identite.exemple.test")))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
@@ -159,6 +159,18 @@ class SecuriteProductionTest {
         http.perform(avec(get("/api/meta/session"), EMETTEUR.jeton(Map.of("roles", List.of("agent")))))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.detail").value(containsString("le jeton ne porte pas l'identifiant de connexion (revendication « preferred_username »)")));
+    }
+
+    @Test
+    void leDocumentOpenApiDemandeUnJetonEtDeclareLAuthentificationParJeton() throws Exception {
+        http.perform(get("/api/openapi.json")).andExpect(status().isUnauthorized());
+        http.perform(avec(get("/api/openapi.json"), jeton("A001", List.of("agent"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").value("3.1.0"))
+                .andExpect(jsonPath("$.components.securitySchemes.oidc.scheme").value("bearer"))
+                .andExpect(jsonPath("$.security[0].oidc").isArray())
+                .andExpect(jsonPath("$.paths['/api/data/reservations/Reservation'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/data/rh-socle/Agent']").doesNotExist());
     }
 
     @Test

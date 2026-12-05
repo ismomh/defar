@@ -389,7 +389,7 @@ et pour suivi-achats `achats:api.solder-demande`, `achats:entities.DemandeAchat.
 
 ### Non fait
 
-- Pas d'`openapi.json` (aucun producteur dans la plateforme) ; joint s'il existe.
+- ~~Pas d'`openapi.json`~~ : produit par le socle depuis le modèle (`api.OpenApi`, voir « Écarts du contrat tranchés »).
 - Annuaire non persistant : `roleMembers` ne connaît que les utilisateurs vus depuis le démarrage de
   l'instance.
 - Non éprouvés : vrai Keycloak, image Docker et `compose.yaml` (pas de Docker ici), CSP dans un navigateur
@@ -401,3 +401,24 @@ et pour suivi-achats `achats:api.solder-demande`, `achats:entities.DemandeAchat.
 - `_allowed.unavailable` : motif de chaque transition non permise (`state`, `approval`, `forbidden`, `condition`), mêmes contrôles et même ordre que `declencher` ; la garde n'est évaluée que pour qui a le droit (`MoteurDeWorkflow.transitionsPermises` / `indisponibilite`, `Processus.transitionsPermises`).
 - `POST …/transitions/{t}/validate` : validation à blanc dans `Magasin.essayer` (transaction annulée, rien livré) ; `422` → `{ errors }`, autres refus inchangés (`Processus.verifierTransition`).
 - Tests : `ProcessusTest` (motifs, validation à blanc), `RouteurTest` (horloge, `_allowed` complet, page 1). Contrôles de la fabrique : la famille `reference` compare `_allowed` (donc `unavailable`) et `GET /api/essai/horloge` ; la famille `transitions` vérifie que chaque motif annonce le refus obtenu.
+
+## Écarts du contrat tranchés (5 décembre 2026)
+
+Mêmes décisions que le moteur de référence (`docs/execution.md`, fin) :
+
+- `GET /api/openapi.json` : document OpenAPI 3.1 vu par l'utilisateur (`api.OpenApi`, portage de
+  `src/execution/openapi.js`, entrée : `Meta.application` et les API déclarées ouvertes). Le document du
+  socle est comparé à celui de la référence pour chaque persona (`EcartsDuContratTest`, ressources
+  `defar/gestion-salles/openapi/*.json` produites par `outils/modeles-de-test.sh`) et par la comparaison
+  différentielle. `cible.js` ne joint plus d'`openapi.json` du projet.
+- Écriture : `403 attribute-not-writable` avant toute erreur de validation ; erreurs `format` rendues avec les
+  autres ; erreurs des lignes d'une composition rendues avec celles du parent (`Ecriture.ensemble`).
+- Modification ou suppression sans aucun droit sur l'entité : `403` même pour un identifiant inconnu.
+- Tâches : `reject` (`null`) et `late` (`false`) toujours présents ; `/api/meta/public` : `trial: false` hors essai.
+- Refus `409` hors état de départ : l'état n'est nommé que pour qui lit l'attribut d'état.
+- `precision` contrôlée (`Validation`, code `format`).
+- Tests : `EcartsDuContratTest` (9), `SecuriteProductionTest` (OpenAPI en production, `trial` à `false`) ;
+  `RouteurTest.uneCreationInvalideRendToutesSesErreursEtNEcritRien` adapté (la référence inconnue est
+  maintenant rendue avec les erreurs `format`). Modèle de test suivi-achats ajouté (`SocleDeTest.suiviAchats`).
+- Vérifié : `mvn -B -q install` (819 tests, 0 échec, 0 ignoré) ; `outils/comparer-avec-reference.sh`
+  (4167 requêtes, aucun écart non expliqué).

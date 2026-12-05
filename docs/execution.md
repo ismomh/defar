@@ -115,23 +115,23 @@ Ordre des traitements de `GET /api/data/{module}/{Entité}` :
 Dans l'ordre :
 
 1. Droit de création (`403`).
-2. Lecture du corps : un attribut inconnu ou caché est refusé (`400`) ; `id` et les propriétés `_…` sont ignorés ; chaque valeur est convertie selon son type, une valeur mal formée donne une erreur `format` (`422`, toutes ensemble). Conversions : une date-heure est ramenée à un instant UTC (`…Z`), une heure `HH:MM` devient `HH:MM:00`, une relation `{ id }` ou un identifiant, un fichier doit avoir été déposé.
-3. Valeurs par défaut et attributs reçus, membre par membre : l'attribut d'état reçoit l'état initial du workflow ; un membre `readOnly`, d'état, ou que l'utilisateur ne peut pas écrire est refusé (`403`, `attribute-not-writable`) **s'il diffère de sa valeur par défaut** ; un attribut calculé reçu est refusé (`403`). Un booléen obligatoire sans défaut vaut `false`.
+2. Lecture du corps : un attribut inconnu ou caché est refusé (`400`) ; `id` et les propriétés `_…` sont ignorés ; chaque valeur est convertie selon son type, une valeur mal formée donne une erreur `format`, mise de côté (le membre est traité comme non reçu) et rendue à la validation. Conversions : une date-heure est ramenée à un instant UTC (`…Z`), une heure `HH:MM` devient `HH:MM:00`, une relation `{ id }` ou un identifiant, un fichier doit avoir été déposé.
+3. Valeurs par défaut et attributs reçus, membre par membre : l'attribut d'état reçoit l'état initial du workflow ; un membre `readOnly`, d'état, ou que l'utilisateur ne peut pas écrire est refusé (`403`, `attribute-not-writable`) **s'il diffère de sa valeur par défaut** (une valeur mal formée en diffère toujours) ; un attribut calculé reçu est refusé (`403`). Un booléen obligatoire sans défaut vaut `false`.
 4. Enregistrement, puis écriture des compositions.
-5. Validation (voir plus bas) : erreurs des enfants d'abord, **seules** ; sinon contrôles du parent. `422`.
+5. Validation (voir plus bas), toutes les erreurs ensemble (`422`) : les erreurs `format` de la lecture du corps, puis les contrôles du parent (jugé avec ses enfants tels qu'ils ont été écrits ; aucune erreur sur un membre mal formé n'est répétée), puis les erreurs des enfants.
 6. Périmètre (`403`).
 7. Événements `lifecycle: created`, puis ouverture des circuits d'approbation de l'état initial (l'utilisateur est l'auteur de la demande).
 8. Fin de la transaction, **livraison des événements**, réponse `201` avec l'enregistrement tel que le voit l'utilisateur.
 
 ### Modification — `PATCH /api/data/{module}/{Entité}/{id}`
 
-1. Enregistrement absent ou supprimé : `404`. Invisible : `403` si l'utilisateur n'a aucun accès à l'entité, `404` sinon.
+1. Aucun droit sur l'entité : `403`, que l'enregistrement existe ou non (comme la lecture). Enregistrement absent, supprimé ou invisible : `404`.
 2. Droit de modifier (`403`).
 3. État modifiable (`409`, `not-editable`).
 4. `_version` reçu différent de la version courante, si l'entité a le verrouillage optimiste (`409`, `conflict`).
-5. Lecture du corps (`400`, `422` `format`, comme à la création).
-6. Pour chaque valeur reçue : un attribut calculé renvoyé tel qu'il a été lu, ou une valeur inchangée, est ignoré ; sinon un membre `readOnly`, d'état, calculé ou de niveau inférieur à `write` est refusé (`403`, `attribute-not-writable`) ; le côté non porteur d'une relation est refusé (`400`).
-7. Écriture (`_version` + 1, audit), compositions, validation (`422`), périmètre (`403`).
+5. Lecture du corps (`400` ; erreurs `format` mises de côté, comme à la création).
+6. Valeurs mal formées d'abord, puis chaque valeur reçue : un attribut calculé renvoyé tel qu'il a été lu, ou une valeur inchangée, est ignoré ; sinon un membre `readOnly`, d'état, calculé ou de niveau inférieur à `write` est refusé (`403`, `attribute-not-writable`) ; le côté non porteur d'une relation est refusé (`400`). Un membre mal formé garde sa valeur.
+7. Écriture (`_version` + 1, audit), compositions, validation (`422`, toutes les erreurs ensemble comme à la création), périmètre (`403`).
 8. Événements `lifecycle: updated`, fin de la transaction, livraison, réponse.
 
 Une modification ne change jamais l'état d'un workflow : elle n'ouvre ni ne ferme de circuit.
@@ -142,7 +142,7 @@ Le tableau reçu **remplace** les enfants : avec un `id` connu, l'enfant est mod
 
 ### Suppression — `DELETE /api/data/{module}/{Entité}/{id}`
 
-1. Absent : `404` ; invisible : `403` ou `404` comme pour la modification.
+1. Aucun droit sur l'entité : `403` ; absent ou invisible : `404`, comme pour la modification.
 2. Droit de supprimer (`403`).
 3. État modifiable (`409`, `not-editable`), sauf pour le système.
 4. Enregistrement **utilisé** : un enregistrement vivant d'une entité qui porte une relation vers lui (hors lien caché et hors parent de composition) → `409`, `in-use`.
@@ -169,7 +169,7 @@ Garanti : quels contrôles, quels codes, quels chemins ; et **quand** ils s'appl
    - `required` (valeur vide : `null`, `""`, liste vide) — et rien d'autre pour ce membre ;
    - relation : chaque enregistrement désigné doit exister et être vivant (`reference`) ; une composition n'est pas contrôlée ici ;
    - `maxLength` ; `pattern` (expression ancrée, Unicode) → `pattern` ;
-   - `format` : `email`, `phone`, `url` (expressions de `moteur.js`), code d'énumération inconnu, plus de `scale` décimales ;
+   - `format` : `email`, `phone`, `url` (expressions de `moteur.js`), code d'énumération inconnu, plus de `scale` décimales, plus de `precision` chiffres en tout (partie entière, plus `scale` décimales si `scale` est donné, sinon les décimales de la valeur) ;
    - `min`, `max` (bornes d'une date-heure lues dans le fuseau de l'application), comparés comme en expression ;
    - `notInPast` : une `date` comparée à aujourd'hui, une date-heure à maintenant ;
    - `unique` : aucun autre enregistrement vivant n'a la même valeur (égalité stricte).
@@ -208,9 +208,9 @@ Usages : `validation` et `condition` (vrai/faux), `filter` (une règle de filtre
 
 Contrôles, dans l'ordre (identiques à ceux du contrat) :
 
-1. Enregistrement visible (`404`, ou `403` sans aucun accès à l'entité).
+1. Aucun accès à l'entité (`403`), puis enregistrement visible (`404`).
 2. Transition connue de l'entité (`404`).
-3. État de départ (`from`) (`409`, `transition-not-available`).
+3. État de départ (`from`) (`409`, `transition-not-available` ; le message nomme l'état seulement si l'utilisateur lit l'attribut d'état, sinon « … n'est pas possible dans l'état actuel », comme le motif `state` de `_allowed.unavailable`).
 4. Droit de déclencher (`403`, `transition-forbidden`) :
    - transition soumise à approbation : les seuls approbateurs **en attente** de l'étape en cours de son circuit ;
    - transition `onReject` d'un circuit ouvert : aussi ces approbateurs en attente ;
@@ -359,19 +359,22 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 | Workflow, tâches | Workflow | `workflow.js` |
 | Notifications et fichiers | Notifications, Fichiers | `evenements.js`, `moteur.js` (`deposerFichier`, `lireFichier`) |
 | Métadonnées, conditions d'affichage | Droits ; Fichiers et conditions | `meta.js`, `moteur.js` (`conditions`) |
+| Document OpenAPI | — | `openapi.js` (`documentOpenApi`, `openApiPour`) |
 | API déclarées | API déclarées | `api.js` (`servir`), `evenements.js` (`appelerApi`) |
 | Erreurs | Erreurs | `probleme.js` |
 | Mode essai | Chargement, Horloge, Événements, Parties à implémenter | `api.js` (routes `essai/…`), `moteur.js` (`reinitialiser`, `avancerHorloge`) |
 
 ## Écarts connus entre la référence et le contrat
 
-À trancher (corriger le code ou le contrat) ; une cible suit la référence tant que ce n'est pas fait, puisque les scénarios sont joués contre elle :
+Aucun. Les écarts relevés jusqu'ici ont été tranchés ainsi (la référence et le socle `spring-react` suivent le contrat) :
 
-- `GET /api/openapi.json`, annoncé par le contrat, n'est pas servi par la référence.
-- Ordre des contrôles en écriture : la référence refuse un attribut inconnu (`400`) ou une valeur mal formée (`422`, `format`) **avant** un attribut non modifiable (`403`), alors que le contrat place les attributs non modifiables (étape 4) avant la validation (étape 5). Les erreurs `format` sont rendues seules, avant les autres erreurs de validation.
-- Les erreurs de validation des enfants d'une composition sont rendues **seules** (le parent n'est pas contrôlé) ; le contrat dit « toutes les erreurs ensemble ».
-- Modification ou suppression d'un identifiant inexistant sans aucun droit sur l'entité : `404` (la lecture rend `403` dans ce cas ; le contrat met le droit sur l'entité en premier).
-- Tâches : `reject` et `late` sont **absents** quand il n'y a pas de transition de rejet ou pas de délai, au lieu de `null` / `false`.
-- `/api/meta/public` : `trial` est absent hors mode essai (au lieu de `false`).
-- Refus `409` d'une transition qui ne part pas de l'état courant : son message nomme l'état, même pour un utilisateur qui ne lit pas l'attribut d'état (le motif `state` de `_allowed.unavailable`, lui, ne le nomme pas).
-- Le code `minLength` cité par le contrat n'est jamais produit (le domaine n'a pas d'option `minLength`) ; `precision` n'est pas contrôlée.
+- `GET /api/openapi.json` est servi : document OpenAPI 3.1 déduit de `/api/meta/app` et des API déclarées ouvertes à l'utilisateur (`openapi.js`), authentifié.
+- Ordre des contrôles en écriture : un attribut non modifiable est refusé (`403`) avant toute erreur de validation, même si sa valeur est mal formée ; les erreurs `format` sont rendues **avec** les autres erreurs de validation (contrat corrigé : il précise qu'un attribut inconnu donne `400` à la lecture du corps, après les étapes 1 à 3).
+- Compositions : les erreurs des enfants sont rendues avec celles du parent, jugé avec ses enfants tels qu'ils ont été reçus.
+- Modification ou suppression sans aucun droit sur l'entité : `403`, que l'identifiant existe ou non (une réponse `404` aurait révélé l'existence d'un enregistrement).
+- Tâches : `reject` vaut `null` et `late` vaut `false` au lieu d'être absents.
+- `/api/meta/public` : `trial` vaut `false` hors mode essai.
+- Refus `409` d'une transition hors de son état de départ : l'état n'est nommé que pour qui lit l'attribut d'état.
+- `minLength` retiré des codes du contrat (le domaine n'a pas cette option) ; `precision` est contrôlée (code `format`).
+- Les rôles de module du modèle résolu ne citent plus les fonctionnalités masquées (`docs/modele-resolu.md`).
+- Durées : `wait` (scénarios) admet la même forme que les délais des circuits et que `POST /api/essai/horloge` (`Y`, `M`, `W`, `D`, `H`, `M`, `S`).
