@@ -134,6 +134,9 @@ test('écran non autorisé par son adresse : page « accès refusé » ou « int
 test('liste vide après recherche : message vide explicite', async ({ page }) => {
   await connecter(page, 'fatou');
   await menu(page, 'Salles').click();
+  // La recherche se fait dans la liste des salles, une fois chargée : pas dans celle de la page quittée.
+  await expect(page).toHaveURL(/\/e\/reservations\/salle-list$/);
+  await expect(lignes(page).first()).toBeVisible();
   await page.getByRole('searchbox', { name: 'Rechercher dans la liste' }).fill('zzzz introuvable');
   await expect(page.locator('.df-tableau .ant-empty')).toBeVisible();
   await expect(page.locator('.df-tableau')).toContainText(/Aucun/);

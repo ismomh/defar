@@ -524,7 +524,9 @@ export class Joueur {
   /** Clique sur « Enregistrer » et rend l'issue : l'enregistrement, ou le problème affiché. */
   private async enregistrer(): Promise<{ enregistrement: Objet | null; probleme: Objet | null; rien: boolean }> {
     const depuis = this.reponses.length;
-    const rien = this.page.getByText('Aucune modification à enregistrer');
+    // Seul compte le message apparu après le clic : celui d'une étape précédente peut être encore affiché.
+    await this.page.locator('.ant-message-notice').evaluateAll((notices) => notices.forEach((n) => n.setAttribute('data-df-deja-vu', '')));
+    const rien = this.page.locator('.ant-message-notice:not([data-df-deja-vu])').filter({ hasText: 'Aucune modification à enregistrer' });
     await this.racine().locator('[data-operation="save"]:visible').first().click();
     const r = await this.issue(depuis, Joueur.estIssueDEcriture, rien);
     if (!r) return { enregistrement: null, probleme: null, rien: true };

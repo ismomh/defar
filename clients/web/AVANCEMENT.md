@@ -5,7 +5,7 @@ Passage de témoin : ce fichier dit où en est le travail. Il est tenu à jour a
 ## Fait et vérifié (recette contradictoire du 5 décembre 2026)
 
 - `npm run build` : vérification des types (strict) et construction de `dist/`, sans erreur.
-- `npm test` (Vitest) : 13 fichiers, 169 tests verts.
+- `npm test` (Vitest) : 13 fichiers, 170 tests verts.
 - `npm run e2e` (Playwright, client construit servi par le serveur de référence) : 98 tests verts, 0 échec,
   0 test ignoré, en 7,8 min. Ils se répartissent ainsi :
   - 37 parcours écrits à la main : gestion-salles, suivi-achats, mode essai et 13 cas de robustesse (`e2e/robustesse.spec.ts`) ;
@@ -34,6 +34,7 @@ Passage de témoin : ce fichier dit où en est le travail. Il est tenu à jour a
 - Saisie de date d'une maquette (`input` de type date) : la saisie native du navigateur est remplacée par le sélecteur de dates de l'application.
 - Barre d'essai : après « + 1 jour », l'instant affiché n'était pas relu.
 - Refus (422) d'une transition saisie dans sa fenêtre (`commande-controlee`) : les erreurs des champs absents de la fenêtre n'y figuraient pas, et le bouton de la fenêtre gardait le `loading` d'Ant Design. Elles s'affichent en tête de la fenêtre (« Fermer et corriger »), les attributs exigés reçoivent leurs erreurs même hors de l'écran, et le bouton passe à l'icône d'attente. Le joueur cherche le message dans la fenêtre et l'attend, au lieu de cliquer sur les onglets qu'elle recouvre.
+- Parcours instables corrigés côté tests : le joueur prenait le message « Aucune modification à enregistrer » d'une étape précédente, encore affiché, pour la réponse à l'enregistrement en cours (`fournisseur-desactive`, une fois sur deux) ; « liste vide après recherche » saisissait la recherche avant l'arrivée sur la liste des salles.
 
 ## En cours
 
