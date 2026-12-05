@@ -43,5 +43,6 @@
 
   <modules>
     <module>socle</module>
+    <module>applications/gestion-salles</module>
   </modules>
 </project>

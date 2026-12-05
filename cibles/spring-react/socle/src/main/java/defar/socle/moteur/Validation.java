@@ -163,7 +163,7 @@ final class Validation {
             requete.si(moteur.magasin.autreQue(requete, apres.get(Magasin.ID)));
             for (String nom : noms) {
                 Membre membre = entite.membre(nom);
-                Fragment condition = moteur.modele.porteLaRelation(entite, membre) || membre.estAttribut()
+                Fragment condition = membre.estAttribut() || moteur.modele.porteLaRelation(entite, membre)
                         ? moteur.magasin.vaut(requete, membre, apres.get(nom)) : Fragment.FAUX;
                 requete.si(condition);
             }

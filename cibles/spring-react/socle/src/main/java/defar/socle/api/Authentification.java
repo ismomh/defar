@@ -10,6 +10,14 @@ import jakarta.servlet.http.HttpServletRequest;
 @FunctionalInterface
 public interface Authentification {
 
+    /** Personne n'est identifié. */
+    Authentification AUCUNE = requete -> null;
+
     /** Identifiant de l'utilisateur authentifié (identifiant de connexion, ou nom d'un persona à l'essai), ou {@code null}. */
     String identifiant(HttpServletRequest requete);
+
+    /** Valeur de l'en-tête {@code WWW-Authenticate} d'une réponse {@code 401}, ou {@code null} pour ne pas l'écrire. */
+    default String defi() {
+        return null;
+    }
 }

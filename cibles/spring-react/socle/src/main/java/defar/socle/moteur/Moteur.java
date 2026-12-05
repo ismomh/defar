@@ -605,7 +605,7 @@ public final class Moteur {
     }
 
     /** Texte d'une valeur dans un message, comme l'écrit le moteur de référence. */
-    static String texte(Object valeur) {
+    public static String texte(Object valeur) {
         if (valeur instanceof String chaine) {
             return chaine;
         }

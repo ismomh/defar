@@ -89,6 +89,14 @@ const OPERATIONS = {
     if (!e.relations?.[relation]) echec(`« ${nomEntite} » n'a pas de relation « ${relation} »`);
     delete e.relations[relation];
   },
+  ajouterEnumeration(espace, { module, enumeration, label, valeurs }) {
+    const d = domaine(espace, module);
+    if (d.enums?.[enumeration]) echec(`l'énumération « ${enumeration} » existe déjà dans le module « ${module} »`);
+    if (!Array.isArray(valeurs) || !valeurs.length) echec(`l'énumération « ${enumeration} » doit avoir au moins une valeur`);
+    const codes = valeurs.map((v) => v.code);
+    if (new Set(codes).size !== codes.length) echec(`l'énumération « ${enumeration} » a deux fois la même valeur`);
+    (d.enums ??= {})[enumeration] = { ...(label ? { label } : {}), values: valeurs.map((v) => ({ code: v.code, label: v.label ?? v.code })) };
+  },
   ajouterValeurEnumeration(espace, { module, enumeration, code, label }) {
     const def = domaine(espace, module).enums?.[enumeration];
     if (!def) echec(`l'énumération « ${enumeration} » n'existe pas dans le module « ${module} »`);

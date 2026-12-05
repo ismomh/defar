@@ -33,6 +33,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `modifierAttribut` | `module`, `entite`, `attribut`, `changements` (une valeur `null` retire la propriété) |
 | `supprimerAttribut` | `module`, `entite`, `attribut` |
 | `ajouterRelation`, `supprimerRelation` | `module`, `entite`, `relation`, `definition` |
+| `ajouterEnumeration` | `module`, `enumeration`, `label`, `valeurs` (`[{ code, label }]`) |
 | `ajouterValeurEnumeration` | `module`, `enumeration`, `code`, `label` |
 | `accorderFonctionnalite`, `retirerFonctionnalite` | `module`, `role`, `fonctionnalite` |
 | `renommer` | `module`, `genre` (`entite`, `membre`, `role`, `regle`), `ancien`, `nouveau`, `entite` (pour un membre) |

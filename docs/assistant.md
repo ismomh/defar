@@ -1,0 +1,49 @@
+# Assistant de cadrage
+
+L'assistant aide l'analyste à faire évoluer une application (parcours « Faire évoluer » de [`studio.md`](studio.md)). Il ne modifie jamais un fichier lui-même : il **propose** des opérations typées, la plateforme les applique sur une copie, valide, calcule un résumé par changement et signale ce qui mérite l'attention ; l'analyste accepte ou rejette chaque ligne.
+
+Le modèle d'IA est remplaçable : il ne voit que des outils décrits par des schémas JSON, servis par un serveur [MCP](https://modelcontextprotocol.io) que n'importe quel client peut utiliser.
+
+```
+npm run assistant -- <projet> [--catalogue <dossier>]
+```
+
+lance le serveur sur l'entrée et la sortie standard. Pour un client comme Claude Code, la configuration ressemble à :
+
+```json
+{ "mcpServers": { "defar": { "command": "node", "args": ["bin/assistant-mcp.js", "examples/gestion-salles", "--catalogue", "examples/catalogue"] } } }
+```
+
+## Outils
+
+| Outil | Rôle |
+|---|---|
+| `projet_resume` | Modules, entités (attributs, relations), énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités |
+| `projet_fichiers`, `projet_lire` | Liste et contenu des fichiers de métadonnées |
+| `projet_valider` | Anomalies du projet tel qu'il est |
+| `proposer` | `demande` (les mots de l'analyste), `perimetre`, `operations` → proposition (rien n'est écrit) |
+| `accepter` | `id` d'une proposition, `indices` des lignes acceptées → écrit seulement celles-là |
+
+Les opérations sont celles de [`edition.md`](edition.md), chacune avec son schéma (`SCHEMA_OPERATION` dans `src/assistant/outils.js`), plus deux champs : `pourquoi` (obligatoire : ce qui, dans la demande, justifie l'opération) et `hypothese` (vrai quand la demande ne le dit pas).
+
+## Périmètre et signalements
+
+L'assistant déclare ce que la demande touche : une liste de `{ module }` (tout le module) ou `{ module, entite | fonctionnalite | role | regle | enumeration }`. La plateforme calcule, opération par opération, ce qu'elle touche vraiment, et signale :
+
+- **hors périmètre** : l'opération touche autre chose que ce qui est déclaré. Les droits (une opération qui vise un rôle) ne sont couverts que si le rôle est déclaré nommément, même quand tout le module l'est : toucher aux droits est toujours un changement à part.
+- **ajouté par hypothèse** : l'opération porte `hypothese: true`.
+- **suppression** : l'opération supprime ou retire quelque chose.
+
+Une énumération et une liste de référence sont toutes deux « une liste » pour l'analyste : déclarer l'une couvre l'autre du même nom.
+
+La proposition rend, pour chaque ligne, l'opération, sa justification, les changements résumés (calculés par la plateforme, jamais rédigés par l'IA) et les signalements ; pour l'ensemble, la validité et les anomalies introduites ou corrigées. Une anomalie introduite se corrige par une nouvelle proposition complète. Accepter une partie des lignes revalide le résultat avant de l'écrire.
+
+## Essai
+
+Sur la demande d'exemple de `studio.md` (« Quand on rejette une réservation, on doit choisir un motif… »), un agent de code passant par ce serveur a lu le projet, proposé six changements valides du premier coup (liste des motifs, attribut, contrainte, transition *rejeter* qui exige le motif, deux écrans), marqué l'un d'eux comme hypothèse, et posé à l'analyste deux questions par cas concrets. Il a aussi révélé qu'aucune opération typée ne créait une énumération : `ajouterEnumeration` a été ajoutée.
+
+## Limites
+
+- Pas encore d'opérations typées pour les écrans, les workflows et les règles : l'assistant passe par les opérations génériques (`ajouter`, `remplacer`, `supprimer` par pointeur), dont les résumés sont génériques.
+- Le périmètre se juge par élément touché, pas par sens : une opération dans le bon élément mais sans rapport avec la demande n'est pas signalée.
+- La page du studio qui présente les propositions (maquette `docs/maquettes/studio/proposition.html`) reste à construire ; aujourd'hui, c'est le client MCP qui présente la proposition à l'analyste.
