@@ -8,7 +8,7 @@ import type { Fichier, Membre, MetaApplication, Reference, Valeurs } from '../ap
 import type { Api } from '../api/api';
 import { useApplication, useSocle } from '../contexte';
 import { colonnesDeComposition, deduireChamp, saisieDe } from '../modele/champs';
-import { resoudreChemin, tonDEtat, valeurAuChemin, workflowDeLEtat, type TonDEtat } from '../modele/modele';
+import { libelleParDefaut, resoudreChemin, tonDEtat, valeurAuChemin, workflowDeLEtat, type TonDEtat } from '../modele/modele';
 import { estVide, texteDeValeur } from '../modele/valeurs';
 import { useEcran, useEmplacement } from './contexte';
 import { booleen, nombre, texte, type Composant } from './noeuds';
@@ -141,6 +141,7 @@ export function Champ({ c }: { c: Composant }) {
         invite={texte(c, 'placeholder')}
         lignes={nombre(c, 'rows')}
         obligatoire={champ.obligatoire}
+        presentation={c.nom === 'radio' ? (booleen(c, 'inline') ? 'radioEnLigne' : 'radio') : c.nom === 'checkbox' ? 'case' : undefined}
       />
     );
   }
@@ -200,7 +201,7 @@ export function TableauDeComposition({ relation, colonnes, lignes, onChange, lec
             const numerique = membre?.type === 'integer' || membre?.type === 'decimal' || membre?.type === 'amount';
             return {
               key: nom,
-              title: <>{membre?.label ?? nom}{!lectureSeule && membre?.required ? <span className="df-requis" aria-hidden="true"> *</span> : null}</>,
+              title: <>{membre?.label ?? libelleParDefaut(nom)}{!lectureSeule && membre?.required ? <span className="df-requis" aria-hidden="true"> *</span> : null}</>,
               align: numerique ? 'right' as const : undefined,
               render: (_: unknown, ligne: Valeurs, rang: number) => {
                 const figee = lectureSeule || !membre || membre.computed || membre.access !== 'write' || saisieDe(membre) === 'composition' || saisieDe(membre) === 'lies'

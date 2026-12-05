@@ -125,6 +125,8 @@ test('filtre sur une énumération et sur une relation dans « Mes réservations
 test('export CSV de la liste affichée', async ({ page }) => {
   await connecter(page, 'fatou');
   await menu(page, 'Salles').click();
+  // La page d'où l'on vient a aussi une recherche : on attend la liste des salles avant de saisir.
+  await expect(lignes(page)).toHaveCount(4);
   await page.getByLabel('Rechercher dans la liste').fill('bâtiment a');
   await expect(lignes(page)).toHaveCount(2);
   const telechargement = page.waitForEvent('download');

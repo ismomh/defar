@@ -1,0 +1,206 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { Enregistrement } from '../api/types';
+import { dessiner } from '../tests/banc';
+import { espaces } from '../tests/modele';
+import { composantsConnus } from './index';
+import { assainir } from './html';
+import { enregistrer } from './Rendu';
+
+const COMMANDE: Enregistrement = {
+  id: 'c1', _display: 'Papier', _version: 2, objet: 'Papier', note: null, quantite: 3, total: 229500, urgent: false, priorite: 'BASSE', statut: 'VALIDEE',
+  livraison: '2027-01-20', client: { id: 'k1', _display: 'Teranga Conseil', ville: 'Dakar' }, etiquettes: [], lignes: [],
+  _allowed: { update: true, delete: false, transitions: ['clore'] },
+};
+const texteDe = (element: Element | null) => espaces(element?.textContent ?? '');
+
+describe('vocabulaire wf', () => {
+  it('a un dessin pour chaque composant du registre wf, et pour les ajouts de la plateforme', () => {
+    const registre = JSON.parse(readFileSync(resolve(process.cwd(), '../../src/wf-registre.json'), 'utf8')) as { composants: Record<string, unknown> };
+    const attendus = Object.keys(registre.composants).map((nom) => nom.replace(/^wf-/, ''));
+    expect(attendus.length).toBeGreaterThan(30);
+    expect(attendus.filter((nom) => !composantsConnus().includes(nom))).toEqual([]);
+    expect(composantsConnus()).toContain('field');
+  });
+});
+
+describe('texte et repli', () => {
+  it('assainit le HTML des écrans', () => {
+    expect(assainir('<b>gras</b><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">x</a>')).toBe('<b>gras</b><a>x</a>');
+    expect(assainir('<a href="https://exemple.org" target="_blank">lien</a>')).toContain('rel="noopener noreferrer"');
+    const { container } = dessiner(['Bonjour <strong>Awa</strong><script>window.pirate = true</script>']);
+    expect(container.querySelector('strong')?.textContent).toBe('Awa');
+    expect(container.querySelector('script')).toBeNull();
+  });
+
+  it("dessine un repli discret pour un composant inconnu, avec son contenu", () => {
+    const { container } = dessiner([{ 'app-agenda': { vue: 'semaine', content: [{ badge: 'Contenu gardé' }] } }, { heading: { title: 'La suite' } }]);
+    const repli = container.querySelector('.df-repli');
+    expect(repli?.getAttribute('data-composant')).toBe('app-agenda');
+    expect(repli?.textContent).toContain('Composant « app-agenda » non pris en charge');
+    expect(repli?.textContent).toContain('Contenu gardé');
+    expect(screen.getByRole('heading', { name: 'La suite' })).toBeTruthy();
+  });
+
+  it("ne casse que le composant dont le dessin échoue", () => {
+    const muet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    enregistrer({ 'test-casse': () => { throw new Error('dessin impossible'); } });
+    const { container } = dessiner([{ 'test-casse': {} }, { alert: { title: 'Toujours là' } }]);
+    expect(container.textContent).toContain("Le composant « test-casse » n'a pas pu être affiché");
+    expect(screen.getByText('Toujours là')).toBeTruthy();
+    muet.mockRestore();
+  });
+
+  it('respecte hidden et les conditions when', () => {
+    const contenu = [{ alert: { title: 'Masquée', hidden: true } }, { alert: { title: 'Sous condition', when: 'atelier:estChef' } }, { alert: { title: 'Autre condition', when: 'atelier:estGrande' } }];
+    const inconnues = dessiner(contenu, { conditions: null });
+    expect(inconnues.container.textContent).toBe('');
+    inconnues.unmount();
+    dessiner(contenu, { conditions: { 'atelier:estChef': true, 'atelier:estGrande': false } });
+    expect(screen.getByText('Sous condition')).toBeTruthy();
+    expect(screen.queryByText('Autre condition')).toBeNull();
+    expect(screen.queryByText('Masquée')).toBeNull();
+  });
+});
+
+describe('composants statiques', () => {
+  it('dessine titre, alerte, pastille, note, étapes et indicateur écrits dans l’écran', () => {
+    const { container } = dessiner([
+      { heading: { title: 'Pilotage', subtitle: 'Vue du mois' } },
+      { alert: { variant: 'warning', title: 'Attention', content: 'Budget presque atteint' } },
+      { badge: { variant: 'success', content: 'Actif' } },
+      { note: { label: 'Rappel', content: 'À revoir' } },
+      { stepper: { steps: ['Saisie', 'Contrôle', 'Fin'], current: 2 } },
+      { kpi: { label: 'Commandes', value: '12', trend: '+3' } },
+      { progress: { value: 40, label: 'Avancement' } },
+      { empty: { title: 'Rien ici' } },
+    ]);
+    expect(screen.getByRole('heading', { name: 'Pilotage' })).toBeTruthy();
+    expect(screen.getByText('Vue du mois')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Budget presque atteint');
+    expect(screen.getByText('Actif')).toBeTruthy();
+    expect(container.querySelector('.df-note')?.textContent).toBe('RappelÀ revoir');
+    expect([...container.querySelectorAll('.ant-steps-item-title')].map((e) => e.textContent)).toEqual(['Saisie', 'Contrôle', 'Fin']);
+    expect(container.querySelector('.ant-steps-item-process')?.textContent).toContain('Contrôle');
+    expect(container.querySelector('.df-indicateur')?.textContent).toContain('Commandes');
+    expect(container.querySelector('.df-indicateur')?.textContent).toContain('12');
+    expect(container.querySelector('.df-progression [role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('40');
+    expect(screen.getByText('Rien ici')).toBeTruthy();
+  });
+
+  it('dessine un tableau écrit dans l’écran et des onglets', () => {
+    const { container } = dessiner([
+      { table: { columns: 'Salle|Capacité', content: [['Baobab', 12], 'Fromager | 8'] } },
+      { tabs: { content: [{ tab: { label: 'Un', active: true, content: ['Premier volet'] } }, { tab: { label: 'Deux', content: ['Second volet'] } }] } },
+    ]);
+    expect([...container.querySelectorAll('th')].map((e) => e.textContent)).toEqual(['Salle', 'Capacité']);
+    expect([...container.querySelectorAll('tbody tr.ant-table-row')].map((r) => [...r.querySelectorAll('td')].map((d) => d.textContent))).toEqual([['Baobab', '12'], ['Fromager', '8']]);
+    expect(screen.getAllByRole('tab').map((o) => o.textContent)).toEqual(['Un', 'Deux']);
+    expect(screen.getByText('Premier volet')).toBeTruthy();
+  });
+
+  it("fait suivre aux étapes l'état de l'enregistrement quand elles reprennent les états du workflow", () => {
+    const etapes = { stepper: { steps: ['Brouillon', 'Validée', 'Close'], current: 1 } };
+    const validee = dessiner([etapes], { enregistrement: COMMANDE });
+    expect(validee.container.querySelector('.ant-steps-item-process')?.textContent).toContain('Validée');
+    validee.unmount();
+    const ailleurs = dessiner([etapes], { enregistrement: { ...COMMANDE, statut: 'REFUSEE' } });
+    expect(ailleurs.container.querySelector('.ant-steps-item-process')).toBeNull();
+  });
+});
+
+describe('ajouts de la plateforme', () => {
+  it('dessine un champ saisissable avec le libellé, l’aide et l’obligation du modèle', () => {
+    const { container, formulaire } = dessiner([{ field: { bind: 'objet' } }], { enregistrement: COMMANDE });
+    const champ = container.querySelector('[data-champ="objet"]')!;
+    const saisie = within(champ as HTMLElement).getByLabelText(/Objet/) as HTMLInputElement;
+    expect(saisie.value).toBe('Papier');
+    expect(saisie.maxLength).toBe(80);
+    expect(champ.querySelector('.ant-form-item-required')).not.toBeNull();
+    expect(champ.textContent).toContain('Ce qui est commandé');
+    fireEvent.change(saisie, { target: { value: 'Papier A3' } });
+    expect(formulaire!.definir).toHaveBeenCalledWith('objet', 'Papier A3');
+  });
+
+  it("affiche en lecture ce qui ne se saisit pas : calculé, état, chemin, enregistrement figé", () => {
+    const { container } = dessiner([{ field: { bind: 'total' } }, { field: { bind: 'statut' } }, { field: { bind: 'client.ville' } }, { field: { bind: 'livraison' } }, { field: { bind: 'note' } }], {
+      enregistrement: { ...COMMANDE, _allowed: { update: false, delete: false, transitions: [] } },
+    });
+    expect(container.querySelectorAll('input, textarea')).toHaveLength(0);
+    expect(texteDe(container.querySelector('[data-champ="total"] .df-valeur'))).toBe('229 500 F CFA');
+    expect(container.querySelector('[data-champ="statut"] .df-etat')?.textContent).toBe('Validée');
+    expect(texteDe(container.querySelector('[data-champ="client.ville"]'))).toBe('Client – VilleDakar');
+    expect(container.querySelector('[data-champ="livraison"] .df-valeur')?.textContent).toBe('20/01/2027');
+    expect(container.querySelector('[data-champ="note"] .df-valeur')?.textContent).toBe('—');
+  });
+
+  it("accroche à chaque champ les erreurs rendues par le serveur", () => {
+    const { container } = dessiner([{ field: { bind: 'objet' } }, { field: { bind: 'quantite' } }], {
+      enregistrement: COMMANDE, formulaire: { erreurs: { quantite: ['doit être au moins 1'] } },
+    });
+    expect(container.querySelector('[data-champ="quantite"] .ant-form-item-explain-error')?.textContent).toBe('doit être au moins 1');
+    expect(container.querySelector('[data-champ="objet"] .ant-form-item-explain-error')).toBeNull();
+  });
+
+  it('relie au modèle un composant de saisie wf qui porte un bind', () => {
+    const { container, formulaire } = dessiner([{ radio: { bind: 'priorite', inline: true } }, { input: { bind: 'note', label: 'Commentaire' } }, { input: { label: 'Libre', value: 'maquette' } }], { enregistrement: COMMANDE });
+    const radios = within(container.querySelector('[data-champ="priorite"]') as HTMLElement).getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((r) => [r.value, r.checked])).toEqual([['BASSE', true], ['HAUTE', false]]);
+    expect(container.querySelector('[data-champ="priorite"]')?.textContent).toContain('BasseHaute');
+    fireEvent.click(radios[1]!);
+    expect(formulaire!.definir).toHaveBeenCalledWith('priorite', 'HAUTE');
+    expect(container.querySelector('[data-champ="note"] label')?.textContent).toBe('Commentaire');
+    expect(container.querySelector('[data-champ="note"] textarea')).not.toBeNull();
+    expect((screen.getByLabelText('Libre') as HTMLInputElement).value).toBe('maquette');
+  });
+
+  it("ne montre un bouton que si son action est permise maintenant", () => {
+    dessiner([
+      { button: { content: 'Enregistrer', operation: 'save' } },
+      { button: { content: 'Supprimer', operation: 'delete' } },
+      { button: { content: 'Clore', transition: 'clore' } },
+      { button: { content: 'Refuser', transition: 'refuser' } },
+      { button: { content: 'Simple' } },
+    ], { enregistrement: COMMANDE });
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Enregistrer', 'Clore', 'Simple']);
+  });
+
+  it('enregistre et déclenche une transition par le formulaire', async () => {
+    const { formulaire } = dessiner([{ button: { content: 'Enregistrer', operation: 'save' } }, { button: { content: 'Clore', transition: 'clore' } }], { enregistrement: COMMANDE });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(formulaire!.enregistrer).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Clore' }));
+    await waitFor(() => expect(formulaire!.declencher).toHaveBeenCalledWith('clore', undefined));
+  });
+
+  it("n'offre pas de créer ce que l'utilisateur ne peut pas créer", () => {
+    dessiner([{ button: { content: 'Nouvelle commande', operation: 'create' } }]);
+    expect(screen.getByRole('button', { name: 'Nouvelle commande' })).toBeTruthy();
+    dessiner([{ button: { content: 'Nouveau client', operation: 'create' } }], { entite: 'atelier:Client' });
+    expect(screen.queryByRole('button', { name: 'Nouveau client' })).toBeNull();
+  });
+
+  it("remplit un tableau lié depuis l'API, avec les libellés et les formats du modèle", async () => {
+    const { container, appels } = dessiner([{ table: { bind: ['objet', 'client.nom', 'total', 'statut', 'livraison'], sort: ['-livraison'], empty: 'Aucune commande' } }], {
+      reponses: { 'GET /api/data/atelier/Commande': { items: [{ ...COMMANDE, client: { id: 'k1', _display: 'Teranga Conseil', nom: 'Teranga Conseil' } }], page: 1, size: 50, total: 1 } },
+    });
+    await waitFor(() => expect(container.querySelectorAll('tbody tr.ant-table-row')).toHaveLength(1));
+    expect([...container.querySelectorAll('th')].map((e) => e.textContent)).toEqual(['Objet', 'Client', 'Total', 'Statut', 'Livraison']);
+    expect([...container.querySelectorAll('tbody tr.ant-table-row td')].map((d) => texteDe(d))).toEqual(['Papier', 'Teranga Conseil', '229 500 F CFA', 'Validée', '20/01/2027']);
+    const appel = appels.find((a) => a.startsWith('GET /api/data/atelier/Commande?'))!;
+    // Tableau principal de l'écran : le serveur reprend lui-même son tri et son filtre (paramètre screen).
+    expect(appel).toContain('fields=objet,client.nom,total,statut,livraison');
+    expect(appel).toContain('screen=atelier:banc');
+    expect(appel).not.toContain('sort=');
+  });
+
+  it("compte les enregistrements d'un indicateur lié à une règle de filtre", async () => {
+    const { container, appels } = dessiner([{ kpi: { label: 'En cours', entity: 'atelier:Commande', filter: 'atelier:enCours' } }], {
+      entite: null, reponses: { 'GET /api/data/atelier/Commande': { items: [], page: 1, size: 1, total: 7 } },
+    });
+    await waitFor(() => expect(container.querySelector('.df-indicateur')?.textContent).toContain('7'));
+    expect(appels.some((a) => a.includes('filter={"rule":"atelier:enCours"}'))).toBe(true);
+  });
+});

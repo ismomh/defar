@@ -38,6 +38,9 @@ export function Bouton({ c }: { c: Composant }) {
     disabled: booleen(c, 'disabled') || (f?.occupation !== null && f?.occupation !== undefined),
     'aria-label': libelle === '' ? texte(c, 'title') ?? texte(c, 'icon') : undefined,
     title: texte(c, 'title'),
+    // Repères stables pour les parcours automatisés : l'action que porte le bouton.
+    'data-operation': operation,
+    'data-transition': transition,
   };
   const contenu: ReactNode = c.contenu.length ? <Contenu noeuds={c.contenu} /> : null;
   const retourALaListe = () => {

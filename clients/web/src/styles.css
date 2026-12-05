@@ -70,6 +70,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helv
 
 .df-ligne { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
 .df-ligne > .df-champ { flex: 1 1 200px; min-width: 0; }
+.df-ligne-serree > .df-champ { flex: 0 1 auto; }
 .df-ligne > .df-col { min-width: 0; }
 .df-colonnes { display: grid; grid-template-columns: repeat(var(--df-cols, 2), minmax(0, 1fr)); gap: var(--df-espace); align-items: start; }
 .df-colonne { min-width: 0; }

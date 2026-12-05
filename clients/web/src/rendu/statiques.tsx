@@ -10,7 +10,7 @@ import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import type { Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { membresLies, resoudreChemin, valeurAuChemin } from '../modele/modele';
-import { texteDeValeur } from '../modele/valeurs';
+import { estVide, texteDeValeur } from '../modele/valeurs';
 import { ValeurLue } from './Champ';
 import { ContexteEmplacement, useEcran } from './contexte';
 import { Html, texteBrut } from './html';
@@ -58,7 +58,7 @@ export function Titre({ c }: { c: Composant }) {
 const ALIGNEMENTS: Record<string, CSSProperties['justifyContent']> = { start: 'flex-start', left: 'flex-start', center: 'center', end: 'flex-end', right: 'flex-end', between: 'space-between', 'space-between': 'space-between' };
 
 export function Ligne({ c }: { c: Composant }) {
-  return <div className="df-ligne" style={{ justifyContent: ALIGNEMENTS[texte(c, 'align') ?? 'start'] ?? 'flex-start' }}><Contenu noeuds={c.contenu} /></div>;
+  return <div className={texte(c, 'align') && texte(c, 'align') !== 'start' ? 'df-ligne df-ligne-serree' : 'df-ligne'} style={{ justifyContent: ALIGNEMENTS[texte(c, 'align') ?? 'start'] ?? 'flex-start' }}><Contenu noeuds={c.contenu} /></div>;
 }
 
 export function Colonnes({ c }: { c: Composant }) {
@@ -355,10 +355,26 @@ export function Vide({ c }: { c: Composant }) {
   );
 }
 
+/**
+ * Étapes. Quand leurs libellés sont ceux des états du workflow de l'entité, l'étape courante suit
+ * l'état de l'enregistrement affiché (aucune si l'état est hors du parcours : refus, annulation).
+ */
 export function Etapes({ c }: { c: Composant }) {
+  const { meta } = useApplication();
+  const { entite, formulaire } = useEcran();
   const etapes = liste(c, 'steps');
   // « current » compte à partir de 1, comme dans wf.
-  const courante = Math.min(Math.max((nombre(c, 'current', 1) ?? 1) - 1, 0), Math.max(etapes.length - 1, 0));
+  let courante = Math.min(Math.max((nombre(c, 'current', 1) ?? 1) - 1, 0), Math.max(etapes.length - 1, 0));
+  const membres = entite ? Object.values(meta.entities[entite]?.members ?? {}).filter((m) => m.state) : [];
+  const simple = (t: string) => t.trim().toLocaleLowerCase('fr');
+  for (const membre of membres) {
+    const libelles = (membre.enum ? meta.enums[membre.enum]?.values : undefined) ?? [];
+    const reconnues = etapes.filter((e) => libelles.some((v) => simple(v.label) === simple(e))).length;
+    const code = formulaire?.valeurs[membre.name];
+    if (reconnues < 2 || reconnues < etapes.length || typeof code !== 'string') continue;
+    const libelle = libelles.find((v) => v.code === code)?.label;
+    courante = libelle === undefined ? -1 : etapes.findIndex((e) => simple(e) === simple(libelle));
+  }
   return <Steps className="df-etapes" size="small" orientation={booleen(c, 'vertical') ? 'vertical' : 'horizontal'} current={courante} items={etapes.map((e) => ({ title: e }))} />;
 }
 
@@ -421,10 +437,17 @@ export function FilDAriane({ c }: { c: Composant }) {
   );
 }
 
+const TAILLES_DE_PORTRAIT: Record<string, number> = { xs: 20, sm: 24, md: 32, lg: 40, xl: 56 };
+
+/** Portrait : initiales du nom écrit dans l'écran, ou de la personne liée par bind. */
 export function Portrait({ c }: { c: Composant }) {
-  const nom = texte(c, 'name') ?? '';
-  const taille = nombre(c, 'size');
+  const { meta } = useApplication();
+  const { region } = useSocle();
+  const lie = useValeurDeBind(c);
+  const nom = lie.liee ? (estVide(lie.brute) ? '' : texteDeValeur(meta, null, lie.brute, region)) : texte(c, 'name') ?? '';
+  const taille = nombre(c, 'size') ?? TAILLES_DE_PORTRAIT[texte(c, 'size') ?? ''];
   const statut = texte(c, 'status');
+  if (lie.liee && !nom) return null;
   const avatar = <Avatar size={taille} alt={nom}>{initiales(nom)}</Avatar>;
   return statut ? <Badge dot status={statut === 'online' || statut === 'success' ? 'success' : statut === 'busy' || statut === 'danger' ? 'error' : 'default'}>{avatar}</Badge> : avatar;
 }

@@ -2,7 +2,7 @@
 // écrans, aux lignes d'une composition, aux filtres d'un tableau et aux fenêtres de transition.
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { App, Button, DatePicker, Input, InputNumber, Select, Space, Spin, Switch, TimePicker, Upload } from 'antd';
+import { App, Button, Checkbox, DatePicker, Input, InputNumber, Radio, Select, Space, Spin, Switch, TimePicker, Upload } from 'antd';
 import { DeleteOutlined, PaperClipOutlined, UploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { estErreurApi } from '../api/client';
@@ -29,6 +29,8 @@ export interface ProprietesDeSaisie {
   nomAccessible?: string;
   /** Saisie obligatoire : pas de bouton pour vider. */
   obligatoire?: boolean;
+  /** Présentation demandée par l'écran (composant wf lié par bind) : boutons radio, case à cocher. */
+  presentation?: 'radio' | 'radioEnLigne' | 'case';
 }
 
 const estLien = (v: unknown): v is Lien => v !== null && typeof v === 'object' && typeof (v as Lien).id === 'string';
@@ -40,8 +42,22 @@ export function Saisie(p: ProprietesDeSaisie) {
   const etat = invalide ? 'error' as const : undefined;
   const communs = { id, status: etat, 'aria-label': nomAccessible };
   const texte = typeof valeur === 'string' ? valeur : valeur === null || valeur === undefined ? '' : String(valeur);
+  const sorteDeSaisie = saisieDe(membre);
+  // La valeur donnée au sélecteur de date garde son identité tant que la saisie ne change pas : un
+  // nouveau dessin de la page pendant la frappe (réponse du serveur, compteur rafraîchi) ne l'efface pas.
+  const moment = useMemo(() => {
+    if (typeof valeur !== 'string' || valeur === '') return null;
+    let lu: dayjs.Dayjs | null = null;
+    if (sorteDeSaisie === 'date') lu = dayjs(valeur);
+    else if (sorteDeSaisie === 'dateHeure') {
+      // Le sélecteur manipule l'heure « du mur » dans le fuseau de l'application ; l'API reçoit un instant.
+      const local = instantVersLocal(valeur, region.fuseau);
+      lu = local ? dayjs(local) : null;
+    } else if (sorteDeSaisie === 'heure') lu = dayjs(`2000-01-01T${valeur.length === 5 ? `${valeur}:00` : valeur}`);
+    return lu?.isValid() ? lu : null;
+  }, [valeur, sorteDeSaisie, region.fuseau]);
 
-  switch (saisieDe(membre)) {
+  switch (sorteDeSaisie) {
     case 'texteLong':
       return <Input.TextArea {...communs} value={texte} onChange={(e) => onChange(e.target.value)} placeholder={invite} maxLength={membre.maxLength} autoSize={{ minRows: p.lignes ?? 3, maxRows: 12 }} showCount={membre.maxLength !== undefined && membre.maxLength <= 2000} />;
     case 'email':
@@ -53,7 +69,7 @@ export function Saisie(p: ProprietesDeSaisie) {
     case 'entier':
     case 'decimal':
     case 'montant': {
-      const sorte = saisieDe(membre);
+      const sorte = sorteDeSaisie;
       const devise = membre.currency ?? region.devise;
       // Pas de bornes dans le composant : il ramènerait la saisie à la borne sans rien dire. Le serveur
       // valide et explique (« doit être au moins 1 »).
@@ -73,22 +89,19 @@ export function Saisie(p: ProprietesDeSaisie) {
       );
     }
     case 'booleen':
+      if (p.presentation === 'case') return <Checkbox id={id} aria-label={nomAccessible} checked={valeur === true} onChange={(e) => onChange(e.target.checked)} />;
       return <Switch id={id} aria-label={nomAccessible} checked={valeur === true} onChange={(v) => onChange(v)} checkedChildren="Oui" unCheckedChildren="Non" />;
     case 'date': {
-      const date = typeof valeur === 'string' && valeur ? dayjs(valeur) : null;
-      return <DatePicker {...communs} className="df-date" value={date?.isValid() ? date : null} onChange={(d) => onChange(d ? d.format('YYYY-MM-DD') : null)} format="DD/MM/YYYY" placeholder={invite ?? 'jj/mm/aaaa'} />;
+      return <DatePicker {...communs} className="df-date" value={moment} onChange={(d) => onChange(d ? d.format('YYYY-MM-DD') : null)} format="DD/MM/YYYY" placeholder={invite ?? 'jj/mm/aaaa'} />;
     }
     case 'dateHeure': {
-      // Le sélecteur manipule l'heure « du mur » dans le fuseau de l'application ; l'API reçoit un instant.
-      const local = typeof valeur === 'string' && valeur ? instantVersLocal(valeur, region.fuseau) : null;
-      const date = local ? dayjs(local) : null;
       return (
         <DatePicker
           {...communs}
           className="df-date"
           showTime={{ format: 'HH:mm', minuteStep: 5 }}
           needConfirm={false}
-          value={date?.isValid() ? date : null}
+          value={moment}
           onChange={(d) => onChange(d ? localVersInstant(d.format('YYYY-MM-DDTHH:mm:00'), region.fuseau) : null)}
           format="DD/MM/YYYY HH:mm"
           placeholder={invite ?? 'jj/mm/aaaa hh:mm'}
@@ -96,11 +109,13 @@ export function Saisie(p: ProprietesDeSaisie) {
       );
     }
     case 'heure': {
-      const heure = typeof valeur === 'string' && valeur ? dayjs(`2000-01-01T${valeur.length === 5 ? `${valeur}:00` : valeur}`) : null;
-      return <TimePicker {...communs} className="df-date" value={heure?.isValid() ? heure : null} onChange={(d) => onChange(d ? d.format('HH:mm') : null)} format="HH:mm" needConfirm={false} placeholder={invite ?? 'hh:mm'} />;
+      return <TimePicker {...communs} className="df-date" value={moment} onChange={(d) => onChange(d ? d.format('HH:mm') : null)} format="HH:mm" needConfirm={false} placeholder={invite ?? 'hh:mm'} />;
     }
     case 'enumeration': {
       const options = (membre.enum ? meta.enums[membre.enum]?.values : undefined)?.map((v) => ({ value: v.code, label: v.label })) ?? [];
+      if (p.presentation === 'radio' || p.presentation === 'radioEnLigne') {
+        return <Radio.Group id={id} aria-label={nomAccessible} className={p.presentation === 'radio' ? 'df-radio-vertical' : undefined} value={typeof valeur === 'string' ? valeur : undefined} onChange={(e) => onChange(e.target.value)} options={options} />;
+      }
       return <Select {...communs} className="df-liste" value={typeof valeur === 'string' && valeur ? valeur : undefined} onChange={(v) => onChange(v ?? null)} options={options} allowClear={!p.obligatoire} placeholder={invite ?? 'Choisir…'} showSearch={options.length > 8 ? { optionFilterProp: 'label' } : false} />;
     }
     case 'lien':

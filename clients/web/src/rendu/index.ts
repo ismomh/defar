@@ -10,6 +10,9 @@ import * as s from './statiques';
 import { ListeDeDonnees, TableauDeDonnees } from './Tableau';
 
 const Tableau = ({ c }: { c: Composant }) => createElement(colonnesLiees(c) ? TableauDeDonnees : s.TableauStatique, { c });
+/** Composant de saisie wf : relié à un attribut par bind, il devient un champ du modèle. */
+const saisie = (Libre: (p: { c: Composant }) => ReturnType<typeof createElement>) => ({ c }: { c: Composant }) =>
+  createElement(typeof c.attributs.bind === 'string' && c.attributs.bind !== '' ? Champ : Libre, { c });
 const Liste = ({ c }: { c: Composant }) => createElement(colonnesLiees(c) ? ListeDeDonnees : s.ListeStatique, { c });
 
 enregistrer({
@@ -29,12 +32,12 @@ enregistrer({
   accordion: s.Accordeon,
   modal: s.Fenetre,
   drawer: s.Fenetre,
-  // saisie sans bind
-  input: s.SaisieLibre,
-  select: s.ListeLibre,
-  checkbox: s.CaseLibre,
-  radio: s.RadioLibre,
-  switch: s.InterrupteurLibre,
+  // saisie : champ du modèle avec bind, saisie de maquette sans
+  input: saisie(s.SaisieLibre),
+  select: saisie(s.ListeLibre),
+  checkbox: saisie(s.CaseLibre),
+  radio: saisie(s.RadioLibre),
+  switch: saisie(s.InterrupteurLibre),
   // information
   badge: s.Pastille,
   alert: s.Alerte,

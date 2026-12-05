@@ -187,7 +187,14 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
   const fin = contenu.findIndex((n) => n.type === 'composant' && n.nom === 'heading') + 1;
   return (
     <ContexteEcran.Provider value={contexte}>
-      <Form layout="vertical" component="div" className={`df-ecran df-ecran-${ecran.template}`} data-ecran={refEcran}>
+      <Form
+        layout="vertical"
+        component="div"
+        className={`df-ecran df-ecran-${ecran.template}`}
+        data-ecran={refEcran}
+        data-enregistrement={formulaire?.enregistrement?.id}
+        aria-busy={formulaire ? formulaire.chargement || formulaire.occupation !== null : undefined}
+      >
         <Contenu noeuds={contenu.slice(0, fin)} bloc />
         {formulaire?.alertes.length ? (
           <Alert

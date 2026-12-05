@@ -4,7 +4,16 @@ import { defineConfig } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 const racine = fileURLToPath(new URL('../..', import.meta.url));
+// Deux applications d'exemple, un serveur chacune : le même client construit sert les deux.
 const PORT = 18101;
+const PORT_ACHATS = 18103;
+const serveur = (application: string, port: number) => ({
+  command: `node bin/essayer.js examples/${application} -c examples/catalogue --port ${port} --interface clients/web/dist`,
+  cwd: racine,
+  url: `http://127.0.0.1:${port}/sante`,
+  reuseExistingServer: false,
+  timeout: 30_000,
+});
 const executable = process.env.DEFAR_CHROMIUM || undefined;
 
 export default defineConfig({
@@ -30,11 +39,9 @@ export default defineConfig({
     screenshot: 'off',
     launchOptions: executable ? { executablePath: executable } : {},
   },
-  webServer: {
-    command: `node bin/essayer.js examples/gestion-salles -c examples/catalogue --port ${PORT} --interface clients/web/dist`,
-    cwd: racine,
-    url: `http://127.0.0.1:${PORT}/sante`,
-    reuseExistingServer: false,
-    timeout: 30_000,
-  },
+  projects: [
+    { name: 'gestion-salles', testIgnore: /achats\.spec\.ts$/ },
+    { name: 'suivi-achats', testMatch: /achats\.spec\.ts$/, use: { baseURL: `http://127.0.0.1:${PORT_ACHATS}` } },
+  ],
+  webServer: [serveur('gestion-salles', PORT), serveur('suivi-achats', PORT_ACHATS)],
 });
