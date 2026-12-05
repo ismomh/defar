@@ -12,7 +12,8 @@
     "resoudre": "node bin/resoudre.js",
     "fabriquer": "node bin/fabriquer.js",
     "implementer": "node bin/implementer.js",
-    "assistant": "node bin/assistant-mcp.js"
+    "assistant": "node bin/assistant-mcp.js",
+    "maquettes": "node bin/maquettes.js"
   },
   "engines": {
     "node": ">=20"
@@ -29,6 +30,7 @@
     "defar-resoudre": "bin/resoudre.js",
     "defar-fabriquer": "bin/fabriquer.js",
     "defar-implementer": "bin/implementer.js",
-    "defar-assistant": "bin/assistant-mcp.js"
+    "defar-assistant": "bin/assistant-mcp.js",
+    "defar-maquettes": "bin/maquettes.js"
   }
 }

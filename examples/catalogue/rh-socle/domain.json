@@ -7,7 +7,7 @@
       "key": "code",
       "attributes": {
         "code": { "type": "text", "required": true, "unique": true, "maxLength": 20 },
-        "libelle": { "type": "text", "required": true, "maxLength": 200 }
+        "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 200 }
       },
       "relations": {
         "parent": { "kind": "manyToOne", "target": "Structure" },
@@ -20,8 +20,8 @@
       "key": "matricule",
       "attributes": {
         "matricule": { "type": "text", "required": true, "unique": true, "maxLength": 20 },
-        "nomComplet": { "type": "text", "required": true, "maxLength": 200 },
-        "email": { "type": "email" }
+        "nomComplet": { "label": "Nom complet", "type": "text", "required": true, "maxLength": 200 },
+        "email": { "label": "Adresse électronique", "type": "email" }
       },
       "relations": {
         "structure": { "kind": "manyToOne", "target": "Structure", "required": true }

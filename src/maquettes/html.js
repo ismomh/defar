@@ -1,0 +1,135 @@
+// Sérialisation sûre des nœuds wf en HTML (format JSON de wf : un nœud est une chaîne HTML ou un objet à
+// une seule clé, le nom du composant sans le préfixe wf-, avec ses attributs, content et slots).
+//
+// Convention de tout le module des maquettes : dans un nœud, une chaîne est du HTML. Un texte qui vient
+// des données ou du modèle passe donc par echapper() (ou par cellule() / elementDeListe() quand il entre
+// dans une syntaxe de liste de wf) avant d'être placé dans un contenu. Les valeurs d'attributs sont
+// échappées ici, à la sérialisation.
+
+const ENTITES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/** Texte → HTML : &, <, >, " et ' sont échappés. */
+export const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ENTITES[c]);
+
+/**
+ * Texte destiné à une liste de wf (« A|B », « Libellé@lien », lignes « a | b ») : les caractères qui
+ * structurent ces listes sont remplacés par des caractères voisins qui ne le font pas (| → ¦, @ → ＠,
+ * retour à la ligne → espace), et une marque en tête (* # [ + ! - ~) est neutralisée par une espace
+ * sans chasse. Le résultat reste du texte : à échapper selon l'endroit où il va.
+ */
+export function elementDeListe(v) {
+  let s = String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\|/g, '¦').replace(/@/g, '＠').trim();
+  if (/^[*#[+!~-]/.test(s)) s = `​${s}`;
+  return s;
+}
+
+/** Texte d'une cellule de tableau ou d'une ligne de liste wf : neutralisé puis échappé. */
+export const cellule = (v) => echapper(elementDeListe(v));
+
+/** Texte d'une ligne de wf-flow : les flèches et le « : » du libellé sont neutralisés. */
+export const texteDeFlux = (v) => elementDeListe(v).replace(/[>:]/g, (c) => (c === '>' ? '›' : '∶')).replace(/[=~](?=›)/g, '');
+
+const estNomDeComposant = (k) => /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(k);
+const balise = (k) => (k.includes('-') ? k : `wf-${k}`);
+
+/**
+ * Vérifie un nœud contre le registre wf (src/wf-registre.json) : composant connu, attributs connus.
+ * @returns {string[]} problèmes trouvés (vide si conforme)
+ */
+export function verifierNoeud(nom, corps, registre) {
+  const tag = balise(nom);
+  const def = registre.composants[tag];
+  if (!def) return [`composant inconnu de wf : <${tag}>`];
+  const connus = new Set([...def.attributs, ...registre.attributsGlobaux]);
+  const problemes = [];
+  if (corps && typeof corps === 'object' && !Array.isArray(corps)) {
+    for (const k of Object.keys(corps)) {
+      if (k === 'content' || k === 'slots' || /^(data|aria)-/.test(k)) continue;
+      if (!connus.has(k)) problemes.push(`<${tag}> : attribut inconnu de wf « ${k} »`);
+    }
+    for (const s of Object.keys(corps.slots ?? {})) {
+      if (!def.slots.includes(s)) problemes.push(`<${tag}> : slot inconnu de wf « ${s} »`);
+    }
+  }
+  return problemes;
+}
+
+function attribut(k, v) {
+  if (v === false || v === null || v === undefined) return '';
+  if (v === true) return ` ${k}`;
+  return ` ${k}="${echapper(Array.isArray(v) ? v.join('|') : v)}"`;
+}
+
+/**
+ * Nœuds wf → HTML indenté. Les lignes d'un tableau (listes dans content) sont écrites une par ligne,
+ * comme l'attend wf-table.
+ * @param {*} noeuds chaîne, nœud ou liste
+ * @param {{ registre?: object, signaler?: (message: string) => void }} options registre : vérifie chaque
+ *   composant contre le registre wf et signale les écarts.
+ */
+export function serialiser(noeuds, { registre = null, signaler = () => {} } = {}, profondeur = 0, slot = null) {
+  if (noeuds === undefined || noeuds === null) return '';
+  const liste = Array.isArray(noeuds) ? noeuds : [noeuds];
+  return liste.map((n) => noeud(n, { registre, signaler }, profondeur, slot)).join('');
+}
+
+function noeud(n, options, profondeur, slot) {
+  const pad = '  '.repeat(profondeur);
+  if (typeof n === 'string' || typeof n === 'number') {
+    return slot ? `${pad}<span slot="${echapper(slot)}">${n}</span>\n` : `${pad}${n}\n`;
+  }
+  if (Array.isArray(n)) return `${pad}${n.join(' | ')}\n`;
+  if (!n || typeof n !== 'object') return '';
+  const cles = Object.keys(n);
+  if (cles.length !== 1 || !estNomDeComposant(cles[0])) {
+    options.signaler(`nœud invalide (${cles.join(', ') || 'objet vide'})`);
+    return '';
+  }
+  const tag = balise(cles[0]);
+  let corps = n[cles[0]];
+  if (typeof corps === 'string' || Array.isArray(corps)) corps = { content: corps };
+  else if (corps === null || corps === true) corps = {};
+  if (options.registre && tag.startsWith('wf-')) for (const p of verifierNoeud(tag, corps, options.registre)) options.signaler(p);
+  let attrs = slot ? ` slot="${echapper(slot)}"` : '';
+  for (const [k, v] of Object.entries(corps)) {
+    if (k === 'content' || k === 'slots') continue;
+    attrs += attribut(k, v);
+  }
+  let dedans = '';
+  for (const [nom, v] of Object.entries(corps.slots ?? {})) dedans += serialiser(v, options, profondeur + 1, nom);
+  dedans += serialiser(corps.content, options, profondeur + 1);
+  if (!dedans) return `${pad}<${tag}${attrs}></${tag}>\n`;
+  const court = dedans.trim();
+  if (!court.includes('\n') && court.length < 80 && !court.startsWith('<')) return `${pad}<${tag}${attrs}>${court}</${tag}>\n`;
+  return `${pad}<${tag}${attrs}>\n${dedans}${pad}</${tag}>\n`;
+}
+
+/**
+ * Parcourt des nœuds et réécrit les liens (attribut href, entrées « Libellé@lien » des attributs de liste,
+ * href="…" dans les chaînes HTML). Rend une copie.
+ */
+export function reecrireLiens(noeuds, fn) {
+  const html = (s) => s.replace(/href="([^"]*)"/g, (_, h) => `href="${echapper(fn(h.replace(/&amp;/g, '&')))}"`);
+  const liste = (v) => String(v).split('|').map((x) => {
+    const i = x.lastIndexOf('@');
+    return i > 0 ? `${x.slice(0, i)}@${fn(x.slice(i + 1))}` : x;
+  }).join('|');
+  const parcourir = (n) => {
+    if (typeof n === 'string') return html(n);
+    if (Array.isArray(n)) return n.map(parcourir);
+    if (!n || typeof n !== 'object') return n;
+    const [nom] = Object.keys(n);
+    const corps = n[nom];
+    if (!corps || typeof corps !== 'object' || Array.isArray(corps)) return { [nom]: parcourir(corps) };
+    const copie = {};
+    for (const [k, v] of Object.entries(corps)) {
+      if (k === 'content') copie[k] = parcourir(v);
+      else if (k === 'slots') copie[k] = Object.fromEntries(Object.entries(v).map(([s, c]) => [s, parcourir(c)]));
+      else if (k === 'href' && typeof v === 'string') copie[k] = fn(v);
+      else if (['items', 'options'].includes(k) && typeof v === 'string') copie[k] = liste(v);
+      else copie[k] = v;
+    }
+    return { [nom]: copie };
+  };
+  return parcourir(noeuds);
+}

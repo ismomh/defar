@@ -14,7 +14,7 @@
         { "code": "ANNULEE", "label": "Annulée" }
       ]
     },
-    "Urgence": ["NORMALE", "URGENTE"]
+    "Urgence": { "label": "Degré d'urgence", "values": [{ "code": "NORMALE", "label": "Normale" }, { "code": "URGENTE", "label": "Urgente" }] }
   },
   "entities": {
     "UniteMesure": {
@@ -149,7 +149,7 @@
         "numeroBon": { "type": "text", "required": true, "unique": true, "maxLength": 30, "label": "N° du bon de livraison" },
         "dateReception": { "type": "date", "required": true, "default": { "expr": { "today": [] } }, "label": "Date de réception" },
         "complete": { "type": "boolean", "default": false, "label": "Livraison complète", "help": "Cochée : la demande est soldée." },
-        "observations": { "type": "text", "multiline": true, "maxLength": 1000 }
+        "observations": { "label": "Observations", "type": "text", "multiline": true, "maxLength": 1000 }
       },
       "relations": {
         "demande": { "kind": "manyToOne", "target": "DemandeAchat", "required": true, "inverse": "receptions" },
