@@ -1,0 +1,614 @@
+package defar.socle.moteur;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+import defar.socle.donnees.Filtre;
+import defar.socle.donnees.FiltresDeRegle;
+import defar.socle.donnees.Magasin;
+import defar.socle.donnees.Requete;
+import defar.socle.donnees.TraducteurFiltres;
+import defar.socle.expressions.Contexte;
+import defar.socle.expressions.ErreurEvaluation;
+import defar.socle.expressions.Evaluateur;
+import defar.socle.expressions.Expression;
+import defar.socle.expressions.Temps;
+import defar.socle.expressions.Utilisateur;
+import defar.socle.expressions.Valeurs;
+import defar.socle.ilots.ContexteIlot;
+import defar.socle.ilots.Donnees;
+import defar.socle.ilots.IlotCalcul;
+import defar.socle.ilots.IlotCondition;
+import defar.socle.ilots.IlotFiltre;
+import defar.socle.ilots.IlotValidation;
+import defar.socle.ilots.Ilots;
+import defar.socle.json.Json;
+import defar.socle.json.Nombres;
+import defar.socle.modele.Application;
+import defar.socle.modele.Entite;
+import defar.socle.modele.JeuDEssai;
+import defar.socle.modele.Membre;
+import defar.socle.modele.Modele;
+import defar.socle.modele.NiveauAcces;
+import defar.socle.modele.Regle;
+import defar.socle.modele.RoleModule;
+import defar.socle.modele.RoleModule.Droits;
+import defar.socle.modele.RoleModule.FiltreDeRole;
+import defar.socle.modele.SorteRelation;
+import defar.socle.modele.Usage;
+import defar.socle.moteur.Acces.RoleSur;
+
+/**
+ * Moteur d'exécution : il exécute le modèle résolu sur PostgreSQL avec les mêmes droits, règles et
+ * erreurs que le moteur de référence, dont il est le portage ({@code src/execution/moteur.js}). Cette
+ * classe porte l'horloge, les utilisateurs, les vues, les règles, les parties à implémenter et les
+ * droits ; l'écriture, la validation, la lecture et le chargement de données sont dans les classes
+ * voisines, qu'elle expose.
+ */
+public final class Moteur {
+
+    /** Auteur d'une action du système dans l'audit. */
+    static final String AUTEUR_SYSTEME = "système";
+    private static final String REGLE_UTILISATEUR_COURANT = FiltresDeRegle.UTILISATEUR_COURANT;
+    private static final String REGLE_MEMBRES_DU_ROLE = "roleMembers";
+
+    final Modele modele;
+    final Magasin magasin;
+    final ZoneId fuseau;
+    private final Ilots ilots;
+    private final Processus processus;
+    private final JeuDEssai essai;
+
+    private final Map<String, Session> annuaire = new LinkedHashMap<>();
+    private final Set<String> nonImplementes = ConcurrentHashMap.newKeySet();
+    private final Map<String, List<Map<String, Object>>> workflowsDe = new LinkedHashMap<>();
+    private volatile Instant horlogeFigee;
+
+    private final Validation validation = new Validation(this);
+    private final Ecriture ecriture = new Ecriture(this, validation);
+    private final Lecture lecture = new Lecture(this);
+    private final Chargement chargement = new Chargement(this, ecriture);
+
+    /**
+     * @param essai jeu d'essai du projet, ou {@code null}. Avec lui, le moteur est en mode essai : les
+     *              personas sont ses utilisateurs, l'horloge est figée, et une partie à implémenter absente
+     *              prend le comportement par défaut de son usage au lieu d'échouer.
+     */
+    public Moteur(Modele modele, Magasin magasin, Ilots ilots, Processus processus, JeuDEssai essai) {
+        this.modele = modele;
+        this.magasin = magasin;
+        this.fuseau = modele.app().fuseau();
+        this.ilots = ilots;
+        this.processus = processus;
+        this.essai = essai;
+        for (Map<String, Object> workflow : modele.workflows()) {
+            workflowsDe.computeIfAbsent((String) workflow.get("entity"), ref -> new ArrayList<>()).add(workflow);
+        }
+        if (essai != null) {
+            essai.personas().forEach(p -> inscrire(p.id(), p.login(), p.label(), p.roles()));
+        }
+    }
+
+    public Modele modele() {
+        return modele;
+    }
+
+    public Magasin magasin() {
+        return magasin;
+    }
+
+    public Processus processus() {
+        return processus;
+    }
+
+    public JeuDEssai essai() {
+        return essai;
+    }
+
+    public boolean modeEssai() {
+        return essai != null;
+    }
+
+    public Ecriture ecriture() {
+        return ecriture;
+    }
+
+    public Lecture lecture() {
+        return lecture;
+    }
+
+    public Chargement chargement() {
+        return chargement;
+    }
+
+    /** Exécute une action du moteur dans une transaction (une transaction déjà ouverte est poursuivie). */
+    public <T> T transaction(Supplier<T> action) {
+        return magasin.transaction(action);
+    }
+
+    // ---------------------------------------------------------------- horloge
+
+    /** Instant courant, à la milliseconde : l'horloge figée du mode essai, sinon celle du système. */
+    public Instant maintenant() {
+        Instant figee = horlogeFigee;
+        return figee != null ? figee : Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    public String instant() {
+        return Temps.iso(maintenant());
+    }
+
+    public String aujourdhui() {
+        return Temps.dateDansFuseau(maintenant(), fuseau);
+    }
+
+    /** Fige l'horloge sur un instant (valeur sans décalage lue dans le fuseau de l'application), ou la libère ({@code null}). */
+    public void figerHorloge(Object instant) {
+        if (instant == null) {
+            horlogeFigee = null;
+            return;
+        }
+        Instant lu = Temps.lireInstant(instant, fuseau);
+        if (lu == null) {
+            throw Probleme.mauvaiseRequete("instant illisible : " + texte(instant));
+        }
+        horlogeFigee = lu.truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    /** Mode essai : avance l'horloge figée d'une durée en millisecondes, puis traite les échéances. */
+    public String avancerHorloge(long millisecondes) {
+        horlogeFigee = maintenant().plusMillis(millisecondes);
+        processus.echeances();
+        return instant();
+    }
+
+    // ---------------------------------------------------------------- utilisateurs
+
+    /** Inscrit (ou met à jour) un utilisateur : en production, à chaque connexion ; à l'essai, les personas. */
+    public Session inscrire(String id, String login, String label, List<String> rolesApplicatifs) {
+        Set<String> roles = new LinkedHashSet<>();
+        for (String role : rolesApplicatifs) {
+            if (modele.roles().get(role) instanceof Map<?, ?> definition && definition.get("includes") instanceof List<?> inclus) {
+                inclus.forEach(r -> roles.add((String) r));
+            }
+        }
+        Session session = new Session(id == null ? login : id, login, label == null ? login : label, List.copyOf(rolesApplicatifs), List.copyOf(roles), false);
+        synchronized (annuaire) {
+            annuaire.put(login, session);
+        }
+        return session;
+    }
+
+    /** Utilisateurs connus, dans l'ordre de leur inscription. */
+    public List<Session> utilisateurs() {
+        synchronized (annuaire) {
+            return List.copyOf(annuaire.values());
+        }
+    }
+
+    /** Session d'un utilisateur désigné par son identifiant de persona ou son identifiant de connexion. */
+    public Session session(String identifiant) {
+        List<Session> connus = utilisateurs();
+        return connus.stream().filter(u -> u.login().equals(identifiant)).findFirst()
+                .or(() -> connus.stream().filter(u -> u.id().equals(identifiant)).findFirst())
+                .orElseThrow(() -> new Probleme(401, "unauthenticated", "utilisateur inconnu : " + identifiant));
+    }
+
+    /** Identifiants de connexion des utilisateurs qui ont un rôle de module. */
+    public List<String> membresDuRole(String role) {
+        return utilisateurs().stream().filter(u -> u.roles().contains(role)).map(Session::login).sorted().toList();
+    }
+
+    /** Enregistrement de l'entité des utilisateurs lié à un identifiant de connexion, ou {@code null}. */
+    public Map<String, Object> enregistrementUtilisateur(String login) {
+        Application.Utilisateurs utilisateurs = modele.app().utilisateurs();
+        if (utilisateurs == null || login == null) {
+            return null;
+        }
+        return magasin.memoriser("utilisateur/" + login, () -> {
+            Entite entite = modele.entite(utilisateurs.entite());
+            Requete requete = new Requete(modele, entite);
+            return magasin.premier(requete.si(magasin.vaut(requete, entite.membre(utilisateurs.identifiant()), login)));
+        });
+    }
+
+    /** Nom affiché d'un utilisateur : celui de son enregistrement, à défaut celui de l'annuaire. */
+    public String nomDe(String login) {
+        Map<String, Object> enr = enregistrementUtilisateur(login);
+        if (enr != null) {
+            return affichage(modele.entite(modele.app().utilisateurs().entite()), enr);
+        }
+        return utilisateurs().stream().filter(u -> u.login().equals(login)).map(Session::label).findFirst().orElse(login);
+    }
+
+    private Vue vueUtilisateur(Session session) {
+        Application.Utilisateurs utilisateurs = modele.app().utilisateurs();
+        Map<String, Object> enr = enregistrementUtilisateur(session.login());
+        return utilisateurs == null || enr == null ? null : vue(modele.entite(utilisateurs.entite()), enr, Session.SYSTEME);
+    }
+
+    // ---------------------------------------------------------------- modèle
+
+    /** Entité d'une référence qualifiée, ou refus {@code 404}. */
+    public Entite entite(String ref) {
+        Entite entite = modele.entites().get(ref);
+        if (entite == null) {
+            throw Probleme.introuvable("entité inconnue : " + ref);
+        }
+        return entite;
+    }
+
+    /** Workflows qui portent sur une entité, tels que le modèle résolu les écrit. */
+    public List<Map<String, Object>> workflowsDe(String ref) {
+        return workflowsDe.getOrDefault(ref, List.of());
+    }
+
+    /** L'enregistrement est-il dans un état où il se modifie et se supprime ? (toujours, sans workflow) */
+    public boolean modifiable(String ref, Map<String, Object> enr) {
+        return workflowsDe(ref).stream().allMatch(w -> w.get("editableStates") instanceof List<?> etats && etats.contains(enr.get(w.get("stateField"))));
+    }
+
+    // ---------------------------------------------------------------- vues (données des expressions)
+
+    /**
+     * Vue d'un enregistrement pour les expressions et les parties à implémenter : attributs, attributs
+     * calculés et relations, lus à la demande et sans filtre de droits (les règles voient tout).
+     */
+    public Vue vue(Entite entite, Map<String, Object> enr, Session session) {
+        if (enr == null) {
+            return null;
+        }
+        Vue vue = new Vue(entite.ref());
+        vue.fixer(Magasin.ID, enr.get(Magasin.ID));
+        vue.paresseux("_display", () -> affichage(entite, enr));
+        for (Membre membre : entite.membres().values()) {
+            String nom = membre.nom();
+            if (membre.estAttribut()) {
+                if (membre.estCalcule()) {
+                    vue.paresseux(nom, () -> calculer(membre, vue, session));
+                } else {
+                    vue.fixer(nom, enr.get(nom));
+                }
+            } else if (membre.versUn()) {
+                Entite cible = modele.entite(membre.cible());
+                vue.paresseux(nom, () -> vue(cible, modele.porteLaRelation(entite, membre) ? magasin.lire(cible, enr.get(nom)) : premierLie(entite, enr, membre), session));
+            } else {
+                Entite cible = modele.entite(membre.cible());
+                vue.paresseux(nom, () -> lies(entite, enr, membre).stream().<Object>map(lie -> vue(cible, lie, session)).toList());
+            }
+        }
+        return vue;
+    }
+
+    private Map<String, Object> premierLie(Entite entite, Map<String, Object> enr, Membre membre) {
+        List<Map<String, Object>> trouves = lies(entite, enr, membre);
+        return trouves.isEmpty() ? null : trouves.get(0);
+    }
+
+    /** Enregistrements liés par une relation que l'entité ne porte pas, ou à plusieurs-plusieurs (non supprimés, dans l'ordre de création ou de la liste). */
+    public List<Map<String, Object>> lies(Entite entite, Map<String, Object> enr, Membre membre) {
+        Entite cible = modele.entite(membre.cible());
+        if (membre.relation() == SorteRelation.MANY_TO_MANY && modele.porteLaRelation(entite, membre)) {
+            List<Map<String, Object>> trouves = new ArrayList<>();
+            if (enr.get(membre.nom()) instanceof List<?> ids) {
+                for (Object id : ids) {
+                    Map<String, Object> lie = magasin.lire(cible, id);
+                    if (lie != null && !supprime(lie)) {
+                        trouves.add(lie);
+                    }
+                }
+            }
+            return trouves;
+        }
+        Membre inverse = membre.inverse() == null ? null : cible.membre(membre.inverse());
+        if (inverse == null) {
+            return List.of();
+        }
+        Requete requete = new Requete(modele, cible);
+        return magasin.enregistrements(requete.si(magasin.designe(requete, inverse, enr.get(Magasin.ID))));
+    }
+
+    /** Texte qui désigne un enregistrement ({@code _display}). */
+    public String affichage(Entite entite, Map<String, Object> enr) {
+        Object valeur = entite.affichage() == null ? null : enr.get(entite.affichage());
+        String id = (String) enr.get(Magasin.ID);
+        return valeur == null ? entite.singulier() + " " + id.substring(Math.max(0, id.length() - 6)) : texte(valeur);
+    }
+
+    private Object calculer(Membre membre, Vue vue, Session session) {
+        if (membre.calcul().aImplementer()) {
+            return ilot(membre.calcul().element(), Usage.CALCUL, vue, Map.of(), session);
+        }
+        return evaluer(membre.calcul().expr(), vue, session, null);
+    }
+
+    static boolean supprime(Map<String, Object> enr) {
+        return Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME));
+    }
+
+    // ---------------------------------------------------------------- expressions et règles
+
+    Contexte contexte(Session session, Object donnees, Map<String, Object> params) {
+        Utilisateur utilisateur = session.systeme() ? new Utilisateur(null, List.of()) : new Utilisateur(vueUtilisateur(session), session.roles());
+        return new Contexte(donnees, params, maintenant(), fuseau, utilisateur, (ref, parametres, ctx) -> appelerRegle(ref, parametres, ctx.donnees(), session), null);
+    }
+
+    /** Évalue une expression ; un refus du contrat d'API levé par une règle appelée ressort tel quel. */
+    public Object evaluer(Expression expression, Object donnees, Session session, Map<String, Object> params) {
+        return sansEnveloppe(() -> Evaluateur.evaluer(expression, contexte(session, donnees, params)));
+    }
+
+    /** Évalue une expression écrite en valeurs JSON. */
+    public Object evaluer(Object arbre, Object donnees, Session session) {
+        return sansEnveloppe(() -> Evaluateur.evaluer(arbre, contexte(session, donnees, null)));
+    }
+
+    private static <T> T sansEnveloppe(Supplier<T> evaluation) {
+        try {
+            return evaluation.get();
+        } catch (ErreurEvaluation e) {
+            if (e.getCause() instanceof Probleme probleme) {
+                throw probleme;
+            }
+            throw e;
+        }
+    }
+
+    /** Appel d'une règle nommée sur des données : rend sa valeur (booléen, valeur calculée, approbateurs). */
+    public Object appelerRegle(String ref, Map<String, Object> params, Object donnees, Session session) {
+        Regle regle = modele.regles().get(ref);
+        if (regle == null) {
+            throw new IllegalArgumentException("règle inconnue : " + ref);
+        }
+        return switch (regle.sorte()) {
+            case PLATEFORME -> {
+                if (ref.equals(REGLE_UTILISATEUR_COURANT)) {
+                    yield satisfait(filtres(session).deRegle(ref, params, contexte(session, donnees, null)), donnees, session);
+                }
+                if (ref.equals(REGLE_MEMBRES_DU_ROLE)) {
+                    // L'enregistrement de chaque membre, à défaut son identifiant de connexion.
+                    Application.Utilisateurs utilisateurs = modele.app().utilisateurs();
+                    yield membresDuRole((String) params.get("role")).stream().<Object>map(login -> {
+                        Map<String, Object> enr = enregistrementUtilisateur(login);
+                        return enr == null ? login : vue(modele.entite(utilisateurs.entite()), enr, Session.SYSTEME);
+                    }).toList();
+                }
+                throw new IllegalArgumentException("règle de la plateforme inconnue : " + ref);
+            }
+            case EXPRESSION -> evaluer(regle.expr(), donnees, session, params);
+            case APPEL -> appelerRegle(regle.regleAppelee(), sansEnveloppe(() -> FiltresDeRegle.transmis(regle, contexte(session, donnees, params))), donnees, session);
+            // À implémenter : une règle de filtre rend une expression, évaluée ici sur les données.
+            case A_IMPLEMENTER -> regle.usage() == Usage.FILTRE
+                    ? satisfait(filtres(session).deRegle(ref, params, contexte(session, donnees, null)), donnees, session)
+                    : ilot(regle.element(), regle.usage(), donnees, params, session);
+        };
+    }
+
+    /**
+     * Appelle une partie à implémenter. Sans implémentation : échec explicite, sauf à l'essai où le
+     * comportement par défaut de l'usage s'applique (validation et condition passent, un filtre ne
+     * montre rien, un calcul est vide) et où l'absence est consignée.
+     */
+    @SuppressWarnings("unchecked")
+    Object ilot(String element, Usage usage, Object enregistrement, Map<String, Object> params, Session session) {
+        Object implementation = ilots.de(element);
+        if (implementation == null) {
+            if (!modeEssai()) {
+                throw new Probleme(500, "not-implemented", "la partie à implémenter « " + element + " » n'a pas d'implémentation");
+            }
+            nonImplementes.add(element);
+            return switch (usage) {
+                case VALIDATION, CONDITION -> true;
+                case FILTRE -> false;
+                default -> null;
+            };
+        }
+        String module = element.substring(0, element.indexOf(':'));
+        ContexteIlot contexte = new ContexteIlot(enregistrement instanceof Map<?, ?> objet ? (Map<String, Object>) objet : Map.of(),
+                params == null ? Map.of() : params, accesDonnees(module), instant(), aujourdhui(),
+                session.systeme() ? null : vueUtilisateur(session), session.roles());
+        if (usage == Usage.VALIDATION && implementation instanceof IlotValidation validationIlot) {
+            return validationIlot.valider(contexte);
+        }
+        if (usage == Usage.CONDITION && implementation instanceof IlotCondition condition) {
+            return condition.estVraie(contexte);
+        }
+        if (usage == Usage.CALCUL && implementation instanceof IlotCalcul calcul) {
+            return calcul.calculer(contexte);
+        }
+        if (usage == Usage.FILTRE && implementation instanceof IlotFiltre filtre) {
+            return filtre.filtrer(contexte);
+        }
+        throw new IllegalStateException("la partie « " + element + " » est d'usage « " + usage.code() + " » : la classe "
+                + implementation.getClass().getName() + " n'implémente pas l'interface de cet usage");
+    }
+
+    /** Déclenche une transition et rend l'enregistrement tel que le voit l'utilisateur ({@code { id }} s'il ne le voit plus). */
+    public Map<String, Object> transition(Session session, String ref, String id, String transition, Map<String, Object> corps) {
+        Entite entite = entite(ref);
+        processus.declencher(session, ref, id, transition, corps);
+        return transaction(() -> {
+            Map<String, Object> enr = magasin.lire(entite, id);
+            Acces acces = enr == null || supprime(enr) ? null : acces(session, entite, enr);
+            return acces != null && acces.visible() ? lecture.presenter(session, entite, enr, acces, null, false) : Map.<String, Object>of("id", id);
+        });
+    }
+
+    /** Parties à implémenter appelées sans implémentation depuis la dernière réinitialisation (mode essai). */
+    public Set<String> nonImplementes() {
+        return nonImplementes;
+    }
+
+    /** Une partie à implémenter a-t-elle une implémentation dans l'application ? */
+    public boolean implemente(String element) {
+        return ilots.de(element) != null;
+    }
+
+    /** Accès aux données offert aux parties à implémenter d'un module : lecture, sans filtre de droits. */
+    private Donnees accesDonnees(String module) {
+        return new Donnees() {
+            private Entite designee(String ref) {
+                String qualifiee = ref.contains(":") ? ref : module + ":" + ref;
+                Entite entite = modele.entites().get(qualifiee);
+                if (entite == null) {
+                    throw new IllegalArgumentException("entité inconnue : " + qualifiee);
+                }
+                return entite;
+            }
+
+            @Override
+            public Map<String, Object> lire(String ref, String id) {
+                Entite entite = designee(ref);
+                Map<String, Object> enr = magasin.lire(entite, id);
+                return enr == null || supprime(enr) ? null : vue(entite, enr, Session.SYSTEME);
+            }
+
+            private Requete requete(Entite entite, Object filtre) {
+                Requete requete = new Requete(modele, entite);
+                if (filtre != null) {
+                    requete.si(traducteur(Session.SYSTEME).traduire(Filtre.de(Expression.de(filtre), Map.of()), requete.jointures(),
+                            contexte(Session.SYSTEME, Map.of(), null)));
+                }
+                return requete;
+            }
+
+            @Override
+            public List<Map<String, Object>> chercher(String ref, Object filtre, List<String> tri, Integer limite) {
+                Entite entite = designee(ref);
+                Requete requete = requete(entite, filtre);
+                lecture.trier(requete, traducteur(Session.SYSTEME), tri);
+                if (limite != null) {
+                    requete.tranche(limite, 0);
+                }
+                return magasin.enregistrements(requete).stream().<Map<String, Object>>map(enr -> vue(entite, enr, Session.SYSTEME)).toList();
+            }
+
+            @Override
+            public long compter(String ref, Object filtre) {
+                return magasin.compter(requete(designee(ref), filtre));
+            }
+        };
+    }
+
+    // ---------------------------------------------------------------- filtres
+
+    /** Résolution des filtres pour une session : les règles de filtre à implémenter passent par ses îlots. */
+    FiltresDeRegle filtres(Session session) {
+        return new FiltresDeRegle(modele, (element, params, contexte) -> {
+            Object integre = processus.filtreIntegre(element, session);
+            Object expr = integre != null ? integre : ilot(element, Usage.FILTRE, Map.of(), params, session);
+            return expr == null || Boolean.FALSE.equals(expr) ? Filtre.RIEN : Filtre.de(Expression.de(expr), Map.of());
+        });
+    }
+
+    TraducteurFiltres traducteur(Session session) {
+        return new TraducteurFiltres(filtres(session));
+    }
+
+    /** Filtre désigné par une règle de type filter, appelée sans données. */
+    Filtre filtreDeRegle(String ref, Map<String, Object> params, Session session) {
+        return sansEnveloppe(() -> filtres(session).deRegle(ref, params, contexte(session, Map.of(), null)));
+    }
+
+    /** Filtre d'un rôle sur une entité pour une session. */
+    Filtre filtreDuRole(FiltreDeRole spec, Session session) {
+        return sansEnveloppe(() -> filtres(session).duRole(spec, contexte(session, Map.of(), null)));
+    }
+
+    boolean satisfait(Filtre filtre, Object donnees, Session session) {
+        return sansEnveloppe(() -> filtre.satisfait(donnees, contexte(session, donnees, null)));
+    }
+
+    // ---------------------------------------------------------------- droits
+
+    /** Rôles de la session qui donnent un accès à l'entité. */
+    public List<RoleSur> rolesSur(Session session, String ref) {
+        List<RoleSur> trouves = new ArrayList<>();
+        for (String role : session.roles()) {
+            RoleModule definition = modele.rolesDeModule().get(role);
+            Droits droits = definition == null ? null : definition.entites().get(ref);
+            if (droits != null && droits.acces() != NiveauAcces.NONE) {
+                trouves.add(new RoleSur(role, droits));
+            }
+        }
+        return trouves;
+    }
+
+    /** Accès d'une session à un enregistrement (voir {@link Acces}). */
+    public Acces acces(Session session, Entite entite, Map<String, Object> enr) {
+        if (session.systeme()) {
+            return Acces.SYSTEME;
+        }
+        Vue vue = vue(entite, enr, session);
+        List<RoleSur> roles = rolesSur(session, entite.ref()).stream()
+                .filter(role -> satisfait(filtreDuRole(role.droits().filtre(), session), vue, session)).toList();
+        return new Acces(roles, processus.estApprobateur(session, entite.ref(), (String) enr.get(Magasin.ID)), false);
+    }
+
+    /** Niveau d'accès à un attribut tous enregistrements confondus (pour les métadonnées et la création). */
+    public NiveauAcces niveauEntite(Session session, String ref, String membre, Predicate<Droits> seulement) {
+        if (session.systeme()) {
+            return NiveauAcces.WRITE;
+        }
+        NiveauAcces niveau = NiveauAcces.NONE;
+        for (RoleSur role : rolesSur(session, ref)) {
+            NiveauAcces duRole = Acces.niveauDe(role.droits(), membre);
+            if (seulement.test(role.droits()) && duRole.compareTo(niveau) > 0) {
+                niveau = duRole;
+            }
+        }
+        return niveau;
+    }
+
+    public NiveauAcces niveauEntite(Session session, String ref, String membre) {
+        return niveauEntite(session, ref, membre, droits -> true);
+    }
+
+    /** Fonctionnalités ouvertes à la session par ses rôles. */
+    public Set<String> fonctionnalitesDe(Session session) {
+        Set<String> ouvertes = new LinkedHashSet<>();
+        for (String role : session.roles()) {
+            RoleModule definition = modele.rolesDeModule().get(role);
+            if (definition != null) {
+                ouvertes.addAll(definition.fonctionnalites());
+            }
+        }
+        return ouvertes;
+    }
+
+    /** Refus {@code 403} quand la session n'a aucun droit sur l'entité. */
+    Probleme sansAcces(Entite entite) {
+        return Probleme.interdit("vous n'avez pas accès aux " + entite.pluriel().toLowerCase(Locale.ROOT));
+    }
+
+    // ---------------------------------------------------------------- valeurs
+
+    /** Valeur vide : absente, chaîne vide ou liste vide. */
+    static boolean vide(Object valeur) {
+        return valeur == null || "".equals(valeur) || (valeur instanceof List<?> liste && liste.isEmpty());
+    }
+
+    /** Deux valeurs JSON s'écrivent-elles de la même façon ? (1 et 1.0 sont le même nombre) */
+    static boolean memeJson(Object a, Object b) {
+        return Json.ecrire(a).equals(Json.ecrire(b));
+    }
+
+    /** Texte d'une valeur dans un message, comme l'écrit le moteur de référence. */
+    static String texte(Object valeur) {
+        if (valeur instanceof String chaine) {
+            return chaine;
+        }
+        return Valeurs.estNombre(valeur) ? Nombres.ecrire(Nombres.decimal(valeur)) : String.valueOf(valeur);
+    }
+}

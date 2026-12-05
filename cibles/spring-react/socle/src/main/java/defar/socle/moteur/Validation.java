@@ -1,0 +1,329 @@
+package defar.socle.moteur;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import defar.socle.donnees.Fragment;
+import defar.socle.donnees.Magasin;
+import defar.socle.donnees.Requete;
+import defar.socle.expressions.Temps;
+import defar.socle.expressions.Valeurs;
+import defar.socle.json.Nombres;
+import defar.socle.modele.Entite;
+import defar.socle.modele.Enumeration;
+import defar.socle.modele.Membre;
+import defar.socle.modele.Regle;
+import defar.socle.modele.TypeAttribut;
+
+/**
+ * Contrôles d'un enregistrement déjà écrit dans le magasin : options des attributs, contraintes du
+ * domaine et règles de validation de l'entité (portage de {@code valider} du moteur de référence : mêmes
+ * codes, mêmes messages, même ordre).
+ */
+final class Validation {
+
+    /** Marque, parmi les variables d'une expression, qu'elle appelle une règle : ce que lit la règle n'est pas connu ici. */
+    static final String TOUT = "*";
+
+    private static final Pattern COURRIEL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Pattern TELEPHONE = Pattern.compile("^\\+?[0-9][0-9 ().-]{2,}$");
+    private static final Pattern ADRESSE_WEB = Pattern.compile("^https?://[^\\s]+$");
+    private static final Map<String, String> SENS = Map.of("after", "après", "greaterThan", "supérieur à", "before", "avant", "lessThan", "inférieur à");
+
+    private final Moteur moteur;
+
+    Validation(Moteur moteur) {
+        this.moteur = moteur;
+    }
+
+    /** Variables (premier segment) lues par une expression ; {@link #TOUT} si elle appelle une règle. */
+    static Set<String> variablesDe(Object expr) {
+        Set<String> vues = new LinkedHashSet<>();
+        variablesDe(expr, vues);
+        return vues;
+    }
+
+    private static void variablesDe(Object expr, Set<String> vues) {
+        if (expr instanceof List<?> liste) {
+            liste.forEach(element -> variablesDe(element, vues));
+        } else if (expr instanceof Map<?, ?> objet) {
+            objet.forEach((op, args) -> {
+                if ("var".equals(op)) {
+                    Object nom = args instanceof List<?> liste ? (liste.isEmpty() ? null : liste.get(0)) : args;
+                    if (nom instanceof String texte && !texte.isEmpty()) {
+                        vues.add(texte.split("\\.", -1)[0]);
+                    }
+                } else {
+                    if ("rule".equals(op)) {
+                        vues.add(TOUT);
+                    }
+                    variablesDe(args, vues);
+                }
+            });
+        }
+    }
+
+    /** Membres dont la valeur enregistrée diffère entre deux états d'un enregistrement. */
+    private static Set<String> changements(Entite entite, Map<String, Object> avant, Map<String, Object> apres) {
+        Set<String> change = new HashSet<>();
+        for (Membre membre : entite.membres().values()) {
+            if (!membre.estCalcule() && !Moteur.memeJson(avant == null ? null : avant.get(membre.nom()), apres.get(membre.nom()))) {
+                change.add(membre.nom());
+            }
+        }
+        return change;
+    }
+
+    /**
+     * Membres enregistrés dont dépend un membre : lui-même, ou, pour un attribut calculé, ceux que lit
+     * son expression (de proche en proche) ; {@link #TOUT} si le calcul est à implémenter ou appelle une règle.
+     */
+    private static List<String> dependances(Entite entite, String nom, Set<String> vus) {
+        Membre membre = entite.membre(nom);
+        if (nom.equals(TOUT) || membre == null || !membre.estCalcule()) {
+            return List.of(nom);
+        }
+        if (!vus.add(nom)) {
+            return List.of();
+        }
+        if (membre.calcul().aImplementer()) {
+            return List.of(TOUT);
+        }
+        List<String> toutes = new ArrayList<>();
+        variablesDe(membre.calcul().expr().arbre()).forEach(variable -> toutes.addAll(dependances(entite, variable, vus)));
+        return toutes;
+    }
+
+    /**
+     * Erreurs d'un enregistrement. Un contrôle n'est évalué qu'à la création ({@code avant} est
+     * {@code null}) ou quand un membre qu'il cite a changé ; une règle à implémenter l'est toujours.
+     *
+     * @param ecrites compositions reçues avec la modification : elles comptent comme changées
+     */
+    List<Map<String, Object>> valider(Entite entite, Map<String, Object> avant, Map<String, Object> apres, Session session, Set<String> ecrites) {
+        Set<String> change = changements(entite, avant, apres);
+        change.addAll(ecrites);
+        Controle controle = new Controle(entite, avant == null, change, apres, session);
+        entite.membres().values().forEach(controle::membre);
+        entite.contraintes().forEach(controle::contrainte);
+        entite.validations().forEach(controle::regle);
+        return controle.erreurs;
+    }
+
+    /** Contrôle d'un enregistrement : porte ce qui a changé et les erreurs trouvées. */
+    private final class Controle {
+
+        private final Entite entite;
+        private final boolean creation;
+        private final Set<String> change;
+        private final Map<String, Object> apres;
+        private final Session session;
+        private final Vue vue;
+        private final List<Map<String, Object>> erreurs = new ArrayList<>();
+
+        Controle(Entite entite, boolean creation, Set<String> change, Map<String, Object> apres, Session session) {
+            this.entite = entite;
+            this.creation = creation;
+            this.change = change;
+            this.apres = apres;
+            this.session = session;
+            this.vue = moteur.vue(entite, apres, session);
+        }
+
+        private boolean touche(Iterable<String> noms) {
+            if (creation) {
+                return true;
+            }
+            for (String nom : noms) {
+                if (dependances(entite, nom, new HashSet<>()).stream().anyMatch(d -> d.equals(TOUT) || change.contains(d))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void refus(String chemin, String code, String message) {
+            erreurs.add(Probleme.erreur(chemin, code, message));
+        }
+
+        private boolean compare(String op, Object a, Object b) {
+            return Valeurs.estVrai(moteur.evaluer(Map.of(op, Arrays.asList(a, b)), Map.of(), session));
+        }
+
+        /** Un autre enregistrement vivant de l'entité a-t-il ces valeurs pour ces membres ? */
+        private boolean autreAvec(List<String> noms) {
+            Requete requete = new Requete(moteur.modele, entite);
+            requete.si(moteur.magasin.autreQue(requete, apres.get(Magasin.ID)));
+            for (String nom : noms) {
+                Membre membre = entite.membre(nom);
+                Fragment condition = moteur.modele.porteLaRelation(entite, membre) || membre.estAttribut()
+                        ? moteur.magasin.vaut(requete, membre, apres.get(nom)) : Fragment.FAUX;
+                requete.si(condition);
+            }
+            return moteur.magasin.existe(requete);
+        }
+
+        void membre(Membre m) {
+            String nom = m.nom();
+            if (!touche(List.of(nom)) || m.estCalcule()) {
+                return;
+            }
+            Object v = apres.get(nom);
+            String libelle = "« " + m.libelle() + " »";
+            if (m.obligatoire() && Moteur.vide(v)) {
+                refus(nom, "required", libelle + " est obligatoire");
+                return;
+            }
+            if (Moteur.vide(v)) {
+                return;
+            }
+            if (m.estRelation()) {
+                if (!m.composition()) {
+                    Entite cible = moteur.modele.entite(m.cible());
+                    for (Object id : v instanceof List<?> liste ? liste : List.of(v)) {
+                        Map<String, Object> designe = moteur.magasin.lire(cible, id);
+                        if (designe == null || Moteur.supprime(designe)) {
+                            refus(nom, "reference", libelle + " : l'enregistrement désigné n'existe pas");
+                        }
+                    }
+                }
+                return;
+            }
+            options(m, v, libelle);
+        }
+
+        private void options(Membre m, Object v, String libelle) {
+            String nom = m.nom();
+            String texte = v instanceof String chaine ? chaine : null;
+            if (m.option("maxLength") instanceof Number maximum && texte != null && texte.length() > maximum.intValue()) {
+                refus(nom, "maxLength", libelle + " dépasse " + Moteur.texte(maximum) + " caractères");
+            }
+            if (m.option("pattern") instanceof String motif && texte != null && !Pattern.compile("^(?:" + motif + ")$").matcher(texte).find()) {
+                refus(nom, "pattern", libelle + " n'a pas la forme attendue");
+            }
+            if (m.type() == TypeAttribut.EMAIL && !conforme(COURRIEL, v)) {
+                refus(nom, "format", libelle + " n'est pas une adresse électronique");
+            }
+            if (m.type() == TypeAttribut.PHONE && !conforme(TELEPHONE, v)) {
+                refus(nom, "format", libelle + " n'est pas un numéro de téléphone");
+            }
+            if (m.type() == TypeAttribut.URL && !conforme(ADRESSE_WEB, v)) {
+                refus(nom, "format", libelle + " n'est pas une adresse web");
+            }
+            if (m.type() == TypeAttribut.ENUM) {
+                Enumeration enumeration = moteur.modele.enumerations().get(m.enumeration());
+                if (enumeration == null || !enumeration.codes().contains(v)) {
+                    refus(nom, "format", libelle + " : « " + Moteur.texte(v) + " » n'est pas une valeur possible");
+                }
+            }
+            BigDecimal nombre = Nombres.decimal(v);
+            if (m.option("scale") instanceof Number echelle && nombre != null && nombre.stripTrailingZeros().scale() > echelle.intValue()) {
+                refus(nom, "format", libelle + " admet au plus " + Moteur.texte(echelle) + " décimale(s)");
+            }
+            Object minimum = m.option("min");
+            if (minimum != null && compare("<", v, borne(m, minimum))) {
+                refus(nom, "min", libelle + " doit être au moins " + Moteur.texte(minimum));
+            }
+            Object maximum = m.option("max");
+            if (maximum != null && compare(">", v, borne(m, maximum))) {
+                refus(nom, "max", libelle + " doit être au plus " + Moteur.texte(maximum));
+            }
+            if (Boolean.TRUE.equals(m.option("notInPast")) && compare("<", v, m.type() == TypeAttribut.DATE ? moteur.aujourdhui() : moteur.instant())) {
+                refus(nom, "notInPast", libelle + " ne peut pas être dans le passé");
+            }
+            if (m.unique() && autreAvec(List.of(nom))) {
+                refus(nom, "unique", libelle + " : la valeur « " + Moteur.texte(v) + " » est déjà utilisée");
+            }
+        }
+
+        private static boolean conforme(Pattern motif, Object valeur) {
+            return valeur instanceof String texte && motif.matcher(texte).find();
+        }
+
+        /** Borne d'un attribut : celle d'une date-heure, écrite sans décalage, est lue dans le fuseau de l'application. */
+        private Object borne(Membre m, Object borne) {
+            return m.type() == TypeAttribut.DATETIME ? Temps.iso(Temps.lireInstant(borne, moteur.fuseau)) : borne;
+        }
+
+        @SuppressWarnings("unchecked")
+        void contrainte(Map<String, Object> c) {
+            String champ = (String) c.get("field");
+            String autre = (String) c.get("than");
+            List<String> champs = c.get("fields") instanceof List<?> liste ? (List<String>) liste : List.of();
+            List<String> cites = new ArrayList<>();
+            if (champ != null) {
+                cites.add(champ);
+            }
+            if (autre != null) {
+                cites.add(autre);
+            }
+            cites.addAll(champs);
+            cites.addAll(variablesDe(c.get("expr")));
+            cites.addAll(variablesDe(c.get("when")));
+            if (!touche(cites)) {
+                return;
+            }
+            String regle = (String) c.get("rule");
+            String message = (String) c.get("message");
+            Object a = champ == null ? null : vue.get(champ);
+            switch (regle == null ? "" : regle) {
+                case "after", "greaterThan", "before", "lessThan" -> {
+                    Object b = autre != null ? vue.get(autre) : c.get("value");
+                    if (Moteur.vide(a) || Moteur.vide(b)) {
+                        return;
+                    }
+                    String op = regle.equals("after") || regle.equals("greaterThan") ? ">" : "<";
+                    if (!compare(op, a, b)) {
+                        refus(champ, regle, message != null ? message
+                                : libelle(champ) + " doit être " + SENS.get(regle) + " " + (autre != null ? libelle(autre) : Moteur.texte(c.get("value"))));
+                    }
+                }
+                case "between" -> {
+                    if (!Moteur.vide(a) && !Valeurs.estVrai(moteur.evaluer(Map.of("<=", Arrays.asList(c.get("min"), a, c.get("max"))), Map.of(), session))) {
+                        refus(champ, "between", message != null ? message
+                                : libelle(champ) + " doit être entre " + Moteur.texte(c.get("min")) + " et " + Moteur.texte(c.get("max")));
+                    }
+                }
+                case "requiredIf" -> {
+                    if (Moteur.vide(a) && Valeurs.estVrai(moteur.evaluer(c.get("when"), vue, session))) {
+                        refus(champ, "requiredIf", message != null ? message : libelle(champ) + " est obligatoire");
+                    }
+                }
+                case "unique" -> {
+                    if (champs.stream().noneMatch(nom -> Moteur.vide(apres.get(nom))) && autreAvec(champs)) {
+                        refus(champs.get(0), "unique", message);
+                    }
+                }
+                default -> {
+                    if (!Valeurs.estVrai(moteur.evaluer(c.get("expr"), vue, session))) {
+                        refus("", "expr", message);
+                    }
+                }
+            }
+        }
+
+        private String libelle(String nom) {
+            Membre membre = entite.membre(nom);
+            return "« " + (membre == null || membre.libelle() == null ? nom : membre.libelle()) + " »";
+        }
+
+        void regle(String ref) {
+            Regle regle = moteur.modele.regles().get(ref);
+            if (regle.sorte() == Regle.Sorte.EXPRESSION && !touche(variablesDe(regle.expr().arbre()))) {
+                return;
+            }
+            if (!Valeurs.estVrai(moteur.appelerRegle(ref, Map.of(), vue, session))) {
+                Map<String, Object> erreur = Probleme.erreur("", "rule", regle.message() != null ? regle.message() : "la règle « " + regle.libelle() + " » n'est pas respectée");
+                erreur.put("rule", ref);
+                erreurs.add(erreur);
+            }
+        }
+    }
+}

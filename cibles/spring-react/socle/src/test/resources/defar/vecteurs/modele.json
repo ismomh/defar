@@ -1,0 +1,559 @@
+{
+ "format": "defar-modele/1",
+ "app": {
+  "name": "vecteurs",
+  "label": "Modèle des vecteurs de filtres",
+  "version": "1.0.0",
+  "locale": {
+   "language": "fr",
+   "timezone": "UTC"
+  },
+  "designSystem": {},
+  "auth": {
+   "provider": null,
+   "user": {
+    "entity": "vecteurs:Agent",
+    "login": "nomComplet"
+   }
+  }
+ },
+ "modules": {
+  "vecteurs": {
+   "name": "vecteurs",
+   "label": "Vecteurs",
+   "origin": "local"
+  }
+ },
+ "roles": {},
+ "menu": [],
+ "enums": {
+  "vecteurs:StatutReservation": {
+   "label": "Statut",
+   "values": [
+    {
+     "code": "BROUILLON",
+     "label": "BROUILLON"
+    },
+    {
+     "code": "SOUMISE",
+     "label": "SOUMISE"
+    },
+    {
+     "code": "VALIDEE",
+     "label": "VALIDEE"
+    },
+    {
+     "code": "REJETEE",
+     "label": "REJETEE"
+    }
+   ]
+  }
+ },
+ "entities": {
+  "vecteurs:Reservation": {
+   "module": "vecteurs",
+   "name": "Reservation",
+   "label": {
+    "singular": "Reservation",
+    "plural": "Reservations"
+   },
+   "display": null,
+   "key": null,
+   "referenceList": false,
+   "behaviors": {
+    "audit": true,
+    "softDelete": true,
+    "optimisticLock": true,
+    "history": false
+   },
+   "members": {
+    "objet": {
+     "kind": "attribute",
+     "type": "text",
+     "name": "objet",
+     "label": "objet"
+    },
+    "commentaire": {
+     "kind": "attribute",
+     "type": "text",
+     "name": "commentaire",
+     "label": "commentaire"
+    },
+    "statut": {
+     "kind": "attribute",
+     "type": "enum",
+     "name": "statut",
+     "label": "statut",
+     "enum": "vecteurs:StatutReservation"
+    },
+    "participants": {
+     "kind": "attribute",
+     "type": "integer",
+     "name": "participants",
+     "label": "participants"
+    },
+    "tarif": {
+     "kind": "attribute",
+     "type": "decimal",
+     "name": "tarif",
+     "label": "tarif"
+    },
+    "urgente": {
+     "kind": "attribute",
+     "type": "boolean",
+     "name": "urgente",
+     "label": "urgente"
+    },
+    "jour": {
+     "kind": "attribute",
+     "type": "date",
+     "name": "jour",
+     "label": "jour"
+    },
+    "heure": {
+     "kind": "attribute",
+     "type": "time",
+     "name": "heure",
+     "label": "heure"
+    },
+    "debut": {
+     "kind": "attribute",
+     "type": "datetime",
+     "name": "debut",
+     "label": "debut"
+    },
+    "fin": {
+     "kind": "attribute",
+     "type": "datetime",
+     "name": "fin",
+     "label": "fin"
+    },
+    "duree": {
+     "kind": "attribute",
+     "type": "decimal",
+     "name": "duree",
+     "label": "duree",
+     "computed": {
+      "expr": {
+       "hoursBetween": [
+        {
+         "var": "debut"
+        },
+        {
+         "var": "fin"
+        }
+       ]
+      }
+     }
+    },
+    "salle": {
+     "kind": "relation",
+     "relation": "manyToOne",
+     "target": "vecteurs:Salle",
+     "name": "salle",
+     "label": "salle",
+     "inverse": "reservations"
+    },
+    "demandeur": {
+     "kind": "relation",
+     "relation": "manyToOne",
+     "target": "vecteurs:Agent",
+     "name": "demandeur",
+     "label": "demandeur"
+    }
+   },
+   "constraints": [],
+   "validations": [],
+   "workflows": []
+  },
+  "vecteurs:Salle": {
+   "module": "vecteurs",
+   "name": "Salle",
+   "label": {
+    "singular": "Salle",
+    "plural": "Salles"
+   },
+   "display": null,
+   "key": null,
+   "referenceList": false,
+   "behaviors": {
+    "audit": true,
+    "softDelete": true,
+    "optimisticLock": true,
+    "history": false
+   },
+   "members": {
+    "nom": {
+     "kind": "attribute",
+     "type": "text",
+     "name": "nom",
+     "label": "nom"
+    },
+    "capacite": {
+     "kind": "attribute",
+     "type": "integer",
+     "name": "capacite",
+     "label": "capacite"
+    },
+    "active": {
+     "kind": "attribute",
+     "type": "boolean",
+     "name": "active",
+     "label": "active"
+    },
+    "type": {
+     "kind": "relation",
+     "relation": "manyToOne",
+     "target": "vecteurs:TypeSalle",
+     "name": "type",
+     "label": "type",
+     "reference": true
+    },
+    "reservations": {
+     "kind": "relation",
+     "relation": "oneToMany",
+     "target": "vecteurs:Reservation",
+     "name": "reservations",
+     "label": "reservations",
+     "inverse": "salle"
+    }
+   },
+   "constraints": [],
+   "validations": [],
+   "workflows": []
+  },
+  "vecteurs:TypeSalle": {
+   "module": "vecteurs",
+   "name": "TypeSalle",
+   "label": {
+    "singular": "TypeSalle",
+    "plural": "TypeSalles"
+   },
+   "display": null,
+   "key": null,
+   "referenceList": false,
+   "behaviors": {
+    "audit": true,
+    "softDelete": true,
+    "optimisticLock": true,
+    "history": false
+   },
+   "members": {
+    "code": {
+     "kind": "attribute",
+     "type": "text",
+     "name": "code",
+     "label": "code"
+    }
+   },
+   "constraints": [],
+   "validations": [],
+   "workflows": []
+  },
+  "vecteurs:Agent": {
+   "module": "vecteurs",
+   "name": "Agent",
+   "label": {
+    "singular": "Agent",
+    "plural": "Agents"
+   },
+   "display": null,
+   "key": null,
+   "referenceList": false,
+   "behaviors": {
+    "audit": true,
+    "softDelete": true,
+    "optimisticLock": true,
+    "history": false
+   },
+   "members": {
+    "nomComplet": {
+     "kind": "attribute",
+     "type": "text",
+     "name": "nomComplet",
+     "label": "nomComplet"
+    },
+    "structure": {
+     "kind": "relation",
+     "relation": "manyToOne",
+     "target": "vecteurs:Structure",
+     "name": "structure",
+     "label": "structure"
+    }
+   },
+   "constraints": [],
+   "validations": [],
+   "workflows": []
+  },
+  "vecteurs:Structure": {
+   "module": "vecteurs",
+   "name": "Structure",
+   "label": {
+    "singular": "Structure",
+    "plural": "Structures"
+   },
+   "display": null,
+   "key": null,
+   "referenceList": false,
+   "behaviors": {
+    "audit": true,
+    "softDelete": true,
+    "optimisticLock": true,
+    "history": false
+   },
+   "members": {
+    "code": {
+     "kind": "attribute",
+     "type": "text",
+     "name": "code",
+     "label": "code"
+    }
+   },
+   "constraints": [],
+   "validations": [],
+   "workflows": []
+  }
+ },
+ "rules": {
+  "currentUser": {
+   "name": "currentUser",
+   "platform": true,
+   "usage": "filter",
+   "kind": "platform",
+   "params": {
+    "field": {
+     "required": true,
+     "field": true
+    }
+   }
+  },
+  "roleMembers": {
+   "name": "roleMembers",
+   "platform": true,
+   "usage": "approver",
+   "kind": "platform",
+   "params": {
+    "role": {
+     "required": true
+    }
+   }
+  },
+  "vecteurs:validees": {
+   "module": "vecteurs",
+   "name": "validees",
+   "feature": "vecteurs:filtres",
+   "usage": "filter",
+   "entity": null,
+   "label": "validees",
+   "kind": "expr",
+   "expr": {
+    "==": [
+     {
+      "var": "statut"
+     },
+     "VALIDEE"
+    ]
+   }
+  },
+  "vecteurs:auMoins": {
+   "module": "vecteurs",
+   "name": "auMoins",
+   "feature": "vecteurs:filtres",
+   "usage": "condition",
+   "entity": null,
+   "label": "auMoins",
+   "kind": "expr",
+   "params": {
+    "seuil": {}
+   },
+   "expr": {
+    ">=": [
+     {
+      "var": "participants"
+     },
+     {
+      "var": "seuil"
+     }
+    ]
+   }
+  },
+  "vecteurs:grandes": {
+   "module": "vecteurs",
+   "name": "grandes",
+   "feature": "vecteurs:filtres",
+   "usage": "filter",
+   "entity": null,
+   "label": "grandes",
+   "kind": "call",
+   "rule": "vecteurs:auMoins",
+   "with": {
+    "seuil": {
+     "+": [
+      40,
+      10
+     ]
+    }
+   }
+  },
+  "vecteurs:deLaStructure": {
+   "module": "vecteurs",
+   "name": "deLaStructure",
+   "feature": "vecteurs:filtres",
+   "usage": "condition",
+   "entity": null,
+   "label": "deLaStructure",
+   "kind": "expr",
+   "params": {
+    "agent": {},
+    "code": {}
+   },
+   "expr": {
+    "==": [
+     {
+      "var": "agent.structure.code"
+     },
+     {
+      "var": "code"
+     }
+    ]
+   }
+  },
+  "vecteurs:lesMiennes": {
+   "module": "vecteurs",
+   "name": "lesMiennes",
+   "feature": "vecteurs:filtres",
+   "usage": "filter",
+   "entity": null,
+   "label": "lesMiennes",
+   "kind": "call",
+   "rule": "currentUser",
+   "with": {
+    "field": "demandeur"
+   }
+  },
+  "vecteurs:memeStructure": {
+   "module": "vecteurs",
+   "name": "memeStructure",
+   "feature": "vecteurs:filtres",
+   "usage": "filter",
+   "entity": null,
+   "label": "memeStructure",
+   "kind": "toImplement",
+   "element": "vecteurs:rules.memeStructure",
+   "params": {
+    "field": {}
+   }
+  },
+  "vecteurs:sansChevauchement": {
+   "module": "vecteurs",
+   "name": "sansChevauchement",
+   "feature": "vecteurs:filtres",
+   "usage": "validation",
+   "entity": null,
+   "label": "sansChevauchement",
+   "kind": "toImplement",
+   "element": "vecteurs:rules.sansChevauchement"
+  },
+  "vecteurs:enRond": {
+   "module": "vecteurs",
+   "name": "enRond",
+   "feature": "vecteurs:filtres",
+   "usage": "filter",
+   "entity": null,
+   "label": "enRond",
+   "kind": "expr",
+   "expr": {
+    "rule": "vecteurs:enRond"
+   }
+  }
+ },
+ "moduleRoles": {
+  "vecteurs:demandeur": {
+   "module": "vecteurs",
+   "name": "demandeur",
+   "features": [],
+   "entities": {
+    "vecteurs:Reservation": {
+     "access": "write",
+     "create": true,
+     "update": true,
+     "delete": true,
+     "attributes": {
+      "tarif": "none"
+     },
+     "filter": {
+      "rule": "currentUser",
+      "with": {
+       "field": "demandeur"
+      }
+     }
+    }
+   }
+  },
+  "vecteurs:gestionnaire": {
+   "module": "vecteurs",
+   "name": "gestionnaire",
+   "features": [],
+   "entities": {
+    "vecteurs:Reservation": {
+     "access": "write",
+     "create": true,
+     "update": true,
+     "delete": true,
+     "attributes": {},
+     "filter": null
+    }
+   }
+  },
+  "vecteurs:directeur": {
+   "module": "vecteurs",
+   "name": "directeur",
+   "features": [],
+   "entities": {
+    "vecteurs:Reservation": {
+     "access": "read",
+     "create": false,
+     "update": false,
+     "delete": false,
+     "attributes": {},
+     "filter": {
+      "expr": {
+       ">": [
+        {
+         "var": "participants"
+        },
+        50
+       ]
+      }
+     }
+    }
+   }
+  }
+ },
+ "features": {},
+ "screens": {},
+ "workflows": [],
+ "events": {},
+ "subscriptions": [],
+ "notifications": {},
+ "elements": [],
+ "seed": [],
+ "toImplement": [
+  {
+   "element": "vecteurs:rules.memeStructure",
+   "module": "vecteurs",
+   "kind": "rule",
+   "usage": "filter",
+   "entity": null,
+   "description": "L'agent désigné par le champ est de la structure de l'utilisateur."
+  },
+  {
+   "element": "vecteurs:rules.sansChevauchement",
+   "module": "vecteurs",
+   "kind": "rule",
+   "usage": "validation",
+   "entity": null,
+   "description": "Pas de chevauchement."
+  }
+ ]
+}

@@ -1,0 +1,639 @@
+package defar.socle.donnees;
+
+import static defar.socle.donnees.Nommage.citer;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import defar.socle.expressions.Temps;
+import defar.socle.json.Json;
+import defar.socle.json.Nombres;
+import defar.socle.modele.Entite;
+import defar.socle.modele.Membre;
+import defar.socle.modele.Modele;
+import defar.socle.modele.SorteRelation;
+
+/**
+ * Magasin des enregistrements dans PostgreSQL : le pendant de {@code src/execution/magasin.js}, avec la
+ * même forme d'enregistrement que le moteur de référence.
+ *
+ * <p>Un enregistrement est une table de valeurs JSON : {@code id}, {@code _version}, {@code _deleted},
+ * {@code _audit} ({@code createdBy}, {@code createdAt}, {@code updatedBy}, {@code updatedAt}) si l'entité a
+ * l'audit, puis ses membres enregistrés — attribut : sa valeur (date, instant et heure en textes, nombre
+ * en décimal exact, fichier en objet {@code id, name, size, contentType}) ; relation vers un
+ * enregistrement portée par l'entité : son identifiant ; relation à plusieurs-plusieurs portée par
+ * l'entité : la liste des identifiants. Les enregistrements rendus ne se modifient pas : on en écrit une
+ * copie.
+ *
+ * <p>Toute écriture se fait dans une {@link #transaction}. Pendant une transaction, les enregistrements
+ * lus par leur identifiant sont gardés en mémoire.
+ *
+ * <p><b>Valeurs que la base refuse.</b> Le moteur écrit d'abord et valide ensuite (les règles de
+ * validation lisent le magasin), alors que la base refuse sur-le-champ un doublon d'attribut unique, un
+ * code d'énumération inconnu ou une valeur d'un autre type que sa colonne. Une telle valeur est écrite
+ * vide et la transaction est « vouée à l'annulation » : la validation, qui juge l'enregistrement tel qu'il
+ * a été reçu, la refusera ; si elle ne le fait pas, la transaction échoue au lieu de valider une écriture
+ * incomplète.
+ */
+public final class Magasin {
+
+    public static final String ID = "id";
+    public static final String VERSION = "_version";
+    public static final String SUPPRIME = "_deleted";
+    public static final String AUDIT = "_audit";
+
+    private static final Object INENREGISTRABLE = new Object();
+
+    private final JdbcTemplate jdbc;
+    private final Modele modele;
+    private final ZoneId fuseau;
+    private final TransactionTemplate requise;
+    private final TransactionTemplate imbriquee;
+    private final Map<String, Table> tables = new ConcurrentHashMap<>();
+    private final ThreadLocal<Unite> unite = new ThreadLocal<>();
+
+    /** État d'une transaction : enregistrements déjà lus, résultats mémorisés, et raison d'une annulation forcée. */
+    private static final class Unite {
+        private final Map<String, Map<String, Object>> parIdentifiant = new HashMap<>();
+        private final Map<Object, Object> memoire = new HashMap<>();
+        private String vouee;
+
+        void oublier() {
+            parIdentifiant.clear();
+            memoire.clear();
+        }
+    }
+
+    /** Table d'une entité : ses membres qui ont une colonne, et ses relations qui ont une table de liaison. */
+    private record Table(Entite entite, String nom, List<Membre> colonnes, List<Membre> liaisons) {
+    }
+
+    /**
+     * Ligne d'une {@link Requete}.
+     *
+     * @param enr      l'enregistrement
+     * @param drapeaux valeur de chaque drapeau de la requête, dans l'ordre
+     */
+    public record Ligne(Map<String, Object> enr, List<Boolean> drapeaux) {
+    }
+
+    /** Fichier déposé. */
+    public record Fichier(String id, String nom, String typeDeContenu, long taille, byte[] contenu, String deposePar) {
+    }
+
+    public Magasin(JdbcTemplate jdbc, PlatformTransactionManager transactions, Modele modele) {
+        this.jdbc = jdbc;
+        this.modele = modele;
+        this.fuseau = modele.app().fuseau();
+        this.requise = new TransactionTemplate(transactions);
+        this.imbriquee = new TransactionTemplate(transactions);
+        this.imbriquee.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
+    }
+
+    public Modele modele() {
+        return modele;
+    }
+
+    // ---------------------------------------------------------------- transactions
+
+    /** Exécute une action dans une transaction : tout ou rien. Une transaction déjà ouverte est poursuivie. */
+    public <T> T transaction(Supplier<T> action) {
+        if (unite.get() != null) {
+            return action.get();
+        }
+        Unite ouverte = new Unite();
+        unite.set(ouverte);
+        try {
+            return requise.execute(statut -> {
+                T resultat = action.get();
+                if (ouverte.vouee != null) {
+                    throw new IllegalStateException("écriture incomplète que la validation aurait dû refuser : " + ouverte.vouee);
+                }
+                return resultat;
+            });
+        } finally {
+            unite.remove();
+        }
+    }
+
+    /**
+     * Exécute une action dans la transaction en cours, puis annule tout ce qu'elle a écrit (point de
+     * reprise) : c'est ainsi qu'on valide un enregistrement sans l'enregistrer.
+     */
+    public <T> T essayer(Supplier<T> action) {
+        Unite ouverte = uniteExigee();
+        String vouee = ouverte.vouee;
+        try {
+            return imbriquee.execute(statut -> {
+                statut.setRollbackOnly();
+                return action.get();
+            });
+        } finally {
+            ouverte.oublier();
+            ouverte.vouee = vouee;
+        }
+    }
+
+    /** Résultat d'un calcul, gardé jusqu'à la prochaine écriture de la transaction (ou recalculé hors transaction). */
+    @SuppressWarnings("unchecked")
+    public <T> T memoriser(Object cle, Supplier<T> calcul) {
+        Unite ouverte = unite.get();
+        if (ouverte == null) {
+            return calcul.get();
+        }
+        if (!ouverte.memoire.containsKey(cle)) {
+            ouverte.memoire.put(cle, calcul.get());
+        }
+        return (T) ouverte.memoire.get(cle);
+    }
+
+    private Unite uniteExigee() {
+        Unite ouverte = unite.get();
+        if (ouverte == null) {
+            throw new IllegalStateException("une écriture dans le magasin se fait dans une transaction");
+        }
+        return ouverte;
+    }
+
+    // ---------------------------------------------------------------- lecture
+
+    /** Enregistrement d'un identifiant, supprimé logiquement ou non ; {@code null} s'il n'existe pas. */
+    public Map<String, Object> lire(Entite entite, Object id) {
+        UUID uuid = Identifiants.uuid(id);
+        if (uuid == null) {
+            return null;
+        }
+        Unite ouverte = unite.get();
+        String cle = entite.ref() + "/" + id;
+        if (ouverte != null && ouverte.parIdentifiant.containsKey(cle)) {
+            return ouverte.parIdentifiant.get(cle);
+        }
+        Table table = table(entite);
+        String sql = "SELECT " + selection(table, "t0") + " FROM " + citer(table.nom()) + " t0 WHERE t0." + citer(Nommage.ID) + " = ?";
+        Map<String, Object> enr = jdbc.query(sql, lignes -> lignes.next() ? enregistrement(table, lignes) : null, uuid);
+        if (ouverte != null) {
+            ouverte.parIdentifiant.put(cle, enr);
+        }
+        return enr;
+    }
+
+    /** Lignes d'une requête, dans son ordre. */
+    public List<Ligne> lignes(Requete requete) {
+        Table table = table(requete.entite());
+        List<Object> morceaux = new ArrayList<>();
+        morceaux.add("SELECT " + selection(table, requete.jointures().racine().alias()));
+        for (Fragment drapeau : requete.drapeaux()) {
+            morceaux.add(", (");
+            morceaux.add(drapeau);
+            morceaux.add(") IS TRUE");
+        }
+        // La source s'écrit après les drapeaux et le tri : ils ont pu ajouter des jointures.
+        Fragment suite = requete.suite();
+        morceaux.add(requete.source());
+        morceaux.add(suite);
+        Fragment sql = Fragment.assembler(morceaux.toArray());
+        int premierDrapeau = nombreDeColonnes(table) + 1;
+        return jdbc.query(sql.sql(), lignes -> {
+            List<Ligne> resultat = new ArrayList<>();
+            while (lignes.next()) {
+                List<Boolean> drapeaux = new ArrayList<>(requete.drapeaux().size());
+                for (int i = 0; i < requete.drapeaux().size(); i++) {
+                    drapeaux.add(lignes.getBoolean(premierDrapeau + i));
+                }
+                resultat.add(new Ligne(enregistrement(table, lignes), drapeaux));
+            }
+            return resultat;
+        }, sql.parametres().toArray());
+    }
+
+    /** Enregistrements d'une requête, dans son ordre. */
+    public List<Map<String, Object>> enregistrements(Requete requete) {
+        return lignes(requete).stream().map(Ligne::enr).toList();
+    }
+
+    /** Premier enregistrement d'une requête, ou {@code null}. */
+    public Map<String, Object> premier(Requete requete) {
+        List<Map<String, Object>> trouves = enregistrements(requete.tranche(1, 0));
+        return trouves.isEmpty() ? null : trouves.get(0);
+    }
+
+    /** Nombre d'enregistrements d'une requête (sans sa tranche). */
+    public long compter(Requete requete) {
+        Fragment sql = Fragment.assembler("SELECT count(*)", requete.source());
+        Long nombre = jdbc.queryForObject(sql.sql(), Long.class, sql.parametres().toArray());
+        return nombre == null ? 0 : nombre;
+    }
+
+    public boolean existe(Requete requete) {
+        return premier(requete) != null;
+    }
+
+    /** Nombre de lignes de la table d'une entité, enregistrements supprimés logiquement compris. */
+    public long nombreDeLignes(Entite entite) {
+        Long nombre = jdbc.queryForObject("SELECT count(*) FROM " + citer(Nommage.table(entite)), Long.class);
+        return nombre == null ? 0 : nombre;
+    }
+
+    // ---------------------------------------------------------------- conditions usuelles
+
+    /** Condition « ce membre enregistré vaut cette valeur » ; fausse si la valeur ne peut pas être dans la colonne. */
+    public Fragment vaut(Requete requete, Membre membre, Object valeur) {
+        Object liee = pourColonne(membre, valeur);
+        if (liee == null || liee == INENREGISTRABLE) {
+            return Fragment.FAUX;
+        }
+        return Fragment.de(requete.colonne(Nommage.colonne(membre)) + " = CAST(? AS " + TypeSql.de(membre).sql() + ")").avec(liee);
+    }
+
+    /** Condition « ce n'est pas cet enregistrement ». */
+    public Fragment autreQue(Requete requete, Object id) {
+        UUID uuid = Identifiants.uuid(id);
+        return uuid == null ? Fragment.VRAI : Fragment.de(requete.colonne(Nommage.ID) + " <> CAST(? AS uuid)").avec(uuid);
+    }
+
+    /**
+     * Condition sur une requête de l'entité qui porte une relation : « cet enregistrement désigne, par
+     * cette relation, l'enregistrement de cet identifiant ».
+     */
+    public Fragment designe(Requete requete, Membre relation, Object idCible) {
+        UUID uuid = Identifiants.uuid(idCible);
+        if (uuid == null) {
+            return Fragment.FAUX;
+        }
+        if (relation.relation() != SorteRelation.MANY_TO_MANY) {
+            return Fragment.de(requete.colonne(Nommage.colonne(relation)) + " = CAST(? AS uuid)").avec(uuid);
+        }
+        return Fragment.de(requete.colonne(Nommage.ID) + " IN (SELECT " + citer(Nommage.LIAISON_SOURCE) + " FROM "
+                + citer(Nommage.tableDeLiaison(requete.entite(), relation)) + " WHERE " + citer(Nommage.LIAISON_CIBLE) + " = CAST(? AS uuid))").avec(uuid);
+    }
+
+    /**
+     * Condition sur une requête de l'entité visée par une relation à plusieurs-plusieurs : « cet
+     * enregistrement est désigné par l'enregistrement de cet identifiant ».
+     */
+    public Fragment designePar(Requete requete, Entite porteuse, Membre relation, Object idSource) {
+        UUID uuid = Identifiants.uuid(idSource);
+        if (uuid == null) {
+            return Fragment.FAUX;
+        }
+        return Fragment.de(requete.colonne(Nommage.ID) + " IN (SELECT " + citer(Nommage.LIAISON_CIBLE) + " FROM "
+                + citer(Nommage.tableDeLiaison(porteuse, relation)) + " WHERE " + citer(Nommage.LIAISON_SOURCE) + " = CAST(? AS uuid))").avec(uuid);
+    }
+
+    // ---------------------------------------------------------------- écriture
+
+    public void inserer(Entite entite, Map<String, Object> enr) {
+        Unite ouverte = uniteExigee();
+        Table table = table(entite);
+        Map<String, Object> colonnes = colonnes(table, enr, null);
+        String sql = "INSERT INTO " + citer(table.nom()) + " ("
+                + colonnes.keySet().stream().map(Nommage::citer).collect(Collectors.joining(", ")) + ") VALUES ("
+                + colonnes.keySet().stream().map(c -> "?").collect(Collectors.joining(", ")) + ")";
+        jdbc.update(sql, colonnes.values().toArray());
+        ecrireLiaisons(table, enr, false);
+        retenir(ouverte, entite, enr);
+    }
+
+    /** Remplace un enregistrement par une copie modifiée. */
+    public void remplacer(Entite entite, Map<String, Object> enr) {
+        Unite ouverte = uniteExigee();
+        Table table = table(entite);
+        Map<String, Object> colonnes = colonnes(table, enr, ouverte.parIdentifiant.get(entite.ref() + "/" + enr.get(ID)));
+        Object id = colonnes.remove(Nommage.ID);
+        String sql = "UPDATE " + citer(table.nom()) + " SET "
+                + colonnes.keySet().stream().map(c -> citer(c) + " = ?").collect(Collectors.joining(", ")) + " WHERE " + citer(Nommage.ID) + " = ?";
+        List<Object> parametres = new ArrayList<>(colonnes.values());
+        parametres.add(id);
+        if (jdbc.update(sql, parametres.toArray()) != 1) {
+            throw new IllegalStateException("enregistrement absent de " + entite.ref() + " : " + enr.get(ID));
+        }
+        ecrireLiaisons(table, enr, true);
+        retenir(ouverte, entite, enr);
+    }
+
+    /**
+     * Efface un enregistrement. Les enregistrements supprimés logiquement qui le désignaient encore s'en
+     * détachent (le moteur a vérifié qu'aucun enregistrement vivant ne le désigne).
+     */
+    public void retirer(Entite entite, Object id) {
+        Unite ouverte = uniteExigee();
+        UUID uuid = Identifiants.uuid(id);
+        if (uuid == null) {
+            return;
+        }
+        for (Entite source : modele.entites().values()) {
+            for (Membre relation : source.membres().values()) {
+                if (!relation.estRelation() || !entite.ref().equals(relation.cible()) || !modele.porteLaRelation(source, relation)) {
+                    continue;
+                }
+                if (relation.relation() == SorteRelation.MANY_TO_MANY) {
+                    jdbc.update("DELETE FROM " + citer(Nommage.tableDeLiaison(source, relation)) + " WHERE " + citer(Nommage.LIAISON_CIBLE) + " = ?", uuid);
+                } else if (source.comportements().suppressionLogique()) {
+                    String colonne = citer(Nommage.colonne(relation));
+                    jdbc.update("UPDATE " + citer(Nommage.table(source)) + " SET " + colonne + " = NULL WHERE " + colonne + " = ? AND "
+                            + citer(Nommage.SUPPRIME), uuid);
+                }
+            }
+        }
+        jdbc.update("DELETE FROM " + citer(Nommage.table(entite)) + " WHERE " + citer(Nommage.ID) + " = ?", uuid);
+        ouverte.oublier();
+    }
+
+    private void retenir(Unite ouverte, Entite entite, Map<String, Object> enr) {
+        ouverte.oublier();
+        ouverte.parIdentifiant.put(entite.ref() + "/" + enr.get(ID), Collections.unmodifiableMap(new LinkedHashMap<>(enr)));
+    }
+
+    /** Colonnes à écrire pour un enregistrement (nom → valeur liée), l'identifiant en tête. */
+    private Map<String, Object> colonnes(Table table, Map<String, Object> enr, Map<String, Object> avant) {
+        Entite entite = table.entite();
+        UUID id = Identifiants.uuid(enr.get(ID));
+        if (id == null) {
+            throw new IllegalArgumentException("identifiant d'enregistrement invalide dans " + entite.ref() + " : " + enr.get(ID));
+        }
+        boolean supprime = Boolean.TRUE.equals(enr.get(SUPPRIME));
+        Map<String, Object> colonnes = new LinkedHashMap<>();
+        colonnes.put(Nommage.ID, id);
+        colonnes.put(Nommage.VERSION, ((Number) enr.get(VERSION)).intValue());
+        if (entite.comportements().suppressionLogique()) {
+            colonnes.put(Nommage.SUPPRIME, supprime);
+        }
+        if (entite.comportements().audit()) {
+            Map<?, ?> audit = enr.get(AUDIT) instanceof Map<?, ?> objet ? objet : Map.of();
+            colonnes.put(Nommage.CREE_PAR, audit.get("createdBy"));
+            colonnes.put(Nommage.CREE_LE, instant(audit.get("createdAt")));
+            colonnes.put(Nommage.MODIFIE_PAR, audit.get("updatedBy"));
+            colonnes.put(Nommage.MODIFIE_LE, instant(audit.get("updatedAt")));
+        }
+        for (Membre membre : table.colonnes()) {
+            Object valeur = enr.get(membre.nom());
+            Object liee = pourColonne(membre, valeur);
+            boolean inchangee = avant != null && Objects.equals(avant.get(membre.nom()), valeur);
+            if (liee != null && liee != INENREGISTRABLE && membre.unique() && !supprime && !inchangee && dejaPrise(table, membre, liee, id)) {
+                liee = INENREGISTRABLE;
+            }
+            if (liee == INENREGISTRABLE) {
+                uniteExigee().vouee = "« " + membre.nom() + " » de " + entite.ref() + " : " + valeur;
+                liee = null;
+            }
+            colonnes.put(Nommage.colonne(membre), liee);
+        }
+        return colonnes;
+    }
+
+    /** Un autre enregistrement vivant porte-t-il déjà cette valeur d'un attribut unique ? */
+    private boolean dejaPrise(Table table, Membre membre, Object liee, UUID id) {
+        String sql = "SELECT EXISTS (SELECT 1 FROM " + citer(table.nom()) + " WHERE " + citer(Nommage.colonne(membre)) + " = ? AND "
+                + citer(Nommage.ID) + " <> ?" + (table.entite().comportements().suppressionLogique() ? " AND NOT " + citer(Nommage.SUPPRIME) : "") + ")";
+        return Boolean.TRUE.equals(jdbc.queryForObject(sql, Boolean.class, liee, id));
+    }
+
+    private void ecrireLiaisons(Table table, Map<String, Object> enr, boolean remplacer) {
+        UUID source = Identifiants.uuid(enr.get(ID));
+        for (Membre relation : table.liaisons()) {
+            String liaison = citer(Nommage.tableDeLiaison(table.entite(), relation));
+            if (remplacer) {
+                jdbc.update("DELETE FROM " + liaison + " WHERE " + citer(Nommage.LIAISON_SOURCE) + " = ?", source);
+            }
+            // Un identifiant qui n'en est pas un, ou répété, n'a pas de ligne : la validation signale le premier cas.
+            Set<UUID> cibles = new LinkedHashSet<>();
+            if (enr.get(relation.nom()) instanceof List<?> liste) {
+                liste.forEach(id -> cibles.add(Identifiants.uuid(id)));
+            }
+            cibles.remove(null);
+            int rang = 0;
+            for (UUID cible : cibles) {
+                jdbc.update("INSERT INTO " + liaison + " (" + citer(Nommage.LIAISON_SOURCE) + ", " + citer(Nommage.LIAISON_CIBLE) + ", "
+                        + citer(Nommage.LIAISON_RANG) + ") VALUES (?, ?, ?)", source, cible, rang++);
+            }
+        }
+    }
+
+    /**
+     * Valeur à lier pour la colonne d'un membre ; {@link #INENREGISTRABLE} si elle n'est pas du type de la
+     * colonne, ou hors des codes de son énumération.
+     */
+    private Object pourColonne(Membre membre, Object valeur) {
+        if (valeur == null) {
+            return null;
+        }
+        Object liee = switch (TypeSql.de(membre)) {
+            case TEXTE -> valeur instanceof String texte && codePermis(membre, texte) ? texte : null;
+            case ENTIER -> entier(valeur);
+            case DECIMAL -> Nombres.decimal(valeur);
+            case BOOLEEN -> valeur instanceof Boolean ? valeur : null;
+            case DATE -> Temps.lireDate(valeur);
+            case INSTANT -> instant(valeur);
+            case HEURE -> Temps.lireHeure(valeur);
+            case REFERENCE -> Identifiants.uuid(valeur instanceof Map<?, ?> fichier ? fichier.get(ID) : valeur);
+        };
+        return liee == null ? INENREGISTRABLE : liee;
+    }
+
+    private boolean codePermis(Membre membre, String code) {
+        return membre.enumeration() == null || modele.enumerations().get(membre.enumeration()).codes().contains(code);
+    }
+
+    private static Long entier(Object valeur) {
+        BigDecimal nombre = Nombres.decimal(valeur);
+        try {
+            return nombre == null ? null : nombre.longValueExact();
+        } catch (ArithmeticException e) {
+            return null;
+        }
+    }
+
+    private OffsetDateTime instant(Object valeur) {
+        Instant instant = Temps.lireInstant(valeur, fuseau);
+        return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
+    }
+
+    // ---------------------------------------------------------------- lignes → enregistrements
+
+    private Table table(Entite entite) {
+        return tables.computeIfAbsent(entite.ref(), ref -> {
+            List<Membre> colonnes = new ArrayList<>();
+            List<Membre> liaisons = new ArrayList<>();
+            for (Membre membre : entite.membres().values()) {
+                if (membre.estCalcule() || (membre.estRelation() && !modele.porteLaRelation(entite, membre))) {
+                    continue;
+                }
+                (membre.relation() == SorteRelation.MANY_TO_MANY ? liaisons : colonnes).add(membre);
+            }
+            return new Table(entite, Nommage.table(entite), List.copyOf(colonnes), List.copyOf(liaisons));
+        });
+    }
+
+    private static int nombreDeColonnes(Table table) {
+        Entite.Comportements comportements = table.entite().comportements();
+        return 2 + (comportements.suppressionLogique() ? 1 : 0) + (comportements.audit() ? 4 : 0) + table.colonnes().size() + table.liaisons().size();
+    }
+
+    /** Colonnes lues pour un enregistrement, dans l'ordre que suit {@link #enregistrement}. */
+    private static String selection(Table table, String alias) {
+        Entite entite = table.entite();
+        List<String> colonnes = new ArrayList<>();
+        colonnes.add(alias + "." + citer(Nommage.ID));
+        colonnes.add(alias + "." + citer(Nommage.VERSION));
+        if (entite.comportements().suppressionLogique()) {
+            colonnes.add(alias + "." + citer(Nommage.SUPPRIME));
+        }
+        if (entite.comportements().audit()) {
+            for (String audit : List.of(Nommage.CREE_PAR, Nommage.CREE_LE, Nommage.MODIFIE_PAR, Nommage.MODIFIE_LE)) {
+                colonnes.add(alias + "." + citer(audit));
+            }
+        }
+        for (Membre membre : table.colonnes()) {
+            String colonne = alias + "." + citer(Nommage.colonne(membre));
+            colonnes.add(membre.estAttribut() && membre.type().estFichier()
+                    ? "(SELECT json_build_object('id', f." + citer(Nommage.ID) + ", 'name', f.\"nom\", 'size', f.\"taille\", 'contentType', f.\"type_contenu\")::text FROM "
+                            + citer(Nommage.TABLE_FICHIERS) + " f WHERE f." + citer(Nommage.ID) + " = " + colonne + ")"
+                    : colonne);
+        }
+        for (Membre relation : table.liaisons()) {
+            colonnes.add("(SELECT coalesce(json_agg(l." + citer(Nommage.LIAISON_CIBLE) + " ORDER BY l." + citer(Nommage.LIAISON_RANG) + "), '[]')::text FROM "
+                    + citer(Nommage.tableDeLiaison(entite, relation)) + " l WHERE l." + citer(Nommage.LIAISON_SOURCE) + " = " + alias + "." + citer(Nommage.ID) + ")");
+        }
+        return String.join(", ", colonnes);
+    }
+
+    private Map<String, Object> enregistrement(Table table, ResultSet ligne) throws SQLException {
+        Entite entite = table.entite();
+        Map<String, Object> enr = new LinkedHashMap<>();
+        int i = 1;
+        enr.put(ID, ligne.getString(i++));
+        enr.put(VERSION, ligne.getInt(i++));
+        enr.put(SUPPRIME, entite.comportements().suppressionLogique() && ligne.getBoolean(i++));
+        if (entite.comportements().audit()) {
+            Map<String, Object> audit = new LinkedHashMap<>();
+            audit.put("createdBy", ligne.getString(i++));
+            audit.put("createdAt", lireInstant(ligne, i++));
+            audit.put("updatedBy", ligne.getString(i++));
+            audit.put("updatedAt", lireInstant(ligne, i++));
+            enr.put(AUDIT, Collections.unmodifiableMap(audit));
+        }
+        for (Membre membre : table.colonnes()) {
+            enr.put(membre.nom(), valeur(membre, ligne, i++));
+        }
+        for (Membre relation : table.liaisons()) {
+            enr.put(relation.nom(), Json.lire(ligne.getString(i++)));
+        }
+        return Collections.unmodifiableMap(enr);
+    }
+
+    private static Object valeur(Membre membre, ResultSet ligne, int i) throws SQLException {
+        if (membre.estAttribut() && membre.type().estFichier()) {
+            String fichier = ligne.getString(i);
+            return fichier == null ? null : Json.lire(fichier);
+        }
+        return switch (TypeSql.de(membre)) {
+            case TEXTE, REFERENCE -> ligne.getString(i);
+            case ENTIER -> {
+                long entier = ligne.getLong(i);
+                yield ligne.wasNull() ? null : BigDecimal.valueOf(entier);
+            }
+            case DECIMAL -> ligne.getBigDecimal(i);
+            case BOOLEEN -> {
+                boolean booleen = ligne.getBoolean(i);
+                yield ligne.wasNull() ? null : booleen;
+            }
+            case DATE -> {
+                LocalDate date = ligne.getObject(i, LocalDate.class);
+                yield date == null ? null : Temps.ecrireDate(date);
+            }
+            case INSTANT -> lireInstant(ligne, i);
+            case HEURE -> {
+                LocalTime heure = ligne.getObject(i, LocalTime.class);
+                yield heure == null ? null : DateTimeFormatter.ISO_LOCAL_TIME.format(heure);
+            }
+        };
+    }
+
+    private static String lireInstant(ResultSet ligne, int i) throws SQLException {
+        OffsetDateTime instant = ligne.getObject(i, OffsetDateTime.class);
+        return instant == null ? null : Temps.iso(instant.toInstant());
+    }
+
+    // ---------------------------------------------------------------- fichiers
+
+    /** Valeur d'un attribut de type fichier ({@code id, name, size, contentType}) ; {@code null} si le fichier est inconnu. */
+    public Map<String, Object> fichier(Object id) {
+        Fichier fichier = lireFichier(id, false);
+        if (fichier == null) {
+            return null;
+        }
+        Map<String, Object> valeur = new LinkedHashMap<>();
+        valeur.put("id", fichier.id());
+        valeur.put("name", fichier.nom());
+        valeur.put("size", fichier.taille());
+        valeur.put("contentType", fichier.typeDeContenu());
+        return valeur;
+    }
+
+    /** Fichier déposé, avec son contenu ; {@code null} s'il est inconnu. */
+    public Fichier contenuDuFichier(Object id) {
+        return lireFichier(id, true);
+    }
+
+    private Fichier lireFichier(Object id, boolean avecContenu) {
+        UUID uuid = Identifiants.uuid(id);
+        if (uuid == null) {
+            return null;
+        }
+        String sql = "SELECT \"nom\", \"type_contenu\", \"taille\", \"depose_par\", " + (avecContenu ? "\"contenu\"" : "NULL") + " FROM "
+                + citer(Nommage.TABLE_FICHIERS) + " WHERE " + citer(Nommage.ID) + " = ?";
+        return jdbc.query(sql, ligne -> ligne.next()
+                ? new Fichier(uuid.toString(), ligne.getString(1), ligne.getString(2), ligne.getLong(3), ligne.getBytes(5), ligne.getString(4)) : null, uuid);
+    }
+
+    public void deposerFichier(Fichier fichier, Instant instant) {
+        jdbc.update("INSERT INTO " + citer(Nommage.TABLE_FICHIERS) + " (" + citer(Nommage.ID)
+                + ", \"nom\", \"type_contenu\", \"taille\", \"contenu\", \"depose_par\", \"depose_le\") VALUES (?, ?, ?, ?, ?, ?, ?)",
+                Identifiants.uuid(fichier.id()), fichier.nom(), fichier.typeDeContenu(), fichier.taille(), fichier.contenu(), fichier.deposePar(),
+                instant.atOffset(ZoneOffset.UTC));
+    }
+
+    // ---------------------------------------------------------------- schéma
+
+    /** Crée le schéma de l'application ; s'il existe déjà, il est d'abord supprimé (mode essai). */
+    public void recreerSchema() {
+        SchemaSql.suppression(modele).forEach(jdbc::execute);
+        SchemaSql.instructions(modele).forEach(jdbc::execute);
+    }
+
+    /** Vide toutes les tables et remet l'ordre de création à zéro (mode essai). */
+    public void vider() {
+        jdbc.execute("TRUNCATE " + SchemaSql.tables(modele).stream().map(Nommage::citer).collect(Collectors.joining(", ")));
+        jdbc.execute("ALTER SEQUENCE " + citer(Nommage.SEQUENCE_ORDRE) + " RESTART");
+        Unite ouverte = unite.get();
+        if (ouverte != null) {
+            ouverte.oublier();
+        }
+    }
+}

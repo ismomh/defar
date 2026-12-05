@@ -15,10 +15,8 @@ public class ErreurEvaluation extends RuntimeException implements ErreurCodee {
     public static final String ARITE_OPERATEUR = "arite-operateur";
     public static final String TYPE_OPERANDE = "type-operande";
     public static final String VARIABLE_INVALIDE = "variable-invalide";
-    public static final String DEPASSEMENT = "depassement";
     public static final String REGLE_SANS_REGISTRE = "regle-sans-registre";
     public static final String REGLE_EN_ECHEC = "regle-en-echec";
-    public static final String CONTEXTE_INVALIDE = "contexte-invalide";
 
     private static final long serialVersionUID = 1L;
 

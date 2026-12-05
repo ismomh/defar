@@ -1,0 +1,108 @@
+package defar.socle.donnees;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.zip.CRC32;
+
+import defar.socle.modele.Entite;
+import defar.socle.modele.Membre;
+
+/**
+ * Convention de nommage de la base de données (détaillée dans AVANCEMENT.md) : les noms se déduisent du
+ * modèle, sans table de correspondance.
+ *
+ * <ul>
+ * <li>table d'une entité : {@code <module>_<entité>}, en minuscules séparées par des tirets bas
+ * ({@code rh-socle:Agent} → {@code rh_socle_agent}) ;</li>
+ * <li>colonne d'un attribut : son nom ({@code nomComplet} → {@code nom_complet}) ; d'une relation vers un
+ * enregistrement, ou d'un fichier : son nom suivi de {@code _id} ;</li>
+ * <li>colonnes techniques : {@code id}, puis des noms qui commencent par un tiret bas ;</li>
+ * <li>table de liaison d'une relation à plusieurs-plusieurs : {@code <table>__<relation>} ;</li>
+ * <li>tables du système : préfixe {@code defar_}.</li>
+ * </ul>
+ *
+ * Un nom de plus de 63 octets (limite de PostgreSQL) est abrégé et terminé par une empreinte.
+ */
+public final class Nommage {
+
+    public static final String ID = "id";
+    /** Ordre de création, tous enregistrements confondus : ordre par défaut des listes. */
+    public static final String ORDRE = "_ordre";
+    public static final String VERSION = "_version";
+    /** Marque de suppression logique (entités qui ont ce comportement). */
+    public static final String SUPPRIME = "_supprime";
+    public static final String CREE_PAR = "_cree_par";
+    public static final String CREE_LE = "_cree_le";
+    public static final String MODIFIE_PAR = "_modifie_par";
+    public static final String MODIFIE_LE = "_modifie_le";
+
+    /** Colonnes d'une table de liaison : l'enregistrement qui porte la relation, celui qu'elle désigne, son rang. */
+    public static final String LIAISON_SOURCE = "source_id";
+    public static final String LIAISON_CIBLE = "cible_id";
+    public static final String LIAISON_RANG = "rang";
+
+    public static final String SEQUENCE_ORDRE = "defar_ordre";
+    /** Collation du tri des listes (langue de l'application, insensible à la casse et aux accents). */
+    public static final String COLLATION_TRI = "defar_tri";
+    public static final String TABLE_EVENEMENTS = "defar_evenement";
+    public static final String TABLE_APPROBATIONS = "defar_approbation";
+    public static final String TABLE_NOTIFICATIONS = "defar_notification";
+    public static final String TABLE_ECHECS = "defar_echec";
+    public static final String TABLE_FICHIERS = "defar_fichier";
+
+    private static final int LONGUEUR_MAXIMALE = 63;
+    private static final int LONGUEUR_EMPREINTE = 8;
+
+    private Nommage() {
+    }
+
+    /** Table d'une entité. */
+    public static String table(Entite entite) {
+        return identifiant(entite.module(), entite.nom());
+    }
+
+    /** Colonne d'un attribut enregistré, ou d'une relation portée par l'entité. */
+    public static String colonne(Membre membre) {
+        boolean lien = membre.estRelation() || membre.type().estFichier();
+        return abreger(minuscules(membre.nom()) + (lien ? "_id" : ""));
+    }
+
+    /** Table de liaison d'une relation à plusieurs-plusieurs, du côté qui la porte. */
+    public static String tableDeLiaison(Entite entite, Membre relation) {
+        return abreger(table(entite) + "__" + minuscules(relation.nom()));
+    }
+
+    /** Nom d'une contrainte ou d'un index : préfixe ({@code fk}, {@code ux}, {@code ix}, {@code ck}), table, colonne. */
+    public static String objet(String prefixe, String table, String colonne) {
+        return abreger(prefixe + "_" + table + "_" + colonne);
+    }
+
+    /** Identifiant fait de plusieurs noms du modèle. */
+    public static String identifiant(String... noms) {
+        StringBuilder assemble = new StringBuilder();
+        for (String nom : noms) {
+            assemble.append(assemble.isEmpty() ? "" : "_").append(minuscules(nom));
+        }
+        return abreger(assemble.toString());
+    }
+
+    /** Identifiant entre guillemets : aucun nom du modèle ne peut ainsi heurter un mot réservé de SQL. */
+    public static String citer(String identifiant) {
+        return '"' + identifiant.replace("\"", "\"\"") + '"';
+    }
+
+    /** « nomComplet » → « nom_complet », « rh-socle » → « rh_socle ». */
+    private static String minuscules(String nom) {
+        return nom.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+    }
+
+    private static String abreger(String identifiant) {
+        if (identifiant.length() <= LONGUEUR_MAXIMALE) {
+            return identifiant;
+        }
+        CRC32 empreinte = new CRC32();
+        empreinte.update(identifiant.getBytes(StandardCharsets.UTF_8));
+        String suffixe = String.format("%0" + LONGUEUR_EMPREINTE + "x", empreinte.getValue());
+        return identifiant.substring(0, LONGUEUR_MAXIMALE - LONGUEUR_EMPREINTE - 1) + "_" + suffixe;
+    }
+}

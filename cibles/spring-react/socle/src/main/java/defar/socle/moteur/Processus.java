@@ -1,0 +1,76 @@
+package defar.socle.moteur;
+
+import java.util.List;
+import java.util.Map;
+
+import defar.socle.donnees.Fragment;
+import defar.socle.donnees.Requete;
+
+/**
+ * Ce que le moteur de données attend du workflow et des événements — les appels que
+ * {@code src/execution/moteur.js} et {@code api.js} font à {@code workflow.js} et {@code evenements.js}.
+ * Tant que ces deux fichiers ne sont pas portés, {@link SansProcessus} en tient lieu.
+ */
+public interface Processus {
+
+    // ---------------------------------------------------------------- lecture
+
+    /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? */
+    boolean estApprobateur(Session session, String entite, String id);
+
+    /** Condition SQL « l'utilisateur est approbateur d'un circuit de cette ligne », ou {@code null} s'il ne l'est d'aucune. */
+    Fragment conditionApprobateur(Session session, Requete requete);
+
+    /** Transitions que l'utilisateur peut déclencher maintenant sur l'enregistrement. */
+    List<String> transitionsPossibles(Session session, String entite, Map<String, Object> enr, Acces acces);
+
+    /** Circuit d'approbation en cours tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */
+    Map<String, Object> approbationEnCours(Session session, String entite, String id);
+
+    /** Identifiants de connexion dont une décision est attendue sur l'enregistrement. */
+    List<String> attendus(String id);
+
+    /**
+     * Expression du filtre d'une partie à implémenter que le moteur de workflow fournit lui-même
+     * ({@code business-lifecycle:rules.awaitingDecision}) ; {@code null} si ce n'en est pas une.
+     */
+    Object filtreIntegre(String element, Session session);
+
+    // ---------------------------------------------------------------- écriture (dans la transaction en cours)
+
+    /** Ouvre les circuits des transitions soumises à approbation qui partent de l'état de l'enregistrement. */
+    void ouvrirCircuits(String entite, String id, Session session, boolean chargement);
+
+    /** Ferme les circuits ouverts de l'enregistrement. */
+    void fermerCircuits(String entite, String id, String statut);
+
+    /** Émet les événements du cycle de vie ({@code created}, {@code updated}, {@code deleted}). */
+    void cycleDeVie(String entite, String quoi, Map<String, Object> avant, Map<String, Object> apres);
+
+    // ---------------------------------------------------------------- après la transaction
+
+    /** Livre les événements émis, jusqu'au repos. */
+    void livrer();
+
+    /** Traite les échéances des circuits (relances, escalades) après un changement d'horloge. */
+    void echeances();
+
+    // ---------------------------------------------------------------- API
+
+    /** Déclenche une transition (corps : {@code values}, {@code _version}). */
+    void declencher(Session session, String entite, String id, String transition, Map<String, Object> corps);
+
+    /** Étapes d'approbation qui attendent une décision de l'utilisateur, les plus anciennes d'abord. */
+    List<Map<String, Object>> taches(Session session);
+
+    /** Notifications de l'utilisateur, les plus récentes d'abord. */
+    List<Map<String, Object>> notifications(Session session, boolean nonLues);
+
+    void marquerLue(Session session, String idNotification);
+
+    /** Mode essai : émet un événement comme le ferait un tiers ; rend son identifiant. */
+    String emettre(String evenement, Map<String, Object> charge, String enregistrement);
+
+    /** Mode essai : journal ({@code evenements}, {@code notifications}, {@code echecs}), dans l'ordre d'écriture. */
+    List<Map<String, Object>> journal(String nom);
+}

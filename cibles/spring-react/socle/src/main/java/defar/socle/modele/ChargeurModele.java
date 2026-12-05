@@ -1,0 +1,224 @@
+package defar.socle.modele;
+
+import java.io.InputStream;
+import java.nio.file.Path;
+import java.time.DateTimeException;
+import java.time.ZoneId;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import defar.socle.expressions.Expression;
+import defar.socle.json.ErreurJson;
+import defar.socle.json.Json;
+import defar.socle.modele.Entite.Comportements;
+import defar.socle.modele.Membre.Calcul;
+import defar.socle.modele.RoleModule.Droits;
+import defar.socle.modele.RoleModule.FiltreDeRole;
+
+/**
+ * Charge un modèle résolu « defar-modele/1 » (forme fixée par {@code src/resolution.js}) en objets
+ * immuables. Le modèle a déjà été validé par la fabrique : le chargeur ne contrôle que sa forme, et dit
+ * où elle n'est pas celle attendue.
+ */
+public final class ChargeurModele {
+
+    private ChargeurModele() {
+    }
+
+    /** Charge le modèle d'un fichier {@code modele.json}. */
+    public static Modele charger(Path fichier) {
+        return charger(lire(() -> Json.lire(fichier)), fichier.toString());
+    }
+
+    /** Charge le modèle d'un flux (UTF-8), par exemple une ressource {@code defar/modele.json} ; le flux n'est pas fermé. */
+    public static Modele charger(InputStream flux) {
+        return charger(lire(() -> Json.lire(flux)), "flux");
+    }
+
+    private static Object lire(Supplier<Object> lecture) {
+        try {
+            return lecture.get();
+        } catch (ErreurJson e) {
+            throw new ErreurModele("modèle résolu illisible : " + e.getMessage(), e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Modele charger(Object document, String origine) {
+        if (!(document instanceof Map)) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : un objet JSON est attendu");
+        }
+        Lecture racine = new Lecture((Map<String, Object>) document, "");
+        String format = racine.texteOuNull("format");
+        if (!Modele.FORMAT.equals(format)) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : format « " + format + " » inconnu, « " + Modele.FORMAT + " » attendu");
+        }
+        return new Modele(
+                application(racine.objet("app")),
+                racine.tableBrute("modules"),
+                racine.tableBrute("roles"),
+                racine.objetsBruts("menu"),
+                racine.table("enums", ChargeurModele::enumeration),
+                racine.table("entities", ChargeurModele::entite),
+                racine.table("rules", ChargeurModele::regle),
+                racine.table("moduleRoles", ChargeurModele::roleDeModule),
+                racine.tableBrute("features"),
+                racine.tableBrute("screens"),
+                racine.objetsBruts("workflows"),
+                racine.tableBrute("events"),
+                racine.objetsBruts("subscriptions"),
+                racine.tableBrute("notifications"),
+                racine.objetsBruts("elements"),
+                racine.elements("seed", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))),
+                racine.elements("toImplement", ChargeurModele::partieAImplementer));
+    }
+
+    private static Application application(Lecture app) {
+        Lecture locale = app.objet("locale");
+        Lecture auth = app.objetOuNull("auth");
+        Lecture utilisateurs = auth == null ? null : auth.objetOuNull("user");
+        return new Application(
+                app.texte("name"),
+                app.texteOuNull("label"),
+                app.texteOuNull("description"),
+                app.texteOuNull("version"),
+                locale.texte("language"),
+                fuseau(locale),
+                locale.texteOuNull("currency"),
+                app.objetBrut("designSystem"),
+                app.objetBrut("target"),
+                auth == null ? null : auth.texteOuNull("provider"),
+                utilisateurs == null ? null
+                        : new Application.Utilisateurs(utilisateurs.texte("entity"), utilisateurs.texte("login"), utilisateurs.texteOuNull("email")),
+                auth == null ? null : auth.texteOuNull("rolesClaim"));
+    }
+
+    private static ZoneId fuseau(Lecture locale) {
+        try {
+            return ZoneId.of(locale.texte("timezone"));
+        } catch (DateTimeException e) {
+            throw new ErreurModele(locale.erreur("timezone", "nom de fuseau IANA attendu (ex. « Africa/Dakar »)").getMessage(), e);
+        }
+    }
+
+    private static Enumeration enumeration(String ref, Lecture e) {
+        return new Enumeration(ref, e.texteOuNull("label"), e.texteOuNull("description"),
+                e.elements("values", v -> new Enumeration.Valeur(v.texte("code"), v.texteOuNull("label"))), e.brut());
+    }
+
+    private static Entite entite(String ref, Lecture e) {
+        Lecture libelle = e.objet("label");
+        Lecture comportements = e.objet("behaviors");
+        return new Entite(ref, e.texte("module"), e.texte("name"), libelle.texte("singular"), libelle.texte("plural"),
+                e.texteOuNull("description"), e.texteOuNull("display"), e.texteOuNull("key"), e.booleen("referenceList"),
+                new Comportements(comportements.booleen("audit"), comportements.booleen("softDelete"),
+                        comportements.booleen("optimisticLock"), comportements.booleen("history")),
+                e.table("members", ChargeurModele::membre), e.objetsBruts("constraints"), e.textes("validations"), e.textes("workflows"));
+    }
+
+    private static Membre membre(String nom, Lecture m) {
+        boolean estRelation = switch (m.texte("kind")) {
+            case "attribute" -> false;
+            case "relation" -> true;
+            default -> throw m.erreur("kind", "« attribute » ou « relation » attendu");
+        };
+        TypeAttribut type = estRelation ? null : TypeAttribut.deCode(m.texte("type"));
+        SorteRelation relation = estRelation ? SorteRelation.deCode(m.texte("relation")) : null;
+        if (!estRelation && type == null) {
+            throw m.erreur("type", "type d'attribut inconnu : " + m.texte("type"));
+        }
+        if (estRelation && relation == null) {
+            throw m.erreur("relation", "sorte de relation inconnue : " + m.texte("relation"));
+        }
+        // Une valeur par défaut calculée s'écrit { "expr": … } ; toute autre valeur est une constante.
+        Object defaut = m.valeur("default");
+        boolean defautCalcule = defaut instanceof Map<?, ?> objet && objet.size() == 1 && objet.containsKey("expr");
+        return new Membre(nom, type, relation, estRelation ? m.texte("target") : null, m.booleen("reference"),
+                m.texteOuNull("label"), m.booleen("required"), m.booleen("readOnly"), m.booleen("unique"), m.texteOuNull("enum"),
+                calcul(m.objetOuNull("computed")), defautCalcule ? null : defaut,
+                defautCalcule ? Expression.de(((Map<?, ?>) defaut).get("expr")) : null,
+                m.booleen("composition"), m.texteOuNull("inverse"), m.booleen("hidden"), m.booleen("state"), m.brut());
+    }
+
+    private static Calcul calcul(Lecture c) {
+        if (c == null) {
+            return null;
+        }
+        return c.booleen("toImplement")
+                ? new Calcul(null, c.texte("element"), c.texteOuNull("description"))
+                : new Calcul(expression(c, "expr"), null, c.texteOuNull("description"));
+    }
+
+    private static Expression expression(Lecture objet, String cle) {
+        if (!objet.a(cle)) {
+            throw objet.erreur(cle, "expression exigée");
+        }
+        return Expression.de(objet.valeur(cle));
+    }
+
+    private static Regle regle(String ref, Lecture r) {
+        Regle.Sorte sorte = switch (r.texte("kind")) {
+            case "platform" -> Regle.Sorte.PLATEFORME;
+            case "expr" -> Regle.Sorte.EXPRESSION;
+            case "call" -> Regle.Sorte.APPEL;
+            case "toImplement" -> Regle.Sorte.A_IMPLEMENTER;
+            default -> throw r.erreur("kind", "sorte de règle inconnue : " + r.texte("kind"));
+        };
+        return new Regle(ref, sorte, usage(r), r.texteOuNull("module"), r.texteOuNull("feature"), r.texteOuNull("entity"),
+                r.texteOuNull("label"), r.texteOuNull("description"), r.texteOuNull("message"), r.objetBrut("params"),
+                sorte == Regle.Sorte.EXPRESSION ? expression(r, "expr") : null,
+                sorte == Regle.Sorte.APPEL ? r.texte("rule") : null, r.objetBrut("with"),
+                sorte == Regle.Sorte.A_IMPLEMENTER ? r.texte("element") : null);
+    }
+
+    private static Usage usage(Lecture objet) {
+        Usage usage = Usage.deCode(objet.texte("usage"));
+        if (usage == null) {
+            throw objet.erreur("usage", "usage inconnu : " + objet.texte("usage"));
+        }
+        return usage;
+    }
+
+    private static RoleModule roleDeModule(String ref, Lecture r) {
+        return new RoleModule(ref, r.texte("module"), r.texte("name"), r.texteOuNull("label"), r.texteOuNull("description"),
+                r.textes("features"), r.table("entities", (entite, d) -> droits(d)));
+    }
+
+    private static Droits droits(Lecture d) {
+        Map<String, NiveauAcces> attributs = new LinkedHashMap<>();
+        Lecture niveaux = d.objet("attributes");
+        for (String attribut : niveaux.brut().keySet()) {
+            attributs.put(attribut, niveau(niveaux, attribut));
+        }
+        return new Droits(niveau(d, "access"), d.booleen("create"), d.booleen("update"), d.booleen("delete"),
+                Collections.unmodifiableMap(attributs), filtreDeRole(d.objetOuNull("filter")));
+    }
+
+    private static NiveauAcces niveau(Lecture objet, String cle) {
+        NiveauAcces niveau = NiveauAcces.deCode(objet.texte(cle));
+        if (niveau == null) {
+            throw objet.erreur(cle, "« none », « read » ou « write » attendu");
+        }
+        return niveau;
+    }
+
+    private static FiltreDeRole filtreDeRole(Lecture f) {
+        if (f == null) {
+            return null;
+        }
+        if (f.a("expr")) {
+            return new FiltreDeRole(Expression.de(f.valeur("expr")), null, null, null, Map.of());
+        }
+        if (f.booleen("toImplement")) {
+            return new FiltreDeRole(null, f.texte("element"), f.texteOuNull("description"), null, Map.of());
+        }
+        return new FiltreDeRole(null, null, null, f.texte("rule"), f.objetBrut("with"));
+    }
+
+    private static PartieAImplementer partieAImplementer(Lecture p) {
+        return new PartieAImplementer(p.texte("element"), p.texte("module"), p.texte("kind"), usage(p),
+                p.texteOuNull("entity"), p.texteOuNull("event"), p.texteOuNull("description"), p.brut());
+    }
+}

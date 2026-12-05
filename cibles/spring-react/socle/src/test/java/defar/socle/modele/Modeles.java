@@ -1,0 +1,34 @@
+package defar.socle.modele;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+
+/** Modèles résolus des tests (ressources {@code defar/<projet>/modele.json}). */
+public final class Modeles {
+
+    private Modeles() {
+    }
+
+    /** Modèle de l'application d'exemple, produit par {@code outils/modeles-de-test.sh}. */
+    public static Modele gestionSalles() {
+        return charger("gestion-salles");
+    }
+
+    /** Modèle des cas de {@code tests/vecteurs/filtres.json} (README des vecteurs), plus quelques règles nommées. */
+    public static Modele vecteurs() {
+        return charger("vecteurs");
+    }
+
+    private static Modele charger(String projet) {
+        String ressource = "/defar/" + projet + "/modele.json";
+        try (InputStream flux = Modeles.class.getResourceAsStream(ressource)) {
+            if (flux == null) {
+                throw new IllegalStateException("ressource de test introuvable : " + ressource);
+            }
+            return ChargeurModele.charger(flux);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

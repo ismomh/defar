@@ -1,0 +1,44 @@
+package defar.socle.modele;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import defar.socle.json.Json;
+
+/**
+ * Jeu d'essai d'un projet ({@code essai.json}, produit par {@code bin/resoudre.js}) : les utilisateurs
+ * fictifs, l'horloge et les données du mode essai. Les scénarios, que joue le lanceur de la fabrique, ne
+ * sont pas lus.
+ *
+ * @param horloge  instant sur lequel l'horloge est figée (sans décalage : lu dans le fuseau de l'application), ou {@code null}
+ * @param personas utilisateurs fictifs, dans l'ordre du jeu d'essai
+ * @param donnees  données d'essai, chargées après les données de référence
+ */
+public record JeuDEssai(String horloge, List<Persona> personas, List<JeuDeDonnees> donnees) {
+
+    /**
+     * Utilisateur fictif.
+     *
+     * @param id    nom du persona
+     * @param login identifiant de connexion
+     * @param label description
+     * @param roles rôles applicatifs
+     */
+    public record Persona(String id, String login, String label, List<String> roles) {
+    }
+
+    /** Charge un jeu d'essai (UTF-8) ; le flux n'est pas fermé. */
+    @SuppressWarnings("unchecked")
+    public static JeuDEssai charger(InputStream flux) {
+        if (!(Json.lire(flux) instanceof Map<?, ?> document)) {
+            throw new ErreurModele("jeu d'essai : un objet JSON est attendu");
+        }
+        Lecture racine = new Lecture((Map<String, Object>) document, "");
+        List<Persona> personas = new ArrayList<>(racine.table("personas", (id, p) -> new Persona(id,
+                p.texteOuNull("login") == null ? id : p.texte("login"), p.texteOuNull("label") == null ? id : p.texte("label"), p.textes("roles"))).values());
+        return new JeuDEssai(racine.texteOuNull("clock"), List.copyOf(personas),
+                racine.elements("data", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))));
+    }
+}

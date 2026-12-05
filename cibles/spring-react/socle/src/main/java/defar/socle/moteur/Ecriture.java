@@ -1,0 +1,573 @@
+package defar.socle.moteur;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import defar.socle.donnees.Identifiants;
+import defar.socle.donnees.Magasin;
+import defar.socle.donnees.Requete;
+import defar.socle.expressions.Temps;
+import defar.socle.json.Nombres;
+import defar.socle.modele.Entite;
+import defar.socle.modele.Membre;
+import defar.socle.modele.NiveauAcces;
+import defar.socle.modele.SorteRelation;
+import defar.socle.modele.TypeAttribut;
+
+/**
+ * Écriture des enregistrements : conversion des valeurs reçues, valeurs par défaut, création,
+ * modification, suppression, compositions, dépôt de fichiers (portage des méthodes de même nom du
+ * moteur de référence, dans le même ordre de contrôles : docs/contrat-api.md, « Ordre des contrôles en
+ * écriture »).
+ */
+public final class Ecriture {
+
+    /** Valeur non reçue, ou valeur par défaut qui n'existe pas (le « undefined » du moteur de référence). */
+    private static final Object ABSENT = new Object();
+    private static final Pattern TAILLE = Pattern.compile("^(\\d+(?:\\.\\d+)?)\\s*(B|KB|MB|GB)?$", Pattern.CASE_INSENSITIVE);
+    private static final Map<String, Long> UNITES = Map.of("B", 1L, "KB", 1024L, "MB", 1024L * 1024, "GB", 1024L * 1024 * 1024);
+
+    private final Moteur moteur;
+    private final Validation validation;
+
+    /**
+     * Façon d'écrire.
+     *
+     * @param interne      valeurs écrites par le système (réaction, composition, chargement) : les membres
+     *                     en lecture seule sont renseignables
+     * @param technique    le lien masqué d'un enfant vers son parent se reçoit
+     * @param sansControle chargement de jeux de données : ni validation ni événement
+     * @param id           identifiant imposé au nouvel enregistrement, ou {@code null}
+     */
+    record Options(boolean interne, boolean technique, boolean sansControle, String id) {
+        static final Options UTILISATEUR = new Options(false, false, false, null);
+        static final Options INTERNE = new Options(true, false, false, null);
+    }
+
+    Ecriture(Moteur moteur, Validation validation) {
+        this.moteur = moteur;
+        this.validation = validation;
+    }
+
+    // ---------------------------------------------------------------- valeurs reçues
+
+    /** Convertit une valeur reçue (JSON de l'API) en valeur enregistrée ; signale les valeurs mal formées ({@link #ABSENT}). */
+    Object convertir(Membre m, Object valeur, List<Map<String, Object>> erreurs) {
+        if (m.estRelation()) {
+            if (m.versUn()) {
+                if (valeur == null || "".equals(valeur)) {
+                    return null;
+                }
+                Object id = valeur instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : valeur;
+                return id instanceof String ? id : erreur(m, "un enregistrement se désigne par son identifiant", erreurs);
+            }
+            if (!(valeur instanceof List<?> liste)) {
+                return valeur == null ? List.of() : erreur(m, "une liste est attendue", erreurs);
+            }
+            if (m.composition()) {
+                return liste.stream().allMatch(x -> x instanceof Map) ? liste : erreur(m, "une liste d'enregistrements est attendue", erreurs);
+            }
+            List<Object> ids = new ArrayList<>();
+            liste.forEach(x -> ids.add(x instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : x));
+            return ids.stream().allMatch(x -> x instanceof String) ? ids : erreur(m, "une liste d'identifiants est attendue", erreurs);
+        }
+        if (valeur == null || "".equals(valeur)) {
+            return null;
+        }
+        return switch (m.type()) {
+            case TEXT, EMAIL, PHONE, URL, ENUM -> valeur instanceof String ? valeur : erreur(m, "un texte est attendu", erreurs);
+            case INTEGER, DECIMAL, AMOUNT -> {
+                BigDecimal nombre = valeur instanceof Number ? Nombres.decimal(valeur) : null;
+                if (nombre == null) {
+                    yield erreur(m, "un nombre est attendu", erreurs);
+                }
+                yield m.type() == TypeAttribut.INTEGER && !Nombres.estEntier(nombre) ? erreur(m, "un nombre entier est attendu", erreurs) : nombre;
+            }
+            case BOOLEAN -> valeur instanceof Boolean ? valeur : erreur(m, "vrai ou faux est attendu", erreurs);
+            case DATE -> Temps.lireDate(valeur) != null ? valeur : erreur(m, "une date AAAA-MM-JJ est attendue", erreurs);
+            case DATETIME -> {
+                Instant instant = Temps.lireInstant(valeur, moteur.fuseau);
+                yield instant == null ? erreur(m, "une date et une heure sont attendues (ex. 2027-01-11T09:00)", erreurs) : Temps.iso(instant.truncatedTo(ChronoUnit.MILLIS));
+            }
+            case TIME -> {
+                if (Temps.lireHeure(valeur) == null) {
+                    yield erreur(m, "une heure HH:MM est attendue", erreurs);
+                }
+                String heure = (String) valeur;
+                yield heure.length() == 5 ? heure + ":00" : heure;
+            }
+            case FILE, IMAGE -> {
+                Map<String, Object> fichier = moteur.magasin.fichier(valeur instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : valeur);
+                yield fichier != null ? fichier : erreur(m, "fichier inconnu", erreurs);
+            }
+        };
+    }
+
+    /** Valeur convertie, ou {@code null} si elle est mal formée : une saisie en cours est tenue pour vide. */
+    Object convertirOuVide(Membre m, Object valeur) {
+        Object convertie = convertir(m, valeur, new ArrayList<>());
+        return convertie == ABSENT ? null : convertie;
+    }
+
+    private static Object erreur(Membre m, String message, List<Map<String, Object>> erreurs) {
+        erreurs.add(Probleme.erreur(m.nom(), "format", "« " + m.libelle() + " » : " + message));
+        return ABSENT;
+    }
+
+    /**
+     * Valeurs reçues → valeurs enregistrées, membre par membre. Les propriétés techniques (_…) sont
+     * ignorées, sauf, pour le moteur lui-même (technique), le lien masqué d'un enfant vers son parent.
+     */
+    Map<String, Object> normaliser(Entite e, Object entree, boolean technique) {
+        if (!(entree instanceof Map<?, ?> objet)) {
+            throw Probleme.mauvaiseRequete("un objet est attendu");
+        }
+        List<Map<String, Object>> erreurs = new ArrayList<>();
+        Map<String, Object> valeurs = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> recue : objet.entrySet()) {
+            String nom = String.valueOf(recue.getKey());
+            Membre m = e.membre(nom);
+            if (technique && m != null && m.cache()) {
+                valeurs.put(nom, recue.getValue());
+                continue;
+            }
+            if (nom.equals(Magasin.ID) || nom.startsWith("_")) {
+                continue;
+            }
+            if (m == null || m.cache()) {
+                throw Probleme.mauvaiseRequete("« " + nom + " » n'est ni un attribut ni une relation de « " + e.nom() + " »");
+            }
+            Object valeur = convertir(m, recue.getValue(), erreurs);
+            if (valeur != ABSENT) {
+                valeurs.put(nom, valeur);
+            }
+        }
+        if (!erreurs.isEmpty()) {
+            throw Probleme.invalide(erreurs);
+        }
+        return valeurs;
+    }
+
+    /** Sépare les compositions reçues (nom → lignes des enfants) des autres valeurs, qu'elle laisse dans la table donnée. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, List<Map<String, Object>>> separerCompositions(Entite e, Map<String, Object> valeurs) {
+        Map<String, List<Map<String, Object>>> enfants = new LinkedHashMap<>();
+        valeurs.entrySet().removeIf(recue -> {
+            Membre m = e.membre(recue.getKey());
+            if (m.estRelation() && m.composition()) {
+                enfants.put(recue.getKey(), (List<Map<String, Object>>) recue.getValue());
+                return true;
+            }
+            return false;
+        });
+        return enfants;
+    }
+
+    // ---------------------------------------------------------------- valeurs par défaut et audit
+
+    /** Valeur par défaut d'un membre à la création, ou {@link #ABSENT}. */
+    private Object defaut(Entite e, Membre m, Map<String, Object> brouillon, Session session) {
+        if (m.etat()) {
+            for (Map<String, Object> workflow : moteur.workflowsDe(e.ref())) {
+                if (m.nom().equals(workflow.get("stateField")) && workflow.get("initial") != null) {
+                    return workflow.get("initial");
+                }
+            }
+            return m.definition().containsKey("default") ? m.defaut() : ABSENT;
+        }
+        if (m.defautCalcule() != null) {
+            Object valeur = moteur.evaluer(m.defautCalcule(), brouillon, session, null);
+            return m.estRelation() && valeur instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : valeur;
+        }
+        if (!m.definition().containsKey("default")) {
+            return m.type() == TypeAttribut.BOOLEAN && m.obligatoire() ? Boolean.FALSE : ABSENT;
+        }
+        return m.defaut();
+    }
+
+    private void auditer(Map<String, Object> enr, Session session, boolean creation) {
+        String qui = session.systeme() ? Moteur.AUTEUR_SYSTEME : session.login();
+        String quand = moteur.instant();
+        Map<String, Object> audit = new LinkedHashMap<>();
+        if (!creation && enr.get(Magasin.AUDIT) instanceof Map<?, ?> precedent) {
+            precedent.forEach((cle, valeur) -> audit.put((String) cle, valeur));
+        } else {
+            audit.put("createdBy", qui);
+            audit.put("createdAt", quand);
+        }
+        audit.put("updatedBy", qui);
+        audit.put("updatedAt", quand);
+        enr.put(Magasin.AUDIT, audit);
+    }
+
+    // ---------------------------------------------------------------- création
+
+    /** Crée un enregistrement et le rend tel que le voit son auteur. */
+    public Map<String, Object> creer(Session session, String ref, Object entree) {
+        Entite e = moteur.entite(ref);
+        Map<String, Object> cree = moteur.transaction(() -> creer(session, e, entree, Options.UTILISATEUR));
+        moteur.processus().livrer();
+        return moteur.transaction(() -> moteur.lecture().presenter(session, e, moteur.magasin.lire(e, cree.get(Magasin.ID))));
+    }
+
+    /** Création dans la transaction en cours ; rend l'enregistrement tel qu'il est enregistré. */
+    Map<String, Object> creer(Session session, Entite e, Object entree, Options options) {
+        String ref = e.ref();
+        if (!session.systeme() && moteur.rolesSur(session, ref).stream().noneMatch(r -> r.droits().creer())) {
+            throw Probleme.interdit("vous ne pouvez pas créer de " + e.singulier().toLowerCase(Locale.ROOT));
+        }
+        Map<String, Object> valeurs = normaliser(e, entree, options.technique());
+        Map<String, List<Map<String, Object>>> enfants = separerCompositions(e, valeurs);
+        Map<String, Object> enr = new LinkedHashMap<>();
+        enr.put(Magasin.ID, options.id() != null ? options.id() : Identifiants.nouveau());
+        enr.put(Magasin.VERSION, 1);
+        enr.put(Magasin.SUPPRIME, false);
+        // Valeurs par défaut d'abord : un membre en lecture seule ne peut recevoir que sa valeur par défaut.
+        Map<String, Object> brouillon = new LinkedHashMap<>(valeurs);
+        for (Membre m : e.membres().values()) {
+            if (m.estCalcule()) {
+                continue;
+            }
+            String nom = m.nom();
+            Object d = defaut(e, m, brouillon, session);
+            boolean recu = valeurs.containsKey(nom);
+            if (recu && !options.interne() && !options.sansControle()) {
+                boolean systeme = m.etat() || m.lectureSeule();
+                NiveauAcces niveau = moteur.niveauEntite(session, ref, nom, droits -> droits.creer());
+                if ((systeme || niveau != NiveauAcces.WRITE) && !Moteur.memeJson(valeurs.get(nom), d == ABSENT ? null : d)) {
+                    throw Probleme.nonModifiable("« " + m.libelle() + " » ne se saisit pas");
+                }
+            }
+            boolean porte = !m.estRelation() || moteur.modele.porteLaRelation(e, m);
+            if (!porte) {
+                brouillon.remove(nom);
+                continue;
+            }
+            Object valeur = recu ? valeurs.get(nom) : d != ABSENT && d != null ? d : m.relation() == SorteRelation.MANY_TO_MANY ? List.of() : null;
+            enr.put(nom, valeur);
+            brouillon.put(nom, valeur);
+        }
+        for (String nom : valeurs.keySet()) {
+            if (e.membre(nom).estCalcule() && !options.interne()) {
+                throw Probleme.nonModifiable("« " + e.membre(nom).libelle() + " » est calculé");
+            }
+        }
+        auditer(enr, session, true);
+        moteur.magasin.inserer(e, enr);
+        List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, enr, enfants, options.sansControle());
+        if (options.sansControle()) {
+            return enr;
+        }
+        // Les erreurs des enfants d'abord, seules : le parent ne se juge pas sur des enfants invalides.
+        List<Map<String, Object>> erreurs = erreursEnfants.isEmpty() ? validation.valider(e, null, enr, session, Set.of()) : erreursEnfants;
+        if (!erreurs.isEmpty()) {
+            throw Probleme.invalide(erreurs);
+        }
+        if (!session.systeme() && moteur.acces(session, e, enr).roles().stream().noneMatch(r -> r.droits().creer())) {
+            throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
+        }
+        moteur.processus().cycleDeVie(ref, "created", null, enr);
+        moteur.processus().ouvrirCircuits(ref, (String) enr.get(Magasin.ID), session, false);
+        return enr;
+    }
+
+    /**
+     * Composition : la liste reçue remplace l'ensemble des enfants (avec id : modifié ; sans : créé ;
+     * absent : supprimé). Rend les erreurs de validation des enfants, leur chemin préfixé par le nom de
+     * la composition et le rang de l'enfant dans la liste reçue (« lignes.2.quantite »).
+     */
+    private List<Map<String, Object>> ecrireCompositions(Entite e, Map<String, Object> parent, Map<String, List<Map<String, Object>>> enfants, boolean sansControle) {
+        List<Map<String, Object>> erreurs = new ArrayList<>();
+        for (Map.Entry<String, List<Map<String, Object>>> composition : enfants.entrySet()) {
+            Membre m = e.membre(composition.getKey());
+            Entite cible = moteur.modele.entite(m.cible());
+            Map<Object, Map<String, Object>> existants = new LinkedHashMap<>();
+            moteur.lies(e, parent, m).forEach(x -> existants.put(x.get(Magasin.ID), x));
+            int rang = 0;
+            for (Map<String, Object> enfant : composition.getValue()) {
+                // Le lien vers le parent ne se reçoit pas : c'est la place de l'enfant dans la liste qui le fixe.
+                Map<String, Object> valeurs = new LinkedHashMap<>(enfant);
+                Object id = valeurs.remove(Magasin.ID);
+                valeurs.remove(m.inverse());
+                try {
+                    if (id != null && existants.containsKey(id)) {
+                        modifier(Session.SYSTEME, cible, (String) id, valeurs, true);
+                        existants.remove(id);
+                    } else {
+                        valeurs.put(m.inverse(), parent.get(Magasin.ID));
+                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, null));
+                    }
+                } catch (Probleme probleme) {
+                    if (!probleme.code().equals(Probleme.VALIDATION)) {
+                        throw probleme;
+                    }
+                    for (Map<String, Object> erreur : probleme.erreurs()) {
+                        Map<String, Object> situee = new LinkedHashMap<>(erreur);
+                        String chemin = (String) erreur.get("path");
+                        situee.put("path", composition.getKey() + "." + rang + (chemin.isEmpty() ? "" : "." + chemin));
+                        erreurs.add(situee);
+                    }
+                }
+                rang++;
+            }
+            for (Object id : existants.keySet()) {
+                supprimer(Session.SYSTEME, cible, (String) id, true);
+            }
+        }
+        return erreurs;
+    }
+
+    // ---------------------------------------------------------------- modification
+
+    /** Modifie un enregistrement et le rend tel que le voit son auteur. */
+    public Map<String, Object> modifier(Session session, String ref, String id, Object entree) {
+        Entite e = moteur.entite(ref);
+        moteur.transaction(() -> modifier(session, e, id, entree, false));
+        moteur.processus().livrer();
+        return moteur.transaction(() -> moteur.lecture().presenter(session, e, moteur.magasin.lire(e, id)));
+    }
+
+    /** Refuse l'accès à un enregistrement que la session ne voit pas : 403 sans aucun droit sur l'entité, 404 sinon. */
+    private Acces accesExige(Session session, Entite e, Map<String, Object> enr) {
+        if (enr == null || Moteur.supprime(enr)) {
+            throw Probleme.introuvable();
+        }
+        Acces acces = moteur.acces(session, e, enr);
+        if (!acces.visible()) {
+            throw !session.systeme() && moteur.rolesSur(session, e.ref()).isEmpty() ? moteur.sansAcces(e) : Probleme.introuvable();
+        }
+        return acces;
+    }
+
+    /** Modification dans la transaction en cours ; rend l'enregistrement tel qu'il est enregistré. */
+    Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne) {
+        String ref = e.ref();
+        Map<String, Object> avant = moteur.magasin.lire(e, id);
+        Acces acces = accesExige(session, e, avant);
+        if (!acces.modification()) {
+            throw Probleme.interdit("vous ne pouvez pas modifier " + moteur.affichage(e, avant));
+        }
+        if (!interne && !moteur.modifiable(ref, avant)) {
+            throw new Probleme(409, "not-editable", "« " + moteur.affichage(e, avant) + " » ne se modifie plus dans son état actuel");
+        }
+        if (entree instanceof Map<?, ?> objet && objet.containsKey(Magasin.VERSION) && e.comportements().verrouOptimiste()
+                && !Moteur.memeJson(objet.get(Magasin.VERSION), avant.get(Magasin.VERSION))) {
+            throw new Probleme(409, "conflict", "cet enregistrement a été modifié entre-temps : rechargez-le");
+        }
+        Map<String, Object> valeurs = normaliser(e, entree, false);
+        Map<String, List<Map<String, Object>>> enfants = separerCompositions(e, valeurs);
+        Map<String, Object> apres = new LinkedHashMap<>(avant);
+        Vue calcules = null; // valeurs calculées en cours, lues seulement si le client en renvoie
+        for (Map.Entry<String, Object> recue : valeurs.entrySet()) {
+            String nom = recue.getKey();
+            Object v = recue.getValue();
+            Membre m = e.membre(nom);
+            if (m.estCalcule()) {
+                // Un attribut calculé renvoyé tel qu'il a été lu n'est pas une modification (il n'est jamais stocké).
+                calcules = calcules != null ? calcules : moteur.vue(e, avant, Session.SYSTEME);
+                if (Moteur.memeJson(v, calcules.get(nom)) || interne) {
+                    continue;
+                }
+                throw Probleme.nonModifiable("« " + m.libelle() + " » ne se modifie pas");
+            }
+            if (Moteur.memeJson(v, avant.get(nom))) {
+                continue;
+            }
+            if (!interne && (m.etat() || m.lectureSeule() || acces.niveau(nom) != NiveauAcces.WRITE)) {
+                throw Probleme.nonModifiable("« " + m.libelle() + " » ne se modifie pas");
+            }
+            if (m.estRelation() && !moteur.modele.porteLaRelation(e, m)) {
+                throw Probleme.mauvaiseRequete("« " + nom + " » se renseigne depuis " + m.cible());
+            }
+            apres.put(nom, v);
+        }
+        apres.put(Magasin.VERSION, ((Number) avant.get(Magasin.VERSION)).intValue() + 1);
+        auditer(apres, session, false);
+        moteur.magasin.remplacer(e, apres);
+        List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, apres, enfants, false);
+        List<Map<String, Object>> erreurs = erreursEnfants.isEmpty() ? validation.valider(e, avant, apres, session, enfants.keySet()) : erreursEnfants;
+        if (!erreurs.isEmpty()) {
+            throw Probleme.invalide(erreurs);
+        }
+        if (!session.systeme() && !moteur.acces(session, e, apres).modification()) {
+            throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
+        }
+        moteur.processus().cycleDeVie(ref, "updated", avant, apres);
+        return apres;
+    }
+
+    // ---------------------------------------------------------------- suppression
+
+    /** Supprime un enregistrement (logiquement si l'entité a la suppression logique). */
+    public void supprimer(Session session, String ref, String id) {
+        Entite e = moteur.entite(ref);
+        moteur.transaction(() -> {
+            supprimer(session, e, id, false);
+            return null;
+        });
+        if (!session.systeme()) {
+            moteur.processus().livrer();
+        }
+    }
+
+    /** Suppression dans la transaction en cours. cascade : enfant d'une composition, supprimé avec son parent. */
+    void supprimer(Session session, Entite e, String id, boolean cascade) {
+        String ref = e.ref();
+        Map<String, Object> enr = moteur.magasin.lire(e, id);
+        Acces acces = accesExige(session, e, enr);
+        if (!acces.suppression()) {
+            throw Probleme.interdit("vous ne pouvez pas supprimer " + moteur.affichage(e, enr));
+        }
+        if (!session.systeme() && !moteur.modifiable(ref, enr)) {
+            throw new Probleme(409, "not-editable", "« " + moteur.affichage(e, enr) + " » ne se supprime plus dans son état actuel");
+        }
+        // Un enregistrement désigné par d'autres ne se supprime pas (hors de ses propres compositions).
+        if (!cascade) {
+            refuserSiUtilise(e, enr);
+        }
+        for (Membre m : e.membres().values()) {
+            if (m.estRelation() && m.composition()) {
+                Entite cible = moteur.modele.entite(m.cible());
+                for (Map<String, Object> enfant : moteur.lies(e, enr, m)) {
+                    supprimer(Session.SYSTEME, cible, (String) enfant.get(Magasin.ID), true);
+                }
+            }
+        }
+        moteur.processus().fermerCircuits(ref, id, "cancelled");
+        if (e.comportements().suppressionLogique()) {
+            Map<String, Object> supprime = new LinkedHashMap<>(enr);
+            supprime.put(Magasin.SUPPRIME, true);
+            supprime.put(Magasin.VERSION, ((Number) enr.get(Magasin.VERSION)).intValue() + 1);
+            auditer(supprime, session, false);
+            moteur.magasin.remplacer(e, supprime);
+        } else {
+            moteur.magasin.retirer(e, id);
+        }
+        moteur.processus().cycleDeVie(ref, "deleted", enr, null);
+    }
+
+    private void refuserSiUtilise(Entite e, Map<String, Object> enr) {
+        for (Entite source : moteur.modele.entites().values()) {
+            for (Membre relation : source.membres().values()) {
+                if (!relation.estRelation() || !e.ref().equals(relation.cible()) || relation.cache() || !moteur.modele.porteLaRelation(source, relation)) {
+                    continue;
+                }
+                Membre inverse = relation.inverse() == null ? null : e.membre(relation.inverse());
+                if (inverse != null && inverse.composition()) {
+                    continue; // ses propres enfants : ils sont supprimés avec lui
+                }
+                Requete requete = new Requete(moteur.modele, source);
+                if (moteur.magasin.existe(requete.si(moteur.magasin.designe(requete, relation, enr.get(Magasin.ID))))) {
+                    throw new Probleme(409, "in-use", "« " + moteur.affichage(e, enr) + " » est utilisé par des " + source.pluriel().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- formulaires
+
+    /** Enregistrement vierge avec les valeurs par défaut, pour un formulaire de création. */
+    public Map<String, Object> defauts(Session session, String ref) {
+        Entite e = moteur.entite(ref);
+        if (!session.systeme() && moteur.rolesSur(session, ref).stream().noneMatch(r -> r.droits().creer())) {
+            throw Probleme.interdit("vous ne pouvez pas créer de " + e.singulier().toLowerCase(Locale.ROOT));
+        }
+        return moteur.transaction(() -> {
+            Map<String, Object> brouillon = new LinkedHashMap<>();
+            Map<String, Object> sortie = new LinkedHashMap<>();
+            for (Membre m : e.membres().values()) {
+                if (m.cache() || m.estCalcule() || (m.estRelation() && !moteur.modele.porteLaRelation(e, m))) {
+                    continue;
+                }
+                Object d = defaut(e, m, brouillon, session);
+                d = d == ABSENT ? null : d;
+                brouillon.put(m.nom(), d);
+                if (m.versUn()) {
+                    Entite cible = moteur.modele.entite(m.cible());
+                    Map<String, Object> designe = d == null ? null : moteur.magasin.lire(cible, d);
+                    sortie.put(m.nom(), designe == null ? null : moteur.lecture().lien(cible, designe));
+                } else {
+                    sortie.put(m.nom(), d);
+                }
+            }
+            return sortie;
+        });
+    }
+
+    /** Valide un enregistrement sans l'enregistrer : {@code { errors }}. Avec un {@code id} connu : une modification. */
+    public Map<String, Object> verifier(Session session, String ref, Object entree) {
+        Entite e = moteur.entite(ref);
+        List<Map<String, Object>> erreurs = moteur.transaction(() -> moteur.magasin.essayer(() -> {
+            try {
+                Object id = entree instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : null;
+                if (id != null && !"".equals(id) && moteur.magasin.lire(e, id) != null) {
+                    modifier(session, e, (String) id, entree, false);
+                } else {
+                    creer(session, e, entree, Options.UTILISATEUR);
+                }
+                return List.<Map<String, Object>>of();
+            } catch (Probleme probleme) {
+                if (!probleme.code().equals(Probleme.VALIDATION)) {
+                    throw probleme;
+                }
+                return probleme.erreurs();
+            }
+        }));
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        sortie.put("errors", erreurs);
+        return sortie;
+    }
+
+    // ---------------------------------------------------------------- fichiers
+
+    /** Dépose un fichier : {@code { name, contentType, content (base64), entity, attribute }} → {@code { id, name, size, contentType }}. */
+    public Map<String, Object> deposerFichier(Session session, Map<String, Object> depot) {
+        if (!(depot.get("name") instanceof String nom) || nom.isEmpty() || !(depot.get("content") instanceof String contenu)) {
+            throw Probleme.mauvaiseRequete("un fichier se dépose avec name, contentType et content (contenu en base64)");
+        }
+        String type = depot.get("contentType") instanceof String donne ? donne : "application/octet-stream";
+        byte[] octets;
+        try {
+            octets = Base64.getDecoder().decode(contenu);
+        } catch (IllegalArgumentException e) {
+            throw Probleme.mauvaiseRequete("un fichier se dépose avec name, contentType et content (contenu en base64)");
+        }
+        if (depot.containsKey("entity") || depot.containsKey("attribute")) {
+            Entite e = moteur.entite(String.valueOf(depot.get("entity")));
+            Membre m = e.membre(String.valueOf(depot.get("attribute")));
+            if (m == null || !m.estAttribut() || !m.type().estFichier()) {
+                throw Probleme.mauvaiseRequete("« " + depot.get("attribute") + " » n'est pas un attribut de type fichier de « " + depot.get("entity") + " »");
+            }
+            List<Map<String, Object>> erreurs = new ArrayList<>();
+            if (m.option("accept") instanceof List<?> admis && !admis.isEmpty() && !admis.contains(type)) {
+                erreurs.add(Probleme.erreur(m.nom(), "format", "« " + m.libelle() + " » : type de fichier non admis ("
+                        + String.join(", ", admis.stream().map(String::valueOf).toList()) + ")"));
+            }
+            Matcher taille = TAILLE.matcher(m.option("maxSize") instanceof String maximum ? maximum : "");
+            if (taille.matches()) {
+                BigDecimal maximum = new BigDecimal(taille.group(1)).multiply(BigDecimal.valueOf(UNITES.get(taille.group(2) == null ? "B" : taille.group(2).toUpperCase(Locale.ROOT))));
+                if (BigDecimal.valueOf(octets.length).compareTo(maximum) > 0) {
+                    erreurs.add(Probleme.erreur(m.nom(), "max", "« " + m.libelle() + " » : le fichier dépasse " + m.option("maxSize")));
+                }
+            }
+            if (!erreurs.isEmpty()) {
+                throw Probleme.invalide(erreurs);
+            }
+        }
+        String id = Identifiants.nouveau();
+        return moteur.transaction(() -> {
+            moteur.magasin.deposerFichier(new Magasin.Fichier(id, nom, type, octets.length, octets, session.login()), moteur.maintenant());
+            return moteur.magasin.fichier(id);
+        });
+    }
+}

@@ -1,0 +1,67 @@
+package defar.socle.modele;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Modèle résolu d'une application (format « defar-modele/1 », produit par {@code bin/resoudre.js}) :
+ * tout y est explicite — références qualifiées, valeurs par défaut posées, formes courtes développées.
+ * C'est la seule description de l'application que lit le socle. Immuable.
+ *
+ * <p>Les rubriques qu'exécutent les données et les expressions sont typées. Les autres (fonctionnalités,
+ * écrans, workflows, événements, abonnements, notifications, menu) sont gardées telles qu'elles sont
+ * écrites dans le modèle résolu, en valeurs JSON immuables : elles sont à typer par l'étape du chantier
+ * qui les exécute.
+ *
+ * @param app             identité et réglages de l'application
+ * @param modules         modules (nom → définition)
+ * @param roles           rôles applicatifs (nom → définition, dont {@code includes} : rôles de module)
+ * @param menu            menu de l'application
+ * @param enumerations    énumérations (référence qualifiée → énumération)
+ * @param entites         entités (référence qualifiée → entité)
+ * @param regles          règles nommées (référence → règle), celles de la plateforme comprises
+ * @param rolesDeModule   rôles de module (référence qualifiée → rôle)
+ * @param fonctionnalites fonctionnalités (référence qualifiée → définition)
+ * @param ecrans          écrans (référence qualifiée → définition)
+ * @param workflows       workflows
+ * @param evenements      événements (référence qualifiée → définition)
+ * @param abonnements     abonnements aux événements
+ * @param notifications   modèles de notification (référence → définition)
+ * @param elements        éléments typés que le socle ne connaît pas
+ * @param donneesDeReference données de référence, chargées avec l'application
+ * @param aImplementer    parties à implémenter
+ */
+public record Modele(Application app, Map<String, Map<String, Object>> modules, Map<String, Map<String, Object>> roles,
+        List<Map<String, Object>> menu, Map<String, Enumeration> enumerations, Map<String, Entite> entites,
+        Map<String, Regle> regles, Map<String, RoleModule> rolesDeModule, Map<String, Map<String, Object>> fonctionnalites,
+        Map<String, Map<String, Object>> ecrans, List<Map<String, Object>> workflows,
+        Map<String, Map<String, Object>> evenements, List<Map<String, Object>> abonnements,
+        Map<String, Map<String, Object>> notifications, List<Map<String, Object>> elements,
+        List<JeuDeDonnees> donneesDeReference, List<PartieAImplementer> aImplementer) {
+
+    /** Format du modèle résolu que lit cette version du socle. */
+    public static final String FORMAT = "defar-modele/1";
+
+    /** Entité d'une référence qualifiée ; erreur si elle n'existe pas. */
+    public Entite entite(String ref) {
+        Entite entite = entites.get(ref);
+        if (entite == null) {
+            throw new ErreurModele("entité inconnue : " + ref);
+        }
+        return entite;
+    }
+
+    /**
+     * Ce côté porte-t-il les identifiants de la relation ? Toujours pour une relation vers un parent
+     * ({@code manyToOne}), jamais pour {@code oneToMany} ; pour les relations à plusieurs-plusieurs et
+     * un-à-un déclarées des deux côtés, le côté dont « entité.membre » vient en premier.
+     */
+    public boolean porteLaRelation(Entite entite, Membre membre) {
+        return switch (membre.relation()) {
+            case MANY_TO_ONE -> true;
+            case ONE_TO_MANY -> false;
+            case ONE_TO_ONE, MANY_TO_MANY -> membre.inverse() == null
+                    || (entite.ref() + "." + membre.nom()).compareTo(membre.cible() + "." + membre.inverse()) < 0;
+        };
+    }
+}

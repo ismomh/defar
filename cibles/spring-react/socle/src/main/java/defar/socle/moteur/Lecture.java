@@ -1,0 +1,599 @@
+package defar.socle.moteur;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+import defar.socle.donnees.ErreurFiltre;
+import defar.socle.donnees.Filtre;
+import defar.socle.donnees.Fragment;
+import defar.socle.donnees.Identifiants;
+import defar.socle.donnees.Jointures;
+import defar.socle.donnees.Magasin;
+import defar.socle.donnees.Nommage;
+import defar.socle.donnees.Requete;
+import defar.socle.donnees.TraducteurFiltres;
+import defar.socle.donnees.TypeSql.Nature;
+import defar.socle.expressions.Contexte;
+import defar.socle.expressions.ErreurEvaluation;
+import defar.socle.expressions.Expression;
+import defar.socle.expressions.SousEnsembleTraduisible;
+import defar.socle.expressions.Valeurs;
+import defar.socle.modele.Entite;
+import defar.socle.modele.Membre;
+import defar.socle.modele.NiveauAcces;
+import defar.socle.modele.SorteRelation;
+import defar.socle.modele.TypeAttribut;
+import defar.socle.moteur.Acces.RoleSur;
+
+/**
+ * Lecture : enregistrement tel que le voit une session, listes filtrées, triées et paginées dans la
+ * base, conditions d'affichage, fichiers (portage de {@code visible}, {@code presenter}, {@code lister},
+ * {@code tableauDe}, {@code conditions} et {@code lireFichier} du moteur de référence).
+ */
+public final class Lecture {
+
+    private static final int TAILLE_PAR_DEFAUT = 20;
+    private static final int TAILLE_MAXIMALE = 200;
+
+    private final Moteur moteur;
+
+    /** Enregistrement visible par une session, et l'accès qu'elle y a. */
+    public record Visible(Map<String, Object> enr, Acces acces) {
+    }
+
+    Lecture(Moteur moteur) {
+        this.moteur = moteur;
+    }
+
+    // ---------------------------------------------------------------- un enregistrement
+
+    /** Enregistrement visible par la session, ou refus (403 sans aucun droit sur l'entité, 404 sinon). */
+    public Visible visible(Session session, Entite e, String id) {
+        Map<String, Object> enr = moteur.magasin.lire(e, id);
+        Acces acces = enr != null && !Moteur.supprime(enr) ? moteur.acces(session, e, enr) : null;
+        if (acces == null || !acces.visible()) {
+            throw !session.systeme() && moteur.rolesSur(session, e.ref()).isEmpty() ? moteur.sansAcces(e) : Probleme.introuvable();
+        }
+        return new Visible(enr, acces);
+    }
+
+    public Map<String, Object> lire(Session session, String ref, String id) {
+        Entite e = moteur.entite(ref);
+        return moteur.transaction(() -> {
+            Visible visible = visible(session, e, id);
+            return presenter(session, e, visible.enr(), visible.acces(), null, false);
+        });
+    }
+
+    /** Désignation d'un enregistrement lié : {@code { id, _display }}. */
+    Map<String, Object> lien(Entite cible, Map<String, Object> enr) {
+        Map<String, Object> lien = new LinkedHashMap<>();
+        lien.put("id", enr.get(Magasin.ID));
+        lien.put("_display", moteur.affichage(cible, enr));
+        return lien;
+    }
+
+    private static Map<String, Object> lien(Map<?, ?> vue) {
+        Map<String, Object> lien = new LinkedHashMap<>();
+        lien.put("id", vue.get("id"));
+        lien.put("_display", vue.get("_display"));
+        return lien;
+    }
+
+    Map<String, Object> presenter(Session session, Entite e, Map<String, Object> enr) {
+        return presenter(session, e, enr, moteur.acces(session, e, enr), null, false);
+    }
+
+    /**
+     * Enregistrement tel que le voit la session (docs/contrat-api.md, « Enregistrement »).
+     *
+     * @param champs membres à renvoyer et chemins à ajouter dans les relations, ou {@code null} pour tout
+     * @param enfant enfant d'une composition : complet, sans {@code _allowed} ni {@code _approval}
+     */
+    Map<String, Object> presenter(Session session, Entite e, Map<String, Object> enr, Acces acces, List<String> champs, boolean enfant) {
+        String ref = e.ref();
+        Vue vue = moteur.vue(e, enr, session);
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        sortie.put("id", enr.get(Magasin.ID));
+        sortie.put("_display", moteur.affichage(e, enr));
+        if (e.comportements().verrouOptimiste()) {
+            sortie.put("_version", enr.get(Magasin.VERSION));
+        }
+        if (e.comportements().audit() && enr.get(Magasin.AUDIT) instanceof Map<?, ?> audit) {
+            Map<String, Object> presente = new LinkedHashMap<>();
+            presente.put("createdBy", auteur((String) audit.get("createdBy")));
+            presente.put("createdAt", audit.get("createdAt"));
+            presente.put("updatedBy", auteur((String) audit.get("updatedBy")));
+            presente.put("updatedAt", audit.get("updatedAt"));
+            sortie.put("_audit", presente);
+        }
+        if (!enfant) {
+            boolean modifiable = moteur.modifiable(ref, enr);
+            Map<String, Object> permis = new LinkedHashMap<>();
+            permis.put("update", acces.modification() && modifiable);
+            permis.put("delete", acces.suppression() && modifiable);
+            permis.put("transitions", moteur.processus().transitionsPossibles(session, ref, enr, acces));
+            sortie.put("_allowed", permis);
+            sortie.put("_approval", moteur.processus().approbationEnCours(session, ref, (String) enr.get(Magasin.ID)));
+        }
+        Set<String> voulus = champs == null ? null : new HashSet<>(champs.stream().map(c -> c.split("\\.", -1)[0]).toList());
+        for (Membre m : e.membres().values()) {
+            String nom = m.nom();
+            if (m.cache() || (voulus != null && !voulus.contains(nom)) || (!enfant && acces.niveau(nom) == NiveauAcces.NONE)) {
+                continue;
+            }
+            if (m.estAttribut()) {
+                sortie.put(nom, vue.get(nom));
+            } else if (m.versUn()) {
+                sortie.put(nom, vue.get(nom) instanceof Map<?, ?> cible ? lien(cible) : null);
+            } else if (m.composition()) {
+                Entite cible = moteur.modele.entite(m.cible());
+                sortie.put(nom, moteur.lies(e, enr, m).stream().map(x -> presenter(session, cible, x, acces, null, true)).toList());
+            } else if (m.relation() == SorteRelation.MANY_TO_MANY && moteur.modele.porteLaRelation(e, m)) {
+                Entite cible = moteur.modele.entite(m.cible());
+                sortie.put(nom, moteur.lies(e, enr, m).stream().map(x -> lien(cible, x)).toList());
+            }
+        }
+        // Chemins demandés à travers les relations (fields=salle.nom) : ajoutés dans l'objet de la relation.
+        for (String chemin : champs == null ? List.<String>of() : champs) {
+            String[] segments = chemin.split("\\.", -1);
+            if (segments.length < 2 || !(sortie.get(segments[0]) instanceof Map<?, ?>)) {
+                continue;
+            }
+            Object v = vue.get(segments[0]);
+            for (int i = 1; i < segments.length; i++) {
+                v = v instanceof Map<?, ?> objet ? objet.get(segments[i]) : null;
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> relation = (Map<String, Object>) sortie.get(segments[0]);
+            relation.put(String.join(".", Arrays.copyOfRange(segments, 1, segments.length)),
+                    v instanceof Map<?, ?> objet && objet.get("id") != null && !"".equals(objet.get("id")) ? lien(objet) : v);
+        }
+        return sortie;
+    }
+
+    private Map<String, Object> auteur(String login) {
+        Map<String, Object> auteur = new LinkedHashMap<>();
+        boolean systeme = Moteur.AUTEUR_SYSTEME.equals(login);
+        auteur.put("login", systeme ? null : login);
+        auteur.put("label", systeme ? "Système" : moteur.nomDe(login));
+        return auteur;
+    }
+
+    // ---------------------------------------------------------------- listes
+
+    /** Liste paginée des enregistrements d'une entité que voit la session. */
+    public Map<String, Object> lister(Session session, String ref, ParametresDeListe params) {
+        return lister(session, moteur.entite(ref), params, null);
+    }
+
+    /** Liste des enregistrements liés à un enregistrement par une relation vers plusieurs éléments. */
+    public Map<String, Object> listerLies(Session session, String ref, String id, String relation, ParametresDeListe params) {
+        Entite e = moteur.entite(ref);
+        return moteur.transaction(() -> {
+            Visible visible = visible(session, e, id);
+            Membre m = e.membre(relation);
+            if (m == null || m.cache() || !m.estRelation() || m.versUn()) {
+                throw Probleme.introuvable("« " + relation + " » n'est pas une relation vers plusieurs éléments de « " + e.nom() + " »");
+            }
+            if (visible.acces().niveau(relation) == NiveauAcces.NONE) {
+                throw Probleme.interdit("vous n'avez pas accès à « " + m.libelle() + " »");
+            }
+            Entite cible = moteur.modele.entite(m.cible());
+            return lister(session, cible, params, requete -> {
+                if (m.relation() == SorteRelation.MANY_TO_MANY && moteur.modele.porteLaRelation(e, m)) {
+                    return moteur.magasin.designePar(requete, e, m, id);
+                }
+                Membre inverse = m.inverse() == null ? null : cible.membre(m.inverse());
+                return inverse == null ? Fragment.FAUX : moteur.magasin.designe(requete, inverse, id);
+            });
+        });
+    }
+
+    /**
+     * @param parmi condition qui limite la liste à un ensemble d'enregistrements (ceux d'une relation), ou {@code null}
+     */
+    private Map<String, Object> lister(Session session, Entite e, ParametresDeListe params, Function<Requete, Fragment> parmi) {
+        String ref = e.ref();
+        List<RoleSur> roles = moteur.rolesSur(session, ref);
+        if (!session.systeme() && roles.isEmpty()) {
+            throw moteur.sansAcces(e);
+        }
+        List<String> tri = params.sort();
+        String regle = params.rule();
+        List<String> recherche = null;
+        if (params.screen() != null) {
+            Map<?, ?> tableau = tableauDe(session, params.screen(), ref);
+            if (tableau.get("filter") instanceof String filtre && !filtre.isEmpty()) {
+                regle = filtre;
+            }
+            if (tri.isEmpty() && tableau.get("sort") != null) {
+                tri = textes(tableau.get("sort"));
+            }
+            recherche = tableau.get("search") == null ? null : textes(tableau.get("search"));
+        }
+        List<String> cles = tri;
+        String filtreDeLEcran = regle;
+        List<String> cheminsDeRecherche = recherche;
+        return moteur.transaction(() -> {
+            Requete requete = new Requete(moteur.modele, e);
+            Jointures jointures = requete.jointures();
+            TraducteurFiltres traducteur = moteur.traducteur(session);
+            Contexte contexte = moteur.contexte(session, Map.of(), null);
+
+            // Visibilité : les enregistrements que montre au moins un rôle, ou dont l'utilisateur est approbateur.
+            List<Fragment> conditionsDesRoles = roles.stream().map(r -> traducteur.traduire(moteur.filtreDuRole(r.droits().filtre(), session), jointures, contexte)).toList();
+            Fragment approbateur = session.systeme() ? null : moteur.processus().conditionApprobateur(session, requete);
+            if (!session.systeme()) {
+                List<Fragment> visibles = new ArrayList<>(conditionsDesRoles);
+                if (approbateur != null) {
+                    visibles.add(approbateur);
+                }
+                requete.si(Fragment.ou(visibles));
+                visibles.forEach(requete::drapeau);
+            }
+            if (parmi != null) {
+                requete.si(parmi.apply(requete));
+            }
+            Lisibilite lisibilite = new Lisibilite(session, e, roles, conditionsDesRoles, approbateur, parmi);
+
+            if (filtreDeLEcran != null) {
+                requete.si(traducteur.traduire(moteur.filtreDeRegle(filtreDeLEcran, Map.of(), session), jointures, contexte));
+            }
+            if (params.filter() != null) {
+                requete.si(filtreDeLAppelant(e, params.filter(), lisibilite, traducteur, jointures, contexte));
+            }
+            if (params.q() != null && !params.q().isEmpty()) {
+                requete.si(rechercheSimple(e, params.q(), cheminsDeRecherche, lisibilite, traducteur, jointures));
+            }
+            for (String cle : cles) {
+                String premier = cle.replaceFirst("^-", "").split("\\.", -1)[0];
+                if (e.membre(premier) == null) {
+                    throw Probleme.mauvaiseRequete("tri : « " + premier + " » n'est pas un attribut de « " + e.nom() + " »");
+                }
+                if (!lisibilite.lisible(premier)) {
+                    throw Probleme.interdit("tri sur un attribut que vous ne pouvez pas lire : " + premier);
+                }
+            }
+            trier(requete, traducteur, cles);
+
+            int taille = Math.min(Math.max(nombre(params.size(), TAILLE_PAR_DEFAUT), 1), TAILLE_MAXIMALE);
+            int page = Math.max(nombre(params.page(), 1), 1);
+            long total = moteur.magasin.compter(requete);
+            requete.tranche(taille, (long) (page - 1) * taille);
+            List<Map<String, Object>> items = new ArrayList<>();
+            for (Magasin.Ligne ligne : moteur.magasin.lignes(requete)) {
+                items.add(presenter(session, e, ligne.enr(), accesDeLigne(session, roles, approbateur != null, ligne.drapeaux()), params.fields(), false));
+            }
+            Map<String, Object> sortie = new LinkedHashMap<>();
+            sortie.put("items", items);
+            sortie.put("page", page);
+            sortie.put("size", taille);
+            sortie.put("total", total);
+            return sortie;
+        });
+    }
+
+    /** Accès à une ligne de liste, d'après les drapeaux de la requête : un par rôle, puis celui de l'approbateur. */
+    private static Acces accesDeLigne(Session session, List<RoleSur> roles, boolean avecApprobateur, List<Boolean> drapeaux) {
+        if (session.systeme()) {
+            return Acces.SYSTEME;
+        }
+        List<RoleSur> montrent = new ArrayList<>();
+        for (int i = 0; i < roles.size(); i++) {
+            if (drapeaux.get(i)) {
+                montrent.add(roles.get(i));
+            }
+        }
+        return new Acces(montrent, avecApprobateur && drapeaux.get(roles.size()), false);
+    }
+
+    /** Ce que la session peut lire, sur l'entité entière et ligne par ligne. */
+    private final class Lisibilite {
+
+        private final Session session;
+        private final Entite e;
+        private final List<RoleSur> roles;
+        private final List<Fragment> conditionsDesRoles;
+        private final Fragment approbateur;
+        private final Function<Requete, Fragment> parmi;
+        private Boolean approbateurDUneLigne;
+
+        Lisibilite(Session session, Entite e, List<RoleSur> roles, List<Fragment> conditionsDesRoles, Fragment approbateur, Function<Requete, Fragment> parmi) {
+            this.session = session;
+            this.e = e;
+            this.roles = roles;
+            this.conditionsDesRoles = conditionsDesRoles;
+            this.approbateur = approbateur;
+            this.parmi = parmi;
+        }
+
+        /** Le membre est-il lisible sur l'entité, ou la session est-elle approbatrice d'une ligne (elle la lit alors en entier) ? */
+        boolean lisible(String membre) {
+            if (moteur.niveauEntite(session, e.ref(), membre) != NiveauAcces.NONE) {
+                return true;
+            }
+            if (approbateurDUneLigne == null) {
+                Requete requete = new Requete(moteur.modele, e);
+                Fragment condition = session.systeme() ? null : moteur.processus().conditionApprobateur(session, requete);
+                if (condition != null && parmi != null) {
+                    requete.si(parmi.apply(requete));
+                }
+                approbateurDUneLigne = condition != null && moteur.magasin.existe(requete.si(condition));
+            }
+            return approbateurDUneLigne;
+        }
+
+        /** Condition « la session peut lire ce membre sur cette ligne ». */
+        Fragment surLaLigne(String membre) {
+            if (session.systeme()) {
+                return Fragment.VRAI;
+            }
+            List<Fragment> conditions = new ArrayList<>();
+            for (int i = 0; i < roles.size(); i++) {
+                if (Acces.niveauDe(roles.get(i).droits(), membre) != NiveauAcces.NONE) {
+                    conditions.add(conditionsDesRoles.get(i));
+                }
+            }
+            if (approbateur != null) {
+                conditions.add(approbateur);
+            }
+            return Fragment.ou(conditions);
+        }
+    }
+
+    private Fragment filtreDeLAppelant(Entite e, Object filtre, Lisibilite lisibilite, TraducteurFiltres traducteur, Jointures jointures, Contexte contexte) {
+        List<String> cites = Validation.variablesDe(filtre).stream().filter(nom -> !nom.equals(Validation.TOUT) && !nom.equals(Magasin.ID)).toList();
+        for (String nom : cites) {
+            if (e.membre(nom) == null || e.membre(nom).cache()) {
+                throw Probleme.mauvaiseRequete("filtre : « " + nom + " » n'est pas un attribut de « " + e.nom() + " »");
+            }
+        }
+        for (String nom : cites) {
+            if (!lisibilite.lisible(nom)) {
+                throw Probleme.interdit("filtre sur un attribut que vous ne pouvez pas lire : " + nom);
+            }
+        }
+        List<SousEnsembleTraduisible.Hors> hors = SousEnsembleTraduisible.operateursNonTraduisibles(filtre);
+        if (!hors.isEmpty()) {
+            throw Probleme.mauvaiseRequete("filtre : « " + hors.get(0).op() + " » ne peut pas servir dans le filtre d'une liste (docs/expressions.md)");
+        }
+        try {
+            return traducteur.traduire(Filtre.de(Expression.de(filtre), Map.of()), jointures, contexte);
+        } catch (ErreurEvaluation erreur) {
+            if (erreur.getCause() instanceof Probleme probleme) {
+                throw probleme;
+            }
+            throw Probleme.mauvaiseRequete("filtre : " + erreur.getMessage());
+        } catch (ErreurFiltre erreur) {
+            throw Probleme.mauvaiseRequete("filtre : " + erreur.getMessage());
+        }
+    }
+
+    /**
+     * Recherche simple : « contient », sans tenir compte de la casse, sur les chemins donnés ou, à défaut,
+     * sur l'attribut d'affichage et les attributs de texte ; un chemin ne compte que sur les lignes où la
+     * session peut le lire.
+     */
+    private Fragment rechercheSimple(Entite e, String q, List<String> chemins, Lisibilite lisibilite, TraducteurFiltres traducteur, Jointures jointures) {
+        Set<String> ou = new LinkedHashSet<>();
+        if (chemins != null) {
+            ou.addAll(chemins);
+        } else {
+            // Par défaut, seuls les attributs enregistrés : un attribut calculé n'a pas de colonne où chercher.
+            if (e.affichage() != null && e.membre(e.affichage()) != null && !e.membre(e.affichage()).estCalcule()) {
+                ou.add(e.affichage());
+            }
+            e.membres().values().stream().filter(m -> m.estAttribut() && m.type() == TypeAttribut.TEXT && !m.estCalcule()).forEach(m -> ou.add(m.nom()));
+        }
+        String motif = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        List<Fragment> termes = new ArrayList<>();
+        for (String chemin : ou) {
+            TraducteurFiltres.Colonne colonne;
+            try {
+                colonne = traducteur.colonne(chemin, jointures);
+            } catch (ErreurFiltre erreur) {
+                throw Probleme.mauvaiseRequete("recherche : " + erreur.getMessage());
+            }
+            if (colonne.nature() == Nature.REFERENCE) {
+                continue; // un enregistrement n'est pas un texte : rien n'y est cherché
+            }
+            String texte = colonne.nature() == Nature.TEXTE ? colonne.sql() : "CAST(" + colonne.sql() + " AS text)";
+            termes.add(Fragment.et(List.of(lisibilite.surLaLigne(chemin.split("\\.", -1)[0]),
+                    Fragment.de("lower(" + texte + ") LIKE lower(CAST(? AS text)) ESCAPE '\\'").avec(motif))));
+        }
+        return Fragment.ou(termes);
+    }
+
+    /**
+     * Tri d'une requête : chemins d'attributs, « - » devant pour décroissant ; les valeurs vides vont à la
+     * fin ; un texte se trie dans l'ordre de la langue sans tenir compte de la casse ni des accents ; une
+     * relation se trie sur son texte d'affichage.
+     */
+    void trier(Requete requete, TraducteurFiltres traducteur, List<String> tri) {
+        for (String cle : tri) {
+            boolean decroissant = cle.startsWith("-");
+            String chemin = decroissant ? cle.substring(1) : cle;
+            TraducteurFiltres.Colonne colonne;
+            try {
+                colonne = traducteur.colonne(chemin, requete.jointures());
+            } catch (ErreurFiltre erreur) {
+                throw Probleme.mauvaiseRequete("tri : " + erreur.getMessage());
+            }
+            boolean enregistrement = colonne.nature() == Nature.REFERENCE && !chemin.equals(Magasin.ID) && !chemin.endsWith("." + Magasin.ID);
+            Fragment valeur = enregistrement
+                    ? affichageSql(colonne.relation() != null ? requete.jointures().suivre(colonne.depuis(), colonne.relation()) : colonne.depuis())
+                    : Fragment.de(colonne.sql());
+            String sens = decroissant ? " DESC" : " ASC";
+            requete.trier(Fragment.assembler("(", valeur, " IS NULL)"));
+            if (enregistrement || colonne.nature() == Nature.TEXTE) {
+                requete.trier(Fragment.assembler(valeur, " COLLATE " + Nommage.citer(Nommage.COLLATION_TRI) + sens));
+                requete.trier(Fragment.assembler(valeur, " COLLATE \"C\"" + sens));
+            } else {
+                requete.trier(Fragment.assembler(valeur, sens));
+            }
+        }
+    }
+
+    /** Texte d'affichage des enregistrements d'une table de la requête (vide si la relation l'est). */
+    private static Fragment affichageSql(Jointures.Etape table) {
+        Entite cible = table.entite();
+        Membre affichage = cible.affichage() == null ? null : cible.membre(cible.affichage());
+        String id = table.colonne(Nommage.ID);
+        Fragment aDefaut = Fragment.de("CAST(? AS text) || right(CAST(" + id + " AS text), 6)").avec(cible.singulier() + " ");
+        boolean enregistre = affichage != null && affichage.estAttribut() && !affichage.estCalcule() && !affichage.type().estFichier();
+        Fragment texte = enregistre
+                ? Fragment.assembler("COALESCE(CAST(" + table.colonne(Nommage.colonne(affichage)) + " AS text), ", aDefaut, ")")
+                : aDefaut;
+        return Fragment.assembler("(CASE WHEN " + id + " IS NULL THEN NULL ELSE ", texte, " END)");
+    }
+
+    /** Nombre reçu dans la requête ; la valeur par défaut s'il est absent, illisible ou nul. */
+    private static int nombre(String recu, int parDefaut) {
+        try {
+            BigDecimal nombre = recu == null || recu.isBlank() ? BigDecimal.ZERO : new BigDecimal(recu.trim());
+            return nombre.signum() == 0 ? parDefaut : nombre.max(BigDecimal.valueOf(Integer.MIN_VALUE)).min(BigDecimal.valueOf(Integer.MAX_VALUE)).intValue();
+        } catch (NumberFormatException e) {
+            return parDefaut;
+        }
+    }
+
+    private static List<String> textes(Object valeur) {
+        return valeur instanceof List<?> liste ? liste.stream().map(String::valueOf).toList() : List.of(String.valueOf(valeur));
+    }
+
+    // ---------------------------------------------------------------- écrans
+
+    private Map<String, Object> ecran(Session session, String refEcran) {
+        Map<String, Object> ecran = moteur.modele.ecrans().get(refEcran);
+        if (ecran == null) {
+            throw Probleme.introuvable("écran inconnu : " + refEcran);
+        }
+        if (!session.systeme() && !moteur.fonctionnalitesDe(session).contains(ecran.get("feature"))) {
+            throw Probleme.interdit("vous n'avez pas accès à l'écran « " + ecran.get("title") + " »");
+        }
+        return ecran;
+    }
+
+    /** Parcourt les composants d'un écran (nœud = objet à une clé) ; s'arrête dès que le visiteur rend {@code true}. */
+    private static boolean parcourir(Object noeud, Function<Map<?, ?>, Boolean> visiteur) {
+        if (noeud instanceof List<?> liste) {
+            return liste.stream().anyMatch(n -> parcourir(n, visiteur));
+        }
+        if (!(noeud instanceof Map<?, ?> objet) || objet.isEmpty()) {
+            return false;
+        }
+        Object corps = objet.values().iterator().next();
+        if (!(corps instanceof Map<?, ?> composant)) {
+            return parcourir(corps, visiteur);
+        }
+        if (visiteur.apply(composant) || parcourir(composant.get("content"), visiteur)) {
+            return true;
+        }
+        return composant.get("slots") instanceof Map<?, ?> emplacements && emplacements.values().stream().anyMatch(c -> parcourir(c, visiteur));
+    }
+
+    /** Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. */
+    private Map<?, ?> tableauDe(Session session, String refEcran, String ref) {
+        Map<String, Object> ecran = ecran(session, refEcran);
+        Map<?, ?>[] trouve = {Map.of()};
+        parcourir(ecran.get("content"), composant -> {
+            Object entite = composant.get("entity") != null ? composant.get("entity") : ecran.get("entity");
+            boolean tableau = composant.get("bind") instanceof List<?> && ref.equals(entite) && !Valeurs.estVrai(composant.get("relation"));
+            if (tableau) {
+                trouve[0] = composant;
+            }
+            return tableau;
+        });
+        return trouve[0];
+    }
+
+    /**
+     * Conditions d'affichage d'un écran (attribut when de ses composants), évaluées sur un brouillon :
+     * les valeurs en cours de saisie, posées sur l'enregistrement existant quand il y en a un. Une
+     * valeur illisible est tenue pour vide : la saisie n'est pas finie. Rend {@code { conditions: { règle: booléen } }}.
+     */
+    public Map<String, Object> conditions(Session session, String refEcran, Object entree) {
+        Map<String, Object> ecran = ecran(session, refEcran);
+        if (!(entree instanceof Map<?, ?> saisie)) {
+            throw Probleme.mauvaiseRequete("un objet est attendu");
+        }
+        Set<String> regles = new LinkedHashSet<>();
+        parcourir(ecran.get("content"), composant -> {
+            if (composant.get("when") instanceof String regle && !regle.isEmpty()) {
+                regles.add(regle);
+            }
+            return false;
+        });
+        return moteur.transaction(() -> {
+            Object donnees = Map.of();
+            if (ecran.get("entity") instanceof String refEntite && !regles.isEmpty()) {
+                Entite e = moteur.entite(refEntite);
+                Object id = saisie.get(Magasin.ID);
+                Map<String, Object> brouillon = new LinkedHashMap<>();
+                if (id != null && !"".equals(id)) {
+                    brouillon.putAll(visible(session, e, String.valueOf(id)).enr());
+                } else {
+                    brouillon.put(Magasin.ID, Identifiants.nouveau());
+                }
+                for (Map.Entry<?, ?> recue : saisie.entrySet()) {
+                    String nom = String.valueOf(recue.getKey());
+                    Membre m = e.membre(nom);
+                    if (m == null || m.cache() || nom.startsWith("_") || m.estCalcule() || m.composition()
+                            || (m.estRelation() && !moteur.modele.porteLaRelation(e, m))) {
+                        continue;
+                    }
+                    brouillon.put(nom, moteur.ecriture().convertirOuVide(m, recue.getValue()));
+                }
+                donnees = moteur.vue(e, brouillon, session);
+            }
+            Map<String, Object> conditions = new LinkedHashMap<>();
+            for (String regle : regles) {
+                conditions.put(regle, Valeurs.estVrai(moteur.appelerRegle(regle, Map.of(), donnees, session)));
+            }
+            Map<String, Object> sortie = new LinkedHashMap<>();
+            sortie.put("conditions", conditions);
+            return sortie;
+        });
+    }
+
+    // ---------------------------------------------------------------- fichiers
+
+    /** Fichier que l'utilisateur a déposé, ou que référence un enregistrement qu'il peut lire. */
+    public Magasin.Fichier lireFichier(Session session, String id) {
+        return moteur.transaction(() -> {
+            Magasin.Fichier fichier = moteur.magasin.contenuDuFichier(id);
+            if (fichier == null) {
+                throw Probleme.introuvable("fichier inconnu");
+            }
+            if (session.login() != null && session.login().equals(fichier.deposePar())) {
+                return fichier;
+            }
+            for (Entite e : moteur.modele.entites().values()) {
+                List<Membre> attributs = e.membres().values().stream().filter(m -> m.estAttribut() && !m.estCalcule() && m.type().estFichier()).toList();
+                if (attributs.isEmpty() || moteur.rolesSur(session, e.ref()).isEmpty()) {
+                    continue;
+                }
+                Requete requete = new Requete(moteur.modele, e);
+                requete.si(Fragment.ou(attributs.stream().map(m -> moteur.magasin.vaut(requete, m, id)).toList()));
+                for (Map<String, Object> enr : moteur.magasin.enregistrements(requete)) {
+                    Acces acces = moteur.acces(session, e, enr);
+                    boolean lisible = attributs.stream().anyMatch(m -> enr.get(m.nom()) instanceof Map<?, ?> valeur && id.equals(valeur.get("id"))
+                            && acces.niveau(m.nom()) != NiveauAcces.NONE);
+                    if (acces.visible() && lisible) {
+                        return fichier;
+                    }
+                }
+            }
+            throw Probleme.introuvable("fichier inconnu");
+        });
+    }
+}
