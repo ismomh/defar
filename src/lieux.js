@@ -73,14 +73,19 @@ export function libelles(lire = () => undefined) {
     return { module: m, nom: n, def: domaine(m)?.entities?.[n] };
   };
   const entite = (module, nom) => definitionEntite(module, nom).def?.label?.singular ?? nom;
-  /** Libellé d'un attribut ou d'une relation, éventuellement au bout d'un chemin (salle.nom). */
+  /**
+   * Libellé d'un attribut ou d'une relation, éventuellement au bout d'un chemin : « Salle › Nom » pour
+   * salle.nom (chaque maillon garde son libellé, sinon son nom). Chemin introuvable : rendu tel quel.
+   */
   const membre = (module, nomEntite, chemin) => {
     let courant = definitionEntite(module, nomEntite);
     const parties = String(chemin).split('.');
+    const libellesParties = [];
     for (const [i, p] of parties.entries()) {
       const def = courant.def?.attributes?.[p] ?? courant.def?.relations?.[p];
       if (!def) return chemin;
-      if (i === parties.length - 1) return def.label ?? p;
+      libellesParties.push(def.label ?? p);
+      if (i === parties.length - 1) return libellesParties.join(' › ');
       if (!def.target) return chemin;
       courant = definitionEntite(courant.module, def.target);
     }
@@ -222,7 +227,8 @@ export function decrireLieu(fichier, chemin = '', lire = () => undefined) {
     if (s[0] === 'modules' && s[2] !== undefined) {
       const m = doc?.modules?.[s[1]]?.[s[2]];
       ajouter(`${s[1] === 'catalog' ? 'module du catalogue' : 'module'} ${guillemets(typeof m === 'string' ? m : m?.name ?? Number(s[2]) + 1)}`);
-    }
+    } else if (s[0] === 'roles' && s[1]) ajouter(`rôle de l'application ${guillemets(doc?.roles?.[s[1]]?.label ?? s[1])}`);
+    else if (s[0] === 'menu' && s[1] !== undefined) ajouter(`menu ${guillemets(doc?.menu?.[s[1]]?.group ?? Number(s[1]) + 1)}`);
     return parties.join(', ');
   }
   if (fichier === 'trial.json') {

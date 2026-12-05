@@ -1,5 +1,4 @@
 // Outils communs pour décrire les anomalies trouvées par le validateur.
-import { decrireLieu } from './lieux.js';
 //
 // Anomalie = {
 //   gravite: 'erreur' | 'avertissement',
@@ -8,6 +7,7 @@ import { decrireLieu } from './lieux.js';
 //   chemin: pointeur JSON dans le fichier (RFC 6901),
 //   message: explication en français,
 // }
+import { decrireLieu } from './lieux.js';
 
 /** Construit un pointeur JSON à partir de segments. */
 export function pointeur(...segments) {

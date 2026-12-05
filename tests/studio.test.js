@@ -222,6 +222,12 @@ test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélec
     assert.equal(await page.locator('[data-ligne]').count(), 6);
     assert.equal(await page.getByText('Hors périmètre', { exact: true }).count(), 1);
     assert.equal(await page.getByText('Ajouté par hypothèse', { exact: true }).count(), 1);
+    // Résumés en termes du modèle ; les pointeurs JSON ne sont que dans le détail technique, replié.
+    assert.equal(await page.getByText('Champ « Motif de rejet » ajouté dans la carte « Détail » de l\'écran « Réservations à valider ».', { exact: true }).count(), 1);
+    assert.equal(await page.getByText('La transition « Rejeter » exige désormais « Motif de rejet ».', { exact: true }).count(), 1);
+    assert.equal(await page.locator('details.studio-technique').count(), 6);
+    assert.equal(await page.locator('details.studio-technique[open]').count(), 0);
+    assert.equal(await page.getByText('/transitions/2/requires/1', { exact: false }).first().isVisible(), false);
     // Cochées d'office : les quatre lignes sans signalement. On ajoute l'hypothèse (ligne 5).
     await page.locator('wf-checkbox[data-indice="4"] input').check();
     await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').first().click();

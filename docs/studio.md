@@ -187,7 +187,7 @@ Les messages du validateur sont reformulés dans ce vocabulaire de vues : « Le 
 
 **Exemple.** L'analyste renomme la transition *soumettre* en *envoyer* dans le diagramme d'états. La liste montre une seule cause, « transition renommée », qui regroupe deux erreurs : le bouton de l'écran *Réservation* et l'API *soumettre-reservation*. Le correctif rapide propose de mettre à jour les deux références.
 
-**Ce qui existe déjà** : gravités, codes stables, pointeurs, messages en français, absence de cascades après un fichier invalide. **À construire** : la table de correspondance, la reformulation par vue, le regroupement par cause, l'aide par code, les correctifs rapides, les points d'attention écartés (format versionné).
+**Ce qui existe déjà** : gravités, codes stables, pointeurs, messages en français, absence de cascades après un fichier invalide. **À construire** : la table de correspondance (première version : `src/lieux.js`, lieu lisible de chaque anomalie dans le studio et la console), la reformulation par vue, le regroupement par cause, l'aide par code, les correctifs rapides, les points d'attention écartés (format versionné).
 
 ## 5. Faire évoluer
 
@@ -312,9 +312,9 @@ lance un serveur local (`bin/studio.js`, `src/studio/`, `node:http` sans framewo
 | Vue | Contenu |
 |---|---|
 | Tableau de bord | Application, modules, entités, fonctionnalités (et rôles qui y ont accès), listes de valeurs ; état de validation ; propositions en attente avec leurs signalements |
-| Anomalies | Erreurs puis points d'attention du validateur (message, fichier et pointeur, code) |
+| Anomalies | Erreurs puis points d'attention du validateur : message et élément concerné en termes du modèle (« Entité « Salle », attribut d'affichage », `src/lieux.js`) ; fichier, pointeur et code repliés (« Voir ») |
 | Propositions | Toutes les propositions : origine (assistant ou studio), date, statut, nombre de lignes, signalements |
-| Revue d'une proposition | Demande, périmètre déclaré, contrôle (anomalies introduites ou corrigées) ; une carte par ligne : résumés calculés par la plateforme (`src/comparaison.js`), pourquoi, hypothèse, badges **hors périmètre**, **ajouté par hypothèse**, **suppression** ; case « Accepter » par ligne ; « Accepter la sélection » et « Refuser » |
+| Revue d'une proposition | Demande, périmètre déclaré, contrôle (anomalies introduites ou corrigées) ; une carte par ligne : résumés calculés par la plateforme (`src/comparaison.js`), en termes du modèle (« La transition « Rejeter » exige désormais « Motif de rejet » », « Champ « Motif de rejet » ajouté dans la carte « Détail » de l'écran « Réservations à valider » »), avec fichiers et pointeurs dans un « Détail technique » replié, pourquoi, hypothèse, badges **hors périmètre**, **ajouté par hypothèse**, **suppression** ; case « Accepter » par ligne ; « Accepter la sélection » et « Refuser » |
 | Saisir une proposition | Demande, périmètre et opérations en JSON, pour essayer le studio sans IA |
 
 Les lignes sans signalement sont cochées d'office ; une ligne signalée ne l'est jamais et doit être choisie explicitement. Accepter écrit seulement les lignes choisies, revalide le projet et montre le résultat ; ensuite, « Essayer » démarre l'aperçu du moteur de référence sur un port libre (comme `npm run essayer`) et « Maquettes » génère les maquettes wf (`src/maquettes/`) dans un dossier temporaire servi par le studio.
@@ -329,7 +329,7 @@ Les lignes sans signalement sont cochées d'office ; une ligne signalée ne l'es
 
 ![Revue d'une proposition](captures/studio/2-revue-proposition.png)
 
-**Limites.** Pas encore de brouillon ni d'étape enregistrée (l'acceptation écrit directement dans le projet) ; pas de panneau de conversation (l'IA travaille dans son client MCP) ; pas de rendu des changements dans les vues métier (fiche d'entité, diagramme d'états) ; les opérations génériques (écrans, workflows) ont des résumés génériques, avec leur pointeur ; un seul analyste à la fois, sans comptes.
+**Limites.** Pas encore de brouillon ni d'étape enregistrée (l'acceptation écrit directement dans le projet) ; pas de panneau de conversation (l'IA travaille dans son client MCP) ; pas de rendu des changements dans les vues métier (fiche d'entité, diagramme d'états) ; les résumés des opérations génériques sont calculés pour les écrans et les workflows, mais les autres types d'éléments sont décrits propriété par propriété ; un seul analyste à la fois, sans comptes.
 
 ## Ordre de réalisation proposé
 

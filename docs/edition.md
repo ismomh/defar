@@ -97,22 +97,40 @@ Corrigé le 5 décembre 2026 : les `uses` d'une dépendance (`dependsOn`) cherch
 
 ## Comparaison et résumés
 
-`comparer(avant, apres, { journal })` renvoie la liste des changements : `{ nature, bloc, fichier, chemin, resume, details }`, avec `nature` parmi `ajout`, `suppression`, `modification`, `renommage`. Les résumés sont calculés à partir des métadonnées et de leurs libellés, jamais rédigés par l'IA :
+`comparer(avant, apres, { journal })` renvoie la liste des changements : `{ nature, bloc, fichier, chemin, resume, details?, technique? }`, avec `nature` parmi `ajout`, `suppression`, `modification`, `renommage`. Les résumés sont calculés à partir des métadonnées et de leurs libellés, de façon déterministe, jamais rédigés par l'IA. Ils parlent du modèle (libellés des entités, attributs, rôles, états, composants), jamais de pointeurs JSON, avec de vrais pluriels :
 
+- « Ajout de l'entité « Motif de rejet », liste de référence, 2 attributs. »
 - « Ajout de l'attribut « motif de rejet » à « Réservation » : liste de référence « Motif de rejet ». »
 - « Modification de l'attribut « objet » de « Réservation » : longueur maximale : 200 → 250 ; devient unique. »
+- « Modification de l'attribut « commentaire » de « Réservation » : aide « Obligatoire si le motif est « autre » » ajoutée. »
 - « Le rôle « Directeur » a désormais accès à « Réserver une salle ». »
-- « Renommage de la relation « salle » de « Réservation » en « lieu » (9 référence(s) mise(s) à jour). »
+- « Droits du rôle « Gestionnaire des salles » sur « Réservation » : filtre ajouté. »
+- « Modification de la règle « Capacité de la salle respectée » (condition) : message : « … » → « … ». »
+- « Modification de l'événement « Réservation validée » : version : 1 → 2 ; champ « duree » ajouté à la charge utile. »
+- Workflow : « La transition « Rejeter » exige désormais « Motif de rejet ». », « La transition « Annuler » mène désormais à « Rejetée » (au lieu de « Annulée »). », « Ajout de la transition « Archiver » au workflow « Cycle de vie d'une réservation » (de « Validée » vers « Annulée », permise au rôle « Gestionnaire des salles »). », « Étape « Chef de service » du circuit d'approbation « Validation d'une réservation » : délai retiré. »
+- Écrans : « Champ « Motif de rejet » ajouté dans la carte « Détail » de l'écran « Réservations à valider ». », « Bouton « Rejeter » retiré de la carte « Détail » de l'écran « … ». », « Champ « commentaire » modifié dans la carte « Détail » de l'écran « … » (indication : « … » → « … »). »
+- « Renommage de la relation « salle » de « Réservation » en « lieu » (9 références mises à jour). »
+
+Champs :
+
+- `resume` : la phrase pour l'analyste, complète ; `details` ne la répète jamais. Il ne sert qu'à ce qui la complète (lieux des références mises à jour par un renommage, dits comme dans les anomalies : « Écran « Réservations à valider », tableau »).
+- `technique` : les différences brutes (« /transitions/2/requires/1 ajouté » ; pour un renommage, « fichier pointeur : avant → après »), affichées repliées dans le studio (« Détail technique »). Tout changement en a un (au moins le pointeur de l'élément et sa nature) ; `chemin` est le pointeur de l'élément concerné.
 
 Un renommage du journal compte pour un seul changement : il est rejoué sur l'état d'origine avant la comparaison du reste.
 
-Comparaison dédiée : domaine (entités, attributs, relations, listes), rôles (accès, droits), règles, événements, abonnements, fonctionnalités (menus, API). Comparaison générique, par pointeur : écrans, éléments typés, manifeste, descripteur de module (« Modification de l'écran « Réservations à valider » (1 changement) », avec la liste des pointeurs).
+Comparaison dédiée : domaine (entités, attributs, relations, listes), rôles (accès, droits), règles, événements, abonnements, notifications, scénarios, fonctionnalités (menus, API), écrans (un changement par composant ajouté, retiré ou modifié, situé par le composant englobant qui porte un titre ; les listes sont alignées, de sorte qu'une insertion au milieu ne se lit pas comme une cascade de modifications ; un composant n'est apparié à sa nouvelle version que par son identité (attribut relié, transition, opération, libellé), jamais un champ avec un champ relié à un autre attribut ; un composant retiré ici et ajouté tel quel ailleurs est « déplacé » ; un composant retiré ou ajouté nomme son contenu ; un composant modifié est nommé par son ancien libellé), workflows (un changement par fait : champ exigé, rôle, état de départ ou d'arrivée, condition, circuit, actions de fin, ordre des transitions, étapes des circuits, renommage d'une étape). Une liste de valeurs simples (colonnes, rôles, états) se résume par ce qui entre et ce qui sort ; deux valeurs différentes au libellé identique ne s'affichent pas « X → X ». Un fichier modifié dont aucun comparateur ne sait rien dire donne quand même un changement (« modification de forme (ordre ou écriture), voir le détail technique »). Les autres fichiers (manifeste, descripteur de module, éléments d'autres types, jeux de données) sont résumés propriété par propriété (« Modification du manifeste du projet : description « … » ajoutée. »).
+
+## Lieux lisibles
+
+`src/lieux.js` traduit un fichier du projet et un pointeur JSON en lieu exprimé dans le modèle : `decrireLieu(fichier, chemin, lire)` rend « Entité « Réservation », attribut « Début » », « Écran « Réservations à valider », champ « Début » », « Workflow « Cycle de vie d'une réservation », transition « Rejeter » », « Rôle « Directeur », droits sur « Salle » ». `lire(fichier)` rend le document d'un fichier (`lecteurEspace(espace)`, `lecteurDossier(dossier)`) ; sans document, les noms techniques remplacent les libellés. Le module fournit aussi les libellés partagés avec les résumés (`libelles`, noms et genres des composants wf).
+
+Usages : `avecLieux` (`src/anomalies.js`) ajoute un champ `lieu` aux anomalies introduites et corrigées d'une proposition et à celles du tableau de bord du studio ; `formaterAnomalies(anomalies, { lire })` (console, `npm run valider`) affiche le lieu et le message, puis le fichier, le pointeur et le code.
 
 ## Limites et suites
 
 - Renommage limité aux entités, membres, rôles et règles ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs.
 - Les fichiers des parties à implémenter (`<module>/implementations/<cible>/rules.capaciteMax.js`…) ne sont pas dans l'espace (seuls les fichiers JSON le sont) : un renommage met à jour leur clé dans `provenance.json`, mais ni le nom du fichier ni son contenu. Il faut les renommer à part.
-- Pas encore d'opérations typées pour les écrans et les workflows (opérations génériques par pointeur) ; leurs changements sont résumés de façon générique.
+- Pas encore d'opérations typées pour les écrans et les workflows (opérations génériques par pointeur) ; leurs changements sont toutefois résumés en termes du modèle. Les autres types d'éléments que `workflow` sont résumés propriété par propriété.
 - Les résumés ne disent pas encore si un changement sort du périmètre d'une demande ni s'il a été ajouté par hypothèse : il faudra comparer les changements au périmètre annoncé par l'assistant.
 - La validation des éléments d'un type fourni par un module local reste lue sur le disque pour son validateur JavaScript.
 - La mise en forme manuelle des fichiers réécrits est perdue.

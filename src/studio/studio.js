@@ -144,13 +144,13 @@ ${modules}`;
   // ---- Anomalies ----------------------------------------------------------------------------------
 
   /** Détail technique replié : fichiers, pointeurs JSON et codes, pour qui corrige à la main. */
-  const technique = (lignes) => (lignes.length
-    ? `<details class="studio-technique"><summary>Détail technique</summary><ul>${lignes.map((l) => `<li><code>${echapper(l)}</code></li>`).join('')}</ul></details>`
+  const technique = (lignes, titre = 'Détail technique') => (lignes.length
+    ? `<details class="studio-technique"><summary>${titre}</summary><ul>${lignes.map((l) => `<li><code>${echapper(l)}</code></li>`).join('')}</ul></details>`
     : '');
   const lieuAnomalie = (a) => a.lieu ?? a.fichier;
 
   const tableAnomalies = (anomalies, vide) => `<wf-table columns="Gravité|Message|Élément concerné|Détail technique" empty="${echapper(vide)}">
-${anomalies.map((a) => `  ${a.gravite === 'erreur' ? '<wf-badge variant="error">Erreur</wf-badge>' : '<wf-badge variant="warning">Point d\'attention</wf-badge>'} | ${cellule(a.message)} | ${cellule(lieuAnomalie(a))} | ${technique([`${a.fichier}${a.chemin ? ` ${a.chemin}` : ''}`, `code ${a.code}`]).replace(/[|@]/g, (c) => `\\${c}`)}`).join('\n')}
+${anomalies.map((a) => `  ${a.gravite === 'erreur' ? '<wf-badge variant="error">Erreur</wf-badge>' : '<wf-badge variant="warning">Point d\'attention</wf-badge>'} | ${cellule(a.message)} | ${cellule(lieuAnomalie(a))} | ${technique([`${a.fichier}${a.chemin ? ` ${a.chemin}` : ''}`, `code ${a.code}`], 'Voir').replace(/[|@]/g, (c) => `\\${c}`)}`).join('\n')}
 </wf-table>`;
 
   function vueAnomalies() {

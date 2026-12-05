@@ -28,7 +28,8 @@ const TYPES = {
 const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plusieurs', manyToMany: 'plusieurs vers plusieurs', oneToOne: 'une vers une' };
 const ACCES = { read: 'lecture', write: 'modification', none: 'aucun accès' };
 const USAGES = { validation: 'validation', computation: 'calcul', condition: 'condition', approver: 'approbateur', filter: 'filtre' };
-const GENRES = { entite: "l'entité", membre: "l'attribut", role: 'le rôle', regle: 'la règle' };
+// « Renommage de l'entité… », « du rôle… » : complément du nom, article contracté compris.
+const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle' };
 
 // Noms des propriétés en clair, avec leur genre (m, f, mp, fp) pour accorder « ajouté », « retiré »…
 const COMMUNES = { label: ['libellé', 'm'], description: ['description', 'f'], title: ['titre', 'm'], name: ['nom', 'm'], version: ['version', 'f'] };
@@ -102,12 +103,26 @@ function phrasePropriete(noms, cle, avant, apres, lisible = (c, v) => v) {
   const [nom, genre] = noms[cle] ?? [`propriété ${guillemets(cle)}`, 'f'];
   const a = avant === undefined ? undefined : lisible(cle, avant);
   const b = apres === undefined ? undefined : lisible(cle, apres);
-  if (typeof avant === 'boolean' || typeof apres === 'boolean') return `${nom} : ${avant ? 'oui' : 'non'} → ${apres ? 'oui' : 'non'}`;
+  const ouiNon = (v) => (v === undefined ? 'non précisé' : v ? 'oui' : 'non');
+  if (typeof avant === 'boolean' || typeof apres === 'boolean') return `${nom} : ${ouiNon(avant)} → ${ouiNon(apres)}`;
   if (avant === undefined) return valeurSimple(b) === null ? `${nom} ${accord('ajouté', genre)}` : `${nom} ${valeurSimple(b)} ${accord('ajouté', genre)}`;
   if (apres === undefined) return `${nom} ${accord('retiré', genre)}`;
-  if (valeurSimple(a) !== null && valeurSimple(b) !== null) return `${nom} : ${valeurSimple(a)} → ${valeurSimple(b)}`;
+  // Deux listes de valeurs simples : ce qui entre et ce qui sort, plutôt que les deux listes entières.
+  const simples = (l) => Array.isArray(l) && l.length && l.every((x) => ['string', 'number'].includes(typeof x));
+  if (simples(avant) && simples(apres) && Array.isArray(a) && Array.isArray(b) && a.length === avant.length && b.length === apres.length) {
+    const plus = apres.flatMap((x, i) => (avant.includes(x) ? [] : [String(b[i])]));
+    const moins = avant.flatMap((x, i) => (apres.includes(x) ? [] : [String(a[i])]));
+    const morceaux = [plus.length && `ajout de ${enumerer(plus)}`, moins.length && `retrait de ${enumerer(moins)}`].filter(Boolean);
+    return `${nom} : ${morceaux.length ? morceaux.join(', ') : 'ordre modifié'}`;
+  }
+  const [va, vb] = [valeurSimple(a), valeurSimple(b)];
+  // Deux valeurs différentes au libellé identique : on ne montre pas « X → X ».
+  if (va !== null && vb !== null && va !== vb) return `${nom} : ${va} → ${vb}`;
   return `${nom} ${accord('modifié', genre)}`;
 }
+
+/** « … : phrase ; phrase » ; sans phrase (seule l'écriture a changé), on le dit plutôt que rien. */
+const deuxPoints = (phrases) => (phrases.length ? ` : ${phrases.join(' ; ')}` : ' (écriture modifiée, même sens)');
 
 /** Phrases des propriétés qui diffèrent entre deux objets (clés de « ignorer » exclues). */
 function phrasesProprietes(noms, avant = {}, apres = {}, { ignorer = [], lisible } = {}) {
@@ -259,7 +274,12 @@ const COMPARATEURS = {
               technique: technique(x, y, 'entities', nom, 'relations', n) });
           },
         });
-        const proprietes = phrasesProprietes(PROPRIETES_ENTITE, a, b, { ignorer: ['attributes', 'relations'], lisible: (k, v) => (k === 'label' && v?.singular ? v.singular : v) });
+        const proprietes = phrasesProprietes(PROPRIETES_ENTITE, a, b, { ignorer: ['attributes', 'relations', 'label'] });
+        if (!egal(a.label, b.label)) {
+          const [sa, sb, pa, pb] = [a.label?.singular, b.label?.singular, a.label?.plural, b.label?.plural];
+          if (sa !== sb) proprietes.unshift(phrasePropriete(COMMUNES, 'label', sa, sb));
+          if (pa !== pb) proprietes.splice(sa !== sb ? 1 : 0, 0, phrasePropriete({ plural: ['libellé au pluriel', 'm'] }, 'plural', pa, pb));
+        }
         if (proprietes.length) {
           emettre({ nature: 'modification', chemin: pointeur('entities', nom), resume: `Modification de l'entité ${guillemets(libelle)} : ${proprietes.join(' ; ')}.`,
             technique: technique({ ...a, attributes: undefined, relations: undefined }, { ...b, attributes: undefined, relations: undefined }, 'entities', nom) });
@@ -271,12 +291,24 @@ const COMPARATEURS = {
       ajout: (nom, d) => emettre({ nature: 'ajout', chemin: pointeur('enums', nom), resume: `Ajout de la liste ${guillemets(libelleListe(nom, d))}.` }),
       suppression: (nom, d) => emettre({ nature: 'suppression', chemin: pointeur('enums', nom), resume: `Suppression de la liste ${guillemets(libelleListe(nom, d))}.` }),
       modification: (nom, a, b) => {
-        const codes = (d) => (Array.isArray(d) ? d : d.values.map((v) => v.code));
-        const ajoutes = codes(b).filter((c) => !codes(a).includes(c));
-        const retires = codes(a).filter((c) => !codes(b).includes(c));
-        const phrases = [...ajoutes.map((c) => `valeur ${c} ajoutée`), ...retires.map((c) => `valeur ${c} retirée`)];
-        if (!phrases.length) phrases.push(egal(codes(a), codes(b)) ? 'libellés des valeurs modifiés' : 'ordre des valeurs modifié');
-        emettre({ nature: 'modification', chemin: pointeur('enums', nom), resume: `Modification de la liste ${guillemets(nom)} : ${phrases.join(', ')}.`, technique: technique(a, b, 'enums', nom) });
+        const valeurs = (d) => (Array.isArray(d) ? d.map((code) => ({ code })) : d?.values ?? []);
+        const [va, vb] = [valeurs(a), valeurs(b)];
+        const libelleValeur = (v) => guillemets(v.label ?? v.code);
+        const phrases = [];
+        if (!Array.isArray(a) && !Array.isArray(b)) phrases.push(...phrasesProprietes(COMMUNES, a, b, { ignorer: ['values'] }));
+        for (const v of vb) {
+          const x = va.find((w) => w.code === v.code);
+          if (!x) phrases.push(`valeur ${libelleValeur(v)} ajoutée`);
+          else if (!egal(x, v)) {
+            const p = phrasesProprietes(COMMUNES, x, v, { ignorer: ['code'] });
+            phrases.push(`valeur ${libelleValeur(x)} modifiée${p.length ? ` (${p.join(', ')})` : ''}`);
+          }
+        }
+        for (const v of va) if (!vb.some((w) => w.code === v.code)) phrases.push(`valeur ${libelleValeur(v)} retirée`);
+        const codes = (l) => l.map((v) => v.code);
+        const memes = codes(va).length === codes(vb).length && codes(va).every((c) => codes(vb).includes(c));
+        if (memes && !egal(codes(va), codes(vb))) phrases.push('ordre des valeurs modifié');
+        emettre({ nature: 'modification', chemin: pointeur('enums', nom), resume: `Modification de la liste ${guillemets(libelleListe(nom, b))}${deuxPoints(phrases)}.`, technique: technique(a, b, 'enums', nom) });
       },
     });
   },
@@ -290,10 +322,10 @@ const COMPARATEURS = {
       modification: (nom, a, b) => {
         const libelle = b.label ?? nom;
         for (const f of (b.features ?? []).filter((x) => !(a.features ?? []).includes(x))) {
-          emettre({ nature: 'ajout', chemin: pointeur('roles', nom, 'features'), resume: `Le rôle ${guillemets(libelle)} a désormais accès à ${guillemets(L.fonctionnalite(module, f))}.` });
+          emettre({ nature: 'ajout', chemin: pointeur('roles', nom, 'features', b.features.indexOf(f)), resume: `Le rôle ${guillemets(libelle)} a désormais accès à ${guillemets(L.fonctionnalite(module, f))}.` });
         }
         for (const f of (a.features ?? []).filter((x) => !(b.features ?? []).includes(x))) {
-          emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'features'), resume: `Le rôle ${guillemets(libelle)} n'a plus accès à ${guillemets(L.fonctionnalite(module, f))}.` });
+          emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'features', a.features.indexOf(f)), resume: `Le rôle ${guillemets(libelle)} n'a plus accès à ${guillemets(L.fonctionnalite(module, f))}.` });
         }
         const detail = (d) => (typeof d === 'string' ? { access: d } : d ?? {});
         parCle(a.entities, b.entities, {
@@ -303,7 +335,7 @@ const COMPARATEURS = {
             const [dx, dy] = [detail(x), detail(y)];
             const resume = dx.access !== dy.access
               ? `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))} : ${ACCES[dx.access]} → ${ACCES[dy.access]}.`
-              : `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))} : ${phrasesProprietes(PROPRIETES_DROITS, dx, dy, { ignorer: ['access'] }).join(' ; ')}.`;
+              : `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))}${deuxPoints(phrasesProprietes(PROPRIETES_DROITS, dx, dy, { ignorer: ['access'] }))}.`;
             emettre({ nature: 'modification', chemin: pointeur('roles', nom, 'entities', e), resume, technique: technique(x, y, 'roles', nom, 'entities', e) });
           },
         });
@@ -329,7 +361,7 @@ const COMPARATEURS = {
           ignorer: ['toImplement'],
           lisible: (k, v) => (k === 'usage' ? USAGES[v] ?? v : k === 'entity' ? L.entite(module, v) : v),
         }));
-        sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('rules', nom), resume: `Modification de la règle ${decrire(nom, b)} : ${phrases.join(' ; ')}.`,
+        sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('rules', nom), resume: `Modification de la règle ${decrire(nom, b)}${deuxPoints(phrases)}.`,
           technique: technique(a, b, 'rules', nom) });
       },
     });
@@ -349,7 +381,7 @@ const COMPARATEURS = {
         });
         const alerte = a.version === b.version && !egal(a.payload, b.payload) ? ' (charge utile modifiée sans changement de version)' : '';
         sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('events', nom),
-          resume: `Modification de l'événement ${guillemets(b.label ?? nom)} : ${phrases.join(' ; ')}${alerte}.`, technique: technique(a, b, 'events', nom) });
+          resume: `Modification de l'événement ${guillemets(b.label ?? nom)}${deuxPoints(phrases)}${alerte}.`, technique: technique(a, b, 'events', nom) });
       },
     });
   },
@@ -363,7 +395,7 @@ const COMPARATEURS = {
       modification: (id, a, b) => {
         const i = indiceDe(apres.subscriptions, id);
         sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('subscriptions', i),
-          resume: `Modification de l'abonnement ${guillemets(b.label ?? id)} : ${phrasesProprietes(PROPRIETES_DIVERSES, a, b, { lisible }).join(' ; ')}.`, technique: technique(a, b, 'subscriptions', i) });
+          resume: `Modification de l'abonnement ${guillemets(b.label ?? id)}${deuxPoints(phrasesProprietes(PROPRIETES_DIVERSES, a, b, { lisible }))}.`, technique: technique(a, b, 'subscriptions', i) });
       },
     });
   },
@@ -384,7 +416,7 @@ const COMPARATEURS = {
       modification: (id, a, b) => {
         const i = indiceDe(apres[cle], id);
         sortie({ nature: 'modification', bloc, fichier, chemin: pointeur(cle, i),
-          resume: `Modification ${libelle} ${guillemets(b.label ?? id)} de ${guillemets(nom)} : ${phrasesProprietes(PROPRIETES_DIVERSES, a, b).join(' ; ')}.`, technique: technique(a, b, cle, i) });
+          resume: `Modification ${libelle} ${guillemets(b.label ?? id)} de ${guillemets(nom)}${deuxPoints(phrasesProprietes(PROPRIETES_DIVERSES, a, b))}.`, technique: technique(a, b, cle, i) });
       },
     });
     liste('menu', "de l'entrée de menu", (id, e) => `Ajout de l'entrée de menu ${guillemets(e.label ?? id)} dans ${guillemets(nom)}.`);
@@ -402,7 +434,7 @@ const COMPARATEURS = {
       ajout: (nom, n) => sortie({ nature: 'ajout', bloc, fichier, chemin: pointeur('notifications', nom), resume: `Ajout de la notification ${guillemets(n.label ?? nom)}${n.entity ? ` sur ${guillemets(L.entite(module, n.entity))}` : ''}.` }),
       suppression: (nom, n) => sortie({ nature: 'suppression', bloc, fichier, chemin: pointeur('notifications', nom), resume: `Suppression de la notification ${guillemets(n.label ?? nom)}.` }),
       modification: (nom, a, b) => sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('notifications', nom),
-        resume: `Modification de la notification ${guillemets(b.label ?? nom)} : ${phrasesProprietes(PROPRIETES_NOTIFICATION, a, b, { lisible: (k, v) => (k === 'entity' ? L.entite(module, v) : v) }).join(' ; ')}.`,
+        resume: `Modification de la notification ${guillemets(b.label ?? nom)}${deuxPoints(phrasesProprietes(PROPRIETES_NOTIFICATION, a, b, { lisible: (k, v) => (k === 'entity' ? L.entite(module, v) : v) }))}.`,
         technique: technique(a, b, 'notifications', nom) }),
     });
   },
@@ -422,7 +454,7 @@ const COMPARATEURS = {
           phrases.push(...[n('ajout') && `${pluriel(n('ajout'), 'étape ajoutée', 'étapes ajoutées')}`, n('suppression') && `${pluriel(n('suppression'), 'étape retirée', 'étapes retirées')}`,
             n('paire') && `${pluriel(n('paire'), 'étape modifiée', 'étapes modifiées')}`].filter(Boolean));
         }
-        sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('scenarios', i), resume: `Modification du scénario ${guillemets(b.label ?? id)} : ${phrases.join(' ; ')}.`, technique: technique(a, b, 'scenarios', i) });
+        sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('scenarios', i), resume: `Modification du scénario ${guillemets(b.label ?? id)}${deuxPoints(phrases)}.`, technique: technique(a, b, 'scenarios', i) });
       },
     });
   },
@@ -466,28 +498,68 @@ function comparerEcran(L, module, fichier, avant, apres, sortie) {
     for (const [s, v] of Object.entries(p.slots ?? {})) if (Array.isArray(v)) l[`slots/${s}`] = v;
     return l;
   };
+  // Ce que contient un composant ajouté ou retiré (ses enfants directs), pour ne rien taire.
+  const contenu = (ecran, noeud, ancetres) => {
+    const enfants = Object.values(sousListes(noeud)).flat().filter(estNoeud);
+    if (!enfants.length) return '';
+    const noms = enfants.map((n) => decrireComposant(L, module, ecran, n, [...ancetres, noeud]));
+    const montres = noms.length > 4 ? [...noms.slice(0, 3), `${pluriel(noms.length - 3, 'autre composant', 'autres composants')}`] : noms;
+    return ` (avec ${montres.length > 1 ? `${montres.slice(0, -1).join(', ')} et ${montres.at(-1)}` : montres[0]})`;
+  };
 
-  function comparerListe(la, lb, ancetresA, ancetresB, base) {
-    for (const o of aligner(la ?? [], lb ?? [], (x) => JSON.stringify(x), (x, y) => typeNoeud(x) === typeNoeud(y))) {
-      if (o.op === 'egal') continue;
-      if (o.op === 'ajout' || o.op === 'suppression') {
+  // Identité d'un composant d'une version à l'autre : l'attribut relié, la transition ou l'opération
+  // déclenchée, sinon le libellé. Sert à apparier un composant modifié avec sa nouvelle version.
+  const identite = (n) => {
+    const p = proprietesNoeud(n);
+    const v = p.bind ?? p.transition ?? (p.operation !== undefined ? `${p.operation}/${p.screen ?? ''}` : undefined)
+      ?? p.title ?? p.label ?? (typeof p.content === 'string' ? p.content : undefined);
+    return v === undefined ? null : `${typeNoeud(n)}:${JSON.stringify(v)}`;
+  };
+  // Deux composants du même type sans identité commune ne sont appariés que s'ils ne relient pas
+  // chacun un attribut différent : un champ « Objet » remplacé par un champ « Fin » est un retrait et un ajout.
+  const remplacement = (x, y) => typeof proprietesNoeud(x).bind === 'string' && typeof proprietesNoeud(y).bind === 'string'
+    && proprietesNoeud(x).bind !== proprietesNoeud(y).bind;
+
+  // Ajouts, retraits et modifications dans l'ordre de parcours ; les déplacements (même composant
+  // retiré ici, ajouté là) sont reconnus à la fin, sur tout l'écran.
+  const evenements = [];
+
+  function comparerListe(la = [], lb = [], ancetresA, ancetresB, base) {
+    const ops = aligner(la, lb, (x) => JSON.stringify(x), () => false);
+    const retraits = ops.filter((o) => o.op === 'suppression').map((o) => o.i);
+    const ajouts = ops.filter((o) => o.op === 'ajout').map((o) => o.j);
+    const paires = [];
+    const apparier = (accepte) => {
+      for (const j of [...ajouts]) {
+        if (retraits.some((i) => egal(la[i], lb[j]))) continue; // déplacement au sein de la liste
+        const i = retraits.find((k) => typeNoeud(la[k]) === typeNoeud(lb[j]) && accepte(la[k], lb[j]));
+        if (i === undefined) continue;
+        paires.push({ i, j });
+        retraits.splice(retraits.indexOf(i), 1);
+        ajouts.splice(ajouts.indexOf(j), 1);
+      }
+    };
+    apparier((x, y) => identite(x) !== null && identite(x) === identite(y));
+    apparier((x, y) => !remplacement(x, y));
+    const suite = [
+      ...paires.map((p) => ({ ...p, rang: p.j, op: 'paire' })),
+      ...retraits.map((i) => ({ i, rang: i, op: 'suppression' })),
+      ...ajouts.map((j) => ({ j, rang: j, op: 'ajout' })),
+    ].sort((u, v) => u.rang - v.rang || (u.op === 'suppression' ? -1 : 1));
+    for (const o of suite) {
+      if (o.op === 'paire') comparerNoeud(la[o.i], lb[o.j], ancetresA, ancetresB, `${base}/${o.j}`);
+      else {
         const ajout = o.op === 'ajout';
-        const noeud = ajout ? lb[o.j] : la[o.i];
-        const ecran = ajout ? apres : avant;
-        const ancetres = ajout ? ancetresB : ancetresA;
-        const [, genre] = nomComposant(typeNoeud(noeud));
-        const quoi = premiereMajuscule(decrireComposant(L, module, ecran, noeud, ancetres));
-        sortie({ nature: o.op, bloc, fichier, chemin: `${base}/${ajout ? o.j : o.i}`,
-          resume: `${quoi} ${accord(ajout ? 'ajouté' : 'retiré', genre)} ${lieu(ecran, ancetres, ajout ? 'dans' : 'de')}.`,
-          technique: [`${base}/${ajout ? o.j : o.i} ${ajout ? 'ajouté' : 'retiré'}`] });
-      } else comparerNoeud(la[o.i], lb[o.j], ancetresA, ancetresB, `${base}/${o.j}`);
+        evenements.push({ op: o.op, base, noeud: ajout ? lb[o.j] : la[o.i], ecran: ajout ? apres : avant, ancetres: ajout ? ancetresB : ancetresA,
+          chemin: `${base}/${ajout ? o.j : o.i}` });
+      }
     }
   }
 
   function comparerNoeud(x, y, ancetresA, ancetresB, chemin) {
     const type = typeNoeud(y);
     if (!estNoeud(x) || !estNoeud(y)) {
-      sortie({ nature: 'modification', bloc, fichier, chemin, resume: `Contenu modifié ${lieu(apres, ancetresB)}.`, technique: technique(x, y, ...chemin.slice(1).split('/')) });
+      evenements.push({ op: 'direct', changement: { nature: 'modification', bloc, fichier, chemin, resume: `Contenu modifié ${lieu(apres, ancetresB)}.`, technique: technique(x, y, ...chemin.slice(1).split('/')) } });
       return;
     }
     const [px, py] = [proprietesNoeud(x), proprietesNoeud(y)];
@@ -496,9 +568,9 @@ function comparerEcran(L, module, fichier, avant, apres, sortie) {
     if (phrases.length) {
       const [, genre] = nomComposant(type);
       const sansEnfants = (n) => ({ ...proprietesNoeud(n), content: Array.isArray(proprietesNoeud(n).content) ? undefined : proprietesNoeud(n).content, slots: undefined });
-      sortie({ nature: 'modification', bloc, fichier, chemin,
-        resume: `${premiereMajuscule(decrireComposant(L, module, apres, y, ancetresB))} ${accord('modifié', genre)} ${lieu(apres, ancetresB)} (${phrases.join(' ; ')}).`,
-        technique: technique(sansEnfants(x), sansEnfants(y), ...chemin.slice(1).split('/'), type) });
+      evenements.push({ op: 'direct', changement: { nature: 'modification', bloc, fichier, chemin,
+        resume: `${premiereMajuscule(decrireComposant(L, module, avant, x, ancetresA))} ${accord('modifié', genre)} ${lieu(apres, ancetresB)} (${phrases.join(' ; ')}).`,
+        technique: technique(sansEnfants(x), sansEnfants(y), ...chemin.slice(1).split('/'), type) } });
     }
     const [sx, sy] = [sousListes(x), sousListes(y)];
     for (const cle of new Set([...Object.keys(sx), ...Object.keys(sy)])) {
@@ -507,6 +579,35 @@ function comparerEcran(L, module, fichier, avant, apres, sortie) {
   }
 
   comparerListe(Array.isArray(avant.content) ? avant.content : [], Array.isArray(apres.content) ? apres.content : [], [], [], '/content');
+
+  // Un composant retiré à un endroit et ajouté tel quel ailleurs a été déplacé.
+  const deplaces = new Map();
+  for (const r of evenements.filter((e) => e.op === 'suppression')) {
+    const a = evenements.find((e) => e.op === 'ajout' && !deplaces.has(e) && egal(e.noeud, r.noeud));
+    if (a) { deplaces.set(a, r); deplaces.set(r, a); }
+  }
+  for (const e of evenements) {
+    if (e.op === 'direct') { sortie(e.changement); continue; }
+    const [, genre] = nomComposant(typeNoeud(e.noeud));
+    const quoi = premiereMajuscule(decrireComposant(L, module, e.ecran, e.noeud, e.ancetres));
+    if (deplaces.has(e)) {
+      if (e.op === 'ajout') continue;
+      const a = deplaces.get(e);
+      const dansA = contexteComposant(L, module, avant, e.ancetres, 'dans');
+      const dansB = contexteComposant(L, module, apres, a.ancetres, 'dans');
+      const deA = contexteComposant(L, module, avant, e.ancetres, 'de');
+      const ou = dansA === dansB
+        ? `au sein ${deA ? `${deA} ` : ''}de l'écran ${titre}`
+        : `${deA ?? 'du corps'} ${dansB ? dansB.replace(/^dans /, 'vers ') : 'vers le corps'} de l'écran ${titre}`;
+      sortie({ nature: 'modification', bloc, fichier, chemin: a.chemin, resume: `${quoi} ${accord('déplacé', genre)} ${ou}.`,
+        technique: [`${e.chemin} retiré`, `${a.chemin} ajouté`] });
+      continue;
+    }
+    const ajout = e.op === 'ajout';
+    sortie({ nature: e.op, bloc, fichier, chemin: e.chemin,
+      resume: `${quoi} ${accord(ajout ? 'ajouté' : 'retiré', genre)} ${lieu(e.ecran, e.ancetres, ajout ? 'dans' : 'de')}${contenu(e.ecran, e.noeud, e.ancetres)}.`,
+      technique: [`${e.chemin} ${ajout ? 'ajouté' : 'retiré'}`] });
+  }
 }
 
 // ---- Workflow --------------------------------------------------------------------------------------
@@ -535,7 +636,7 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
   parCle(parId(avant.transitions), parId(apres.transitions), {
     ajout: (id, t) => {
       const i = indiceDe(apres.transitions, id);
-      const precisions = [`de ${etats(t.from)} vers ${etat(t.to)}`];
+      const precisions = [t.from === undefined ? `vers ${etat(t.to)}` : `de ${etats(t.from)} vers ${etat(t.to)}`];
       if (t.roles?.length) precisions.push(`permise ${roles(t.roles)}`);
       if (t.requires?.length) precisions.push(`exige ${membres(t.requires)}`);
       if (t.approval) precisions.push(`circuit d'approbation ${circuit(t.approval)}`);
@@ -568,7 +669,8 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
         else if (cle === 'when') {
           if (a.when === undefined) emettreT(cle, `${T} est désormais soumise à ${condition(b.when)}.`, 'ajout');
           else if (b.when === undefined) emettreT(cle, `${T} n'est plus soumise à ${condition(a.when)}.`, 'suppression');
-          else emettreT(cle, `La condition de la transition ${guillemets(b.label ?? id)} change : ${condition(b.when)}.`);
+          else if (b.when?.rule && b.when.rule !== a.when?.rule) emettreT(cle, `${T} est désormais soumise à ${condition(b.when)} (au lieu de ${condition(a.when)}).`);
+          else emettreT(cle, `La condition de la transition ${guillemets(b.label ?? id)} est modifiée.`);
         } else if (cle === 'approval') {
           if (a.approval === undefined) emettreT(cle, `${T} passe désormais par le circuit d'approbation ${circuit(b.approval)}.`, 'ajout');
           else if (b.approval === undefined) emettreT(cle, `${T} ne passe plus par le circuit d'approbation ${circuit(a.approval)}.`, 'suppression');
@@ -586,6 +688,14 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
     },
   });
 
+  // Mêmes transitions dans un autre ordre (ordre des boutons d'action).
+  const ids = (l) => (l ?? []).map((t) => t.id);
+  const [ia, ib] = [ids(avant.transitions), ids(apres.transitions)];
+  if (!egal(ia, ib) && ia.length === ib.length && ia.every((x) => ib.includes(x))) {
+    const libelleT = (id) => (apres.transitions ?? []).find((t) => t.id === id)?.label ?? id;
+    emettre({ nature: 'modification', chemin: '/transitions', resume: `Workflow ${libelleWf} : ordre des transitions modifié (${enumerer(ib.map(libelleT))}).` });
+  }
+
   // Circuits d'approbation, par nom ; leurs étapes, par libellé.
   parCle(avant.approvals, apres.approvals, {
     ajout: (nom, c) => emettre({ nature: 'ajout', chemin: pointeur('approvals', nom), resume: `Ajout du circuit d'approbation ${guillemets(c.label ?? nom)} (${pluriel((c.steps ?? []).length, 'étape')}).` }),
@@ -602,18 +712,35 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
       const etapes = (l) => (l ?? []).map((s, i) => ({ ...s, id: cle(s, i) }));
       const [ea, eb] = [etapes(a.steps), etapes(b.steps)];
       const approbateur = (s) => (s.approver?.role ? `rôle ${guillemets(L.role(module, s.approver.role))}` : s.approver?.rule ? `règle ${guillemets(L.regle(module, s.approver.rule, fonctionnalites))}` : null);
+      // Une étape retirée et une étape ajoutée au même rang, avec le même approbateur : étape renommée.
+      const ajoutees = eb.filter((s) => !ea.some((x) => x.id === s.id));
+      const retirees = ea.filter((s) => !eb.some((x) => x.id === s.id));
+      const renommees = new Map();
+      for (const r of retirees) {
+        const n = ajoutees.find((s) => !renommees.has(s) && indiceDe(eb, s.id) === indiceDe(ea, r.id) && egal(s.approver, r.approver));
+        if (n) { renommees.set(n, r); renommees.set(r, n); }
+      }
+      const modifierEtape = (x, y, i, renommage) => {
+        const { id: _x, label: lx, ...sx } = x;
+        const { id: _y, label: ly, ...sy } = y;
+        const phrases = phrasesProprietes(PROPRIETES_ETAPE, sx, sy);
+        const debut = renommage ? `L'étape ${guillemets(lx ?? x.id)} du circuit d'approbation ${C} s'appelle désormais ${guillemets(ly ?? y.id)}`
+          : `Étape ${guillemets(ly ?? y.id)} du circuit d'approbation ${C}`;
+        emettre({ nature: 'modification', chemin: pointeur('approvals', nom, 'steps', i),
+          resume: renommage ? `${debut}${phrases.length ? ` (${phrases.join(' ; ')})` : ''}.` : `${debut}${deuxPoints(phrases)}.`,
+          technique: technique({ ...sx, label: lx }, { ...sy, label: ly }, 'approvals', nom, 'steps', i) });
+      };
       parCle(parId(ea), parId(eb), {
-        ajout: (id, s) => emettre({ nature: 'ajout', chemin: pointeur('approvals', nom, 'steps', indiceDe(eb, id)),
-          resume: `Ajout de l'étape ${guillemets(s.label ?? id)} au circuit d'approbation ${C}${approbateur(s) ? ` (approbateur : ${approbateur(s)})` : ''}.` }),
-        suppression: (id, s) => emettre({ nature: 'suppression', chemin: pointeur('approvals', nom, 'steps', indiceDe(ea, id)), resume: `Retrait de l'étape ${guillemets(s.label ?? id)} du circuit d'approbation ${C}.` }),
-        modification: (id, x, y) => {
-          const i = indiceDe(eb, id);
-          const { id: _x, ...sx } = x;
-          const { id: _y, ...sy } = y;
-          emettre({ nature: 'modification', chemin: pointeur('approvals', nom, 'steps', i),
-            resume: `Étape ${guillemets(y.label ?? id)} du circuit d'approbation ${C} : ${phrasesProprietes(PROPRIETES_ETAPE, sx, sy).join(' ; ')}.`,
-            technique: technique(sx, sy, 'approvals', nom, 'steps', i) });
+        ajout: (id, s) => {
+          if (renommees.has(s)) { modifierEtape(renommees.get(s), s, indiceDe(eb, id), true); return; }
+          emettre({ nature: 'ajout', chemin: pointeur('approvals', nom, 'steps', indiceDe(eb, id)),
+            resume: `Ajout de l'étape ${guillemets(s.label ?? id)} au circuit d'approbation ${C}${approbateur(s) ? ` (approbateur : ${approbateur(s)})` : ''}.` });
         },
+        suppression: (id, s) => {
+          if (renommees.has(s)) return;
+          emettre({ nature: 'suppression', chemin: pointeur('approvals', nom, 'steps', indiceDe(ea, id)), resume: `Retrait de l'étape ${guillemets(s.label ?? id)} du circuit d'approbation ${C}.` });
+        },
+        modification: (id, x, y) => modifierEtape(x, y, indiceDe(eb, id), false),
       });
       if (!egal(ea.map((s) => s.id), eb.map((s) => s.id)) && ea.length === eb.length && ea.every((s) => eb.some((t) => t.id === s.id))) {
         emettre({ nature: 'modification', chemin: pointeur('approvals', nom, 'steps'), resume: `Circuit d'approbation ${C} : ordre des étapes modifié (${enumerer(eb.map((s) => s.id))}).` });
@@ -662,7 +789,7 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie) {
   const diff = technique(avant, apres);
   const objets = (v) => v && typeof v === 'object' && !Array.isArray(v);
   const phrases = objets(avant) && objets(apres) ? phrasesProprietes(PROPRIETES_DIVERSES, avant, apres) : [pluriel(diff.length, 'changement')];
-  sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom} : ${phrases.join(' ; ')}.`, technique: diff });
+  sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom}${deuxPoints(phrases)}.`, technique: diff });
 }
 
 /**
@@ -671,7 +798,9 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie) {
  */
 export function comparer(avant, apres, { journal = [] } = {}) {
   const changements = [];
-  const sortie = (c) => changements.push(c);
+  // Le détail technique ne manque jamais : à défaut de différences calculées, le pointeur de l'élément.
+  const QUOI = { ajout: 'ajouté', suppression: 'retiré', modification: 'modifié' };
+  const sortie = (c) => changements.push(c.technique?.length || !QUOI[c.nature] ? c : { ...c, technique: [`${c.chemin || '/'} ${QUOI[c.nature]}`] });
   let reference = avant;
   const renommages = journal.filter((j) => j.operation.op === 'renommer');
   if (renommages.length) {
@@ -683,13 +812,13 @@ export function comparer(avant, apres, { journal = [] } = {}) {
       let quoi = `${GENRES[operation.genre]} ${guillemets(operation.ancien)}`;
       if (operation.genre === 'membre') {
         const e = avant.fichiers.get(`modules/${operation.module}/domain.json`)?.entities?.[operation.entite];
-        const genre = e?.relations?.[operation.ancien] ? 'la relation' : "l'attribut";
+        const genre = e?.relations?.[operation.ancien] ? 'de la relation' : "de l'attribut";
         quoi = `${genre} ${guillemets(operation.ancien)} de ${guillemets(L.entite(operation.module, operation.entite))}`;
       }
       const liste = modifications ?? [];
       const lieux = [...new Set(liste.map((m) => decrireLieu(m.fichier, pointeur(...m.chemin), lireApres)))];
       sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles' }[operation.genre], fichier: '', chemin: '',
-        resume: `Renommage de ${quoi} en ${guillemets(operation.nouveau)} (${pluriel(liste.length, 'référence mise à jour', 'références mises à jour')}).`,
+        resume: `Renommage ${quoi} en ${guillemets(operation.nouveau)} (${pluriel(liste.length, 'référence mise à jour', 'références mises à jour')}).`,
         ...(lieux.length ? { details: lieux } : {}),
         ...(liste.length ? { technique: liste.map((m) => `${m.fichier} ${pointeur(...m.chemin)} : ${m.avant} → ${m.apres}`) } : {}) });
     }
@@ -702,8 +831,14 @@ export function comparer(avant, apres, { journal = [] } = {}) {
     if (egal(a, b)) continue;
     const { sorte, module } = sorteDeFichier(fichier);
     const comparateur = COMPARATEURS[sorte];
+    const avantFichier = changements.length;
     if (comparateur) comparateur(L, module, fichier, a ?? {}, b ?? {}, sortie);
     else comparaisonGenerique(L, sorte, module, fichier, a, b, sortie);
+    // Le fichier a changé mais aucun comparateur n'a su le dire : on le signale quand même.
+    if (changements.length === avantFichier) {
+      sortie({ nature: 'modification', bloc: 'autre', fichier, chemin: '',
+        resume: `${decrireLieu(fichier, '', lecteurEspace(apres))} : modification de forme (ordre ou écriture), voir le détail technique.`, technique: technique(a, b) });
+    }
   }
   return changements;
 }

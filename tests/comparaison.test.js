@@ -77,7 +77,7 @@ describe('workflow', () => {
     assert.deepEqual(c.map((x) => x.resume), [
       'Ajout de la transition « Archiver » au workflow « Cycle de vie d\'une réservation » (de « Validée » ou « Rejetée » vers « Annulée », permise au rôle « Gestionnaire des salles »).',
       'Étape « Chef de service » du circuit d\'approbation « Validation d\'une réservation » : délai retiré.',
-      'Workflow « Cycle de vie d\'une réservation » : états modifiables : « Brouillon » → « Brouillon », « Soumise ».',
+      'Workflow « Cycle de vie d\'une réservation » : états modifiables : ajout de « Soumise ».',
     ]);
     assert.deepEqual(c.map((x) => x.technique), [
       ['/transitions/4 ajouté'],
@@ -171,5 +171,94 @@ describe('lieux lisibles', () => {
   test('la console donne le lieu et le message, puis le fichier, le pointeur et le code', () => {
     const texte = formaterAnomalies([{ gravite: 'erreur', code: 'reference-inconnue', fichier: 'modules/reservations/domain.json', chemin: '/entities/Salle/display', message: 'attribut inconnu' }], { lire });
     assert.equal(texte, 'ERREUR  Entité « Salle », attribut d\'affichage\n  attribut inconnu\n  modules/reservations/domain.json /entities/Salle/display [reference-inconnue]');
+  });
+});
+
+describe('cas variés : le résumé dit exactement ce qui a changé', () => {
+  const ecran = base.fichiers.get(ECRAN);
+  const wf = base.fichiers.get(WORKFLOW);
+  const copie = (x) => structuredClone(x);
+  const contenuCarte = () => copie(ecran.content[1].columns.content[1].card.content);
+
+  test('suppression au milieu puis modification du suivant : pas d\'appariement trompeur', () => {
+    assert.deepEqual(resumes([
+      { op: 'supprimer', fichier: ECRAN, chemin: `${CARTE}/content/2` },
+      { op: 'remplacer', fichier: ECRAN, chemin: `${CARTE}/content/2/field/hint`, valeur: 'Toujours' },
+    ]), [
+      'Champ « participants » retiré de la carte « Détail » de l\'écran « Réservations à valider ».',
+      'Champ « commentaire » modifié dans la carte « Détail » de l\'écran « Réservations à valider » (indication : « Obligatoire en cas de rejet » → « Toujours »).',
+    ]);
+  });
+
+  test('un champ remplacé par un autre est un retrait et un ajout', () => {
+    assert.deepEqual(resumes([{ op: 'remplacer', fichier: ECRAN, chemin: `${CARTE}/content/0`, valeur: { field: { bind: 'fin' } } }]), [
+      'Champ « objet » retiré de la carte « Détail » de l\'écran « Réservations à valider ».',
+      'Champ « fin » ajouté dans la carte « Détail » de l\'écran « Réservations à valider ».',
+    ]);
+  });
+
+  test('déplacements : dans la même carte, hors de la carte', () => {
+    const interne = contenuCarte();
+    interne.push(interne.shift());
+    assert.deepEqual(resumes([{ op: 'remplacer', fichier: ECRAN, chemin: `${CARTE}/content`, valeur: interne }]),
+      ['Champ « objet » déplacé au sein de la carte « Détail » de l\'écran « Réservations à valider ».']);
+    const tout = copie(ecran.content);
+    tout.push(tout[1].columns.content[1].card.content.shift());
+    const c = changements([{ op: 'remplacer', fichier: ECRAN, chemin: '/content', valeur: tout }]);
+    assert.deepEqual(c.map((x) => x.resume), ['Champ « objet » déplacé de la carte « Détail » vers le corps de l\'écran « Réservations à valider ».']);
+    assert.deepEqual(c[0].technique, [`${CARTE}/content/0 retiré`, '/content/2 ajouté']);
+  });
+
+  test('composant retiré avec son contenu ; libellé modifié nommé par l\'ancien', () => {
+    assert.deepEqual(resumes([
+      { op: 'supprimer', fichier: ECRAN, chemin: `${CARTE}/content/1` },
+      { op: 'remplacer', fichier: ECRAN, chemin: `${CARTE}/slots/footer/0/button/content`, valeur: 'Refuser' },
+    ]), [
+      'Ligne retirée de la carte « Détail » de l\'écran « Réservations à valider » (avec champ « Début » et champ « fin »).',
+      'Bouton « Rejeter » modifié dans la carte « Détail » de l\'écran « Réservations à valider » (texte : « Rejeter » → « Refuser »).',
+    ]);
+  });
+
+  test('colonnes d\'un tableau : ce qui entre et ce qui sort', () => {
+    assert.deepEqual(resumes([{ op: 'ajouter', fichier: ECRAN, chemin: '/content/1/columns/content/0/table/bind/-', valeur: 'fin' }]),
+      ['Tableau modifié dans l\'écran « Réservations à valider » (donnée affichée : ajout de « fin »).']);
+  });
+
+  test('libellés : pluriel d\'une entité, liste de valeurs et ses valeurs', () => {
+    assert.deepEqual(resumes([
+      { op: 'remplacer', fichier: 'modules/reservations/domain.json', chemin: '/entities/Salle/label/plural', valeur: 'Salles de réunion' },
+      { op: 'remplacer', fichier: 'modules/reservations/domain.json', chemin: '/enums/StatutReservation/label', valeur: 'Statut' },
+      { op: 'remplacer', fichier: 'modules/reservations/domain.json', chemin: '/enums/StatutReservation/values/0/label', valeur: 'En préparation' },
+    ]), [
+      'Modification de l\'entité « Salle » : libellé au pluriel : « Salles » → « Salles de réunion ».',
+      'Modification de la liste « Statut » : libellé : « Statut d\'une réservation » → « Statut » ; valeur « Brouillon » modifiée (libellé : « Brouillon » → « En préparation »).',
+    ]);
+  });
+
+  test('workflow : étape renommée, transitions réordonnées', () => {
+    const transitions = copie(wf.transitions);
+    transitions.push(transitions.shift());
+    assert.deepEqual(resumes([
+      { op: 'remplacer', fichier: WORKFLOW, chemin: '/approvals/circuit-validation/steps/0/label', valeur: 'Chef' },
+      { op: 'remplacer', fichier: WORKFLOW, chemin: '/transitions', valeur: transitions },
+    ]), [
+      'Workflow « Cycle de vie d\'une réservation » : ordre des transitions modifié (« Valider », « Rejeter », « Annuler » et « Soumettre »).',
+      'L\'étape « Chef de service » du circuit d\'approbation « Validation d\'une réservation » s\'appelle désormais « Chef ».',
+    ]);
+  });
+
+  test('renommage d\'un rôle : « du rôle », lieux lisibles', () => {
+    const [c] = changements([{ op: 'renommer', genre: 'role', module: M, ancien: 'directeur', nouveau: 'direction' }]);
+    assert.match(c.resume, /^Renommage du rôle « directeur » en « direction » \(\d+ références? mises? à jour\)\.$/);
+    assert.ok(c.details.includes('Manifeste du projet, rôle de l\'application « Directeur »'), c.details.join('\n'));
+  });
+
+  test('tout changement a un détail technique', () => {
+    const c = changements([
+      { op: 'supprimer', fichier: 'modules/reservations/domain.json', chemin: '/entities/Reservation/attributes/commentaire' },
+      { op: 'supprimer', fichier: 'modules/reservations/roles.json', chemin: '/roles/gestionnaire/features/0' },
+    ]);
+    assert.ok(c.length >= 2 && c.every((x) => x.technique?.length), JSON.stringify(c, null, 1));
+    assert.ok(c.some((x) => x.technique.includes('/roles/gestionnaire/features/0 retiré')));
   });
 });

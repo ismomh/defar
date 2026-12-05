@@ -96,6 +96,11 @@ describe('proposition et décision', () => {
     assert.deepEqual(p.lignes[0].signalements, ['suppression']);
     assert.equal(p.valide, false, 'la relation Salle.type cite encore l\'entité supprimée');
     assert.ok(p.introduites.some((a) => a.gravite === 'erreur'));
+    // Chaque anomalie dit où elle se trouve en termes du modèle ; fichier, pointeur et code restent là.
+    const surSalle = p.introduites.find((a) => a.chemin === '/entities/Salle/attributes/type/reference');
+    assert.equal(surSalle.lieu, 'Entité « Salle », attribut « type »');
+    assert.equal(surSalle.code, 'reference-inconnue');
+    assert.ok(p.introduites.some((a) => a.lieu === 'Écran « Types de salle »'));
   });
 
   test('une opération impossible est refusée avec son indice', async () => {
