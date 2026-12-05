@@ -54,6 +54,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `entree-menu-inconnue` | app.json | Une entrée `module:id` du menu existe dans une fonctionnalité de ce module |
 | `role-non-declare` | module.json | Chaque rôle exporté est déclaré dans `roles.json` |
 | `droit-attribut-incoherent` | roles.json | Un attribut n'a pas plus de droits que son entité |
+| `affichage-non-servi` ⚠ | domain.json | L'attribut d'affichage (`display`) est un attribut, enregistré ou calculé, que les cibles savent afficher : ni une relation ni un fichier (sinon l'enregistrement serait désigné par « libellé + fin de l'identifiant ») |
 | `fonctionnalite-sans-role` ⚠ | module.json | Chaque fonctionnalité est accessible à au moins un rôle |
 | `ecran-introuvable` | feature.json | L'écran ouvert par une entrée de menu existe dans une fonctionnalité du module |
 | `ecran-en-double`, `nom-ecran-incoherent` | screens/*.json | Identifiant d'écran unique dans le module, égal au nom du fichier |

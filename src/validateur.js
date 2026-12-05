@@ -13,6 +13,7 @@ import {
   verifierIdentite, verifierOperateursDeSession, verifierDomaineExecution, verifierAppelNotification, noterNotificationUtilisee, verifierNotifications,
   indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude,
 } from './validateur-execution.js';
+import { verifierBesoin } from './validateur-besoin.js';
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
 // Icônes connues de wf (registre importé de wf, depuis la 0.8.0) ; registre sans liste : pas de contrôle.
@@ -90,6 +91,7 @@ class Verification {
       verifierCompletude(this, m);
     }
     verifierEssai(this);
+    verifierBesoin(this);
     this.verifierCycles();
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
     if (!this.projet.catalogueFourni && nonVerifies.length) {
@@ -329,6 +331,17 @@ class Verification {
       if (entite.display && !this.membre(entite, entite.display)) {
         this.erreur('reference-inconnue', fichier, pointeur(...base, 'display'),
           `l'attribut d'affichage « ${entite.display} » n'existe pas dans « ${nomEntite} »`);
+      } else if (entite.display) {
+        // Les socles affichent un attribut, enregistré ou calculé, mais ni une relation ni un fichier :
+        // l'enregistrement serait alors désigné par « <libellé> <fin de l'identifiant> ».
+        const attribut = entite.attributes?.[entite.display];
+        if (!attribut) {
+          this.avertissement('affichage-non-servi', fichier, pointeur(...base, 'display'),
+            `« ${entite.display} » est une relation : aucune cible ne sait l'afficher, « ${nomEntite} » serait désigné par son libellé et la fin de son identifiant ; choisissez un attribut (au besoin calculé, ex. le nom de la cible)`);
+        } else if (attribut.type === 'file' || attribut.type === 'image') {
+          this.avertissement('affichage-non-servi', fichier, pointeur(...base, 'display'),
+            `« ${entite.display} » est un fichier : aucune cible ne sait l'afficher, « ${nomEntite} » serait désigné par son libellé et la fin de son identifiant ; choisissez un attribut de texte, de nombre ou de date`);
+        }
       }
 
       for (const nom of Object.keys(entite.relations ?? {})) {

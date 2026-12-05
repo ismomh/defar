@@ -628,7 +628,7 @@ export function verifierScenarios(v, m) {
 }
 
 /** Élément du module désigné par un chemin de covers (rules.x, entities.X, subscriptions.id…) : problème ou null. */
-function elementInconnu(v, m, element) {
+export function elementInconnu(v, m, element) {
   const [categorie, nom, ...reste] = element.split('.');
   if (categorie === 'rules') return v.regles(m) && !v.regles(m).has(nom) ? `la règle « ${nom} » n'existe pas dans le module` : null;
   if (categorie === 'entities') {

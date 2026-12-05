@@ -122,6 +122,23 @@ describe('domaine', () => {
     attendre(r, { code: 'absent-de-uses', fichier: DOMAINE, chemin: '/entities/Reservation/relations/service/target', gravite: 'avertissement' });
   });
 
+  test('attribut d\'affichage relation : avertissement', () => {
+    const r = verifier(reference, (p) => { dom(p).Reservation.display = 'salle'; });
+    assert.equal(r.valide, true);
+    attendre(r, { code: 'affichage-non-servi', fichier: DOMAINE, chemin: '/entities/Reservation/display', gravite: 'avertissement' });
+  });
+
+  test('attribut d\'affichage fichier : avertissement', () => {
+    const r = verifier(reference, (p) => { dom(p).Salle.display = 'photo'; });
+    assert.equal(r.valide, true);
+    attendre(r, { code: 'affichage-non-servi', fichier: DOMAINE, chemin: '/entities/Salle/display', gravite: 'avertissement' });
+  });
+
+  test('attribut d\'affichage calculé : servi par les cibles, sans avertissement', () => {
+    const r = verifier(reference, (p) => { dom(p).Reservation.display = 'duree'; });
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+  });
+
   test('les variables des opérateurs de liste ne sont pas confondues avec les attributs', () => {
     const r = verifier(reference, (p) => {
       dom(p).Reservation.constraints.push({ rule: 'expr', expr: { all: [{ var: 'demandeur' }, { var: 'actif' }] }, message: 'test' });

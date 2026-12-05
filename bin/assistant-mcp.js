@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { existsSync, mkdirSync } from 'node:fs';
 import { lireReference, ouvrirSession, SCHEMA_OPERATION } from '../src/assistant/outils.js';
 import { ErreurEdition } from '../src/edition.js';
+import { masquerTenusAEcart, verifierPourAssistant } from '../src/assistant/scenarios.js';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { catalogue: { type: 'string', short: 'c' } } });
 if (positionals.length !== 1) {
@@ -47,7 +48,8 @@ const OUTILS = [
     name: 'projet_lire',
     description: 'Contenu d\'un fichier de métadonnées du projet (JSON), par exemple modules/reservations/domain.json.',
     inputSchema: { type: 'object', properties: { fichier: { type: 'string' } }, required: ['fichier'] },
-    executer: ({ fichier }) => session.lire(fichier),
+    // Les scénarios tenus à l'écart (holdout) ne sont pas montrés à l'IA.
+    executer: ({ fichier }) => masquerTenusAEcart(fichier, session.lire(fichier)),
   },
   {
     name: 'catalogue_resume',
@@ -74,6 +76,19 @@ const OUTILS = [
     executer: async () => session.valider(),
   },
   {
+    name: 'scenarios_jouer',
+    description: 'Joue les scénarios du projet sur le moteur de référence (aperçu, données en mémoire, rien n\'est écrit) : tous, ceux d\'une fonctionnalité, ou un seul. Rend les scénarios réussis et, pour chaque échec, l\'étape et les écarts constatés, ainsi que les parties à implémenter encore absentes (leur comportement par défaut a servi). Avec « proposition », joue sur le projet tel que cette proposition en attente le laisserait, avant que l\'analyste ne l\'accepte. Sert aussi à sonder le modèle : un scénario ajouté par une proposition se joue avant acceptation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        fonctionnalite: { type: 'string', description: 'Fonctionnalité dont jouer les scénarios (ex. saisir-demandes ou conges:saisir-demandes)' },
+        scenario: { type: 'string', description: 'Identifiant d\'un seul scénario (ex. demande-nominale)' },
+        proposition: { type: 'string', description: 'Identifiant d\'une proposition en attente : jouer sur le projet tel qu\'elle le laisserait' },
+      },
+    },
+    executer: (entree) => session.jouerScenarios(entree),
+  },
+  {
     name: 'proposer',
     description: 'Propose des changements, sous forme d\'opérations typées, pour répondre à une demande de l\'analyste. Rien n\'est écrit : la plateforme applique les opérations sur une copie, calcule un résumé par changement, signale ce qui sort du périmètre déclaré, ce qui est supposé et ce qui supprime, et valide le résultat. Si des anomalies sont introduites, corrigez-les par une nouvelle proposition complète. Quand un point est ambigu, demandez un exemple concret à l\'analyste plutôt que de supposer.',
     inputSchema: {
@@ -88,6 +103,7 @@ const OUTILS = [
     // La réponse ne répète pas les opérations (l'assistant vient de les écrire) : une grosse proposition
     // resterait sinon illisible pour le client, qui n'y verrait plus la validité ni les anomalies.
     executer: async (entree) => {
+      verifierPourAssistant(entree);
       const { lignes, ...p } = await session.proposer(entree);
       return { ...p, lignes: lignes.map(({ operation, ...l }) => ({ ...l, op: operation.op })) };
     },
@@ -117,7 +133,7 @@ async function traiter(message) {
       protocolVersion: params?.protocolVersion ?? '2025-06-18',
       capabilities: { tools: {} },
       serverInfo: { name: 'defar-assistant', version: '0.1.0' },
-      instructions: 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume), proposez des changements par opérations typées (proposer), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter).',
+      instructions: 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume), proposez des changements par opérations typées (proposer), jouez les scénarios (scenarios_jouer, au besoin sur la proposition avant acceptation), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter).',
     });
   }
   if (method === 'ping') return repondre(id, {});

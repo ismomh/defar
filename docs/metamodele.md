@@ -104,7 +104,7 @@ Le domaine est défini au niveau du module, dans `domain.json`. Il décrit le m�
 
 Chaque entité comporte :
 
-- **Identité** : nom technique, libellé (singulier et pluriel), description, attribut d'affichage (ex. le nom d'une salle).
+- **Identité** : nom technique, libellé (singulier et pluriel), description, attribut d'affichage (ex. le nom d'une salle). L'attribut d'affichage peut être calculé (ex. « agent et période » d'une demande) ; une relation ou un fichier ne peut pas servir (avertissement `affichage-non-servi`), et l'enregistrement est alors désigné par son libellé suivi de la fin de son identifiant.
 - **Attributs** : liste typée (voir ci-dessous).
 - **Relations** vers d'autres entités du module ou vers les entités publiques d'un module dépendant.
 - **Contraintes** portant sur plusieurs attributs.

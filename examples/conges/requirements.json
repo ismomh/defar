@@ -1,0 +1,232 @@
+{
+  "$schema": "https://fabrique.local/schemas/requirements/v1.json",
+  "statement": "Une direction veut gérer les demandes de congés de ses agents. Un agent saisit une demande (type : congé annuel, maladie, exceptionnel ; dates de début et de fin ; motif facultatif). Le nombre de jours ouvrés est calculé. Le solde de congé annuel de l'agent ne peut pas devenir négatif. Le chef de service valide ou refuse (motif obligatoire en cas de refus) ; au-delà de 10 jours, la DRH valide aussi. Une demande validée peut être annulée par l'agent avant son début. Les agents voient leurs demandes ; le chef de service voit celles de son service ; la DRH voit tout et tient les soldes. Un tableau de bord montre les absences du mois par service.",
+  "requirements": [
+    {
+      "id": "E1",
+      "text": "Un agent saisit une demande de congé.",
+      "realizedBy": ["conges:entities.DemandeConge", "conges:features.saisir-demandes", "conges:screens.demande-detail", "conges:roles.demandeur"],
+      "verifiedBy": ["conges:demande-nominale"]
+    },
+    {
+      "id": "E2",
+      "text": "Une demande a un type : congé annuel, maladie ou exceptionnel.",
+      "realizedBy": ["conges:enums.TypeConge", "conges:entities.DemandeConge.attributes.type"],
+      "verifiedBy": ["conges:demande-nominale", "conges:solde-insuffisant", "conges:solde-cas-limites"]
+    },
+    {
+      "id": "E3",
+      "text": "Une demande a une date de début et une date de fin, et un motif facultatif.",
+      "realizedBy": ["conges:entities.DemandeConge.attributes.dateDebut", "conges:entities.DemandeConge.attributes.dateFin", "conges:entities.DemandeConge.attributes.motif"],
+      "verifiedBy": ["conges:demande-nominale", "conges:dates-incoherentes"]
+    },
+    {
+      "id": "E4",
+      "text": "Le nombre de jours ouvrés est calculé.",
+      "realizedBy": ["conges:entities.DemandeConge.attributes.joursOuvres", "conges:entities.JourFerie"],
+      "verifiedBy": ["conges:demande-nominale", "conges:jours-ouvres-et-feries", "conges:jours-ouvres-cas-limites"]
+    },
+    {
+      "id": "E5",
+      "text": "Le solde de congé annuel de l'agent ne peut pas devenir négatif.",
+      "realizedBy": ["conges:rules.soldeSuffisant", "conges:entities.SoldeConge", "conges:entities.SoldeConge.attributes.solde", "conges:entities.SoldeConge.attributes.joursPris"],
+      "verifiedBy": ["conges:solde-insuffisant", "conges:solde-cas-limites", "conges:tenir-les-soldes", "conges:solde-revu-a-la-validation"],
+      "note": "Deux opérations peuvent casser l'invariant : une demande (règle soldeSuffisant, refaite à chaque transition) et une baisse des droits par la DRH (contrainte « solde ≥ 0 » sur SoldeConge, ajoutée à la relecture critique)."
+    },
+    {
+      "id": "E6",
+      "text": "Le chef de service valide ou refuse la demande.",
+      "realizedBy": ["conges:features.saisir-demandes", "conges:features.valider-demandes", "conges:rules.chefDeLAgent", "conges:rules.aTraiter", "conges:screens.demande-validation", "conges:roles.responsable"],
+      "verifiedBy": ["conges:demande-nominale", "conges:chef-de-l-agent", "conges:refus-motive", "conges:demandes-a-valider", "conges:cloisonnement-des-decisions"]
+    },
+    {
+      "id": "E7",
+      "text": "Le motif est obligatoire en cas de refus.",
+      "realizedBy": ["conges:entities.DemandeConge.attributes.motifRefus"],
+      "verifiedBy": ["conges:refus-motive", "conges:solde-revu-a-la-validation"]
+    },
+    {
+      "id": "E8",
+      "text": "Au-delà de 10 jours, la DRH valide aussi.",
+      "realizedBy": ["conges:rules.plusDeJoursQue", "conges:roles.drh"],
+      "verifiedBy": ["conges:au-dela-de-dix-jours", "conges:drh-propre-demande"]
+    },
+    {
+      "id": "E9",
+      "text": "Une demande validée peut être annulée par l'agent avant son début.",
+      "realizedBy": ["conges:rules.annulable"],
+      "verifiedBy": ["conges:annulation-avant-debut", "conges:solde-cas-limites"]
+    },
+    {
+      "id": "E10",
+      "text": "Les agents voient leurs demandes.",
+      "realizedBy": ["conges:rules.mesDemandes", "conges:screens.demande-list"],
+      "verifiedBy": ["conges:perimetres"]
+    },
+    {
+      "id": "E11",
+      "text": "Le chef de service voit les demandes de son service.",
+      "realizedBy": ["conges:rules.demandesDeMonService", "conges:screens.demande-service-list", "rh-socle:rules.sameStructureAs"],
+      "verifiedBy": ["conges:perimetres", "conges:cloisonnement-des-decisions"]
+    },
+    {
+      "id": "E12",
+      "text": "La DRH voit toutes les demandes.",
+      "realizedBy": ["conges:roles.drh"],
+      "verifiedBy": ["conges:perimetres"]
+    },
+    {
+      "id": "E13",
+      "text": "La DRH tient les soldes.",
+      "realizedBy": ["conges:features.gerer-soldes", "conges:entities.SoldeConge", "conges:screens.solde-list", "conges:screens.solde-detail"],
+      "verifiedBy": ["conges:tenir-les-soldes"]
+    },
+    {
+      "id": "E14",
+      "text": "Un tableau de bord montre les absences du mois par service.",
+      "realizedBy": ["conges:features.tableau-de-bord", "conges:screens.tableau-absences", "conges:rules.absencesDuMois"],
+      "verifiedBy": ["conges:absences-du-mois", "conges:absences-limites-du-mois"],
+      "note": "Couverte en partie : le tableau est trié par service, mais le métamodèle n'a ni regroupement ni agrégat (pas de compte par service)."
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "H1",
+      "text": "La DRH est Mariama Ba (A005, service logistique) : les données de rh-socle ne comptent aucun agent de DRH.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E8", "E12", "E13"],
+      "verifiedBy": ["conges:drh-propre-demande"]
+    },
+    {
+      "id": "H2",
+      "text": "Ibrahima Sow, directeur général, est le chef des chefs de service.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E6"],
+      "realizedBy": ["rh-socle:rules.managerOf"],
+      "verifiedBy": ["conges:chef-de-l-agent", "conges:demandes-a-valider"]
+    },
+    {
+      "id": "H3",
+      "text": "Le chef de service et la DRH posent aussi leurs propres congés.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E1"],
+      "verifiedBy": ["conges:chef-de-l-agent", "conges:drh-propre-demande"]
+    },
+    {
+      "id": "H4",
+      "text": "La DRH lit le fichier des agents.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E12"]
+    },
+    {
+      "id": "H5",
+      "text": "La DRH intervient au-delà de 10 jours ouvrés (strictement), quel que soit le type de congé.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E8"],
+      "realizedBy": ["conges:rules.plusDeJoursQue"],
+      "verifiedBy": ["conges:au-dela-de-dix-jours"]
+    },
+    {
+      "id": "H6",
+      "text": "La DRH peut refuser une demande à toute étape, même une demande courte qui attend le chef de service.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E6", "E8"],
+      "verifiedBy": ["conges:refus-motive"]
+    },
+    {
+      "id": "H7",
+      "text": "Une étape sans valideur est passée : directeur général sans supérieur, DRH qui ne valide pas sa propre demande.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E6", "E8"],
+      "verifiedBy": ["conges:chef-de-l-agent", "conges:drh-propre-demande"]
+    },
+    {
+      "id": "H8",
+      "text": "Un refus est définitif.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E6"],
+      "verifiedBy": ["conges:refus-motive"]
+    },
+    {
+      "id": "H9",
+      "text": "Seule une demande en brouillon est modifiable.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E1"]
+    },
+    {
+      "id": "H10",
+      "text": "L'annulation est possible jusqu'à la veille du premier jour du congé.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E9"],
+      "realizedBy": ["conges:rules.annulable"],
+      "verifiedBy": ["conges:annulation-avant-debut"]
+    },
+    {
+      "id": "H11",
+      "text": "Un solde par agent et par année civile, en jours ouvrés entiers.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E5", "E13"],
+      "realizedBy": ["conges:entities.SoldeConge"],
+      "verifiedBy": ["conges:tenir-les-soldes"]
+    },
+    {
+      "id": "H12",
+      "text": "Le contrôle du solde compte aussi les demandes soumises.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E5"],
+      "realizedBy": ["conges:rules.soldeSuffisant"],
+      "verifiedBy": ["conges:solde-insuffisant", "conges:solde-cas-limites"]
+    },
+    {
+      "id": "H13",
+      "text": "Une demande compte sur l'année de sa date de début.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E5"],
+      "verifiedBy": ["conges:solde-cas-limites"]
+    },
+    {
+      "id": "H14",
+      "text": "Les congés maladie et exceptionnels ne sont pas décomptés du solde.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E5"],
+      "verifiedBy": ["conges:solde-insuffisant", "conges:solde-cas-limites"]
+    },
+    {
+      "id": "H15",
+      "text": "Un agent sans solde pour l'année n'a aucun droit.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E5"],
+      "verifiedBy": ["conges:solde-cas-limites"]
+    },
+    {
+      "id": "H16",
+      "text": "Les jours fériés sont une liste tenue par la DRH (ajout au besoin, nécessaire au calcul des jours ouvrés).",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E4"],
+      "realizedBy": ["conges:entities.JourFerie", "conges:screens.jour-ferie-list"],
+      "verifiedBy": ["conges:jours-feries", "conges:jours-ouvres-et-feries"]
+    },
+    {
+      "id": "H17",
+      "text": "Dans le tableau de bord, seules les demandes validées comptent.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E14"],
+      "realizedBy": ["conges:rules.absencesDuMois"],
+      "verifiedBy": ["conges:absences-limites-du-mois"]
+    },
+    {
+      "id": "H18",
+      "text": "Dans le tableau de bord, le chef de service voit son service et la DRH voit tout.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E14"],
+      "verifiedBy": ["conges:absences-du-mois"]
+    },
+    {
+      "id": "H19",
+      "text": "Le graphique des absences par service est un emplacement réservé.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E14"],
+      "realizedBy": ["conges:screens.tableau-absences"]
+    }
+  ]
+}

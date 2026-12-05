@@ -12,8 +12,9 @@ import { pointeur } from './anomalies.js';
  * @param {{ catalogue?: string, fs?: object }} options catalogue : dossier du catalogue, un sous-dossier
  *   par module ; fs : système de fichiers (existsSync, readFileSync, readdirSync, statSync), par défaut
  *   le disque — l'espace de travail du studio en fournit un en mémoire (voir espace.js).
- * @returns {{ dossier, app, trial, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, anomalies: Anomalie[] }}
- *   trial : { document (null si invalide), fichier } pour trial.json, ou null s'il est absent.
+ * @returns {{ dossier, app, trial, requirements, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, anomalies: Anomalie[] }}
+ *   trial : { document (null si invalide), fichier } pour trial.json, ou null s'il est absent ;
+ *   requirements : de même pour requirements.json (besoin et traçabilité).
  *
  * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, notifications, data, features, fichiers, valide }
  *   notifications : contenu de notifications.json, de même (notificationsPresentes) ;
@@ -31,7 +32,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const { existsSync, readFileSync, readdirSync, statSync } = fs;
   const ajv = ajvPartage();
   const anomalies = [];
-  const projet = { dossier, app: null, trial: null, modules: new Map(), catalogueFourni: Boolean(catalogue), anomalies };
+  const projet = { dossier, app: null, trial: null, requirements: null, modules: new Map(), catalogueFourni: Boolean(catalogue), anomalies };
 
   const lire = (chemin, schema, affiche) => {
     let document;
@@ -62,6 +63,13 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   if (existsSync(cheminEssai)) {
     const essai = lire(cheminEssai, 'trial', 'trial.json');
     projet.trial = { document: essai.valide ? essai.document : null, fichier: 'trial.json' };
+  }
+
+  // Besoin et traçabilité (exigences, hypothèses) : facultatif.
+  const cheminBesoin = join(dossier, 'requirements.json');
+  if (existsSync(cheminBesoin)) {
+    const besoin = lire(cheminBesoin, 'requirements', 'requirements.json');
+    projet.requirements = { document: besoin.valide ? besoin.document : null, fichier: 'requirements.json' };
   }
 
   const chargerModule = (nom, origine, dossierModule, affiche, cheminDansApp) => {

@@ -242,9 +242,34 @@ export class Moteur {
     });
   }
 
+  /**
+   * Texte qui désigne un enregistrement (_display) : la valeur de l'attribut d'affichage de l'entité,
+   * enregistré ou calculé (le calcul se fait sans filtre de droits, comme pour les règles). À défaut
+   * (pas d'attribut, valeur vide, fichier, relation, calcul en échec ou qui se cite lui-même), le
+   * libellé de l'entité suivi de la fin de l'identifiant.
+   */
   affichage(ref, enr) {
     const e = this.modele.entities[ref];
-    const valeur = e.display ? enr[e.display] : null;
+    const m = e.display ? e.members[e.display] : null;
+    let valeur = null;
+    if (m?.kind === 'attribute' && m.type !== 'file' && m.type !== 'image') {
+      if (!m.computed) valeur = enr[e.display];
+      else {
+        const cle = `${ref}#${enr.id}`;
+        this.affichagesEnCours ??= new Set();
+        if (!this.affichagesEnCours.has(cle)) {
+          this.affichagesEnCours.add(cle);
+          try {
+            valeur = this.calculer(ref, m, this.vue(ref, enr), SYSTEME);
+          } catch {
+            valeur = null;
+          } finally {
+            this.affichagesEnCours.delete(cle);
+          }
+        }
+      }
+    }
+    if (estObjet(valeur) || Array.isArray(valeur)) valeur = null;
     return valeur === null || valeur === undefined ? `${e.label.singular} ${enr.id.slice(-6)}` : String(valeur);
   }
 

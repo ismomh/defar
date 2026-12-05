@@ -4,7 +4,8 @@
 const MARQUES = { réussi: '✔', échoué: '✘', 'non exécuté': '—' };
 const duree = (ms) => (ms === undefined ? '' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
 const cellule = (texte) => String(texte ?? '').replaceAll('|', '\\|').replaceAll('\n', ' ');
-const scenarios = (liste) => (liste.length ? liste.map((s) => `${s.ok ? '✔' : '✘'} ${s.id}`).join('<br>') : '—');
+const scenarios = (liste) => (liste.length ? liste.map((s) => `${s.ok === null ? '—' : s.ok ? '✔' : '✘'} ${s.id}`).join('<br>') : '—');
+const elements = (liste) => (liste?.length ? liste.map((e) => `\`${e}\``).join('<br>') : '—');
 
 /** Le bon de livraison en Markdown. */
 export function bonEnMarkdown(bon) {
@@ -70,6 +71,37 @@ export function bonEnMarkdown(bon) {
     for (const i of bon.ilots) for (const f of i.fichiers) l.push(`- \`${f.fichier}\` : \`${f.empreinte}\``);
   }
   l.push('');
+
+  if (bon.exigences) {
+    l.push('## Exigences du besoin');
+    l.push('');
+    const couvertes = bon.exigences.filter((e) => e.verdict === 'couverte').length;
+    l.push(`${couvertes} exigence(s) couverte(s) sur ${bon.exigences.length}. Une exigence est couverte quand au moins un scénario qui la vérifie réussit sur la cible, et qu'aucun n'échoue ; des scénarios verts ne prouvent que ce qu'ils testent.`);
+    l.push('');
+    l.push('| Exigence | Réalisée par | Scénarios | Verdict |');
+    l.push('|---|---|---|---|');
+    for (const e of bon.exigences) {
+      const verts = e.scenarios.filter((s) => s.ok === true).length;
+      const verdict = e.verdict === 'couverte' ? `couverte par ${verts} scénario(s) vert(s)` : e.verdict;
+      l.push(`| **${e.id}** ${cellule(e.texte)}${e.note ? `<br>_${cellule(e.note)}_` : ''} | ${elements(e.elements)} | ${scenarios(e.scenarios)} | ${verdict} |`);
+    }
+    l.push('');
+  }
+  if (bon.hypotheses) {
+    l.push('## Hypothèses à confirmer');
+    l.push('');
+    const aConfirmer = bon.hypotheses.filter((h) => h.statut !== 'confirmée').length;
+    l.push(bon.hypotheses.length
+      ? `${aConfirmer} hypothèse(s) à confirmer sur ${bon.hypotheses.length}, prises pendant le cadrage ; chacune non confirmée est une réserve. Les hypothèses confirmées figurent aussi, pour mémoire.`
+      : 'Aucune hypothèse n\'est consignée.');
+    l.push('');
+    if (bon.hypotheses.length) {
+      l.push('| Hypothèse | Prise par | Exigences | Statut | Tenue par |');
+      l.push('|---|---|---|---|---|');
+      for (const h of bon.hypotheses) l.push(`| **${h.id}** ${cellule(h.texte)} | ${h.origine} | ${h.exigences.join(', ') || '—'} | ${h.statut} | ${scenarios(h.scenarios)} |`);
+      l.push('');
+    }
+  }
 
   l.push('## Réserves');
   l.push('');

@@ -12,14 +12,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chargerProjet } from '../projet.js';
-import { verifierProjet } from '../validateur.js';
-import { resoudreProjet } from '../resolution.js';
-import { creerMoteur } from '../execution/moteur.js';
-import { creerApi } from '../execution/api.js';
-import { chargerImplementations } from '../execution/implementations.js';
-import { jouerScenarios, rapportTexte, transportHttp, transportLocal } from '../execution/scenarios.js';
+import { rapportTexte } from '../execution/scenarios.js';
 import { chargerCible, cibleDeReference, fichiersDeLIlot } from './cibles.js';
+import { jouerSur, preparer } from './jouer.js';
 
 const empreinte = (contenu) => createHash('sha256').update(contenu).digest('hex');
 
@@ -54,34 +49,6 @@ function retirerLesScenariosEcartes(dossier) {
   };
   visiter(dossier);
   return retires;
-}
-
-/** Charge, valide et résout un projet. */
-async function preparer(dossierProjet, catalogue) {
-  const projet = await chargerProjet(dossierProjet, { catalogue });
-  const { valide, anomalies } = verifierProjet(projet);
-  if (!valide) throw new Error(`le projet est invalide : ${anomalies.filter((a) => a.gravite === 'erreur').map((a) => a.message).slice(0, 3).join(' ; ')}`);
-  return { projet, ...resoudreProjet(projet) };
-}
-
-/** Joue des scénarios d'un projet sur une cible : en direct pour la référence, par l'application sinon. */
-async function jouerSur({ cible, dossierProjet, catalogue, sortie, garder }) {
-  const { projet, modele, essai } = await preparer(dossierProjet, catalogue);
-  const scenarios = essai.scenarios.filter(garder);
-  if (cible.nom === cibleDeReference.nom) {
-    const { implementations } = await chargerImplementations(projet, modele);
-    const moteur = creerMoteur(modele, { implementations, essai });
-    moteur.reinitialiser();
-    return jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios });
-  }
-  const assemble = await cible.assembler({ dossierProjet, catalogue, sortie, essai: true });
-  await cible.construire({ dossier: assemble.dossier });
-  const application = await cible.demarrer({ dossier: assemble.dossier, dossierProjet, catalogue, port: 0, essai: true });
-  try {
-    return await jouerScenarios({ modele, essai, transport: transportHttp(application.url), scenarios });
-  } finally {
-    await application.arreter();
-  }
 }
 
 /** Lance la commande de l'agent dans l'atelier, la consigne sur son entrée standard. */
@@ -133,22 +100,40 @@ function redigerConsigne({ partie, modele, cible, fichier, dossiers, scenarios, 
   }
   l.push('## Vérifier ton travail');
   l.push('');
+  const scenariosJs = `node ${join(defar, 'bin/scenarios.js')} ${dossiers.projet}${dossiers.catalogue ? ` -c ${dossiers.catalogue}` : ''}`;
+  const surCible = cible.nom === cibleDeReference.nom ? '' : ` --cible ${cible.source ?? cible.nom}`;
+  if (cible.nom !== cibleDeReference.nom) {
+    l.push(`Ton travail est jugé sur la cible **${cible.nom}** : l'application est assemblée avec ton fichier, construite, démarrée, et les scénarios sont joués par son API.`);
+    l.push('');
+    if (cible.verifierIlot) {
+      l.push('Construire ton fichier seul (rapide ; c\'est le premier contrôle de l\'atelier) :');
+      l.push('');
+      l.push('```');
+      l.push(`${scenariosJs}${surCible} --ilot ${fichier}`);
+      l.push('```');
+      l.push('');
+    }
+  }
   if (scenarios.length) {
-    l.push('Ces scénarios décrivent le comportement attendu et doivent réussir (ils sont dans les fichiers `scenarios.json` du projet) :');
+    l.push(`Ces scénarios décrivent le comportement attendu et doivent réussir (ils sont dans les fichiers \`scenarios.json\` du projet)${surCible ? `, joués ici sur la cible ${cible.nom} (construction et démarrage compris : compte quelques dizaines de secondes)` : ''} :`);
     l.push('');
     for (const s of scenarios) l.push(`- \`${s.id}\` — ${s.label}`);
     l.push('');
     l.push('```');
-    l.push(`node ${join(defar, 'bin/scenarios.js')} ${dossiers.projet}${dossiers.catalogue ? ` -c ${dossiers.catalogue}` : ''}${scenarios.map((s) => ` --seulement ${s.id}`).join('')}`);
+    l.push(`${scenariosJs}${surCible}${scenarios.map((s) => ` --seulement ${s.id}`).join('')}`);
     l.push('```');
     l.push('');
   }
   l.push('Les scénarios du projet qui réussissaient avant ton travail doivent continuer de réussir :');
   l.push('');
   l.push('```');
-  l.push(`node ${join(defar, 'bin/scenarios.js')} ${dossiers.projet}${dossiers.catalogue ? ` -c ${dossiers.catalogue}` : ''}`);
+  l.push(`${scenariosJs}${surCible}`);
   l.push('```');
   l.push('');
+  if (surCible) {
+    l.push(`Sans \`--cible\`, la même commande joue le moteur de référence (JavaScript) avec les implémentations de référence (\`implementations/reference/\`) : utile pour voir le comportement attendu, mais elle n'exécute pas ton fichier.`);
+    l.push('');
+  }
   if (dejaEnEchec.length) {
     l.push('Ces scénarios échouent déjà pour une autre raison (une autre partie reste à écrire) ; ils ne te concernent pas et tu n\'as pas à les faire réussir :');
     l.push('');

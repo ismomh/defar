@@ -87,5 +87,12 @@
   "trial/horloge-sans-heure.json": { "chemin": "/clock", "motCle": "pattern" },
   "trial/nom-de-persona-mal-forme.json": { "chemin": "/personas", "motCle": "propertyNames" },
   "trial/persona-sans-roles.json": { "chemin": "/personas/awa", "motCle": "required" },
-  "trial/role-en-double.json": { "chemin": "/personas/awa/roles", "motCle": "uniqueItems" }
+  "trial/role-en-double.json": { "chemin": "/personas/awa/roles", "motCle": "uniqueItems" },
+  "requirements/sans-exigences.json": { "chemin": "", "motCle": "required" },
+  "requirements/reference-sans-module.json": { "chemin": "/requirements/0/realizedBy/0", "motCle": "pattern" },
+  "requirements/categorie-inconnue.json": { "chemin": "/requirements/0/realizedBy/0", "motCle": "pattern" },
+  "requirements/scenario-sans-module.json": { "chemin": "/requirements/0/verifiedBy/0", "motCle": "pattern" },
+  "requirements/hypothese-sans-statut.json": { "chemin": "/assumptions/0", "motCle": "required" },
+  "requirements/origine-inconnue.json": { "chemin": "/assumptions/0/origin", "motCle": "enum" },
+  "requirements/numero-mal-forme.json": { "chemin": "/requirements/0/id", "motCle": "pattern" }
 }

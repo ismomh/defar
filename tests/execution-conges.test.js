@@ -98,3 +98,18 @@ test("sans réglages d'apparence, designSystem est absent des métadonnées, com
   assert.equal('designSystem' in app, false);
   assert.equal(app.name, 'conges');
 });
+
+test("un attribut d'affichage calculé désigne l'enregistrement (intitule), dans les listes comme dans les liens", () => {
+  const lire = (ref) => reference.api.traiter({ methode: 'GET', chemin: `/api/data/conges/${ref}`, requete: { size: 200 }, identifiant: 'mariama' }).corps.items;
+  const demandes = lire('DemandeConge');
+  assert.ok(demandes.length > 0);
+  for (const d of demandes) {
+    assert.equal(d._display, d.intitule);
+    assert.doesNotMatch(d._display, /^Demande de congé [0-9a-f]{6}$/);
+  }
+  const soldes = lire('SoldeConge');
+  assert.ok(soldes.some((s) => s._display === 'Awa Diop — 2027'), soldes.map((s) => s._display).join(', '));
+  // Une tâche d'approbation désigne aussi la demande par son intitulé.
+  const taches = reference.api.traiter({ methode: 'GET', chemin: '/api/tasks', requete: {}, identifiant: 'moussa' }).corps.items;
+  for (const t of taches) assert.doesNotMatch(t.record._display, /^Demande de congé [0-9a-f]{6}$/);
+});

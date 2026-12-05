@@ -354,11 +354,41 @@ public final class Moteur {
         return magasin.enregistrements(requete.si(magasin.designe(requete, inverse, enr.get(Magasin.ID))));
     }
 
-    /** Texte qui désigne un enregistrement ({@code _display}). */
+    /** Affichages calculés en cours, pour qu'un calcul qui se cite lui-même retombe sur le texte par défaut. */
+    private static final ThreadLocal<Set<String>> AFFICHAGES_EN_COURS = ThreadLocal.withInitial(java.util.HashSet::new);
+
+    /**
+     * Texte qui désigne un enregistrement ({@code _display}) : la valeur de l'attribut d'affichage,
+     * enregistré ou calculé (calcul sans filtre de droits, comme pour les règles). À défaut (pas d'attribut,
+     * valeur vide, fichier, relation, calcul en échec ou qui se cite lui-même), le libellé de l'entité suivi
+     * de la fin de l'identifiant. Portage de {@code affichage} du moteur de référence.
+     */
     public String affichage(Entite entite, Map<String, Object> enr) {
-        Object valeur = entite.affichage() == null ? null : enr.get(entite.affichage());
+        Membre membre = entite.affichage() == null ? null : entite.membre(entite.affichage());
+        Object valeur = null;
+        if (membre != null && membre.estAttribut() && !membre.type().estFichier()) {
+            valeur = membre.estCalcule() ? affichageCalcule(entite, membre, enr) : enr.get(entite.affichage());
+        }
+        if (valeur instanceof Map<?, ?> || valeur instanceof List<?>) {
+            valeur = null;
+        }
         String id = (String) enr.get(Magasin.ID);
         return valeur == null ? entite.singulier() + " " + id.substring(Math.max(0, id.length() - 6)) : texte(valeur);
+    }
+
+    private Object affichageCalcule(Entite entite, Membre membre, Map<String, Object> enr) {
+        String cle = entite.ref() + "#" + enr.get(Magasin.ID);
+        Set<String> enCours = AFFICHAGES_EN_COURS.get();
+        if (!enCours.add(cle)) {
+            return null;
+        }
+        try {
+            return calculer(membre, vue(entite, enr, Session.SYSTEME), Session.SYSTEME);
+        } catch (RuntimeException erreur) {
+            return null;
+        } finally {
+            enCours.remove(cle);
+        }
     }
 
     private Object calculer(Membre membre, Vue vue, Session session) {

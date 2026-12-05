@@ -21,6 +21,7 @@ export const SCHEMA_PAR_FICHIER = {
   'notifications.json': 'https://fabrique.local/schemas/notifications/v1.json',
   'scenarios.json': 'https://fabrique.local/schemas/scenarios/v1.json',
   'trial.json': 'https://fabrique.local/schemas/trial/v1.json',
+  'requirements.json': 'https://fabrique.local/schemas/requirements/v1.json',
 };
 
 let partagee = null;

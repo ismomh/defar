@@ -103,7 +103,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   };
 
   let projet; let modele; let essai; let cible; let application = null; let bilanCible = null; let nonImplementes = null;
-  let implementationsDeReference = null;
+  let implementationsDeReference = null; let bilanReference = null;
   // Ce qui vient d'un module du catalogue et que ce projet ne revérifie pas, par module.
   const catalogue_ = new Map();
   const duCatalogue = (module) => projet?.modules.get(module)?.origine !== 'local';
@@ -119,7 +119,8 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
     const avertissements = anomalies.filter((a) => a.gravite !== 'erreur');
     bon.application = projet.app ? { name: projet.app.name, label: projet.app.label, version: projet.app.version } : null;
-    for (const a of avertissements) bon.reserves.push(`Avertissement du validateur (${a.code}) — ${a.fichier}${a.chemin ? ` ${a.chemin}` : ''} : ${a.message}`);
+    // Une exigence sans scénario est reprise, avec son verdict, dans la section « Exigences » du bon.
+    for (const a of avertissements.filter((x) => x.code !== 'exigence-sans-scenario')) bon.reserves.push(`Avertissement du validateur (${a.code}) — ${a.fichier}${a.chemin ? ` ${a.chemin}` : ''} : ${a.message}`);
     if (!ok) return { ok: false, resume: `${erreurs.length} erreur(s)`, echecs: erreurs.map((a) => `${a.fichier}${a.chemin ? ` ${a.chemin}` : ''} : ${a.message} (${a.code})`) };
     ({ modele, essai } = resoudreProjet(projet));
     const texte = JSON.stringify(modele);
@@ -145,6 +146,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     const moteur = creerMoteur(modele, { implementations, essai });
     moteur.reinitialiser();
     const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)) });
+    bilanReference = bilan;
     const echecs = echecsDeScenarios(bilan);
     for (const element of absentes) echecs.push(`partie à implémenter sans implémentation de référence : ${element}`);
     return { ok: bilan.ok && !absentes.length, resume: `${bilan.reussis} scénario(s) sur ${bilan.total}`, echecs };
@@ -259,6 +261,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       ].filter(Boolean).join(' ; ');
       bon.reserves.push(`Module du catalogue « ${module} » : il se vérifie à sa publication dans le catalogue, pas ici — ${quoi}.`);
     }
+    tracerLeBesoin(bon, projet, bilanCible ?? bilanReference);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }
 
@@ -273,6 +276,40 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     writeFileSync(join(sortie, 'bon-de-livraison.md'), bonEnMarkdown(bon));
   }
   return bon;
+}
+
+const ORIGINES = { assistant: 'assistant', analyst: 'analyste' };
+const STATUTS = { toConfirm: 'à confirmer', confirmed: 'confirmée' };
+
+/**
+ * Besoin et traçabilité (requirements.json) : chaque exigence avec les scénarios qui la vérifient et
+ * leur résultat sur la cible, chaque hypothèse avec son statut. Une exigence qu'aucun scénario vert ne
+ * vérifie, ou une hypothèse non confirmée, devient une réserve. Rien n'est ajouté au bon d'un projet
+ * qui ne décrit pas son besoin.
+ */
+function tracerLeBesoin(bon, projet, bilan) {
+  const besoin = projet.requirements?.document;
+  if (!besoin) return;
+  const resultats = new Map((bilan?.resultats ?? []).map((r) => [r.id, r.ok]));
+  const scenarios = (refs) => (refs ?? []).map((id) => ({ id, ok: resultats.has(id) ? resultats.get(id) : null }));
+  bon.exigences = (besoin.requirements ?? []).map((e) => {
+    const liste = scenarios(e.verifiedBy);
+    const verts = liste.filter((s) => s.ok === true).length;
+    const verdict = liste.some((s) => s.ok === false) ? 'en échec' : verts ? 'couverte' : 'non couverte';
+    if (!verts) {
+      bon.reserves.push(`Exigence ${e.id} non couverte : aucun scénario vert ne la vérifie${liste.length ? ` (${liste.map((s) => s.id).join(', ')} : ${liste.some((s) => s.ok === false) ? 'en échec' : 'non joués'})` : ''} — « ${e.text} »`);
+    }
+    return { id: e.id, texte: e.text, elements: e.realizedBy ?? [], scenarios: liste, verdict, ...(e.note ? { note: e.note } : {}) };
+  });
+  bon.hypotheses = (besoin.assumptions ?? []).map((h) => {
+    const liste = scenarios(h.verifiedBy);
+    const statut = STATUTS[h.status] ?? h.status;
+    if (h.status !== 'confirmed') {
+      const tenue = liste.length ? `tenue par ${liste.map((s) => `${s.id}${s.ok === false ? ' (en échec)' : ''}`).join(', ')}` : 'aucun scénario ne la tient';
+      bon.reserves.push(`Hypothèse ${h.id} à confirmer par l'analyste (prise par ${h.origin === 'analyst' ? 'l\'analyste' : 'l\'assistant'} ; ${tenue}) — « ${h.text} »`);
+    }
+    return { id: h.id, texte: h.text, origine: ORIGINES[h.origin] ?? h.origin, statut, exigences: h.requirements ?? [], scenarios: liste };
+  });
 }
 
 /** Qui a écrit une implémentation : consigné par l'atelier (implementer.js) à côté du fichier. */

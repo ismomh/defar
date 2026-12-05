@@ -131,7 +131,7 @@ describe('serveur MCP', () => {
       assert.equal(init.result.serverInfo.name, 'defar-assistant');
       serveur.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
       const liste = await appeler('tools/list', {});
-      assert.deepEqual(liste.result.tools.map((t) => t.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'proposer', 'accepter', 'refuser']);
+      assert.deepEqual(liste.result.tools.map((t) => t.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'scenarios_jouer', 'proposer', 'accepter', 'refuser']);
       const resume = JSON.parse((await appeler('tools/call', { name: 'projet_resume', arguments: {} })).result.content[0].text);
       assert.deepEqual(Object.keys(resume.modules.reservations.entites), ['TypeSalle', 'Salle', 'Reservation']);
       const p = JSON.parse((await appeler('tools/call', { name: 'proposer', arguments: { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) } })).result.content[0].text);

@@ -10,6 +10,7 @@ import { clonerEspace, ecrireEspace, ouvrirEspace, validerEspace } from '../espa
 import { comparer } from '../comparaison.js';
 import Ajv from 'ajv/dist/2020.js';
 import { empreinteEspace, ouvrirRegistre } from './propositions.js';
+import { jouerScenariosEspace } from './scenarios.js';
 import { avecLieux } from '../anomalies.js';
 import { lecteurEspace } from '../lieux.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -333,6 +334,23 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     /** Contenu d'un fichier JSON du catalogue (chemin relatif au dossier du catalogue). */
     lireCatalogue: (fichier) => lireDansCatalogue(espace.catalogue, fichier),
     valider: () => validerEspace(actualiser()),
+    /**
+     * Joue les scénarios ordinaires sur le moteur de référence (voir scenarios.js) : tous, ceux d'une
+     * fonctionnalité ou un seul ; avec `proposition`, sur le projet tel que cette proposition en attente
+     * le laisserait, sans rien écrire.
+     */
+    async jouerScenarios({ fonctionnalite, scenario, proposition } = {}) {
+      actualiser();
+      let cible = espace;
+      if (proposition) {
+        const p = trouver(proposition);
+        if (!p) throw new ErreurEdition(`proposition inconnue : ${proposition}`);
+        const statut = statutCourant(p, empreinteEspace(espace));
+        if (statut !== 'en attente') throw new ErreurEdition(`la proposition ${proposition} est ${statut} : seule une proposition en attente se joue avant acceptation`);
+        ({ espace: cible } = appliquerOperations(espace, p.operations.map(({ pourquoi, hypothese, ...op }) => op)));
+      }
+      return { ...(proposition ? { proposition } : {}), ...(await jouerScenariosEspace(cible, { fonctionnalite, scenario })) };
+    },
     async proposer(entree, { source: origine = source } = {}) {
       verifierEntree(entree);
       actualiser();

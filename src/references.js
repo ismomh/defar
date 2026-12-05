@@ -20,7 +20,8 @@
 // et parametres-regle (objet des paramètres d'un appel, la règle appelée étant donnée par « regle ») :
 // les paramètres déclarés « field » par la règle appelée nomment un membre de l'entité ; valeurs
 // (valeurs d'une instance : clés des membres, et lignes des compositions rattachées à leur entité) ;
-// cle-element-qualifie (clé « module:chemin d'élément », comme dans provenance.json).
+// cle-element-qualifie (clé « module:chemin d'élément », comme dans provenance.json) et
+// element-qualifie (valeur « module:chemin d'élément », comme dans requirements.json).
 //
 // Les chemins à travers les relations suivent aussi les attributs de type reference (categorie.code).
 import * as disque from 'node:fs';
@@ -138,6 +139,10 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*', 'scenario'),
   ],
   trial: [],
+  requirements: [
+    ref('/requirements/*/realizedBy/*', 'element-qualifie'),
+    ref('/assumptions/*/realizedBy/*', 'element-qualifie'),
+  ],
   provenance: [
     ref('/*', 'cle-element-qualifie'),
   ],
@@ -147,6 +152,7 @@ export const REFERENCES_NOYAU = {
 export function sorteDeFichier(chemin) {
   if (chemin === 'app.json') return { sorte: 'app', module: null };
   if (chemin === 'trial.json') return { sorte: 'trial', module: null };
+  if (chemin === 'requirements.json') return { sorte: 'requirements', module: null };
   const m = /^modules\/([^/]+)\/(.+)$/.exec(chemin);
   if (!m) return { sorte: null, module: null };
   const [, module, reste] = m;
@@ -522,11 +528,13 @@ export function renommerDansEspace(espace, cible) {
             break;
           case 'element':
           case 'cle-element':
-          case 'cle-element-qualifie': {
-            let texte = d.genre === 'element' ? v : cle;
+          case 'cle-element-qualifie':
+          case 'element-qualifie': {
+            let texte = d.genre === 'element' || d.genre === 'element-qualifie' ? v : cle;
             let moduleVise = d.module ? contexte(d.module, document, c) : moduleFichier;
             let prefixe = '';
-            if (d.genre === 'cle-element-qualifie') {
+            if (d.genre === 'cle-element-qualifie' || d.genre === 'element-qualifie') {
+              if (typeof texte !== 'string') break;
               const i = texte.indexOf(':');
               if (i < 0) break;
               prefixe = texte.slice(0, i + 1);
@@ -535,7 +543,7 @@ export function renommerDansEspace(espace, cible) {
             }
             if (typeof texte !== 'string' || moduleVise !== cible.module) break;
             const nouveau = reecrireElement(texte, cible);
-            if (nouveau) noter(fichier, c.chemin, prefixe + texte, prefixe + nouveau, d.genre !== 'element');
+            if (nouveau) noter(fichier, c.chemin, prefixe + texte, prefixe + nouveau, d.genre.startsWith('cle-'));
             break;
           }
           default:

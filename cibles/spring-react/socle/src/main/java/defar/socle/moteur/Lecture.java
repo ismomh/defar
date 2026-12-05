@@ -423,9 +423,14 @@ public final class Lecture {
 
     // ---------------------------------------------------------------- attributs calculés : filtre et tri en mémoire
 
-    /** Le chemin passe-t-il par un attribut calculé (« disponible », « ligne.disponible ») ? */
+    /**
+     * Le chemin passe-t-il par un attribut calculé (« disponible », « ligne.disponible ») ? Un chemin qui
+     * s'arrête sur une relation se trie sur le texte d'affichage de la cible : il compte comme calculé
+     * quand cet affichage l'est.
+     */
     private boolean calcule(Entite e, String chemin) {
         Entite courante = e;
+        Membre dernier = null;
         for (String segment : chemin.split("\\.", -1)) {
             Membre membre = courante == null ? null : courante.membre(segment);
             if (membre == null) {
@@ -434,7 +439,12 @@ public final class Lecture {
             if (membre.estCalcule()) {
                 return true;
             }
+            dernier = membre;
             courante = membre.estRelation() && membre.versUn() ? moteur.modele.entite(membre.cible()) : null;
+        }
+        if (dernier != null && dernier.estRelation() && dernier.versUn() && courante != null && courante.affichage() != null) {
+            Membre affichage = courante.membre(courante.affichage());
+            return affichage != null && affichage.estCalcule();
         }
         return false;
     }

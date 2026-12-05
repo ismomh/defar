@@ -5,6 +5,11 @@
 //   nom, description
 //   ilots: { dossier, extensions }       où vivent les parties à implémenter : <module>/implementations/<dossier>/
 //   contratIlot(usage) → texte           ce qu'une partie à implémenter de cet usage doit respecter (pour un agent)
+//   fichierIlot({ element, usage }) → nom du fichier attendu (facultatif)
+//   ilotsIntegres: [référence…]          parties fournies par le socle de la cible (facultatif)
+//   verifierIlot({ fichier, element, usage }) → { ok, sortie }   construction rapide d'un îlot seul, une
+//                                        compilation par exemple (facultatif) ; l'atelier la fait avant de
+//                                        jouer les scénarios, et la donne à l'agent
 //   assembler({ dossierProjet, catalogue, sortie, essai }) → { dossier }
 //   construire({ dossier }) → { artefact? }
 //   demarrer({ dossier, dossierProjet, catalogue, port, essai }) → { url, arreter() }
@@ -12,7 +17,7 @@
 // « reference » est fournie ici : c'est le moteur de référence, sans rien à construire. Les autres
 // vivent dans cibles/<nom>/cible.js.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chargerProjet } from '../projet.js';
 import { verifierProjet } from '../validateur.js';
@@ -67,11 +72,16 @@ export const cibleDeReference = {
   },
 };
 
-/** Charge une cible par son nom. */
+/**
+ * Charge une cible par son nom (cibles/<nom>/cible.js), ou par le chemin de son module (un fichier .js
+ * ou .mjs : cible en cours d'écriture, cible d'essai des tests). Une cible déjà chargée est rendue telle quelle.
+ */
 export async function chargerCible(nom) {
+  if (nom && typeof nom === 'object') return nom;
   if (nom === cibleDeReference.nom) return cibleDeReference;
-  if (!/^[a-z][a-z0-9-]*$/.test(nom)) throw new Error(`nom de cible invalide : ${nom}`);
-  const fichier = fileURLToPath(new URL(`../../cibles/${nom}/cible.js`, import.meta.url));
+  const parChemin = /\.m?js$/.test(nom);
+  if (!parChemin && !/^[a-z][a-z0-9-]*$/.test(nom)) throw new Error(`nom de cible invalide : ${nom}`);
+  const fichier = parChemin ? resolve(nom) : fileURLToPath(new URL(`../../cibles/${nom}/cible.js`, import.meta.url));
   if (!existsSync(fichier)) throw new Error(`cible inconnue : ${nom} (${fichier} n'existe pas)`);
   const module = await import(pathToFileURL(fichier).href);
   const cible = module.default ?? module;
