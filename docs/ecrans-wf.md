@@ -1,0 +1,87 @@
+# Écrans du modèle ↔ éditeur de wf
+
+`bin/ecrans-wf.js` fait l'aller-retour entre les écrans d'un projet defar (`screens/*.json`) et l'éditeur visuel de wf (`wf edit`). Contrairement aux maquettes (`bin/maquettes.js`, [maquettes.md](maquettes.md)), qui montrent des écrans **remplis** par le jeu d'essai pour un persona, l'export donne les écrans **tels qu'ils sont écrits** : `field`, `bind`, `transition`, `operation`, `roles`, `when`, `filter`… restent dans le JSON, et wf les rend grâce à son [vocabulaire d'extension](https://github.com/ismomh/wf#vocabulaire-dextension) (branche principale de wf, postérieure à la 0.7.1 et pas encore publiée : il faut un clone de wf pour `wf edit` et `wf generate`).
+
+```bash
+# Export : une application wf par module local
+npm run ecrans-wf -- examples/gestion-salles --catalogue examples/catalogue --sortie ecrans-wf/ [--module reservations]…
+# Édition dans wf
+cd ecrans-wf/reservations && wf edit        # ou wf generate app.json pour les pages
+# Import : réécrit les écrans modifiés, puis valide le projet
+npm run ecrans-wf -- examples/gestion-salles --catalogue examples/catalogue --importer ecrans-wf/reservations/app.json [--module reservations] [--essai]
+```
+
+| Option | Rôle |
+|---|---|
+| `--sortie` | dossier de l'export (`ecrans-wf/` par défaut, ignoré par git) ; il ne doit pas être dans le projet, dont tous les `.json` sont lus |
+| `--module` | modules locaux à exporter (tous par défaut) ; à l'import, module de l'application quand il ne se déduit pas des écrans |
+| `--importer` | application wf (`app.json`) à réimporter |
+| `--essai` | import à blanc : opérations calculées et projet validé, rien n'est écrit |
+
+Code de sortie : 0 ; 1 si le projet est invalide ou si l'import le rendrait invalide (anomalies affichées, rien n'est écrit) ; 2 pour une erreur d'usage.
+
+## Export
+
+Pour chaque module local (les modules du catalogue ne se modifient que par leurs points d'extension) :
+
+- `<module>/app.json` : application wf. `app.name` = application — module, `lib: "cdn"` (à remplacer par le chemin du `lib/` d'un clone de wf pour travailler hors ligne, et tant que le CDN n'a que la 0.7.1, dont `wf.js` ignore `readonly` et les rangées cliquables), `extensions: ["defar.extensions.json"]`. Un écran wf par écran du module, dans l'ordre des fonctionnalités de `module.json` :
+  - `file` = `<id>.html` (l'identifiant de l'écran, unique dans le module : c'est lui qui relie l'écran wf au fichier `screens/<id>.json`) ;
+  - `title` = titre de l'écran ;
+  - `group` = libellé de la fonctionnalité, `icon` et `label` = ceux de l'entrée de menu qui ouvre l'écran (s'il y en a une) : tous les écrans sont au menu, rangés par fonctionnalité, pour être faciles à ouvrir ;
+  - `lookup` (voir plus bas) ;
+  - `content` = contenu de l'écran, **sans aucune transformation**.
+- `<module>/defar.extensions.json` : copie du vocabulaire d'extension de defar, maintenu dans [`src/wf-extensions.json`](../src/wf-extensions.json).
+
+**Une application par module** plutôt que par fonctionnalité : l'attribut `screen` d'un bouton ou d'un tableau peut ouvrir un écran d'une autre fonctionnalité du module (la validation d'une réservation ouvre la réservation) ; dans une application par module, tous ces liens mènent à une page générée, le générateur de wf les vérifie, et la carte des écrans (`flow.html`) montre la navigation de tout le module. Le format de wf n'a qu'un menu par application : les fonctionnalités en sont les groupes.
+
+### Vocabulaire d'extension
+
+Repris du fichier type de wf (`examples/json/plateforme/defar.extensions.json`) et adapté :
+
+- les douze ajouts de la plateforme (`bind`, `transition`, `operation`, `roles`, `screen`, `entity`, `relation`, `filter`, `sort`, `search`, `filters`, `when`) sont déclarés sur **tout composant** (`"*"`), avec les mêmes contraintes que `schemas/screen.schema.json`, parce que defar les accepte partout : un écran valide dans defar est toujours une application wf valide, et rien ne se perd. Un test vérifie que cette liste reste celle du validateur (`ATTRIBUTS_PLATEFORME`, `ATTRIBUTS_FIELD`) ;
+- composant `field` (`bind` obligatoire, `label`, `hint`, `placeholder`, `rows`, `disabled`), rendu par un composant de wf choisi par le lookup (`{bind.as}`, sinon `input`), avec `readonly` (lecture seule de wf) pour un attribut non modifiable ;
+- replis des composants de wf : en-têtes d'un tableau depuis ses `bind`, libellé et options d'un `select`, `radio`, `input`…, `href` d'un bouton ou des rangées d'un tableau depuis `screen` (`<écran>.html`).
+
+### Lookup
+
+Chaque écran porte son propre `lookup` (rubrique `lookup` d'un écran wf), calculé depuis le **modèle résolu** et relatif à son entité : tous les membres de l'entité de l'écran, puis chaque chemin `bind` de ses composants (relatif à l'entité du composant quand il en désigne une par `entity` ou `relation` ; à chemin égal, l'entité de l'écran l'emporte). Pour un chemin :
+
+| Champ | Valeur |
+|---|---|
+| `label` | libellé du membre ; pour un chemin, celui de la relation si le dernier membre est l'attribut d'affichage de la cible, sinon « Relation › Attribut » |
+| `required` | membre obligatoire (chemin d'un seul membre) |
+| `readonly` | membre en lecture seule, calculé, état du workflow, ou chemin à travers une relation |
+| `as` | `select` (énumération, relation vers un élément), `switch` (booléen), `placeholder` (image, relation vers plusieurs éléments), `input` (le reste, et `manyToMany`) |
+| `type` | type de `wf-input` : `number`, `date`, `datetime-local`, `time`, `email`, `tel`, `url`, `file` |
+| `options` | libellés de l'énumération, échappés pour une liste de wf (`\|`, `\@`, `\*`) |
+| `rows` | 3 pour un texte multiligne |
+| `hint` | description du membre |
+
+Le lookup n'est qu'une aide au rendu dans wf : il ne fait pas partie de l'écran et n'est pas réimporté.
+
+## Import
+
+`--importer <app.json>` relit l'application wf sauvegardée par l'éditeur :
+
+1. le module est celui dont les écrans portent tous les identifiants de l'application (sinon `--module`) ;
+2. pour chaque écran wf, l'écran `screens/<id>.json` du module est retrouvé ; un titre ou un contenu différent (comparaison JSON sans tenir compte de l'ordre des clés) donne une opération `remplacer` de [`src/edition.js`](edition.md) sur `/title` ou `/content` ;
+3. les opérations passent par `proposer` : le projet est validé avant et après ; si elles introduisent une erreur, rien n'est écrit et les anomalies sont affichées ;
+4. sinon les fichiers modifiés sont réécrits (`ecrireEspace` : seuls les écrans changés, indentation de 2 espaces) et les changements sont résumés.
+
+Ce qui ne vient pas de wf n'est jamais touché : `id`, `template`, `entity`, `description`, `$schema` de l'écran. Les changements de menu (`label`, `icon`, `group`, `menu`), de `crumbs`, de `theme` ou de `lookup` sont **ignorés avec un avertissement** : ils se décident dans le modèle (`feature.json`, `domain.json`). Un écran absent de l'application wf n'est pas supprimé (avertissement) ; un écran nouveau est refusé : il se crée d'abord dans defar (fonctionnalité, template, entité), puis se dessine dans wf.
+
+**Aucune perte** : export puis import sans modification n'écrit aucun fichier (test sur `gestion-salles` et `suivi-achats`, application relue depuis son texte et clés réordonnées).
+
+## Tests
+
+`tests/ecrans-wf.test.js` : contenu exporté identique aux fichiers, lookup, alignement du vocabulaire sur le validateur, aller-retour sans perte, import d'une modification (seul le fichier de l'écran change, projet valide), import refusé (projet rendu invalide, rien d'écrit), écran inconnu et changements de menu. Si un clone de wf est présent (`../wf`, ou `DEFAR_WF`), les applications exportées des deux exemples passent `validateApp` de wf (`scripts/extensions.mjs`) et `generateApp` ne donne aucun avertissement ; le test est ignoré sinon.
+
+## Limites
+
+- Les pages générées par wf depuis l'export sont des écrans vides de données : le rendu d'un `field` suit le lookup (libellé, obligation, lecture seule, options), pas les droits d'un persona ni les conditions `when` (voir les maquettes pour cela).
+- Le lookup d'un écran est indexé par chemin : deux composants liés à des entités différentes (tableau de bord) qui emploient le même chemin partagent l'entrée de la première entité rencontrée (celle de l'écran en priorité).
+- Le lookup est calculé à l'export : un `bind` ajouté dans l'éditeur vers un membre d'une autre entité que celle de l'écran n'a pas de libellé tant qu'on n'a pas réexporté (wf dérive alors le libellé du chemin).
+- Pas de création, de suppression ni de déplacement d'écran depuis wf ; pas de modification du menu.
+- Un composant de projet (`app-…`) d'un écran n'a pas de définition dans l'application wf : le générateur de wf le signale.
+- Les libellés insérés par un gabarit (`{bind|label}`) ne sont pas échappés : un libellé du modèle contenant `|` couperait l'en-tête d'un tableau en deux.
+- Le schéma composé de l'application (complétion dans l'éditeur de code) n'est pas produit : `wf generate app.json --schema app.schema.json` dans le dossier du module l'écrit.

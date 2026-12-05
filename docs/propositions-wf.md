@@ -2,6 +2,8 @@
 
 Proposition du 4 décembre 2026, issue des maquettes du studio defar (`docs/maquettes/studio/`, wf 0.7.1) et de la décision de reprendre le format JSON de wf pour les écrans de defar (`docs/schemas.md`, section Écrans). Transmise à une session de travail sur le dépôt `ismomh/wf` pour mise en œuvre.
 
+**État (5 décembre 2026)** : les trois propositions sont faites dans la branche principale de wf, après la 0.7.1 (`valign` de `wf-row`, marques `*` `+` `!` et flèches `=>` `~>` de `wf-flow`, vocabulaire d'extension retenu selon l'option 1, employé par `bin/ecrans-wf.js`) ; elles ne seront sur le CDN qu'à la prochaine version publiée. Les évolutions qui restent souhaitables sont listées dans [maquettes.md](maquettes.md#évolutions-souhaitables-de-wf).
+
 Les propositions 1 et 2 sont prêtes à implémenter : elles ajoutent des possibilités sans rien casser. La proposition 3 demande d'abord une décision de conception.
 
 ## 1. `wf-row` : alignement vertical

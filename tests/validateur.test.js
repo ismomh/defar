@@ -311,6 +311,14 @@ describe('écrans', () => {
       'attribut-inconnu', VALIDATION, '/content/1/columns/content/1/card/slots/header'],
     ['attribut non prévu pour field', (p) => { detail(p).content[1].tabs.content[1].tab.content[0].field.type = 'number'; },
       'attribut-inconnu', DETAIL, '/content/1/tabs/content/1/tab/content/0/field/type'],
+    ['icône inconnue de wf sur un bouton', (p) => { detail(p).content[2].row.content[2].button.icon = 'fusee'; },
+      'icone-inconnue', DETAIL, '/content/2/row/content/2/button/icon'],
+    ['icône inconnue de wf dans un composant icon', (p) => { ecran(p, 'gerer-salles', 'salle-list').content.push({ icon: { name: 'fusee' } }); },
+      'icone-inconnue', ECRAN('gerer-salles', 'salle-list'), '/content/2/icon/name'],
+    ['icône inconnue de wf dans une entrée de menu', (p) => { feat(p, 'gerer-salles').menu[0].icon = 'fusee'; },
+      'icone-inconnue', FEATURE('gerer-salles'), '/menu/0/icon'],
+    ['icône inconnue de wf dans un groupe du menu de l\'application', (p) => { p.app.menu[0].icon = 'fusee'; },
+      'icone-inconnue', 'app.json', '/menu/0/icon'],
     ['rôle sans accès à la fonctionnalité de l\'écran', (p) => {
       validation(p).content[1].columns.content[1].card.slots.footer[0].button.roles = ['demandeur'];
     }, 'role-sans-acces', VALIDATION, '/content/1/columns/content/1/card/slots/footer/0/button/roles/0'],

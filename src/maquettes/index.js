@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { demarrer } from '../execution/demarrage.js';
 import { jouerScenarios, transportLocal } from '../execution/scenarios.js';
 import { creerFormat } from './format.js';
-import { serialiser } from './html.js';
+import { elementDeListe, serialiser } from './html.js';
 import {
   applicationWf, contenuAccueil, contenuProcessus, creerNotes, documentHtml, gabarit, menuDuPersona, pagesDuPersona, specs,
 } from './pages.js';
@@ -127,8 +127,8 @@ export async function genererMaquettes({ dossier, catalogue, personas: voulus = 
   const itemsCommuns = (prefixe) => [
     `[home]Accueil@${prefixe}index.html`,
     '# Personas',
-    ...personas.map((p) => `[user]${p.label.replace(/[|@]/g, ' ')}@${prefixe}${p.id}/${premierePage(p)}`),
-    ...(processus.length ? ['# Processus', ...processus.map((w) => `[flow]${w.menu.replace(/[|@]/g, ' ')}@${prefixe}processus/${w.fichier}`)] : []),
+    ...personas.map((p) => `[user]${elementDeListe(p.label)}@${prefixe}${p.id}/${premierePage(p)}`),
+    ...(processus.length ? ['# Processus', ...processus.map((w) => `[flow]${elementDeListe(w.menu)}@${prefixe}processus/${w.fichier}`)] : []),
   ];
 
   const enteteCommune = [{ badge: { variant: 'info', content: `Maquettes — jeu d'essai au ${horlogeLue}` } }];
@@ -145,7 +145,7 @@ export async function genererMaquettes({ dossier, catalogue, personas: voulus = 
   // Processus.
   for (const w of processus) {
     const contenu = [...w.contenu, ...specs(w.notes)];
-    ecrire(`processus/${w.fichier}`, w.label, gabarit({ app, items: itemsCommuns('../'), actif: w.menu.replace(/[|@]/g, ' '), fil: [{ label: 'Accueil', href: '../index.html' }, { label: 'Processus' }, { label: w.label }], contenu, entete: enteteCommune }), 1);
+    ecrire(`processus/${w.fichier}`, w.label, gabarit({ app, items: itemsCommuns('../'), actif: w.menu, fil: [{ label: 'Accueil', href: '../index.html' }, { label: 'Processus' }, { label: w.label }], contenu, entete: enteteCommune }), 1);
   }
 
   // Pages des personas.
@@ -154,7 +154,7 @@ export async function genererMaquettes({ dossier, catalogue, personas: voulus = 
     const ordre = [...p.pages.keys()].sort();
     for (const fichier of ordre) {
       const page = p.pages.get(fichier);
-      const autres = personas.filter((x) => x.id !== p.id).map((x) => `[user]${x.label.replace(/[|@]/g, ' ')}@../${x.id}/${x.pages.has(fichier) ? fichier : premierePage(x)}`);
+      const autres = personas.filter((x) => x.id !== p.id).map((x) => `[user]${elementDeListe(x.label)}@../${x.id}/${x.pages.has(fichier) ? fichier : premierePage(x)}`);
       const entete = [];
       if (autres.length) entete.push({ dropdown: { label: 'Voir en tant que', icon: 'users', ghost: true, align: 'right', items: autres } });
       const n = p.taches?.total ?? 0;

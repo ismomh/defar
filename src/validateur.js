@@ -15,9 +15,11 @@ import {
 } from './validateur-execution.js';
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
-const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when']);
+// Icônes connues de wf (registre importé de la branche principale de wf, après la 0.7.1) ; registre sans liste : pas de contrôle.
+const ICONES_WF = new Set(REGISTRE_WF.icones ?? []);
+export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when']);
 /** Attributs du composant field, propre à la plateforme (le reste se déduit du domaine). */
-const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
+export const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
 /** Composants dont bind peut être une liste (une colonne par chemin). */
 const COMPOSANTS_A_COLONNES = new Set(['wf-table', 'wf-list']);
 
@@ -131,6 +133,7 @@ class Verification {
     }
 
     (app.menu ?? []).forEach((groupe, i) => {
+      this.verifierIcone(groupe.icon, 'app.json', pointeur('menu', i, 'icon'));
       if (groupe.from) this.connu(groupe.from, pointeur('menu', i, 'from'));
       (groupe.items ?? []).forEach((ref, j) => {
         const chemin = pointeur('menu', i, 'items', j);
@@ -447,6 +450,7 @@ class Verification {
     for (const { document: feature, fichier } of m.features.values()) {
       if (!feature) continue;
       (feature.menu ?? []).forEach((entree, i) => {
+        this.verifierIcone(entree.icon, fichier, pointeur('menu', i, 'icon'));
         const ecrans = this.ecrans(m);
         if (ecrans && !ecrans.has(entree.screen)) {
           this.erreur('ecran-introuvable', fichier, pointeur('menu', i, 'screen'),
@@ -1035,6 +1039,13 @@ class Verification {
     return ecrans;
   }
 
+  /** Icône (attribut icon d'une entrée de menu ou d'un composant) absente de la liste des icônes de wf. */
+  verifierIcone(icone, fichier, chemin) {
+    if (typeof icone !== 'string' || !icone || !ICONES_WF.size || ICONES_WF.has(icone)) return;
+    this.avertissement('icone-inconnue', fichier, chemin,
+      `icône « ${icone} » inconnue de wf ${REGISTRE_WF.version} : elle s'affichera comme un carré en pointillés`);
+  }
+
   verifierEcrans(m) {
     const vus = new Map();
     for (const [nomFeature, f] of m.features) {
@@ -1092,6 +1103,10 @@ class Verification {
         this.avertissement('attribut-inconnu', fichier, pointeur(...chemin, attribut),
           nom === 'field' ? `attribut « ${attribut} » non prévu pour field` : `attribut « ${attribut} » inconnu de ${nomWf} (wf ${REGISTRE_WF.version})`);
       }
+    }
+    if (wf) {
+      this.verifierIcone(corps.icon, fichier, pointeur(...chemin, 'icon'));
+      if (nomWf === 'wf-icon') this.verifierIcone(corps.name, fichier, pointeur(...chemin, 'name'));
     }
     if (wf && wf.slots.length) {
       for (const slot of Object.keys(corps.slots ?? {})) {

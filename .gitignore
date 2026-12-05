@@ -6,3 +6,5 @@ build/
 *.log
 test-results/
 playwright-report/
+ecrans-wf/
+ecrans-wf/

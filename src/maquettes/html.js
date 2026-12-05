@@ -13,15 +13,29 @@ export const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ENTITE
 
 /**
  * Texte destiné à une liste de wf (« A|B », « Libellé@lien », lignes « a | b ») : les caractères qui
- * structurent ces listes sont remplacés par des caractères voisins qui ne le font pas (| → ¦, @ → ＠,
- * retour à la ligne → espace), et une marque en tête (* # [ + ! - ~) est neutralisée par une espace
- * sans chasse. Le résultat reste du texte : à échapper selon l'endroit où il va.
+ * structurent ces listes sont échappés comme wf le prévoit depuis sa branche principale postérieure à la 0.7.1 (| → \|, @ → \@,
+ * * en tête → \*), les retours à la ligne deviennent des espaces, et une autre marque en tête (# [ + ! - ~),
+ * que wf ne sait pas échapper partout, est neutralisée par une espace sans chasse. Le résultat reste du
+ * texte : à échapper selon l'endroit où il va.
  */
 export function elementDeListe(v) {
-  let s = String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\|/g, '¦').replace(/@/g, '＠').trim();
-  if (/^[*#[+!~-]/.test(s)) s = `​${s}`;
+  let s = String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().replace(/[|@]/g, (c) => `\\${c}`);
+  if (s.startsWith('*')) s = `\\${s}`;
+  else if (/^[#[+!~-]/.test(s)) s = `\u200b${s}`;
   return s;
 }
+
+/** Libellé tel que wf le lit dans une liste après échappement (comparaison avec l'attribut active d'un menu). */
+export const libelleLu = (v) => elementDeListe(v).replace(/\\([|@*])/g, '$1');
+
+/** Position du dernier @ non échappé d'une entrée « Libellé@lien », ou -1. */
+export function arobaseDeLien(x) {
+  for (let i = x.length - 1; i > 0; i -= 1) if (x[i] === '@' && x[i - 1] !== '\\') return i;
+  return -1;
+}
+
+/** Découpe une liste de wf sur les | non échappés (les échappements restent dans les éléments). */
+export const decouperListe = (v) => String(v).split(/(?<!\\)\|/);
 
 /** Texte d'une cellule de tableau ou d'une ligne de liste wf : neutralisé puis échappé. */
 export const cellule = (v) => echapper(elementDeListe(v));
@@ -110,8 +124,8 @@ function noeud(n, options, profondeur, slot) {
  */
 export function reecrireLiens(noeuds, fn) {
   const html = (s) => s.replace(/href="([^"]*)"/g, (_, h) => `href="${echapper(fn(h.replace(/&amp;/g, '&')))}"`);
-  const liste = (v) => String(v).split('|').map((x) => {
-    const i = x.lastIndexOf('@');
+  const liste = (v) => decouperListe(v).map((x) => {
+    const i = arobaseDeLien(x);
     return i > 0 ? `${x.slice(0, i)}@${fn(x.slice(i + 1))}` : x;
   }).join('|');
   const parcourir = (n) => {

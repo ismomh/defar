@@ -5,7 +5,7 @@
 //
 // Module pur : les données arrivent par ctx.source (lectures synchrones de l'API du moteur) et les liens
 // par ctx.liens (le plan des pages). Rien n'est écrit ici.
-import { cellule, echapper, elementDeListe } from './html.js';
+import { arobaseDeLien, cellule, echapper, elementDeListe } from './html.js';
 import { libelleDeRegle, libelleDeRoleModule, lireExpression } from './lecture.js';
 
 /** Attributs propres à la plateforme, retirés des composants wf. */
@@ -370,28 +370,29 @@ function champ(corps, ctx) {
     required: m.required && membres.length === 1 ? true : undefined,
     hint: corps.hint ?? m.description,
   };
+  // Champ non modifiable : readonly (valeur lisible, cadre en tirets) sur wf-input et wf-select ; disabled sur wf-switch.
   const desactive = lectureSeule ? true : undefined;
 
   if (final.state && membres.length === 1) {
     const libelle = texte(ctx, valeur, final);
     if (ctx.dansEntete) return libelle ? { badge: { variant: varianteEtat(ctx, refEntite, valeur, Boolean(ctx.enr?._approval)), content: cellule(libelle) } } : null;
-    return { select: { ...commun, disabled: true, options: optionsDe(ctx, final, valeur, { lectureSeule: true }) } };
+    return { select: { ...commun, readonly: true, options: optionsDe(ctx, final, valeur, { lectureSeule: true }) } };
   }
   if (final.kind === 'relation') {
     if (final.composition || final.relation === 'oneToMany') return lignesLiees(ctx, final, { label });
     if (final.relation === 'manyToMany') {
-      return { input: { ...commun, disabled: desactive, value: texte(ctx, valeur, final), placeholder: lectureSeule ? undefined : 'Choisir…' } };
+      return { input: { ...commun, readonly: desactive, value: texte(ctx, valeur, final), placeholder: lectureSeule ? undefined : 'Choisir…' } };
     }
-    return { select: { ...commun, disabled: desactive, placeholder: lectureSeule ? undefined : 'Choisir…', options: optionsDe(ctx, final, valeur, { lectureSeule }) } };
+    return { select: { ...commun, readonly: desactive, placeholder: lectureSeule ? undefined : 'Choisir…', options: optionsDe(ctx, final, valeur, { lectureSeule }) } };
   }
   const brut = texte(ctx, valeur, final);
   switch (final.type) {
     case 'boolean': return { switch: { label, checked: valeur ? true : undefined, disabled: desactive } };
-    case 'enum': return { select: { ...commun, disabled: desactive, placeholder: lectureSeule ? undefined : 'Choisir…', options: optionsDe(ctx, final, valeur, { lectureSeule }) } };
+    case 'enum': return { select: { ...commun, readonly: desactive, placeholder: lectureSeule ? undefined : 'Choisir…', options: optionsDe(ctx, final, valeur, { lectureSeule }) } };
     case 'image':
       return { placeholder: { kind: 'image', height: 120, label: `${label} : ${brut || 'aucune image'}` } };
     case 'file':
-      return { input: { ...commun, disabled: desactive, value: brut, placeholder: 'Aucun fichier', hint: commun.hint ?? indicationFichier(final) } };
+      return { input: { ...commun, readonly: desactive, value: brut, placeholder: 'Aucun fichier', hint: commun.hint ?? indicationFichier(final) } };
     default: break;
   }
   const types = { integer: 'number', decimal: 'number', email: 'email', phone: 'tel', url: 'url' };
@@ -405,7 +406,7 @@ function champ(corps, ctx) {
       rows: multiligne ? Number(corps.rows ?? 3) : undefined,
       placeholder: corps.placeholder ?? indications[final.type],
       value: valeurAffichee || undefined,
-      disabled: desactive,
+      readonly: desactive,
     },
   };
 }
@@ -437,7 +438,10 @@ function composantLie(nom, corps, ctx) {
   else if (nom === 'avatar') ajouts.name = t || undefined;
   else if (def.includes('value')) ajouts.value = (['integer', 'decimal'].includes(m.type) && typeof valeur === 'number') ? String(valeur) : t || undefined;
   else return generique(nom, { ...corps, content: cellule(t) }, ctx);
-  if (def.includes('disabled') && lectureSeule) ajouts.disabled = true;
+  if (lectureSeule) {
+    if (def.includes('readonly')) ajouts.readonly = true;
+    else if (def.includes('disabled')) ajouts.disabled = true;
+  }
   if (def.includes('required') && membres[0].required) ajouts.required = true;
   return generique(nom, corps, ctx, ajouts);
 }
@@ -546,11 +550,15 @@ function tableau(nom, corps, ctx) {
       const cellules = colonnes.map((c) => celluleDe(ctx, refEntite, l, c.chemin, c.membres, { insecable: true }));
       const lien = lienDe(l);
       const choisi = ctx.selection && l.id === ctx.selection;
-      if (lien && cellules.length) cellules[0] = `<a href="${echapper(lien)}">${choisi ? '<strong>' : ''}${cellules[0] || cellule(l._display)}${choisi ? '</strong>' : ''}</a>`;
+      // Lien de rangée de wf (link="1") : la première cellule « Libellé@lien » rend la rangée entière cliquable ;
+      // * en tête de ligne = rangée sélectionnée (maître-détail).
+      if (lien && cellules.length) cellules[0] = `${cellules[0] || cellule(l._display)}@${lien}`;
+      if (choisi && cellules.length) cellules[0] = `*${cellules[0]}`;
       return cellules;
     });
     const attrs = {
       columns: colonnes.map((c) => elementDeListe(libelleColonne(c.membres))),
+      link: rangs.some((r) => r.length && arobaseDeLien(r[0]) > 0) ? '1' : undefined,
       empty: rangs.length ? undefined : corps.empty ?? 'Aucun élément',
       // Pagination de wf (« 1–n sur total », boutons de pages) seulement s'il y a plus d'une page.
       total: corps.paged && total > rangs.length ? String(total) : undefined,

@@ -3,7 +3,7 @@
 // pages des workflows, annotations et fichier d'application au format de wf.
 //
 // Module pur : les données viennent des sources passées en paramètre (lectures de l'API du moteur).
-import { cellule, echapper, elementDeListe, reecrireLiens, serialiser, texteDeFlux } from './html.js';
+import { cellule, echapper, elementDeListe, libelleLu, reecrireLiens, serialiser, texteDeFlux } from './html.js';
 import { ecransCites, parcourir, traduireEcran } from './ecran.js';
 import { duree } from './format.js';
 import {
@@ -390,7 +390,6 @@ export function documentHtml({ titre, app, theme, wfBase, corps }) {
   <title>${echapper(titre)} — ${echapper(app.label ?? app.name)}</title>
   <link rel="stylesheet" href="${echapper(wfBase)}wf.css">
   <script src="${echapper(wfBase)}wf.js" defer></script>
-  <style>/* Champ non modifiable : visible aussi dans le thème sketch */ .wf-control:disabled { border-style: dashed; background: var(--wf-subtle, #f2f2f2); color: var(--wf-muted, #666); cursor: not-allowed; opacity: 1; }</style>
 </head>
 <body>
 ${corps}</body>
@@ -406,7 +405,7 @@ export function gabarit({ app, user, items, actif, fil, contenu, entete = [] }) 
         'sidebar-width': 270,
         slots: {
           header: [{ nav: { user: user ?? undefined, content: entete } }],
-          sidebar: [{ sidebar: { brand: app.label ?? app.name, icon: 'home', items, active: actif ? elementDeListe(actif) : undefined } }],
+          sidebar: [{ sidebar: { brand: app.label ?? app.name, icon: 'home', items, active: actif ? libelleLu(actif) : undefined } }],
         },
         content: [
           { breadcrumb: { items: fil.map((f) => `${elementDeListe(f.label)}${f.href ? `@${f.href}` : ''}`) } },
@@ -426,7 +425,9 @@ export function contenuProcessus(modele, w, format) {
   const membreEtat = e?.members?.[w.stateField];
   const codes = (modele.enums[membreEtat?.enum]?.values ?? []).map((v) => v.code);
   const etat = (c) => texteDeFlux(format.valeur(c, membreEtat ?? {}));
-  const marque = (c) => (c === w.initial ? `*${etat(c)}` : etat(c));
+  // Marques de wf-flow : * état initial (mis en avant), ! état final (aucune transition n'en part).
+  const departs = new Set(w.transitions.flatMap((t) => t.from));
+  const marque = (c) => `${c === w.initial ? '*' : ''}${departs.has(c) ? '' : '!'}${etat(c)}`;
   // Ordre des boîtes : par étapes depuis l'état initial ; dans une étape, les états d'où partent des
   // flèches vers la même étape d'abord, puis leurs cibles, puis les autres (évite qu'une flèche traverse une boîte).
   const aretes = w.transitions.flatMap((t) => t.from.map((f) => [f, t.to]));

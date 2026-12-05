@@ -13,7 +13,8 @@
     "fabriquer": "node bin/fabriquer.js",
     "implementer": "node bin/implementer.js",
     "assistant": "node bin/assistant-mcp.js",
-    "maquettes": "node bin/maquettes.js"
+    "maquettes": "node bin/maquettes.js",
+    "ecrans-wf": "node bin/ecrans-wf.js"
   },
   "engines": {
     "node": ">=20"
@@ -31,6 +32,7 @@
     "defar-fabriquer": "bin/fabriquer.js",
     "defar-implementer": "bin/implementer.js",
     "defar-assistant": "bin/assistant-mcp.js",
-    "defar-maquettes": "bin/maquettes.js"
+    "defar-maquettes": "bin/maquettes.js",
+    "defar-ecrans-wf": "bin/ecrans-wf.js"
   }
 }

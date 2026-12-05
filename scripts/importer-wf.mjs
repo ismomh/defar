@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Extrait le registre des composants de la librairie de wireframes wf (ismomh/wf) depuis son
-// wf-app.schema.json, pour que le validateur connaisse les composants, attributs et slots disponibles.
+// wf-app.schema.json, pour que le validateur connaisse les composants, attributs, slots et icônes disponibles.
 // Usage : node scripts/importer-wf.mjs <chemin/vers/wf-app.schema.json> <version-wf>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,13 +27,18 @@ for (const [nom, def] of Object.entries(schema.$defs)) {
   composants[nom] = { description: def.description, attributs: propres, slots };
 }
 
+// Icônes connues de la bibliothèque ($defs.icons, branche principale de wf après la 0.7.1) : contrôle des attributs icon.
+const icones = schema.$defs.icons?.enum ? [...schema.$defs.icons.enum].sort() : [];
+if (!icones.length) console.warn('! wf-app.schema.json ne déclare pas la liste des icônes ($defs.icons) : registre sans icônes');
+
 const registre = {
   $comment: 'Généré par scripts/importer-wf.mjs : ne pas modifier à la main.',
   version,
   source: 'https://github.com/ismomh/wf',
   attributsGlobaux,
   composants,
+  icones,
 };
 const cible = fileURLToPath(new URL('../src/wf-registre.json', import.meta.url));
 writeFileSync(cible, `${JSON.stringify(registre, null, 2)}\n`);
-console.log(`${Object.keys(composants).length} composants wf ${version} écrits dans src/wf-registre.json`);
+console.log(`${Object.keys(composants).length} composants et ${icones.length} icônes wf ${version} écrits dans src/wf-registre.json`);

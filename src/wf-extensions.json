@@ -1,0 +1,81 @@
+{
+  "$schema": "https://ismomh.github.io/wf/wf-app.schema.json#/$defs/extensions",
+  "name": "defar",
+  "description": "Ajouts de la plateforme defar au format JSON de wf (schemas/screen.schema.json) : composant field relié au domaine, liaison des composants (bind), actions (transition, operation, screen), visibilité (roles, when) et alimentation des tableaux, listes et indicateurs (entity, relation, filter, sort, search, filters). Comme dans defar, ces attributs sont acceptés sur tout composant : l'aller-retour avec l'éditeur de wf ne perd rien. Maintenu dans defar (src/wf-extensions.json), repris du fichier type de wf (examples/json/plateforme/defar.extensions.json).",
+  "version": "1",
+  "$defs": {
+    "chemin": {
+      "description": "Attribut de l'entité, éventuellement à travers des relations (salle.nom)",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$"
+    },
+    "chemins": { "type": "array", "items": { "$ref": "#/$defs/chemin" }, "minItems": 1, "uniqueItems": true },
+    "nom": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "membre": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+    "regle": { "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][A-Za-z0-9]*$" },
+    "entite": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" }
+  },
+  "attributes": {
+    "*": {
+      "bind": {
+        "description": "Attribut de l'entité de l'écran (ou chemin à travers des relations, ex. salle.nom) relié au composant ; liste pour les colonnes d'un tableau ou d'une liste",
+        "oneOf": [{ "$ref": "#/$defs/chemin" }, { "$ref": "#/$defs/chemins" }]
+      },
+      "transition": { "description": "Transition du workflow déclenchée par le bouton", "type": "string", "minLength": 1 },
+      "operation": { "description": "Opération déclenchée par le bouton", "enum": ["create", "save", "delete", "cancel", "export", "print"] },
+      "roles": { "description": "Rôles du module qui voient le composant", "type": "array", "items": { "$ref": "#/$defs/nom" }, "minItems": 1, "uniqueItems": true },
+      "screen": { "description": "Écran du module ouvert par le bouton, le lien ou une ligne du tableau", "$ref": "#/$defs/nom" },
+      "entity": { "description": "Entité du module affichée par le composant, quand ce n'est pas celle de l'écran (tableau de bord)", "$ref": "#/$defs/entite" },
+      "relation": { "description": "Relation vers plusieurs éléments de l'entité de l'écran, dont le tableau affiche les éléments liés", "$ref": "#/$defs/membre" },
+      "filter": { "description": "Règle de type filter qui restreint les lignes d'un tableau, d'une liste ou d'un indicateur", "$ref": "#/$defs/regle" },
+      "sort": {
+        "description": "Tri initial ; - devant un chemin pour un tri décroissant",
+        "type": "array",
+        "items": { "type": "string", "pattern": "^-?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
+        "minItems": 1,
+        "uniqueItems": true
+      },
+      "search": { "description": "Attributs de texte dans lesquels la recherche du tableau cherche", "$ref": "#/$defs/chemins" },
+      "filters": { "description": "Attributs et relations proposés comme filtres au-dessus du tableau", "$ref": "#/$defs/chemins" },
+      "when": { "description": "Règle de type condition : le composant n'est affiché que si elle est vraie", "$ref": "#/$defs/regle" }
+    }
+  },
+  "components": {
+    "field": {
+      "description": "Champ relié à un attribut du domaine : composant de saisie, libellé, caractère obligatoire, lecture seule et options se déduisent du modèle (lookup).",
+      "attributes": {
+        "bind": { "description": "Attribut de l'entité de l'écran", "$ref": "#/$defs/chemin" },
+        "label": { "description": "Libellé, s'il diffère de celui du modèle", "type": "string" },
+        "hint": { "description": "Aide sous le champ (sinon la description de l'attribut)", "type": "string" },
+        "placeholder": { "description": "Texte indicatif", "type": "string" },
+        "rows": { "description": "Nombre de lignes (texte long)", "type": ["integer", "string"] },
+        "disabled": { "description": "Champ désactivé", "type": "boolean" }
+      },
+      "required": ["bind"],
+      "render": {
+        "as": ["{bind.as}", "input"],
+        "attributes": {
+          "label": ["{label}", "{bind|label}"],
+          "required": "{bind.required}",
+          "readonly": "{bind.readonly}",
+          "disabled": "{disabled}",
+          "type": "{bind.type}",
+          "options": "{bind.options}",
+          "hint": ["{hint}", "{bind.hint}"],
+          "placeholder": "{placeholder}",
+          "rows": ["{rows}", "{bind.rows}"]
+        }
+      }
+    }
+  },
+  "render": {
+    "table": { "columns": "{bind|label}", "href": "{screen}.html" },
+    "select": { "label": "{bind|label}", "options": "{bind.options}" },
+    "input": { "label": "{bind|label}" },
+    "checkbox": { "label": "{bind|label}" },
+    "switch": { "label": "{bind|label}" },
+    "radio": { "label": "{bind|label}", "options": "{bind.options}" },
+    "avatar": { "name": "{bind|label}" },
+    "button": { "href": "{screen}.html" }
+  }
+}

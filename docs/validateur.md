@@ -60,6 +60,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `composant-inconnu` | screens/*.json | Chaque composant est un composant wf (registre copié) ou `field` |
 | `composant-de-projet` ⚠ | screens/*.json | Composant préfixé hors wf (ex. `app-planning`), non vérifié |
 | `attribut-inconnu` ⚠ | screens/*.json | Attribut ou slot inconnu du composant wf, ou non prévu pour `field` |
+| `icone-inconnue` ⚠ | feature.json, app.json, screens/*.json | Icône d'une entrée de menu (`menu[].icon` d'une fonctionnalité ou d'un groupe du manifeste), d'un composant (`icon`) ou d'un composant `icon` (`name`) absente de la liste des icônes de wf (`icones` de `src/wf-registre.json`, importée de `$defs.icons`) : elle s'afficherait comme un carré en pointillés |
 | `bind-sans-entite`, `bind-multiple` | screens/*.json | Un `bind` suppose une entité d'écran ; une liste de `bind` est réservée aux tableaux et listes |
 | `role-sans-acces` ⚠ | screens/*.json | Le rôle d'un composant a accès à la fonctionnalité de l'écran |
 | `type-element-invalide` | module.json (fournisseur) | Le schéma et le validateur déclarés dans `elementTypes` existent et sont utilisables |

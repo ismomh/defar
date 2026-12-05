@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { genererMaquettes, REGISTRE } from '../src/maquettes/index.js';
 import { demarrer } from '../src/execution/demarrage.js';
-import { echapper, elementDeListe, serialiser } from '../src/maquettes/html.js';
+import { arobaseDeLien, decouperListe, echapper, elementDeListe, serialiser } from '../src/maquettes/html.js';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PROJET = join(RACINE, 'examples', 'gestion-salles');
@@ -59,12 +59,12 @@ test('aucun lien mort (href, entrées « Libellé@lien » des menus et listes)',
   for (const chemin of pagesHtml) {
     const html = fichiers.get(chemin);
     const cibles = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-    for (const m of html.matchAll(/\s(?:items|options)="([^"]*)"/g)) {
-      for (const x of m[1].split('|')) { const i = x.lastIndexOf('@'); if (i > 0) cibles.push(x.slice(i + 1)); }
-    }
-    // Lignes « Titre@lien | … » des wf-list.
-    for (const m of html.matchAll(/<wf-list[^>]*>([\s\S]*?)<\/wf-list>/g)) {
-      for (const l of m[1].split('\n')) { const t = l.split('|')[0].trim(); const i = t.lastIndexOf('@'); if (i > 0) cibles.push(t.slice(i + 1)); }
+    const lien = (x) => { const i = arobaseDeLien(x.trim()); if (i > 0) cibles.push(x.trim().slice(i + 1)); };
+    for (const m of html.matchAll(/\s(?:items|options)="([^"]*)"/g)) decouperListe(m[1]).forEach(lien);
+    // Lignes « Titre@lien | … » des wf-list et des wf-table à lien de rangée (link="1").
+    for (const m of html.matchAll(/<wf-(list|table)([^>]*)>([\s\S]*?)<\/wf-\1>/g)) {
+      if (m[1] === 'table' && !/\slink="1"/.test(m[2])) continue;
+      for (const l of m[3].split('\n')) if (l.trim()) lien(decouperListe(l.trim().replace(/^\*/, ''))[0]);
     }
     for (const c of cibles) {
       if (/^https?:/.test(c)) continue;
@@ -116,10 +116,11 @@ test('les données sont échappées', async () => {
   assert.deepEqual(r.avertissements, []);
   const liste = r.fichiers.find((f) => f.chemin === 'awa/reservation-list.html').contenu;
   assert.ok(!liste.includes('<script>alert'), 'balise non échappée');
-  assert.match(liste, /&lt;script&gt;alert\(&quot;piège&quot;\)&lt;\/script&gt; ¦ a＠b\.sn/);
+  assert.match(liste, /&lt;script&gt;alert\(&quot;piège&quot;\)&lt;\/script&gt; \\\| a\\@b\.sn/);
   for (const f of r.fichiers.filter((x) => x.chemin.endsWith('.html'))) assert.ok(!f.contenu.includes('<script>alert'), f.chemin);
   assert.equal(echapper('<a href="x">\'&'), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;');
-  assert.equal(elementDeListe('*a|b@c\nd'), '​*a¦b＠c d');
+  assert.equal(elementDeListe('*a|b@c\nd'), '\\*a\\|b\\@c d');
+  assert.equal(elementDeListe('# titre'), '\u200b# titre');
   assert.equal(serialiser({ input: { label: 'A "B" <C>', disabled: true } }), '<wf-input label="A &quot;B&quot; &lt;C&gt;" disabled></wf-input>\n');
 });
 
@@ -178,10 +179,11 @@ test('pagination de wf seulement s\'il y a plus d\'une page ; lignes au-delà de
   assert.match(liste, /29 enregistrements dans le jeu d&#39;essai ; 20 premiers affichés/);
 });
 
-test('enregistrement non modifiable : champs grisés visibles en sketch et annotation explicite', () => {
+test('enregistrement non modifiable : champs en lecture seule (readonly de wf) et annotation explicite', () => {
   const html = fichiers.get('awa/reservation-detail--083c839b.html');
-  assert.match(html, /\.wf-control:disabled \{ border-style: dashed/);
-  assert.match(html, /<wf-input label="Objet"[^>]*disabled/);
+  assert.doesNotMatch(html, /<style>/);
+  assert.match(html, /<wf-input label="Objet"[^>]*readonly/);
+  assert.doesNotMatch(html, /<wf-input label="Objet"[^>]*disabled/);
   assert.match(html, /tous les champs : ce persona ne peut pas modifier cet enregistrement dans l&#39;état « Soumise »/);
   // Brouillon d'Awa : modifiable, pas d'annotation « tous les champs ».
   assert.doesNotMatch(fichiers.get('awa/reservation-detail--a156b658.html'), /tous les champs : ce persona/);
