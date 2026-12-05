@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { Enregistrement } from '../api/types';
 import { dessiner } from '../tests/banc';
-import { espaces } from '../tests/modele';
+import { META, espaces } from '../tests/modele';
 import { composantsConnus } from './index';
 import { assainir } from './html';
 import { enregistrer } from './Rendu';
@@ -189,6 +189,29 @@ describe('ajouts de la plateforme', () => {
     await waitFor(() => expect(formulaire!.enregistrer).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', { name: 'Clore' }));
     await waitFor(() => expect(formulaire!.declencher).toHaveBeenCalledWith('clore', undefined));
+  });
+
+  it('montre le refus d\'une transition dans sa fenêtre : sur ses champs, et en tête ce qui se corrige sur le formulaire', async () => {
+    const avant = META.workflows;
+    META.workflows = [{ id: 'cycle', entity: 'atelier:Commande', stateField: 'statut', initial: 'BROUILLON', final: ['CLOSE'], editableStates: [],
+      transitions: [{ id: 'livrer', label: 'Livrer', from: ['VALIDEE'], to: 'VALIDEE', requires: ['livraison'] }] }];
+    try {
+      dessiner([{ button: { content: 'Livrer', transition: 'livrer' } }], {
+        enregistrement: { ...COMMANDE, _allowed: { update: true, delete: false, transitions: ['livrer'] } },
+        formulaire: { erreurs: { livraison: ['Trop tôt'], objet: ['Déjà utilisé'] }, alertes: ['Règle générale enfreinte'] },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Livrer' }));
+      const fenetre = screen.getByRole('dialog');
+      expect(fenetre.querySelector('.ant-form-item-explain')?.textContent).toBe('Trop tôt');
+      const tete = fenetre.querySelector('.df-alerte-de-tete')!;
+      expect(tete.textContent).toContain('Règle générale enfreinte');
+      expect(tete.textContent).toContain('Objet : Déjà utilisé');
+      expect(tete.textContent).not.toContain('Trop tôt');
+      fireEvent.click(within(tete as HTMLElement).getByRole('button', { name: 'Fermer et corriger' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    } finally {
+      META.workflows = avant;
+    }
   });
 
   it("n'offre pas de créer ce que l'utilisateur ne peut pas créer", () => {

@@ -182,6 +182,18 @@ function FenetreDeTransition({ titre, exiges, danger, executer, fermer }: Propri
   const [envoi, setEnvoi] = useState(false);
   if (!f) return null;
 
+  // Erreurs que la fenêtre ne peut pas montrer sur ses champs : alertes générales et champs du formulaire.
+  // Elles s'affichent en tête ; celles des champs restent aussi sur le formulaire, à corriger fenêtre fermée.
+  const dansLaFenetre = (chemin: string) => exiges.some((nom) => chemin === nom || chemin.startsWith(`${nom}.`));
+  const horsFenetre = Object.entries(f.erreurs).filter(([chemin]) => !dansLaFenetre(chemin));
+  const enTete = [
+    ...f.alertes,
+    ...horsFenetre.flatMap(([chemin, messages]) => {
+      const libelle = f.definition.members[chemin.split('.')[0] ?? '']?.label ?? chemin;
+      return messages.map((m) => (m.includes(libelle) ? m : `${libelle} : ${m}`));
+    }),
+  ];
+
   const valider = async () => {
     const vides = exiges.filter((nom) => estVide(typeof valeurs[nom] === 'string' ? (valeurs[nom] as string).trim() : valeurs[nom]));
     setManquants(vides);
@@ -198,14 +210,23 @@ function FenetreDeTransition({ titre, exiges, danger, executer, fermer }: Propri
       title={titre}
       okText={titre}
       cancelText="Ne rien faire"
-      okButtonProps={{ danger, loading: envoi }}
+      // Pas de `loading` d'Ant Design : il peut rester bloqué après la réponse (voir enAttente).
+      okButtonProps={{ danger, ...enAttente(envoi, undefined) }}
       onOk={() => void valider()}
       onCancel={fermer}
       mask={{ closable: false }}
       destroyOnHidden
     >
       <Form layout="vertical" component="div">
-        {f.alertes.length ? <Alert className="df-alerte-de-tete" type="error" showIcon title={f.alertes.join(' ')} /> : null}
+        {enTete.length ? (
+          <Alert
+            className="df-alerte-de-tete"
+            type="error"
+            showIcon
+            title={enTete.join(' ')}
+            action={horsFenetre.length ? <Button size="small" onClick={fermer}>Fermer et corriger</Button> : undefined}
+          />
+        ) : null}
         {exiges.map((nom, rang) => {
           const membre = f.definition.members[nom];
           if (!membre) return null;

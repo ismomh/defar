@@ -33,6 +33,7 @@ Passage de témoin : ce fichier dit où en est le travail. Il est tenu à jour a
 - Session expirée (401) : retour silencieux à la connexion. La connexion explique maintenant la perte.
 - Saisie de date d'une maquette (`input` de type date) : la saisie native du navigateur est remplacée par le sélecteur de dates de l'application.
 - Barre d'essai : après « + 1 jour », l'instant affiché n'était pas relu.
+- Refus (422) d'une transition saisie dans sa fenêtre (`commande-controlee`) : les erreurs des champs absents de la fenêtre n'y figuraient pas, et le bouton de la fenêtre gardait le `loading` d'Ant Design. Elles s'affichent en tête de la fenêtre (« Fermer et corriger »), les attributs exigés reçoivent leurs erreurs même hors de l'écran, et le bouton passe à l'icône d'attente. Le joueur cherche le message dans la fenêtre et l'attend, au lieu de cliquer sur les onglets qu'elle recouvre.
 
 ## En cours
 

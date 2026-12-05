@@ -141,22 +141,25 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
     await memoire.invalidateQueries({ queryKey: cles.donnees(cle) });
   }, [cle, memoire, oublierLaSaisie]);
 
-  /** Affiche des erreurs de validation : sur les champs affichés, sinon dans l'alerte de tête. */
-  const montrerLesErreurs = useCallback((erreurs: ErreurDeChamp[], detail?: string) => {
-    const reparties = repartirErreurs(erreurs, definition, affiches ?? new Set());
+  /**
+   * Affiche des erreurs de validation : sur les champs affichés, sinon dans l'alerte de tête. `saisis`
+   * nomme des champs montrés ailleurs que dans l'écran (fenêtre d'une transition).
+   */
+  const montrerLesErreurs = useCallback((erreurs: ErreurDeChamp[], detail?: string, saisis: string[] = []) => {
+    const reparties = repartirErreurs(erreurs, definition, new Set([...(affiches ?? []), ...saisis]));
     if (!erreurs.length && detail) reparties.alertes.push(detail);
     setSaisie((avant) => ({ ...(avant.pour === pour ? avant : { pour, ...SAISIE_VIDE }), ...reparties }));
     message.error(erreurs.length > 1 ? `${erreurs.length} erreurs à corriger` : 'Une erreur à corriger');
   }, [affiches, definition, message, pour]);
 
   /** Affiche une erreur d'écriture : sur les champs (422), en proposant de recharger (conflit), sinon en notification. */
-  const signaler = useCallback((e: unknown, action: string) => {
+  const signaler = useCallback((e: unknown, action: string, saisis?: string[]) => {
     if (!estErreurApi(e)) {
       notification.error({ title: action, description: "Une erreur inattendue s'est produite." });
       return;
     }
     if (e.status === 422) {
-      montrerLesErreurs(e.erreurs, e.detail);
+      montrerLesErreurs(e.erreurs, e.detail, saisis);
       return;
     }
     if (e.status === 409 && e.code === 'conflict') {
@@ -270,7 +273,8 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
       void memoire.invalidateQueries({ queryKey: cles.donnees(cle) });
       return resultat;
     } catch (e) {
-      signaler(e, 'Action');
+      // Les attributs exigés sont saisis dans la fenêtre de la transition : leurs erreurs s'y affichent.
+      signaler(e, 'Action', Object.keys(exiges));
       // L'état a pu changer sans nous (transition devenue indisponible) : on relit, la saisie est gardée.
       if (estErreurApi(e) && e.status === 409 && e.code !== 'conflict') void memoire.invalidateQueries({ queryKey: cles.donnees(cle) });
       return null;

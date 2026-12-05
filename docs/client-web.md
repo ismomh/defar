@@ -71,7 +71,7 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 - Un enregistrement en cours d'approbation montre son circuit (`_approval`) ; « Mes tâches » et son
   compteur mènent aux décisions attendues ; les états sont des pastilles colorées d'après le workflow.
 - Sans écran de formulaire pour une entité, un formulaire est généré depuis ses membres.
-- Une transition qui exige des attributs ouvre une fenêtre ; son refus (422) s'y affiche, champ par champ.
+- Une transition qui exige des attributs ouvre une fenêtre ; son refus (422) s'y affiche, champ par champ. Le contrat n'a pas de validation à blanc d'une transition. Les erreurs qui ne portent pas sur un champ de la fenêtre (règle générale, champ du formulaire) s'affichent en tête de la fenêtre, avec « Fermer et corriger » quand un champ du formulaire est en cause ; elles restent signalées sur le formulaire.
 - 403, 404, serveur injoignable : pages d'erreur en français, jamais une page blanche. Ouvrir `…/nouveau`
   sans le droit de créer affiche « Accès refusé » sans interroger le serveur.
 - Session perdue (401) : retour à la connexion, avec un message qui le dit, puis à la page demandée.

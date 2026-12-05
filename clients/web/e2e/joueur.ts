@@ -422,14 +422,21 @@ export class Joueur {
     return true;
   }
 
-  /** Les messages d'un refus sont-ils affichés ? Un champ en erreur peut être dans un onglet fermé, signalé sur son titre. */
-  private async constaterRefus(probleme: Objet | null, attendu: string | true, quoi: string): Promise<void> {
+  /**
+   * Les messages d'un refus sont-ils affichés ? Un champ en erreur peut être dans un onglet fermé, signalé sur son titre.
+   * Le refus d'une transition saisie dans sa fenêtre s'affiche dans cette fenêtre, qui couvre le formulaire.
+   */
+  private async constaterRefus(probleme: Objet | null, attendu: string | true, quoi: string, fenetre: Locator | null = null): Promise<void> {
     const trouves = motifs(probleme);
     if (typeof attendu === 'string') expect(trouves, `${quoi} : refus attendu « ${attendu} »`).toContain(attendu);
     const messages = ((probleme?.errors ?? []) as Objet[]).map((e) => String(e.message ?? '')).filter(Boolean);
     const textes = messages.length ? messages : [String(probleme?.detail ?? '')].filter(Boolean);
     expect(textes.length, `${quoi} : le refus porte un message`).toBeGreaterThan(0);
     for (const texte of textes) {
+      if (fenetre && await fenetre.isVisible()) {
+        await expect(fenetre.getByText(texte, { exact: false }).first(), `${quoi} : message de refus affiché dans la fenêtre « ${texte} »`).toBeVisible();
+        continue;
+      }
       const affiche = this.page.getByText(texte, { exact: false }).filter({ visible: true }).first();
       if (!(await affiche.isVisible())) {
         // Onglets signalés en erreur : on les ouvre jusqu'à voir le message.
@@ -703,8 +710,7 @@ export class Joueur {
     const echec = r.status >= 400 || r.url.endsWith('/validate');
     if (echec) {
       expect(refus, `la transition a été refusée : ${JSON.stringify(r.corps)}`).toBe(true);
-      await this.constaterRefus(r.url.endsWith('/validate') ? { code: 'validation', status: 0, ...r.corps } : r.corps, attendu, 'action');
-      if (fenetre && await fenetre.isVisible()) await fenetre.locator('.ant-modal-footer button').first().click();
+      await this.constaterRefus(r.url.endsWith('/validate') ? { code: 'validation', status: 0, ...r.corps } : r.corps, attendu, 'action', fenetre);
       return;
     }
     expect(refus, 'la transition devait être refusée, elle a réussi').toBe(false);
