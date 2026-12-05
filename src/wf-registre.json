@@ -166,7 +166,7 @@
       "slots": []
     },
     "wf-col": {
-      "description": "Colonne optionnelle dans wf-columns (grille), avec titre et étendue ; dans wf-row, colonne de largeur proportionnelle à span.",
+      "description": "Colonne optionnelle dans wf-columns (grille), avec titre et étendue ; dans wf-row, colonne de largeur proportionnelle à span (mettre valign=\"start\" sur la rangée pour aligner les colonnes en haut).",
       "attributs": [
         "title",
         "span"
@@ -174,9 +174,10 @@
       "slots": []
     },
     "wf-row": {
-      "description": "Ligne horizontale (barre d'outils, filtres, boutons).",
+      "description": "Ligne horizontale (barre d'outils, filtres, boutons) ; avec des wf-col, mise en page en colonnes (valign=\"start\" conseillé).",
       "attributs": [
-        "align"
+        "align",
+        "valign"
       ],
       "slots": []
     },
@@ -406,7 +407,7 @@
       "slots": []
     },
     "wf-flow": {
-      "description": "Carte des écrans (parcours) : boîtes reliées par des flèches, disposées par étapes. Contenu : une ligne par lien « A > B » ou « A > B : libellé » ; Écran@page.html rend la boîte cliquable.",
+      "description": "Carte des écrans (parcours), diagramme d'états ou de relations : boîtes reliées par des flèches, disposées par étapes. Contenu : une ligne par lien « A > B » ou « A > B : libellé », ou une boîte seule « A » ; Écran@page.html rend la boîte cliquable. Mise en évidence : *Nom = boîte mise en avant, +Nom = boîte nouvelle ou proposée (la marque vaut pour toutes les apparitions de la boîte, *+Nom cumule) ; « A => B » = flèche mise en avant, « A ~> B » = flèche nouvelle ou proposée.",
       "attributs": [
         "height"
       ],
