@@ -4,20 +4,19 @@ Passage de témoin : ce fichier dit où en est le travail. Il est tenu à jour a
 
 ## Fait et vérifié
 
-- Paquet `clients/web` créé, dépendances installées (voir `package.json`, versions exactes).
+- Paquet `clients/web`, dépendances installées (versions exactes dans `package.json`).
+- `npm run build` : vérification des types (strict) et construction de `dist/` sans erreur.
 
-## En cours
+## Écrit, pas encore vérifié de bout en bout
 
-- Mise en place du projet (Vite, TypeScript strict, Vitest, Playwright).
+- Accès à l'API (`src/api`), session essai et OIDC (`src/session`), formats (`src/formats`), lecture du modèle (`src/modele`).
+- Moteur de rendu (`src/rendu`) : nœuds, composants wf, field, tableaux et listes liés, boutons, indicateurs.
+- Pages (`src/ecrans`, `src/coquille`, `src/essai`) : écran, formulaire, approbation, tâches, notifications, coquille, connexion, barre du mode essai.
 
 ## Reste à faire
 
-- Couche d'accès à l'API, session (essai, OIDC).
-- Coquille (barre du haut, menu, fil d'Ariane, thème, langue).
-- Moteur de rendu des écrans et ajouts de la plateforme.
-- Formulaires, workflow, tâches, notifications, barre du mode essai.
-- Tests unitaires (Vitest) et de bout en bout (Playwright).
-- `docs/client-web.md`.
+- Tests unitaires (Vitest) et de bout en bout (Playwright), puis corrections.
+- `docs/client-web.md`, captures.
 
 ## Choix
 

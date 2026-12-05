@@ -1,0 +1,48 @@
+// Panneau du circuit d'approbation en cours sur un enregistrement (_approval) : étapes, statuts,
+// approbateurs attendus, qui a décidé et quand.
+import { Card, Steps, Tag } from 'antd';
+import type { Approbation, EtapeDApprobation, StatutDEtape } from '../api/types';
+import { useSocle } from '../contexte';
+import { formaterInstant } from '../formats/dates';
+
+const STATUTS: Record<StatutDEtape, { etat: 'wait' | 'process' | 'finish' | 'error'; libelle: string }> = {
+  waiting: { etat: 'wait', libelle: 'À venir' },
+  pending: { etat: 'process', libelle: 'En attente de décision' },
+  approved: { etat: 'finish', libelle: 'Approuvée' },
+  skipped: { etat: 'wait', libelle: 'Non requise' },
+  rejected: { etat: 'error', libelle: 'Rejetée' },
+  cancelled: { etat: 'wait', libelle: 'Annulée' },
+};
+
+/** Ce qu'on sait d'une étape, en une phrase. */
+export function detailDEtape(etape: EtapeDApprobation, fuseau: string): string {
+  const quand = (instant: string | undefined) => (instant ? formaterInstant(instant, fuseau) : '');
+  switch (etape.status) {
+    case 'approved':
+    case 'rejected': {
+      const verbe = etape.status === 'approved' ? 'Approuvée' : 'Rejetée';
+      return `${verbe}${etape.by ? ` par ${etape.by.label}` : ''}${etape.at ? ` le ${quand(etape.at)}` : ''}`;
+    }
+    case 'pending': {
+      const noms = (etape.approvers ?? []).map((a) => a.label).join(', ');
+      return `${noms ? `En attente de ${noms}` : 'En attente de décision'}${etape.since ? `, depuis le ${quand(etape.since)}` : ''}`;
+    }
+    default:
+      return STATUTS[etape.status]?.libelle ?? '';
+  }
+}
+
+export function PanneauDApprobation({ approbation }: { approbation: Approbation }) {
+  const { region } = useSocle();
+  const courante = approbation.steps.findIndex((e) => e.status === 'pending');
+  return (
+    <Card className="df-approbation" size="small" title={<>Circuit d'approbation <span className="df-carte-sous-titre">{approbation.label}</span></>} extra={approbation.canDecide ? <Tag color="gold">Votre décision est attendue</Tag> : null}>
+      <p className="df-discret df-approbation-depuis">« {approbation.transitionLabel} » demandé le {formaterInstant(approbation.since, region.fuseau)}</p>
+      <Steps
+        size="small"
+        current={courante === -1 ? approbation.steps.length : courante}
+        items={approbation.steps.map((e) => ({ title: e.label, status: STATUTS[e.status]?.etat ?? 'wait', content: detailDEtape(e, region.fuseau) }))}
+      />
+    </Card>
+  );
+}

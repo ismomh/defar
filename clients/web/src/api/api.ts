@@ -1,7 +1,7 @@
 // Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
-  Enregistrement, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page, ParametresDeListe,
+  Enregistrement, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page, ParametresDeListe,
   PartieNonImplementee, Persona, Reference, Tache, Valeurs,
 } from './types';
 
@@ -68,6 +68,12 @@ export class Api {
 
   modifier(entite: Reference, id: string, valeurs: Valeurs): Promise<Enregistrement> {
     return this.http.patch(`${cheminDesDonnees(entite)}/${segment(id)}`, valeurs);
+  }
+
+  /** Valide un enregistrement sans l'enregistrer (avec id : une modification) ; rend les erreurs de validation. */
+  async valider(entite: Reference, valeurs: Valeurs, signal?: AbortSignal): Promise<ErreurDeChamp[]> {
+    const reponse = await this.http.post<{ errors?: ErreurDeChamp[] }>(`${cheminDesDonnees(entite)}/validate`, valeurs, signal);
+    return Array.isArray(reponse?.errors) ? reponse.errors : [];
   }
 
   supprimer(entite: Reference, id: string): Promise<void> {
@@ -142,6 +148,20 @@ export class Api {
   /** Avance l'horloge de l'essai d'une durée ISO 8601 (PT1H, P1D) ; rend le nouvel instant. */
   async avancerHorloge(duree: string): Promise<string> {
     return (await this.http.appeler<{ instant: string }>('POST', '/essai/horloge', { anonyme: true, corps: { avancer: duree } })).instant;
+  }
+
+  /**
+   * Instant de l'horloge de l'essai. Le contrat n'a pas de lecture de l'horloge : une avance nulle rend
+   * l'instant sans le changer. Si l'horloge n'était pas figée (elle suit l'heure réelle), cette avance
+   * nulle vient de la figer : on la libère aussitôt, pour ne rien changer.
+   */
+  async lireHorloge(maintenant: () => number = Date.now): Promise<{ instant: string; reelle: boolean }> {
+    const avant = maintenant();
+    const instant = await this.avancerHorloge('PT0S');
+    const lu = Date.parse(instant);
+    const reelle = Number.isFinite(lu) && lu >= avant - 2000 && lu <= maintenant() + 2000;
+    if (reelle) await this.http.appeler('POST', '/essai/horloge', { anonyme: true, corps: { instant: null } });
+    return { instant, reelle };
   }
 
   /** Recharge le jeu d'essai ; rend l'instant de l'horloge. */

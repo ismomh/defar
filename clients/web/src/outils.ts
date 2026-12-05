@@ -1,0 +1,57 @@
+// Petits outils sans rapport avec une application : temporisation, clés des données gardées en mémoire.
+import { useEffect, useState } from 'react';
+
+/** Valeur rendue après un délai sans changement (saisie de recherche, conditions d'affichage). */
+export function useDiffere<T>(valeur: T, delai: number): T {
+  const [differee, setDifferee] = useState(valeur);
+  useEffect(() => {
+    const minuterie = window.setTimeout(() => setDifferee(valeur), delai);
+    return () => window.clearTimeout(minuterie);
+  }, [valeur, delai]);
+  return differee;
+}
+
+/**
+ * Clés des données gardées en mémoire. Toutes commencent par la clé de l'utilisateur, puis « donnees » :
+ * après une écriture, on invalide d'un coup tout ce qui a été lu.
+ */
+export const cles = {
+  donnees: (cle: string) => [cle, 'donnees'] as const,
+  enregistrement: (cle: string, entite: string, id: string) => [cle, 'donnees', 'enregistrement', entite, id] as const,
+  defauts: (cle: string, entite: string) => [cle, 'donnees', 'defauts', entite] as const,
+  liste: (cle: string, entite: string, parametres: unknown) => [cle, 'donnees', 'liste', entite, parametres] as const,
+  lies: (cle: string, entite: string, id: string, relation: string, parametres: unknown) => [cle, 'donnees', 'lies', entite, id, relation, parametres] as const,
+  conditions: (cle: string, ecran: string, valeurs: unknown) => [cle, 'donnees', 'conditions', ecran, valeurs] as const,
+  taches: (cle: string, page: number) => [cle, 'donnees', 'taches', page] as const,
+  nombreDeTaches: (cle: string) => [cle, 'donnees', 'taches', 'nombre'] as const,
+  notifications: (cle: string, page: number, nonLues: boolean) => [cle, 'donnees', 'notifications', page, nonLues] as const,
+  nombreDeNotifications: (cle: string) => [cle, 'donnees', 'notifications', 'nombre'] as const,
+  fichier: (cle: string, id: string) => [cle, 'donnees', 'fichier', id] as const,
+  essai: (sujet: string) => ['essai', sujet] as const,
+};
+
+/** Saisies non enregistrées en cours dans la page : la barre du mode essai s'en sert avant de tout recharger. */
+let saisies = 0;
+export const saisieEnCours = {
+  commencer(): () => void {
+    saisies += 1;
+    let fini = false;
+    return () => {
+      if (!fini) saisies -= 1;
+      fini = true;
+    };
+  },
+  existe: (): boolean => saisies > 0,
+};
+
+/** Télécharge un contenu sous un nom de fichier. */
+export function telecharger(contenu: Blob, nom: string): void {
+  const adresse = URL.createObjectURL(contenu);
+  const lien = document.createElement('a');
+  lien.href = adresse;
+  lien.download = nom;
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+  window.setTimeout(() => URL.revokeObjectURL(adresse), 1000);
+}

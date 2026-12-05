@@ -1,0 +1,172 @@
+// Coquille de l'application : barre du haut, menu latéral par groupes, fil d'Ariane, contenu.
+// Tout vient des métadonnées : nom, menu, utilisateur ; rien n'est propre à une application.
+import { useMemo, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu } from 'antd';
+import { CarryOutOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
+import type { EntreeDeMenu, GroupeDeMenu, MetaApplication, Reference } from '../api/types';
+import { adresses, useApplication, useSocle } from '../contexte';
+import { cles } from '../outils';
+import { icone } from '../rendu/icones';
+import { normaliserEcran, parcourir } from '../rendu/noeuds';
+import { initiales } from '../rendu/Tableau';
+import { BarreDEssai } from '../essai/BarreDEssai';
+import { Cloche } from './Notifications';
+
+const RAFRAICHISSEMENT = 30_000;
+
+/** Entrée de menu d'un écran : la sienne, à défaut celle de sa fonctionnalité (formulaire ouvert depuis une liste). */
+export function entreeDeMenu(meta: MetaApplication, ecran: Reference | null): { groupe: GroupeDeMenu; entree: EntreeDeMenu } | null {
+  if (!ecran) return null;
+  const fonctionnalite = meta.screens[ecran]?.feature;
+  let parFonctionnalite: { groupe: GroupeDeMenu; entree: EntreeDeMenu } | null = null;
+  for (const groupe of meta.menu) {
+    for (const entree of groupe.items) {
+      if (entree.screen === ecran) return { groupe, entree };
+      if (!parFonctionnalite && fonctionnalite && entree.feature === fonctionnalite) parFonctionnalite = { groupe, entree };
+    }
+  }
+  return parFonctionnalite;
+}
+
+/** Première entrée du menu : la page d'accueil. */
+export function premiereEntree(meta: MetaApplication): EntreeDeMenu | null {
+  for (const groupe of meta.menu) if (groupe.items[0]) return groupe.items[0];
+  return null;
+}
+
+function useEcranCourant(): { ref: Reference | null; id: string | null; creation: boolean } {
+  const { module, ecran, id } = useParams();
+  const { pathname } = useLocation();
+  return { ref: module && ecran ? `${module}:${ecran}` : null, id: id ?? null, creation: pathname.endsWith('/nouveau') };
+}
+
+function FilDAriane() {
+  const { api } = useSocle();
+  const { cle, meta } = useApplication();
+  const { pathname } = useLocation();
+  const { ref, id, creation } = useEcranCourant();
+  const ecran = ref ? meta.screens[ref] : undefined;
+  const entite = ecran?.entity ?? '';
+  // Même clé que la page : la désignation de l'enregistrement est lue une seule fois.
+  const { data } = useQuery({
+    queryKey: cles.enregistrement(cle, entite, id ?? ''),
+    queryFn: ({ signal }) => api.lire(entite, id!, signal),
+    enabled: Boolean(ecran && entite && id),
+    retry: false,
+  });
+
+  const elements: { title: ReactNode; key: string }[] = [];
+  if (pathname === adresses.taches) elements.push({ key: 'taches', title: 'Mes tâches' });
+  else if (pathname === adresses.notifications) elements.push({ key: 'notifications', title: 'Notifications' });
+  else if (ecran && ref) {
+    // Un écran qui dessine son propre fil d'Ariane le garde.
+    let propre = false;
+    parcourir(normaliserEcran(ecran.content), (c) => { if (c.nom === 'breadcrumb') propre = true; });
+    if (propre) return null;
+    const menu = entreeDeMenu(meta, ref);
+    const surLEntree = menu?.entree.screen === ref && !id && !creation;
+    if (menu) {
+      elements.push({ key: 'groupe', title: menu.groupe.group });
+      elements.push({ key: 'entree', title: surLEntree ? menu.entree.label : <Link to={adresses.ecran(menu.entree.screen)}>{menu.entree.label}</Link> });
+    }
+    if (!menu || menu.entree.screen !== ref) {
+      if (!id && !creation) elements.push({ key: 'ecran', title: ecran.title });
+    }
+    if (creation) elements.push({ key: 'nouveau', title: `Nouveau : ${(meta.entities[entite]?.label.singular ?? ecran.title).toLowerCase()}` });
+    else if (id) elements.push({ key: 'enregistrement', title: data?._display ?? ecran.title });
+  }
+  if (elements.length === 0) return null;
+  return <Breadcrumb className="df-fil" items={elements} />;
+}
+
+export function Coquille() {
+  const { api, fournisseur, publique } = useSocle();
+  const { cle, meta, session } = useApplication();
+  const naviguer = useNavigate();
+  const { pathname } = useLocation();
+  const { ref } = useEcranCourant();
+  const [replie, setReplie] = useState(false);
+  const [etroit, setEtroit] = useState(false);
+
+  const taches = useQuery({ queryKey: cles.nombreDeTaches(cle), queryFn: ({ signal }) => api.nombreDeTaches(signal), refetchInterval: RAFRAICHISSEMENT });
+  const courante = entreeDeMenu(meta, ref)?.entree.id;
+  const entrees = useMemo(() => meta.menu.map((groupe, i) => ({
+    type: 'group' as const,
+    key: `groupe-${i}`,
+    label: groupe.group,
+    children: groupe.items.map((entree) => ({
+      key: entree.id,
+      icon: icone(entree.icon ?? 'file-text'),
+      label: <Link to={adresses.ecran(entree.screen)}>{entree.label}</Link>,
+    })),
+  })), [meta.menu]);
+
+  const nom = meta.app.label ?? meta.app.name;
+  return (
+    <div className="df-application">
+      {publique.trial ? <BarreDEssai /> : null}
+      <a className="df-evitement" href="#df-contenu">Aller au contenu</a>
+      <Layout className="df-coquille">
+        <Layout.Header className="df-entete">
+          <Button
+            className="df-bascule"
+            type="text"
+            icon={replie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            aria-label={replie ? 'Afficher le menu' : 'Masquer le menu'}
+            aria-expanded={!replie}
+            onClick={() => setReplie(!replie)}
+          />
+          <Link className="df-marque" to={adresses.accueil}>{nom}</Link>
+          <div className="df-entete-actions">
+            <Badge count={taches.data ?? 0} size="small" offset={[-4, 4]}>
+              <Button type="text" className="df-entete-bouton" icon={<CarryOutOutlined />} aria-label={`Mes tâches : ${taches.data ?? 0} en attente`} aria-current={pathname === adresses.taches ? 'page' : undefined} onClick={() => void naviguer(adresses.taches)}>
+                <span className="df-entete-libelle">Tâches</span>
+              </Button>
+            </Badge>
+            <Cloche />
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              menu={{
+                items: [
+                  { key: 'qui', type: 'group', label: <span className="df-utilisateur-detail">{session.label}<br /><span className="df-discret">{session.login}{session.roles.length ? ` · ${session.roles.join(', ')}` : ''}</span></span> },
+                  { type: 'divider' },
+                  { key: 'deconnexion', icon: <LogoutOutlined />, label: 'Se déconnecter', onClick: () => void fournisseur.deconnecter() },
+                ],
+              }}
+            >
+              <Button type="text" className="df-entete-bouton df-utilisateur" aria-label={`Compte de ${session.label}`}>
+                <Avatar size="small" className="df-utilisateur-avatar">{initiales(session.label)}</Avatar>
+                <span className="df-entete-libelle">{session.label}</span>
+              </Button>
+            </Dropdown>
+          </div>
+        </Layout.Header>
+        <Layout>
+          <Layout.Sider
+            className="df-menu"
+            width={248}
+            theme="light"
+            breakpoint="lg"
+            collapsedWidth={0}
+            trigger={null}
+            collapsed={replie}
+            onBreakpoint={(casse) => { setEtroit(casse); setReplie(casse); }}
+          >
+            <nav aria-label="Menu principal">
+              <Menu mode="inline" selectedKeys={courante ? [courante] : []} items={entrees} onClick={() => { if (etroit) setReplie(true); }} />
+            </nav>
+          </Layout.Sider>
+          <Layout.Content className="df-contenu">
+            <FilDAriane />
+            <main id="df-contenu" tabIndex={-1}>
+              <Outlet />
+            </main>
+          </Layout.Content>
+        </Layout>
+      </Layout>
+    </div>
+  );
+}

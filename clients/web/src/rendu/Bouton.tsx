@@ -1,0 +1,222 @@
+// Composant « button » et ses ajouts de la plateforme : operation, transition, screen. Un bouton
+// n'apparaît que si son action est permise MAINTENANT sur l'enregistrement affiché.
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { Alert, App, Button, Form, Modal } from 'antd';
+import type { Valeurs } from '../api/types';
+import { adresses, useApplication } from '../contexte';
+import { ecranDeListe, estFormulaire, transitionDe } from '../modele/modele';
+import { estVide } from '../modele/valeurs';
+import { useEcran } from './contexte';
+import { icone } from './icones';
+import { booleen, texte, type Composant } from './noeuds';
+import { Contenu, texteDeContenu } from './Rendu';
+import { Saisie } from './Saisie';
+
+export function Bouton({ c }: { c: Composant }) {
+  const { meta } = useApplication();
+  const ecran = useEcran();
+  const naviguer = useNavigate();
+  const { modal, message } = App.useApp();
+  const [exportEnCours, setExportEnCours] = useState(false);
+  const [fenetre, setFenetre] = useState(false);
+
+  const operation = texte(c, 'operation');
+  const transition = texte(c, 'transition');
+  const ecranCible = texte(c, 'screen');
+  const ouvre = texte(c, 'opens');
+  const lien = texte(c, 'href');
+  const f = ecran.formulaire;
+  const enr = f?.enregistrement ?? null;
+  const libelle = texteDeContenu(c.contenu);
+
+  const apparence = {
+    type: booleen(c, 'primary') ? 'primary' as const : booleen(c, 'ghost') ? 'text' as const : 'default' as const,
+    danger: booleen(c, 'danger'),
+    block: booleen(c, 'block'),
+    icon: icone(texte(c, 'icon'), false),
+    disabled: booleen(c, 'disabled') || (f?.occupation !== null && f?.occupation !== undefined),
+    'aria-label': libelle === '' ? texte(c, 'title') ?? texte(c, 'icon') : undefined,
+    title: texte(c, 'title'),
+  };
+  const contenu: ReactNode = c.contenu.length ? <Contenu noeuds={c.contenu} /> : null;
+  const retourALaListe = () => {
+    const liste = estFormulaire(ecran.ecran) ? ecranDeListe(meta, ecran.ecran) : ecran.ref;
+    ecran.aller(liste ? adresses.ecran(liste) : adresses.accueil, { remplacer: true });
+  };
+
+  // ---- transition du workflow
+  if (transition) {
+    if (!f || !enr || !enr._allowed?.transitions.includes(transition)) return null;
+    const definition = transitionDe(meta, f.entite, transition);
+    const exiges = definition?.transition.requires ?? [];
+    const terminale = definition ? definition.workflow.final.includes(definition.transition.to) : false;
+    const nom = libelle || definition?.transition.label || transition;
+    const executer = async (valeurs?: Valeurs): Promise<boolean> => {
+      const resultat = await f.declencher(transition, valeurs);
+      if (!resultat) return false;
+      message.success(resultat._approval ? `${nom} : votre accord est enregistré` : `${nom} : action enregistrée`);
+      // L'enregistrement a quitté la liste de l'écran, ou n'est plus visible : on revient à la liste.
+      if (!resultat._allowed || ecran.selection) retourALaListe();
+      return true;
+    };
+    const cliquer = () => {
+      if (exiges.length) setFenetre(true);
+      else if (terminale || apparence.danger) {
+        modal.confirm({
+          title: `${nom} ?`,
+          content: terminale ? 'Cette action est définitive.' : undefined,
+          okText: nom,
+          cancelText: 'Ne rien faire',
+          okButtonProps: { danger: true },
+          onOk: () => executer().then(() => undefined),
+        });
+      } else void executer();
+    };
+    return (
+      <>
+        <Button {...apparence} loading={f.occupation === transition} disabled={apparence.disabled && f.occupation !== transition} onClick={cliquer}>{contenu ?? nom}</Button>
+        {fenetre ? <FenetreDeTransition titre={nom} exiges={exiges} danger={apparence.danger} executer={executer} fermer={() => setFenetre(false)} /> : null}
+      </>
+    );
+  }
+
+  // ---- opération
+  if (operation === 'create') {
+    const cible = ecranCible && meta.screens[ecranCible] ? ecranCible : ecran.ref;
+    const entite = meta.screens[cible]?.entity ?? ecran.entite;
+    if (!entite || !meta.entities[entite]?.create) return null;
+    return <Button {...apparence} onClick={() => void naviguer(adresses.creation(cible))}>{contenu ?? 'Ajouter'}</Button>;
+  }
+  if (operation === 'save') {
+    if (!f || f.chargement || !(f.creation ? f.definition.create : enr?._allowed?.update)) return null;
+    const enregistrer = async () => {
+      const resultat = await f.enregistrer();
+      if (!resultat) return;
+      // Formulaire généré sur un écran de liste : on revient à la liste. Sinon on reste sur l'enregistrement.
+      if (ecran.ecran.template === 'list') retourALaListe();
+      else if (f.creation) ecran.aller(adresses.enregistrement(ecran.ref, resultat.id), { remplacer: true });
+    };
+    return <Button {...apparence} loading={f.occupation === 'save'} disabled={apparence.disabled && f.occupation !== 'save'} onClick={() => void enregistrer()}>{contenu ?? 'Enregistrer'}</Button>;
+  }
+  if (operation === 'delete') {
+    if (!f || !enr?._allowed?.delete) return null;
+    const supprimer = () => {
+      modal.confirm({
+        title: `Supprimer « ${enr._display ?? f.definition.label.singular} » ?`,
+        content: 'Cette suppression est définitive.',
+        okText: 'Supprimer',
+        cancelText: 'Conserver',
+        okButtonProps: { danger: true },
+        onOk: async () => { if (await f.supprimer()) retourALaListe(); },
+      });
+    };
+    return <Button {...apparence} danger loading={f.occupation === 'delete'} disabled={apparence.disabled && f.occupation !== 'delete'} onClick={supprimer}>{contenu ?? 'Supprimer'}</Button>;
+  }
+  if (operation === 'cancel') {
+    if (!f) return null;
+    const annuler = () => {
+      if (ecran.selection && !f.creation) f.abandonner();
+      else {
+        const liste = estFormulaire(ecran.ecran) ? ecranDeListe(meta, ecran.ecran) : ecran.ref;
+        void naviguer(liste ? adresses.ecran(liste) : adresses.accueil);
+      }
+    };
+    return <Button {...apparence} onClick={annuler}>{contenu ?? 'Annuler'}</Button>;
+  }
+  if (operation === 'export') {
+    const exporter = async () => {
+      const liste = ecran.listePrincipale.current;
+      if (!liste) {
+        message.info("Cet écran n'a pas de liste à exporter");
+        return;
+      }
+      setExportEnCours(true);
+      try {
+        await liste.exporter();
+      } catch {
+        message.error("L'export n'a pas abouti");
+      } finally {
+        setExportEnCours(false);
+      }
+    };
+    return <Button {...apparence} loading={exportEnCours} onClick={() => void exporter()}>{contenu ?? 'Exporter'}</Button>;
+  }
+  if (operation === 'print') return <Button {...apparence} onClick={() => window.print()}>{contenu ?? 'Imprimer'}</Button>;
+
+  // ---- navigation
+  if (ecranCible) {
+    const cible = meta.screens[ecranCible];
+    if (!cible) return null;
+    const versEnregistrement = estFormulaire(cible) && cible.entity === ecran.entite && f?.id;
+    return <Button {...apparence} onClick={() => void naviguer(versEnregistrement ? adresses.enregistrement(ecranCible, f.id!) : estFormulaire(cible) ? adresses.creation(ecranCible) : adresses.ecran(ecranCible))}>{contenu}</Button>;
+  }
+  if (ouvre) return <Button {...apparence} onClick={() => ecran.ouvrir(ouvre)}>{contenu}</Button>;
+  if (lien && /^(https?:|mailto:)/i.test(lien)) return <Button {...apparence} href={lien} target={texte(c, 'target') ?? '_blank'} rel="noopener noreferrer">{contenu}</Button>;
+  return <Button {...apparence}>{contenu}</Button>;
+}
+
+interface ProprietesDeFenetre {
+  titre: string;
+  exiges: string[];
+  danger: boolean;
+  executer(valeurs: Valeurs): Promise<boolean>;
+  fermer(): void;
+}
+
+/** Une transition exige des attributs : ils sont demandés ici, puis envoyés avec elle. */
+function FenetreDeTransition({ titre, exiges, danger, executer, fermer }: ProprietesDeFenetre) {
+  const { formulaire: f } = useEcran();
+  const [valeurs, setValeurs] = useState<Valeurs>(() => Object.fromEntries(exiges.map((nom) => [nom, f?.valeurs[nom] ?? null])));
+  const [manquants, setManquants] = useState<string[]>([]);
+  const [envoi, setEnvoi] = useState(false);
+  if (!f) return null;
+
+  const valider = async () => {
+    const vides = exiges.filter((nom) => estVide(typeof valeurs[nom] === 'string' ? (valeurs[nom] as string).trim() : valeurs[nom]));
+    setManquants(vides);
+    if (vides.length) return;
+    setEnvoi(true);
+    const fait = await executer(valeurs);
+    setEnvoi(false);
+    if (fait) fermer();
+  };
+
+  return (
+    <Modal
+      open
+      title={titre}
+      okText={titre}
+      cancelText="Ne rien faire"
+      okButtonProps={{ danger, loading: envoi }}
+      onOk={() => void valider()}
+      onCancel={fermer}
+      mask={{ closable: false }}
+      destroyOnHidden
+    >
+      <Form layout="vertical" component="div">
+        {f.alertes.length ? <Alert className="df-alerte-de-tete" type="error" showIcon title={f.alertes.join(' ')} /> : null}
+        {exiges.map((nom, rang) => {
+          const membre = f.definition.members[nom];
+          if (!membre) return null;
+          const erreurs = manquants.includes(nom) ? [`« ${membre.label} » est obligatoire`] : f.erreurs[nom] ?? [];
+          const id = `df-transition-${nom}`;
+          return (
+            <Form.Item key={nom} label={membre.label} htmlFor={id} required validateStatus={erreurs.length ? 'error' : undefined} help={erreurs.length ? erreurs.join(' ') : undefined}>
+              <Saisie
+                id={id}
+                membre={{ ...membre, access: 'write' }}
+                entite={f.entite}
+                valeur={valeurs[nom]}
+                onChange={(v) => { setValeurs((avant) => ({ ...avant, [nom]: v })); setManquants((avant) => avant.filter((x) => x !== nom)); }}
+                invalide={erreurs.length > 0}
+                obligatoire
+                lignes={rang === 0 ? 3 : undefined}
+              />
+            </Form.Item>
+          );
+        })}
+      </Form>
+    </Modal>
+  );
+}

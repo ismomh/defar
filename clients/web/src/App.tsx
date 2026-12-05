@@ -1,0 +1,189 @@
+// Démarrage du client : métadonnées publiques, session, puis l'application telle que la voit
+// l'utilisateur connecté. Le thème, la langue et les formats viennent du serveur.
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { Alert, App as Antd, Button, ConfigProvider, Empty, Spin } from 'antd';
+import frFR from 'antd/locale/fr_FR';
+import dayjs from 'dayjs';
+import 'dayjs/locale/fr';
+import { Api } from './api/api';
+import { ClientHttp, estErreurApi } from './api/client';
+import type { MetaPublique } from './api/types';
+import { adresses, ContexteApplication, ContexteSocle, useApplication, useSocle, type Socle } from './contexte';
+import { Connexion } from './coquille/Connexion';
+import { Coquille, premiereEntree } from './coquille/Coquille';
+import { PageNotifications } from './coquille/Notifications';
+import { PageTaches } from './coquille/Taches';
+import { ErreurDeRoute, PageDErreur } from './ecrans/Erreurs';
+import { PageEcran } from './ecrans/PageEcran';
+import { deviseValide } from './formats/nombres';
+import { fuseauValide } from './formats/dates';
+import type { Regionalisation } from './modele/valeurs';
+import { SessionDEssai } from './session/essai';
+import type { FournisseurDeSession } from './session/fournisseur';
+import { creerGestionnaireOidc, SessionOidc } from './session/oidc';
+
+dayjs.locale('fr');
+
+/** Langue, fuseau et devise de l'application, avec des replis sûrs. */
+export function regionalisation(publique: Pick<MetaPublique, 'locale'>): Regionalisation {
+  const { language, timezone, currency } = publique.locale ?? {};
+  return {
+    langue: language && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(language) ? language : 'fr',
+    fuseau: fuseauValide(timezone) ? timezone : 'UTC',
+    devise: deviseValide(currency) ? currency : null,
+  };
+}
+
+/** Couleur primaire du thème : celle du modèle si elle est écrite en hexadécimal, sinon celle par défaut. */
+export function couleurPrimaire(publique: Pick<MetaPublique, 'designSystem'>): string {
+  const couleur = publique.designSystem?.primaryColor;
+  return couleur && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(couleur) ? couleur : '#1F4E79';
+}
+
+/** Couleur éclaircie : mélange avec du blanc (part de la couleur entre 0 et 1). */
+export function teinte(couleur: string, part: number): string {
+  const hex = couleur.length === 4 ? couleur.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3') : couleur;
+  const canaux = [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * part + 255 * (1 - part)));
+  return `#${canaux.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Fournisseur de session du mode annoncé par le serveur. */
+export function creerFournisseur(publique: MetaPublique): FournisseurDeSession {
+  if (publique.auth.mode === 'essai') return new SessionDEssai();
+  return new SessionOidc(creerGestionnaireOidc(publique.auth));
+}
+
+type Etat =
+  | { phase: 'chargement' }
+  | { phase: 'panne'; detail: string }
+  | { phase: 'pret'; socle: Socle };
+
+async function demarrer(): Promise<Socle> {
+  let fournisseur: FournisseurDeSession | null = null;
+  const api = new Api(new ClientHttp({
+    autorisation: () => fournisseur?.autorisation() ?? null,
+    surSessionPerdue: () => fournisseur?.oublier(),
+  }));
+  const publique = await api.metaPublique();
+  fournisseur = creerFournisseur(publique);
+  const retour = await fournisseur.demarrer();
+  // Retour du fournisseur d'identité : l'adresse demandée avant la connexion reprend sa place.
+  if (retour) window.history.replaceState(null, '', retour);
+  return { api, fournisseur, publique, region: regionalisation(publique) };
+}
+
+export function App() {
+  const [memoire] = useState(() => new QueryClient({
+    defaultOptions: { queries: { refetchOnWindowFocus: false, staleTime: 5_000, retry: (essais, erreur) => estErreurApi(erreur) && erreur.status === 0 && essais < 2 } },
+  }));
+  const [etat, setEtat] = useState<Etat>({ phase: 'chargement' });
+  const [essai, setEssai] = useState(0);
+
+  useEffect(() => {
+    let actif = true;
+    setEtat({ phase: 'chargement' });
+    demarrer().then(
+      (socle) => { if (actif) setEtat({ phase: 'pret', socle }); },
+      (e: unknown) => { if (actif) setEtat({ phase: 'panne', detail: estErreurApi(e) ? e.detail : e instanceof Error ? e.message : 'Le serveur ne répond pas.' }); },
+    );
+    return () => { actif = false; };
+  }, [essai]);
+
+  const couleur = etat.phase === 'pret' ? couleurPrimaire(etat.socle.publique) : couleurPrimaire({});
+  const theme = useMemo(() => ({
+    token: { colorPrimary: couleur, colorLink: couleur, borderRadius: 6, fontSize: 14 },
+    components: {
+      Layout: { headerBg: couleur, headerHeight: 52, headerPadding: '0 16px', bodyBg: '#f4f6f8', siderBg: '#ffffff' },
+      Menu: { itemSelectedBg: teinte(couleur, 0.1), itemSelectedColor: couleur, itemActiveBg: teinte(couleur, 0.16) },
+    },
+  }), [couleur]);
+
+  useEffect(() => {
+    if (etat.phase !== 'pret') return;
+    document.documentElement.lang = etat.socle.region.langue;
+    document.documentElement.style.setProperty('--df-primaire', couleur);
+  }, [couleur, etat]);
+
+  return (
+    <ConfigProvider locale={frFR} theme={theme}>
+      <Antd className="df-racine" notification={{ placement: 'topRight', top: 100 }} message={{ top: 100 }}>
+        <QueryClientProvider client={memoire}>
+          {etat.phase === 'chargement' ? <PleinEcran><Spin size="large" description="Chargement de l'application…"><div className="df-attente-zone" /></Spin></PleinEcran> : null}
+          {etat.phase === 'panne' ? (
+            <PleinEcran>
+              <Alert type="error" showIcon title="L'application ne peut pas démarrer" description={etat.detail} action={<Button onClick={() => setEssai((n) => n + 1)}>Réessayer</Button>} />
+            </PleinEcran>
+          ) : null}
+          {etat.phase === 'pret' ? <ContexteSocle.Provider value={etat.socle}><Session /></ContexteSocle.Provider> : null}
+        </QueryClientProvider>
+      </Antd>
+    </ConfigProvider>
+  );
+}
+
+function PleinEcran({ children }: { children: React.ReactNode }) {
+  return <div className="df-plein-ecran">{children}</div>;
+}
+
+/** Personne n'est connecté : écran de connexion. Sinon : l'application de l'utilisateur. */
+function Session() {
+  const { fournisseur } = useSocle();
+  const memoire = useQueryClient();
+  const cle = useSyncExternalStore(fournisseur.abonner, () => fournisseur.cle());
+  // Changement d'utilisateur : rien de ce qui a été lu pour le précédent ne doit rester.
+  useEffect(() => () => { memoire.removeQueries({ predicate: (q) => q.queryKey[0] !== 'essai' }); }, [cle, memoire]);
+  if (cle === null) return <Connexion />;
+  return <ApplicationDe key={cle} cle={cle} />;
+}
+
+function ApplicationDe({ cle }: { cle: string }) {
+  const { api, fournisseur } = useSocle();
+  const session = useQuery({ queryKey: [cle, 'meta', 'session'], queryFn: ({ signal }) => api.metaSession(signal), staleTime: Infinity });
+  const meta = useQuery({ queryKey: [cle, 'meta', 'app'], queryFn: ({ signal }) => api.metaApplication(signal), staleTime: Infinity });
+  const routeur = useMemo(() => createBrowserRouter([
+    {
+      element: <Coquille />,
+      errorElement: <ErreurDeRoute />,
+      children: [
+        { index: true, element: <Accueil /> },
+        { path: 'e/:module/:ecran', element: <PageEcran /> },
+        { path: 'e/:module/:ecran/nouveau', element: <PageEcran creation /> },
+        { path: 'e/:module/:ecran/:id', element: <PageEcran /> },
+        { path: 'taches', element: <PageTaches /> },
+        { path: 'notifications', element: <PageNotifications /> },
+        { path: '*', element: <PageDErreur sorte="introuvable" /> },
+      ],
+    },
+  ]), []);
+
+  const erreur = session.error ?? meta.error;
+  if (erreur) {
+    return (
+      <PleinEcran>
+        <Alert
+          type="error"
+          showIcon
+          title="Votre session n'a pas pu être ouverte"
+          description={estErreurApi(erreur) ? erreur.detail : "Une erreur inattendue s'est produite."}
+          action={<><Button onClick={() => { void session.refetch(); void meta.refetch(); }}>Réessayer</Button> <Button onClick={() => void fournisseur.deconnecter()}>Changer d'utilisateur</Button></>}
+        />
+      </PleinEcran>
+    );
+  }
+  if (!session.data || !meta.data) return <PleinEcran><Spin size="large" description="Ouverture de la session…"><div className="df-attente-zone" /></Spin></PleinEcran>;
+  return (
+    <ContexteApplication.Provider value={{ cle, session: session.data, meta: meta.data }}>
+      <RouterProvider router={routeur} />
+    </ContexteApplication.Provider>
+  );
+}
+
+/** Page d'accueil : la première entrée du menu. */
+function Accueil() {
+  const { meta } = useApplication();
+  const premiere = premiereEntree(meta);
+  if (premiere) return <Navigate to={adresses.ecran(premiere.screen)} replace />;
+  return <Empty className="df-vide-bloc" description="Votre profil ne donne accès à aucun écran de cette application." />;
+}
