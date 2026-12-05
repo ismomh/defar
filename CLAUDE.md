@@ -4,7 +4,11 @@
 
 ## Référence
 
-La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md). Lis-la avant toute tâche : elle décrit le métamodèle (manifeste, modules, fonctionnalités, domaine, écrans, règles, workflows, sécurité, événements) avec des exemples JSON. En cas de doute ou de contradiction, signale-le plutôt que d'inventer.
+- Direction du projet : [`docs/orientation.md`](docs/orientation.md). La fabrique est « éclairée sur le modèle, éteinte sur le code » : le socle d'une cible **exécute le modèle** (pas de génération de code par application), on relit le modèle, les scénarios et le bon de livraison, jamais le code produit.
+- Spécification du métamodèle : [`docs/metamodele.md`](docs/metamodele.md) (manifeste, modules, fonctionnalités, domaine, écrans, règles, workflows, sécurité, événements, données, personas, scénarios), avec des exemples JSON.
+- Contrat entre le serveur et les clients d'une application fabriquée : [`docs/contrat-api.md`](docs/contrat-api.md).
+
+Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signale-le plutôt que d'inventer.
 
 ## Décisions déjà prises
 
@@ -31,6 +35,14 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - Une règle `validation` portant sur une entité s'applique **d'office** ; les contraintes du domaine n'ont pas de niveau `toImplement` (une validation non exprimable devient une règle nommée).
 - Écrans : contenu **au format JSON de wf tel quel** (nœud = objet à une clé), plus les ajouts de la plateforme : composant `field`, attributs `bind`, `transition`, `operation`, `roles` (rôles du module).
 
+- Le modèle validé est **résolu** en un seul document (`defar-modele/1`, `npm run resoudre`) ; c'est lui qu'exécutent le moteur de référence et les cibles.
+- **Exécution de référence** en JavaScript (`src/execution/`, données en mémoire) : aperçu immédiat et oracle des cibles. Ce n'est pas une application de production.
+- Première cible de production : **`spring-react`** (Spring Boot 4, Java 21, PostgreSQL, SQL paramétré construit depuis le modèle, OIDC ; client générique React + TypeScript + Ant Design alimenté par `/api/meta/app`). Paquetage Java racine et groupId Maven : `defar`. Une application fabriquée = le socle + le modèle résolu + ses parties à implémenter.
+- Les **parties à implémenter** (`toImplement`) sont le seul code propre à une application : un fichier par partie dans `<module>/implementations/<cible>/`, écrit par un agent de code ou à la main, vérifié par des scénarios dont certains **tenus à l'écart** (`holdout`), provenance consignée dans `provenance.json`.
+- Une application se livre avec son **bon de livraison** (`defar-bon/1`) : rangs de vérification 0 à 5, réserves, hors champ. C'est lui qu'on signe.
+- Conditions d'affichage (`when`) évaluées par le serveur ; événements livrés après la transaction ; `_audit` et approbateurs servis comme `{ login, label }`.
+- Identifiants de code en **français sans accents** (JavaScript, Java, TypeScript), comme dans `src/`.
+
 ## Conventions
 
 - Langue : documentation, messages de validation et commits en **français** ; identifiants techniques (clés JSON, noms de types) en anglais camelCase.
@@ -47,9 +59,24 @@ La spécification de travail est dans [`docs/metamodele.md`](docs/metamodele.md)
 - `src/wf-registre.json` : copie du registre des composants wf, régénérée par `node scripts/importer-wf.mjs <wf-app.schema.json> <version>` (clone de `ismomh/wf`).
 - `examples/catalogue/` : extraits de modules du catalogue (`rh-socle`, `business-lifecycle`), un dossier par module ; `business-lifecycle` fournit le type `workflow` (schéma et validateur). Mécanisme : [`docs/types-elements.md`](docs/types-elements.md).
 - `docs/studio.md` : parcours de l'analyste dans le studio (proposition à valider), appuyés sur le rapport `reports/Parcours analyste fabrique applicative.md` ; maquettes wf des parcours « Faire évoluer » et « Corriger » dans `docs/maquettes/studio/`.
+- `src/resolution.js`, `src/execution/` : modèle résolu et moteur de référence (données, droits, validation, workflow et approbations, événements, notifications, API, serveur d'essai, exécuteur de scénarios). Commandes : `npm run resoudre`, `npm run essayer -- <projet>` (application à l'essai dans le navigateur, personas du jeu d'essai), `npm run scenarios -- <projet> [--url <application>]`.
+- `src/evaluation.js`, `tests/vecteurs/` : évaluateur de référence des expressions et vecteurs de conformité que toute cible doit passer ([`docs/expressions.md`](docs/expressions.md)).
+- `src/fabrication/`, `bin/fabriquer.js`, `bin/implementer.js` : chaîne de fabrication (rangs de vérification, contrôles dérivés du modèle, bon de livraison), contrat des cibles, atelier des parties à implémenter. Documenté dans [`docs/fabrication.md`](docs/fabrication.md). Commandes : `npm run fabriquer -- <projet> [--cible …] [--sortie …]`, `npm run implementer -- <projet> --agent "<commande>"`.
+- `clients/web/` : client web générique (en cours). `cibles/spring-react/` : socle Java de la cible (en cours ; `notes/` garde les essais préparatoires). Chaque chantier tient un `AVANCEMENT.md`.
+- `examples/suivi-achats/` : seconde application de référence (deux modules locaux, en cours).
 - `tests/` : `node:test`. Cas valides dans `tests/valides/<schéma>/`, cas invalides dans `tests/invalides/<schéma>/` avec l'erreur attendue (chemin + mot-clé) déclarée dans `tests/invalides/attendus.json`. Le validateur global se teste par mutations de l'exemple de référence : chaque cas introduit une seule incohérence et doit produire exactement l'anomalie attendue (`tests/validateur.test.js`).
 - Lancer les tests : `npm install` puis `npm test`.
 
-## Prochaine tâche suggérée
+## État des travaux et suite
 
-Après le test des maquettes (`docs/maquettes/studio/`) avec un ou deux analystes, prototyper le parcours « Faire évoluer » : exposer les opérations de `src/edition.js` comme outils typés pour un modèle d'IA (schémas d'outils générés depuis les opérations, moteur remplaçable), faire déclarer à l'assistant le périmètre de chaque demande pour signaler les changements hors périmètre et les ajouts par hypothèse, et brancher le tout sur une première page du studio reprenant `proposition.html`. Faire trancher avant de commencer : la pile web du studio et le fournisseur du modèle pour le prototype. En parallèle possible : le générateur Jmix (version de Jmix et paquetage Java racine à trancher).
+Feuille de route dans `docs/orientation.md`. Fait : métamodèle pour l'exécution, évaluateur et vecteurs, moteur de référence (20 scénarios de `gestion-salles`), contrat d'API, chaîne de fabrication et atelier sur la cible `reference`.
+
+En cours ou à faire, par ordre de priorité :
+
+1. Seconde application `examples/suivi-achats` (scénarios, parties à implémenter, corrections du moteur qu'elle révèle).
+2. Client web générique `clients/web` (toute application, sans code par application), puis sa recette.
+3. Socle `cibles/spring-react` : fondations (modèle, expressions, filtres en SQL, schéma), données, processus, production (OIDC, migrations, `cible.js` pour `npm run fabriquer -- --cible spring-react`).
+4. Maquettes wf navigables générées depuis le modèle (`bin/maquettes.js`, `src/maquettes/`).
+5. Assistant de cadrage : opérations de `src/edition.js` exposées comme outils typés (serveur MCP, moteur remplaçable), périmètre déclaré et ajouts par hypothèse signalés, première page du studio.
+6. Outillage du métamodèle : cas valides et invalides des nouveaux schémas, tests par mutation de `src/validateur-execution.js`, renommage étendu aux nouveaux blocs, documentation à jour.
+7. Intégration continue ; évolutions de wf (`docs/propositions-wf.md`).
