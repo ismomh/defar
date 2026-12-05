@@ -1,7 +1,7 @@
 // Opérations d'édition typées sur un espace de travail (voir docs/edition.md). Les opérations sont des
 // objets JSON sérialisables : ce sont elles que produisent les vues du studio, les correctifs rapides
 // et l'assistant IA (sous forme d'appels d'outils). Elles ne s'appliquent qu'aux modules locaux.
-import { clonerEspace, validerEspace } from './espace.js';
+import { cheminDeProjetValide, clonerEspace, validerEspace } from './espace.js';
 import { renommerDansEspace } from './references.js';
 import { segments, ajouter, remplacer, supprimer } from './pointeurs.js';
 import { comparer } from './comparaison.js';
@@ -147,6 +147,7 @@ const OPERATIONS = {
   },
   // Opérations génériques, pour ce qui n'a pas encore d'opération typée (écrans, workflows…).
   ajouter(espace, { fichier, chemin, valeur }) {
+    if (!cheminDeProjetValide(fichier)) echec(`« ${fichier} » n'est pas un fichier de métadonnées du projet (chemin relatif, sans « .. » ni dossier caché, extension .json)`);
     if (!espace.fichiers.has(fichier)) {
       if (chemin !== '') echec(`le fichier « ${fichier} » n'existe pas`);
       espace.fichiers.set(fichier, structuredClone(valeur));

@@ -15,6 +15,9 @@ export function ouvrirEspace(dossier, { catalogue } = {}) {
   const fichiers = new Map();
   const parcourir = (rep) => {
     for (const nom of disque.readdirSync(rep).sort()) {
+      // Les dossiers et fichiers cachés (.defar/ : propositions du studio et de l'assistant, .git…)
+      // ne sont pas des métadonnées du projet.
+      if (nom.startsWith('.')) continue;
       const chemin = join(rep, nom);
       if (disque.statSync(chemin).isDirectory()) parcourir(chemin);
       else if (nom.endsWith('.json')) fichiers.set(relative(racine, chemin).split(sep).join('/'), JSON.parse(disque.readFileSync(chemin, 'utf8')));
@@ -22,6 +25,16 @@ export function ouvrirEspace(dossier, { catalogue } = {}) {
   };
   parcourir(racine);
   return { dossier: racine, catalogue: catalogue ? resolve(catalogue) : null, fichiers };
+}
+
+/**
+ * Vrai si un chemin relatif désigne un fichier de métadonnées à l'intérieur du projet : segments non
+ * vides, ni « . » ni « .. » ni caché, pas de chemin absolu ni de barre oblique inverse, extension .json.
+ * C'est la garde qui empêche une opération (venue de l'assistant ou du studio) d'écrire hors du projet.
+ */
+export function cheminDeProjetValide(rel) {
+  if (typeof rel !== 'string' || !rel.endsWith('.json') || /[\\:\0]/.test(rel)) return false;
+  return rel.split('/').every((s) => s !== '' && !s.startsWith('.'));
 }
 
 /** Copie indépendante d'un espace. */
@@ -82,6 +95,8 @@ export function ecrireEspace(espace) {
   const ecrits = [];
   const supprimes = [];
   const surDisque = ouvrirEspace(espace.dossier).fichiers;
+  const horsProjet = [...espace.fichiers.keys()].filter((rel) => !cheminDeProjetValide(rel));
+  if (horsProjet.length) throw new Error(`écriture refusée hors du projet : ${horsProjet.join(', ')}`);
   for (const [rel, document] of espace.fichiers) {
     if (surDisque.has(rel) && JSON.stringify(surDisque.get(rel)) === JSON.stringify(document)) continue;
     const chemin = join(espace.dossier, rel);

@@ -537,7 +537,10 @@ export class Joueur {
     if (!ref || meta.entities[entite]?.create !== true) {
       if (refus && ['forbidden', true].includes(x.refused)) {
         // Rien à l'écran ne permet de créer : ni écran, ni bouton.
-        for (const liste of Object.entries(meta.screens as Record<string, Objet>).filter(([, e]) => e.entity === entite).map(([r]) => r).slice(0, 1)) {
+        // Une liste de l'entité (un écran de formulaire sans identifiant serait une création).
+        const listes = Object.entries(meta.screens as Record<string, Objet>)
+          .filter(([, e]) => e.entity === entite && ['list', 'masterDetail'].includes(e.template) && tableauPrincipal(e, entite) !== null);
+        for (const liste of listes.map(([r]) => r).slice(0, 1)) {
           await this.page.goto(adresseDe(liste));
           await expect(this.racine()).toBeVisible();
           await expect(this.racine().locator('[data-operation="create"]')).toHaveCount(0);
