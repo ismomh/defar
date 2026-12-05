@@ -225,7 +225,8 @@ test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélec
     // Cochées d'office : les quatre lignes sans signalement. On ajoute l'hypothèse (ligne 5).
     await page.locator('wf-checkbox[data-indice="4"] input').check();
     await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').first().click();
-    await page.getByText('5 changements écrits dans le projet').waitFor();
+    await page.getByText('5 lignes écrites dans le projet').waitFor();
+    assert.equal(await page.locator('wf-badge', { hasText: 'Non retenue' }).count(), 1, 'la ligne hors périmètre est marquée non retenue');
     assert.equal(await page.locator('.wf-broken').count(), 0);
     const domaine = lireJson(join(dossier, 'modules/reservations/domain.json'));
     assert.equal(domaine.entities.Reservation.attributes.commentaire.help, 'Obligatoire si le motif est « autre »');

@@ -44,7 +44,7 @@ try {
   await page.screenshot({ path: join(sortie, '2-revue-proposition.png'), fullPage: true });
 
   await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').first().click();
-  await page.getByText('changements écrits dans le projet').waitFor();
+  await page.getByText('lignes écrites dans le projet').waitFor();
   await attendre();
   await page.screenshot({ path: join(sortie, '3-apres-acceptation.png') });
   console.log(`Captures écrites dans ${sortie}`);
