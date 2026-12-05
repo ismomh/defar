@@ -88,4 +88,3 @@ Annotations : `wf-marker` (pastilles numérotées sur les tableaux et les compos
 - `wf-table` : pagination cohérente avec `total` (nombre de boutons de pages), largeur de colonne ou coupure contrôlable.
 - Style visible des contrôles `disabled` dans tous les thèmes.
 - Liste des icônes connues dans le registre exporté (pour signaler une icône inconnue à la génération).
-- `src/wf-registre.json` est en retard sur le dépôt wf (ex. `valign` de `wf-row`) : à régénérer par `scripts/importer-wf.mjs`.

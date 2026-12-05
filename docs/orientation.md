@@ -145,10 +145,16 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 
 ## Feuille de route
 
-1. Compléter le métamodèle et rendre `gestion-salles` exécutable, scénarios compris.
-2. Exécution de référence et lanceur de scénarios ; maquettes wf dérivées du modèle.
-3. Client générique React ; aperçu complet dans le navigateur.
-4. Cible `spring-react` : socle, migrations, conditionnement ; scénarios rejoués sur l'application réelle.
-5. Chaîne `defar fabriquer`, agents pour les parties « à implémenter », bon de livraison.
-6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio.
-7. Seconde application de référence, intégration continue, évolutions de wf.
+État au 5 décembre 2026.
+
+| Étape | État |
+|---|---|
+| 1. Compléter le métamodèle et rendre `gestion-salles` exécutable, scénarios compris | Fait (20 scénarios) |
+| 2. Exécution de référence et lanceur de scénarios ; maquettes wf dérivées du modèle | Fait (`npm run essayer`, `npm run scenarios`, `npm run maquettes`) |
+| 3. Client générique React ; aperçu complet dans le navigateur | Fait, recette en cours (`clients/web`, parcours Playwright sur les deux applications) |
+| 4. Cible `spring-react` : socle, migrations, conditionnement ; scénarios rejoués sur l'application réelle | Fait : les deux applications passent tous leurs scénarios et contrôles dérivés sur PostgreSQL ; OIDC réel et migrations d'une version à l'autre restent à éprouver en conditions de production |
+| 5. Chaîne `defar fabriquer`, agents pour les parties « à implémenter », bon de livraison | Fait (contrôles dérivés, comparaison à l'oracle, atelier, provenance) |
+| 6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio | Outils et serveur MCP faits (`npm run assistant`) ; page du studio à faire |
+| 7. Seconde application de référence, intégration continue, évolutions de wf | `suivi-achats` (41 scénarios) et intégration continue (trois jobs) faites ; évolutions de wf en partie fusionnées (`valign`, marques de `wf-flow`), vocabulaire d'extension à faire |
+
+Suite : studio de l'analyste (proposition, revue, acceptation), vocabulaire d'extension de wf pour ouvrir les écrans de defar dans l'éditeur de wf, seconde cible (mobile ou autre stack) pour éprouver l'indépendance du modèle, mise en production d'une application pilote.
