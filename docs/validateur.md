@@ -85,6 +85,47 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 
 ⚠ : avertissement.
 
+## Blocs de l'exécution
+
+`src/validateur-execution.js` vérifie les blocs qui rendent le modèle exécutable : identité des utilisateurs (`auth.user`), clés métier et valeurs par défaut du domaine, modèles de notification, jeux de données (`data/*.json`), jeu d'essai (`trial.json`), scénarios (`scenarios.json`) et complétude. Ses fonctions sont appelées par `verifierProjet`, dans la même passe que les vérifications ci-dessus. Les tests par mutation sont dans `tests/validateur-execution.test.js` (au moins une mutation par code).
+
+| Code | Fichier | Vérification |
+|---|---|---|
+| `reference-inconnue` | app.json, domain.json, notifications.json, data/*.json, scenarios.json | Entité et attributs de `auth.user` ; clé métier `key` et champs d'une contrainte `unique` ; rôle de `hasRole` ; entité et `{{chemins}}` d'un modèle de notification (champs de la charge utile pour un modèle d'événement) ; entité et membres des lignes d'un jeu de données ; `covers`, membres de `given`, `with`, `expect.values` et `expect.hidden` d'un scénario ; champs de la charge utile d'une étape `emit` |
+| `identifiant-non-unique` | app.json | L'attribut `auth.user.login` est obligatoire et unique |
+| `utilisateur-non-defini` | partout | `currentUser` suppose une entité des utilisateurs (`auth.user`) |
+| `cle-invalide` | domain.json | Une clé métier est un attribut `text` ou `integer`, obligatoire et unique |
+| `nom-reserve` | domain.json | Aucun attribut ne s'appelle `id` |
+| `calcule-incoherent` | domain.json | Un attribut calculé n'est ni obligatoire, ni unique, ni doté d'une valeur par défaut |
+| `defaut-invalide` | domain.json | Seule une relation vers un seul élément a une valeur par défaut |
+| `unicite-invalide` | domain.json | Une contrainte `unique` ne porte pas sur une relation vers plusieurs éléments |
+| `obligatoire-non-renseignable` ⚠ | domain.json | Un membre obligatoire en lecture seule a une valeur par défaut (sauf l'attribut d'état d'un workflow) |
+| `notification-inconnue` | élément, subscriptions.json, scenarios.json | Le modèle cité est déclaré dans notifications.json (ou produit par le moteur : `approval-requested`…) |
+| `notification-incompatible` | élément, subscriptions.json | Le modèle porte sur l'entité ou l'événement de l'appelant |
+| `notification-inutilisee` ⚠ | notifications.json | Chaque modèle est cité par un workflow ou un abonnement |
+| `ecran-introuvable` | notifications.json, scenarios.json | L'écran d'un modèle ou d'une étape existe dans le module |
+| `cle-en-double`, `nom-en-double` | data/*.json, scenarios.json | Clé métier unique par entité ; nom (`_ref`, `name`) unique parmi les instances connues |
+| `valeur-invalide` | data/*.json, scenarios.json | Valeur conforme au type (énumération, nombre, entier, booléen, texte, format de date et d'heure) ; relation renseignée par une clé, `{ "ref": nom }` ou une liste selon sa cardinalité, vers une instance de la bonne entité |
+| `valeur-manquante` | data/*.json | Une ligne renseigne les membres obligatoires (hors valeur par défaut, attribut calculé et attribut d'état) |
+| `instance-inconnue` | data/*.json, scenarios.json | La clé métier ou le nom désigne une instance des jeux de données, de `given` ou d'une étape `create` précédente |
+| `cle-absente` | data/*.json, scenarios.json | Une instance désignée par sa clé appartient à une entité qui a une clé métier ; des données de référence (`seed`) portent sur une telle entité |
+| `donnee-de-reference-incoherente` | data/*.json | Une donnée de référence ne cite pas une ligne du jeu d'essai |
+| `role-applicatif-inconnu` | trial.json | Les rôles des personas sont des rôles applicatifs du manifeste |
+| `persona-sans-utilisateur`, `login-en-double` | trial.json | Avec `auth.user`, chaque persona a un login distinct, présent dans les lignes de l'entité des utilisateurs |
+| `role-sans-persona` ⚠ | trial.json | Chaque rôle applicatif est tenu par au moins un persona |
+| `jeu-d-essai-absent` | scenarios.json | Des scénarios supposent un `trial.json` |
+| `scenario-en-double` | scenarios.json | Identifiant de scénario unique dans le module |
+| `persona-inconnu`, `persona-manquant` | scenarios.json | Chaque étape (hors `wait` et `emit`) dit quel persona agit ; personas de `as`, `awaiting` et `notified` connus |
+| `cible-manquante` | scenarios.json | Une étape `transition` désigne son instance (`on`) |
+| `a-implementer-sans-scenario` ⚠ | domain.json, roles.json, rules.json, subscriptions.json | Chaque partie à implémenter d'un module local est citée par le `covers` d'un scénario (quand le module a des scénarios) |
+| `role-inatteignable` ⚠ | roles.json | Chaque rôle d'un module local est inclus dans un rôle applicatif |
+
+Corrections apportées le 5 décembre 2026 en écrivant ces tests :
+
+- **Attribut d'état d'un workflow** : l'exemption prévue pour `obligatoire-non-renseignable` et `valeur-manquante` ne s'appliquait jamais (la table « entité → attribut d'état » n'était remplie nulle part). Elle est désormais calculée depuis les éléments typés qui déclarent `entity` et `stateField` (`champsEtat`), sans que le noyau connaisse le type `workflow`.
+- **Entité des utilisateurs inconnue** : une entité ou un attribut `login` introuvable produisait, en plus de l'erreur sur `app.json`, une erreur `persona-sans-utilisateur` par persona. Les logins ne sont plus vérifiés dans ce cas (sans catalogue, ils le restent en partie, comme avant).
+- **Modèle de notification sur une entité inconnue** : en plus de l'erreur sur `notifications.json`, chaque workflow ou abonnement qui citait le modèle recevait une erreur `notification-incompatible`. La compatibilité n'est plus vérifiée dans ce cas.
+
 ## Bibliothèque d'opérateurs
 
 `src/operateurs.js` déclare les opérateurs de la plateforme, chacun avec sa définition, son arité et une implémentation de référence testée :
@@ -101,11 +142,9 @@ Une variable qui traverse des relations (`salle.capacite`) est vérifiée à cha
 
 ## Pas encore vérifié
 
-Ces éléments n'ont pas encore de schéma ; leurs références ne sont donc pas contrôlées :
-
-- sources des règles (simple libellé `source`) ;
-- modèles de notification (`template`) ;
-- les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent.
+- sources des règles (simple libellé `source`, sans schéma) ;
+- les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent ;
+- `provenance.json` et les fichiers des parties à implémenter n'ont pas de schéma : la chaîne de fabrication les lit (voir [`fabrication.md`](fabrication.md)), le validateur ne les contrôle pas.
 
 ## Visibilité des entités
 

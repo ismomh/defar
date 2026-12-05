@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Attend", "steps": [{ "as": "awa", "read": "reunion", "expect": {} }] }] }

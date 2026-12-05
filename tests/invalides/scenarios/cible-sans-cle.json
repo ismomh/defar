@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Lit", "steps": [{ "as": "awa", "read": { "entity": "Salle" } }] }] }

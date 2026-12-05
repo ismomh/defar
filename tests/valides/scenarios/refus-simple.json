@@ -1,0 +1,5 @@
+{
+  "scenarios": [
+    { "id": "refus-booleen", "label": "La suppression est refusée", "steps": [{ "as": "awa", "update": "point-projet", "with": { "participants": 500 }, "expect": { "refused": true } }] }
+  ]
+}

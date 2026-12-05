@@ -1,0 +1,9 @@
+{
+  "description": "Types de salle, chargés à l'installation et mis à jour par leur code.",
+  "entity": "TypeSalle",
+  "kind": "seed",
+  "rows": [
+    { "code": "REUNION", "libelle": "Salle de réunion" },
+    { "code": "FORMATION", "libelle": "Salle de formation" }
+  ]
+}

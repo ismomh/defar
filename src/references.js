@@ -6,8 +6,9 @@
 //           segments, « {x} » = un segment quelconque, mémorisé sous le nom x ;
 //   genre : ce que contient la valeur trouvée (ou la clé, pour les genres « cle-… ») ;
 //   entite : pour les membres, chemins et expressions, l'entité de référence :
-//           « {x} » (segment mémorisé), « @/pointeur/{x}/… » (valeur ailleurs dans le document)
-//           ou « ^cle » (valeur d'une clé sœur du nœud trouvé) ;
+//           « {x} » (segment mémorisé), « @/pointeur/{x}/… » (valeur ailleurs dans le document),
+//           « ^cle » (valeur d'une clé sœur du nœud trouvé) ou « ~composant » (écrans : entité du
+//           composant qui porte l'attribut — son entity, la cible de sa relation, sinon celle de l'écran) ;
 //   module : pour les chemins d'éléments, le module visé (« ^module ») ; par défaut celui du fichier.
 //
 // Genres : entite, cle-entite, membre, cle-membre, chemin (attribut ou chemin à travers des
@@ -17,7 +18,11 @@
 // non de « - »), modele (texte à {{chemins}}), scenario (valeurs et attentes des étapes d'un scénario,
 // rattachées à l'entité de l'instance que l'étape désigne), appel-regle (objet { rule, …paramètres })
 // et parametres-regle (objet des paramètres d'un appel, la règle appelée étant donnée par « regle ») :
-// les paramètres déclarés « field » par la règle appelée nomment un membre de l'entité.
+// les paramètres déclarés « field » par la règle appelée nomment un membre de l'entité ; valeurs
+// (valeurs d'une instance : clés des membres, et lignes des compositions rattachées à leur entité) ;
+// cle-element-qualifie (clé « module:chemin d'élément », comme dans provenance.json).
+//
+// Les chemins à travers les relations suivent aussi les attributs de type reference (categorie.code).
 import * as disque from 'node:fs';
 import { join } from 'node:path';
 import { lire, renommerCle } from './pointeurs.js';
@@ -39,7 +44,7 @@ export const REFERENCES_NOYAU = {
     ref('/exports/roles/*', 'role'),
     ref('/exports/rules/*', 'regle'),
     ref('/extensionPoints/*', 'cle-element'),
-    ref('/dependsOn/*/uses/*', 'element', { module: '^module' }),
+    ref('/dependsOn/{d}/uses/*', 'element', { module: '@/dependsOn/{d}/module' }),
   ],
   domain: [
     ref('/entities/*', 'cle-entite'),
@@ -81,15 +86,15 @@ export const REFERENCES_NOYAU = {
   ],
   screen: [
     ref('/entity', 'entite'),
-    ref('/content/**/bind', 'chemin', { entite: '@/entity' }),
+    ref('/content/**/bind', 'chemin', { entite: '~composant' }),
     ref('/content/**/roles/*', 'role'),
     ref('/content/**/entity', 'entite'),
     ref('/content/**/relation', 'membre', { entite: '@/entity' }),
     ref('/content/**/filter', 'regle'),
     ref('/content/**/when', 'regle'),
-    ref('/content/**/sort', 'tri', { entite: '@/entity' }),
-    ref('/content/**/search', 'chemin', { entite: '@/entity' }),
-    ref('/content/**/filters', 'chemin', { entite: '@/entity' }),
+    ref('/content/**/sort', 'tri', { entite: '~composant' }),
+    ref('/content/**/search', 'chemin', { entite: '~composant' }),
+    ref('/content/**/filters', 'chemin', { entite: '~composant' }),
   ],
   rules: [
     ref('/rules/*', 'cle-regle'),
@@ -115,11 +120,11 @@ export const REFERENCES_NOYAU = {
   ],
   data: [
     ref('/entity', 'entite'),
-    ref('/rows/*/*', 'cle-membre', { entite: '@/entity' }),
+    ref('/rows/*', 'valeurs', { entite: '@/entity' }),
   ],
   scenarios: [
     ref('/scenarios/*/given/*/entity', 'entite'),
-    ref('/scenarios/{s}/given/{g}/rows/*/*', 'cle-membre', { entite: '@/scenarios/{s}/given/{g}/entity' }),
+    ref('/scenarios/{s}/given/{g}/rows/*', 'valeurs', { entite: '@/scenarios/{s}/given/{g}/entity' }),
     ref('/scenarios/*/steps/*/create', 'entite'),
     ref('/scenarios/*/steps/*/list', 'entite'),
     ref('/scenarios/*/steps/*/update/entity', 'entite'),
@@ -133,6 +138,9 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*', 'scenario'),
   ],
   trial: [],
+  provenance: [
+    ref('/*', 'cle-element-qualifie'),
+  ],
 };
 
 /** Sorte d'un fichier d'après son chemin dans le projet, et module auquel il appartient. */
@@ -145,6 +153,7 @@ export function sorteDeFichier(chemin) {
   const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events', 'notifications.json': 'notifications' };
   if (directs[reste]) return { sorte: directs[reste], module };
   if (/^data\/[^/]+\.json$/.test(reste)) return { sorte: 'data', module };
+  if (/^implementations\/[^/]+\/provenance\.json$/.test(reste)) return { sorte: 'provenance', module };
   const f = /^features\/[^/]+\/(.+)$/.exec(reste);
   if (!f) return { sorte: null, module };
   if (f[1] === 'feature.json') return { sorte: 'feature', module };
@@ -284,6 +293,30 @@ function nomsDesDonnees(espace) {
   return noms;
 }
 
+/**
+ * Chemin d'élément (entities.Salle, entities.Salle.attributes, entities.Salle.attributes.nom,
+ * rules.capaciteMax, roles.gestionnaire, roles.responsable.DemandeAchat…) après renommage de la
+ * cible, ou null s'il ne la cite pas.
+ */
+export function reecrireElement(texte, cible) {
+  const parties = texte.split('.');
+  const [categorie] = parties;
+  let i = -1;
+  if (cible.genre === 'entite' && categorie === 'entities' && parties[1] === cible.ancien) i = 1;
+  // roles.<rôle>.<Entité> : filtre d'un rôle sur une entité (partie à implémenter).
+  if (cible.genre === 'entite' && categorie === 'roles' && parties.length === 3 && parties[2] === cible.ancien) i = 2;
+  if (cible.genre === 'membre' && categorie === 'entities' && parties[1] === cible.entite) {
+    // entities.<Entité>.attributes.<membre> (ou relations), et la forme courte entities.<Entité>.<membre>.
+    if (['attributes', 'relations'].includes(parties[2]) && parties.length >= 4) i = parties[3] === cible.ancien ? 3 : -1;
+    else if (parties[2] === cible.ancien) i = 2;
+  }
+  if (cible.genre === 'regle' && categorie === 'rules' && parties[1] === cible.ancien) i = 1;
+  if (cible.genre === 'role' && categorie === 'roles' && parties[1] === cible.ancien) i = 1;
+  if (i < 0) return null;
+  parties[i] = cible.nouveau;
+  return parties.join('.');
+}
+
 const resoudre = (valeur, moduleParDefaut) => {
   const i = valeur.indexOf(':');
   return i < 0 ? { module: moduleParDefaut, nom: valeur } : { module: valeur.slice(0, i), nom: valeur.slice(i + 1) };
@@ -298,6 +331,14 @@ const resoudre = (valeur, moduleParDefaut) => {
 export function renommerDansEspace(espace, cible) {
   const domaine = lecteurDeDomaines(espace);
   const champsDe = lecteurDeChamps(espace);
+  /** Entité atteinte depuis une entité par un membre : relation, ou attribut de type reference ; sinon null. */
+  const cibleDe = (depart, membre) => {
+    const entite = domaine(depart.module)?.entities?.[depart.nom];
+    const relation = entite?.relations?.[membre];
+    if (relation) return resoudre(relation.target, depart.module);
+    const attribut = entite?.attributes?.[membre];
+    return attribut?.type === 'reference' && typeof attribut.reference === 'string' ? resoudre(attribut.reference, depart.module) : null;
+  };
   const estCible = (r) => r.module === cible.module && r.nom === cible.ancien;
   const entiteCible = (r) => cible.genre === 'membre' && r && r.module === cible.module && r.nom === cible.entite;
   const nouvelleRef = (valeur) => (valeur.includes(':') ? `${valeur.slice(0, valeur.indexOf(':'))}:${cible.nouveau}` : cible.nouveau);
@@ -310,10 +351,45 @@ export function renommerDansEspace(espace, cible) {
     for (let i = 0; i < morceaux.length && courante; i++) {
       const original = morceaux[i];
       if (entiteCible(courante) && original === cible.ancien) { morceaux[i] = cible.nouveau; change = true; }
-      const relation = domaine(courante.module)?.entities?.[courante.nom]?.relations?.[original];
-      courante = relation ? resoudre(relation.target, courante.module) : null;
+      courante = cibleDe(courante, original);
     }
     return change ? morceaux.join('.') : null;
+  };
+
+  /**
+   * Valeurs d'une instance (ligne d'un jeu de données, given, with d'une étape) : clés à renommer,
+   * chemins à travers les relations si `chemins`, et lignes des compositions, rattachées à leur
+   * entité cible (une composition se renseigne par la liste de ses lignes).
+   */
+  const reecrireValeurs = (fichier, valeurs, depart, chemin, { chemins = false } = {}) => {
+    if (!depart || valeurs === null || typeof valeurs !== 'object' || Array.isArray(valeurs)) return;
+    for (const [nom, valeur] of Object.entries(valeurs)) {
+      if (nom === '_ref') continue;
+      if (nom.includes('.')) {
+        const nouveau = chemins ? reecrireChemin(nom, depart) : null;
+        if (nouveau) noter(fichier, [...chemin, nom], nom, nouveau, true);
+        continue;
+      }
+      if (entiteCible(depart) && nom === cible.ancien) noter(fichier, [...chemin, nom], nom, cible.nouveau, true);
+      const relation = domaine(depart.module)?.entities?.[depart.nom]?.relations?.[nom];
+      if (!relation?.composition) continue;
+      const composee = resoudre(relation.target, depart.module);
+      const liste = Array.isArray(valeur) ? valeur : [valeur];
+      liste.forEach((ligne, i) => {
+        if (ligne && typeof ligne === 'object' && !Object.hasOwn(ligne, 'ref')) {
+          reecrireValeurs(fichier, ligne, composee, Array.isArray(valeur) ? [...chemin, nom, String(i)] : [...chemin, nom]);
+        }
+      });
+    }
+  };
+
+  /** Entité du composant d'écran qui porte l'attribut trouvé : son entity, la cible de sa relation, sinon celle de l'écran. */
+  const entiteDuComposant = (document, correspondance, moduleFichier) => {
+    const corps = lire(document, correspondance.chemin.slice(0, -1));
+    if (typeof corps?.entity === 'string') return resoudre(corps.entity, moduleFichier);
+    const ecran = typeof document.entity === 'string' ? resoudre(document.entity, moduleFichier) : null;
+    if (typeof corps?.relation === 'string') return ecran ? cibleDe(ecran, corps.relation) : null;
+    return ecran;
   };
 
   const modifications = []; // { fichier, chemin, avant, apres, cle? }
@@ -328,8 +404,8 @@ export function renommerDansEspace(espace, cible) {
 
     for (const d of descripteurs) {
       for (const c of correspondances(document, d.motif)) {
-        const ctx = contexte(d.entite, document, c);
-        const entite = typeof ctx === 'string' ? resoudre(ctx, moduleFichier) : null;
+        const ctx = d.entite === '~composant' ? entiteDuComposant(document, c, moduleFichier) : contexte(d.entite, document, c);
+        const entite = typeof ctx === 'string' ? resoudre(ctx, moduleFichier) : (ctx ?? null);
         const cle = c.chemin.at(-1);
         const v = c.valeur;
         switch (d.genre) {
@@ -383,6 +459,9 @@ export function renommerDansEspace(espace, cible) {
             }
             break;
           }
+          case 'valeurs':
+            if (cible.genre === 'membre') reecrireValeurs(fichier, v, entite, c.chemin);
+            break;
           case 'tri': {
             if (cible.genre !== 'membre' || !entite || !Array.isArray(v)) break;
             v.forEach((p, i) => {
@@ -418,12 +497,8 @@ export function renommerDansEspace(espace, cible) {
               else visee = entiteDe(etape.update ?? etape.delete ?? etape.read ?? etape.on);
               if (etape.create && etape.name) noms.set(etape.name, visee);
               if (!visee || etape.emit !== undefined) return;
-              for (const [groupe, valeurs] of [[['with'], etape.with], [['expect', 'values'], etape.expect?.values]]) {
-                for (const nom of Object.keys(valeurs ?? {})) {
-                  const nouveau = reecrireChemin(nom, visee);
-                  if (nouveau) noter(fichier, [...base, ...groupe, nom], nom, nouveau, true);
-                }
-              }
+              reecrireValeurs(fichier, etape.with, visee, [...base, 'with']);
+              reecrireValeurs(fichier, etape.expect?.values, visee, [...base, 'expect', 'values'], { chemins: true });
               (etape.expect?.hidden ?? []).forEach((nom, j) => {
                 if (entiteCible(visee) && nom === cible.ancien) noter(fichier, [...base, 'expect', 'hidden', String(j)], nom, cible.nouveau);
               });
@@ -446,17 +521,21 @@ export function renommerDansEspace(espace, cible) {
             if (cible.genre === 'regle' && moduleFichier === cible.module && cle === cible.ancien) noter(fichier, c.chemin, cle, cible.nouveau, true);
             break;
           case 'element':
-          case 'cle-element': {
-            const texte = d.genre === 'element' ? v : cle;
-            const moduleVise = d.module ? contexte(d.module, document, c) : moduleFichier;
+          case 'cle-element':
+          case 'cle-element-qualifie': {
+            let texte = d.genre === 'element' ? v : cle;
+            let moduleVise = d.module ? contexte(d.module, document, c) : moduleFichier;
+            let prefixe = '';
+            if (d.genre === 'cle-element-qualifie') {
+              const i = texte.indexOf(':');
+              if (i < 0) break;
+              prefixe = texte.slice(0, i + 1);
+              moduleVise = texte.slice(0, i);
+              texte = texte.slice(i + 1);
+            }
             if (typeof texte !== 'string' || moduleVise !== cible.module) break;
-            const parties = texte.split('.');
-            let change = false;
-            if (cible.genre === 'entite' && parties[0] === 'entities' && parties[1] === cible.ancien) { parties[1] = cible.nouveau; change = true; }
-            if (cible.genre === 'membre' && parties[0] === 'entities' && parties[1] === cible.entite && parties[2] === cible.ancien) { parties[2] = cible.nouveau; change = true; }
-            if (cible.genre === 'regle' && parties[0] === 'rules' && parties[1] === cible.ancien) { parties[1] = cible.nouveau; change = true; }
-            if (cible.genre === 'role' && parties[0] === 'roles' && parties[1] === cible.ancien) { parties[1] = cible.nouveau; change = true; }
-            if (change) noter(fichier, c.chemin, texte, parties.join('.'), d.genre === 'cle-element');
+            const nouveau = reecrireElement(texte, cible);
+            if (nouveau) noter(fichier, c.chemin, prefixe + texte, prefixe + nouveau, d.genre !== 'element');
             break;
           }
           default:

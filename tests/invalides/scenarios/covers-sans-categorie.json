@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Couvre", "covers": ["capaciteMax"], "steps": [{ "wait": "P1D" }] }] }

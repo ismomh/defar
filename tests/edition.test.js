@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { ouvrirEspace, clonerEspace, validerEspace, ecrireEspace } from '../src/espace.js';
 import { appliquerOperations, proposer, ErreurEdition } from '../src/edition.js';
 import { comparer } from '../src/comparaison.js';
-import { correspondances } from '../src/references.js';
+import { correspondances, sorteDeFichier, reecrireElement } from '../src/references.js';
 import { formaterAnomalies } from '../src/anomalies.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -135,6 +135,136 @@ describe('renommage', () => {
       assert.throws(() => appliquerOperations(base, [{ op: 'renommer', module: M, ...cible }]), (e) => e instanceof ErreurEdition && message.test(e.message));
     });
   }
+});
+
+describe('renommage : blocs de l\'exécution et références ajoutées (suivi-achats)', () => {
+  const achats = ouvrirEspace(join(racine, 'examples/suivi-achats'), { catalogue: CATALOGUE });
+  const A = 'modules/achats';
+  const FA = (feature, fichier) => `${A}/features/${feature}/${fichier}`;
+
+  /** Renomme, vérifie que le projet reste valide sans aucune anomalie et renvoie le nouvel espace. */
+  async function renommerValide(espace, cible) {
+    const { espace: nouvel, journal } = appliquerOperations(espace, [{ op: 'renommer', ...cible }]);
+    assert.ok(journal[0].modifications.length > 0);
+    const r = await validerEspace(nouvel);
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+    return nouvel;
+  }
+
+  test('le projet suivi-achats est valide avant renommage', async () => {
+    const r = await validerEspace(achats);
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+  });
+
+  test('uses d\'un module qui dépend du module renommé (dependsOn)', async () => {
+    const e = await renommerValide(achats, { genre: 'entite', module: 'achats', ancien: 'CategorieAchat', nouveau: 'Categorie' });
+    assert.deepEqual(doc(e, 'modules/budget/module.json').dependsOn[0].uses, ['entities.DemandeAchat', 'entities.Categorie', 'events.DemandeApprouvee']);
+  });
+
+  test('chemins à travers un attribut de type reference (categorie.plafond)', async () => {
+    const e = await renommerValide(achats, { genre: 'membre', module: 'achats', entite: 'CategorieAchat', ancien: 'plafond', nouveau: 'montantMaximal' });
+    assert.match(JSON.stringify(doc(e, FA('demander-achat', 'rules.json')).rules.plafondCategorie.expr), /"categorie\.montantMaximal"/);
+    assert.doesNotMatch(JSON.stringify(doc(e, FA('demander-achat', 'rules.json'))), /categorie\.plafond"/);
+  });
+
+  test('covers d\'un scénario : entities.<Entité>.attributes.<membre>', async () => {
+    const e = await renommerValide(achats, { genre: 'membre', module: 'achats', entite: 'DemandeAchat', ancien: 'joursOuvresAvantBesoin', nouveau: 'delaiOuvre' });
+    const covers = doc(e, FA('demander-achat', 'scenarios.json')).scenarios.flatMap((x) => x.covers ?? []);
+    assert.ok(covers.includes('entities.DemandeAchat.attributes.delaiOuvre') && !covers.some((c) => c.includes('joursOuvresAvantBesoin')));
+  });
+
+  test('covers d\'un scénario : roles.<rôle>.<Entité> (filtre à implémenter)', async () => {
+    const e = await renommerValide(achats, { genre: 'entite', module: 'achats', ancien: 'DemandeAchat', nouveau: 'Demande' });
+    const covers = doc(e, FA('approuver-demandes', 'scenarios.json')).scenarios.flatMap((x) => x.covers ?? []);
+    assert.ok(covers.includes('roles.responsable.Demande') && !covers.includes('roles.responsable.DemandeAchat'));
+  });
+
+  test('lignes d\'une composition dans un jeu de données et dans les valeurs saisies d\'un scénario', async () => {
+    const e = await renommerValide(achats, { genre: 'membre', module: 'achats', entite: 'LigneDemande', ancien: 'quantite', nouveau: 'nombre' });
+    const ligne = doc(e, `${A}/data/demandes.json`).rows[0].lignes[0];
+    assert.ok('nombre' in ligne && !('quantite' in ligne));
+    const saisies = doc(e, FA('demander-achat', 'scenarios.json')).scenarios[1].steps[0].with.lignes;
+    assert.ok(saisies.every((l) => 'nombre' in l && !('quantite' in l)));
+  });
+
+  test('given d\'un scénario : lignes d\'une composition', async () => {
+    const e = clonerEspace(achats);
+    doc(e, FA('approuver-demandes', 'scenarios.json')).scenarios[0].given = [{
+      entity: 'DemandeAchat',
+      rows: [{ _ref: 'demande-test', objet: 'Test', categorie: 'INFO', dateBesoin: '2027-02-01', lignes: [{ designation: 'Câble', quantite: 2, unite: 'U', prixUnitaire: 1000 }] }],
+    }];
+    const { espace } = appliquerOperations(e, [{ op: 'renommer', genre: 'membre', module: 'achats', entite: 'LigneDemande', ancien: 'quantite', nouveau: 'nombre' }]);
+    assert.deepEqual(Object.keys(doc(espace, FA('approuver-demandes', 'scenarios.json')).scenarios[0].given[0].rows[0].lignes[0]), ['designation', 'nombre', 'unite', 'prixUnitaire']);
+  });
+
+  test('écran : bind et sort d\'un tableau qui affiche une relation', async () => {
+    const e = await renommerValide(achats, { genre: 'membre', module: 'achats', entite: 'Reception', ancien: 'dateReception', nouveau: 'recueLe' });
+    const table = doc(e, FA('demander-achat', 'screens/demande-detail.json')).content[4].tabs.content[2].tab.content[1].table;
+    assert.deepEqual([table.bind[1], table.sort[0]], ['recueLe', '-recueLe']);
+  });
+
+  test('écran : bind, sort, search et filters d\'un composant qui déclare son entité', async () => {
+    const e = await renommerValide(achats, { genre: 'membre', module: 'budget', entite: 'LigneBudgetaire', ancien: 'code', nouveau: 'numero' });
+    const table = doc(e, 'modules/budget/features/suivre-budget/screens/budget-tableau-de-bord.json').content[2].card.content[0].table;
+    assert.equal(table.bind[0], 'numero');
+    assert.ok(table.sort.includes('numero') && table.search.includes('numero'));
+  });
+
+  test('provenance.json des parties à implémenter (clés module:élément)', () => {
+    const e = clonerEspace(base);
+    const PROVENANCE = 'modules/reservations/implementations/reference/provenance.json';
+    e.fichiers.set(PROVENANCE, {
+      'reservations:rules.pasDeChevauchement': { auteur: 'agent de code', date: '2026-12-04' },
+      'reservations:subscriptions.liberer-salles-agent-parti': { auteur: 'agent de code', date: '2026-12-04' },
+    });
+    const { espace, journal } = appliquerOperations(e, [{ op: 'renommer', genre: 'regle', module: M, ancien: 'pasDeChevauchement', nouveau: 'sansChevauchement' }]);
+    assert.deepEqual(Object.keys(doc(espace, PROVENANCE)), ['reservations:rules.sansChevauchement', 'reservations:subscriptions.liberer-salles-agent-parti']);
+    assert.ok(journal[0].modifications.some((m) => m.fichier === PROVENANCE));
+  });
+
+  test('sorte des fichiers de l\'exécution', () => {
+    assert.deepEqual(
+      ['trial.json', 'modules/a/data/x.json', 'modules/a/notifications.json', 'modules/a/features/f/scenarios.json', 'modules/a/implementations/reference/provenance.json', 'modules/a/implementations/reference/rules.x.js']
+        .map((f) => sorteDeFichier(f).sorte),
+      ['trial', 'data', 'notifications', 'scenarios', 'provenance', null],
+    );
+  });
+
+  test('chaque élément renommable de suivi-achats se renomme sans laisser d\'anomalie', async () => {
+    const operations = [];
+    for (const [fichier, d] of achats.fichiers) {
+      const m = /^modules\/([^/]+)\/(domain|roles)\.json$/.exec(fichier);
+      if (m?.[2] === 'domain') {
+        for (const [entite, def] of Object.entries(d.entities)) {
+          operations.push({ genre: 'entite', module: m[1], ancien: entite, nouveau: `${entite}Bis` });
+          for (const membre of [...Object.keys(def.attributes ?? {}), ...Object.keys(def.relations ?? {})]) {
+            operations.push({ genre: 'membre', module: m[1], entite, ancien: membre, nouveau: `${membre}Bis` });
+          }
+        }
+      } else if (m?.[2] === 'roles') {
+        for (const role of Object.keys(d.roles)) operations.push({ genre: 'role', module: m[1], ancien: role, nouveau: `${role}-bis` });
+      } else if (fichier.endsWith('/rules.json')) {
+        for (const regle of Object.keys(d.rules)) operations.push({ genre: 'regle', module: fichier.split('/')[1], ancien: regle, nouveau: `${regle}Bis` });
+      }
+    }
+    assert.ok(operations.length > 100);
+    const echecs = [];
+    for (const op of operations) {
+      const { espace } = appliquerOperations(achats, [{ op: 'renommer', ...op }]);
+      const r = await validerEspace(espace);
+      if (r.anomalies.length) echecs.push(`${JSON.stringify(op)}\n${formaterAnomalies(r.anomalies)}`);
+    }
+    assert.deepEqual(echecs, []);
+  });
+
+  test('chemins d\'éléments réécrits', () => {
+    const membre = { genre: 'membre', entite: 'Salle', ancien: 'nom', nouveau: 'intitule' };
+    assert.equal(reecrireElement('entities.Salle.attributes.nom', membre), 'entities.Salle.attributes.intitule');
+    assert.equal(reecrireElement('entities.Salle.nom', membre), 'entities.Salle.intitule');
+    assert.equal(reecrireElement('entities.Salle.attributes', membre), null);
+    assert.equal(reecrireElement('entities.Reservation.attributes.nom', membre), null);
+    assert.equal(reecrireElement('roles.gestionnaire.Salle', { genre: 'entite', ancien: 'Salle', nouveau: 'Local' }), 'roles.gestionnaire.Local');
+  });
 });
 
 describe('opérations', () => {

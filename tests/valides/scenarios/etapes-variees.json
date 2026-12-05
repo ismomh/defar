@@ -1,0 +1,30 @@
+{
+  "scenarios": [
+    {
+      "id": "reservation-nominale",
+      "label": "Une réservation soumise est validée",
+      "at": "2027-01-04T09:00",
+      "covers": ["rules.capaciteMax", "entities.Reservation.attributes.duree"],
+      "given": [{ "entity": "Reservation", "rows": [{ "_ref": "ancienne", "objet": "Ancienne", "salle": "Baobab", "participants": 3 }] }],
+      "steps": [
+        {
+          "label": "Awa crée sa réservation",
+          "as": "awa", "create": "Reservation", "name": "reunion",
+          "with": { "objet": "Réunion", "salle": "Baobab", "debut": "2027-01-11T09:00", "fin": "2027-01-11T10:30", "participants": 8 },
+          "expect": { "values": { "statut": "BROUILLON", "salle.capacite": 12 }, "can": ["update", "soumettre"], "cannot": ["valider"] }
+        },
+        { "as": "awa", "transition": "soumettre", "on": "reunion", "expect": { "awaiting": ["moussa"], "notified": [{ "to": "moussa", "template": "approval-requested" }] } },
+        { "wait": "P3D" },
+        { "as": "fatou", "read": { "entity": "Salle", "key": "Baobab" }, "expect": { "hidden": ["localisation"] } },
+        { "as": "fatou", "list": "Reservation", "screen": "reservation-list", "filter": "aValider", "search": "Réunion", "expect": { "contains": ["reunion"], "excludes": ["ancienne"], "count": 1 } },
+        { "emit": "rh-socle:AgentParti", "with": { "matricule": "A001" }, "expect": { "emitted": ["ReservationAnnulee"] } }
+      ]
+    },
+    {
+      "id": "refus",
+      "label": "Une réservation impossible est refusée",
+      "holdout": true,
+      "steps": [{ "as": "awa", "delete": "comite-direction", "expect": { "refused": "forbidden" } }]
+    }
+  ]
+}

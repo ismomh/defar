@@ -13,8 +13,14 @@ Schémas dans [`schemas/`](../schemas/) (draft 2020-12), validés par `npm test`
 | `rules.schema.json` | `https://fabrique.local/schemas/rules/v1.json` | Règles `features/<nom>/rules.json` |
 | `events.schema.json` | `https://fabrique.local/schemas/events/v1.json` | Événements `events.json` (racine du module) |
 | `subscriptions.schema.json` | `https://fabrique.local/schemas/subscriptions/v1.json` | Abonnements `features/<nom>/subscriptions.json` |
+| `notifications.schema.json` | `https://fabrique.local/schemas/notifications/v1.json` | Modèles de notification `notifications.json` (racine du module) |
+| `data.schema.json` | `https://fabrique.local/schemas/data/v1.json` | Jeux de données `data/<nom>.json` (données de référence `seed`, jeu d'essai `sample`) |
+| `trial.schema.json` | `https://fabrique.local/schemas/trial/v1.json` | Jeu d'essai du projet `trial.json` (horloge, personas) |
+| `scenarios.schema.json` | `https://fabrique.local/schemas/scenarios/v1.json` | Scénarios d'acceptation `features/<nom>/scenarios.json` |
 
-Les schémas ne vérifient que la forme de chaque fichier ; les liens entre fichiers relèvent du [validateur global](validateur.md). Les références entre fichiers (un `bind` vers un attribut existant, un `display` qui nomme un attribut de l'entité, une entité `rh-socle:Agent` réellement exportée, etc.) relèvent du validateur global, pas encore écrit.
+Les schémas ne vérifient que la forme de chaque fichier. Les références entre fichiers (un `bind` vers un attribut existant, un `display` qui nomme un attribut de l'entité, une entité `rh-socle:Agent` réellement exportée, le persona d'une étape de scénario, etc.) relèvent du [validateur global](validateur.md).
+
+Chaque schéma a ses cas dans `tests/valides/<schéma>/` et `tests/invalides/<schéma>/`, l'erreur attendue de chaque cas invalide (chemin et mot-clé) étant déclarée dans `tests/invalides/attendus.json`. Le schéma `workflow` vit avec le module qui fournit le type (`examples/catalogue/business-lifecycle/schemas/`) mais ses cas suivent la même convention.
 
 ## Choix de modélisation
 
@@ -113,3 +119,12 @@ Décidé le 1er décembre 2026 : les événements sont des fichiers du **noyau**
 
 - **Désignation par le nom** : pas d'identifiant technique caché dans les fichiers. Le renommage est une opération de l'outillage (mise à jour de toutes les références, trace dans l'historique, rejouée à l'intégration) ; voir la section 3 de la spec.
 - **Contraintes du domaine sans `toImplement`** : `constraints` n'accepte plus que les contraintes prédéfinies et `expr`. Une validation non exprimable devient une règle `validation` de `rules.json` portant sur l'entité, **appliquée d'office** à chaque création ou modification. Les autres règles ne s'appliquent que si on les appelle ; une règle du module que rien n'applique (ni appel, ni export, ni point d'extension) déclenche l'avertissement `regle-jamais-appliquee`. Les attributs calculés gardent `toImplement`.
+
+## Blocs de l'exécution : cas de test
+
+Ajoutés le 5 décembre 2026 (les schémas existaient, sans cas dédiés) :
+
+- **notifications** : un modèle porte sur une entité **ou** un événement (`oneOf`), `subject` obligatoire, canaux `inApp` et `email`, noms en kebab-case ; un événement d'une dépendance s'écrit `module:Evenement`.
+- **data** : `entity`, `kind` (`seed` ou `sample`) et au moins une ligne ; les clés d'une ligne sont des noms de membres en camelCase (pas de chemin) ou `_ref`, nom en kebab-case. Les valeurs ne sont pas typées par le schéma : le validateur les contrôle contre le domaine.
+- **trial** : au moins un persona, nom en kebab-case, `label` et `roles` (rôles applicatifs, sans doublon) obligatoires, `login` facultatif ; horloge `AAAA-MM-JJTHH:MM[:SS]` avec fuseau facultatif.
+- **scenarios** : une seule action par étape (`oneOf`), au moins une étape, `covers` sous la forme `catégorie.nom[.…]`, `wait` en durée ISO 8601 (jours, heures, minutes), `expect` non vide, cible `{ entity, key }` complète, `notified` avec destinataire et modèle.

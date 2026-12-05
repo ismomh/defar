@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Deux actions", "steps": [{ "as": "awa", "create": "Reservation", "delete": "reunion" }] }] }

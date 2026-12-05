@@ -72,16 +72,26 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 | `expression-regles` | JSON Logic dont on ne suit que les appels de règles |
 | `role`, `cle-role`, `role-qualifie` | Rôle du module, ou `module:rôle` |
 | `regle`, `cle-regle` | Règle du module, ou `module:règle` |
-| `element`, `cle-element` | Chemin d'élément (`entities.Salle.attributes`, `rules.capaciteMax`) |
+| `element`, `cle-element` | Chemin d'élément (`entities.Salle.attributes`, `entities.Salle.attributes.nom`, `rules.capaciteMax`, `roles.responsable.DemandeAchat`) |
+| `cle-element-qualifie` | Clé `module:chemin d'élément` (`reservations:rules.pasDeChevauchement`, dans `provenance.json`) |
+| `tri` | Chemins précédés ou non de `-` |
+| `modele` | Texte à `{{chemins}}` (objet et corps d'une notification) |
+| `appel-regle`, `parametres-regle` | Appel `{ rule, …paramètres }` : les paramètres déclarés `field` par la règle nomment un membre |
+| `valeurs` | Valeurs d'une instance (ligne d'un jeu de données, `given`) : clés des membres, et lignes des compositions rattachées à leur entité cible |
+| `scenario` | Étapes d'un scénario : `with`, `expect.values` (chemins permis) et `expect.hidden`, rattachés à l'entité de l'instance que l'étape désigne (`create`, `list`, nom donné par le jeu d'essai, `given` ou une étape précédente, ou `{ entity, key }`) |
 
-- **Entité de référence** (option `entite`) : `{x}` (segment mémorisé), `@/pointeur/{x}` (valeur ailleurs dans le document) ou `^cle` (clé sœur du nœud trouvé).
-- **Module visé** (option `module`) : pour un chemin d'élément, `^cle`.
+- **Entité de référence** (option `entite`) : `{x}` (segment mémorisé), `@/pointeur/{x}` (valeur ailleurs dans le document), `^cle` (clé sœur du nœud trouvé) ou `~composant` (écrans : entité du composant qui porte l'attribut, c'est-à-dire son `entity`, la cible de sa `relation`, sinon l'entité de l'écran).
+- **Module visé** (option `module`) : pour un chemin d'élément, `^cle` ou `@/pointeur/{x}` (`uses` d'une dépendance : `@/dependsOn/{d}/module`).
 
-Les chemins sont suivis relation par relation. Renommer `capacite` dans `Salle` met aussi à jour `{ "var": "salle.capacite" }` dans une règle sur `Reservation`.
+Les chemins sont suivis relation par relation, et à travers les attributs de type `reference`. Renommer `capacite` dans `Salle` met aussi à jour `{ "var": "salle.capacite" }` dans une règle sur `Reservation` ; renommer `plafond` dans `CategorieAchat` met à jour `categorie.plafond` dans une règle sur `DemandeAchat`, où `categorie` est un attribut `reference`.
+
+**Blocs de l'exécution.** Les références des jeux de données (entité, membres des lignes, lignes des compositions), des modèles de notification (entité, `{{chemins}}`), des scénarios (entités de `given` et des étapes, membres de `given`, `with`, `expect.values` et `expect.hidden`, règle `filter`, `covers`) et des registres `provenance.json` (`<module>/implementations/<cible>/provenance.json`) sont dans `REFERENCES_NOYAU`. `trial.json` ne cite que des rôles applicatifs et des logins, qu'aucun renommage ne touche encore.
 
 **Types d'éléments.** Un module qui fournit un type déclare ses références dans `elementTypes.<type>.references`, dans le même format : `business-lifecycle` le fait pour `workflow` (rôles des transitions, variables des conditions, règles d'approbateur…). Le noyau renomme ainsi dans un workflow sans en connaître la structure.
 
-**Vérification.** Les tests renomment douze éléments de `gestion-salles` (entités, attributs, relations, rôles, règles) et vérifient à chaque fois que le projet reste valide, sans aucune anomalie.
+**Vérification.** Les tests renomment douze éléments de `gestion-salles` (entités, attributs, relations, rôles, règles) et vérifient à chaque fois que le projet reste valide, sans aucune anomalie. Sur `suivi-achats`, un test par sorte de référence de l'exécution (dépendances, attributs `reference`, `covers`, compositions des jeux de données et des scénarios, tableaux d'écran sur une relation ou une entité propre, `provenance.json`). Renommer tour à tour chacun des 115 éléments renommables de `suivi-achats` (entités, membres, rôles, règles) laisse le projet sans anomalie.
+
+Corrigé le 5 décembre 2026 : les `uses` d'une dépendance (`dependsOn`) cherchaient le module visé au mauvais endroit et n'étaient jamais renommés ; les `covers` de la forme `entities.<Entité>.attributes.<membre>` n'étaient pas renommés ; les chemins ne traversaient pas les attributs `reference` ; les lignes des compositions (jeux de données, `given`, `with`) et les `bind`, `sort`, `search` et `filters` d'un tableau qui affiche une relation ou déclare sa propre entité étaient rattachés à la mauvaise entité.
 
 ## Comparaison et résumés
 
@@ -98,7 +108,8 @@ Comparaison dédiée : domaine (entités, attributs, relations, listes), rôles 
 
 ## Limites et suites
 
-- Renommage limité aux entités, membres, rôles et règles ; à venir : transitions, écrans, fonctionnalités, événements, énumérations.
+- Renommage limité aux entités, membres, rôles et règles ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs.
+- Les fichiers des parties à implémenter (`<module>/implementations/<cible>/rules.capaciteMax.js`…) ne sont pas dans l'espace (seuls les fichiers JSON le sont) : un renommage met à jour leur clé dans `provenance.json`, mais ni le nom du fichier ni son contenu. Il faut les renommer à part.
 - Pas encore d'opérations typées pour les écrans et les workflows (opérations génériques par pointeur) ; leurs changements sont résumés de façon générique.
 - Les résumés ne disent pas encore si un changement sort du périmètre d'une demande ni s'il a été ajouté par hypothèse : il faudra comparer les changements au périmètre annoncé par l'assistant.
 - La validation des éléments d'un type fourni par un module local reste lue sur le disque pour son validateur JavaScript.

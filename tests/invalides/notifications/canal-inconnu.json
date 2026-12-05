@@ -1,0 +1,1 @@
+{ "notifications": { "n": { "entity": "Reservation", "subject": "Objet", "channels": ["sms"] } } }

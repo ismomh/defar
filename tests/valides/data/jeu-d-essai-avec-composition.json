@@ -1,0 +1,12 @@
+{
+  "entity": "DemandeAchat",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "demande-imprimante", "objet": "Imprimante du service", "categorie": "INFO", "demandeur": "A001",
+      "fournisseur": { "ref": "papeterie-centrale" }, "urgence": false, "dateBesoin": "2027-02-01",
+      "lignes": [{ "designation": "Imprimante laser", "quantite": 1, "unite": "U", "prixUnitaire": 750000 }],
+      "motifRefus": null
+    }
+  ]
+}

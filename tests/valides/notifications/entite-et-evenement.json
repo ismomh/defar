@@ -1,0 +1,18 @@
+{
+  "notifications": {
+    "reservation-validee": {
+      "label": "Réservation validée",
+      "entity": "Reservation",
+      "channels": ["inApp", "email"],
+      "subject": "Votre réservation « {{objet}} » est validée",
+      "body": "La salle {{salle.nom}} vous est réservée du {{debut}} au {{fin}}.",
+      "screen": "reservation-detail"
+    },
+    "agent-parti": {
+      "label": "Départ d'un agent",
+      "description": "Événement d'une dépendance.",
+      "event": "rh-socle:AgentParti",
+      "subject": "{{matricule}} a quitté l'organisme"
+    }
+  }
+}

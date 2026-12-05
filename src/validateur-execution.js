@@ -93,10 +93,28 @@ export function verifierOperateursDeSession(v, m, expr, fichier, base) {
 
 // ---------------------------------------------------------------- domaine
 
+/**
+ * Attribut d'état de chaque entité dont un élément typé (workflow) porte le cycle de vie :
+ * entité → attribut. Le noyau ne connaît pas le type workflow : il retient tout élément qui déclare
+ * une entité et un stateField. Calculé une fois par module et gardé dans son état de vérification.
+ */
+export function champsEtat(v, m) {
+  const etat = v.etat(m);
+  if (!etat.champsEtat) {
+    etat.champsEtat = new Map();
+    for (const f of m.features.values()) {
+      for (const { document } of f.elements?.values() ?? []) {
+        if (typeof document?.entity === 'string' && typeof document.stateField === 'string') etat.champsEtat.set(document.entity, document.stateField);
+      }
+    }
+  }
+  return etat.champsEtat;
+}
+
 /** Clés métier, valeurs par défaut calculées, unicité composée, membres jamais renseignables. */
 export function verifierDomaineExecution(v, m) {
   const fichier = m.fichiers.domain;
-  const etats = v.etat(m).champsEtat ?? new Map(); // entité → attribut d'état d'un workflow
+  const etats = champsEtat(v, m); // entité → attribut d'état d'un workflow
   for (const [nomEntite, entite] of Object.entries(m.domain.entities)) {
     const base = ['entities', nomEntite];
     if (entite.key !== undefined) {
@@ -168,6 +186,7 @@ export function verifierAppelNotification(v, m, id, fichier, chemin, { entity = 
     v.erreur('notification-inconnue', fichier, chemin, `le modèle de notification « ${id} » n'est pas déclaré dans notifications.json du module`);
     return;
   }
+  if (def.entity && !m.domain?.entities?.[def.entity]) return; // entité du modèle inconnue : déjà signalé sur notifications.json
   if (entity && def.entity !== entity) {
     v.erreur('notification-incompatible', fichier, chemin,
       def.entity ? `le modèle « ${id} » porte sur « ${def.entity} », pas sur « ${entity} »` : `le modèle « ${id} » porte sur l'événement « ${def.event} », pas sur l'entité « ${entity} »`);
@@ -383,7 +402,7 @@ function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, do
 
 /** data/<nom>.json : entité, valeurs de chaque ligne. */
 export function verifierDonnees(v, m) {
-  const etats = v.etat(m).champsEtat ?? new Map();
+  const etats = champsEtat(v, m);
   for (const { document, fichier } of m.data.values()) {
     if (!document) continue;
     const entite = m.domain.entities[document.entity];
@@ -408,7 +427,13 @@ export function verifierEssai(v) {
   if (!essai?.document) return;
   const { fichier } = essai;
   const rolesApp = v.app.roles ?? {};
-  const user = v.app.auth?.user;
+  // Entité des utilisateurs introuvable ou login inconnu : déjà signalé sur app.json, les logins ne se vérifient pas.
+  // (Module des utilisateurs non disponible, sans catalogue : les logins se vérifient en partie.)
+  const declare = v.app.auth?.user;
+  const moduleUtilisateurs = declare ? v.examinable(declare.entity.split(':')[0]) : null;
+  const entiteUtilisateurs = declare ? entiteQualifiee(v, declare.entity) : null;
+  const inconnue = moduleUtilisateurs && !entiteUtilisateurs?.entite.attributes?.[declare.login];
+  const user = declare && !inconnue ? declare : null;
   const lignesUtilisateurs = user ? v.donnees?.lignes.get(user.entity) : null;
   const rolesCouverts = new Set();
   const logins = new Map();

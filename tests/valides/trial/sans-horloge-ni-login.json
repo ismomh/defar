@@ -1,0 +1,5 @@
+{
+  "personas": {
+    "visiteur": { "label": "Visiteur sans compte dans l'entité des utilisateurs", "roles": [] }
+  }
+}
