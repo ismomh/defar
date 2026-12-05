@@ -36,6 +36,20 @@ function niveauMaximal(droits, membre) {
   return ['none', 'read', 'write'][n];
 }
 
+/** Vrai si l'entité est la cible d'une composition d'une entité que les rôles voient (de proche en proche). */
+function atteinteParComposition(modele, roles, ref, vues = new Set()) {
+  for (const [parent, e] of Object.entries(modele.entities)) {
+    if (vues.has(parent)) continue;
+    for (const m of Object.values(e.members)) {
+      if (m.kind !== 'relation' || !m.composition || m.target !== ref) continue;
+      if (droitsSur(modele, roles, parent).length) return true;
+      vues.add(parent);
+      if (atteinteParComposition(modele, roles, parent, vues)) return true;
+    }
+  }
+  return false;
+}
+
 const aUnCircuit = (modele, ref) => modele.workflows.some((w) => w.entity === ref && Object.keys(w.approvals ?? {}).length > 0);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -140,7 +154,10 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
         const droits = droitsSur(modele, persona.module, ref);
         const e = modele.entities[ref];
         const servie = meta.corps?.entities?.[ref];
-        noter('droits', `${persona.id} : ${ref} ${droits.length ? 'figure' : 'ne figure pas'} dans les métadonnées`, Boolean(servie) === droits.length > 0);
+        // Une entité de composition se sert avec son parent, même sans droit propre (docs/contrat-api.md).
+        const parComposition = !droits.length && atteinteParComposition(modele, persona.module, ref);
+        const attendue = droits.length > 0 || parComposition;
+        noter('droits', `${persona.id} : ${ref} ${attendue ? 'figure' : 'ne figure pas'} dans les métadonnées${parComposition ? ' (lignes d\'une composition)' : ''}`, Boolean(servie) === attendue);
 
         const liste = await appel('GET', cheminDe(ref), { persona: persona.id, requete: { size: 5 } });
         if (!droits.length) {

@@ -160,6 +160,7 @@ Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contr
 `/api/meta/app` est ce qui permet à une interface générique d'afficher l'application sans code propre à celle-ci : le serveur y retire les fonctionnalités, écrans, composants (`roles`), entités et attributs auxquels l'utilisateur n'a pas droit. Forme : celle du modèle résolu (`docs/modele-resolu.md`), réduite, avec :
 
 - pour chaque entité : `access` (`read` ou `write`), `create`, `update`, `delete` (booléens : ce que ses rôles permettent, avant tout filtre) ;
+- l'entité des lignes d'une composition est servie avec son parent, au niveau d'accès de la composition, même si aucun rôle ne la cite ; elle porte alors `compositionOf` (`module:Parent.composition`), et le lien vers le parent n'y figure pas (les lignes ne se lisent et ne s'écrivent qu'à travers le parent) ;
 - pour chaque attribut ou relation : `access` (`read` ou `write`) ; un attribut calculé porte `computed: true` (son expression n'est pas servie) ; une valeur par défaut calculée n'est pas servie (on la demande à `/defaults`) ;
 - pour chaque workflow : `id`, `label`, `entity`, `stateField`, `initial`, `final`, `editableStates`, et ses transitions (`id`, `label`, `from`, `to`, `requires`, `approval`, `reject`).
 

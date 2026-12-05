@@ -97,6 +97,49 @@ export function metaApplication(moteur, session) {
     });
   }
 
+  // Les lignes d'une composition se lisent et se saisissent avec leur parent : leur entité est servie
+  // avec le niveau d'accès de la composition, même si aucun rôle ne la cite (sinon aucun client ne
+  // pourrait saisir les lignes). Un niveau explicite donné par un rôle l'emporte.
+  const aServir = Object.keys(entites);
+  while (aServir.length) {
+    const parent = aServir.shift();
+    for (const [nom, m] of Object.entries(modele.entities[parent].members)) {
+      const servi = entites[parent].members[nom];
+      if (m.kind !== 'relation' || !m.composition || !servi || entites[m.target]) continue;
+      const e = modele.entities[m.target];
+      const ecriture = servi.access === 'write';
+      const membres = {};
+      for (const [n, x] of Object.entries(e.members)) {
+        // Le lien vers le parent est technique : le client ne le voit ni ne l'écrit.
+        if (x.hidden || (x.kind === 'relation' && x.target === parent && (x.inverse === nom || m.inverse === n))) continue;
+        const calcule = x.kind === 'attribute' && Boolean(x.computed);
+        const { computed, hidden, ...reste } = x;
+        membres[n] = sansVide({
+          ...reste,
+          computed: calcule || undefined,
+          default: estObjet(x.default) ? undefined : x.default,
+          access: ecriture && !calcule && !x.readOnly && !x.state ? 'write' : 'read',
+        });
+      }
+      entites[m.target] = sansVide({
+        module: e.module,
+        name: e.name,
+        label: e.label,
+        description: e.description,
+        display: e.display,
+        key: e.key,
+        behaviors: e.behaviors,
+        access: ecriture ? 'write' : 'read',
+        create: ecriture,
+        update: ecriture,
+        delete: ecriture,
+        members: membres,
+        compositionOf: `${parent}.${nom}`,
+      });
+      aServir.push(m.target);
+    }
+  }
+
   const ecrans = {};
   for (const [ref, s] of Object.entries(modele.screens)) {
     if (!fonctionnalites.has(s.feature)) continue;
