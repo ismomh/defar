@@ -10,6 +10,8 @@ import { clonerEspace, ecrireEspace, ouvrirEspace, validerEspace } from '../espa
 import { comparer } from '../comparaison.js';
 import Ajv from 'ajv/dist/2020.js';
 import { empreinteEspace, ouvrirRegistre } from './propositions.js';
+import { avecLieux } from '../anomalies.js';
+import { lecteurEspace } from '../lieux.js';
 
 const texte = (description) => ({ type: 'string', description });
 const objet = (description) => ({ type: 'object', description });
@@ -132,8 +134,9 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
     perimetre,
     lignes,
     valide: bilan.valide,
-    introduites: bilan.introduites,
-    corrigees: bilan.corrigees,
+    // Lieu lisible de chaque anomalie : dans le projet après la proposition (introduites) ou avant (corrigées).
+    introduites: avecLieux(bilan.introduites, lecteurEspace(bilan.espace)),
+    corrigees: avecLieux(bilan.corrigees, lecteurEspace(espace)),
   };
 }
 

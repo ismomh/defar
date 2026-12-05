@@ -143,8 +143,14 @@ ${modules}`;
 
   // ---- Anomalies ----------------------------------------------------------------------------------
 
-  const tableAnomalies = (anomalies, vide) => `<wf-table columns="Gravité|Message|Fichier|Code" empty="${echapper(vide)}">
-${anomalies.map((a) => `  ${a.gravite === 'erreur' ? '<wf-badge variant="error">Erreur</wf-badge>' : '<wf-badge variant="warning">Point d\'attention</wf-badge>'} | ${cellule(a.message)} | ${cellule(`${a.fichier}${a.chemin ? ` ${a.chemin}` : ''}`)} | ${cellule(a.code)}`).join('\n')}
+  /** Détail technique replié : fichiers, pointeurs JSON et codes, pour qui corrige à la main. */
+  const technique = (lignes) => (lignes.length
+    ? `<details class="studio-technique"><summary>Détail technique</summary><ul>${lignes.map((l) => `<li><code>${echapper(l)}</code></li>`).join('')}</ul></details>`
+    : '');
+  const lieuAnomalie = (a) => a.lieu ?? a.fichier;
+
+  const tableAnomalies = (anomalies, vide) => `<wf-table columns="Gravité|Message|Élément concerné|Détail technique" empty="${echapper(vide)}">
+${anomalies.map((a) => `  ${a.gravite === 'erreur' ? '<wf-badge variant="error">Erreur</wf-badge>' : '<wf-badge variant="warning">Point d\'attention</wf-badge>'} | ${cellule(a.message)} | ${cellule(lieuAnomalie(a))} | ${technique([`${a.fichier}${a.chemin ? ` ${a.chemin}` : ''}`, `code ${a.code}`]).replace(/[|@]/g, (c) => `\\${c}`)}`).join('\n')}
 </wf-table>`;
 
   function vueAnomalies() {
@@ -172,6 +178,8 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     const resumes = l.changements.length
       ? `<ul class="studio-resumes">${l.changements.map((c) => `<li>${echapper(c.resume)}${c.details?.length ? `<ul class="studio-details">${c.details.map((d) => `<li>${echapper(d)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`
       : '<p class="studio-petit">Aucun changement visible (l\'opération ne modifie rien).</p>';
+    // Les pointeurs ne sont jamais le texte principal : ils restent consultables, repliés.
+    const brut = l.changements.flatMap((c) => (c.technique?.length ? c.technique : [c.chemin || '/']).map((t) => (c.fichier ? `${c.fichier} ${t}` : t)));
     const signalements = l.signalements.length
       ? `<div class="studio-badges">${l.signalements.map((s) => `${badgeSignalement(s)} <span class="studio-petit">${echapper(SIGNALEMENTS[s]?.aide ?? '')}</span>`).join('')}</div>`
       : '';
@@ -185,6 +193,7 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
   ${l.pourquoi ? `<p class="studio-pourquoi"><strong>Pourquoi :</strong> ${echapper(l.pourquoi)}</p>` : ''}
   ${l.operation.hypothese ? '<p class="studio-pourquoi"><strong>Hypothèse :</strong> la demande ne le dit pas explicitement ; l\'assistant le suppose.</p>' : ''}
   ${signalements}
+  ${technique([...new Set(brut)])}
 </wf-card>
 </div>`;
   }
@@ -219,7 +228,7 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     const alertes = [];
     if (p.introduites.length) alertes.push(`<wf-alert variant="error" title="Accepter toutes les lignes introduirait ${pluriel(p.introduites.length, 'anomalie')}">Le contrôle porte sur la proposition entière ; la sélection que vous acceptez est revalidée, et le résultat vous est montré après l'écriture.</wf-alert>${tableAnomalies(p.introduites, '')}`);
     else alertes.push(`<wf-alert variant="success" title="Contrôle de la proposition">${p.valide ? 'Le projet reste valide : aucune anomalie introduite.' : 'Aucune anomalie introduite (le projet en avait déjà).'}</wf-alert>`);
-    if (p.corrigees.length) alertes.push(`<wf-alert variant="info" title="${pluriel(p.corrigees.length, 'anomalie corrigée', 'anomalies corrigées')}">${p.corrigees.map((a) => echapper(a.message)).join('<br>')}</wf-alert>`);
+    if (p.corrigees.length) alertes.push(`<wf-alert variant="info" title="${pluriel(p.corrigees.length, 'anomalie corrigée', 'anomalies corrigées')}">${p.corrigees.map((a) => `${echapper(lieuAnomalie(a))} : ${echapper(a.message)}`).join('<br>')}</wf-alert>`);
     const signalees = [
       ['hors périmètre', (n) => `${pluriel(n, 'ligne')} hors du périmètre de la demande`],
       ['ajouté par hypothèse', (n) => `${pluriel(n, 'ligne ajoutée', 'lignes ajoutées')} par hypothèse`],

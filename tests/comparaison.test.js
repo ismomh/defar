@@ -1,0 +1,175 @@
+// Résumés des changements (src/comparaison.js) et lieux lisibles (src/lieux.js) : ce que le studio
+// montre à l'analyste doit parler du modèle (libellés), jamais de pointeurs JSON, sans tournures
+// « attribut(s) » ni redites entre résumé et détail. Sur l'exemple de référence gestion-salles.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ouvrirEspace } from '../src/espace.js';
+import { appliquerOperations } from '../src/edition.js';
+import { comparer } from '../src/comparaison.js';
+import { formaterAnomalies } from '../src/anomalies.js';
+import { decrireLieu, lecteurEspace, pluriel } from '../src/lieux.js';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+const base = ouvrirEspace(join(racine, 'examples/gestion-salles'), { catalogue: join(racine, 'examples/catalogue') });
+const M = 'reservations';
+const WORKFLOW = 'modules/reservations/features/reserver-salle/workflow.json';
+const ECRAN = 'modules/reservations/features/valider-reservation/screens/reservation-validation.json';
+const REGLES = 'modules/reservations/features/reserver-salle/rules.json';
+const CARTE = '/content/1/columns/content/1/card';
+
+/** Résumés des changements produits par des opérations sur l'exemple. */
+function changements(operations) {
+  const { espace, journal } = appliquerOperations(base, operations);
+  return comparer(base, espace, { journal });
+}
+const resumes = (operations) => changements(operations).map((c) => c.resume);
+
+describe('pluriels', () => {
+  test('vrais pluriels, sans « (s) »', () => {
+    assert.equal(pluriel(1, 'changement'), '1 changement');
+    assert.equal(pluriel(2, 'attribut'), '2 attributs');
+    assert.equal(pluriel(0, 'étape'), '0 étape');
+    assert.deepEqual(resumes([
+      { op: 'ajouterEntite', module: M, entite: 'Motif', definition: { label: { singular: 'Motif', plural: 'Motifs' }, attributes: { code: { type: 'text' } } } },
+      { op: 'ajouterEntite', module: M, entite: 'Lieu', definition: { label: { singular: 'Lieu', plural: 'Lieux' }, attributes: { code: { type: 'text' }, nom: { type: 'text' } } } },
+    ]), [
+      "Ajout de l'entité « Motif », 1 attribut.",
+      "Ajout de l'entité « Lieu », 2 attributs.",
+    ]);
+  });
+
+  test('aucun résumé ne contient « (s) »', () => {
+    const tous = resumes([
+      { op: 'ajouter', fichier: 'app.json', chemin: '/description', valeur: 'Réservation des salles' },
+      { op: 'renommer', genre: 'membre', module: M, entite: 'Reservation', ancien: 'objet', nouveau: 'intitule' },
+    ]);
+    assert.ok(tous.every((r) => !r.includes('(s)')), tous.join('\n'));
+    assert.match(tous[0], /^Renommage de l'attribut « objet » de « Réservation » en « intitule » \(\d+ références mises à jour\)\.$/);
+    assert.ok(tous.includes('Modification du manifeste du projet : description « Réservation des salles » ajoutée.'), tous.join('\n'));
+  });
+});
+
+describe('workflow', () => {
+  test('transition modifiée : ce qu\'elle exige, qui peut la franchir, où elle mène', () => {
+    assert.deepEqual(resumes([
+      { op: 'ajouter', fichier: WORKFLOW, chemin: '/transitions/2/requires/-', valeur: 'participants' },
+      { op: 'supprimer', fichier: WORKFLOW, chemin: '/transitions/2/requires/0' },
+      { op: 'ajouter', fichier: WORKFLOW, chemin: '/transitions/0/roles/-', valeur: 'directeur' },
+      { op: 'remplacer', fichier: WORKFLOW, chemin: '/transitions/3/to', valeur: 'REJETEE' },
+      { op: 'remplacer', fichier: WORKFLOW, chemin: '/transitions/1/label', valeur: 'Approuver' },
+    ]), [
+      'La transition « Soumettre » est désormais permise au rôle « Directeur ».',
+      'La transition « Valider » s\'appelle désormais « Approuver ».',
+      'La transition « Rejeter » exige désormais « participants ».',
+      'La transition « Rejeter » n\'exige plus « commentaire ».',
+      'La transition « Annuler » mène désormais à « Rejetée » (au lieu de « Annulée »).',
+    ]);
+  });
+
+  test('transition ajoutée, étape de circuit modifiée, propriété du cycle de vie', () => {
+    const c = changements([
+      { op: 'ajouter', fichier: WORKFLOW, chemin: '/transitions/-', valeur: { id: 'archiver', label: 'Archiver', from: ['VALIDEE', 'REJETEE'], to: 'ANNULEE', roles: ['gestionnaire'] } },
+      { op: 'supprimer', fichier: WORKFLOW, chemin: '/approvals/circuit-validation/steps/0/timeout' },
+      { op: 'ajouter', fichier: WORKFLOW, chemin: '/editableStates/-', valeur: 'SOUMISE' },
+    ]);
+    assert.deepEqual(c.map((x) => x.resume), [
+      'Ajout de la transition « Archiver » au workflow « Cycle de vie d\'une réservation » (de « Validée » ou « Rejetée » vers « Annulée », permise au rôle « Gestionnaire des salles »).',
+      'Étape « Chef de service » du circuit d\'approbation « Validation d\'une réservation » : délai retiré.',
+      'Workflow « Cycle de vie d\'une réservation » : états modifiables : « Brouillon » → « Brouillon », « Soumise ».',
+    ]);
+    assert.deepEqual(c.map((x) => x.technique), [
+      ['/transitions/4 ajouté'],
+      ['/approvals/circuit-validation/steps/0/timeout retiré'],
+      ['/editableStates/1 ajouté'],
+    ]);
+    assert.ok(c.every((x) => x.bloc === 'elements' && x.fichier === WORKFLOW && !x.details));
+  });
+});
+
+describe('écrans', () => {
+  test('composant ajouté : son type, son libellé ou celui de l\'attribut relié, et où', () => {
+    const c = changements([
+      { op: 'ajouter', fichier: ECRAN, chemin: `${CARTE}/content/-`, valeur: { field: { bind: 'debut', hint: 'Heure locale' } } },
+      { op: 'ajouter', fichier: ECRAN, chemin: '/content/-', valeur: { card: { title: 'Décision', content: [] } } },
+    ]);
+    assert.deepEqual(c.map((x) => x.resume), [
+      'Champ « Début » ajouté dans la carte « Détail » de l\'écran « Réservations à valider ».',
+      'Carte « Décision » ajoutée dans l\'écran « Réservations à valider ».',
+    ]);
+    assert.deepEqual(c.map((x) => x.chemin), [`${CARTE}/content/4`, '/content/2']);
+  });
+
+  test('composant retiré, modifié ; propriété de l\'écran', () => {
+    assert.deepEqual(resumes([
+      { op: 'supprimer', fichier: ECRAN, chemin: `${CARTE}/slots/footer/0` },
+      { op: 'remplacer', fichier: ECRAN, chemin: `${CARTE}/content/3/field/hint`, valeur: 'Toujours obligatoire' },
+      { op: 'ajouter', fichier: ECRAN, chemin: `${CARTE}/content/0/field/roles`, valeur: ['gestionnaire'] },
+      { op: 'remplacer', fichier: ECRAN, chemin: '/title', valeur: 'À valider' },
+    ]), [
+      'Écran « À valider » : titre : « Réservations à valider » → « À valider ».',
+      'Champ « objet » modifié dans la carte « Détail » de l\'écran « À valider » (rôles autorisés « Gestionnaire des salles » ajoutés).',
+      'Champ « commentaire » modifié dans la carte « Détail » de l\'écran « À valider » (indication : « Obligatoire en cas de rejet » → « Toujours obligatoire »).',
+      'Bouton « Rejeter » retiré de la carte « Détail » de l\'écran « À valider ».',
+    ]);
+  });
+
+  test('une insertion au milieu d\'une liste n\'est pas lue comme des modifications en cascade', () => {
+    const c = changements([{ op: 'ajouter', fichier: ECRAN, chemin: `${CARTE}/content/0`, valeur: { field: { bind: 'participants' } } }]);
+    assert.deepEqual(c.map((x) => x.resume), ['Champ « participants » ajouté dans la carte « Détail » de l\'écran « Réservations à valider ».']);
+  });
+});
+
+describe('règles, événements, rôles, attributs', () => {
+  test('ce qui change, en clair, sans pointeur ni redite', () => {
+    const c = changements([
+      { op: 'remplacer', fichier: REGLES, chemin: '/rules/capaciteMax/message', valeur: 'Trop de participants' },
+      { op: 'remplacer', fichier: 'modules/reservations/events.json', chemin: '/events/ReservationValidee/version', valeur: 2 },
+      { op: 'ajouter', fichier: 'modules/reservations/events.json', chemin: '/events/ReservationValidee/payload/duree', valeur: { type: 'decimal', from: 'duree' } },
+      { op: 'remplacer', fichier: 'modules/reservations/roles.json', chemin: '/roles/gestionnaire/entities/Reservation', valeur: { access: 'write', filter: { rule: 'currentUser', field: 'demandeur' } } },
+      { op: 'modifierAttribut', module: M, entite: 'Reservation', attribut: 'commentaire', changements: { help: 'Obligatoire si le motif est « autre »' } },
+    ]);
+    assert.deepEqual(c.map((x) => x.resume), [
+      'Modification de l\'attribut « commentaire » de « Réservation » : aide « Obligatoire si le motif est « autre » » ajoutée.',
+      'Modification de l\'événement « Réservation validée » : version : 1 → 2 ; champ « duree » ajouté à la charge utile.',
+      'Modification de la règle « Capacité de la salle respectée » (condition) : message : « Le nombre de participants dépasse la capacité de la salle » → « Trop de participants ».',
+      'Droits du rôle « Gestionnaire des salles » sur « Réservation » : filtre ajouté.',
+    ]);
+    assert.ok(c.every((x) => !x.details), 'le détail ne répète pas le résumé');
+    assert.ok(c.every((x) => x.technique?.length));
+  });
+
+  test('résumés déterministes', () => {
+    const ops = [
+      { op: 'ajouter', fichier: ECRAN, chemin: `${CARTE}/content/-`, valeur: { field: { bind: 'fin' } } },
+      { op: 'ajouter', fichier: WORKFLOW, chemin: '/transitions/2/requires/-', valeur: 'fin' },
+    ];
+    assert.deepEqual(changements(ops), changements(ops));
+  });
+});
+
+describe('lieux lisibles', () => {
+  const lire = lecteurEspace(base);
+  test('fichier et pointeur traduits en termes du modèle', () => {
+    assert.equal(decrireLieu('modules/reservations/domain.json', '/entities/Reservation/attributes/debut/type', lire), 'Entité « Réservation », attribut « Début »');
+    assert.equal(decrireLieu('modules/reservations/domain.json', '/entities/Reservation/relations/salle', lire), 'Entité « Réservation », relation « salle »');
+    assert.equal(decrireLieu(ECRAN, '', lire), 'Écran « Réservations à valider »');
+    assert.equal(decrireLieu(ECRAN, `${CARTE}/content/1/row/content/0/field/bind`, lire), 'Écran « Réservations à valider », champ « Début »');
+    assert.equal(decrireLieu(WORKFLOW, '/transitions/2/requires/0', lire), 'Workflow « Cycle de vie d\'une réservation », transition « Rejeter »');
+    assert.equal(decrireLieu('modules/reservations/roles.json', '/roles/directeur/entities/Salle', lire), 'Rôle « Directeur », droits sur « Salle »');
+    assert.equal(decrireLieu(REGLES, '/rules/chefDuDemandeur/rule', lire), 'Règle « Chef de service du demandeur »');
+    assert.equal(decrireLieu('modules/reservations/module.json', '/features/2', lire), 'Module « Réservations », fonctionnalité « Gérer les salles »');
+    assert.equal(decrireLieu('app.json', '/modules/catalog', lire), 'Manifeste du projet');
+  });
+
+  test('sans document lisible, les noms techniques remplacent les libellés', () => {
+    assert.equal(decrireLieu('modules/reservations/domain.json', '/entities/Reservation/attributes/motif'), 'Entité « Reservation », attribut « motif »');
+    assert.equal(decrireLieu('../catalogue/rh-socle/module.json', '/name'), 'Fichier « ../catalogue/rh-socle/module.json »');
+  });
+
+  test('la console donne le lieu et le message, puis le fichier, le pointeur et le code', () => {
+    const texte = formaterAnomalies([{ gravite: 'erreur', code: 'reference-inconnue', fichier: 'modules/reservations/domain.json', chemin: '/entities/Salle/display', message: 'attribut inconnu' }], { lire });
+    assert.equal(texte, 'ERREUR  Entité « Salle », attribut d\'affichage\n  attribut inconnu\n  modules/reservations/domain.json /entities/Salle/display [reference-inconnue]');
+  });
+});

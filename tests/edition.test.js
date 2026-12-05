@@ -327,11 +327,14 @@ describe('propositions', () => {
     assert.equal(p.valide, true, formaterAnomalies(p.anomalies));
     assert.deepEqual(p.introduites, []);
     assert.deepEqual(p.changements.map((c) => c.resume), [
-      "Ajout de l'entité « Motif de rejet », liste de référence, 2 attribut(s).",
+      "Ajout de l'entité « Motif de rejet », liste de référence, 2 attributs.",
       "Ajout de l'attribut « motif de rejet » à « Réservation » : liste de référence « Motif de rejet ».",
-      'Modification du workflow « reserver-salle/workflow.json » (1 changement(s)).',
-      "Modification de l'écran « Réservations à valider » (1 changement(s)).",
+      'La transition « Rejeter » exige désormais « motif de rejet ».',
+      "Champ « motif de rejet » ajouté dans la carte « Détail » de l'écran « Réservations à valider ».",
     ]);
+    // Le pointeur reste disponible, comme détail technique, mais n'est jamais le résumé.
+    assert.deepEqual(p.changements.slice(2).map((c) => c.technique), [['/transitions/2/requires/1 ajouté'], ['/content/1/columns/content/1/card/content/4 ajouté']]);
+    assert.ok(p.changements.every((c) => !c.resume.includes('/')), 'aucun pointeur dans les résumés');
     assert.equal(doc(base, DOMAINE).entities.MotifRejet, undefined, 'l\'espace d\'origine n\'est pas modifié');
   });
 
@@ -352,7 +355,11 @@ describe('comparaison', () => {
     const { espace, journal } = appliquerOperations(base, [{ op: 'renommer', genre: 'membre', module: M, entite: 'Reservation', ancien: 'salle', nouveau: 'lieu' }]);
     const changements = comparer(base, espace, { journal });
     assert.equal(changements.length, 1);
-    assert.match(changements[0].resume, /^Renommage de la relation « salle » de « Réservation » en « lieu » \(\d+ référence\(s\) mise\(s\) à jour\)\.$/);
+    assert.match(changements[0].resume, /^Renommage de la relation « salle » de « Réservation » en « lieu » \(\d+ références mises à jour\)\.$/);
+    // Les références mises à jour sont dites en termes du modèle ; fichiers et pointeurs restent en détail technique.
+    assert.ok(changements[0].details.includes("Écran « Réservations à valider », tableau"), changements[0].details.join('\n'));
+    assert.ok(changements[0].details.every((d) => !d.includes('/')));
+    assert.equal(changements[0].technique.length, Number(/\((\d+) références/.exec(changements[0].resume)[1]));
   });
 
   test('modifications d\'attribut, droits, accès et listes en clair', () => {

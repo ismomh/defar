@@ -17,6 +17,7 @@ import { ErreurEdition } from '../edition.js';
 import { validerEspace } from '../espace.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { pageStudio } from './page.js';
+import { decrireLieu, lecteurEspace } from '../lieux.js';
 
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -72,7 +73,7 @@ async function resumerPourLaPage(espace) {
       valide,
       erreurs: anomalies.filter((a) => a.gravite === 'erreur').length,
       avertissements: anomalies.filter((a) => a.gravite !== 'erreur').length,
-      anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => ({ gravite, code, fichier, chemin, message })),
+      anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => ({ gravite, code, fichier, chemin, message, lieu: decrireLieu(fichier, chemin, lecteurEspace(espace)) })),
     },
   };
 }

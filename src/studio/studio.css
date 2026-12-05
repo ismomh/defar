@@ -15,3 +15,8 @@ body { margin: 0; }
 .studio-code { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 13px; }
 .studio-petit { color: var(--wf-muted, #666); font-size: 0.9em; }
 .studio-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.studio-technique { margin-top: 8px; color: var(--wf-muted, #666); font-size: 0.85em; }
+.studio-technique summary { cursor: pointer; }
+.studio-technique ul { margin: 4px 0 0; padding-left: 18px; }
+.studio-technique code { font-family: ui-monospace, monospace; word-break: break-all; }
+wf-table .studio-technique { margin-top: 0; }

@@ -3,6 +3,7 @@
 import { parseArgs } from 'node:util';
 import { validerProjet } from '../src/validateur.js';
 import { formaterAnomalies } from '../src/anomalies.js';
+import { lecteurDossier } from '../src/lieux.js';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -13,7 +14,7 @@ if (positionals.length !== 1) {
   process.exit(2);
 }
 const { valide, anomalies } = await validerProjet(positionals[0], { catalogue: values.catalogue });
-if (anomalies.length) console.log(formaterAnomalies(anomalies));
+if (anomalies.length) console.log(formaterAnomalies(anomalies, { lire: lecteurDossier(positionals[0]) }));
 const nb = (g) => anomalies.filter((a) => a.gravite === g).length;
 console.log(`\n${valide ? 'Projet valide' : 'Projet invalide'} : ${nb('erreur')} erreur(s), ${nb('avertissement')} avertissement(s).`);
 process.exit(valide ? 0 : 1);
