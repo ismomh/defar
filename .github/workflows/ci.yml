@@ -1,0 +1,32 @@
+# Intégration continue de la fabrique : tout ce qui se vérifie sans service extérieur.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fabrique:
+    name: Fabrique (schémas, validateur, moteur de référence, chaîne)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Fabriquer l'application de référence (cible « reference »)
+        run: npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --sortie sortie/gestion-salles
+      - name: Bon de livraison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bon-de-livraison-gestion-salles
+          path: sortie/gestion-salles/bon-de-livraison.*
+          if-no-files-found: ignore
