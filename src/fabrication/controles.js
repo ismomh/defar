@@ -52,7 +52,8 @@ function atteinteParComposition(modele, roles, ref, vues = new Set()) {
 
 const aUnCircuit = (modele, ref) => modele.workflows.some((w) => w.entity === ref && Object.keys(w.approvals ?? {}).length > 0);
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Un identifiant technique, éventuellement suivi d'un rang (tâche « <uuid>.0 »).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.\d+)?$/i;
 /** Une réponse sans ses identifiants techniques, clés triées : deux applications n'attribuent pas les mêmes. */
 function sansIdentifiants(valeur) {
   if (Array.isArray(valeur)) return valeur.map(sansIdentifiants);

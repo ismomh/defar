@@ -1,12 +1,14 @@
 package defar.socle.moteur;
 
 import java.math.BigDecimal;
+import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -42,6 +44,12 @@ public final class Lecture {
 
     private static final int TAILLE_PAR_DEFAUT = 20;
     private static final int TAILLE_MAXIMALE = 200;
+    /**
+     * Au plus autant d'enregistrements candidats pour une liste filtrée ou triée sur un attribut calculé :
+     * un tel attribut n'a pas de colonne, la liste est alors filtrée et triée en mémoire, comme le fait le
+     * moteur de référence, après les conditions que la base sait appliquer (droits, écran, recherche).
+     */
+    static final int LIMITE_EN_MEMOIRE = 10_000;
 
     private final Moteur moteur;
 
@@ -245,12 +253,32 @@ public final class Lecture {
             }
             Lisibilite lisibilite = new Lisibilite(session, e, roles, conditionsDesRoles, approbateur, parmi);
 
+            // Filtres sur un attribut calculé : appliqués en mémoire, après la requête (voir enMemoire).
+            List<Filtre> enMemoire = new ArrayList<>();
             if (filtreDeLEcran != null) {
-                requete.si(traducteur.traduire(moteur.filtreDeRegle(filtreDeLEcran, Map.of(), session), jointures, contexte));
+                Filtre filtre = moteur.filtreDeRegle(filtreDeLEcran, Map.of(), session);
+                try {
+                    requete.si(traducteur.traduire(filtre, jointures, contexte));
+                } catch (ErreurFiltre erreur) {
+                    if (!erreur.surAttributCalcule()) {
+                        throw erreur;
+                    }
+                    enMemoire.add(filtre);
+                }
             }
             if (params.filter() != null) {
-                requete.si(filtreDeLAppelant(e, params.filter(), lisibilite, traducteur, jointures, contexte));
+                verifierFiltreDeLAppelant(e, params.filter(), lisibilite);
+                Filtre filtre = Filtre.de(Expression.de(params.filter()), Map.of());
+                try {
+                    requete.si(filtreDeLAppelant(filtre, traducteur, jointures, contexte));
+                } catch (ErreurFiltre erreur) {
+                    if (!erreur.surAttributCalcule()) {
+                        throw Probleme.mauvaiseRequete("filtre : " + erreur.getMessage());
+                    }
+                    enMemoire.add(filtre);
+                }
             }
+            boolean triEnMemoire = cles.stream().anyMatch(cle -> calcule(e, cle.replaceFirst("^-", "")));
             if (params.q() != null && !params.q().isEmpty()) {
                 requete.si(rechercheSimple(e, params.q(), cheminsDeRecherche, lisibilite, traducteur, jointures));
             }
@@ -263,14 +291,25 @@ public final class Lecture {
                     throw Probleme.interdit("tri sur un attribut que vous ne pouvez pas lire : " + premier);
                 }
             }
-            trier(requete, traducteur, cles);
+            if (!triEnMemoire) {
+                trier(requete, traducteur, cles);
+            }
 
             int taille = Math.min(Math.max(nombre(params.size(), TAILLE_PAR_DEFAUT), 1), TAILLE_MAXIMALE);
             int page = Math.max(nombre(params.page(), 1), 1);
-            long total = moteur.magasin.compter(requete);
-            requete.tranche(taille, (long) (page - 1) * taille);
+            List<Magasin.Ligne> tranche;
+            long total;
+            if (!enMemoire.isEmpty() || triEnMemoire) {
+                List<Magasin.Ligne> retenues = enMemoire(session, e, requete, enMemoire, triEnMemoire ? cles : List.of());
+                total = retenues.size();
+                tranche = retenues.subList((int) Math.min(total, (long) (page - 1) * taille), (int) Math.min(total, (long) page * taille));
+            } else {
+                total = moteur.magasin.compter(requete);
+                requete.tranche(taille, (long) (page - 1) * taille);
+                tranche = moteur.magasin.lignes(requete);
+            }
             List<Map<String, Object>> items = new ArrayList<>();
-            for (Magasin.Ligne ligne : moteur.magasin.lignes(requete)) {
+            for (Magasin.Ligne ligne : tranche) {
                 items.add(presenter(session, e, ligne.enr(), accesDeLigne(session, roles, approbateur != null, ligne.drapeaux()), params.fields(), false));
             }
             Map<String, Object> sortie = new LinkedHashMap<>();
@@ -350,7 +389,8 @@ public final class Lecture {
         }
     }
 
-    private Fragment filtreDeLAppelant(Entite e, Object filtre, Lisibilite lisibilite, TraducteurFiltres traducteur, Jointures jointures, Contexte contexte) {
+    /** Contrôles du filtre de l'appelant, avant toute évaluation : attributs connus et lisibles, opérateurs du sous-ensemble traduisible. */
+    private void verifierFiltreDeLAppelant(Entite e, Object filtre, Lisibilite lisibilite) {
         List<String> cites = Validation.variablesDe(filtre).stream().filter(nom -> !nom.equals(Validation.TOUT) && !nom.equals(Magasin.ID)).toList();
         for (String nom : cites) {
             if (e.membre(nom) == null || e.membre(nom).cache()) {
@@ -366,16 +406,112 @@ public final class Lecture {
         if (!hors.isEmpty()) {
             throw Probleme.mauvaiseRequete("filtre : « " + hors.get(0).op() + " » ne peut pas servir dans le filtre d'une liste (docs/expressions.md)");
         }
+    }
+
+    /** Filtre de l'appelant traduit en SQL ; une {@link ErreurFiltre} est laissée à l'appelant (repli en mémoire possible). */
+    private Fragment filtreDeLAppelant(Filtre filtre, TraducteurFiltres traducteur, Jointures jointures, Contexte contexte) {
         try {
-            return traducteur.traduire(Filtre.de(Expression.de(filtre), Map.of()), jointures, contexte);
+            return traducteur.traduire(filtre, jointures, contexte);
         } catch (ErreurEvaluation erreur) {
-            if (erreur.getCause() instanceof Probleme probleme) {
-                throw probleme;
-            }
-            throw Probleme.mauvaiseRequete("filtre : " + erreur.getMessage());
-        } catch (ErreurFiltre erreur) {
-            throw Probleme.mauvaiseRequete("filtre : " + erreur.getMessage());
+            throw erreurDeFiltre(erreur);
         }
+    }
+
+    private static Probleme erreurDeFiltre(ErreurEvaluation erreur) {
+        return erreur.getCause() instanceof Probleme probleme ? probleme : Probleme.mauvaiseRequete("filtre : " + erreur.getMessage());
+    }
+
+    // ---------------------------------------------------------------- attributs calculés : filtre et tri en mémoire
+
+    /** Le chemin passe-t-il par un attribut calculé (« disponible », « ligne.disponible ») ? */
+    private boolean calcule(Entite e, String chemin) {
+        Entite courante = e;
+        for (String segment : chemin.split("\\.", -1)) {
+            Membre membre = courante == null ? null : courante.membre(segment);
+            if (membre == null) {
+                return false;
+            }
+            if (membre.estCalcule()) {
+                return true;
+            }
+            courante = membre.estRelation() && membre.versUn() ? moteur.modele.entite(membre.cible()) : null;
+        }
+        return false;
+    }
+
+    /**
+     * Lignes de la requête (droits, écran, recherche, filtre traduisible déjà appliqués par la base), puis
+     * filtrées et triées en mémoire sur leurs vues, comme {@code lister} et {@code trier} du moteur de
+     * référence. Refus au-delà de {@link #LIMITE_EN_MEMOIRE} candidats.
+     */
+    private List<Magasin.Ligne> enMemoire(Session session, Entite e, Requete requete, List<Filtre> filtres, List<String> tri) {
+        long candidats = moteur.magasin.compter(requete);
+        if (candidats > LIMITE_EN_MEMOIRE) {
+            throw Probleme.mauvaiseRequete("filtre ou tri sur un attribut calculé : " + candidats + " enregistrements à examiner, au plus "
+                    + LIMITE_EN_MEMOIRE + " ; restreignez d'abord la liste sur des attributs enregistrés");
+        }
+        List<Map.Entry<Magasin.Ligne, Vue>> lignes = new ArrayList<>();
+        for (Magasin.Ligne ligne : moteur.magasin.lignes(requete)) {
+            Vue vue = moteur.vue(e, ligne.enr(), session);
+            try {
+                if (filtres.stream().allMatch(filtre -> moteur.satisfait(filtre, vue, session))) {
+                    lignes.add(Map.entry(ligne, vue));
+                }
+            } catch (ErreurEvaluation erreur) {
+                throw erreurDeFiltre(erreur);
+            }
+        }
+        if (!tri.isEmpty()) {
+            Collator collation = Collator.getInstance(Locale.forLanguageTag(moteur.modele.app().langue()));
+            collation.setStrength(Collator.PRIMARY);
+            lignes.sort((a, b) -> comparerVues(a.getValue(), b.getValue(), tri, collation));
+        }
+        return lignes.stream().map(Map.Entry::getKey).toList();
+    }
+
+    /** Ordre de deux vues selon des clés de tri ; les valeurs vides vont à la fin, quel que soit le sens. */
+    private int comparerVues(Vue a, Vue b, List<String> tri, Collator collation) {
+        for (String cle : tri) {
+            int sens = cle.startsWith("-") ? -1 : 1;
+            String chemin = sens < 0 ? cle.substring(1) : cle;
+            Object x = valeurATrier(a, chemin);
+            Object y = valeurATrier(b, chemin);
+            if (x == null && y == null || x != null && y != null && memeValeur(x, y)) {
+                continue;
+            }
+            if (x == null) {
+                return 1;
+            }
+            if (y == null) {
+                return -1;
+            }
+            int ordre;
+            if (x instanceof String tx && y instanceof String ty) {
+                ordre = collation.compare(tx, ty);
+                if (ordre == 0) {
+                    ordre = tx.compareTo(ty) < 0 ? -1 : 1;
+                }
+            } else {
+                Integer compare = Valeurs.comparer(x, y, moteur.modele.app().fuseau());
+                ordre = compare != null && compare < 0 ? -1 : 1;
+            }
+            return ordre * sens;
+        }
+        return 0;
+    }
+
+    /** Égalité stricte, comme {@code ===} en JavaScript : un nombre vaut un nombre égal quelle que soit son écriture. */
+    private static boolean memeValeur(Object x, Object y) {
+        return x instanceof BigDecimal nx && y instanceof BigDecimal ny ? nx.compareTo(ny) == 0 : x.equals(y);
+    }
+
+    /** Valeur d'un chemin dans une vue ; un enregistrement lié se trie sur son texte d'affichage. */
+    private static Object valeurATrier(Vue vue, String chemin) {
+        Object valeur = vue;
+        for (String segment : chemin.split("\\.", -1)) {
+            valeur = valeur instanceof Map<?, ?> objet ? objet.get(segment) : null;
+        }
+        return valeur instanceof Map<?, ?> objet ? objet.get("_display") : valeur;
     }
 
     /**

@@ -1,0 +1,345 @@
+// Cible spring-react (docs/fabrication.md, « Cibles ») : une application fabriquée est un petit projet
+// Maven qui dépend du socle Java (cibles/spring-react/socle) et contient le modèle résolu, ses migrations
+// Flyway, les îlots Java des parties à implémenter et l'interface web construite. Rien n'y est engendré
+// par entité ni par écran : le socle exécute le modèle.
+//
+//   assembler({ dossierProjet, catalogue, sortie, essai, packaging, migrations }) → { dossier, migration }
+//   construire({ dossier }) → { artefact }
+//   demarrer({ dossier, port, essai, environnement }) → { url, arreter() }
+//
+// Le gabarit du projet est dans gabarit/ ; les migrations sont écrites par le socle lui-même
+// (defar.socle.migrations.OutilMigrations), pour que le schéma n'ait qu'une définition.
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { homedir } from 'node:os';
+import { delimiter, dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chargerProjet } from '../../src/projet.js';
+import { verifierProjet } from '../../src/validateur.js';
+import { resoudreProjet } from '../../src/resolution.js';
+
+const ICI = dirname(fileURLToPath(import.meta.url));
+const DEPOT = resolve(ICI, '../..');
+const SOCLE = join(ICI, 'socle');
+const GABARIT = join(ICI, 'gabarit');
+const CLIENT_WEB = join(DEPOT, 'clients', 'web', 'dist');
+/** Fichier qui décrit, dans le projet assemblé, ce que la fabrication y a mis : construire et démarrer le relisent. */
+const FICHE = 'fabrication.json';
+const DOSSIER_ILOTS = 'spring-react';
+const OUTIL_MIGRATIONS = 'defar.socle.migrations.OutilMigrations';
+const DELAI_DE_DEMARRAGE = 180_000;
+const DELAI_D_ARRET = 40_000;
+
+const pomParent = readFileSync(join(ICI, 'pom.xml'), 'utf8');
+const VERSION_SOCLE = /<artifactId>defar-spring-react<\/artifactId>\s*<version>([^<]+)<\/version>/.exec(pomParent)[1];
+const VERSION_SPRING_BOOT = /<artifactId>spring-boot-starter-parent<\/artifactId>\s*<version>([^<]+)<\/version>/.exec(pomParent)[1];
+
+const CONTRAT_JAVA = {
+  commun: `Une classe Java publique du paquetage defar.ilots.<module> (sous-paquetage libre), annotée
+@defar.socle.ilots.Ilot("<référence de l'élément>") — par exemple @Ilot("reservations:rules.pasDeChevauchement") — et qui
+implémente l'interface du socle de son usage. Le contexte reçu donne : donnees (lire(entité, id), chercher(entité, filtre
+JSON Logic écrit en Map/List Java, tri, limite), compter(entité, filtre) ; les entités du module se désignent par leur nom,
+celles d'un autre module par « module:Entite »), maintenant (instant ISO), aujourdhui (date AAAA-MM-JJ dans le fuseau de
+l'application), utilisateur (enregistrement de l'utilisateur connecté, ou null) et roles (ses rôles de module). Un
+enregistrement est une Map dont les clés sont les attributs et les relations du modèle (une relation vers un enregistrement
+donne cet enregistrement) ; les nombres sont des BigDecimal, les dates et instants des textes ISO. La classe est sans état et
+sans effet de bord : pas de réseau, de disque ni d'horloge du système ; aucune dépendance autre que le socle. Elle reprend
+exactement le comportement de l'implémentation de référence (implementations/reference/*.js) quand elle existe.`,
+  validation: 'Implémente IlotValidation : boolean valider(ContexteIlot contexte) — contexte.enregistrement(), contexte.params(). Vrai si l\'enregistrement respecte la règle.',
+  condition: 'Implémente IlotCondition : boolean estVraie(ContexteIlot contexte).',
+  computation: 'Implémente IlotCalcul : Object calculer(ContexteIlot contexte) — la valeur du type de l\'attribut (BigDecimal pour un nombre), ou null.',
+  approver: 'Implémente IlotApprobateur : Object designer(ContexteIlot contexte) — un enregistrement de l\'entité des utilisateurs (ou son identifiant), un identifiant de connexion, une liste de ces valeurs, ou null.',
+  filter: 'Implémente IlotFiltre : Object filtrer(ContexteIlot contexte) — une expression JSON Logic (Map/List) du sous-ensemble traduisible en requête (docs/expressions.md), ou false pour ne rien montrer.',
+  reaction: 'Implémente IlotReaction : void reagir(ContexteReaction contexte) — contexte.charge(), contexte.evenement(), et contexte.donnees() qui écrit aussi : creer, modifier, supprimer, transition. Une exception annule la réaction seule.',
+  api: 'Implémente IlotApi : Object executer(ContexteApi contexte) — contexte.entree() est le corps de l\'appel ; écrit comme une réaction ; rend la réponse (Map JSON).',
+};
+
+/** Rend un gabarit : {{cle}} est remplacé, {{#cle}}…{{/cle}} gardé si la valeur est vraie, {{^cle}}…{{/cle}} si elle est fausse. */
+export function rendre(texte, valeurs) {
+  const sections = texte.replace(/\{\{([#^])(\w+)\}\}\n?([\s\S]*?)\{\{\/\2\}\}\n?/g,
+    (_, signe, cle, corps) => ((signe === '#') === Boolean(valeurs[cle]) ? corps : ''));
+  return sections.replace(/\{\{(\w+)\}\}/g, (_, cle) => {
+    if (!(cle in valeurs)) throw new Error(`gabarit : valeur manquante « ${cle} »`);
+    return String(valeurs[cle]);
+  });
+}
+
+/** Lance Maven ; sa sortie n'est montrée qu'en cas d'échec. */
+function maven(args) {
+  try {
+    execFileSync('mvn', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch (e) {
+    const sortie = `${e.stdout ?? ''}${e.stderr ?? ''}`.split('\n').filter((l) => !/^Picked up /.test(l)).slice(-40).join('\n');
+    throw new Error(`mvn ${args.join(' ')} a échoué :\n${sortie}`);
+  }
+}
+
+/** Date de la dernière modification d'un fichier ou de l'un des fichiers d'un dossier. */
+function derniereModification(chemin) {
+  const etat = statSync(chemin);
+  if (!etat.isDirectory()) return etat.mtimeMs;
+  return readdirSync(chemin, { withFileTypes: true })
+    .reduce((plus, entree) => Math.max(plus, derniereModification(join(chemin, entree.name))), etat.mtimeMs);
+}
+
+/**
+ * Le socle doit être dans le dépôt Maven local pour qu'un projet assemblé se construise : il y est installé
+ * (avec le pom parent) s'il a changé depuis. Rend le chemin de classes de l'outil des migrations.
+ */
+export function preparerSocle() {
+  const depotMaven = process.env.DEFAR_MAVEN_DEPOT ?? join(homedir(), '.m2', 'repository');
+  const jar = join(depotMaven, 'defar', 'defar-socle', VERSION_SOCLE, `defar-socle-${VERSION_SOCLE}.jar`);
+  const sources = Math.max(derniereModification(join(ICI, 'pom.xml')), derniereModification(join(SOCLE, 'pom.xml')), derniereModification(join(SOCLE, 'src', 'main')));
+  if (!existsSync(jar) || statSync(jar).mtimeMs < sources) {
+    maven(['-q', '-f', join(ICI, 'pom.xml'), '-pl', 'socle', '-am', 'install', '-DskipTests']);
+  }
+  const fichierDuChemin = join(SOCLE, 'target', 'chemin-des-classes.txt');
+  if (!existsSync(fichierDuChemin) || statSync(fichierDuChemin).mtimeMs < derniereModification(join(SOCLE, 'pom.xml'))) {
+    maven(['-q', '-f', join(SOCLE, 'pom.xml'), 'dependency:build-classpath', '-Dmdep.includeScope=runtime', `-Dmdep.outputFile=${fichierDuChemin}`]);
+  }
+  return `${jar}${delimiter}${readFileSync(fichierDuChemin, 'utf8').trim()}`;
+}
+
+function outilMigrations(chemin, args) {
+  const sortie = execFileSync('java', ['-cp', chemin, OUTIL_MIGRATIONS, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return JSON.parse(sortie.trim().split('\n').at(-1));
+}
+
+/**
+ * Historique des migrations (V<n>__….sql et V<n>.modele.json, le modèle résolu que chacune sert) : la
+ * migration initiale, puis une nouvelle à chaque modèle qui change le schéma.
+ * @returns {{ fichier: string|null, automatiques: number, aDecider: string[], versions: string[] }}
+ */
+function ecrireMigrations({ historique, modeleResolu, chemin }) {
+  mkdirSync(historique, { recursive: true });
+  const numeros = readdirSync(historique).map((f) => /^V(\d+)\.modele\.json$/.exec(f)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
+  const derniere = numeros.at(-1);
+  const version = JSON.parse(readFileSync(modeleResolu, 'utf8')).app.version;
+  const numero = (derniere ?? 0) + 1;
+  const fichier = join(historique, derniere === undefined ? `V1__initiale.sql` : `V${numero}__version_${version.replace(/[^A-Za-z0-9]+/g, '_')}.sql`);
+  const bilan = derniere === undefined
+    ? outilMigrations(chemin, ['initiale', modeleResolu, fichier])
+    : outilMigrations(chemin, ['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier]);
+  if (bilan.ecrite) copyFileSync(modeleResolu, join(historique, `V${numero}.modele.json`));
+  const versions = readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
+  return { fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: bilan.aDecider, versions };
+}
+
+/** Îlots Java d'un module : chaque fichier est rangé selon son paquetage. */
+function ilotsDuModule(dossierModule) {
+  const dossier = join(dossierModule, 'implementations', DOSSIER_ILOTS);
+  if (!existsSync(dossier)) return [];
+  return readdirSync(dossier, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile() && f.name.endsWith('.java'))
+    .map((f) => {
+      const source = join(f.parentPath ?? f.path, f.name);
+      const paquetage = /^\s*package\s+([\w.]+)\s*;/m.exec(readFileSync(source, 'utf8'))?.[1];
+      if (!paquetage?.startsWith('defar.ilots')) throw new Error(`${source} : un îlot vit dans le paquetage defar.ilots (ou un sous-paquetage)`);
+      return { source, cible: join(...paquetage.split('.'), f.name) };
+    });
+}
+
+function nomJava(texte) {
+  return texte.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+const cible = {
+  nom: 'spring-react',
+  description: 'Spring Boot 4.2, Java 21, PostgreSQL 16 : le socle defar exécute le modèle résolu ; interface web générique',
+  ilots: { dossier: DOSSIER_ILOTS, extensions: ['java'] },
+  contratIlot: (usage) => `${CONTRAT_JAVA.commun}\n\n${CONTRAT_JAVA[usage] ?? ''}`.trim(),
+
+  /**
+   * Écrit le projet Maven de l'application dans `sortie` : tout y est réécrit sauf `migrations/`
+   * (l'historique) et `target/`.
+   * @param {{ dossierProjet: string, catalogue?: string, sortie: string, essai?: boolean, packaging?: 'jar'|'war', migrations?: string }} options
+   *   migrations : dossier de l'historique des migrations (par défaut `<sortie>/migrations`)
+   */
+  async assembler({ dossierProjet, catalogue, sortie, essai = false, packaging, migrations }) {
+    if (!sortie) throw new Error('la cible spring-react assemble dans un dossier de sortie');
+    const projet = await chargerProjet(dossierProjet, { catalogue });
+    const { valide } = verifierProjet(projet);
+    if (!valide) throw new Error('le projet est invalide : rien à assembler (npm run valider)');
+    const resolu = resoudreProjet(projet);
+    const app = resolu.modele.app;
+    const options = app.target?.options ?? {};
+    const conditionnement = packaging ?? options.packaging ?? 'jar';
+    if (!['jar', 'war'].includes(conditionnement)) throw new Error(`conditionnement inconnu : ${conditionnement} (jar ou war)`);
+    const paquetage = options.basePackage ?? `defar.applications.${nomJava(app.name)}`;
+    const nomBase = app.name.replace(/[^a-z0-9]+/g, '_');
+    const auth = app.auth ?? {};
+    const valeurs = {
+      nom: app.name,
+      libelle: app.label ?? app.name,
+      version: app.version ?? '0.0.0',
+      groupId: options.groupId ?? paquetage,
+      artifactId: app.name,
+      packaging: conditionnement,
+      war: conditionnement === 'war',
+      essai,
+      paquetage,
+      cheminPaquetage: paquetage.replaceAll('.', '/'),
+      versionSocle: VERSION_SOCLE,
+      versionSpringBoot: VERSION_SPRING_BOOT,
+      nomBase,
+      baseEssai: `defar_${nomBase}`,
+      revendicationLogin: `\`${auth.user?.claim ?? 'preferred_username'}\``,
+      revendicationRoles: auth.rolesClaim ? `\`${auth.rolesClaim}\`` : '`roles` (à défaut `realm_access.roles`, Keycloak)',
+      rolesApplicatifs: Object.keys(resolu.modele.roles ?? {}).map((r) => `\`${r}\``).join(', ') || 'aucun',
+    };
+
+    mkdirSync(sortie, { recursive: true });
+    for (const entree of readdirSync(sortie)) {
+      if (!['migrations', 'target'].includes(entree)) rmSync(join(sortie, entree), { recursive: true, force: true });
+    }
+    const ecrire = (chemin, contenu) => {
+      mkdirSync(dirname(join(sortie, chemin)), { recursive: true });
+      writeFileSync(join(sortie, chemin), contenu);
+    };
+    const gabarit = (chemin) => readFileSync(join(GABARIT, chemin), 'utf8');
+    ecrire('pom.xml', rendre(gabarit('pom.xml'), valeurs));
+    ecrire(join('src', 'main', 'java', ...paquetage.split('.'), 'Application.java'), rendre(gabarit('src/main/java/Application.java'), valeurs));
+    ecrire('src/main/resources/application.properties', rendre(gabarit('src/main/resources/application.properties'), valeurs));
+    if (essai) ecrire('src/main/resources/application-essai.properties', rendre(gabarit('src/main/resources/application-essai.properties'), valeurs));
+    for (const fichier of ['Dockerfile', 'compose.yaml', 'README.md']) ecrire(fichier, rendre(gabarit(fichier), valeurs));
+    ecrire('.gitignore', gabarit('gitignore'));
+
+    // Modèle résolu, jeu d'essai (seulement si demandé), document OpenAPI du projet s'il en a un.
+    const modeleResolu = join(sortie, 'src', 'main', 'resources', 'defar', 'modele.json');
+    ecrire(relative(sortie, modeleResolu), `${JSON.stringify(resolu.modele, null, 2)}\n`);
+    if (essai) ecrire('src/main/resources/defar/essai.json', `${JSON.stringify(resolu.essai, null, 2)}\n`);
+    const openapi = join(dossierProjet, 'openapi.json');
+    if (existsSync(openapi)) ecrire('src/main/resources/defar/openapi.json', readFileSync(openapi));
+
+    // Îlots Java de chaque module (projet et catalogue), rangés selon leur paquetage.
+    const ilots = [];
+    for (const module of projet.modules.values()) {
+      if (!module.dossier) continue;
+      for (const { source, cible: chemin } of ilotsDuModule(module.dossier)) {
+        const destination = join(sortie, 'src', 'main', 'java', chemin);
+        if (existsSync(destination)) throw new Error(`deux îlots donnent le même fichier : ${chemin}`);
+        mkdirSync(dirname(destination), { recursive: true });
+        copyFileSync(source, destination);
+        ilots.push(relative(DEPOT, source));
+      }
+    }
+
+    // Interface web construite, servie à la racine.
+    const interfaceWeb = existsSync(join(CLIENT_WEB, 'index.html'));
+    if (interfaceWeb) cpSync(CLIENT_WEB, join(sortie, 'src', 'main', 'resources', 'static'), { recursive: true });
+
+    // Migrations : historique, puis copie dans les ressources.
+    const chemin = preparerSocle();
+    const historique = resolve(migrations ?? join(sortie, 'migrations'));
+    const migration = ecrireMigrations({ historique, modeleResolu, chemin });
+    for (const fichier of migration.versions) {
+      ecrire(join('src', 'main', 'resources', 'db', 'migration', fichier), readFileSync(join(historique, fichier)));
+    }
+
+    const fiche = {
+      cible: cible.nom, application: app.name, version: valeurs.version, artifactId: valeurs.artifactId, packaging: conditionnement,
+      socle: VERSION_SOCLE, springBoot: VERSION_SPRING_BOOT, essai, baseEssai: valeurs.baseEssai, ilots, interfaceWeb,
+      migrations: migration.versions, aDecider: migration.aDecider,
+    };
+    ecrire(FICHE, `${JSON.stringify(fiche, null, 2)}\n`);
+    return { dossier: sortie, migration, ilots, interfaceWeb };
+  },
+
+  /** Construit l'artefact (jar exécutable, ou WAR) par Maven. */
+  async construire({ dossier: dossierDonne }) {
+    const dossier = dossierDonne && resolve(dossierDonne);
+    if (!dossier || !existsSync(join(dossier, FICHE))) throw new Error('rien à construire : assemblez d\'abord l\'application dans un dossier de sortie');
+    const fiche = JSON.parse(readFileSync(join(dossier, FICHE), 'utf8'));
+    preparerSocle();
+    maven(['-q', '-f', join(dossier, 'pom.xml'), 'package', '-DskipTests']);
+    return { artefact: join(dossier, 'target', `${fiche.artifactId}.${fiche.packaging}`) };
+  },
+
+  /**
+   * Démarre l'application construite et attend qu'elle réponde. À l'essai, la base est celle de
+   * DEFAR_ESSAI_JDBC_URL, à défaut une base de la grappe locale (créée si besoin, voir outils/postgres-local.sh).
+   * @param {{ dossier: string, port?: number, essai?: boolean, environnement?: Record<string, string> }} options
+   *   port 0 : un port libre ; environnement : variables ajoutées (production : DEFAR_BASE_URL, DEFAR_OIDC_ISSUER…)
+   */
+  async demarrer({ dossier: dossierDonne, port = 0, essai = true, environnement = {} }) {
+    const dossier = resolve(dossierDonne);
+    const fiche = JSON.parse(readFileSync(join(dossier, FICHE), 'utf8'));
+    if (essai && !fiche.essai) throw new Error('cette application a été assemblée sans jeu d\'essai : assemblez-la avec essai: true');
+    const artefact = join(dossier, 'target', `${fiche.artifactId}.${fiche.packaging}`);
+    if (!existsSync(artefact)) throw new Error(`${artefact} n'existe pas : construisez d'abord l'application`);
+    const ecoute = port || await portLibre();
+    const env = { ...process.env, ...environnement };
+    if (essai && !env.DEFAR_ESSAI_JDBC_URL) env.DEFAR_ESSAI_JDBC_URL = baseEssaiLocale(fiche.baseEssai);
+    const args = ['-jar', artefact, `--server.port=${ecoute}`, ...(essai ? ['--spring.profiles.active=essai'] : [])];
+    mkdirSync(join(dossier, 'target'), { recursive: true });
+    const journal = join(dossier, 'target', 'application.log');
+    const processus = spawn('java', args, { cwd: dossier, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const fichierJournal = createWriteStream(journal);
+    const recentes = [];
+    for (const flux of [processus.stdout, processus.stderr]) {
+      flux.pipe(fichierJournal);
+      flux.on('data', (morceau) => {
+        recentes.push(...morceau.toString().split('\n').filter((l) => l && !/^Picked up /.test(l)));
+        recentes.splice(0, Math.max(0, recentes.length - 30));
+      });
+    }
+    const url = `http://127.0.0.1:${ecoute}`;
+    let fini = false;
+    const fin = new Promise((terminer) => processus.on('exit', (code, signal) => { fini = true; terminer({ code, signal }); }));
+    const debut = Date.now();
+    while (!(await repond(`${url}/api/meta/public`))) {
+      if (fini) throw new Error(`l'application s'est arrêtée au démarrage (journal : ${journal}) :\n${recentes.join('\n')}`);
+      if (Date.now() - debut > DELAI_DE_DEMARRAGE) {
+        processus.kill('SIGKILL');
+        throw new Error(`l'application ne répond pas après ${DELAI_DE_DEMARRAGE / 1000} s (journal : ${journal})`);
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return {
+      url,
+      journal,
+      arreter: async () => {
+        if (fini) return;
+        processus.kill('SIGTERM');
+        const minuteur = setTimeout(() => processus.kill('SIGKILL'), DELAI_D_ARRET);
+        await fin;
+        clearTimeout(minuteur);
+      },
+    };
+  },
+};
+
+async function repond(adresse) {
+  try {
+    const reponse = await fetch(adresse, { signal: AbortSignal.timeout(2000) });
+    return reponse.ok;
+  } catch {
+    return false;
+  }
+}
+
+function portLibre() {
+  return new Promise((rendre, refuser) => {
+    const serveur = createServer();
+    serveur.unref();
+    serveur.on('error', refuser);
+    serveur.listen(0, '127.0.0.1', () => {
+      const { port } = serveur.address();
+      serveur.close(() => rendre(port));
+    });
+  });
+}
+
+/** Base d'essai sur la grappe locale (outils/postgres-local.sh), créée si elle n'existe pas. */
+function baseEssaiLocale(base) {
+  const bin = process.env.DEFAR_PG_BIN ?? '/usr/lib/postgresql/16/bin';
+  const portPg = process.env.DEFAR_PG_PORT ?? '55432';
+  const utilisateur = process.env.DEFAR_PG_UTILISATEUR ?? 'defar';
+  const connexion = ['-h', '127.0.0.1', '-p', portPg, '-U', utilisateur];
+  const existe = execFileSync(join(bin, 'psql'), [...connexion, '-d', 'postgres', '-tAc', `SELECT 1 FROM pg_database WHERE datname = '${base}'`], { encoding: 'utf8' }).trim();
+  if (existe !== '1') execFileSync(join(bin, 'createdb'), [...connexion, '-E', 'UTF8', '--locale=C.UTF-8', '-T', 'template0', base]);
+  return `jdbc:postgresql://127.0.0.1:${portPg}/${base}?user=${utilisateur}`;
+}
+
+export default cible;

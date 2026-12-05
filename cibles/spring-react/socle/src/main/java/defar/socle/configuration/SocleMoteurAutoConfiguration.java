@@ -7,11 +7,18 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import jakarta.servlet.MultipartConfigElement;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnResource;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -22,16 +29,21 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import defar.socle.api.Authentification;
 import defar.socle.api.ControleurApi;
+import defar.socle.api.InterfaceWeb;
 import defar.socle.api.Routeur;
 import defar.socle.donnees.Magasin;
+import defar.socle.donnees.ReglagesFichiers;
+import defar.socle.donnees.StockageFichiers;
 import defar.socle.essai.AuthentificationEssai;
 import defar.socle.essai.DemarrageEssai;
 import defar.socle.ilots.Ilots;
 import defar.socle.modele.JeuDEssai;
+import defar.socle.migrations.VerificationAuDemarrage;
 import defar.socle.modele.Modele;
 import defar.socle.moteur.Moteur;
 import defar.socle.processus.MoteurDeProcessus;
 import defar.socle.processus.ReprisePeriodique;
+import defar.socle.securite.ReglagesOidc;
 
 /**
  * Moteur et API du socle, dès qu'il y a un modèle et une base. Le profil Spring {@code essai}, jamais
@@ -43,17 +55,34 @@ import defar.socle.processus.ReprisePeriodique;
         "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
         "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration"})
 @ConditionalOnBean({Modele.class, JdbcTemplate.class, PlatformTransactionManager.class})
+@EnableConfigurationProperties({ReglagesOidc.class, ReglagesFichiers.class})
 public class SocleMoteurAutoConfiguration {
 
     /** Profil Spring du mode essai. */
     public static final String PROFIL_ESSAI = "essai";
     /** Emplacement du jeu d'essai dans l'application. */
     public static final String RESSOURCE_DU_JEU_D_ESSAI = "defar/essai.json";
+    /** Place laissée aux champs d'un formulaire de dépôt et à l'encodage base64 d'un dépôt en JSON. */
+    private static final long MARGE_DU_FORMULAIRE = 64 * 1024;
+
+    private static final Logger JOURNAL = LoggerFactory.getLogger(SocleMoteurAutoConfiguration.class);
 
     @Bean
     @ConditionalOnMissingBean
-    Magasin magasin(JdbcTemplate jdbc, PlatformTransactionManager transactions, Modele modele) {
-        return new Magasin(jdbc, transactions, modele);
+    Magasin magasin(JdbcTemplate jdbc, PlatformTransactionManager transactions, Modele modele, ReglagesFichiers fichiers) {
+        StockageFichiers stockage = fichiers.enOeuvre();
+        JOURNAL.info("Fichiers déposés : stockage « {} »{}, {} octets au plus", fichiers.stockage().name().toLowerCase(java.util.Locale.ROOT),
+                fichiers.dossier() == null ? "" : " (" + fichiers.dossier().toAbsolutePath() + ")", stockage.tailleMaximale());
+        return new Magasin(jdbc, transactions, modele, stockage);
+    }
+
+    /** Taille admise d'un dépôt {@code multipart/form-data} : celle d'un fichier, plus les autres champs du formulaire. */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnWebApplication
+    MultipartConfigElement multipartConfigElement(ReglagesFichiers fichiers) {
+        long fichier = fichiers.tailleMaximale().toBytes();
+        return new MultipartConfigElement(null, fichier, fichier + MARGE_DU_FORMULAIRE, 0);
     }
 
     @Bean
@@ -69,26 +98,47 @@ public class SocleMoteurAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @Profile("!" + PROFIL_ESSAI)
-    ReprisePeriodique reprisePeriodique(Moteur moteur, Environment environnement) {
-        return new ReprisePeriodique(moteur, environnement.getProperty("defar.processus.reprise", Duration.class, Duration.ofMinutes(1)));
+    ReprisePeriodique reprisePeriodique(Moteur moteur, JdbcTemplate jdbc, Environment environnement) {
+        return new ReprisePeriodique(moteur, jdbc, environnement.getProperty("defar.processus.reprise", Duration.class, Duration.ofMinutes(1)));
     }
 
-    /** Ce qu'une interface doit savoir pour ouvrir une session en production : la configuration du serveur ({@code defar.oidc.*}). */
+    /**
+     * Hors essai : la base, migrée par Flyway, doit correspondre au modèle ; sinon l'application refuse de
+     * démarrer ({@code defar.base.verifier=false} pour s'en passer, à ses risques).
+     */
     @Bean
     @ConditionalOnMissingBean
-    Routeur routeur(Moteur moteur, Environment environnement) {
-        Map<String, Object> oidc = new LinkedHashMap<>();
-        oidc.put("issuer", environnement.getProperty("defar.oidc.issuer"));
-        oidc.put("clientId", environnement.getProperty("defar.oidc.client-id"));
-        oidc.put("scope", environnement.getProperty("defar.oidc.scope", "openid profile"));
-        return new Routeur(moteur, oidc);
+    @Profile("!" + PROFIL_ESSAI)
+    @ConditionalOnBooleanProperty(name = "defar.base.verifier", matchIfMissing = true)
+    VerificationAuDemarrage verificationAuDemarrage(JdbcTemplate jdbc, Modele modele) {
+        return new VerificationAuDemarrage(jdbc, modele);
+    }
+
+    /** Ce qu'une interface doit savoir pour ouvrir une session en production : le fournisseur d'identité ({@code defar.oidc.*}). */
+    @Bean
+    @ConditionalOnMissingBean
+    Routeur routeur(Moteur moteur, ReglagesOidc oidc) {
+        Map<String, Object> publique = new LinkedHashMap<>();
+        publique.put("issuer", oidc.issuer());
+        publique.put("clientId", oidc.clientId());
+        publique.put("scope", oidc.scope());
+        return new Routeur(moteur, publique);
     }
 
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnWebApplication
-    ControleurApi controleurApi(Routeur routeur, ObjectProvider<Authentification> authentification) {
-        return new ControleurApi(routeur, authentification.getIfAvailable(() -> Authentification.AUCUNE));
+    ControleurApi controleurApi(Routeur routeur, ObjectProvider<Authentification> authentification, ReglagesFichiers fichiers) {
+        return new ControleurApi(routeur, authentification.getIfAvailable(() -> Authentification.AUCUNE),
+                fichiers.tailleMaximale().toBytes() * 4 / 3 + MARGE_DU_FORMULAIRE);
+    }
+
+    /** Interface web construite, si l'application en contient une ({@code classpath:/static/index.html}). */
+    @Bean
+    @ConditionalOnWebApplication
+    @ConditionalOnResource(resources = "classpath:static/index.html")
+    InterfaceWeb interfaceWeb() {
+        return new InterfaceWeb();
     }
 
     /** Mode essai. */

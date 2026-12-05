@@ -12,8 +12,25 @@ public class ErreurFiltre extends RuntimeException implements ErreurCodee {
 
     private static final long serialVersionUID = 1L;
 
+    private final boolean attributCalcule;
+
     public ErreurFiltre(String message) {
+        this(message, false);
+    }
+
+    private ErreurFiltre(String message, boolean attributCalcule) {
         super(message);
+        this.attributCalcule = attributCalcule;
+    }
+
+    /** Le filtre désigne un attribut calculé, que la base n'a pas : il peut encore s'évaluer en mémoire. */
+    static ErreurFiltre attributCalcule(String message) {
+        return new ErreurFiltre(message, true);
+    }
+
+    /** Vrai si le seul empêchement est un attribut calculé. */
+    public boolean surAttributCalcule() {
+        return attributCalcule;
     }
 
     @Override

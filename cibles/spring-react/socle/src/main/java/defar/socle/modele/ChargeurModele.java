@@ -91,7 +91,8 @@ public final class ChargeurModele {
                 app.objetBrut("target"),
                 auth == null ? null : auth.texteOuNull("provider"),
                 utilisateurs == null ? null
-                        : new Application.Utilisateurs(utilisateurs.texte("entity"), utilisateurs.texte("login"), utilisateurs.texteOuNull("email")),
+                        : new Application.Utilisateurs(utilisateurs.texte("entity"), utilisateurs.texte("login"), utilisateurs.texteOuNull("email"),
+                                utilisateurs.texteOuNull("claim")),
                 auth == null ? null : auth.texteOuNull("rolesClaim"));
     }
 

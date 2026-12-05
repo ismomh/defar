@@ -34,7 +34,7 @@ class ChargeurModeleTest {
         assertEquals(ZoneId.of("Africa/Dakar"), app.fuseau());
         assertEquals("XOF", app.devise());
         assertEquals("keycloak", app.fournisseurIdentite());
-        assertEquals(new Application.Utilisateurs("rh-socle:Agent", "matricule", "email"), app.utilisateurs());
+        assertEquals(new Application.Utilisateurs("rh-socle:Agent", "matricule", "email", null), app.utilisateurs());
     }
 
     @Test

@@ -1,2 +1,3 @@
 defar.socle.configuration.SocleAutoConfiguration
 defar.socle.configuration.SocleMoteurAutoConfiguration
+defar.socle.securite.SecuriteAutoConfiguration

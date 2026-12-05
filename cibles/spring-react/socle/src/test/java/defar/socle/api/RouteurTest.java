@@ -172,7 +172,7 @@ class RouteurTest {
         assertEquals("Système", valeur(enr, "_audit.createdBy.label"));
         assertEquals(null, valeur(enr, "_audit.createdBy.login"));
         assertEquals("2027-01-04T08:00:00Z", valeur(enr, "_audit.createdAt"));
-        assertEquals(Map.of("update", true, "delete", true, "transitions", List.of()), enr.get("_allowed"));
+        assertEquals(Map.of("update", true, "delete", true, "transitions", List.of("soumettre")), enr.get("_allowed"));
         assertEquals("2027-01-07T14:00:00Z", enr.get("debut"));
         assertEquals(0, new BigDecimal(2).compareTo((BigDecimal) enr.get("duree")));
         assertEquals(Map.of("id", socle.id("reservations:Salle", "Fromager"), "_display", "Fromager"), enr.get("salle"));

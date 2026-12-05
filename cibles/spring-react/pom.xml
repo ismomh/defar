@@ -44,5 +44,6 @@
   <modules>
     <module>socle</module>
     <module>applications/gestion-salles</module>
+    <module>applications/suivi-achats</module>
   </modules>
 </project>

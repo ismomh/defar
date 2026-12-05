@@ -147,9 +147,36 @@ final class Meta {
     }
 
     private Map<String, Object> entite(Session session, Entite e, List<Droits> droits) {
+        Map<String, Object> sortie = entite(e, m -> moteur.niveauEntite(session, e.ref(), m.nom()));
+        sortie.put("access", droits.stream().anyMatch(d -> d.acces() == NiveauAcces.WRITE) ? "write" : "read");
+        sortie.put("create", droits.stream().anyMatch(Droits::creer));
+        sortie.put("update", droits.stream().anyMatch(Droits::modifier));
+        sortie.put("delete", droits.stream().anyMatch(Droits::supprimer));
+        sortie.put("workflows", e.workflows());
+        return sortie;
+    }
+
+    /**
+     * Entité des lignes d'une composition, servie avec son parent au niveau d'accès de la composition
+     * (docs/contrat-api.md) ; le lien vers le parent n'y figure pas.
+     */
+    private Map<String, Object> entiteDeComposition(Entite parent, Membre composition, Entite e, boolean ecriture) {
+        NiveauAcces niveau = ecriture ? NiveauAcces.WRITE : NiveauAcces.READ;
+        Map<String, Object> sortie = entite(e, m -> m.estRelation() && parent.ref().equals(m.cible())
+                && (composition.nom().equals(m.inverse()) || m.nom().equals(composition.inverse())) ? NiveauAcces.NONE : niveau);
+        sortie.remove("referenceList");
+        sortie.put("access", ecriture ? "write" : "read");
+        sortie.put("create", ecriture);
+        sortie.put("update", ecriture);
+        sortie.put("delete", ecriture);
+        sortie.put("compositionOf", parent.ref() + "." + composition.nom());
+        return sortie;
+    }
+
+    private Map<String, Object> entite(Entite e, java.util.function.Function<Membre, NiveauAcces> niveauDe) {
         Map<String, Object> membres = new LinkedHashMap<>();
         for (Membre m : e.membres().values()) {
-            NiveauAcces acces = moteur.niveauEntite(session, e.ref(), m.nom());
+            NiveauAcces acces = niveauDe.apply(m);
             if (m.cache() || acces == NiveauAcces.NONE) {
                 continue;
             }
@@ -180,12 +207,7 @@ final class Meta {
         }
         sortie.put("behaviors", Map.of("audit", e.comportements().audit(), "softDelete", e.comportements().suppressionLogique(),
                 "optimisticLock", e.comportements().verrouOptimiste(), "history", e.comportements().historique()));
-        sortie.put("access", droits.stream().anyMatch(d -> d.acces() == NiveauAcces.WRITE) ? "write" : "read");
-        sortie.put("create", droits.stream().anyMatch(Droits::creer));
-        sortie.put("update", droits.stream().anyMatch(Droits::modifier));
-        sortie.put("delete", droits.stream().anyMatch(Droits::supprimer));
         sortie.put("members", membres);
-        sortie.put("workflows", e.workflows());
         return sortie;
     }
 
@@ -228,9 +250,23 @@ final class Meta {
             if (droits.isEmpty()) {
                 continue;
             }
-            Map<String, Object> servie = entite(session, e, droits);
-            entites.put(e.ref(), servie);
-            for (Object membre : ((Map<?, ?>) servie.get("members")).values()) {
+            entites.put(e.ref(), entite(session, e, droits));
+        }
+        // Les lignes d'une composition se servent avec leur parent, de proche en proche.
+        java.util.ArrayDeque<String> aServir = new java.util.ArrayDeque<>(entites.keySet());
+        while (!aServir.isEmpty()) {
+            Entite parent = modele.entites().get(aServir.poll());
+            Map<?, ?> membresServis = (Map<?, ?>) ((Map<?, ?>) entites.get(parent.ref())).get("members");
+            for (Membre m : parent.membres().values()) {
+                if (!m.estRelation() || !m.composition() || entites.containsKey(m.cible()) || !(membresServis.get(m.nom()) instanceof Map<?, ?> servi)) {
+                    continue;
+                }
+                entites.put(m.cible(), entiteDeComposition(parent, m, modele.entites().get(m.cible()), "write".equals(servi.get("access"))));
+                aServir.add(m.cible());
+            }
+        }
+        for (Object servie : entites.values()) {
+            for (Object membre : ((Map<?, ?>) ((Map<?, ?>) servie).get("members")).values()) {
                 if (((Map<?, ?>) membre).get("enum") instanceof String ref && modele.enumerations().containsKey(ref)) {
                     enumerations.put(ref, modele.enumerations().get(ref).definition());
                 }

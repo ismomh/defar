@@ -11,9 +11,11 @@ cibles/spring-react/outils/postgres-local.sh demarrer        # affiche la ligne 
 export DEFAR_TEST_JDBC_URL='jdbc:postgresql://127.0.0.1:55432/postgres?user=defar'
 mvn -q -f cibles/spring-react/pom.xml verify                  # tous les tests, base comprise
 cibles/spring-react/outils/postgres-local.sh arreter
-cibles/spring-react/outils/modeles-de-test.sh                 # régénère le modèle résolu de gestion-salles (tests et application d'essai)
+cibles/spring-react/outils/modeles-de-test.sh                 # régénère les modèles résolus (tests, applications d'essai)
 cibles/spring-react/outils/essai-gestion-salles.sh            # application d'essai sur 127.0.0.1:18201
+cibles/spring-react/outils/essai-suivi-achats.sh              # application d'essai sur 127.0.0.1:18202
 cibles/spring-react/outils/comparer-avec-reference.sh         # comparaison différentielle avec le moteur de référence
+node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --essai --construire --demarrer --port 18201
 ```
 
 Sans `DEFAR_TEST_JDBC_URL`, les tests qui demandent une base sont **ignorés** et le disent sur la sortie
@@ -173,9 +175,14 @@ String sql = "SELECT … FROM " + jointures.origine() + jointures.sql() + " WHER
 - `Modele` garde telles quelles (valeurs JSON immuables) les rubriques `features`, `screens`, `workflows`,
   `events`, `subscriptions`, `notifications`, `menu`, `roles`, `modules`, `elements` : à typer par l'étape
   qui les exécute. Les contraintes d'une entité (`Entite.contraintes`) sont aussi des objets JSON.
-- Îlots : `validation`, `condition`, `computation`, `filter` sont posés (paquetage `ilots`) ; `approver` et
-  `reaction` restent à l'étape processus.
-- Filtre de l'API (`filter`) sur un attribut calculé : `400` ici, accepté par le moteur de référence.
+- Îlots : tous les usages sont posés (`validation`, `condition`, `computation`, `filter`, `approver`,
+  réaction, API `custom`).
+- ~~**Attribut calculé dans un filtre ou un tri**~~ (réglé à l'étape 4 par un repli en mémoire borné) : `400` ici,
+  évalué en mémoire par la référence. C'est la cause des 3 scénarios de suivi-achats en échec
+  (`disponible`, `tauxEngagement` de `budget:LigneBudgetaire`). Deux voies : traduire l'expression calculée
+  en SQL (sous-requête agrégée pour `reduce`/`filter` sur une relation), ou repli en mémoire borné.
+- Annuaire en production : `roleMembers` et les destinataires par rôle ne connaissent que les utilisateurs
+  rattachés à un rôle par la configuration ou déjà vus (étape production, OIDC).
 - Égalité d'une colonne de texte et d'une colonne de relation (identifiant écrit dans un texte) : tenue pour
   fausse sauf si les deux sont vides ; en mémoire elle serait vraie si le texte est l'identifiant.
 
@@ -229,7 +236,7 @@ l'environnement.
 | `meta.js` | `api.Meta` (`defar-meta/1`) |
 | `api.js` (routes) / `serveur.js` (HTTP) | `api.Routeur` / `api.ControleurApi` |
 | `implementations/reference/*.js` | `ilots.*` : `@Ilot("<module>:rules.<nom>")` sur une classe qui implémente `IlotValidation`, `IlotCondition`, `IlotCalcul` ou `IlotFiltre` |
-| workflow, approbations, événements, notifications, tâches | interface `moteur.Processus` ; `SansProcessus` par défaut (transitions `500 not-implemented`, listes vides) |
+| workflow, approbations, événements, notifications, tâches | interface `moteur.Processus` ; mise en œuvre à l'étape 3 (`processus.MoteurDeProcessus`) |
 
 ### Choix
 
@@ -257,3 +264,133 @@ l'environnement.
 - **Scénarios par HTTP** : `npm run scenarios` demande `--catalogue examples/catalogue` pour gestion-salles.
 - **Champ `key` du méta** : la référence l'écrit même `null` ; l'omettre est un écart.
 - **Tri sur un attribut fichier** : la référence le trie comme vide ; ne pas suivre la relation.
+
+## Étape 3 — Processus (terminée)
+
+### Fait et vérifié (5 décembre 2026)
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -o -f cibles/spring-react/pom.xml clean verify` | sortie 0 ; 777 tests, 0 échec, 0 ignoré (dont `api.ProcessusTest`, 10) |
+| Scénarios de gestion-salles | `outils/essai-gestion-salles.sh` puis `node bin/scenarios.js examples/gestion-salles -c examples/catalogue --url http://127.0.0.1:18201` | **20 réussis sur 20** |
+| Scénarios de suivi-achats | `outils/essai-suivi-achats.sh` puis `node bin/scenarios.js examples/suivi-achats -c examples/catalogue --url http://127.0.0.1:18202` | **38 réussis sur 41** (référence : 41 sur 41) |
+| Comparaison différentielle, processus compris | `outils/comparer-avec-reference.sh` | 4161 requêtes, aucun écart non expliqué ; seul reste l'écart expliqué « attribut calculé dans un filtre ou un tri » (20) |
+
+Échecs de suivi-achats, tous sur un attribut calculé dans une liste (point à trancher plus haut) :
+`budget:depassement-signale` (étape 1), `budget:gestion-du-budget` (étape 18),
+`budget:tableau-de-bord-budget` (étape 1). Les étapes qui suivent ces listes ne sont donc pas vérifiées
+sur l'application (notification de dépassement comprise).
+
+La comparaison (`comparerLeProcessus` dans `outils/comparer-reference.mjs`) joue en plus, sur les deux
+serveurs : transitions (refus compris, corps mal formés), circuit d'approbation de bout en bout, tâches,
+horloge et relances, notifications (`read`, `count`), journaux d'essai des événements et des échecs, API
+déclarées. Les identifiants propres à chaque serveur (tâches, notifications, événements) sont appariés par
+position.
+
+### Correspondance avec le moteur de référence (étape 3)
+
+| JavaScript | Java |
+|---|---|
+| `workflow.js` | `processus.MoteurDeWorkflow` (+ `Workflows` : modèle typé, `Approbation`/`Approbations` : circuits et leur dépôt SQL) |
+| `evenements.js` | `processus.Evenements` (émission, cycle de vie, livraison, réactions, `callApi`, échecs) |
+| notifications (`evenements.js`, `api.js`) | `processus.Notifications` |
+| routes de processus de `api.js` | `api.Routeur` → `moteur.Processus` (façade `processus.MoteurDeProcessus`) ; API déclarées : `modele.ApiDeclaree` |
+| `implementations/reference/*.js` (approver, réaction, API) | `IlotApprobateur`, `IlotReaction` (`ContexteReaction`), `IlotApi` (`ContexteApi`), écritures par `DonneesEnEcriture` |
+
+Îlots Java écrits : `rh-socle:rules.managerOf`, `reservations:subscriptions.liberer-salles-agent-parti`,
+et pour suivi-achats `achats:api.solder-demande`, `achats:entities.DemandeAchat.attributes.joursOuvresAvantBesoin`,
+`achats:roles.responsable.DemandeAchat`, `achats:rules.lignesSansDoublon`, `budget:subscriptions.engager-budget`.
+
+### Choix
+
+- `Moteur` reçoit une fabrique `Function<Moteur, Processus>` (`MoteurDeProcessus::new`) : le processus a
+  besoin du moteur et inversement ; `SansProcessus` a disparu.
+- Une transaction par événement livré (`… WHERE NOT livre ORDER BY rang LIMIT 1 FOR UPDATE SKIP LOCKED`),
+  chaque réaction derrière `Magasin.pointDeReprise` (transaction `NESTED`) ; une garde par fil empêche une
+  livraison imbriquée. Limite de 500 événements par livraison, comme la référence.
+- Recherche d'un approbateur dans les étapes `jsonb` par `etapes @> CAST(? AS jsonb)` (évite l'opérateur
+  `?` de PostgreSQL, que JDBC prend pour un paramètre).
+- Charge des événements en `json` (garde l'ordre des clés, que la comparaison voit) ; enregistrement en
+  `text` dans `defar_evenement` et `defar_notification`.
+- Les écritures d'une API `custom` sont suivies de la livraison des événements (la référence ne livre pas
+  à cet endroit : écart sans effet sur les scénarios, signalé).
+- Production : `ReprisePeriodique` (hors profil `essai`) traite échéances et événements en attente.
+- Application d'essai suivi-achats : `applications/suivi-achats` (port 18202, base `defar_suivi_achats`).
+
+### Pièges
+
+- **Exemples modifiés** : relancer `outils/modeles-de-test.sh` dès qu'un exemple change (libellés accentués
+  ajoutés depuis l'étape 2 : sans régénération, la comparaison montre 64 écarts de libellés).
+- **Clés étrangères différées** : vérifiées au `COMMIT`, pas au point de reprise d'une réaction ; une
+  réaction qui laisse une référence cassée fait échouer la transaction de l'événement entière.
+- **Formats français** : `NumberFormat` à 3 décimales au plus, `HALF_UP`, espace fine insécable U+202F ;
+  `FormatStyle.SHORT` donne « 11/01/2027 09:00 », comme `Intl` de Node.
+- **Suppression d'un agent** : `A005` est demandeur de réservations (refus `409 in-use`) ; les tests de
+  cycle de vie créent un agent sans réservation.
+- **`_allowed.transitions`** : les attendus écrits à l'étape 2 (liste vide) sont faux depuis le processus.
+
+## Étape 4 — Production et assemblage (terminée)
+
+### Fait et vérifié (5 décembre 2026)
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -q -f cibles/spring-react/pom.xml clean verify` | sortie 0 en 16 s ; 807 tests, 0 échec, 0 ignoré |
+| gestion-salles depuis `build/` vide | `node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --essai --construire --demarrer --port 18201` puis `npm run scenarios -- … --url http://127.0.0.1:18201` | assemblage 0,5 s (15 s la première fois, socle installé), construction 3,0 s, démarrage 2,7 s ; **20/20** en 3,5 s |
+| suivi-achats depuis `build/` vide | même commande, port 18202 | 0,5 s, 2,5 s, 2,4 s ; **41/41** en 9,9 s (38/41 à l'étape 3) |
+| Conditionnement `war` | `fabriquer.js … --packaging war --essai --construire --demarrer --port 18206` | `gestion-salles.war` lancé par `java -jar` ; 20/20 |
+| Comparaison différentielle | `outils/comparer-avec-reference.sh` | 4161 requêtes, aucun écart non expliqué (l'écart « attribut calculé » a disparu) ; 25 s |
+| Production, base migrée par Flyway | fabrication sans `--essai`, base neuve `defar_gs_prod`, jetons RS256 signés par une clé de test, JWKS `file:`, ports 18203/18208 | V1 appliquée, « Base conforme », démarrage 3,2 s ; journaux JSON (ECS) ; `401` sans jeton et émetteur étranger ; G001 crée un `TypeSalle` (`201`), A002 le lit (`200`) et ne peut ni en créer (`403`) ni lire `rh-socle:Agent` (`403`) ; `/api/essai/**` absent (`404`) ; santé `UP` sur 18208 seulement ; CSP et en-têtes présents |
+| Migration suivante | modèle copié en 0.2.0 avec `TypeSalle.couleur`, refabriqué dans le même dossier | `V2__version_0_2_0.sql` (1 instruction), appliquée au démarrage sur la base de V1, données gardées, `couleur` modifiable |
+| Refus au démarrage | base dérivée (type de colonne changé) ; base vide avec Flyway coupé | sortie 1 avec la liste des écarts (1, puis 12) |
+| Garde du mode essai | `DEFAR_OIDC_ISSUER=… java -jar … --spring.profiles.active=essai` | sortie 1 : « Le profil « essai » refuse de démarrer… » |
+| Deux instances, arrêt | seconde instance sur la même base (18204/18205, reprise toutes les 2 s) ; `SIGTERM` | les deux démarrent ; « Graceful shutdown complete », arrêt en 1,2 s |
+
+### Ce qui a été ajouté
+
+- `securite/` : serveur de ressources OIDC (`DecodeurDeJetons` : émetteur découvert, `jwk-set-uri`, JWKS
+  `file:`/`classpath:`), `IdentiteDuJeton` (revendications du modèle, `preferred_username`, `roles`,
+  `realm_access.roles`), `ConversionDuJeton`, `AuthentificationOidc` (inscrit l'utilisateur dans l'annuaire),
+  `ReponsesDeSecurite` (`401` RFC 9457 avec la raison), CORS, en-têtes, `GardeDuModeEssai`.
+- `donnees/Schema` (schéma en objets, depuis le modèle) ; `SchemaSql` n'en est plus que le rendu.
+- `migrations/` : `Migration` (initiale, suivante avec « À DÉCIDER »), `VerificationDeLaBase`,
+  `VerificationAuDemarrage`, `OutilMigrations`.
+- Fichiers : `StockageFichiers` (base ou disque), `ReglagesFichiers`, `413` au-delà de la taille admise.
+- `ReprisePeriodique` sous verrou consultatif, arrêt attendu ; `InterfaceWeb` (client à la racine, repli
+  sur `index.html`) ; repli en mémoire des filtres et tris sur attribut calculé (`Lecture`, 10 000 au plus).
+- `gabarit/`, `cible.js`, `fabriquer.js` ; documentation : `docs/cibles/spring-react.md`.
+
+### Choix
+
+- Profil `essai` = mode essai ; tout autre profil est la production (pas de profil `prod` à activer).
+- Flyway coupé à l'essai par un `EnvironmentPostProcessor` (`essai.ReglagesDuModeEssai`, source de plus
+  basse priorité) : le schéma d'essai est recréé à chaque démarrage, comme avant.
+- La vérification au démarrage compare la base au schéma du modèle, pas à l'historique Flyway : elle
+  attrape aussi une décision « À DÉCIDER » oubliée ou une base modifiée à la main.
+- L'historique des migrations garde le modèle résolu de chaque version (`V<n>.modele.json`) : la suivante
+  se calcule sans base.
+- Le jeton identifie ; le modèle autorise. Les rôles du jeton hors de l'application sont ignorés.
+- `defar_fichier.contenu` devient facultatif (stockage sur disque).
+
+### Pièges
+
+- **`#---` dans `application.properties`** casse `spring.main.banner-mode` des documents suivants :
+  journaux JSON mis dans le document principal, remis en texte par `application-essai.properties`.
+- **Description d'une `OAuth2Error` non ASCII** : Spring la remplace par « Invalid token ». D'où
+  `IdentiteIllisible` (description ASCII, message français) et la recherche de la cause dans `401`.
+- **Attribut calculé dans un filtre nommé** (`{"rule":"enDepassement"}`) : la détection statique ne suffit
+  pas ; `TraducteurFiltres` signale l'attribut calculé (`ErreurFiltre.surAttributCalcule()`) et `Lecture`
+  bascule en mémoire.
+- Boot 4 : `EnvironmentPostProcessor` est `org.springframework.boot.EnvironmentPostProcessor` ;
+  `AutoConfigureMockMvc` dans `org.springframework.boot.webmvc.test.autoconfigure` ; démarreur
+  `spring-boot-starter-security-oauth2-resource-server`.
+- Le port de gestion répond sur le port principal par l'interface web (`/actuator/health` y rend
+  `index.html`, pas la santé).
+
+### Non fait
+
+- Pas d'`openapi.json` (aucun producteur dans la plateforme) ; joint s'il existe.
+- Annuaire non persistant : `roleMembers` ne connaît que les utilisateurs vus depuis le démarrage de
+  l'instance.
+- Non éprouvés : vrai Keycloak, image Docker et `compose.yaml` (pas de Docker ici), CSP dans un navigateur
+  avec le client web.

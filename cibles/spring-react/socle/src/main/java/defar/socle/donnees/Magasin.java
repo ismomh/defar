@@ -70,11 +70,15 @@ public final class Magasin {
 
     private static final Object INENREGISTRABLE = new Object();
 
+    /** Taille maximale d'un fichier déposé quand rien n'est configuré : celle d'un corps de requête du serveur de référence. */
+    public static final long TAILLE_MAXIMALE_PAR_DEFAUT = 12L * 1024 * 1024;
+
     private final JdbcTemplate jdbc;
     private final Modele modele;
     private final ZoneId fuseau;
     private final TransactionTemplate requise;
     private final TransactionTemplate imbriquee;
+    private final StockageFichiers fichiers;
     private final Map<String, Table> tables = new ConcurrentHashMap<>();
     private final ThreadLocal<Unite> unite = new ThreadLocal<>();
 
@@ -107,7 +111,13 @@ public final class Magasin {
     public record Fichier(String id, String nom, String typeDeContenu, long taille, byte[] contenu, String deposePar) {
     }
 
+    /** Magasin dont les fichiers déposés sont rangés en base, jusqu'à 12 Mo. */
     public Magasin(JdbcTemplate jdbc, PlatformTransactionManager transactions, Modele modele) {
+        this(jdbc, transactions, modele, StockageFichiers.enBase(TAILLE_MAXIMALE_PAR_DEFAUT));
+    }
+
+    public Magasin(JdbcTemplate jdbc, PlatformTransactionManager transactions, Modele modele, StockageFichiers fichiers) {
+        this.fichiers = fichiers;
         this.jdbc = jdbc;
         this.modele = modele;
         this.fuseau = modele.app().fuseau();
@@ -634,13 +644,20 @@ public final class Magasin {
         String sql = "SELECT \"nom\", \"type_contenu\", \"taille\", \"depose_par\", " + (avecContenu ? "\"contenu\"" : "NULL") + " FROM "
                 + citer(Nommage.TABLE_FICHIERS) + " WHERE " + citer(Nommage.ID) + " = ?";
         return jdbc.query(sql, ligne -> ligne.next()
-                ? new Fichier(uuid.toString(), ligne.getString(1), ligne.getString(2), ligne.getLong(3), ligne.getBytes(5), ligne.getString(4)) : null, uuid);
+                ? new Fichier(uuid.toString(), ligne.getString(1), ligne.getString(2), ligne.getLong(3),
+                avecContenu ? fichiers.lire(uuid.toString(), ligne.getBytes(5)) : null, ligne.getString(4)) : null, uuid);
+    }
+
+    /** Où vit le contenu des fichiers. */
+    public StockageFichiers fichiers() {
+        return fichiers;
     }
 
     public void deposerFichier(Fichier fichier, Instant instant) {
         jdbc.update("INSERT INTO " + citer(Nommage.TABLE_FICHIERS) + " (" + citer(Nommage.ID)
                 + ", \"nom\", \"type_contenu\", \"taille\", \"contenu\", \"depose_par\", \"depose_le\") VALUES (?, ?, ?, ?, ?, ?, ?)",
-                Identifiants.uuid(fichier.id()), fichier.nom(), fichier.typeDeContenu(), fichier.taille(), fichier.contenu(), fichier.deposePar(),
+                Identifiants.uuid(fichier.id()), fichier.nom(), fichier.typeDeContenu(), fichier.taille(), fichiers.ranger(fichier.id(), fichier.contenu()),
+                fichier.deposePar(),
                 instant.atOffset(ZoneOffset.UTC));
     }
 

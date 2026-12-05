@@ -1,0 +1,244 @@
+package defar.socle.donnees;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import defar.socle.modele.Entite;
+import defar.socle.modele.ErreurModele;
+import defar.socle.modele.Membre;
+import defar.socle.modele.Modele;
+import defar.socle.modele.SorteRelation;
+import defar.socle.modele.TypeAttribut;
+
+/**
+ * Schéma PostgreSQL d'une application, déduit de son modèle et décrit comme une donnée : une table par
+ * entité, des tables de liaison pour les relations à plusieurs-plusieurs, les tables du système. Les
+ * noms suivent {@link Nommage}. Trois usages : créer le schéma ({@link SchemaSql}), écrire la migration
+ * d'une version du modèle à la suivante, et vérifier au démarrage que la base correspond au modèle.
+ *
+ * <p>Choix :
+ * <ul>
+ * <li>les contraintes d'une donnée valide (obligatoire, longueur, bornes) restent au moteur, qui les
+ * signale toutes ensemble avec les messages du modèle ; la base garde ce qui protège l'intégrité :
+ * clés étrangères, unicité, codes d'une énumération ;</li>
+ * <li>les clés étrangères sont vérifiées à la fin de la transaction ({@code DEFERRABLE INITIALLY
+ * DEFERRED}) : deux entités peuvent se désigner l'une l'autre, et un jeu de données se charge dans
+ * n'importe quel ordre ;</li>
+ * <li>l'unicité d'un attribut ne porte que sur les enregistrements vivants quand l'entité a la
+ * suppression logique (index partiel).</li>
+ * </ul>
+ *
+ * @param langueDuTri langue de la collation de tri des listes ({@link Nommage#COLLATION_TRI})
+ * @param tables      tables par nom, dans l'ordre de création
+ */
+public record Schema(String langueDuTri, Map<String, Table> tables) {
+
+    /**
+     * Une table.
+     *
+     * @param clePrimaire colonnes de la clé primaire
+     */
+    public record Table(String nom, List<Colonne> colonnes, List<String> clePrimaire, List<Index> index, List<CleEtrangere> clesEtrangeres) {
+
+        /** Colonne de ce nom, ou {@code null}. */
+        public Colonne colonne(String nom) {
+            return colonnes.stream().filter(c -> c.nom().equals(nom)).findFirst().orElse(null);
+        }
+    }
+
+    /**
+     * Une colonne.
+     *
+     * @param type   type PostgreSQL ({@code text}, {@code bigint}, {@code timestamptz}…)
+     * @param nonNul {@code NOT NULL}
+     * @param defaut expression de la valeur par défaut, ou {@code null}
+     * @param codes  codes permis (attribut d'énumération, contrainte {@code CHECK}), ou {@code null}
+     */
+    public record Colonne(String nom, String type, boolean nonNul, String defaut, List<String> codes) {
+
+        /** Nom de la contrainte des codes permis. */
+        public String contrainteDesCodes(String table) {
+            return Nommage.objet("ck", table, nom);
+        }
+    }
+
+    /** Index sur une colonne ; {@code condition} est la clause {@code WHERE} d'un index partiel, ou vide. */
+    public record Index(String nom, String colonne, boolean unique, String condition) {
+    }
+
+    /** Clé étrangère vers l'identifiant d'une table ; {@code cascade} : supprimée avec la ligne désignée. */
+    public record CleEtrangere(String nom, String colonne, String cible, boolean cascade) {
+    }
+
+    /** Schéma complet d'un modèle. */
+    public static Schema de(Modele modele) {
+        Construction construction = new Construction(modele);
+        construction.systeme();
+        modele.entites().values().forEach(construction::entite);
+        return new Schema(modele.app().langue(), java.util.Collections.unmodifiableMap(construction.tables));
+    }
+
+    /** Construction du schéma depuis le modèle. */
+    private static final class Construction {
+
+        private final Modele modele;
+        private final Map<String, Table> tables = new LinkedHashMap<>();
+
+        Construction(Modele modele) {
+            this.modele = modele;
+        }
+
+        void entite(Entite entite) {
+            String table = Nommage.table(entite);
+            // nom de colonne → membre qui l'a pris, pour refuser deux membres que la convention confond
+            Map<String, String> prises = new HashMap<>();
+            for (String technique : List.of(Nommage.ID, Nommage.ORDRE, Nommage.VERSION, Nommage.SUPPRIME, Nommage.CREE_PAR, Nommage.CREE_LE,
+                    Nommage.MODIFIE_PAR, Nommage.MODIFIE_LE)) {
+                prises.put(technique, technique);
+            }
+            List<Colonne> colonnes = new ArrayList<>();
+            List<Index> index = new ArrayList<>();
+            List<CleEtrangere> cles = new ArrayList<>();
+            colonnes.add(new Colonne(Nommage.ID, "uuid", true, null, null));
+            colonnes.add(new Colonne(Nommage.ORDRE, "bigint", true, "nextval('" + Nommage.SEQUENCE_ORDRE + "')", null));
+            colonnes.add(new Colonne(Nommage.VERSION, "integer", true, "1", null));
+            boolean suppressionLogique = entite.comportements().suppressionLogique();
+            if (suppressionLogique) {
+                colonnes.add(new Colonne(Nommage.SUPPRIME, "boolean", true, "false", null));
+            }
+            if (entite.comportements().audit()) {
+                colonnes.add(new Colonne(Nommage.CREE_PAR, "text", false, null, null));
+                colonnes.add(new Colonne(Nommage.CREE_LE, "timestamptz", false, null, null));
+                colonnes.add(new Colonne(Nommage.MODIFIE_PAR, "text", false, null, null));
+                colonnes.add(new Colonne(Nommage.MODIFIE_LE, "timestamptz", false, null, null));
+            }
+            index.add(index(table, Nommage.ORDRE, false, ""));
+            String vivants = suppressionLogique ? "NOT " + Nommage.citer(Nommage.SUPPRIME) : "";
+
+            for (Membre membre : entite.membres().values()) {
+                if (membre.estCalcule()) {
+                    continue; // un attribut calculé n'est pas enregistré
+                }
+                if (membre.relation() == SorteRelation.MANY_TO_MANY) {
+                    if (modele.porteLaRelation(entite, membre)) {
+                        liaison(entite, membre);
+                    }
+                    continue;
+                }
+                if (membre.estRelation() && !modele.porteLaRelation(entite, membre)) {
+                    continue; // la relation est portée par l'autre côté
+                }
+                String colonne = Nommage.colonne(membre);
+                String deja = prises.put(colonne, membre.nom());
+                if (deja != null) {
+                    throw new ErreurModele("entité « " + entite.ref() + " » : « " + deja + " » et « " + membre.nom() + " » donnent la même colonne « " + colonne + " »");
+                }
+                colonnes.add(new Colonne(colonne, TypeSql.de(membre).sql(), false, null, codesPermis(membre)));
+                if (membre.estRelation()) {
+                    cles.add(cle(table, colonne, Nommage.table(modele.entite(membre.cible())), false));
+                    // Pas d'unicité sur une relation un-à-un : le moteur de référence ne la contrôle pas.
+                    index.add(index(table, colonne, false, ""));
+                } else if (membre.type().estFichier()) {
+                    cles.add(cle(table, colonne, Nommage.TABLE_FICHIERS, false));
+                    index.add(index(table, colonne, false, ""));
+                } else if (membre.unique()) {
+                    index.add(index(table, colonne, true, vivants));
+                }
+            }
+            ajouter(new Table(table, List.copyOf(colonnes), List.of(Nommage.ID), List.copyOf(index), List.copyOf(cles)));
+        }
+
+        /** Codes permis d'un attribut d'énumération, ou {@code null}. */
+        private List<String> codesPermis(Membre membre) {
+            if (membre.type() != TypeAttribut.ENUM) {
+                return null;
+            }
+            var enumeration = modele.enumerations().get(membre.enumeration());
+            if (enumeration == null) {
+                throw new ErreurModele("énumération inconnue : " + membre.enumeration());
+            }
+            return List.copyOf(enumeration.codes());
+        }
+
+        /** Table de liaison : une ligne par enregistrement désigné, dans l'ordre où la relation les donne. */
+        private void liaison(Entite entite, Membre relation) {
+            String table = Nommage.tableDeLiaison(entite, relation);
+            ajouter(new Table(table, List.of(
+                    new Colonne(Nommage.LIAISON_SOURCE, "uuid", true, null, null),
+                    new Colonne(Nommage.LIAISON_CIBLE, "uuid", true, null, null),
+                    new Colonne(Nommage.LIAISON_RANG, "integer", true, null, null)),
+                    List.of(Nommage.LIAISON_SOURCE, Nommage.LIAISON_CIBLE),
+                    List.of(index(table, Nommage.LIAISON_CIBLE, false, "")),
+                    List.of(cle(table, Nommage.LIAISON_SOURCE, Nommage.table(entite), true),
+                            cle(table, Nommage.LIAISON_CIBLE, Nommage.table(modele.entite(relation.cible())), false))));
+        }
+
+        /**
+         * Tables du système, calquées sur celles du moteur de référence ({@code _events}, {@code _approvals},
+         * {@code _notifications}, {@code _failures}, {@code _files}). Les étapes d'un circuit sont en
+         * {@code jsonb} (on y cherche les approbateurs) ; la charge d'un événement et les erreurs d'un échec
+         * en {@code json}, qui garde l'ordre des champs tel qu'il a été écrit. L'enregistrement d'un
+         * événement ou d'une notification est un texte : un tiers peut le désigner par un identifiant quelconque.
+         */
+        void systeme() {
+            Colonne id = new Colonne(Nommage.ID, "uuid", true, null, null);
+            Colonne rang = new Colonne("rang", "bigint", true, "nextval('" + Nommage.SEQUENCE_ORDRE + "')", null);
+            ajouter(new Table(Nommage.TABLE_FICHIERS, List.of(id,
+                    requis("nom", "text"), requis("type_contenu", "text"), requis("taille", "bigint"),
+                    // contenu vide quand le fichier est rangé hors de la base (stockage « disque »)
+                    facultatif("contenu", "bytea"),
+                    facultatif("depose_par", "text"), requis("depose_le", "timestamptz")),
+                    List.of(Nommage.ID), List.of(), List.of()));
+            ajouter(new Table(Nommage.TABLE_EVENEMENTS, List.of(id, rang,
+                    requis("evenement", "text"), requis("version", "integer"), facultatif("entite", "text"), facultatif("enregistrement", "text"),
+                    requis("charge", "json"), requis("emis_le", "timestamptz"), new Colonne("livre", "boolean", true, "false", null)),
+                    List.of(Nommage.ID),
+                    // La livraison et la reprise périodique lisent les événements en attente, dans l'ordre d'émission.
+                    List.of(new Index("ix_" + Nommage.TABLE_EVENEMENTS + "_en_attente", "rang", false, "NOT " + Nommage.citer("livre"))),
+                    List.of()));
+            ajouter(new Table(Nommage.TABLE_APPROBATIONS, List.of(id, rang,
+                    requis("entite", "text"), requis("enregistrement", "uuid"), requis("workflow", "text"), requis("transition", "text"),
+                    requis("circuit", "text"), requis("statut", "text"), facultatif("ouverte_par", "text"), requis("ouverte_le", "timestamptz"),
+                    facultatif("close_par", "text"), facultatif("close_le", "timestamptz"), requis("etapes", "jsonb")),
+                    List.of(Nommage.ID),
+                    List.of(index(Nommage.TABLE_APPROBATIONS, "enregistrement", false, ""), index(Nommage.TABLE_APPROBATIONS, "statut", false, "")),
+                    List.of()));
+            ajouter(new Table(Nommage.TABLE_NOTIFICATIONS, List.of(id, rang,
+                    requis("destinataire", "text"), requis("modele", "text"), facultatif("libelle", "text"), requis("canaux", "jsonb"),
+                    facultatif("sujet", "text"), facultatif("corps", "text"), facultatif("entite", "text"), facultatif("enregistrement", "text"),
+                    facultatif("ecran", "text"), requis("emise_le", "timestamptz"), new Colonne("lue", "boolean", true, "false", null)),
+                    List.of(Nommage.ID),
+                    List.of(index(Nommage.TABLE_NOTIFICATIONS, "destinataire", false, "")),
+                    List.of()));
+            ajouter(new Table(Nommage.TABLE_ECHECS, List.of(id, rang,
+                    requis("abonnement", "text"), requis("evenement", "text"), requis("evenement_id", "uuid"), requis("survenu_le", "timestamptz"),
+                    requis("code", "text"), facultatif("message", "text"), requis("erreurs", "json")),
+                    List.of(Nommage.ID), List.of(), List.of()));
+        }
+
+        private void ajouter(Table table) {
+            if (tables.putIfAbsent(table.nom(), table) != null) {
+                throw new ErreurModele("deux tables portent le nom « " + table.nom() + " » : la convention de nommage confond deux éléments du modèle");
+            }
+        }
+
+        private static Colonne requis(String nom, String type) {
+            return new Colonne(nom, type, true, null, null);
+        }
+
+        private static Colonne facultatif(String nom, String type) {
+            return new Colonne(nom, type, false, null, null);
+        }
+
+        private static Index index(String table, String colonne, boolean unique, String condition) {
+            return new Index(Nommage.objet(unique ? "ux" : "ix", table, colonne), colonne, unique, condition);
+        }
+
+        private static CleEtrangere cle(String table, String colonne, String cible, boolean cascade) {
+            return new CleEtrangere(Nommage.objet("fk", table, colonne), colonne, cible, cascade);
+        }
+    }
+}

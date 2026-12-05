@@ -185,7 +185,7 @@
           "kind": "attribute",
           "type": "text",
           "name": "libelle",
-          "label": "Libelle",
+          "label": "Libellé",
           "required": true,
           "maxLength": 100
         }
@@ -305,7 +305,7 @@
           "kind": "attribute",
           "type": "datetime",
           "name": "debut",
-          "label": "Debut",
+          "label": "Début",
           "required": true,
           "notInPast": true
         },
@@ -345,7 +345,7 @@
           "kind": "attribute",
           "type": "decimal",
           "name": "duree",
-          "label": "Duree",
+          "label": "Durée (heures)",
           "computed": {
             "expr": {
               "hoursBetween": [
@@ -442,7 +442,7 @@
           "kind": "attribute",
           "type": "text",
           "name": "libelle",
-          "label": "Libelle",
+          "label": "Libellé",
           "required": true,
           "maxLength": 200
         },
@@ -503,7 +503,7 @@
           "kind": "attribute",
           "type": "email",
           "name": "email",
-          "label": "Email"
+          "label": "Adresse électronique"
         },
         "structure": {
           "kind": "relation",

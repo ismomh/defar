@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Projet écrit par la fabrication defar (cible spring-react) : à refabriquer, pas à modifier. -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>{{versionSpringBoot}}</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>{{groupId}}</groupId>
+  <artifactId>{{artifactId}}</artifactId>
+  <version>{{version}}</version>
+  <packaging>{{packaging}}</packaging>
+
+  <name>{{libelle}}</name>
+  <description>Application {{nom}} : le socle defar, son modèle résolu et ses parties à implémenter.</description>
+
+  <properties>
+    <java.version>21</java.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <defar-socle.version>{{versionSocle}}</defar-socle.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>defar</groupId>
+      <artifactId>defar-socle</artifactId>
+      <version>${defar-socle.version}</version>
+    </dependency>
+{{#war}}
+    <!-- WAR pour un Tomcat 11 existant : le serveur est fourni par lui. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-tomcat</artifactId>
+      <scope>provided</scope>
+    </dependency>
+{{/war}}
+  </dependencies>
+
+  <build>
+    <finalName>{{artifactId}}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

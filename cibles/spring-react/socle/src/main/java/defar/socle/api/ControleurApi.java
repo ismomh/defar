@@ -32,16 +32,26 @@ import defar.socle.moteur.Probleme;
 @RestController
 public class ControleurApi {
 
-    /** Taille maximale d'un corps de requête, comme le serveur de référence. */
+    /** Taille maximale d'un corps de requête par défaut, comme le serveur de référence. */
     static final int TAILLE_MAXIMALE = 12 * 1024 * 1024;
     private static final String UTF8 = "; charset=utf-8";
 
     private final Routeur routeur;
     private final Authentification authentification;
+    private final int tailleMaximale;
 
     public ControleurApi(Routeur routeur, Authentification authentification) {
+        this(routeur, authentification, TAILLE_MAXIMALE);
+    }
+
+    /**
+     * @param tailleMaximale taille maximale d'un corps de requête (ou d'une partie d'un dépôt), en octets ;
+     *                       jamais moins que celle du serveur de référence
+     */
+    public ControleurApi(Routeur routeur, Authentification authentification, long tailleMaximale) {
         this.routeur = routeur;
         this.authentification = authentification;
+        this.tailleMaximale = (int) Math.min(Integer.MAX_VALUE - 8, Math.max(TAILLE_MAXIMALE, tailleMaximale));
     }
 
     @GetMapping("/sante")
@@ -113,7 +123,7 @@ public class ControleurApi {
     }
 
     /** Corps de la requête : JSON lu, dépôt de fichier, ou {@code null} (GET, DELETE, corps vide). */
-    private static Object corps(HttpServletRequest requete) throws IOException {
+    private Object corps(HttpServletRequest requete) throws IOException {
         String methode = requete.getMethod().toUpperCase(Locale.ROOT);
         if (methode.equals("GET") || methode.equals("DELETE")) {
             return null;
@@ -133,16 +143,16 @@ public class ControleurApi {
         }
     }
 
-    private static byte[] lire(InputStream flux) throws IOException {
-        byte[] brut = flux.readNBytes(TAILLE_MAXIMALE + 1);
-        if (brut.length > TAILLE_MAXIMALE) {
+    private byte[] lire(InputStream flux) throws IOException {
+        byte[] brut = flux.readNBytes(tailleMaximale + 1);
+        if (brut.length > tailleMaximale) {
             throw new Probleme(413, "bad-request", "corps trop volumineux");
         }
         return brut;
     }
 
     /** Dépôt de fichier en {@code multipart/form-data} → {@code { name, contentType, content (base64), entity, attribute }}. */
-    private static Map<String, Object> depot(HttpServletRequest requete) throws IOException {
+    private Map<String, Object> depot(HttpServletRequest requete) throws IOException {
         Map<String, Object> champs = new LinkedHashMap<>();
         try {
             for (Part partie : requete.getParts()) {

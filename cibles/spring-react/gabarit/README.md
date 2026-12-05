@@ -1,0 +1,98 @@
+# {{libelle}}
+
+Application **{{nom}}** version {{version}}, fabriquée par defar pour la cible `spring-react` : le socle
+defar (Spring Boot {{versionSpringBoot}}, Java 21, PostgreSQL 16) **exécute** le modèle résolu de
+l'application ; il n'y a pas de code par entité ni par écran. Ce dossier est écrit par la fabrication
+(`node cibles/spring-react/fabriquer.js`) : on le refabrique, on ne le modifie pas, sauf le dossier
+`migrations/` (voir plus bas).
+
+| Contenu | Où |
+|---|---|
+| Modèle résolu (`defar-modele/1`) | `src/main/resources/defar/modele.json` |
+{{#essai}}| Jeu d'essai (personas, horloge, données) | `src/main/resources/defar/essai.json` |
+{{/essai}}| Parties à implémenter (îlots Java, `@Ilot`) | `src/main/java/defar/ilots/` |
+| Migrations Flyway | `src/main/resources/db/migration/` (copiées de `migrations/`) |
+| Interface web construite | `src/main/resources/static/` |
+| Classe de lancement | `src/main/java/{{cheminPaquetage}}/Application.java` |
+
+Conditionnement : **{{packaging}}**{{#war}} (à déposer dans un Tomcat 11, ou à lancer par `java -jar`){{/war}}.
+
+## Construire
+
+Le socle (`defar:defar-socle:{{versionSocle}}`) doit être dans le dépôt Maven local
+(`mvn -f cibles/spring-react/pom.xml -pl socle -am install` dans le dépôt defar ; la fabrication le fait).
+
+```sh
+mvn package                     # target/{{artifactId}}.{{packaging}}
+docker build -t {{artifactId}}:{{version}} .
+```
+
+## Démarrer
+
+Production (PostgreSQL migré par Flyway au démarrage, jetons OIDC) :
+
+```sh
+export DEFAR_BASE_URL=jdbc:postgresql://serveur:5432/{{nomBase}} DEFAR_BASE_UTILISATEUR=… DEFAR_BASE_MOT_DE_PASSE=…
+export DEFAR_OIDC_ISSUER=https://identite.exemple.org/realms/defar DEFAR_OIDC_CLIENT_ID={{nom}}
+java -jar target/{{artifactId}}.{{packaging}}
+```
+
+Ou, avec la base fournie : `DEFAR_BASE_MOT_DE_PASSE=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=… docker compose up --build`.
+
+{{#essai}}Essai (personas du jeu d'essai sans mot de passe, horloge figée, données rechargées à chaque démarrage ;
+**jamais sur un serveur réel**) :
+
+```sh
+DEFAR_ESSAI_JDBC_URL='jdbc:postgresql://127.0.0.1:55432/{{baseEssai}}?user=defar' \
+  java -jar target/{{artifactId}}.{{packaging}} --spring.profiles.active=essai
+```
+
+{{/essai}}## Configuration
+
+Tout se règle par variables d'environnement (`src/main/resources/application.properties`).
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DEFAR_PORT` | `8080` | Port HTTP de l'application et de son interface web |
+| `DEFAR_BASE_URL` | — (obligatoire) | Adresse JDBC de la base PostgreSQL 16 (UTF-8, `LC_CTYPE` UTF-8) |
+| `DEFAR_BASE_UTILISATEUR`, `DEFAR_BASE_MOT_DE_PASSE` | — | Compte de la base |
+| `DEFAR_BASE_CONNEXIONS` | `10` | Taille du réservoir de connexions |
+| `DEFAR_OIDC_ISSUER` | — (obligatoire) | Émetteur des jetons ; l'interface web s'y connecte (code d'autorisation avec PKCE) |
+| `DEFAR_OIDC_CLIENT_ID` | — | Client public de l'interface web |
+| `DEFAR_OIDC_SCOPE` | `openid profile` | Portée demandée par l'interface web |
+| `DEFAR_OIDC_JWK_SET_URI` | découverte OIDC | Clés de l'émetteur (`https:`, ou fichier JWKS `file:`) |
+| `DEFAR_OIDC_AUDIENCES` | — | Audiences admises (séparées par des virgules) ; vide : non contrôlée |
+| `DEFAR_CORS_ORIGINES` | — | Origines admises par CORS ; vide : aucune |
+| `DEFAR_FICHIERS_STOCKAGE` | `base` | `base` ou `disque` |
+| `DEFAR_FICHIERS_DOSSIER` | — | Dossier du stockage `disque` (partagé par les instances) |
+| `DEFAR_FICHIERS_TAILLE_MAXIMALE` | `12MB` | Taille maximale d'un fichier déposé |
+| `DEFAR_REPRISE` | `PT1M` | Intervalle du traitement des échéances et des événements en attente |
+| `DEFAR_GESTION_PORT` | `8081` | Port de gestion (santé, métriques) ; à ne pas exposer publiquement |
+| `DEFAR_GESTION_DETAILS` | `never` | Détail de la santé (`always` sur un réseau d'exploitation) |
+| `DEFAR_JOURNAUX_FORMAT` | `ecs` | Journaux JSON (`ecs`, `logstash`, `gelf`) |
+| `DEFAR_DELAI_ARRET` | `30s` | Délai laissé aux requêtes en cours à l'arrêt |
+| `DEFAR_EN_TETES_MANDATAIRE` | `none` | `native` derrière un mandataire inverse qui pose `X-Forwarded-*` |
+
+Identité : l'identifiant de connexion est lu dans la revendication {{revendicationLogin}} du jeton, les
+rôles applicatifs dans {{revendicationRoles}}. Rôles applicatifs du modèle : {{rolesApplicatifs}}.
+
+## Migrations
+
+`migrations/` garde l'historique : `V<n>__….sql` et, pour chacune, le modèle résolu qu'elle sert
+(`V<n>.modele.json`). À chaque fabrication, le nouveau modèle est comparé au dernier : les ajouts
+(tables, colonnes, index, clés, codes) sont écrits dans une nouvelle migration ; les suppressions,
+renommages et changements de type y sont **en commentaire**, marqués « À DÉCIDER ». Relisez la
+migration, prenez les décisions, puis construisez. Au démarrage, Flyway applique les migrations, puis
+le socle vérifie que la base correspond au modèle et **refuse de démarrer** sinon, en disant ce qui
+manque. Ne modifiez jamais une migration déjà appliquée : écrivez la suivante.
+
+## Exploitation
+
+- Santé : `http://hôte:8081/actuator/health` (`/liveness`, `/readiness`) ; métriques :
+  `/actuator/metrics` ; informations : `/actuator/info`. Sonde simple sur le port public : `/sante`.
+- Journaux : JSON sur la sortie standard (un objet par ligne).
+- Arrêt propre (`SIGTERM`) : les requêtes en cours se terminent, puis le traitement périodique.
+- Plusieurs instances : possible derrière un répartiteur, sans session collante (l'API est sans état).
+  Le traitement périodique ne tourne que sur une instance à la fois (verrou consultatif PostgreSQL) ;
+  la livraison des événements prend chaque événement sous verrou. Avec `DEFAR_FICHIERS_STOCKAGE=disque`,
+  le dossier doit être partagé.

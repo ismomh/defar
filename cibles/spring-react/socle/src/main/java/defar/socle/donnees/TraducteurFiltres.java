@@ -408,7 +408,7 @@ public final class TraducteurFiltres {
                     throw new ErreurFiltre("« " + segments[i] + " » n'est pas un attribut de « " + entite.nom() + " »");
                 }
                 if (membre.estCalcule()) {
-                    throw new ErreurFiltre("« " + membre.nom() + " » est un attribut calculé de « " + entite.nom() + " » : il ne peut pas servir dans le filtre d'une liste");
+                    throw ErreurFiltre.attributCalcule("« " + membre.nom() + " » est un attribut calculé de « " + entite.nom() + " » : il ne peut pas servir dans le filtre d'une liste");
                 }
                 if (membre.estAttribut()) {
                     if (!dernier) {

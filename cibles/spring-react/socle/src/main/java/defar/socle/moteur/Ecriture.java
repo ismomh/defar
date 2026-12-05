@@ -577,6 +577,10 @@ public final class Ecriture {
         } catch (IllegalArgumentException e) {
             throw Probleme.mauvaiseRequete("un fichier se dépose avec name, contentType et content (contenu en base64)");
         }
+        long tailleAdmise = moteur.magasin.fichiers().tailleMaximale();
+        if (octets.length > tailleAdmise) {
+            throw new Probleme(413, "bad-request", "fichier trop volumineux : " + octets.length + " octets, au plus " + tailleAdmise);
+        }
         if (depot.containsKey("entity") || depot.containsKey("attribute")) {
             Entite e = moteur.entite(String.valueOf(depot.get("entity")));
             Membre m = e.membre(String.valueOf(depot.get("attribute")));

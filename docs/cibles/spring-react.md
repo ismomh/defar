@@ -16,8 +16,10 @@ Ce document décrit ce qui est en place. L'état du chantier, étape par étape,
 |---|---|
 | `cibles/spring-react/pom.xml` | projet Maven parent (`defar:defar-spring-react`) |
 | `cibles/spring-react/socle/` | le socle (`defar:defar-socle`), bibliothèque Spring Boot auto-configurée, paquetage `defar.socle` |
-| `cibles/spring-react/applications/gestion-salles/` | application fabriquée d'essai : socle + modèle résolu de gestion-salles + ses implémentations Java |
-| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh` (application d'essai), `comparer-avec-reference.sh` (comparaison différentielle), `arreter-port.sh` |
+| `cibles/spring-react/applications/gestion-salles/`, `applications/suivi-achats/` | applications fabriquées d'essai : socle + modèle résolu de l'exemple + ses implémentations Java |
+| `cibles/spring-react/cible.js`, `fabriquer.js` | contrat de cible (`assembler`, `construire`, `demarrer`) et commande de fabrication |
+| `cibles/spring-react/gabarit/` | gabarit du projet Maven d'une application fabriquée (pom, classe de lancement, configuration, `Dockerfile`, `compose.yaml`, README) |
+| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh`, `essai-suivi-achats.sh` (applications d'essai), `comparer-avec-reference.sh` (comparaison différentielle), `arreter-port.sh` |
 | `<module>/implementations/spring-react/*.java` | implémentations Java des parties « à implémenter » d'un module, à côté de celles de référence (`implementations/reference/*.js`) |
 
 Une application fabriquée range son modèle résolu dans `src/main/resources/defar/modele.json` (et
@@ -33,14 +35,38 @@ Une application fabriquée range son modèle résolu dans `src/main/resources/de
 | `defar.socle.donnees` | schéma PostgreSQL déduit du modèle, traduction des filtres en SQL paramétré, magasin |
 | `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, erreurs RFC 9457 |
 | `defar.socle.api` | routes de [`docs/contrat-api.md`](../contrat-api.md) (`Routeur`), méta `defar-meta/1`, habillage HTTP (`ControleurApi`), sonde `/sante` |
+| `defar.socle.processus` | workflow (transitions, circuits d'approbation, délais, relances, escalades, tâches), événements (journal transactionnel, livraison après la transaction, réactions), notifications, reprise périodique |
 | `defar.socle.ilots` | interfaces des parties « à implémenter » et leur recensement |
+| `defar.socle.securite` | serveur de ressources OIDC (jeton porteur), identité lue dans le jeton, réponses `401`, CORS, en-têtes de sécurité, garde du mode essai |
+| `defar.socle.migrations` | migrations Flyway écrites depuis le modèle (`Migration`, `OutilMigrations`), vérification de la base au démarrage |
 | `defar.socle.essai` | mode essai (profil Spring `essai`) : authentification Basic par persona, jeu d'essai chargé au démarrage |
 | `defar.socle.configuration` | auto-configuration Spring Boot |
 
 Le workflow, les approbations, les événements et les notifications passent par l'interface
-`defar.socle.moteur.Processus` ; sans elle (`SansProcessus`), une transition répond `500`
-`not-implemented`. Ils viennent avec l'étape « processus », la sécurité OIDC et les migrations avec
-l'étape « production ».
+`defar.socle.moteur.Processus`, mise en œuvre par `defar.socle.processus.MoteurDeProcessus`. La sécurité
+OIDC, les migrations et l'exploitation sont décrites plus bas (« Sécurité », « Migrations », « Exploitation »).
+
+## Processus
+
+Portage de `src/execution/workflow.js`, `evenements.js` et des routes de processus de `api.js`.
+
+- **Transitions** : mêmes contrôles que la référence, dans le même ordre, donc mêmes refus. L'enregistrement
+  est verrouillé (`SELECT … FOR UPDATE`) pendant la transition.
+- **Circuits d'approbation** (`defar_approbation`, étapes en `jsonb`) : ouverture à l'entrée dans l'état,
+  approbateurs par rôle, utilisateur ou règle (`roleMembers`, îlot `IlotApprobateur`), séquentiel ou
+  parallèle avec quorum, étapes conditionnelles, `onNoApprover`, enchaînement, `onReject`, fermeture,
+  délais, relances et escalades (`POST /api/essai/horloge` à l'essai, `ReprisePeriodique` en production,
+  propriété `defar.processus.reprise`, une minute par défaut). Tâches : `/api/tasks` et `/api/tasks/count`.
+- **Événements** (`defar_evenement`) : écrits dans la transaction de l'action qui les émet (`emit`,
+  `lifecycle`, `onComplete`), livrés **après** elle, un événement par transaction, jusqu'au repos (500 au
+  plus par livraison). Chaque réaction (`notify`, `create`, `callApi`, îlot `IlotReaction`) s'exécute
+  derrière un point de reprise : son échec annule ses seules écritures et est consigné (`defar_echec`),
+  l'événement est tout de même tenu pour livré. Plusieurs instances se partagent la livraison (`FOR UPDATE
+  SKIP LOCKED`).
+- **Notifications** (`defar_notification`) : rendu des gabarits avec les formats français de la référence,
+  `/api/notifications`, `/count`, `/{id}/read`.
+- **API déclarées** : `/api/services/…` (opérations du modèle, et `custom` par un îlot `IlotApi`, dans une
+  transaction suivie de la livraison des événements) et `/api/external/…`.
 
 ## Expressions
 
@@ -94,8 +120,12 @@ s'exécute dans la base : `TraducteurFiltres` le traduit en condition SQL, pour 
 - Une règle nommée appelée par le filtre est développée sur place ; une règle « à implémenter » d'usage
   `filter` fournit son expression avant la requête.
 - Ce qui ne peut pas se traduire est refusé avec l'erreur `filtre-non-traduisible` : opérateur hors du
-  sous-ensemble, attribut inconnu, **attribut calculé**, relation vers plusieurs enregistrements, règle « à
-  implémenter » qui n'est pas un filtre.
+  sous-ensemble, attribut inconnu, relation vers plusieurs enregistrements, règle « à implémenter » qui n'est
+  pas un filtre.
+- Exception : un filtre ou un tri de liste qui lit un **attribut calculé** (qui n'a pas de colonne) est
+  évalué en mémoire, comme dans la référence : la liste filtrée en SQL par le reste (droits compris) est
+  chargée, le filtre et le tri sont appliqués par l'évaluateur, puis la page est découpée. Ce repli est borné
+  à 10 000 enregistrements candidats ; au-delà, la liste est refusée (`400`) et invite à filtrer davantage.
 
 ## Parties « à implémenter »
 
@@ -110,10 +140,12 @@ package defar.ilots.reservations;
 public class PasDeChevauchement implements IlotValidation { … }
 ```
 
-Interfaces : `IlotValidation`, `IlotCondition`, `IlotCalcul`, `IlotFiltre` (les usages `approver` et
-`reaction` viennent avec l'étape « processus »). Le socle recense les classes annotées du paquetage
-`defar.ilots` ; l'îlot lit les données par `ContexteIlot.donnees()` (comptage, recherche), sous les droits
-du moteur.
+Interfaces : `IlotValidation`, `IlotCondition`, `IlotCalcul`, `IlotFiltre`, `IlotApprobateur` (usage
+`approver`), `IlotReaction` (réaction à un événement, `ContexteReaction`) et `IlotApi` (API d'opération
+`custom`, `ContexteApi`). Le socle recense les classes annotées du paquetage `defar.ilots` ; l'îlot lit les
+données par `donnees()` (comptage, recherche) sans filtre de droits. Réactions et API reçoivent un
+`DonneesEnEcriture` : création, modification, suppression et transition au nom du système, validées comme
+toute écriture et faites dans la transaction de la partie.
 
 Sans implémentation, l'appel échoue (`500`, `not-implemented`). En mode essai seulement, il n'échoue pas :
 l'absence est consignée (`GET /api/essai/non-implementes`) et le comportement par défaut de l'usage
@@ -126,6 +158,173 @@ s'applique, comme dans le moteur de référence :
 | `computation` | la valeur est vide |
 | `approver` | personne n'approuve |
 | `reaction` | rien n'est fait |
+
+## Fabriquer une application
+
+```sh
+node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue \
+     [--sortie build/gestion-salles] [--essai] [--packaging jar|war] [--migrations <dossier>] \
+     [--construire] [--demarrer] [--port <n>]
+```
+
+`cible.js` exporte le contrat de cible de [`docs/fabrication.md`](../fabrication.md) : `nom`, `ilots`
+(dossier `spring-react`, extension `java`), `contratIlot(usage)`, `assembler`, `construire` (`mvn package`)
+et `demarrer` (rend `{ url, journal, arreter }`). L'assemblage :
+
+1. valide et résout le projet, installe le socle dans le dépôt Maven local s'il a changé ;
+2. réécrit le dossier de sortie (sauf `migrations/` et `target/`) depuis `gabarit/` : `pom.xml`, classe de
+   lancement dans le paquetage `target.options.basePackage` (par défaut `defar.applications.<nom>`),
+   `application.properties`, `application-essai.properties`, `Dockerfile`, `compose.yaml`, `README.md` ;
+3. range `src/main/resources/defar/modele.json`, `essai.json` avec `--essai` seulement, et `openapi.json`
+   si le projet en a un ;
+4. copie les îlots Java des modules (`<module>/implementations/spring-react/*.java`) selon leur paquetage,
+   qui doit être sous `defar.ilots` ;
+5. joint l'interface web construite (`clients/web/dist`) dans `static/` : elle est servie à la racine, et
+   tout chemin sans extension hors de `/api/` rend `index.html` ;
+6. écrit la migration de la version (« Migrations ») et `fabrication.json` (version du socle, îlots,
+   migration écrite, décisions en attente).
+
+Conditionnement : `jar` exécutable par défaut ; `war` par `target.options.packaging` ou `--packaging war`
+(Tomcat fourni, `SpringBootServletInitializer` ; le `war` reste exécutable par `java -jar`).
+
+## Correspondance modèle → base
+
+Rappel de la section « Base de données », vue par le schéma (`donnees.Schema`, construit depuis le modèle
+et rendu en SQL par `SchemaSql`) :
+
+| Élément du modèle | Objet de la base |
+|---|---|
+| entité `module:Entite` | table `module_entite`, clé `id uuid`, colonnes `_ordre` (séquence `defar_ordre`) et `_version` ; `_cree_par`, `_cree_le`, `_modifie_par`, `_modifie_le` avec l'audit ; `_supprime` avec la suppression logique |
+| attribut stocké | colonne `snake_case` typée, toujours facultative pour la base (l'obligation est contrôlée par le moteur, avec les messages du modèle) |
+| énumération | `text` + contrainte `CHECK` sur les codes |
+| `unique` | index unique (partiel `WHERE NOT _supprime` en suppression logique) |
+| relation vers un enregistrement, fichier, image | `<nom>_id uuid` + clé étrangère vérifiée au `COMMIT` (vers `defar_fichier` pour un fichier) |
+| relation à plusieurs-plusieurs | table de liaison `<table>__<relation>` (`source_id`, supprimée avec la source ; `cible_id` ; `rang`) |
+| attribut calculé | aucune colonne |
+| langue de l'application | collation `defar_tri` (ICU, tri des textes) |
+
+## Migrations
+
+La base de production est menée par **Flyway** (`classpath:db/migration`). Les migrations ne sont pas
+écrites à la main : elles se déduisent des modèles résolus successifs.
+
+- **Première version** : `V1__initiale.sql`, le schéma complet du modèle.
+- **Version suivante** : comparaison du modèle résolu de la dernière migration (`V<n>.modele.json`, gardé
+  dans l'historique) et du modèle courant ; `V<n+1>__version_<x_y_z>.sql` n'est écrite que si le schéma
+  change. Sont **appliqués** : nouvelles tables, nouvelles colonnes, nouveaux index et clés étrangères, codes ajoutés à une
+  énumération, contraintes relâchées. Restent **en commentaire** `-- À DÉCIDER : …`, avec le SQL proposé :
+  table ou colonne supprimée (avec l'indice d'un renommage quand une colonne apparaît dans la même table),
+  changement de type, de nullabilité ou de valeur par défaut, codes retirés, cible de relation changée,
+  langue changée. La fabrication les liste ; un humain les tranche en éditant la migration avant de la
+  livrer.
+- L'historique vit dans `<sortie>/migrations` (ou `--migrations <dossier>`, à garder sous gestion de
+  versions avec le projet) et est copié dans l'application à chaque assemblage.
+- Outil en ligne de commande, sans fabrication :
+  `java -cp <classpath du socle> defar.socle.migrations.OutilMigrations initiale <modele.json> <V1.sql>` ou
+  `suivante <ancien.json> <nouveau.json> <V2.sql>` ; il affiche `{ ecrite, automatiques, aDecider }`.
+
+**Vérification au démarrage** (hors essai, `defar.base.verifier=true` par défaut) : après Flyway, le socle
+compare la base au schéma attendu (tables, colonnes et types, nullabilité, index uniques, clés étrangères et
+leurs cibles, codes des énumérations, séquence, collation). Un écart arrête le démarrage avec la liste des
+écarts ; une table ou une colonne en trop n'est qu'un avertissement.
+
+## Sécurité
+
+- **Production** (tout profil autre que `essai`) : serveur de ressources OIDC. Chaque appel à `/api/**`
+  porte un jeton `Authorization: Bearer`, vérifié par signature (JWKS de l'émetteur, ou `jwk-set-uri`
+  explicite, `file:` admis), émetteur, dates, et audience si `DEFAR_OIDC_AUDIENCES` est fixé. Seule
+  `/api/meta/public` est ouverte ; elle publie `auth: { mode: "oidc", issuer, clientId, scope }` pour le
+  client web. Les routes `/api/essai/**` n'existent pas.
+- **Identité** : identifiant de connexion lu dans la revendication `auth.user.claim` du modèle, à défaut
+  `preferred_username` ; libellé dans `name` ; rôles dans `auth.rolesClaim` (chemin pointé admis), à
+  défaut `roles`, sinon `realm_access.roles` (Keycloak). Seuls les rôles de l'application sont retenus.
+- **Refus** : `401` (`unauthenticated`, en-tête `WWW-Authenticate: Bearer`) sans jeton ou jeton refusé,
+  avec la raison ; `403`/`404` par les droits du modèle, comme à l'essai.
+- **Web** : CORS fermé par défaut (`DEFAR_CORS_ORIGINES`), sans session ni cookie ni CSRF (jeton porteur),
+  en-têtes `Content-Security-Policy` (origine du fournisseur d'identité admise), `X-Frame-Options: DENY`,
+  `Referrer-Policy: same-origin`, `X-Content-Type-Options`, HSTS en HTTPS.
+- **Mode essai** : authentification Basic par persona, jeu d'essai, Flyway coupé (schéma recréé). Il refuse
+  de démarrer si une configuration OIDC de production est présente (`DEFAR_OIDC_ISSUER`,
+  `DEFAR_OIDC_JWK_SET_URI`, `spring.security.oauth2.resourceserver.jwt.*`) et l'annonce dans le journal
+  (« MODE ESSAI »). Le mot de passe des personas n'existe que dans ce profil.
+
+## Configuration
+
+Toute la configuration passe par des variables d'environnement (`application.properties` du gabarit,
+détaillées dans le README de l'application fabriquée) :
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `DEFAR_PORT` | port HTTP | `8080` |
+| `DEFAR_BASE_URL`, `DEFAR_BASE_UTILISATEUR`, `DEFAR_BASE_MOT_DE_PASSE`, `DEFAR_BASE_CONNEXIONS` | base PostgreSQL 16 (UTF-8, `C.UTF-8`) | —, —, —, `10` |
+| `DEFAR_OIDC_ISSUER` | émetteur des jetons (obligatoire hors essai) | — |
+| `DEFAR_OIDC_JWK_SET_URI` | clés de signature, si elles ne se découvrent pas par l'émetteur | — |
+| `DEFAR_OIDC_CLIENT_ID`, `DEFAR_OIDC_SCOPE`, `DEFAR_OIDC_AUDIENCES` | client public du navigateur, portée, audiences exigées | —, `openid profile`, — |
+| `DEFAR_CORS_ORIGINES` | origines admises (liste séparée par des virgules) | aucune |
+| `DEFAR_FICHIERS_STOCKAGE`, `DEFAR_FICHIERS_DOSSIER`, `DEFAR_FICHIERS_TAILLE_MAXIMALE` | fichiers en base ou sur disque, dossier partagé, taille admise | `base`, —, `12MB` |
+| `DEFAR_REPRISE` | période du traitement des échéances et événements en attente | `PT1M` |
+| `DEFAR_GESTION_PORT`, `DEFAR_GESTION_DETAILS` | port de santé et métriques, détail de la santé | `8081`, `never` |
+| `DEFAR_DELAI_ARRET` | délai de l'arrêt en douceur | `30s` |
+| `DEFAR_EN_TETES_MANDATAIRE` | `native` derrière un mandataire inverse (`X-Forwarded-*`) | `none` |
+| `DEFAR_JOURNAUX_FORMAT` | `ecs`, `logstash` ou `gelf` | `ecs` |
+
+## Exploitation
+
+- **Santé et métriques** : Actuator sur un port à part (`/actuator/health`, sondes `liveness` et
+  `readiness`, `/actuator/metrics`, `/actuator/info`), à ne pas exposer hors du réseau d'exploitation.
+- **Journaux** : JSON structuré (ECS) sur la sortie standard en production, texte en essai.
+- **Arrêt en douceur** : sur `SIGTERM`, les requêtes en cours finissent (délai `DEFAR_DELAI_ARRET`), la
+  reprise périodique s'arrête (30 s au plus), puis le pool de connexions se ferme.
+- **Plusieurs instances** : la reprise périodique prend un verrou consultatif PostgreSQL
+  (`pg_try_advisory_lock`, clé dérivée du nom de l'application) ; une seule instance traite les échéances à
+  la fois, les autres passent leur tour. La livraison des événements se partage déjà par
+  `FOR UPDATE SKIP LOCKED`. Les fichiers sur disque demandent un dossier partagé.
+- **Fichiers** : en base (`defar_fichier.contenu`, par défaut) ou sur disque (`<dossier>/<2 car.>/<id>`,
+  écriture dans un fichier temporaire puis renommage atomique). Au-delà de la taille admise : `413`. La taille
+  des requêtes multipart est réglée sur la même limite.
+- **Conteneurs** : `Dockerfile` (JRE 21, utilisateur non privilégié ; Tomcat 11 pour un `war`) et
+  `compose.yaml` (PostgreSQL 16 + l'application, variables obligatoires, volume des fichiers).
+
+## Contrat d'un îlot Java
+
+Une partie « à implémenter » est un fichier `<module>/implementations/spring-react/<Classe>.java` :
+paquetage `defar.ilots.<module>` (sans tiret), annotation `@Ilot("<module>:<chemin de l'élément>")`,
+interface de l'usage (section « Parties à implémenter »), aucun état partagé entre appels, accès aux données
+par le contexte seulement. Exemple réel (`examples/gestion-salles/.../PasDeChevauchement.java`) :
+
+```java
+package defar.ilots.reservations;
+
+@Ilot("reservations:rules.pasDeChevauchement")
+public class PasDeChevauchement implements IlotValidation {
+    private static final List<String> CLOSES = List.of("REJETEE", "ANNULEE");
+
+    @Override
+    public boolean valider(ContexteIlot contexte) {
+        Map<String, Object> reservation = contexte.enregistrement();
+        if (!(reservation.get("salle") instanceof Map<?, ?> salle) || reservation.get("debut") == null
+                || reservation.get("fin") == null || CLOSES.contains(reservation.get("statut"))) return true;
+        long enConflit = contexte.donnees().compter("Reservation", Map.of("and", List.of(
+                Map.of("!=", List.of(Map.of("var", "id"), reservation.get("id"))),
+                Map.of("==", List.of(Map.of("var", "salle"), salle.get("id"))),
+                Map.of("!", Map.of("in", List.of(Map.of("var", "statut"), CLOSES))),
+                Map.of("<", List.of(Map.of("var", "debut"), reservation.get("fin"))),
+                Map.of(">", List.of(Map.of("var", "fin"), reservation.get("debut"))))));
+        return enConflit == 0;
+    }
+}
+```
+
+L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `cible.contratIlot(usage)`.
+
+## Limites connues
+
+- Repli en mémoire des listes sur attribut calculé borné à 10 000 candidats.
+- Annuaire : `roleMembers` et les destinataires par rôle ne connaissent que les utilisateurs déjà vus
+  (inscrits à leur premier appel authentifié, en mémoire, non persistés) ou déclarés par la configuration.
+- Pas d'`openapi.json` produit par la plateforme : il n'est joint que si le projet en apporte un.
+- Non éprouvés ici : un vrai Keycloak (seulement des jetons signés par une clé de test et un JWKS local),
+  la politique CSP avec le client web dans un navigateur, l'image Docker et `compose.yaml` (pas de Docker).
 
 ## Construire et vérifier
 
@@ -145,5 +344,7 @@ Application d'essai et comparaison avec le moteur de référence :
 ```sh
 cibles/spring-react/outils/essai-gestion-salles.sh            # http://127.0.0.1:18201, personas du jeu d'essai
 npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18201
+cibles/spring-react/outils/essai-suivi-achats.sh              # http://127.0.0.1:18202
+npm run scenarios -- examples/suivi-achats --catalogue examples/catalogue --url http://127.0.0.1:18202
 cibles/spring-react/outils/comparer-avec-reference.sh         # mêmes requêtes aux deux serveurs, écarts classés
 ```

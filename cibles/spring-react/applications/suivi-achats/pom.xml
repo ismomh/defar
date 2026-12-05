@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>defar</groupId>
+    <artifactId>defar-spring-react</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>defar-essai-suivi-achats</artifactId>
+  <packaging>jar</packaging>
+
+  <name>defar : application d'essai suivi-achats</name>
+  <description>
+    Application fabriquée de l'exemple suivi-achats, assemblée pour essayer le socle : le socle, le modèle
+    résolu et le jeu d'essai (src/main/resources/defar), et les implémentations Java des parties à implémenter,
+    lues dans les dossiers implementations/spring-react des modules d'exemple.
+  </description>
+
+  <properties>
+    <depot>${project.basedir}/../../../..</depot>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>defar</groupId>
+      <artifactId>defar-socle</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Les parties à implémenter vivent dans le projet décrit, à côté de leurs implémentations de référence. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>parties-a-implementer</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>add-source</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>${depot}/examples/suivi-achats/modules/achats/implementations/spring-react</source>
+                <source>${depot}/examples/suivi-achats/modules/budget/implementations/spring-react</source>
+                <source>${depot}/examples/catalogue/rh-socle/implementations/spring-react</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>repackage</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

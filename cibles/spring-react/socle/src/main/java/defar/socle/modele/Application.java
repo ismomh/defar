@@ -29,7 +29,9 @@ public record Application(String nom, String libelle, String description, String
      * @param entite      référence de l'entité (« rh-socle:Agent »)
      * @param identifiant attribut qui porte l'identifiant de connexion
      * @param courriel    attribut qui porte l'adresse électronique, ou {@code null}
+     * @param revendication revendication du jeton qui porte l'identifiant de connexion, ou {@code null}
+     *                    (le serveur prend alors {@code preferred_username})
      */
-    public record Utilisateurs(String entite, String identifiant, String courriel) {
+    public record Utilisateurs(String entite, String identifiant, String courriel, String revendication) {
     }
 }
