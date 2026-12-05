@@ -3,8 +3,8 @@
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
-  Alert, Avatar, Badge, Breadcrumb, Button, Card, Checkbox, Collapse, Drawer, Dropdown, Empty, Form, Input, Modal, Progress, Radio,
-  Segmented, Select, Skeleton, Statistic, Steps, Switch, Table, Tabs, Tag, Timeline,
+  Alert, Avatar, Badge, Breadcrumb, Button, Card, Checkbox, Collapse, DatePicker, Drawer, Dropdown, Empty, Form, Input, Modal, Progress, Radio,
+  Segmented, Select, Skeleton, Statistic, Steps, Switch, Table, Tabs, Tag, Timeline, TimePicker,
 } from 'antd';
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import type { Reference } from '../api/types';
@@ -249,7 +249,10 @@ export function SaisieLibre({ c }: { c: Composant }) {
       {rangs ? <Input.TextArea {...communs} rows={rangs} />
         : sorte === 'search' ? <Input.Search {...communs} allowClear />
           : sorte === 'password' ? <Input.Password {...communs} autoComplete="off" />
-            : <Input {...communs} type={sorte === 'email' || sorte === 'number' || sorte === 'tel' || sorte === 'url' || sorte === 'date' || sorte === 'time' ? sorte : 'text'} />}
+            // Dates et heures : le même sélecteur que les champs du modèle (jj/mm/aaaa), pas celui du navigateur.
+            : sorte === 'date' || sorte === 'datetime' || sorte === 'datetime-local' ? <DatePicker id={id} disabled={communs.disabled} placeholder={communs.placeholder ?? (sorte === 'date' ? 'jj/mm/aaaa' : 'jj/mm/aaaa hh:mm')} format={sorte === 'date' ? 'DD/MM/YYYY' : 'DD/MM/YYYY HH:mm'} showTime={sorte === 'date' ? false : { format: 'HH:mm' }} className="df-date" />
+              : sorte === 'time' ? <TimePicker id={id} disabled={communs.disabled} placeholder={communs.placeholder ?? 'hh:mm'} format="HH:mm" className="df-date" />
+                : <Input {...communs} type={sorte === 'email' || sorte === 'number' || sorte === 'tel' || sorte === 'url' ? sorte : 'text'} />}
     </ElementDeFormulaire>
   );
 }

@@ -87,7 +87,6 @@ export class Joueur {
   private noms = new Map<string, Instance>();
   private persona: string | null = null;
   private metas = new Map<string, Objet>();
-  private sessions = new Map<string, Objet>();
   private reponses: Reponse[] = [];
   private reperes = { notifications: 0, evenements: 0, echecs: 0 };
   private rang = 0;
@@ -194,12 +193,9 @@ export class Joueur {
     return m;
   }
 
+  /** Nom affiché de l'utilisateur, relu à chaque fois : il change si sa fiche disparaît. */
   private async nomDe(persona: string): Promise<string> {
-    let s = this.sessions.get(persona);
-    if (!s) {
-      s = await this.exiger('GET', '/api/meta/session', { persona }, `session de ${persona}`);
-      this.sessions.set(persona, s);
-    }
+    const s = await this.exiger('GET', '/api/meta/session', { persona }, `session de ${persona}`);
     return String(s.label);
   }
 
@@ -317,7 +313,11 @@ export class Joueur {
     const saisie = zone.locator('input').first();
     await saisie.click();
     if (recherche !== null) await saisie.fill(recherche);
-    const option = this.page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: libelle });
+    // La liste déroulante de CETTE saisie (aria-controls) : celle d'une saisie voisine peut être
+    // encore en train de se refermer.
+    const controle = await saisie.getAttribute('aria-controls');
+    const listes = controle ? this.page.locator('.ant-select-dropdown').filter({ has: this.page.locator(`[id="${controle}"]`) }) : this.page.locator('.ant-select-dropdown:visible');
+    const option = listes.locator('.ant-select-item-option').filter({ hasText: libelle });
     const exacte = option.filter({ has: this.page.getByText(libelle, { exact: true }) });
     await expect(option.first()).toBeVisible();
     await ((await exacte.count()) ? exacte.first() : option.first()).click();
@@ -440,6 +440,9 @@ export class Joueur {
     }
     if ((probleme?.status ?? 0) >= 400) this.tolerer(probleme!.status);
     this.note(quoi, 'ecran', `refus affiché : ${textes.join(' ; ')}`);
+    // L'étape suivante du scénario part de l'état enregistré : la saisie refusée est abandonnée.
+    await this.page.reload();
+    await this.repos();
   }
 
   // ---------------------------------------------------------------- actions hors écran

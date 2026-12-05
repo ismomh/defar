@@ -7,7 +7,9 @@ import {
 describe('nombres', () => {
   it('sépare les milliers et écrit la virgule', () => {
     expect(espaces(formaterNombre(1234567.5))).toBe('1 234 567,5');
-    expect(espaces(formaterNombre(12, 'fr', 2))).toBe('12,00');
+    expect(espaces(formaterNombre(12, 'fr', 2))).toBe('12');
+    expect(espaces(formaterNombre(50, 'fr', 3))).toBe('50');
+    expect(espaces(formaterNombre(12.5, 'fr', 3))).toBe('12,5');
     expect(espaces(formaterNombre(0.125, 'fr', 1))).toBe('0,1');
     expect(formaterNombre(0)).toBe('0');
   });
@@ -24,6 +26,9 @@ describe('montants', () => {
     expect(espaces(formaterMontant(12500, 'XOF'))).toBe('12 500 F CFA');
     expect(espaces(formaterMontant(2250000, 'XOF'))).toBe('2 250 000 F CFA');
     expect(espaces(formaterMontant(0, 'XOF'))).toBe('0 F CFA');
+    // Sans échelle dans le modèle, les centimes ne sont pas cachés.
+    expect(espaces(formaterMontant(21476.55, 'XOF'))).toBe('21 476,55 F CFA');
+    expect(espaces(formaterMontant(12.5, 'EUR'))).toBe('12,50 €');
   });
 
   it("écrit l'euro avec deux décimales", () => {

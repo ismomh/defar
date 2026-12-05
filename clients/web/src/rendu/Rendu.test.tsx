@@ -90,6 +90,13 @@ describe('composants statiques', () => {
     expect(screen.getByText('Rien ici')).toBeTruthy();
   });
 
+  it("dessine une date de maquette avec le sélecteur de l'application (jj/mm/aaaa), pas celui du navigateur", () => {
+    const { container } = dessiner([{ input: { label: 'Date', type: 'date' } }, { input: { label: 'Heure', type: 'time' } }]);
+    expect(container.querySelector('input[type="date"], input[type="time"]')).toBeNull();
+    expect(container.querySelectorAll('.ant-picker')).toHaveLength(2);
+    expect((container.querySelector('.ant-picker input') as HTMLInputElement).placeholder).toBe('jj/mm/aaaa');
+  });
+
   it('dessine un tableau écrit dans l’écran et des onglets', () => {
     const { container } = dessiner([
       { table: { columns: 'Salle|Capacité', content: [['Baobab', 12], 'Fromager | 8'] } },

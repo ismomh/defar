@@ -17,9 +17,8 @@ const estNombre = (v: unknown): v is number => typeof v === 'number' && Number.i
 /** Nombre entier ou décimal : séparateurs de la langue, au plus `decimales` chiffres après la virgule. */
 export function formaterNombre(valeur: unknown, langue = 'fr', decimales?: number): string {
   if (!estNombre(valeur)) return '';
-  const options: Intl.NumberFormatOptions = decimales === undefined
-    ? { maximumFractionDigits: 6 }
-    : { minimumFractionDigits: decimales, maximumFractionDigits: decimales };
+  // Au plus : « 50 » et non « 50,000 » (qu'on lirait cinquante mille).
+  const options: Intl.NumberFormatOptions = { maximumFractionDigits: decimales ?? 6 };
   return formateur(langue, options).format(valeur);
 }
 
@@ -34,14 +33,22 @@ export function deviseValide(devise: string | undefined | null): devise is strin
   }
 }
 
-/** Montant avec sa devise (« 12 500 F CFA ») ; sans devise connue, le nombre seul. */
+/**
+ * Montant avec sa devise (« 12 500 F CFA ») ; sans devise connue, le nombre seul. Avec l'échelle du
+ * modèle, le montant a exactement ce nombre de décimales ; sans elle, celles de la devise au moins,
+ * et jamais de centimes cachés (21 476,55 F CFA ne s'écrit pas 21 477 F CFA).
+ */
 export function formaterMontant(valeur: unknown, devise: string | undefined | null, langue = 'fr', decimales?: number): string {
   if (!estNombre(valeur)) return '';
-  if (!deviseValide(devise)) return formaterNombre(valeur, langue, decimales);
+  if (!deviseValide(devise)) return formaterNombre(valeur, langue, decimales ?? 6);
   const options: Intl.NumberFormatOptions = { style: 'currency', currency: devise };
   if (decimales !== undefined) {
     options.minimumFractionDigits = decimales;
     options.maximumFractionDigits = decimales;
+  } else {
+    const usuelles = decimalesDeDevise(devise);
+    options.minimumFractionDigits = usuelles;
+    options.maximumFractionDigits = Math.max(usuelles, 6);
   }
   return formateur(langue, options).format(valeur);
 }

@@ -25,7 +25,10 @@ export function detailDEtape(etape: EtapeDApprobation, fuseau: string): string {
     }
     case 'pending': {
       const noms = (etape.approvers ?? []).map((a) => a.label).join(', ');
-      return `${noms ? `En attente de ${noms}` : 'En attente de décision'}${etape.since ? `, depuis le ${quand(etape.since)}` : ''}`;
+      const depuis = etape.since ? `, depuis le ${quand(etape.since)}` : '';
+      // Liste servie mais vide : personne ne peut décider, l'étape est bloquée. Mieux vaut le dire.
+      if (Array.isArray(etape.approvers) && etape.approvers.length === 0) return `Bloquée : aucun approbateur ne peut décider${depuis}`;
+      return `${noms ? `En attente de ${noms}` : 'En attente de décision'}${depuis}`;
     }
     default:
       return STATUTS[etape.status]?.libelle ?? '';

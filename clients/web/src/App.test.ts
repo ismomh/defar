@@ -78,6 +78,7 @@ describe('workflow et erreurs', () => {
     expect(detailDEtape({ label: 'Chef', status: 'rejected', by: { login: 'A002', label: 'Moussa Fall' } }, 'UTC')).toBe('Rejetée par Moussa Fall');
     expect(detailDEtape({ label: 'Contrôle', status: 'pending', since: '2027-01-04T08:00:00Z', approvers: [{ login: 'A005', label: 'Mariama Ba' }, { login: 'A004', label: 'Ibrahima Sow' }] }, 'Africa/Dakar')).toBe('En attente de Mariama Ba, Ibrahima Sow, depuis le 04/01/2027 08:00');
     expect(detailDEtape({ label: 'Contrôle', status: 'pending' }, 'UTC')).toBe('En attente de décision');
+    expect(detailDEtape({ label: 'Chef', status: 'pending', since: '2027-01-04T08:00:00Z', approvers: [] }, 'UTC')).toBe('Bloquée : aucun approbateur ne peut décider, depuis le 04/01/2027 08:00');
     expect(detailDEtape({ label: 'Direction', status: 'waiting' }, 'UTC')).toBe('À venir');
     expect(detailDEtape({ label: 'Direction', status: 'skipped' }, 'UTC')).toBe('Non requise');
   });

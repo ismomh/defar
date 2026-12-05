@@ -121,7 +121,8 @@ describe('valeurs affichées', () => {
   it("formate d'après le type de l'attribut", () => {
     expect(ecrit('objet', 'Papier')).toBe('Papier');
     expect(ecrit('quantite', 1200)).toBe('1 200');
-    expect(ecrit('taux', 2.5)).toBe('2,50');
+    // L'échelle d'un décimal est un maximum : pas de zéros imposés (comme dans la saisie).
+    expect(ecrit('taux', 2.5)).toBe('2,5');
     expect(ecrit('total', 229500)).toBe('229 500 F CFA');
     expect(ecrit('budget', 1500)).toBe('1 500,00 €');
     expect(ecrit('urgent', true)).toBe('Oui');

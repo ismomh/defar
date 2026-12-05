@@ -35,7 +35,8 @@ export function BarreDEssai() {
   const signaler = (e: unknown) => { message.error(estErreurApi(e) ? e.detail : "L'action n'a pas abouti"); };
   const avance = useMutation({
     mutationFn: (duree: string) => api.avancerHorloge(duree),
-    onSuccess: async (nouvel) => { setInstant(nouvel); await toutRelire(); },
+    // L'avance est faite dès la réponse : la relecture des données de la page suit sans retenir le bouton.
+    onSuccess: (nouvel) => { setInstant(nouvel); void toutRelire(); },
     onError: signaler,
   });
   const remise = useMutation({
