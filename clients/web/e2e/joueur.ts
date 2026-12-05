@@ -84,6 +84,7 @@ export function lireNombre(texte: string): number | null {
 
 export class Joueur {
   readonly constats: Constat[] = [];
+  private debugEnCours = new Map<unknown, string>();
   private noms = new Map<string, Instance>();
   private persona: string | null = null;
   private metas = new Map<string, Objet>();
@@ -111,6 +112,10 @@ export class Joueur {
       this.reponses.push(reponse);
       r.json().then((c) => { reponse.corps = c as Objet; }, () => undefined);
     });
+    page.on('request', (r) => { if (r.url().includes('/api/')) this.debugEnCours.set(r, `${new Date().toISOString()} ${r.method()} ${r.url()}`); });
+    page.on('requestfinished', (r) => { if (r.url().includes('horloge') || r.url().includes('essai')) console.log('DEBUG fini', this.debugEnCours.get(r), r.postData()); this.debugEnCours.delete(r); });
+    page.on('console', (m) => console.log('DEBUG console', m.type(), m.text().slice(0, 200)));
+    page.on('requestfailed', (r) => { console.log('DEBUG échec', this.debugEnCours.get(r), r.failure()?.errorText); this.debugEnCours.delete(r); });
     // Quitter une page dont la saisie n'est pas enregistrée : le navigateur demande, on confirme.
     page.on('dialog', (d) => { void d.accept().catch(() => undefined); });
   }
@@ -720,7 +725,7 @@ export class Joueur {
     const avancer = async (bouton: string, fois: number) => {
       for (let i = 0; i < fois; i += 1) {
         const avant = await horloge.getAttribute('data-instant');
-        await this.page.getByRole('button', { name: bouton, exact: true }).click();
+        try { await this.page.getByRole('button', { name: bouton, exact: true }).click({ timeout: 15000 }); } catch (e) { console.log('DEBUG en cours', JSON.stringify([...this.debugEnCours.values()])); throw e; }
         await expect(horloge).not.toHaveAttribute('data-instant', avant ?? '');
       }
     };
