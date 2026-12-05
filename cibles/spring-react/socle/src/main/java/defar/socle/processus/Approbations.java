@@ -1,0 +1,135 @@
+package defar.socle.processus;
+
+import static defar.socle.donnees.Nommage.citer;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import defar.socle.donnees.Fragment;
+import defar.socle.donnees.Identifiants;
+import defar.socle.donnees.Nommage;
+import defar.socle.donnees.Requete;
+import defar.socle.expressions.Temps;
+import defar.socle.json.Json;
+
+/**
+ * Circuits d'approbation enregistrés dans {@code defar_approbation}. Les étapes sont une colonne
+ * {@code jsonb} : « l'utilisateur est approbateur désigné » se cherche par inclusion
+ * ({@code etapes @> [{"approvers": [login]}]}), sans parcourir les circuits en Java.
+ */
+final class Approbations {
+
+    private static final String TABLE = citer(Nommage.TABLE_APPROBATIONS);
+    private static final String COLONNES = "\"id\", \"entite\", \"enregistrement\", \"workflow\", \"transition\", \"circuit\", \"statut\", "
+            + "\"ouverte_par\", \"ouverte_le\", \"close_par\", \"close_le\", \"etapes\"";
+    private static final String OUVERTE = "\"statut\" = '" + Approbation.OUVERTE + "'";
+
+    private final JdbcTemplate jdbc;
+
+    Approbations(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    void inserer(Approbation a) {
+        jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))",
+                Identifiants.uuid(a.id), a.entite, Identifiants.uuid(a.enregistrement), a.workflow, a.transition, a.circuit, a.statut,
+                a.ouvertePar, instant(a.ouverteLe), a.closePar, instant(a.closeLe), etapes(a));
+    }
+
+    /** Enregistre l'état du circuit et de ses étapes. */
+    void enregistrer(Approbation a) {
+        jdbc.update("UPDATE " + TABLE + " SET \"statut\" = ?, \"close_par\" = ?, \"close_le\" = ?, \"etapes\" = CAST(? AS jsonb) WHERE \"id\" = ?",
+                a.statut, a.closePar, instant(a.closeLe), etapes(a), Identifiants.uuid(a.id));
+    }
+
+    /** Circuit d'un identifiant, verrouillé jusqu'à la fin de la transaction. */
+    Approbation lirePourModifier(String id) {
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"id\" = ? FOR UPDATE",
+                lignes -> lignes.next() ? approbation(lignes) : null, Identifiants.uuid(id));
+    }
+
+    /**
+     * Circuits ouverts sur un enregistrement, dans l'ordre d'ouverture.
+     *
+     * @param verrouiller pour les modifier : ils restent verrouillés jusqu'à la fin de la transaction
+     */
+    List<Approbation> ouvertes(String enregistrement, boolean verrouiller) {
+        if (Identifiants.uuid(enregistrement) == null) {
+            return List.of();
+        }
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"enregistrement\" = ? AND " + OUVERTE + " ORDER BY \"rang\""
+                + (verrouiller ? " FOR UPDATE" : ""), (ligne, n) -> approbation(ligne), Identifiants.uuid(enregistrement));
+    }
+
+    /**
+     * Tous les circuits ouverts, dans l'ordre d'ouverture.
+     *
+     * @param pourModifier verrouillés jusqu'à la fin de la transaction ; ceux qu'une autre transaction
+     *                     tient déjà sont laissés pour le passage suivant
+     */
+    List<Approbation> toutesOuvertes(boolean pourModifier) {
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " ORDER BY \"rang\""
+                + (pourModifier ? " FOR UPDATE SKIP LOCKED" : ""), (ligne, n) -> approbation(ligne));
+    }
+
+    /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? */
+    boolean estApprobateur(String login, String enregistrement) {
+        UUID id = Identifiants.uuid(enregistrement);
+        return id != null && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + TABLE
+                + " WHERE \"enregistrement\" = ? AND \"etapes\" @> CAST(? AS jsonb))", Boolean.class, id, designe(login)));
+    }
+
+    /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'au moins un circuit d'une entité ? */
+    boolean estApprobateurSur(String login, String entite) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + TABLE + " WHERE \"entite\" = ? AND \"etapes\" @> CAST(? AS jsonb))",
+                Boolean.class, entite, designe(login)));
+    }
+
+    /** Condition SQL « l'utilisateur est approbateur désigné d'un circuit de cette ligne ». */
+    Fragment conditionApprobateur(String login, Requete requete) {
+        return new Fragment("EXISTS (SELECT 1 FROM " + TABLE + " a WHERE a.\"enregistrement\" = " + requete.colonne(Nommage.ID)
+                + " AND a.\"etapes\" @> CAST(? AS jsonb))", List.of(designe(login)));
+    }
+
+    /** Identifiants des enregistrements qui attendent une décision de l'utilisateur. */
+    List<String> enAttenteDe(String login) {
+        String attendue = Json.ecrire(List.of(Map.of("status", Approbation.Etape.OUVERTE, "approvers", List.of(login))));
+        return jdbc.queryForList("SELECT CAST(\"enregistrement\" AS text) FROM " + TABLE + " WHERE " + OUVERTE
+                + " AND \"etapes\" @> CAST(? AS jsonb) GROUP BY \"enregistrement\" ORDER BY min(\"rang\")", String.class, attendue);
+    }
+
+    /** Motif d'inclusion : une étape dont les approbateurs comprennent l'utilisateur. */
+    private static String designe(String login) {
+        return Json.ecrire(List.of(Map.of("approvers", List.of(login))));
+    }
+
+    private static String etapes(Approbation a) {
+        return Json.ecrire(a.etapes.stream().map(Approbation.Etape::enJson).toList());
+    }
+
+    private static OffsetDateTime instant(String iso) {
+        return iso == null ? null : Temps.lireInstant(iso, ZoneOffset.UTC).atOffset(ZoneOffset.UTC);
+    }
+
+    private static String iso(ResultSet ligne, String colonne) throws SQLException {
+        OffsetDateTime instant = ligne.getObject(colonne, OffsetDateTime.class);
+        return instant == null ? null : Temps.iso(instant.toInstant());
+    }
+
+    private static Approbation approbation(ResultSet ligne) throws SQLException {
+        List<Approbation.Etape> etapes = Workflows.liste(Json.lire(ligne.getString("etapes"))).stream()
+                .map(e -> Approbation.Etape.deJson(Workflows.objet(e))).collect(Collectors.toCollection(ArrayList::new));
+        return new Approbation(ligne.getString("id"), ligne.getString("entite"), ligne.getString("enregistrement"), ligne.getString("workflow"),
+                ligne.getString("transition"), ligne.getString("circuit"), ligne.getString("statut"), ligne.getString("ouverte_par"),
+                iso(ligne, "ouverte_le"), ligne.getString("close_par"), iso(ligne, "close_le"), etapes);
+    }
+}

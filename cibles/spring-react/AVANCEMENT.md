@@ -11,7 +11,9 @@ cibles/spring-react/outils/postgres-local.sh demarrer        # affiche la ligne 
 export DEFAR_TEST_JDBC_URL='jdbc:postgresql://127.0.0.1:55432/postgres?user=defar'
 mvn -q -f cibles/spring-react/pom.xml verify                  # tous les tests, base comprise
 cibles/spring-react/outils/postgres-local.sh arreter
-cibles/spring-react/outils/modeles-de-test.sh                 # régénère le modèle résolu de gestion-salles lu par les tests
+cibles/spring-react/outils/modeles-de-test.sh                 # régénère le modèle résolu de gestion-salles (tests et application d'essai)
+cibles/spring-react/outils/essai-gestion-salles.sh            # application d'essai sur 127.0.0.1:18201
+cibles/spring-react/outils/comparer-avec-reference.sh         # comparaison différentielle avec le moteur de référence
 ```
 
 Sans `DEFAR_TEST_JDBC_URL`, les tests qui demandent une base sont **ignorés** et le disent sur la sortie
@@ -156,8 +158,7 @@ String sql = "SELECT … FROM " + jointures.origine() + jointures.sql() + " WHER
   « É » que si la base a un `LC_CTYPE` UTF-8 (`C.UTF-8`, comme la grappe locale) : avec `C` tout court le
   cas « COMITÉ » échouerait. À imposer à la création de la base de production.
 - **Ordre des textes** : les comparaisons de textes portent `COLLATE "C"` (ordre des points de code, comme
-  en mémoire). Le **tri** des listes du moteur de référence suit une autre règle (`localeCompare('fr')`) : à
-  traiter par l'étape données.
+  en mémoire). Le **tri** des listes suit `localeCompare('fr')` : collation ICU `defar_tri` (étape 2).
 - **Fuseau de la session** : les tests règlent `SET TIME ZONE 'Pacific/Kiritimati'` pour prouver que rien
   n'en dépend ; les instants sont liés en `OffsetDateTime` UTC, `today` est calculé en Java.
 - **`Json.lire` rend des valeurs immuables** (`Map` et `List` non modifiables) : copier avant de modifier.
@@ -172,18 +173,87 @@ String sql = "SELECT … FROM " + jointures.origine() + jointures.sql() + " WHER
 - `Modele` garde telles quelles (valeurs JSON immuables) les rubriques `features`, `screens`, `workflows`,
   `events`, `subscriptions`, `notifications`, `menu`, `roles`, `modules`, `elements` : à typer par l'étape
   qui les exécute. Les contraintes d'une entité (`Entite.contraintes`) sont aussi des objets JSON.
-- Interfaces des îlots (paquetage `ilots`) : seule existe `donnees.FiltresAImplementer`, le point de
-  branchement des filtres à implémenter ; le moteur l'implémentera au-dessus de ses îlots.
+- Îlots : `validation`, `condition`, `computation`, `filter` sont posés (paquetage `ilots`) ; `approver` et
+  `reaction` restent à l'étape processus.
 - Filtre de l'API (`filter`) sur un attribut calculé : `400` ici, accepté par le moteur de référence.
 - Égalité d'une colonne de texte et d'une colonne de relation (identifiant écrit dans un texte) : tenue pour
   fausse sauf si les deux sont vides ; en mémoire elle serait vraie si le texte est l'identifiant.
 
-## Étape 2 — Données (en cours)
+## Étape 2 — Données (terminée, sans le processus)
 
-Contrôles de l'étape 1 relancés le 5 décembre 2026 : `mvn -q clean verify` avec la base, sortie 0.
+### Fait et vérifié (5 décembre 2026)
 
-En cours (rien n'est encore vérifié) : magasin SQL (`donnees.Magasin`, `donnees.Requete`), moteur
-(`moteur.*` : sessions, droits, écriture, validation, lecture, listes, chargement), îlots (`ilots.*`), API
-(`api.Routeur`, `api.ControleurApi`), mode essai (`essai.*`), application d'essai de gestion-salles.
-Le workflow et les événements ne sont pas portés : le moteur les appelle par l'interface
-`processus.Processus`, dont la mise en œuvre par défaut (`SansProcessus`) ne fait rien.
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -q -o -f cibles/spring-react/pom.xml clean verify` | sortie 0 ; 767 tests, 0 échec, 0 ignoré |
+| Scénarios de gestion-salles sur l'application d'essai | `outils/essai-gestion-salles.sh` puis `npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18201` | 7 réussis sur 20 (liste ci-dessous) ; les 13 autres demandent le workflow |
+| Comparaison différentielle avec le moteur de référence | `cibles/spring-react/outils/comparer-avec-reference.sh [--sans-construire] [--details]` | 3771 requêtes, 5 personas, 5 entités, aucun écart non expliqué |
+
+Scénarios réussis : `saisie-controlee`, `double-reservation-refusee`, `creneaux-qui-se-suivent` (tenu à
+l'écart), `chacun-ses-reservations`, `administration-des-salles`, `recherche-et-tri-des-salles`,
+`annuaire-en-lecture`. Les 13 autres échouent sur une transition (`not-implemented` : « cette application
+n'a pas de moteur de processus »), sur `_allowed.transitions`, une approbation, un événement ou une
+notification : ils reviennent à l'étape processus.
+
+Écarts expliqués de la comparaison (le script les classe ; tout autre écart le fait échouer) :
+`_allowed.transitions` (225) et `_approval` (126), visibilité d'un enregistrement par son approbateur
+désigné (69), partie à implémenter de workflow ou d'événement (1) : étape processus. Attribut calculé
+(`duree`) dans un tri ou un filtre (20) : `400` ici, évalué en mémoire par la référence (point à trancher).
+
+### Application d'essai
+
+```sh
+cibles/spring-react/outils/postgres-local.sh demarrer
+cibles/spring-react/outils/essai-gestion-salles.sh            # construit, crée la base defar_gestion_salles, écoute sur 127.0.0.1:18201
+cibles/spring-react/outils/arreter-port.sh 18201              # arrête ce qui écoute sur le port
+```
+
+`applications/gestion-salles/` est l'application fabriquée d'essai : un `pom.xml` qui dépend du socle et
+ajoute aux sources les dossiers `implementations/spring-react/` de `reservations` et de `rh-socle`, le
+modèle résolu et le jeu d'essai (`src/main/resources/defar/`, écrits par `outils/modeles-de-test.sh`).
+Profil `essai` : authentification HTTP Basic (le nom d'utilisateur est un persona, par son nom ou son
+identifiant de connexion ; le mot de passe est ignoré), schéma recréé et jeu d'essai chargé au démarrage,
+routes `/api/essai/*`. Port (`DEFAR_ESSAI_PORT`) et base (`DEFAR_ESSAI_JDBC_URL`) se changent par
+l'environnement.
+
+### Correspondance avec le moteur de référence (étape 2)
+
+| JavaScript | Java |
+|---|---|
+| `magasin.js` | `donnees.Magasin` (SQL paramétré, unité de travail par fil, suppression logique, `_ordre`), `donnees.Requete`, `donnees.Identifiants` |
+| `moteur.js` : sessions, droits, `ouvrirSession`, `accesEntite` | `moteur.Session`, `moteur.Acces`, `moteur.Vue` |
+| `moteur.js` : `creer`, `modifier`, `supprimer`, `valeursParDefaut`, `verifier` | `moteur.Ecriture`, `moteur.Validation` |
+| `moteur.js` : `lire`, `lister`, relations, conditions d'écran | `moteur.Lecture`, `moteur.ParametresDeListe` |
+| `moteur.js` : `reinitialiser`, jeu d'essai | `moteur.Chargement` |
+| `probleme.js` | `moteur.Probleme` (RFC 9457) |
+| `meta.js` | `api.Meta` (`defar-meta/1`) |
+| `api.js` (routes) / `serveur.js` (HTTP) | `api.Routeur` / `api.ControleurApi` |
+| `implementations/reference/*.js` | `ilots.*` : `@Ilot("<module>:rules.<nom>")` sur une classe qui implémente `IlotValidation`, `IlotCondition`, `IlotCalcul` ou `IlotFiltre` |
+| workflow, approbations, événements, notifications, tâches | interface `moteur.Processus` ; `SansProcessus` par défaut (transitions `500 not-implemented`, listes vides) |
+
+### Choix
+
+- Le processus est derrière `moteur.Processus` : l'étape 3 fournit son bean, rien d'autre ne change.
+- Identifiant d'un enregistrement créé : UUID aléatoire ; ceux du jeu d'essai sont déduits de leur clé
+  (`Identifiants.deTexte`, même calcul que `identifiantDe` en JavaScript) pour que la comparaison les
+  apparie. Le comparateur apparie les identifiants créés par la réponse `201`.
+- Attributs calculés dans `sort`, `filter` ou `q` : refusés (`400`), aucune colonne n'existe. Voir
+  « points à trancher ».
+- Tri des listes : collation ICU `defar_tri` (ordre français, comme `localeCompare('fr')`), créée avec le
+  schéma ; les comparaisons de filtres restent en `COLLATE "C"`.
+- Pas de CORS (le client est servi par la même origine) ; le contrat ne le demande pas.
+- Démarrage hors essai : le schéma n'est pas créé (les migrations viennent avec l'étape production).
+- Restent à l'étape processus : `rh-socle:managerOf` (usage `approver`), les réactions, `awaitingDecision`.
+
+### Pièges
+
+- **Spring Boot 4** : les auto-configurations JDBC sont sous `org.springframework.boot.jdbc.autoconfigure` ;
+  `SocleMoteurAutoConfiguration` s'ordonne après elles par `afterName`.
+- **Nom des îlots** : `@Ilot` porte `@AliasFor(annotation = Component.class)` ; la référence de l'élément
+  devient le nom du bean, et le balayage ne prend que `defar.ilots.*` annotés `@Ilot`.
+- **MockMvc autonome** : un dépôt de fichier se simule avec `MockPart` (pas `MockMultipartFile`, invisible
+  à `getParts()`), et une adresse avec `+` se passe par `URI.create` pour garder la requête brute.
+- **`ss` absent** de l'environnement : `outils/arreter-port.sh` passe par `lsof`.
+- **Scénarios par HTTP** : `npm run scenarios` demande `--catalogue examples/catalogue` pour gestion-salles.
+- **Champ `key` du méta** : la référence l'écrit même `null` ; l'omettre est un écart.
+- **Tri sur un attribut fichier** : la référence le trie comme vide ; ne pas suivre la relation.

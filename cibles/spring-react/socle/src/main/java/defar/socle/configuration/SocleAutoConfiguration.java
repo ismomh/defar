@@ -19,8 +19,7 @@ import defar.socle.ilots.Ilot;
 import defar.socle.ilots.Ilots;
 import defar.socle.modele.ChargeurModele;
 import defar.socle.modele.Modele;
-import defar.socle.moteur.Processus;
-import defar.socle.moteur.SansProcessus;
+import defar.socle.processus.MoteurDeProcessus;
 
 /**
  * Auto-configuration du socle : une application fabriquée dépend du socle et range son modèle résolu
@@ -59,15 +58,8 @@ public class SocleAutoConfiguration {
     @ConditionalOnMissingBean
     Ilots ilots(ApplicationContext contexte, Modele modele) {
         Ilots ilots = new Ilots(contexte.getBeansWithAnnotation(Ilot.class).values());
-        modele.aImplementer().stream().filter(partie -> ilots.de(partie.element()) == null)
+        modele.aImplementer().stream().filter(partie -> ilots.de(partie.element()) == null && !MoteurDeProcessus.ILOTS_INTEGRES.contains(partie.element()))
                 .forEach(partie -> JOURNAL.warn("Partie à implémenter sans implémentation : {} ({})", partie.element(), partie.usage().code()));
         return ilots;
-    }
-
-    /** Sans moteur de workflow ni d'événements : aucune transition, rien n'est émis. */
-    @Bean
-    @ConditionalOnMissingBean
-    Processus processus() {
-        return new SansProcessus();
     }
 }

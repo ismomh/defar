@@ -26,6 +26,8 @@ public final class Temps {
     private static final Pattern INSTANT = Pattern.compile(
             "(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?)?(Z|[+-]\\d{2}:?\\d{2})?");
     private static final Pattern HEURE = Pattern.compile("(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?)?");
+    private static final Pattern DUREE = Pattern.compile("^P(?!$)(?:(\\d+)Y)?(?:(\\d+)M)?(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?=\\d)(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?$");
+    private static final long[] MILLISECONDES = {365L * 86_400_000, 30L * 86_400_000, 7L * 86_400_000, 86_400_000, 3_600_000, 60_000, 1_000};
 
     private static final DateTimeFormatter ECRITURE_INSTANT =
             DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
@@ -91,6 +93,23 @@ public final class Temps {
     /** Date « AAAA-MM-JJ » d'un instant dans un fuseau. */
     public static String dateDansFuseau(Instant instant, ZoneId fuseau) {
         return ecrireDate(instant.atZone(fuseau).toLocalDate());
+    }
+
+    /**
+     * Durée ISO 8601 (P2D, PT4H, P1W…) en millisecondes ; {@code null} si ce n'en est pas une. Les durées
+     * sont fixes : un jour vaut 24 heures, une semaine 7 jours, un mois 30 jours, une année 365 jours
+     * ({@code dureeEnMs} de {@code src/execution/commun.js}).
+     */
+    public static Long dureeEnMs(Object duree) {
+        Matcher m = duree instanceof String texte ? DUREE.matcher(texte) : null;
+        if (m == null || !m.matches()) {
+            return null;
+        }
+        long total = 0;
+        for (int i = 0; i < MILLISECONDES.length; i++) {
+            total += m.group(i + 1) == null ? 0 : Long.parseLong(m.group(i + 1)) * MILLISECONDES[i];
+        }
+        return total;
     }
 
     /** Écriture « AAAA-MM-JJ » d'une date. */

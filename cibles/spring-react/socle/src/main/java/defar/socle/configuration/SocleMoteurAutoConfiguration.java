@@ -3,6 +3,7 @@ package defar.socle.configuration;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -29,7 +30,8 @@ import defar.socle.ilots.Ilots;
 import defar.socle.modele.JeuDEssai;
 import defar.socle.modele.Modele;
 import defar.socle.moteur.Moteur;
-import defar.socle.moteur.Processus;
+import defar.socle.processus.MoteurDeProcessus;
+import defar.socle.processus.ReprisePeriodique;
 
 /**
  * Moteur et API du socle, dès qu'il y a un modèle et une base. Le profil Spring {@code essai}, jamais
@@ -56,8 +58,19 @@ public class SocleMoteurAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    Moteur moteur(Modele modele, Magasin magasin, Ilots ilots, Processus processus, ObjectProvider<JeuDEssai> essai) {
-        return new Moteur(modele, magasin, ilots, processus, essai.getIfAvailable());
+    Moteur moteur(Modele modele, Magasin magasin, Ilots ilots, ObjectProvider<JeuDEssai> essai) {
+        return new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, essai.getIfAvailable());
+    }
+
+    /**
+     * Hors essai : échéances des circuits et événements restés en attente, traités à intervalle régulier
+     * ({@code defar.processus.reprise}, une minute par défaut).
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @Profile("!" + PROFIL_ESSAI)
+    ReprisePeriodique reprisePeriodique(Moteur moteur, Environment environnement) {
+        return new ReprisePeriodique(moteur, environnement.getProperty("defar.processus.reprise", Duration.class, Duration.ofMinutes(1)));
     }
 
     /** Ce qu'une interface doit savoir pour ouvrir une session en production : la configuration du serveur ({@code defar.oidc.*}). */

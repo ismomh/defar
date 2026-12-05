@@ -158,6 +158,11 @@ public final class Ecriture {
         return valeurs;
     }
 
+    /** Valeurs reçues (ou calculées par le workflow) → valeurs enregistrées ; refus {@code 400} ou {@code 422} si elles sont mal formées. */
+    public Map<String, Object> normaliser(Entite e, Object entree) {
+        return normaliser(e, entree, false);
+    }
+
     /** Sépare les compositions reçues (nom → lignes des enfants) des autres valeurs, qu'elle laisse dans la table donnée. */
     @SuppressWarnings("unchecked")
     private static Map<String, List<Map<String, Object>>> separerCompositions(Entite e, Map<String, Object> valeurs) {
@@ -403,6 +408,36 @@ public final class Ecriture {
             throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
         }
         moteur.processus().cycleDeVie(ref, "updated", avant, apres);
+        return apres;
+    }
+
+    // ---------------------------------------------------------------- écritures du système
+
+    /** Création au nom du système (réaction, API), dans la transaction en cours ; rend l'enregistrement enregistré. */
+    public Map<String, Object> creerParLeSysteme(Entite e, Map<String, Object> valeurs) {
+        return moteur.transaction(() -> creer(Session.SYSTEME, e, valeurs, Options.INTERNE));
+    }
+
+    /** Modification au nom du système (réaction, API), dans la transaction en cours ; rend l'enregistrement enregistré. */
+    public Map<String, Object> modifierParLeSysteme(Entite e, String id, Map<String, Object> valeurs) {
+        return moteur.transaction(() -> modifier(Session.SYSTEME, e, id, valeurs, true));
+    }
+
+    /**
+     * Écrit des changements décidés par le workflow (nouvel état, valeurs exigées par une transition,
+     * action {@code set}, valeurs saisies avec un accord) dans la transaction en cours : nouvelle version,
+     * audit au nom de la session, puis validation de l'enregistrement entier. Rend l'enregistrement écrit.
+     */
+    public Map<String, Object> ecrireParLeProcessus(Session session, Entite e, Map<String, Object> avant, Map<String, Object> changements) {
+        Map<String, Object> apres = new LinkedHashMap<>(avant);
+        apres.putAll(changements);
+        apres.put(Magasin.VERSION, ((Number) avant.get(Magasin.VERSION)).intValue() + 1);
+        auditer(apres, session, false);
+        moteur.magasin.remplacer(e, apres);
+        List<Map<String, Object>> erreurs = validation.valider(e, avant, apres, session, Set.of());
+        if (!erreurs.isEmpty()) {
+            throw Probleme.invalide(erreurs);
+        }
         return apres;
     }
 

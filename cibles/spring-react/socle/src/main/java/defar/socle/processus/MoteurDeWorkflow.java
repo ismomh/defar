@@ -1,0 +1,659 @@
+package defar.socle.processus;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+
+import defar.socle.donnees.Fragment;
+import defar.socle.donnees.Identifiants;
+import defar.socle.donnees.Magasin;
+import defar.socle.donnees.Requete;
+import defar.socle.expressions.Expression;
+import defar.socle.expressions.Temps;
+import defar.socle.expressions.Valeurs;
+import defar.socle.json.Json;
+import defar.socle.modele.Entite;
+import defar.socle.modele.Enumeration;
+import defar.socle.modele.Membre;
+import defar.socle.modele.Regle;
+import defar.socle.moteur.Acces;
+import defar.socle.moteur.Lecture;
+import defar.socle.moteur.Moteur;
+import defar.socle.moteur.Probleme;
+import defar.socle.moteur.Session;
+import defar.socle.moteur.Vue;
+import defar.socle.processus.Workflows.Circuit;
+import defar.socle.processus.Workflows.Transition;
+import defar.socle.processus.Workflows.TransitionDe;
+import defar.socle.processus.Workflows.Workflow;
+
+/**
+ * Workflow : transitions, circuits d'approbation et échéances (portage de
+ * {@code src/execution/workflow.js}, mêmes contrôles dans le même ordre, mêmes messages). Un circuit
+ * s'ouvre quand un enregistrement entre dans l'état de départ d'une transition soumise à approbation ;
+ * il vit dans {@code defar_approbation}.
+ */
+final class MoteurDeWorkflow {
+
+    /** Au-delà, des transitions franchies par approbation s'enchaînent sans fin. */
+    private static final int MAX_TRANSITIONS_AUTOMATIQUES = 20;
+    private static final String DEMANDE = "approval-requested";
+    private static final String RELANCE = "approval-reminder";
+
+    private final Moteur moteur;
+    private final Workflows workflows;
+    private final Approbations approbations;
+    private final Evenements evenements;
+    private final Notifications notifications;
+
+    MoteurDeWorkflow(Moteur moteur, Workflows workflows, Approbations approbations, Evenements evenements, Notifications notifications) {
+        this.moteur = moteur;
+        this.workflows = workflows;
+        this.approbations = approbations;
+        this.evenements = evenements;
+        this.notifications = notifications;
+    }
+
+    /** Définitions d'un circuit enregistré : son workflow, sa transition, son circuit. */
+    private record Definition(Workflow w, Transition t, Circuit circuit) {
+    }
+
+    private Definition definition(Approbation a) {
+        TransitionDe td = workflows.transition(a.entite, a.transition);
+        return new Definition(td.workflow(), td.transition(), td.workflow().circuits().get(a.circuit));
+    }
+
+    private static String login(Session session) {
+        return session.systeme() ? null : session.login();
+    }
+
+    // ---------------------------------------------------------------- lecture
+
+    /** Identifiants des enregistrements qui attendent une décision de l'utilisateur. */
+    List<String> enAttenteDe(Session session) {
+        String login = login(session);
+        return login == null ? List.of() : approbations.enAttenteDe(login);
+    }
+
+    /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? */
+    boolean estApprobateur(Session session, String id) {
+        String login = login(session);
+        return login != null && approbations.estApprobateur(login, id);
+    }
+
+    /** Condition SQL « l'utilisateur est approbateur d'un circuit de cette ligne », ou {@code null} s'il ne l'est d'aucune. */
+    Fragment conditionApprobateur(Session session, Requete requete) {
+        String login = login(session);
+        if (login == null || !approbations.estApprobateurSur(login, requete.entite().ref())) {
+            return null;
+        }
+        return approbations.conditionApprobateur(login, requete);
+    }
+
+    /** Identifiants de connexion dont une décision est attendue sur l'enregistrement, dans l'ordre alphabétique. */
+    List<String> attendus(String id) {
+        Set<String> logins = new TreeSet<>();
+        for (Approbation a : approbations.ouvertes(id, false)) {
+            a.etapes.stream().filter(e -> Approbation.Etape.OUVERTE.equals(e.statut)).forEach(e -> logins.addAll(e.approbateurs));
+        }
+        return List.copyOf(logins);
+    }
+
+    /** Refus de la garde d'une transition, ou {@code null} si elle est satisfaite. */
+    private Probleme garde(Session session, Entite e, Map<String, Object> enr, Transition t) {
+        if (t.quand() == null || Valeurs.estVrai(moteur.evaluer(t.quand(), moteur.vue(e, enr, session), session, null))) {
+            return null;
+        }
+        Regle regle = regleNommee(t.quand().arbre());
+        String message = regle != null && regle.message() != null ? regle.message() : "les conditions de « " + t.libelle() + " » ne sont pas réunies";
+        List<Map<String, Object>> erreurs = new ArrayList<>();
+        if (regle != null) {
+            Map<String, Object> erreur = new LinkedHashMap<>();
+            erreur.put("path", "");
+            erreur.put("code", "rule");
+            erreur.put("rule", regle.ref());
+            erreur.put("message", message);
+            erreurs.add(erreur);
+        }
+        return new Probleme(409, "transition-not-available", message, erreurs);
+    }
+
+    /** Règle nommée qui sert de garde ({@code { "rule": "nom" }}), ou {@code null}. */
+    private Regle regleNommee(Object expr) {
+        if (!(expr instanceof Map<?, ?> objet) || objet.size() != 1 || !objet.containsKey("rule")) {
+            return null;
+        }
+        Object ref = objet.get("rule") instanceof List<?> appel && !appel.isEmpty() ? appel.get(0) : objet.get("rule");
+        return ref instanceof String nom ? moteur.modele().regles().get(nom) : null;
+    }
+
+    /**
+     * L'utilisateur a-t-il le droit de déclencher la transition ?
+     * <ul>
+     * <li>transition soumise à approbation : les approbateurs de l'étape en cours, eux seuls ;</li>
+     * <li>transition de refus d'un circuit ouvert : aussi les approbateurs de l'étape en cours ;</li>
+     * <li>transition avec rôles : un de ces rôles, s'il donne à l'utilisateur accès à cet enregistrement ;</li>
+     * <li>sinon : le droit de modifier l'enregistrement.</li>
+     * </ul>
+     */
+    private boolean autorise(Session session, Workflow w, Transition t, Acces acces, List<Approbation> enCours) {
+        if (session.systeme()) {
+            return true;
+        }
+        String login = session.login();
+        if (t.circuit() != null) {
+            return enCours.stream().anyMatch(a -> a.transition.equals(t.id()) && a.attend(login));
+        }
+        if (enCours.stream().anyMatch(a -> w.circuits().containsKey(a.circuit) && t.id().equals(w.circuits().get(a.circuit).refus()) && a.attend(login))) {
+            return true;
+        }
+        if (!t.roles().isEmpty()) {
+            return acces.roles().stream().anyMatch(r -> t.roles().contains(r.role()));
+        }
+        return acces.modification();
+    }
+
+    /** Transitions que l'utilisateur peut déclencher maintenant sur l'enregistrement. */
+    List<String> transitionsPossibles(Session session, String ref, Map<String, Object> enr, Acces acces) {
+        List<Workflow> deLEntite = workflows.de(ref);
+        if (deLEntite.isEmpty()) {
+            return List.of();
+        }
+        Entite e = moteur.modele().entite(ref);
+        List<Approbation> enCours = session.systeme() ? List.of() : approbations.ouvertes((String) enr.get(Magasin.ID), false);
+        List<String> possibles = new ArrayList<>();
+        for (Workflow w : deLEntite) {
+            for (Transition t : w.transitions()) {
+                if (t.depuis().contains(enr.get(w.champEtat())) && autorise(session, w, t, acces, enCours) && garde(session, e, enr, t) == null) {
+                    possibles.add(t.id());
+                }
+            }
+        }
+        return possibles;
+    }
+
+    /** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */
+    Map<String, Object> approbationEnCours(Session session, String id) {
+        List<Approbation> ouvertes = approbations.ouvertes(id, false);
+        if (ouvertes.isEmpty()) {
+            return null;
+        }
+        Approbation a = ouvertes.get(0);
+        Definition d = definition(a);
+        List<Map<String, Object>> etapes = new ArrayList<>();
+        for (Approbation.Etape s : a.etapes) {
+            boolean ouverte = Approbation.Etape.OUVERTE.equals(s.statut);
+            Map<String, Object> etape = new LinkedHashMap<>();
+            etape.put("label", s.libelle);
+            etape.put("status", s.statut);
+            if (s.par != null) {
+                etape.put("by", utilisateur(s.par));
+            }
+            if (s.le != null) {
+                etape.put("at", s.le);
+            }
+            if (ouverte) {
+                etape.put("since", s.ouverteLe);
+                etape.put("approvers", s.approbateurs.stream().map(this::utilisateur).toList());
+            }
+            etapes.add(etape);
+        }
+        Map<String, Object> approbation = new LinkedHashMap<>();
+        approbation.put("transition", a.transition);
+        approbation.put("transitionLabel", d.t().libelle());
+        approbation.put("circuit", a.circuit);
+        approbation.put("label", d.circuit().libelle());
+        approbation.put("since", a.ouverteLe);
+        approbation.put("steps", etapes);
+        approbation.put("canDecide", !session.systeme() && a.attend(session.login()));
+        return approbation;
+    }
+
+    private Map<String, Object> utilisateur(String login) {
+        Map<String, Object> utilisateur = new LinkedHashMap<>();
+        utilisateur.put("login", login);
+        utilisateur.put("label", moteur.nomDe(login));
+        return utilisateur;
+    }
+
+    /** Écran qui montre un enregistrement de l'entité, parmi ceux auxquels l'utilisateur a accès ; {@code null} sinon. */
+    private String ecranDe(Session session, String ref) {
+        Set<String> fonctionnalites = moteur.fonctionnalitesDe(session);
+        return moteur.modele().ecrans().entrySet().stream()
+                .filter(ecran -> ref.equals(ecran.getValue().get("entity")) && fonctionnalites.contains(ecran.getValue().get("feature")))
+                .min(Comparator.comparingInt(ecran -> rang(ecran.getValue().get("template"))))
+                .map(Map.Entry::getKey).orElse(null);
+    }
+
+    private static int rang(Object gabarit) {
+        return switch (String.valueOf(gabarit)) {
+            case "form", "detail" -> 0;
+            case "masterDetail" -> 1;
+            case "list" -> 3;
+            default -> 2;
+        };
+    }
+
+    /** Étapes d'approbation qui attendent une décision de l'utilisateur ({@code GET /api/tasks}), les plus anciennes d'abord. */
+    List<Map<String, Object>> taches(Session session) {
+        String login = login(session);
+        List<Map<String, Object>> liste = new ArrayList<>();
+        if (login == null) {
+            return liste;
+        }
+        for (Approbation a : approbations.toutesOuvertes(false)) {
+            Entite e = moteur.modele().entite(a.entite);
+            Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
+            if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME)) || !a.attend(login)) {
+                continue;
+            }
+            Definition d = definition(a);
+            for (int i = 0; i < a.etapes.size(); i++) {
+                Approbation.Etape s = a.etapes.get(i);
+                if (!s.attend(login)) {
+                    continue;
+                }
+                Map<String, Object> enregistrement = new LinkedHashMap<>();
+                enregistrement.put("id", enr.get(Magasin.ID));
+                enregistrement.put("_display", moteur.affichage(e, enr));
+                Map<String, Object> tache = new LinkedHashMap<>();
+                tache.put("id", a.id + "." + i);
+                tache.put("entity", a.entite);
+                tache.put("record", enregistrement);
+                tache.put("transition", a.transition);
+                tache.put("transitionLabel", d.t().libelle());
+                if (d.circuit().refus() != null) {
+                    tache.put("reject", d.circuit().refus());
+                }
+                tache.put("step", s.libelle);
+                tache.put("since", s.ouverteLe);
+                Long delai = Temps.dureeEnMs(d.circuit().etapes().get(i).delai());
+                if (delai != null && delai > 0) {
+                    tache.put("late", moteur.maintenant().toEpochMilli() - Instant.parse(s.ouverteLe).toEpochMilli() >= delai);
+                }
+                tache.put("screen", ecranDe(session, a.entite));
+                liste.add(tache);
+            }
+        }
+        liste.sort(Comparator.comparing(tache -> (String) tache.get("since")));
+        return liste;
+    }
+
+    // ---------------------------------------------------------------- circuits d'approbation
+
+    /** Identifiants de connexion désignés par un approbateur : rôle du module, personne nommée ou règle {@code approver}. */
+    private List<String> resoudreApprobateurs(Map<String, Object> approbateur, Vue vue) {
+        if (approbateur == null) {
+            return List.of();
+        }
+        if (approbateur.get("role") instanceof String role) {
+            return moteur.membresDuRole(role);
+        }
+        if (approbateur.get("user") instanceof String utilisateur) {
+            return List.of(utilisateur);
+        }
+        Map<String, Object> params = new LinkedHashMap<>();
+        Workflows.objet(approbateur.get("with")).forEach((nom, v) ->
+                params.put(nom, v instanceof String texte ? texte : moteur.evaluer(Expression.de(v), vue, Session.SYSTEME, null)));
+        Object designes = moteur.appelerRegle((String) approbateur.get("rule"), params, vue, Session.SYSTEME);
+        Set<String> logins = new TreeSet<>();
+        for (Object designe : Notifications.enListe(designes)) {
+            String login = moteur.loginDe(designe);
+            if (login != null) {
+                logins.add(login);
+            }
+        }
+        return List.copyOf(logins);
+    }
+
+    /** Approbateurs d'une étape : ceux que désigne sa définition, moins l'auteur de la demande (sauf auto-approbation permise). */
+    private List<String> approbateursDe(Circuit circuit, Workflows.Etape etape, Approbation a, Vue vue) {
+        List<String> designes = resoudreApprobateurs(etape.approbateur(), vue);
+        return circuit.autoApprobation() || a.ouvertePar == null ? designes : designes.stream().filter(login -> !login.equals(a.ouvertePar)).toList();
+    }
+
+    private void demander(Approbation a, Approbation.Etape etape, Map<String, Object> enr, List<String> logins, String modele) {
+        Entite e = moteur.modele().entite(a.entite);
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("_step", etape.libelle);
+        extra.put("_entity", e.singulier());
+        extra.put("_since", etape.ouverteLe);
+        for (String login : logins) {
+            notifications.notifier(login, modele, moteur.vue(e, enr, Session.SYSTEME), a.entite, (String) enr.get(Magasin.ID), extra);
+        }
+    }
+
+    /**
+     * Ouvre les circuits des transitions soumises à approbation qui partent de l'état de l'enregistrement.
+     *
+     * @param session      l'utilisateur dont l'action a fait entrer l'enregistrement dans cet état (l'auteur
+     *                     de la demande, écarté des approbateurs) ; le système n'écarte personne
+     * @param chargement   chargement de données : pas de notification
+     * @param auteurImpose l'auteur est {@code auteur}, et non l'utilisateur de la session
+     */
+    void ouvrirCircuits(String ref, String id, Session session, boolean chargement, int profondeur, boolean auteurImpose, String auteur) {
+        Entite e = moteur.modele().entite(ref);
+        for (Workflow w : workflows.de(ref)) {
+            for (Transition t : w.transitions()) {
+                Map<String, Object> enr = moteur.magasin().lire(e, id);
+                if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME))) {
+                    return;
+                }
+                if (t.circuit() == null || !t.depuis().contains(enr.get(w.champEtat()))
+                        || approbations.ouvertes(id, false).stream().anyMatch(a -> a.transition.equals(t.id()))) {
+                    continue;
+                }
+                Circuit circuit = w.circuits().get(t.circuit());
+                List<Approbation.Etape> etapes = new ArrayList<>();
+                circuit.etapes().forEach(etape -> etapes.add(new Approbation.Etape(etape.libelle())));
+                Approbation a = new Approbation(Identifiants.nouveau(), ref, id, w.id(), t.id(), circuit.id(), Approbation.OUVERTE,
+                        auteurImpose ? auteur : login(session), moteur.instant(), null, null, etapes);
+                approbations.inserer(a);
+                avancer(a.id, session, chargement, profondeur);
+            }
+        }
+    }
+
+    /**
+     * Fait avancer un circuit : ouvre l'étape suivante (ou toutes, en parallèle), passe celles qui ne
+     * s'appliquent pas, et franchit la transition quand le circuit est complet.
+     */
+    private void avancer(String idApprobation, Session session, boolean silencieux, int profondeur) {
+        Approbation a = approbations.lirePourModifier(idApprobation);
+        Definition d = definition(a);
+        Circuit circuit = d.circuit();
+        Entite e = moteur.modele().entite(a.entite);
+        Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
+        Vue vue = moteur.vue(e, enr, Session.SYSTEME);
+        List<Approbation.Etape> nouvelles = new ArrayList<>();
+        boolean complet;
+        if (circuit.parallele()) {
+            for (int i = 0; i < a.etapes.size(); i++) {
+                if (Approbation.Etape.EN_ATTENTE.equals(a.etapes.get(i).statut)) {
+                    ouvrir(a, circuit, i, vue, nouvelles);
+                }
+            }
+            List<Approbation.Etape> enAttente = a.etapes.stream().filter(s -> Approbation.Etape.OUVERTE.equals(s.statut)).toList();
+            boolean unAccord = a.etapes.stream().anyMatch(s -> Approbation.Etape.APPROUVEE.equals(s.statut));
+            complet = circuit.unSuffit() ? unAccord || enAttente.isEmpty() : enAttente.isEmpty();
+            if (complet) {
+                enAttente.forEach(s -> s.statut = Approbation.Etape.PASSEE);
+            }
+        } else {
+            while (a.etapes.stream().noneMatch(s -> Approbation.Etape.OUVERTE.equals(s.statut))) {
+                int i = premiereEnAttente(a);
+                if (i == -1) {
+                    break;
+                }
+                ouvrir(a, circuit, i, vue, nouvelles);
+            }
+            complet = a.etapes.stream().allMatch(s -> Approbation.Etape.APPROUVEE.equals(s.statut) || Approbation.Etape.PASSEE.equals(s.statut));
+        }
+        approbations.enregistrer(a);
+        if (complet) {
+            franchir(session, e, enr, d.w(), d.t(), Map.of(), true, profondeur + 1, a.ouvertePar);
+        } else if (!silencieux) {
+            nouvelles.forEach(etape -> demander(a, etape, enr, etape.approbateurs, DEMANDE));
+        }
+    }
+
+    private static int premiereEnAttente(Approbation a) {
+        for (int i = 0; i < a.etapes.size(); i++) {
+            if (Approbation.Etape.EN_ATTENTE.equals(a.etapes.get(i).statut)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Ouvre une étape : passée si sa condition ne tient pas, ou faute d'approbateur quand le circuit le permet. */
+    private void ouvrir(Approbation a, Circuit circuit, int i, Vue vue, List<Approbation.Etape> nouvelles) {
+        Workflows.Etape definition = circuit.etapes().get(i);
+        Approbation.Etape etape = a.etapes.get(i);
+        if (definition.quand() != null && !Valeurs.estVrai(moteur.evaluer(definition.quand(), vue, Session.SYSTEME, null))) {
+            etape.statut = Approbation.Etape.PASSEE;
+            return;
+        }
+        List<String> logins = approbateursDe(circuit, definition, a, vue);
+        if (logins.isEmpty() && circuit.passerSansApprobateur()) {
+            etape.statut = Approbation.Etape.PASSEE;
+            return;
+        }
+        etape.statut = Approbation.Etape.OUVERTE;
+        etape.approbateurs = new ArrayList<>(logins);
+        etape.ouverteLe = moteur.instant();
+        nouvelles.add(etape);
+    }
+
+    /** Accord d'un approbateur : son étape est approuvée (en parallèle, toutes les siennes), puis le circuit avance. */
+    private void approuver(Session session, Entite e, Map<String, Object> enr, Workflow w, Transition t, Map<String, Object> valeurs) {
+        Approbation a = approbations.ouvertes((String) enr.get(Magasin.ID), true).stream().filter(x -> x.transition.equals(t.id())).findFirst().orElseThrow();
+        Circuit circuit = w.circuits().get(a.circuit);
+        List<Approbation.Etape> siennes = a.etapes.stream().filter(s -> s.attend(session.login())).toList();
+        for (Approbation.Etape etape : circuit.parallele() ? siennes : siennes.subList(0, Math.min(1, siennes.size()))) {
+            etape.statut = Approbation.Etape.APPROUVEE;
+            etape.par = session.login();
+            etape.le = moteur.instant();
+        }
+        approbations.enregistrer(a);
+        if (!valeurs.isEmpty()) {
+            Map<String, Object> courant = moteur.ecriture().ecrireParLeProcessus(session, e, enr, valeurs);
+            evenements.cycleDeVie(e.ref(), "updated", enr, courant);
+        }
+        avancer(a.id, session, false, 0);
+    }
+
+    /**
+     * Ferme les circuits ouverts d'un enregistrement (suppression, sortie de l'état).
+     *
+     * @param statut     issue imposée, ou {@code null} : franchie, la transition du circuit est approuvée ; sa
+     *                   transition de refus, rejetée ; toute autre, annulée
+     * @param transition transition franchie, ou {@code null}
+     */
+    void fermerCircuits(String id, String statut, String transition, Session session) {
+        String login = login(session);
+        for (Approbation a : approbations.ouvertes(id, true)) {
+            Circuit circuit = definition(a).circuit();
+            String issue = statut != null ? statut
+                    : a.transition.equals(transition) ? Approbation.Etape.APPROUVEE
+                    : transition != null && transition.equals(circuit.refus()) ? Approbation.Etape.REJETEE : Approbation.Etape.ANNULEE;
+            String maintenant = moteur.instant();
+            a.statut = issue;
+            a.closePar = login;
+            a.closeLe = maintenant;
+            for (Approbation.Etape s : a.etapes) {
+                if (!s.enCours()) {
+                    continue;
+                }
+                if (issue.equals(Approbation.Etape.APPROUVEE)) {
+                    s.statut = Approbation.Etape.PASSEE;
+                } else if (issue.equals(Approbation.Etape.REJETEE) && s.attend(login)) {
+                    s.statut = Approbation.Etape.REJETEE;
+                    s.par = login;
+                    s.le = maintenant;
+                } else {
+                    s.statut = Approbation.Etape.ANNULEE;
+                }
+            }
+            approbations.enregistrer(a);
+        }
+    }
+
+    // ---------------------------------------------------------------- transitions
+
+    /** Change l'état de l'enregistrement, exécute les actions de la transaction et ouvre les circuits du nouvel état. */
+    private void franchir(Session session, Entite e, Map<String, Object> enr, Workflow w, Transition t, Map<String, Object> valeurs,
+            boolean parApprobation, int profondeur, String auteur) {
+        if (profondeur > MAX_TRANSITIONS_AUTOMATIQUES) {
+            throw new IllegalStateException("workflow « " + w.id() + " » : les transitions s'enchaînent sans fin");
+        }
+        String id = (String) enr.get(Magasin.ID);
+        Map<String, Object> changements = new LinkedHashMap<>(valeurs);
+        changements.put(w.champEtat(), t.vers());
+        Map<String, Object> courant = moteur.ecriture().ecrireParLeProcessus(session, e, enr, changements);
+        fermerCircuits(id, null, t.id(), session);
+        for (Map<String, Object> action : t.aLaFin()) {
+            if (action.get("set") instanceof Map<?, ?> set) {
+                Object valeur = moteur.evaluer(Expression.de(set.get("value")), moteur.vue(e, courant, session), session, null);
+                Map<String, Object> champ = new LinkedHashMap<>();
+                champ.put((String) set.get("field"), valeur);
+                courant = moteur.ecriture().ecrireParLeProcessus(session, e, courant, moteur.ecriture().normaliser(e, champ));
+            } else if (action.get("notify") instanceof Map<?, ?> notify) {
+                Vue vue = moteur.vue(e, courant, session);
+                for (String login : notifications.destinataires(notify.get("to"), vue, session)) {
+                    notifications.notifier(login, (String) notify.get("template"), vue, e.ref(), id, Map.of());
+                }
+            } else if (action.get("emit") instanceof String evenement) {
+                evenements.emettreDepuis(evenement, e, courant);
+            }
+        }
+        evenements.cycleDeVie(e.ref(), "updated", enr, courant);
+        // L'auteur de la demande est celui qui fait entrer l'enregistrement dans l'état par une transition
+        // ordinaire. Un accord d'approbation ne fait pas de l'approbateur l'auteur : le circuit suivant garde
+        // l'auteur du circuit qui vient d'aboutir, qui reste écarté de ses approbateurs.
+        ouvrirCircuits(e.ref(), id, parApprobation ? Session.SYSTEME : session, false, profondeur, parApprobation, auteur);
+    }
+
+    /**
+     * Déclenche une transition ({@code POST …/transitions/{transition}}, corps {@code { values, _version }}),
+     * dans la transaction en cours. Contrôles, dans l'ordre : enregistrement visible, transition connue,
+     * état de départ, droit de déclencher, version, garde, attributs exigés. Une transition soumise à
+     * approbation enregistre l'accord de l'approbateur ; l'état ne change qu'au dernier accord.
+     */
+    void declencher(Session session, String ref, String id, String idTransition, Map<String, Object> corps) {
+        Entite e = moteur.entite(ref);
+        Lecture.Visible visible = moteur.lecture().visible(session, e, id);
+        Map<String, Object> enr = visible.enr();
+        TransitionDe td = workflows.transition(ref, idTransition);
+        if (td == null) {
+            throw Probleme.introuvable("« " + idTransition + " » n'est pas une transition de « " + e.nom() + " »");
+        }
+        Workflow w = td.workflow();
+        Transition t = td.transition();
+        if (!t.depuis().contains(enr.get(w.champEtat()))) {
+            throw new Probleme(409, "transition-not-available", "« " + t.libelle() + " » n'est pas possible dans l'état « " + libelleEtat(e, w, enr) + " »");
+        }
+        List<Approbation> enCours = session.systeme() ? List.of() : approbations.ouvertes(id, false);
+        if (!autorise(session, w, t, visible.acces(), enCours)) {
+            throw new Probleme(403, "transition-forbidden", "vous ne pouvez pas déclencher « " + t.libelle() + " » sur « " + moteur.affichage(e, enr) + " »");
+        }
+        if (corps.containsKey(Magasin.VERSION) && e.comportements().verrouOptimiste()
+                && !Json.ecrire(corps.get(Magasin.VERSION)).equals(Json.ecrire(enr.get(Magasin.VERSION)))) {
+            throw new Probleme(409, "conflict", "cet enregistrement a été modifié entre-temps : rechargez-le");
+        }
+        Probleme refus = garde(session, e, enr, t);
+        if (refus != null) {
+            throw refus;
+        }
+        Map<String, Object> valeurs = moteur.ecriture().normaliser(e, corps.get("values") == null ? Map.of() : corps.get("values"));
+        for (String nom : valeurs.keySet()) {
+            if (!t.exige().contains(nom)) {
+                throw Probleme.mauvaiseRequete("« " + nom + " » n'est pas attendu par la transition « " + t.libelle() + " »");
+            }
+        }
+        List<Map<String, Object>> manquants = new ArrayList<>();
+        for (String nom : t.exige()) {
+            Object valeur = valeurs.containsKey(nom) ? valeurs.get(nom) : enr.get(nom);
+            if (vide(valeur)) {
+                Membre m = e.membre(nom);
+                manquants.add(Probleme.erreur(nom, "required", "« " + (m != null ? m.libelle() : nom) + " » est obligatoire pour « " + t.libelle() + " »"));
+            }
+        }
+        if (!manquants.isEmpty()) {
+            throw Probleme.invalide(manquants);
+        }
+        // Le système franchit une transition soumise à approbation sans attendre les approbateurs.
+        if (t.circuit() != null && !session.systeme()) {
+            approuver(session, e, enr, w, t, valeurs);
+        } else {
+            franchir(session, e, enr, w, t, valeurs, false, 0, null);
+        }
+    }
+
+    private String libelleEtat(Entite e, Workflow w, Map<String, Object> enr) {
+        Object etat = enr.get(w.champEtat());
+        Membre m = e.membre(w.champEtat());
+        Enumeration enumeration = m == null || m.enumeration() == null ? null : moteur.modele().enumerations().get(m.enumeration());
+        if (enumeration != null) {
+            for (Enumeration.Valeur valeur : enumeration.valeurs()) {
+                if (valeur.code().equals(etat)) {
+                    return valeur.libelle();
+                }
+            }
+        }
+        return String.valueOf(etat);
+    }
+
+    private static boolean vide(Object valeur) {
+        return valeur == null || "".equals(valeur) || (valeur instanceof List<?> liste && liste.isEmpty());
+    }
+
+    // ---------------------------------------------------------------- échéances
+
+    /**
+     * Traite les échéances des étapes en attente, dans la transaction en cours : relances ({@code remind})
+     * à chaque délai écoulé, escalade ({@code escalate}) au premier, et nouvelle recherche d'approbateurs
+     * pour une étape qui n'en avait trouvé aucun. Les circuits qu'une autre transaction tient sont laissés
+     * au passage suivant.
+     */
+    void echeances() {
+        long maintenant = moteur.maintenant().toEpochMilli();
+        for (Approbation a : approbations.toutesOuvertes(true)) {
+            Entite e = moteur.modele().entite(a.entite);
+            Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
+            if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME))) {
+                continue;
+            }
+            Circuit circuit = definition(a).circuit();
+            Vue vue = moteur.vue(e, enr, Session.SYSTEME);
+            boolean change = false;
+            for (int i = 0; i < a.etapes.size(); i++) {
+                Approbation.Etape etape = a.etapes.get(i);
+                if (!Approbation.Etape.OUVERTE.equals(etape.statut)) {
+                    continue;
+                }
+                Workflows.Etape def = circuit.etapes().get(i);
+                if (etape.approbateurs.isEmpty()) {
+                    List<String> trouves = approbateursDe(circuit, def, a, vue);
+                    if (!trouves.isEmpty()) {
+                        etape.approbateurs = new ArrayList<>(trouves);
+                        change = true;
+                        demander(a, etape, enr, trouves, DEMANDE);
+                    }
+                    continue;
+                }
+                Long delai = Temps.dureeEnMs(def.delai());
+                if (delai == null || delai == 0) {
+                    continue;
+                }
+                long ecoulees = Math.floorDiv(maintenant - Instant.parse(etape.ouverteLe).toEpochMilli(), delai);
+                if ("remind".equals(def.aEcheance())) {
+                    while (etape.relances < ecoulees) {
+                        etape.relances++;
+                        change = true;
+                        demander(a, etape, enr, etape.approbateurs, RELANCE);
+                    }
+                } else if ("escalate".equals(def.aEcheance()) && ecoulees >= 1 && !etape.escaladee) {
+                    // L'escalade ajoute des approbateurs : ceux de départ peuvent toujours décider.
+                    Set<String> deja = new LinkedHashSet<>(etape.approbateurs);
+                    List<String> ajoutes = resoudreApprobateurs(def.escaladeVers(), vue).stream()
+                            .filter(login -> !deja.contains(login) && (circuit.autoApprobation() || !Objects.equals(login, a.ouvertePar))).toList();
+                    etape.escaladee = true;
+                    etape.approbateurs.addAll(ajoutes);
+                    change = true;
+                    demander(a, etape, enr, ajoutes, DEMANDE);
+                }
+            }
+            if (change) {
+                approbations.enregistrer(a);
+            }
+        }
+    }
+}

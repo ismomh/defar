@@ -428,9 +428,14 @@ public final class Lecture {
             } catch (ErreurFiltre erreur) {
                 throw Probleme.mauvaiseRequete("tri : " + erreur.getMessage());
             }
-            boolean enregistrement = colonne.nature() == Nature.REFERENCE && !chemin.equals(Magasin.ID) && !chemin.endsWith("." + Magasin.ID);
+            boolean identifiant = chemin.equals(Magasin.ID) || chemin.endsWith("." + Magasin.ID);
+            if (colonne.nature() == Nature.REFERENCE && !identifiant && colonne.relation() == null) {
+                // Un fichier n'a pas de texte d'affichage : le moteur de référence le trie comme une valeur vide.
+                continue;
+            }
+            boolean enregistrement = colonne.nature() == Nature.REFERENCE && !identifiant;
             Fragment valeur = enregistrement
-                    ? affichageSql(colonne.relation() != null ? requete.jointures().suivre(colonne.depuis(), colonne.relation()) : colonne.depuis())
+                    ? affichageSql(requete.jointures().suivre(colonne.depuis(), colonne.relation()))
                     : Fragment.de(colonne.sql());
             String sens = decroissant ? " DESC" : " ASC";
             requete.trier(Fragment.assembler("(", valeur, " IS NULL)"));

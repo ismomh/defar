@@ -182,8 +182,10 @@ public final class SchemaSql {
 
     /**
      * Tables du système, calquées sur celles du moteur de référence ({@code _events}, {@code _approvals},
-     * {@code _notifications}, {@code _failures}, {@code _files}). Les valeurs structurées (charge d'un
-     * événement, étapes d'un circuit) sont en {@code jsonb}.
+     * {@code _notifications}, {@code _failures}, {@code _files}). Les étapes d'un
+     * circuit sont en {@code jsonb} (on y cherche les approbateurs) ; la charge d'un événement et les erreurs
+     * d'un échec en {@code json}, qui garde l'ordre des champs tel qu'il a été écrit. L'enregistrement d'un
+     * événement ou d'une notification est un texte : un tiers peut le désigner par un identifiant quelconque.
      */
     private void systeme() {
         String ordre = citer("rang") + " bigint NOT NULL DEFAULT nextval('" + Nommage.SEQUENCE_ORDRE + "')";
@@ -201,8 +203,8 @@ public final class SchemaSql {
                 citer("evenement") + " text NOT NULL",
                 citer("version") + " integer NOT NULL",
                 citer("entite") + " text",
-                citer("enregistrement") + " uuid",
-                citer("charge") + " jsonb NOT NULL",
+                citer("enregistrement") + " text",
+                citer("charge") + " json NOT NULL",
                 citer("emis_le") + " timestamptz NOT NULL",
                 citer("livre") + " boolean NOT NULL DEFAULT false")));
         // La livraison et la reprise périodique lisent les événements en attente, dans l'ordre d'émission.
@@ -234,7 +236,7 @@ public final class SchemaSql {
                 citer("sujet") + " text",
                 citer("corps") + " text",
                 citer("entite") + " text",
-                citer("enregistrement") + " uuid",
+                citer("enregistrement") + " text",
                 citer("ecran") + " text",
                 citer("emise_le") + " timestamptz NOT NULL",
                 citer("lue") + " boolean NOT NULL DEFAULT false")));
@@ -248,7 +250,7 @@ public final class SchemaSql {
                 citer("survenu_le") + " timestamptz NOT NULL",
                 citer("code") + " text NOT NULL",
                 citer("message") + " text",
-                citer("erreurs") + " jsonb NOT NULL")));
+                citer("erreurs") + " json NOT NULL")));
     }
 
     // ---------------------------------------------------------------- instructions

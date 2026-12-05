@@ -10,16 +10,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Requete;
+import defar.socle.expressions.Temps;
 import defar.socle.json.ErreurJson;
 import defar.socle.json.Json;
+import defar.socle.modele.ApiDeclaree;
 import defar.socle.modele.Entite;
 import defar.socle.modele.JeuDeDonnees;
 import defar.socle.modele.Modele;
@@ -38,8 +38,6 @@ import defar.socle.moteur.Vue;
 public final class Routeur {
 
     private static final Logger JOURNAL = LoggerFactory.getLogger(Routeur.class);
-    private static final Pattern DUREE = Pattern.compile("^P(?!$)(?:(\\d+)Y)?(?:(\\d+)M)?(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?=\\d)(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?$");
-    private static final long[] MILLISECONDES = {365L * 86_400_000, 30L * 86_400_000, 7L * 86_400_000, 86_400_000, 3_600_000, 60_000, 1_000};
     private static final String TOUTES = "*";
 
     private final Moteur moteur;
@@ -131,7 +129,7 @@ public final class Routeur {
             return Reponse.sansCorps();
         });
         route("POST", "data/:module/:entite/:id/transitions/:transition",
-                c -> Reponse.ok(moteur.transition(c.session(), entite(c), c.p().get("id"), c.p().get("transition"), corpsFacultatif(c.corps()))));
+                c -> Reponse.ok(moteur.transition(c.session(), entite(c), c.p().get("id"), c.p().get("transition"), corpsDeTransition(c.corps()))));
         route("GET", "data/:module/:entite/:id/:relation",
                 c -> Reponse.ok(moteur.lecture().listerLies(c.session(), entite(c), c.p().get("id"), c.p().get("relation"), parametresDeListe(c.requete()))));
 
@@ -179,6 +177,14 @@ public final class Routeur {
         return corps == null ? Map.of() : objet(corps);
     }
 
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> corpsDeTransition(Object corps) {
+        if (corps != null && !(corps instanceof Map<?, ?>)) {
+            throw Probleme.mauvaiseRequete("le corps d'une transition est un objet { values, _version }");
+        }
+        return corps == null ? Map.of() : (Map<String, Object>) corps;
+    }
+
     private static List<String> liste(String valeur) {
         return valeur == null || valeur.isEmpty() ? List.of() : Arrays.stream(valeur.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList();
     }
@@ -224,24 +230,16 @@ public final class Routeur {
 
     private Reponse servir(Contexte c, String visibilite) {
         String ref = c.p().get("module") + ":" + c.p().get("api");
-        Map<?, ?> def = null;
-        String refFonctionnalite = null;
-        for (Map.Entry<String, Map<String, Object>> fonctionnalite : modele.fonctionnalites().entrySet()) {
-            for (Object api : fonctionnalite.getValue().get("api") instanceof List<?> declarees ? declarees : List.of()) {
-                if (def == null && api instanceof Map<?, ?> a && ref.equals(a.get("id"))) {
-                    def = a;
-                    refFonctionnalite = fonctionnalite.getKey();
-                }
-            }
-        }
+        ApiDeclaree api = ApiDeclaree.trouver(modele, ref);
+        Map<String, Object> def = api == null ? null : api.definition();
         if (def == null || !visibilite.equals(def.get("visibility"))
                 || (visibilite.equals("external") && !("v" + Moteur.texte(def.get("version") == null ? 1 : def.get("version"))).equals(c.p().get("version")))) {
             throw Probleme.introuvable("API inconnue : " + ref);
         }
-        if (!moteur.fonctionnalitesDe(c.session()).contains(refFonctionnalite)) {
+        if (!moteur.fonctionnalitesDe(c.session()).contains(api.fonctionnalite())) {
             throw Probleme.interdit("vous n'avez pas accès à l'API « " + (def.get("label") != null ? def.get("label") : c.p().get("api")) + " »");
         }
-        String operation = (String) def.get("operation");
+        String operation = api.operation();
         String attendue = switch (operation) {
             case "list", "read" -> "GET";
             case "update" -> "PATCH";
@@ -254,7 +252,7 @@ public final class Routeur {
             throw Probleme.introuvable("l'API « " + ref + " » (" + operation + ") ne s'appelle pas ainsi");
         }
         String entite = (String) def.get("entity");
-        List<?> champs = def.get("fields") instanceof List<?> declares ? declares : null;
+        List<?> champs = api.champs();
         Session session = c.session();
         return switch (operation) {
             case "list" -> {
@@ -275,8 +273,12 @@ public final class Routeur {
                 moteur.ecriture().supprimer(session, entite, id);
                 yield Reponse.sansCorps();
             }
-            case "transition" -> Reponse.ok(restreindre(champs, moteur.transition(session, entite, id, (String) def.get("transition"), corpsFacultatif(c.corps()))));
-            default -> throw new Probleme(500, "not-implemented", "les opérations « custom » des API déclarées ne sont pas encore prises en charge par ce socle");
+            case "transition" -> Reponse.ok(restreindre(champs, moteur.transition(session, entite, id, (String) def.get("transition"), corpsDeTransition(c.corps()))));
+            default -> {
+                Object reponse = moteur.transaction(() -> moteur.executerApi(api.element(), corpsFacultatif(c.corps()), session));
+                moteur.processus().livrer();
+                yield Reponse.ok(reponse);
+            }
         };
     }
 
@@ -346,7 +348,7 @@ public final class Routeur {
         essai("POST", "horloge", c -> {
             Map<String, Object> corps = objet(c.corps());
             if (corps.containsKey("avancer")) {
-                Long duree = dureeEnMs(corps.get("avancer"));
+                Long duree = Temps.dureeEnMs(corps.get("avancer"));
                 if (duree == null) {
                     throw Probleme.mauvaiseRequete("durée illisible : " + corps.get("avancer"));
                 }
@@ -433,22 +435,6 @@ public final class Routeur {
             jeux.add(new JeuDeDonnees(entite, (List<Map<String, Object>>) lignes));
         }
         return jeux;
-    }
-
-    /**
-     * Durée ISO 8601 (P2D, PT4H, P1W…) en millisecondes ; {@code null} si ce n'en est pas une. Les durées
-     * sont fixes : un jour vaut 24 heures, une semaine 7 jours, un mois 30 jours, une année 365 jours.
-     */
-    static Long dureeEnMs(Object duree) {
-        Matcher m = duree instanceof String texte ? DUREE.matcher(texte) : null;
-        if (m == null || !m.matches()) {
-            return null;
-        }
-        long total = 0;
-        for (int i = 0; i < MILLISECONDES.length; i++) {
-            total += m.group(i + 1) == null ? 0 : Long.parseLong(m.group(i + 1)) * MILLISECONDES[i];
-        }
-        return total;
     }
 
     /** Valeur au bout d'un chemin (« salle.nom ») dans une vue ; {@code null} si une étape manque. */

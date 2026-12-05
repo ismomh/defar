@@ -1,0 +1,485 @@
+#!/usr/bin/env node
+// Comparaison différentielle du socle spring-react avec le moteur de référence : les mêmes requêtes
+// sont envoyées aux deux serveurs, en mode essai, et leurs réponses comparées (statut, corps), aux
+// identifiants des enregistrements créés près. Les deux serveurs tournent déjà sur le même projet
+// (outils/comparer-avec-reference.sh les lance).
+//
+//   node outils/comparer-reference.mjs [--reference http://127.0.0.1:18209] [--socle http://127.0.0.1:18201] [--details]
+//
+// Les requêtes viennent du modèle (servi par /api/meta/app et /api/essai/personas) : pour chaque
+// persona, lectures, listes (tri, filtre, recherche, pagination, fields, screen), valeurs par défaut,
+// créations et modifications invalides membre par membre, suppressions ; puis, quand les entités de
+// l'exemple gestion-salles sont là, des écritures valides et le processus : transitions (permises et
+// refusées), circuits d'approbation, tâches, notifications, échéances, événements et réactions.
+// Code de sortie : 0 sans écart non expliqué, 1 sinon.
+import { parseArgs } from 'node:util';
+
+const { values: options } = parseArgs({
+  options: {
+    reference: { type: 'string', default: 'http://127.0.0.1:18209' },
+    socle: { type: 'string', default: 'http://127.0.0.1:18201' },
+    details: { type: 'boolean', default: false },
+  },
+});
+
+// Écarts expliqués : ils tiennent à un choix du socle signalé dans cibles/spring-react/AVANCEMENT.md.
+// Ils sont comptés à part, jamais tus.
+const RAISONS = {
+  calcule: 'attribut calculé dans un filtre ou un tri : refusé par le socle (aucune colonne), évalué en mémoire par la référence',
+};
+
+/**
+ * Retire d'une paire de réponses ce qu'expliquent des différences connues ; rend les réponses à comparer
+ * et les raisons retenues (sans réponses : l'écart entier est expliqué).
+ */
+function expliquer(reference, socle) {
+  if (reference.status === 200 && socle.status === 400 && /attribut calculé/.test(socle.corps?.detail ?? '')) return { raisons: [RAISONS.calcule] };
+  return { reference, socle, raisons: [] };
+}
+
+/**
+ * Réponses dont les éléments portent des identifiants propres à chaque serveur (circuits, notifications,
+ * événements, échecs) : ils sont appariés par position, comme ceux des enregistrements créés.
+ */
+const IDENTIFIANTS_PROPRES = /^\/api\/(tasks|notifications|essai\/(evenements|notifications|echecs|evenement))(\/|$|\?)/;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// ---------------------------------------------------------------- appels
+
+async function appel(base, methode, chemin, { requete = {}, corps, persona = null } = {}) {
+  const url = new URL(chemin, base);
+  for (const [nom, valeur] of Object.entries(requete)) if (valeur !== undefined && valeur !== null) url.searchParams.set(nom, String(valeur));
+  const entetes = { accept: 'application/json' };
+  if (persona) entetes.authorization = `Basic ${Buffer.from(`${persona}:x`).toString('base64')}`;
+  let body;
+  if (corps !== undefined) {
+    entetes['content-type'] = 'application/json';
+    body = typeof corps === 'string' ? corps : JSON.stringify(corps);
+  }
+  const reponse = await fetch(url, { method: methode, headers: entetes, body });
+  const type = (reponse.headers.get('content-type') ?? '').split(';')[0];
+  const texte = Buffer.from(await reponse.arrayBuffer());
+  let lu = null;
+  if (type.endsWith('json')) lu = texte.length ? JSON.parse(texte.toString('utf8')) : null;
+  else if (texte.length) lu = { contenu: texte.toString('base64'), type };
+  return { status: reponse.status, corps: lu };
+}
+
+/**
+ * Les deux serveurs, et la correspondance entre les identifiants qu'ils donnent aux enregistrements
+ * créés pendant la comparaison (ceux des données d'essai sont les mêmes de part et d'autre).
+ */
+class Paire {
+  constructor() {
+    this.versSocle = new Map();
+    this.versReference = new Map();
+    this.comparaisons = 0;
+    this.ecarts = [];
+    this.expliques = new Map();
+  }
+
+  oublier() {
+    this.versSocle.clear();
+    this.versReference.clear();
+  }
+
+  associer(idReference, idSocle) {
+    if (typeof idReference !== 'string' || typeof idSocle !== 'string' || idReference === idSocle) return;
+    this.versSocle.set(idReference, idSocle);
+    this.versReference.set(idSocle, idReference);
+  }
+
+  /** Remplace, dans une valeur, des identifiants selon une table (identifiant entier, ou ses six derniers caractères en fin de texte). */
+  static traduire(v, table) {
+    if (Array.isArray(v)) return v.map((x) => Paire.traduire(x, table));
+    if (estObjet(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Paire.traduire(x, table)]));
+    if (typeof v !== 'string') return v;
+    if (table.has(v)) return table.get(v);
+    let texte = v;
+    for (const [de, vers] of table) {
+      if (texte.includes(de)) texte = texte.split(de).join(vers);
+      else if (texte.endsWith(` ${de.slice(-6)}`)) texte = `${texte.slice(0, -6)}${vers.slice(-6)}`;
+    }
+    return texte;
+  }
+
+  /** Envoie la même requête aux deux serveurs et compare les réponses. */
+  async comparer(libelle, methode, chemin, appelOptions = {}) {
+    const versSocle = (v) => Paire.traduire(v, this.versSocle);
+    const reference = await appel(options.reference, methode, chemin, appelOptions);
+    const socle = await appel(options.socle, methode, versSocle(chemin), {
+      ...appelOptions,
+      requete: versSocle(appelOptions.requete ?? {}),
+      corps: appelOptions.corps === undefined ? undefined : versSocle(appelOptions.corps),
+    });
+    if (reference.status === 201 && socle.status === 201) this.associer(reference.corps?.id, socle.corps?.id);
+    if (IDENTIFIANTS_PROPRES.test(chemin)) this.apparier(reference.corps, socle.corps);
+    const vu = { status: socle.status, corps: Paire.traduire(socle.corps, this.versReference) };
+    this.comparaisons += 1;
+    const explication = expliquer({ status: reference.status, corps: reference.corps }, vu);
+    for (const raison of explication.raisons) this.expliques.set(raison, (this.expliques.get(raison) ?? 0) + 1);
+    if (!explication.reference) return { reference, socle: vu };
+    for (const ecart of differences(explication.reference, explication.socle)) {
+      this.ecarts.push({ libelle, requete: `${methode} ${chemin}${appelOptions.requete ? ` ${JSON.stringify(appelOptions.requete)}` : ''}${appelOptions.persona ? ` (${appelOptions.persona})` : ''}`, ...ecart });
+    }
+    return { reference, socle: vu };
+  }
+
+  /** Apparie par position les identifiants propres des éléments (id, eventId ; « circuit.étape » pour une tâche). */
+  apparier(reference, socle) {
+    const elements = (corps) => (Array.isArray(corps?.items) ? corps.items : estObjet(corps) ? [corps] : []);
+    const [a, b] = [elements(reference), elements(socle)];
+    a.slice(0, b.length).forEach((x, i) => {
+      for (const champ of ['id', 'eventId']) {
+        const [de, vers] = [String(x?.[champ] ?? ''), String(b[i]?.[champ] ?? '')];
+        const [racineDe, racineVers] = [de.split('.')[0], vers.split('.')[0]];
+        if (UUID.test(racineDe) && UUID.test(racineVers) && !this.versSocle.has(racineDe) && !this.versReference.has(racineVers)) this.associer(racineDe, racineVers);
+      }
+    });
+  }
+
+  async reinitialiser(corps = {}) {
+    this.oublier();
+    await this.comparer('réinitialisation', 'POST', '/api/essai/reinitialiser', { corps });
+  }
+}
+
+/** Différences entre deux valeurs JSON (l'ordre des clés d'un objet ne compte pas). */
+function differences(a, b, chemin = '') {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return [{ chemin: chemin || '(racine)', reference: `${a.length} élément(s)`, socle: `${b.length} élément(s)`, detail: { reference: a, socle: b } }];
+    return a.flatMap((x, i) => differences(x, b[i], chemin ? `${chemin}.${i}` : String(i)));
+  }
+  if (estObjet(a) && estObjet(b)) {
+    const cles = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+    return cles.flatMap((k) => {
+      const sous = chemin ? `${chemin}.${k}` : k;
+      if (!(k in a)) return [{ chemin: sous, reference: '(absent)', socle: b[k] }];
+      if (!(k in b)) return [{ chemin: sous, reference: a[k], socle: '(absent)' }];
+      return differences(a[k], b[k], sous);
+    });
+  }
+  return JSON.stringify(a) === JSON.stringify(b) ? [] : [{ chemin: chemin || '(racine)', reference: a, socle: b }];
+}
+
+// ---------------------------------------------------------------- valeurs d'essai
+
+/** Valeur d'un autre type que celui d'un membre : la conversion doit la refuser. */
+function valeurMalFormee(m) {
+  if (m.kind === 'relation') return m.relation === 'manyToOne' || m.relation === 'oneToOne' ? 12 : 'pas-une-liste';
+  return { text: 12, email: 12, phone: 12, url: 12, enum: 12, integer: 1.5, decimal: 'douze', amount: 'douze', boolean: 'oui', date: '2027-13-45', datetime: 'demain', time: '25:99', file: 'inconnu', image: 'inconnu' }[m.type] ?? null;
+}
+
+/** Valeur bien formée mais hors des règles du membre (forme, bornes, énumération), ou undefined. */
+function valeurHorsRegles(m) {
+  if (m.kind !== 'attribute' || m.computed) return undefined;
+  if (m.type === 'email') return 'pas une adresse';
+  if (m.type === 'enum') return 'INCONNU';
+  if (m.type === 'integer' || m.type === 'decimal' || m.type === 'amount') return m.min !== undefined ? -1000000 : 10 ** 12;
+  if (m.type === 'text') return 'x'.repeat((m.maxLength ?? 0) + 1) || '';
+  return undefined;
+}
+
+// ---------------------------------------------------------------- comparaisons
+
+async function comparerLeGeneral(paire) {
+  await paire.comparer('méta publique', 'GET', '/api/meta/public');
+  await paire.comparer('personas', 'GET', '/api/essai/personas');
+  await paire.comparer('sans authentification', 'GET', '/api/meta/session');
+  await paire.comparer('persona inconnu', 'GET', '/api/meta/session', { persona: 'inconnu' });
+  await paire.comparer('chemin inconnu', 'GET', '/api/inconnu', { persona: 'awa' });
+  await paire.comparer('méthode non admise', 'DELETE', '/api/meta/public');
+  await paire.comparer('méthode non admise (données)', 'PUT', '/api/data/reservations/Salle', { persona: 'awa', corps: {} });
+  await paire.comparer('entité inconnue', 'GET', '/api/data/reservations/Inconnue', { persona: 'awa' });
+  await paire.comparer('corps illisible', 'POST', '/api/data/reservations/Salle', { persona: 'fatou', corps: '{ pas du json' });
+  await paire.comparer('corps qui n\'est pas un objet', 'POST', '/api/data/reservations/Salle', { persona: 'fatou', corps: [1, 2] });
+  await paire.comparer('écran inconnu', 'POST', '/api/screens/reservations/inconnu/conditions', { persona: 'awa', corps: {} });
+  await paire.comparer('résoudre une clé inconnue', 'POST', '/api/essai/resoudre', { corps: { entity: 'reservations:Salle', key: 'Inconnue' } });
+  await paire.comparer('observer un enregistrement absent', 'POST', '/api/essai/observer', { corps: { entity: 'reservations:Salle', id: '00000000-0000-4000-8000-00000000ffff', paths: ['nom'] } });
+  await paire.comparer('non implémentés', 'GET', '/api/essai/non-implementes');
+}
+
+/** Identifiants de tous les enregistrements, vus par le système (observer, résoudre ne suffisent pas : on liste en gestionnaire de tout). */
+async function enregistrementsDe(paire, entites, personas) {
+  const ids = new Map();
+  for (const ref of Object.keys(entites)) {
+    const vus = new Set();
+    for (const persona of personas) {
+      const r = await appel(options.reference, 'GET', `/api/data/${ref.replace(':', '/')}`, { persona, requete: { size: 200 } });
+      for (const item of r.corps?.items ?? []) vus.add(item.id);
+    }
+    ids.set(ref, [...vus]);
+  }
+  return ids;
+}
+
+async function comparerLesLectures(paire, persona, meta, tous) {
+  const chemin = (ref) => `/api/data/${ref.replace(':', '/')}`;
+  await paire.comparer('session', 'GET', '/api/meta/session', { persona });
+  await paire.comparer('métadonnées', 'GET', '/api/meta/app', { persona });
+  for (const [ref, ids] of tous) {
+    const e = meta.toutes[ref];
+    const lister = (libelle, requete) => paire.comparer(`${ref} : ${libelle}`, 'GET', chemin(ref), { persona, requete });
+    await lister('liste', {});
+    for (const requete of [{ size: 2, page: 2 }, { size: 0 }, { size: 500 }, { page: -1 }, { page: 'x', size: 'y' }, { size: 1, page: 99 }]) await lister('pagination', requete);
+    const membres = Object.entries(e.members).filter(([, m]) => !m.hidden);
+    for (const [nom, m] of membres) {
+      if (m.kind === 'relation' && m.relation !== 'manyToOne') continue;
+      await lister('tri', { sort: nom });
+      await lister('tri', { sort: `-${nom}` });
+      if (m.kind === 'relation') await lister('tri à travers une relation', { sort: `${nom}.id,-${nom}` });
+    }
+    await lister('tri', { sort: 'inconnu' });
+    await lister('tri sur plusieurs clés', { sort: membres.filter(([, m]) => m.kind === 'attribute').map(([n]) => n).slice(0, 3).reverse().join(',') });
+    for (const q of ['a', 'É', 'ba', 'zzz', '%', '_', ' ']) await lister('recherche', { q });
+    const premier = (await appel(options.reference, 'GET', chemin(ref), { persona: 'fatou', requete: { size: 1 } })).corps?.items?.[0] ?? {};
+    for (const [nom, m] of membres) {
+      if (m.kind === 'relation' && m.relation !== 'manyToOne') continue;
+      const valeur = estObjet(premier[nom]) ? premier[nom].id : premier[nom] ?? null;
+      await lister('filtre ==', { filter: JSON.stringify({ '==': [{ var: nom }, valeur] }) });
+      await lister('filtre !', { filter: JSON.stringify({ '!': { var: nom } }) });
+      if (m.type === 'integer' || m.type === 'datetime' || m.type === 'text') await lister('filtre <', { filter: JSON.stringify({ '<': [{ var: nom }, valeur] }) });
+      if (m.kind === 'relation') await lister('filtre à travers une relation', { filter: JSON.stringify({ '!=': [{ var: `${nom}.id` }, null] }) });
+    }
+    for (const filtre of ['{ illisible', JSON.stringify({ var: 'inconnu' }), JSON.stringify({ map: [[1], { var: '' }] }), JSON.stringify({ '==': [{ var: 'id' }, ids[0] ?? null] }), JSON.stringify({ in: [{ var: 'id' }, ids.slice(0, 2)] }), JSON.stringify({ '+': [1] })]) {
+      await lister('filtre', { filter: filtre });
+    }
+    await lister('fields', { fields: membres.slice(0, 2).map(([n]) => n).join(',') });
+    await lister('fields à travers une relation', { fields: membres.filter(([, m]) => m.kind === 'relation' && m.relation === 'manyToOne').map(([n]) => `${n},${n}._display,${n}.id`).join(',') || 'id' });
+    for (const ecran of Object.keys(meta.ecrans)) await lister('screen', { screen: ecran });
+    for (const id of ids) {
+      await paire.comparer(`${ref} : lecture`, 'GET', `${chemin(ref)}/${id}`, { persona });
+      for (const [nom, m] of membres) {
+        if (m.kind === 'relation' && m.relation === 'oneToMany') await paire.comparer(`${ref} : liste liée`, 'GET', `${chemin(ref)}/${id}/${nom}`, { persona, requete: { sort: '-debut' } });
+      }
+    }
+    await paire.comparer(`${ref} : lecture inconnue`, 'GET', `${chemin(ref)}/00000000-0000-4000-8000-00000000ffff`, { persona });
+    await paire.comparer(`${ref} : lecture d'un identifiant mal formé`, 'GET', `${chemin(ref)}/pas-un-uuid`, { persona });
+    await paire.comparer(`${ref} : relation inconnue`, 'GET', `${chemin(ref)}/${ids[0] ?? 'x'}/inconnue`, { persona });
+    await paire.comparer(`${ref} : valeurs par défaut`, 'GET', `${chemin(ref)}/defaults`, { persona });
+  }
+}
+
+async function comparerLesEcrituresRefusees(paire, persona, meta, tous) {
+  const chemin = (ref) => `/api/data/${ref.replace(':', '/')}`;
+  for (const [ref, ids] of tous) {
+    const e = meta.toutes[ref];
+    const membres = Object.entries(e.members).filter(([, m]) => !m.hidden);
+    await paire.comparer(`${ref} : création vide`, 'POST', chemin(ref), { persona, corps: {} });
+    await paire.comparer(`${ref} : validation à blanc`, 'POST', `${chemin(ref)}/validate`, { persona, corps: {} });
+    await paire.comparer(`${ref} : membre inconnu`, 'POST', chemin(ref), { persona, corps: { inconnu: 1 } });
+    for (const [nom, m] of membres) {
+      await paire.comparer(`${ref} : création mal formée (${nom})`, 'POST', chemin(ref), { persona, corps: { [nom]: valeurMalFormee(m) } });
+      const hors = valeurHorsRegles(m);
+      if (hors !== undefined) await paire.comparer(`${ref} : validation hors règles (${nom})`, 'POST', `${chemin(ref)}/validate`, { persona, corps: { [nom]: hors } });
+    }
+    for (const id of ids) {
+      await paire.comparer(`${ref} : modification vide`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: {} });
+      await paire.comparer(`${ref} : version périmée`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: { _version: 999 } });
+      for (const [nom, m] of membres) {
+        await paire.comparer(`${ref} : modification mal formée (${nom})`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: { [nom]: valeurMalFormee(m) } });
+        await paire.comparer(`${ref} : modification à vide (${nom})`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: { [nom]: null } });
+        const hors = valeurHorsRegles(m);
+        if (hors !== undefined) await paire.comparer(`${ref} : modification hors règles (${nom})`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: { [nom]: hors } });
+        if (m.kind === 'relation' && m.relation === 'manyToOne') {
+          await paire.comparer(`${ref} : relation vers un enregistrement absent (${nom})`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: { [nom]: '00000000-0000-4000-8000-00000000ffff' } });
+        }
+      }
+      // Une écriture qui réussit d'un côté a pu changer l'état : on repart des données d'essai.
+      await paire.reinitialiser();
+      const { reference } = await paire.comparer(`${ref} : suppression`, 'DELETE', `${chemin(ref)}/${id}`, { persona });
+      if (reference.status < 300) {
+        await paire.comparer(`${ref} : lecture après suppression`, 'GET', `${chemin(ref)}/${id}`, { persona });
+        await paire.comparer(`${ref} : liste après suppression`, 'GET', chemin(ref), { persona });
+      }
+      await paire.reinitialiser();
+    }
+  }
+}
+
+/** Écritures valides propres à l'exemple gestion-salles : création, lecture, modification, conflits, suppression. */
+async function comparerGestionSalles(paire, meta, personas) {
+  if (!meta.toutes['reservations:Reservation'] || !meta.toutes['reservations:Salle']) return;
+  const resoudre = async (entity, key) => (await appel(options.reference, 'POST', '/api/essai/resoudre', { corps: { entity, key } })).corps.id;
+  await paire.reinitialiser();
+  const baobab = await resoudre('reservations:Salle', 'Baobab');
+  const teranga = await resoudre('reservations:Salle', 'Teranga');
+  const reunion = await resoudre('reservations:TypeSalle', 'REUNION');
+  const R = '/api/data/reservations/Reservation';
+  const S = '/api/data/reservations/Salle';
+  const T = '/api/data/reservations/TypeSalle';
+
+  const creee = await paire.comparer('réservation valide', 'POST', R, { persona: 'awa', corps: { objet: 'Point d\'équipe', debut: '2027-01-11T09:00', fin: '2027-01-11T10:00', participants: 6, salle: baobab } });
+  const id = creee.reference.corps?.id;
+  await paire.comparer('réservation lue', 'GET', `${R}/${id}`, { persona: 'awa' });
+  await paire.comparer('réservation invisible d\'un autre agent', 'GET', `${R}/${id}`, { persona: 'mariama' });
+  await paire.comparer('réservation lue par le gestionnaire', 'GET', `${R}/${id}`, { persona: 'fatou' });
+  await paire.comparer('liste avec la nouvelle réservation', 'GET', R, { persona: 'awa', requete: { sort: '-debut', fields: 'objet,salle.nom,duree' } });
+  await paire.comparer('réservation en conflit', 'POST', R, { persona: 'mariama', corps: { objet: 'Conflit', debut: '2027-01-11T09:30', fin: '2027-01-11T11:00', salle: baobab } });
+  await paire.comparer('réservation à la suite', 'POST', R, { persona: 'mariama', corps: { objet: 'À la suite', debut: '2027-01-11T10:00', fin: '2027-01-11T11:00', salle: baobab } });
+  await paire.comparer('fin avant le début', 'POST', R, { persona: 'awa', corps: { objet: 'À l\'envers', debut: '2027-01-12T10:00', fin: '2027-01-12T09:00', salle: teranga } });
+  await paire.comparer('date dans le passé', 'POST', R, { persona: 'awa', corps: { objet: 'Hier', debut: '2026-01-12T10:00', fin: '2026-01-12T11:00', salle: teranga } });
+  await paire.comparer('statut imposé', 'POST', R, { persona: 'awa', corps: { objet: 'Statut', debut: '2027-01-13T10:00', fin: '2027-01-13T11:00', salle: teranga, statut: 'VALIDEE' } });
+  await paire.comparer('durée calculée imposée', 'POST', R, { persona: 'awa', corps: { objet: 'Durée', debut: '2027-01-13T10:00', fin: '2027-01-13T11:00', salle: teranga, duree: 3 } });
+  await paire.comparer('validation à blanc valide', 'POST', `${R}/validate`, { persona: 'awa', corps: { objet: 'Essai', debut: '2027-01-14T10:00', fin: '2027-01-14T11:00', salle: teranga } });
+  await paire.comparer('validation à blanc d\'une modification', 'POST', `${R}/validate`, { persona: 'awa', corps: { id, fin: '2027-01-11T08:00' } });
+  const lue = await appel(options.reference, 'GET', `${R}/${id}`, { persona: 'awa' });
+  await paire.comparer('modification', 'PATCH', `${R}/${id}`, { persona: 'awa', corps: { objet: 'Point d\'équipe (déplacé)', debut: '2027-01-11T14:00', fin: '2027-01-11T15:30', _version: lue.corps._version } });
+  await paire.comparer('modification avec une version périmée', 'PATCH', `${R}/${id}`, { persona: 'awa', corps: { objet: 'Encore', _version: lue.corps._version } });
+  await paire.comparer('modification du demandeur', 'PATCH', `${R}/${id}`, { persona: 'awa', corps: { demandeur: await resoudre('rh-socle:Agent', 'A005') } });
+  await paire.comparer('durée renvoyée telle quelle', 'PATCH', `${R}/${id}`, { persona: 'awa', corps: { duree: 1.5 } });
+  await paire.comparer('réservation après modifications', 'GET', `${R}/${id}`, { persona: 'awa' });
+  await paire.comparer('suppression par un autre agent', 'DELETE', `${R}/${id}`, { persona: 'mariama' });
+  await paire.comparer('suppression par le demandeur', 'DELETE', `${R}/${id}`, { persona: 'awa' });
+  await paire.comparer('lecture après suppression', 'GET', `${R}/${id}`, { persona: 'awa' });
+
+  await paire.comparer('type de salle', 'POST', T, { persona: 'fatou', corps: { code: 'AMPHI', libelle: 'Amphithéâtre' } });
+  await paire.comparer('type de salle en double', 'POST', T, { persona: 'fatou', corps: { code: 'AMPHI', libelle: 'Autre' } });
+  await paire.comparer('type de salle par un agent', 'POST', T, { persona: 'awa', corps: { code: 'X', libelle: 'X' } });
+  const depot = await paire.comparer('dépôt de photo', 'POST', '/api/files', { persona: 'fatou', corps: { name: 'plan.png', contentType: 'image/png', content: Buffer.from('image').toString('base64'), entity: 'reservations:Salle', attribute: 'photo' } });
+  await paire.comparer('dépôt d\'un type refusé', 'POST', '/api/files', { persona: 'fatou', corps: { name: 'plan.txt', contentType: 'text/plain', content: 'eA==', entity: 'reservations:Salle', attribute: 'photo' } });
+  await paire.comparer('dépôt incomplet', 'POST', '/api/files', { persona: 'fatou', corps: { name: 'plan.png' } });
+  const salle = await paire.comparer('salle avec photo', 'POST', S, { persona: 'fatou', corps: { nom: 'Kapok', type: reunion, capacite: 30, photo: depot.reference.corps?.id, active: true } });
+  await paire.comparer('photo lue par un agent', 'GET', `/api/files/${depot.reference.corps?.id}`, { persona: 'awa' });
+  await paire.comparer('fichier inconnu', 'GET', '/api/files/00000000-0000-4000-8000-00000000ffff', { persona: 'awa' });
+  await paire.comparer('salle en double', 'POST', S, { persona: 'fatou', corps: { nom: 'Kapok', type: reunion, capacite: 10 } });
+  await paire.comparer('capacité nulle', 'PATCH', `${S}/${salle.reference.corps?.id}`, { persona: 'fatou', corps: { capacite: 0 } });
+  await paire.comparer('type utilisé par des salles', 'DELETE', `${T}/${reunion}`, { persona: 'fatou' });
+  await paire.comparer('salle utilisée par des réservations', 'DELETE', `${S}/${teranga}`, { persona: 'fatou' });
+  await paire.comparer('salle sans réservation', 'DELETE', `${S}/${salle.reference.corps?.id}`, { persona: 'fatou' });
+  await paire.comparer('salles après suppression', 'GET', S, { persona: 'awa', requete: { sort: 'nom' } });
+  await comparerLeProcessus(paire, personas, { resoudre, baobab, teranga });
+}
+
+/**
+ * Processus de l'exemple gestion-salles : transitions permises et refusées, circuits d'approbation
+ * (séquence, étape conditionnelle, approbateur par règle à implémenter, auto-approbation interdite),
+ * tâches, notifications, échéances, événements, réactions à implémenter et échecs.
+ */
+async function comparerLeProcessus(paire, personas, { resoudre, baobab, teranga }) {
+  const R = '/api/data/reservations/Reservation';
+  const transition = (libelle, persona, id, nom, corps = {}) => paire.comparer(libelle, 'POST', `${R}/${id}/transitions/${nom}`, { persona, corps });
+  // Ce que chacun voit de l'enregistrement, de ses tâches et de ses notifications.
+  const etat = async (libelle, id) => {
+    for (const persona of personas) {
+      await paire.comparer(`${libelle} : lecture`, 'GET', `${R}/${id}`, { persona });
+      await paire.comparer(`${libelle} : tâches`, 'GET', '/api/tasks', { persona });
+      await paire.comparer(`${libelle} : nombre de tâches`, 'GET', '/api/tasks/count', { persona });
+      await paire.comparer(`${libelle} : notifications`, 'GET', '/api/notifications', { persona });
+      await paire.comparer(`${libelle} : notifications non lues`, 'GET', '/api/notifications/count', { persona });
+      await paire.comparer(`${libelle} : à valider`, 'GET', R, { persona, requete: { screen: 'reservations:reservation-validation' } });
+    }
+    await paire.comparer(`${libelle} : observation`, 'POST', '/api/essai/observer', { corps: { entity: 'reservations:Reservation', id, paths: ['statut', 'demandeur', 'salle.nom'] } });
+  };
+
+  await paire.reinitialiser();
+  for (const persona of personas) await paire.comparer('tâches des données d\'essai', 'GET', '/api/tasks', { persona, requete: { size: 1, page: 1 } });
+  const creee = await paire.comparer('réservation à soumettre', 'POST', R, { persona: 'awa', corps: { objet: 'Revue de projet', debut: '2027-01-11T09:00', fin: '2027-01-11T10:30', participants: 8, salle: baobab } });
+  const id = creee.reference.corps?.id;
+  await etat('brouillon', id);
+  await transition('transition inconnue', 'awa', id, 'inconnue');
+  await transition('transition hors de son état', 'awa', id, 'valider');
+  await transition('transition d\'un autre', 'mariama', id, 'soumettre');
+  await transition('valeur non attendue', 'awa', id, 'soumettre', { values: { commentaire: 'non' } });
+  await transition('valeur mal formée', 'awa', id, 'soumettre', { values: { participants: 'beaucoup' } });
+  await transition('version périmée', 'awa', id, 'soumettre', { _version: 99 });
+  await transition('corps qui n\'est pas un objet', 'awa', id, 'soumettre', [1]);
+  await transition('soumission', 'awa', id, 'soumettre');
+  await etat('soumise', id);
+  await paire.comparer('modification d\'une réservation soumise', 'PATCH', `${R}/${id}`, { persona: 'awa', corps: { objet: 'Autre' } });
+  await paire.comparer('suppression d\'une réservation soumise', 'DELETE', `${R}/${id}`, { persona: 'awa' });
+  await transition('accord d\'un autre que l\'approbateur', 'fatou', id, 'valider');
+  await transition('accord du chef de service', 'moussa', id, 'valider');
+  await etat('après le chef de service', id);
+  await transition('rejet sans motif', 'fatou', id, 'rejeter');
+  await transition('accord du gestionnaire', 'fatou', id, 'valider');
+  await etat('validée', id);
+  await paire.comparer('événements émis', 'GET', '/api/essai/evenements', { requete: { depuis: 0 } });
+  await paire.comparer('notifications émises', 'GET', '/api/essai/notifications', { requete: { depuis: 0 } });
+  const lues = (await appel(options.reference, 'GET', '/api/notifications', { persona: 'awa' })).corps?.items ?? [];
+  if (lues[0]) await paire.comparer('notification lue', 'POST', `/api/notifications/${lues[0].id}/read`, { persona: 'awa' });
+  if (lues[0]) await paire.comparer('notification d\'un autre', 'POST', `/api/notifications/${lues[0].id}/read`, { persona: 'moussa' });
+  await paire.comparer('notification inconnue', 'POST', '/api/notifications/00000000-0000-4000-8000-00000000ffff/read', { persona: 'awa' });
+  await paire.comparer('notifications non lues après lecture', 'GET', '/api/notifications', { persona: 'awa', requete: { unread: 'true' } });
+  await transition('annulation par le demandeur', 'awa', id, 'annuler');
+  await etat('annulée', id);
+
+  // Grande réunion du chef de service : le directeur est son chef, puis approuve encore à la dernière étape.
+  const grande = (await paire.comparer('grande réunion', 'POST', R, { persona: 'moussa', corps: { objet: 'Assemblée', debut: '2027-01-12T09:00', fin: '2027-01-12T17:00', participants: 60, salle: teranga } })).reference.corps?.id;
+  await transition('capacité dépassée', 'moussa', grande, 'soumettre');
+  await paire.comparer('participants ramenés', 'PATCH', `${R}/${grande}`, { persona: 'moussa', corps: { participants: 55 } });
+  await transition('soumission de la grande réunion', 'moussa', grande, 'soumettre');
+  await etat('grande réunion soumise', grande);
+  await paire.comparer('deux jours sans décision', 'POST', '/api/essai/horloge', { corps: { avancer: 'P2DT1H' } });
+  await etat('après la relance', grande);
+  await paire.comparer('encore deux jours', 'POST', '/api/essai/horloge', { corps: { avancer: 'P2D' } });
+  await transition('accord du directeur comme chef', 'ibrahima', grande, 'valider');
+  await transition('accord du gestionnaire', 'fatou', grande, 'valider');
+  await etat('étape du directeur', grande);
+  await transition('refus du directeur avec motif', 'ibrahima', grande, 'rejeter', { values: { commentaire: 'Trop de monde' } });
+  await etat('grande réunion rejetée', grande);
+
+  // Demande du directeur : pas de chef, et il ne se valide pas lui-même.
+  const directeur = (await paire.comparer('demande du directeur', 'POST', R, { persona: 'ibrahima', corps: { objet: 'Séminaire', debut: '2027-01-13T09:00', fin: '2027-01-13T10:00', participants: 4, salle: baobab } })).reference.corps?.id;
+  await transition('soumission du directeur', 'ibrahima', directeur, 'soumettre');
+  await etat('demande du directeur soumise', directeur);
+  await transition('rejet par le gestionnaire', 'fatou', directeur, 'rejeter', { values: { commentaire: 'Salle en travaux' } });
+  await etat('demande du directeur rejetée', directeur);
+
+  // Événements : un départ annoncé par un tiers, puis le départ d'un agent supprimé (cycle de vie).
+  await paire.comparer('événement inconnu', 'POST', '/api/essai/evenement', { corps: { event: 'inconnu:Evenement' } });
+  await paire.comparer('champ inconnu', 'POST', '/api/essai/evenement', { corps: { event: 'rh-socle:AgentParti', payload: { inconnu: 1 } } });
+  await paire.comparer('départ annoncé', 'POST', '/api/essai/evenement', { corps: { event: 'rh-socle:AgentParti', payload: { matricule: 'A001', structure: 'ETU' } } });
+  await paire.comparer('réservations après le départ', 'GET', R, { persona: 'fatou', requete: { sort: 'debut' } });
+  const mariama = await resoudre('rh-socle:Agent', 'A005');
+  await paire.comparer('départ d\'un agent', 'DELETE', `/api/data/rh-socle/Agent/${mariama}`, { persona: 'ibrahima' });
+  await paire.comparer('journal des événements', 'GET', '/api/essai/evenements', { requete: { depuis: 0 } });
+  await paire.comparer('journal des notifications', 'GET', '/api/essai/notifications', { requete: { depuis: 1 } });
+  await paire.comparer('journal des échecs', 'GET', '/api/essai/echecs', { requete: { depuis: 0 } });
+  await paire.comparer('parties non implémentées', 'GET', '/api/essai/non-implementes');
+}
+
+// ---------------------------------------------------------------- programme
+
+const paire = new Paire();
+await paire.reinitialiser();
+await comparerLeGeneral(paire);
+const annuaire = (await appel(options.reference, 'GET', '/api/essai/personas')).corps.personas;
+const personas = Object.keys(annuaire);
+const meta = { toutes: {}, ecrans: {} };
+for (const persona of personas) {
+  const app = (await appel(options.reference, 'GET', '/api/meta/app', { persona })).corps;
+  Object.assign(meta.toutes, app.entities);
+  Object.assign(meta.ecrans, app.screens);
+}
+const tous = await enregistrementsDe(paire, meta.toutes, personas);
+for (const persona of personas) {
+  await paire.reinitialiser();
+  await comparerLesLectures(paire, persona, meta, tous);
+  await comparerLesEcrituresRefusees(paire, persona, meta, tous);
+}
+await comparerGestionSalles(paire, meta, personas);
+
+console.log(`${paire.comparaisons} requêtes comparées, ${personas.length} personas, ${Object.keys(meta.toutes).length} entités.`);
+for (const [raison, nombre] of paire.expliques) console.log(`  écart expliqué ${nombre} fois — ${raison}`);
+if (paire.ecarts.length) {
+  // Un écart par requête, avec ses premières différences.
+  const parRequete = new Map();
+  for (const e of paire.ecarts) {
+    const cle = `${e.libelle} — ${e.requete}`;
+    if (!parRequete.has(cle)) parRequete.set(cle, []);
+    parRequete.get(cle).push(e);
+  }
+  console.log(`${parRequete.size} requête(s) en écart (${paire.ecarts.length} différence(s)) :`);
+  const montrer = (v) => JSON.stringify(v)?.slice(0, options.details ? 2000 : 240);
+  for (const [cle, liste] of [...parRequete].slice(0, options.details ? Infinity : 60)) {
+    console.log(`- ${cle}`);
+    for (const e of liste.slice(0, 3)) console.log(`    ${e.chemin} : référence ${montrer(e.reference)} ; socle ${montrer(e.socle)}`);
+    if (liste.length > 3) console.log(`    … et ${liste.length - 3} autre(s) différence(s)`);
+  }
+  process.exitCode = 1;
+} else {
+  console.log('Aucun écart non expliqué.');
+}

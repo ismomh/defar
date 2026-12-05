@@ -20,7 +20,7 @@ import defar.socle.modele.Modele;
  * demandent une base sont ignorés, avec un message qui le dit. Chaque classe de tests travaille dans un
  * schéma à elle, supprimé à la fin.
  */
-final class BaseDeTest implements AutoCloseable {
+public final class BaseDeTest implements AutoCloseable {
 
     static final String VARIABLE = "DEFAR_TEST_JDBC_URL";
 
@@ -32,8 +32,8 @@ final class BaseDeTest implements AutoCloseable {
         this.schema = schema;
     }
 
-    /** Ouvre la base et y crée le schéma d'un modèle ; ignore les tests si la base n'est pas configurée. */
-    static BaseDeTest avecSchema(Modele modele) throws SQLException {
+    /** Adresse JDBC de la base des tests ; ignore les tests (en le disant) si elle n'est pas configurée. */
+    public static String adresseOuIgnorer() {
         String adresse = System.getenv(VARIABLE);
         if (adresse == null || adresse.isBlank()) {
             String message = "TESTS IGNORÉS : la variable d'environnement " + VARIABLE + " n'est pas définie. Lancer "
@@ -42,8 +42,18 @@ final class BaseDeTest implements AutoCloseable {
             System.err.println(message);
             Assumptions.abort(message);
         }
-        Connection connexion = DriverManager.getConnection(adresse);
-        String schema = "defar_test_" + UUID.randomUUID().toString().replace("-", "");
+        return adresse;
+    }
+
+    /** Nom d'un schéma de test, à usage unique. */
+    public static String nouveauSchema() {
+        return "defar_test_" + UUID.randomUUID().toString().replace("-", "");
+    }
+
+    /** Ouvre la base et y crée le schéma d'un modèle ; ignore les tests si la base n'est pas configurée. */
+    static BaseDeTest avecSchema(Modele modele) throws SQLException {
+        Connection connexion = DriverManager.getConnection(adresseOuIgnorer());
+        String schema = nouveauSchema();
         BaseDeTest base = new BaseDeTest(connexion, schema);
         base.executer("CREATE SCHEMA " + Nommage.citer(schema));
         base.executer("SET search_path TO " + Nommage.citer(schema));

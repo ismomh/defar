@@ -9,7 +9,7 @@ import defar.socle.donnees.Requete;
 /**
  * Ce que le moteur de données attend du workflow et des événements — les appels que
  * {@code src/execution/moteur.js} et {@code api.js} font à {@code workflow.js} et {@code evenements.js}.
- * Tant que ces deux fichiers ne sont pas portés, {@link SansProcessus} en tient lieu.
+ * Mis en œuvre par {@code defar.socle.processus.MoteurDeProcessus}.
  */
 public interface Processus {
 
@@ -35,6 +35,9 @@ public interface Processus {
      * ({@code business-lifecycle:rules.awaitingDecision}) ; {@code null} si ce n'en est pas une.
      */
     Object filtreIntegre(String element, Session session);
+
+    /** Le moteur de workflow fournit-il lui-même cette partie à implémenter ? */
+    boolean fournit(String element);
 
     // ---------------------------------------------------------------- écriture (dans la transaction en cours)
 

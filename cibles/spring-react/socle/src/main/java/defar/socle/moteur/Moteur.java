@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -26,11 +27,16 @@ import defar.socle.expressions.Expression;
 import defar.socle.expressions.Temps;
 import defar.socle.expressions.Utilisateur;
 import defar.socle.expressions.Valeurs;
+import defar.socle.ilots.ContexteApi;
 import defar.socle.ilots.ContexteIlot;
-import defar.socle.ilots.Donnees;
+import defar.socle.ilots.ContexteReaction;
+import defar.socle.ilots.DonneesEnEcriture;
+import defar.socle.ilots.IlotApi;
+import defar.socle.ilots.IlotApprobateur;
 import defar.socle.ilots.IlotCalcul;
 import defar.socle.ilots.IlotCondition;
 import defar.socle.ilots.IlotFiltre;
+import defar.socle.ilots.IlotReaction;
 import defar.socle.ilots.IlotValidation;
 import defar.socle.ilots.Ilots;
 import defar.socle.json.Json;
@@ -81,16 +87,16 @@ public final class Moteur {
     private final Chargement chargement = new Chargement(this, ecriture);
 
     /**
-     * @param essai jeu d'essai du projet, ou {@code null}. Avec lui, le moteur est en mode essai : les
-     *              personas sont ses utilisateurs, l'horloge est figée, et une partie à implémenter absente
-     *              prend le comportement par défaut de son usage au lieu d'échouer.
+     * @param processus fabrique du workflow et des événements, qui reçoit le moteur (ils s'appellent l'un l'autre)
+     * @param essai     jeu d'essai du projet, ou {@code null}. Avec lui, le moteur est en mode essai : les
+     *                  personas sont ses utilisateurs, l'horloge est figée, et une partie à implémenter
+     *                  absente prend le comportement par défaut de son usage au lieu d'échouer.
      */
-    public Moteur(Modele modele, Magasin magasin, Ilots ilots, Processus processus, JeuDEssai essai) {
+    public Moteur(Modele modele, Magasin magasin, Ilots ilots, Function<Moteur, Processus> processus, JeuDEssai essai) {
         this.modele = modele;
         this.magasin = magasin;
         this.fuseau = modele.app().fuseau();
         this.ilots = ilots;
-        this.processus = processus;
         this.essai = essai;
         for (Map<String, Object> workflow : modele.workflows()) {
             workflowsDe.computeIfAbsent((String) workflow.get("entity"), ref -> new ArrayList<>()).add(workflow);
@@ -98,6 +104,7 @@ public final class Moteur {
         if (essai != null) {
             essai.personas().forEach(p -> inscrire(p.id(), p.login(), p.label(), p.roles()));
         }
+        this.processus = processus.apply(this);
     }
 
     public Modele modele() {
@@ -221,6 +228,29 @@ public final class Moteur {
             Requete requete = new Requete(modele, entite);
             return magasin.premier(requete.si(magasin.vaut(requete, entite.membre(utilisateurs.identifiant()), login)));
         });
+    }
+
+    /**
+     * Identifiant de connexion désigné par une valeur : enregistrement de l'entité des utilisateurs (vue
+     * ou identifiant), ou texte (identifiant de connexion) ; {@code null} si elle ne désigne personne.
+     */
+    public String loginDe(Object valeur) {
+        Application.Utilisateurs utilisateurs = modele.app().utilisateurs();
+        if (valeur instanceof String texte) {
+            if (utilisateurs().stream().anyMatch(u -> texte.equals(u.login()))) {
+                return texte;
+            }
+            Map<String, Object> enr = utilisateurs == null ? null : magasin.lire(modele.entite(utilisateurs.entite()), texte);
+            return enr == null ? texte : (String) enr.get(utilisateurs.identifiant());
+        }
+        if (valeur instanceof Map<?, ?> objet && utilisateurs != null) {
+            if (objet.get(utilisateurs.identifiant()) instanceof String login) {
+                return login;
+            }
+            Map<String, Object> enr = objet.get(Magasin.ID) == null ? null : magasin.lire(modele.entite(utilisateurs.entite()), objet.get(Magasin.ID));
+            return enr == null ? null : (String) enr.get(utilisateurs.identifiant());
+        }
+        return null;
     }
 
     /** Nom affiché d'un utilisateur : celui de son enregistrement, à défaut celui de l'annuaire. */
@@ -396,27 +426,44 @@ public final class Moteur {
     }
 
     /**
-     * Appelle une partie à implémenter. Sans implémentation : échec explicite, sauf à l'essai où le
-     * comportement par défaut de l'usage s'applique (validation et condition passent, un filtre ne
-     * montre rien, un calcul est vide) et où l'absence est consignée.
+     * Implémentation d'une partie à implémenter, ou {@code null} si elle n'en a pas : échec explicite,
+     * sauf à l'essai où l'absence est consignée et où l'appelant applique le comportement par défaut de
+     * l'usage (validation et condition passent, un filtre ne montre rien, un calcul est vide, personne
+     * n'approuve, une réaction ne fait rien).
      */
-    @SuppressWarnings("unchecked")
-    Object ilot(String element, Usage usage, Object enregistrement, Map<String, Object> params, Session session) {
+    private Object implementation(String element) {
         Object implementation = ilots.de(element);
         if (implementation == null) {
             if (!modeEssai()) {
                 throw new Probleme(500, "not-implemented", "la partie à implémenter « " + element + " » n'a pas d'implémentation");
             }
             nonImplementes.add(element);
+        }
+        return implementation;
+    }
+
+    private static String moduleDe(String element) {
+        return element.substring(0, element.indexOf(':'));
+    }
+
+    private static IllegalStateException mauvaiseInterface(String element, Usage usage, Object implementation) {
+        return new IllegalStateException("la partie « " + element + " » est d'usage « " + usage.code() + " » : la classe "
+                + implementation.getClass().getName() + " n'implémente pas l'interface de cet usage");
+    }
+
+    /** Appelle une partie à implémenter qui porte sur un enregistrement et des paramètres (validation, condition, calcul, filtre, approbateur). */
+    @SuppressWarnings("unchecked")
+    Object ilot(String element, Usage usage, Object enregistrement, Map<String, Object> params, Session session) {
+        Object implementation = implementation(element);
+        if (implementation == null) {
             return switch (usage) {
                 case VALIDATION, CONDITION -> true;
                 case FILTRE -> false;
                 default -> null;
             };
         }
-        String module = element.substring(0, element.indexOf(':'));
         ContexteIlot contexte = new ContexteIlot(enregistrement instanceof Map<?, ?> objet ? (Map<String, Object>) objet : Map.of(),
-                params == null ? Map.of() : params, accesDonnees(module), instant(), aujourdhui(),
+                params == null ? Map.of() : params, accesDonnees(moduleDe(element)), instant(), aujourdhui(),
                 session.systeme() ? null : vueUtilisateur(session), session.roles());
         if (usage == Usage.VALIDATION && implementation instanceof IlotValidation validationIlot) {
             return validationIlot.valider(contexte);
@@ -430,8 +477,39 @@ public final class Moteur {
         if (usage == Usage.FILTRE && implementation instanceof IlotFiltre filtre) {
             return filtre.filtrer(contexte);
         }
-        throw new IllegalStateException("la partie « " + element + " » est d'usage « " + usage.code() + " » : la classe "
-                + implementation.getClass().getName() + " n'implémente pas l'interface de cet usage");
+        if (usage == Usage.APPROBATEUR && implementation instanceof IlotApprobateur approbateur) {
+            return approbateur.designer(contexte);
+        }
+        throw mauvaiseInterface(element, usage, implementation);
+    }
+
+    /**
+     * Exécute la réaction à implémenter d'un abonnement, dans la transaction en cours.
+     *
+     * @param evenement {@code name}, {@code version}, {@code at}, {@code record}
+     */
+    public void reagir(String element, Map<String, Object> charge, Map<String, Object> evenement) {
+        Object implementation = implementation(element);
+        if (implementation == null) {
+            return;
+        }
+        if (!(implementation instanceof IlotReaction reaction)) {
+            throw mauvaiseInterface(element, Usage.REACTION, implementation);
+        }
+        reaction.reagir(new ContexteReaction(charge, evenement, accesDonnees(moduleDe(element)), instant(), aujourdhui()));
+    }
+
+    /** Exécute une API déclarée d'opération {@code custom}, dans la transaction en cours ; rend sa réponse. */
+    public Object executerApi(String element, Map<String, Object> entree, Session session) {
+        Object implementation = implementation(element);
+        if (implementation == null) {
+            return null;
+        }
+        if (!(implementation instanceof IlotApi api)) {
+            throw mauvaiseInterface(element, Usage.API, implementation);
+        }
+        return api.executer(new ContexteApi(entree, accesDonnees(moduleDe(element)), instant(), aujourdhui(),
+                session.systeme() ? null : vueUtilisateur(session), session.roles()));
     }
 
     /** Déclenche une transition et rend l'enregistrement tel que le voit l'utilisateur ({@code { id }} s'il ne le voit plus). */
@@ -452,12 +530,15 @@ public final class Moteur {
 
     /** Une partie à implémenter a-t-elle une implémentation dans l'application ? */
     public boolean implemente(String element) {
-        return ilots.de(element) != null;
+        return ilots.de(element) != null || processus.fournit(element);
     }
 
-    /** Accès aux données offert aux parties à implémenter d'un module : lecture, sans filtre de droits. */
-    private Donnees accesDonnees(String module) {
-        return new Donnees() {
+    /**
+     * Accès aux données offert aux parties à implémenter d'un module : sans filtre de droits ; les
+     * écritures (réservées aux réactions et aux API par leur interface) se font au nom du système.
+     */
+    private DonneesEnEcriture accesDonnees(String module) {
+        return new DonneesEnEcriture() {
             private Entite designee(String ref) {
                 String qualifiee = ref.contains(":") ? ref : module + ":" + ref;
                 Entite entite = modele.entites().get(qualifiee);
@@ -497,6 +578,34 @@ public final class Moteur {
             @Override
             public long compter(String ref, Object filtre) {
                 return magasin.compter(requete(designee(ref), filtre));
+            }
+
+            private Map<String, Object> relu(Entite entite, Object id) {
+                return vue(entite, magasin.lire(entite, id), Session.SYSTEME);
+            }
+
+            @Override
+            public Map<String, Object> creer(String ref, Map<String, Object> valeurs) {
+                Entite entite = designee(ref);
+                return relu(entite, ecriture.creerParLeSysteme(entite, valeurs).get(Magasin.ID));
+            }
+
+            @Override
+            public Map<String, Object> modifier(String ref, String id, Map<String, Object> valeurs) {
+                Entite entite = designee(ref);
+                return relu(entite, ecriture.modifierParLeSysteme(entite, id, valeurs).get(Magasin.ID));
+            }
+
+            @Override
+            public void supprimer(String ref, String id) {
+                ecriture.supprimer(Session.SYSTEME, designee(ref).ref(), id);
+            }
+
+            @Override
+            public Map<String, Object> transition(String ref, String id, String transition, Map<String, Object> valeurs) {
+                Entite entite = designee(ref);
+                processus.declencher(Session.SYSTEME, entite.ref(), id, transition, Map.of("values", valeurs));
+                return relu(entite, id);
             }
         };
     }

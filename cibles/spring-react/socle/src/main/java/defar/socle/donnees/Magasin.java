@@ -120,6 +120,14 @@ public final class Magasin {
         return modele;
     }
 
+    /**
+     * Accès SQL des tables du système ({@code defar_*}), que tiennent le workflow et les événements : il
+     * partage la connexion de la transaction en cours.
+     */
+    public JdbcTemplate jdbc() {
+        return jdbc;
+    }
+
     // ---------------------------------------------------------------- transactions
 
     /** Exécute une action dans une transaction : tout ou rien. Une transaction déjà ouverte est poursuivie. */
@@ -157,6 +165,23 @@ public final class Magasin {
         } finally {
             ouverte.oublier();
             ouverte.vouee = vouee;
+        }
+    }
+
+    /**
+     * Exécute une action dans la transaction en cours, derrière un point de reprise : si elle échoue, ce
+     * qu'elle a écrit est annulé (le reste de la transaction est gardé) et l'exception remonte. C'est
+     * ainsi qu'une réaction à un événement échoue seule.
+     */
+    public <T> T pointDeReprise(Supplier<T> action) {
+        Unite ouverte = uniteExigee();
+        String vouee = ouverte.vouee;
+        try {
+            return imbriquee.execute(statut -> action.get());
+        } catch (RuntimeException e) {
+            ouverte.oublier();
+            ouverte.vouee = vouee;
+            throw e;
         }
     }
 

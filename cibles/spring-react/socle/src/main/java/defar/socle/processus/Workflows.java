@@ -1,0 +1,127 @@
+package defar.socle.processus;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import defar.socle.expressions.Expression;
+import defar.socle.modele.Modele;
+
+/**
+ * Workflows du modèle résolu, typés une fois pour toutes, et leurs index (entité → workflows,
+ * entité et identifiant → transition), comme {@code transitions} et {@code workflowsDe} du moteur de
+ * référence. Les conditions ({@code when}) sont gardées en {@link Expression}.
+ */
+final class Workflows {
+
+    /** Workflow d'une entité. */
+    record Workflow(String id, String entite, String champEtat, List<Transition> transitions, Map<String, Circuit> circuits) {
+    }
+
+    /**
+     * Transition.
+     *
+     * @param quand     garde, ou {@code null}
+     * @param circuit   circuit d'approbation qui la soumet à des accords, ou {@code null}
+     * @param aLaFin    actions {@code onComplete} ({@code set}, {@code notify}, {@code emit}), telles que le modèle les écrit
+     */
+    record Transition(String id, String libelle, List<String> depuis, String vers, List<String> roles, Expression quand,
+            List<String> exige, String circuit, List<Map<String, Object>> aLaFin) {
+    }
+
+    /**
+     * Circuit d'approbation.
+     *
+     * @param parallele   étapes ouvertes ensemble ({@code mode: parallel}) plutôt qu'à la suite
+     * @param unSuffit    en parallèle, un accord suffit ({@code quorum: any})
+     * @param refus       transition de refus ({@code onReject}), ou {@code null}
+     * @param passerSansApprobateur une étape sans approbateur est passée ({@code onNoApprover: skip}) plutôt que bloquée
+     * @param autoApprobation l'auteur de la demande peut l'approuver ({@code allowSelfApproval})
+     */
+    record Circuit(String id, String libelle, boolean parallele, boolean unSuffit, String refus, boolean passerSansApprobateur,
+            boolean autoApprobation, List<Etape> etapes) {
+    }
+
+    /**
+     * Étape d'un circuit.
+     *
+     * @param approbateur  {@code role}, {@code user} ou {@code rule} (avec {@code with}), tel que le modèle l'écrit
+     * @param quand        condition d'application, ou {@code null}
+     * @param delai        délai ISO 8601 ({@code timeout}), ou {@code null}
+     * @param aEcheance    {@code remind} ou {@code escalate}, ou {@code null}
+     * @param escaladeVers approbateurs ajoutés à l'escalade, ou {@code null}
+     */
+    record Etape(String libelle, Map<String, Object> approbateur, Expression quand, String delai, String aEcheance,
+            Map<String, Object> escaladeVers) {
+    }
+
+    /** Transition d'un workflow. */
+    record TransitionDe(Workflow workflow, Transition transition) {
+    }
+
+    private final Map<String, List<Workflow>> parEntite = new LinkedHashMap<>();
+    private final Map<String, Map<String, TransitionDe>> transitions = new LinkedHashMap<>();
+
+    Workflows(Modele modele) {
+        for (Map<String, Object> w : modele.workflows()) {
+            Map<String, Circuit> circuits = new LinkedHashMap<>();
+            objet(w.get("approvals")).forEach((id, c) -> circuits.put(id, circuit(objet(c))));
+            List<Transition> liste = liste(w.get("transitions")).stream().map(t -> transition(objet(t))).toList();
+            Workflow workflow = new Workflow(texte(w.get("id")), texte(w.get("entity")), texte(w.get("stateField")), liste, circuits);
+            parEntite.computeIfAbsent(workflow.entite(), ref -> new ArrayList<>()).add(workflow);
+            Map<String, TransitionDe> deLEntite = transitions.computeIfAbsent(workflow.entite(), ref -> new LinkedHashMap<>());
+            liste.forEach(t -> deLEntite.put(t.id(), new TransitionDe(workflow, t)));
+        }
+    }
+
+    List<Workflow> de(String entite) {
+        return parEntite.getOrDefault(entite, List.of());
+    }
+
+    /** Transition d'une entité, ou {@code null}. */
+    TransitionDe transition(String entite, String id) {
+        return transitions.getOrDefault(entite, Map.of()).get(id);
+    }
+
+    private static Transition transition(Map<String, Object> t) {
+        return new Transition(texte(t.get("id")), texte(t.get("label")), textes(t.get("from")), texte(t.get("to")), textes(t.get("roles")),
+                expression(t, "when"), textes(t.get("requires")), texte(t.get("approval")),
+                liste(t.get("onComplete")).stream().map(Workflows::objet).toList());
+    }
+
+    private static Circuit circuit(Map<String, Object> c) {
+        List<Etape> etapes = liste(c.get("steps")).stream().map(Workflows::objet)
+                .map(e -> new Etape(texte(e.get("label")), objetOuNul(e.get("approver")), expression(e, "when"), texte(e.get("timeout")),
+                        texte(e.get("onTimeout")), objetOuNul(e.get("escalateTo"))))
+                .toList();
+        return new Circuit(texte(c.get("id")), texte(c.get("label")), "parallel".equals(c.get("mode")), "any".equals(c.get("quorum")),
+                texte(c.get("onReject")), "skip".equals(c.get("onNoApprover")), Boolean.TRUE.equals(c.get("allowSelfApproval")), etapes);
+    }
+
+    /** Expression d'une propriété ; {@code null} si la propriété est absente (l'expression {@code null} reste une expression). */
+    static Expression expression(Map<String, Object> objet, String nom) {
+        return objet.containsKey(nom) ? Expression.de(objet.get(nom)) : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> objet(Object valeur) {
+        return valeur instanceof Map<?, ?> objet ? (Map<String, Object>) objet : Map.of();
+    }
+
+    static Map<String, Object> objetOuNul(Object valeur) {
+        return valeur instanceof Map<?, ?> ? objet(valeur) : null;
+    }
+
+    static List<?> liste(Object valeur) {
+        return valeur instanceof List<?> liste ? liste : List.of();
+    }
+
+    static List<String> textes(Object valeur) {
+        return liste(valeur).stream().map(String::valueOf).toList();
+    }
+
+    static String texte(Object valeur) {
+        return valeur instanceof String texte ? texte : null;
+    }
+}

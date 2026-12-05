@@ -16,7 +16,8 @@ Ce document décrit ce qui est en place. L'état du chantier, étape par étape,
 |---|---|
 | `cibles/spring-react/pom.xml` | projet Maven parent (`defar:defar-spring-react`) |
 | `cibles/spring-react/socle/` | le socle (`defar:defar-socle`), bibliothèque Spring Boot auto-configurée, paquetage `defar.socle` |
-| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus lus par les tests) |
+| `cibles/spring-react/applications/gestion-salles/` | application fabriquée d'essai : socle + modèle résolu de gestion-salles + ses implémentations Java |
+| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh` (application d'essai), `comparer-avec-reference.sh` (comparaison différentielle), `arreter-port.sh` |
 | `<module>/implementations/spring-react/*.java` | implémentations Java des parties « à implémenter » d'un module, à côté de celles de référence (`implementations/reference/*.js`) |
 
 Une application fabriquée range son modèle résolu dans `src/main/resources/defar/modele.json` (et
@@ -29,11 +30,17 @@ Une application fabriquée range son modèle résolu dans `src/main/resources/de
 | `defar.socle.json` | valeurs JSON du socle : tout nombre est un décimal exact |
 | `defar.socle.modele` | modèle résolu chargé en objets immuables (`ChargeurModele`, `Modele`) |
 | `defar.socle.expressions` | évaluateur des expressions de [`docs/expressions.md`](../expressions.md) |
-| `defar.socle.donnees` | schéma PostgreSQL déduit du modèle, traduction des filtres en SQL paramétré |
+| `defar.socle.donnees` | schéma PostgreSQL déduit du modèle, traduction des filtres en SQL paramétré, magasin |
+| `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, erreurs RFC 9457 |
+| `defar.socle.api` | routes de [`docs/contrat-api.md`](../contrat-api.md) (`Routeur`), méta `defar-meta/1`, habillage HTTP (`ControleurApi`), sonde `/sante` |
+| `defar.socle.ilots` | interfaces des parties « à implémenter » et leur recensement |
+| `defar.socle.essai` | mode essai (profil Spring `essai`) : authentification Basic par persona, jeu d'essai chargé au démarrage |
 | `defar.socle.configuration` | auto-configuration Spring Boot |
 
-L'accès aux données, le moteur (droits, validations, workflow, événements), l'API HTTP, le mode essai et la
-sécurité OIDC viennent avec les étapes suivantes du chantier.
+Le workflow, les approbations, les événements et les notifications passent par l'interface
+`defar.socle.moteur.Processus` ; sans elle (`SansProcessus`), une transition répond `500`
+`not-implemented`. Ils viennent avec l'étape « processus », la sécurité OIDC et les migrations avec
+l'étape « production ».
 
 ## Expressions
 
@@ -94,8 +101,19 @@ s'exécute dans la base : `TraducteurFiltres` le traduit en condition SQL, pour 
 
 Une partie « à implémenter » est une classe Java de l'application, derrière une interface du socle propre
 à son usage, repérée par une annotation qui porte la référence de l'élément
-(`reservations:rules.pasDeChevauchement`). Les interfaces sont posées par les étapes « données » et
-« processus » du chantier.
+(`reservations:rules.pasDeChevauchement`) :
+
+```java
+package defar.ilots.reservations;
+
+@Ilot("reservations:rules.pasDeChevauchement")
+public class PasDeChevauchement implements IlotValidation { … }
+```
+
+Interfaces : `IlotValidation`, `IlotCondition`, `IlotCalcul`, `IlotFiltre` (les usages `approver` et
+`reaction` viennent avec l'étape « processus »). Le socle recense les classes annotées du paquetage
+`defar.ilots` ; l'îlot lit les données par `ContexteIlot.donnees()` (comptage, recherche), sous les droits
+du moteur.
 
 Sans implémentation, l'appel échoue (`500`, `not-implemented`). En mode essai seulement, il n'échoue pas :
 l'absence est consignée (`GET /api/essai/non-implementes`) et le comportement par défaut de l'usage
@@ -121,3 +139,11 @@ cibles/spring-react/outils/postgres-local.sh arreter
 Les tests rejouent les vecteurs de conformité du dépôt (`tests/vecteurs/`, lus sur place) : toutes les
 expressions en mémoire, et tous les filtres deux fois — en mémoire, puis traduits et exécutés sur
 PostgreSQL. Sans `DEFAR_TEST_JDBC_URL`, les tests qui demandent une base sont ignorés et le signalent.
+
+Application d'essai et comparaison avec le moteur de référence :
+
+```sh
+cibles/spring-react/outils/essai-gestion-salles.sh            # http://127.0.0.1:18201, personas du jeu d'essai
+npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18201
+cibles/spring-react/outils/comparer-avec-reference.sh         # mêmes requêtes aux deux serveurs, écarts classés
+```

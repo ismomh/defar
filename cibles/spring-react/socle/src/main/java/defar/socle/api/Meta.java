@@ -172,8 +172,9 @@ final class Meta {
         sortie.put("name", e.nom());
         sortie.put("label", Map.of("singular", e.singulier(), "plural", e.pluriel()));
         mettre(sortie, "description", e.description());
-        mettre(sortie, "display", e.affichage());
-        mettre(sortie, "key", e.cle());
+        // Le modèle résolu écrit toujours l'attribut d'affichage et la clé métier, null compris : ils sont servis de même.
+        sortie.put("display", e.affichage());
+        sortie.put("key", e.cle());
         if (e.listeDeReference()) {
             sortie.put("referenceList", true);
         }
