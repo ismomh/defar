@@ -15,7 +15,7 @@ import {
 } from './validateur-execution.js';
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
-// Icônes connues de wf (registre importé de la branche principale de wf, après la 0.7.1) ; registre sans liste : pas de contrôle.
+// Icônes connues de wf (registre importé de wf, depuis la 0.8.0) ; registre sans liste : pas de contrôle.
 const ICONES_WF = new Set(REGISTRE_WF.icones ?? []);
 export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when']);
 /** Attributs du composant field, propre à la plateforme (le reste se déduit du domaine). */

@@ -1,6 +1,6 @@
 # Écrans du modèle ↔ éditeur de wf
 
-`bin/ecrans-wf.js` fait l'aller-retour entre les écrans d'un projet defar (`screens/*.json`) et l'éditeur visuel de wf (`wf edit`). Contrairement aux maquettes (`bin/maquettes.js`, [maquettes.md](maquettes.md)), qui montrent des écrans **remplis** par le jeu d'essai pour un persona, l'export donne les écrans **tels qu'ils sont écrits** : `field`, `bind`, `transition`, `operation`, `roles`, `when`, `filter`… restent dans le JSON, et wf les rend grâce à son [vocabulaire d'extension](https://github.com/ismomh/wf#vocabulaire-dextension) (branche principale de wf, postérieure à la 0.7.1 et pas encore publiée : il faut un clone de wf pour `wf edit` et `wf generate`).
+`bin/ecrans-wf.js` fait l'aller-retour entre les écrans d'un projet defar (`screens/*.json`) et l'éditeur visuel de wf (`wf edit`). Contrairement aux maquettes (`bin/maquettes.js`, [maquettes.md](maquettes.md)), qui montrent des écrans **remplis** par le jeu d'essai pour un persona, l'export donne les écrans **tels qu'ils sont écrits** : `field`, `bind`, `transition`, `operation`, `roles`, `when`, `filter`… restent dans le JSON, et wf les rend grâce à son [vocabulaire d'extension](https://github.com/ismomh/wf#vocabulaire-dextension) (wf 0.8.0 et suivantes).
 
 ```bash
 # Export : une application wf par module local
@@ -24,7 +24,7 @@ Code de sortie : 0 ; 1 si le projet est invalide ou si l'import le rendrait inva
 
 Pour chaque module local (les modules du catalogue ne se modifient que par leurs points d'extension) :
 
-- `<module>/app.json` : application wf. `app.name` = application — module, `lib: "cdn"` (à remplacer par le chemin du `lib/` d'un clone de wf pour travailler hors ligne, et tant que le CDN n'a que la 0.7.1, dont `wf.js` ignore `readonly` et les rangées cliquables), `extensions: ["defar.extensions.json"]`. Un écran wf par écran du module, dans l'ordre des fonctionnalités de `module.json` :
+- `<module>/app.json` : application wf. `app.name` = application — module, `lib: "cdn"` (à remplacer par le chemin du `lib/` d'un clone de wf pour travailler hors ligne), `extensions: ["defar.extensions.json"]`. Un écran wf par écran du module, dans l'ordre des fonctionnalités de `module.json` :
   - `file` = `<id>.html` (l'identifiant de l'écran, unique dans le module : c'est lui qui relie l'écran wf au fichier `screens/<id>.json`) ;
   - `title` = titre de l'écran ;
   - `group` = libellé de la fonctionnalité, `icon` et `label` = ceux de l'entrée de menu qui ouvre l'écran (s'il y en a une) : tous les écrans sont au menu, rangés par fonctionnalité, pour être faciles à ouvrir ;

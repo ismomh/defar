@@ -1,6 +1,6 @@
 {
   "$comment": "Généré par scripts/importer-wf.mjs : ne pas modifier à la main.",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "source": "https://github.com/ismomh/wf",
   "attributsGlobaux": [
     "id",

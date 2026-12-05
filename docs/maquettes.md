@@ -10,7 +10,7 @@ node bin/maquettes.js examples/gestion-salles --catalogue examples/catalogue --s
 | Option | Rôle |
 |---|---|
 | `--persona` | personas du jeu d'essai à garder (tous par défaut) |
-| `--wf` | dossier de wf (son `lib/` est copié dans `lib/` de la sortie : pages consultables hors ligne) ou adresse de `wf.js`/`wf.css` ; par défaut le CDN jsDelivr à la version de `src/wf-registre.json` (0.7.1 : tant que wf n'a pas publié la version suivante, `readonly`, les rangées cliquables et l'échappement `\|` n'y sont pas ; prendre `--wf ../wf`) |
+| `--wf` | dossier de wf (son `lib/` est copié dans `lib/` de la sortie : pages consultables hors ligne) ou adresse de `wf.js`/`wf.css` ; par défaut le CDN jsDelivr à la version de `src/wf-registre.json` (0.8.0) |
 | `--theme` | thème wf des pages (`sketch` par défaut) |
 | `--scenario` | joue les `n` premières étapes d'un scénario avant de lire les données (ex. une réservation en attente du gestionnaire) |
 
@@ -78,7 +78,7 @@ Annotations : `wf-marker` (pastilles numérotées sur les tableaux et les compos
 
 ## Évolutions souhaitables de wf
 
-Faites dans wf après la 0.7.1 (branche principale, pas encore publiée sur le CDN ; voir plus haut) et utilisées ici : vocabulaire d'extension (aller-retour des écrans avec l'éditeur, [ecrans-wf.md](ecrans-wf.md)), `readonly` distinct de `disabled`, types `datetime-local` et `file`, lien de rangée et rangée sélectionnée de `wf-table`, échappement `\|` `\@` `\*`, états finaux de `wf-flow` et étiquettes de flèches sans chevauchement, liste des icônes (`$defs.icons`, copiée dans `src/wf-registre.json`). Restent :
+Faites dans wf 0.8.0 et utilisées ici : vocabulaire d'extension (aller-retour des écrans avec l'éditeur, [ecrans-wf.md](ecrans-wf.md)), `readonly` distinct de `disabled`, types `datetime-local` et `file`, lien de rangée et rangée sélectionnée de `wf-table`, échappement `\|` `\@` `\*`, états finaux de `wf-flow` et étiquettes de flèches sans chevauchement, liste des icônes (`$defs.icons`, copiée dans `src/wf-registre.json`). Restent :
 
 - `wf-flow` : disposition sur plusieurs rangées (ou verticale) pour les longues chaînes.
 - `wf-table` : pagination cohérente avec `total` (nombre de boutons de pages), largeur de colonne ou coupure contrôlable.

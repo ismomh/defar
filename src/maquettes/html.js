@@ -13,7 +13,7 @@ export const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ENTITE
 
 /**
  * Texte destiné à une liste de wf (« A|B », « Libellé@lien », lignes « a | b ») : les caractères qui
- * structurent ces listes sont échappés comme wf le prévoit depuis sa branche principale postérieure à la 0.7.1 (| → \|, @ → \@,
+ * structurent ces listes sont échappés comme wf le prévoit depuis sa version 0.8.0 (| → \|, @ → \@,
  * * en tête → \*), les retours à la ligne deviennent des espaces, et une autre marque en tête (# [ + ! - ~),
  * que wf ne sait pas échapper partout, est neutralisée par une espace sans chasse. Le résultat reste du
  * texte : à échapper selon l'endroit où il va.
