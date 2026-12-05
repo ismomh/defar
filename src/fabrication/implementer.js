@@ -101,7 +101,7 @@ function lancerAgent({ commande, cwd, consigne, env, delai }) {
 }
 
 /** La consigne remise à l'agent : tout ce qu'il lui faut, rien de ce qu'il ne doit pas voir. */
-function redigerConsigne({ partie, modele, cible, fichier, dossiers, scenarios, defar }) {
+function redigerConsigne({ partie, modele, cible, fichier, dossiers, scenarios, dejaEnEchec = [], defar }) {
   const entite = partie.entity ? modele.entities[partie.entity] : null;
   const regle = modele.rules[partie.element.replace(':rules.', ':')] ?? null;
   const l = [];
@@ -143,12 +143,18 @@ function redigerConsigne({ partie, modele, cible, fichier, dossiers, scenarios, 
     l.push('```');
     l.push('');
   }
-  l.push('Tous les scénarios du projet doivent continuer de réussir :');
+  l.push('Les scénarios du projet qui réussissaient avant ton travail doivent continuer de réussir :');
   l.push('');
   l.push('```');
   l.push(`node ${join(defar, 'bin/scenarios.js')} ${dossiers.projet}${dossiers.catalogue ? ` -c ${dossiers.catalogue}` : ''}`);
   l.push('```');
   l.push('');
+  if (dejaEnEchec.length) {
+    l.push('Ces scénarios échouent déjà pour une autre raison (une autre partie reste à écrire) ; ils ne te concernent pas et tu n\'as pas à les faire réussir :');
+    l.push('');
+    for (const id of dejaEnEchec) l.push(`- \`${id}\``);
+    l.push('');
+  }
   l.push('## Règles');
   l.push('');
   l.push('- N\'écris que le fichier demandé. Toute autre modification (modèle, scénarios, autres implémentations) fait rejeter ton travail.');
@@ -211,7 +217,17 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
       mkdirSync(dossierIlots, { recursive: true });
 
       const visibles = copie.essai.scenarios.filter((s) => (s.covers ?? []).includes(partie.element));
-      const consigne = redigerConsigne({ partie, modele: copie.modele, cible, fichier: relative(racine, fichier), dossiers: { projet: 'projet', catalogue: catalogue ? 'catalogue' : null }, scenarios: visibles, defar });
+      // État de départ : ce qui échoue déjà sans cette partie, pour une autre raison (une autre partie
+      // manquante, par exemple), n'est pas à la charge de l'agent. Ce qui réussissait doit le rester.
+      const siens = new Set(visibles.map((s) => s.id));
+      let toleres = new Set();
+      try {
+        const depart = await jouerSur({ cible, dossierProjet: dossiers.projet, catalogue: dossiers.catalogue, sortie: join(coulisses, 'application-depart'), garder: () => true });
+        toleres = new Set(depart.resultats.filter((r) => !r.ok && !siens.has(r.id)).map((r) => r.id));
+      } catch {
+        // Sans état de départ (l'application ne se construit pas sans la partie), tout devra réussir.
+      }
+      const consigne = redigerConsigne({ partie, modele: copie.modele, cible, fichier: relative(racine, fichier), dossiers: { projet: 'projet', catalogue: catalogue ? 'catalogue' : null }, scenarios: visibles, dejaEnEchec: [...toleres], defar });
       writeFileSync(join(racine, 'CONSIGNE.md'), consigne);
       const avant = releve(racine);
 
@@ -248,11 +264,12 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
         }
         if (!existsSync(fichier) || !statSync(fichier).size) {
           retour = `Le fichier \`${relative(racine, fichier)}\` n'a pas été écrit${code === 0 ? '' : ` (la commande s'est terminée avec le code ${code})`}.`;
-          resultat.motif = 'le fichier demandé n\'a pas été écrit';
+          const dernier = sortie.trim().split('\n').filter(Boolean).at(-1);
+          resultat.motif = `le fichier demandé n'a pas été écrit${dernier ? ` — l'agent a répondu : ${dernier.slice(0, 200)}` : ''}`;
           continue;
         }
 
-        // 2. Les scénarios visibles réussissent tous.
+        // 2. Les scénarios visibles réussissent, sauf ceux qui échouaient déjà pour une autre raison.
         let bilan;
         try {
           bilan = await jouerSur({ cible, dossierProjet: dossiers.projet, catalogue: dossiers.catalogue, sortie: join(coulisses, 'application'), garder: () => true });
@@ -261,9 +278,10 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
           resultat.motif = retour;
           continue;
         }
-        if (!bilan.ok) {
-          retour = `Des scénarios échouent :\n\n${rapportTexte({ ...bilan, resultats: bilan.resultats.filter((r) => !r.ok) })}`;
-          resultat.motif = `${bilan.total - bilan.reussis} scénario(s) visible(s) en échec`;
+        const enEchec = bilan.resultats.filter((r) => !r.ok && !toleres.has(r.id));
+        if (enEchec.length) {
+          retour = `Des scénarios échouent :\n\n${rapportTexte({ ...bilan, ok: false, total: enEchec.length, reussis: 0, resultats: enEchec })}`;
+          resultat.motif = `${enEchec.length} scénario(s) visible(s) en échec`;
           continue;
         }
 

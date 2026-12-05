@@ -2,7 +2,7 @@
 // atelier des parties à implémenter (avec de faux agents de code).
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -258,6 +258,23 @@ describe('atelier des parties à implémenter', () => {
     const apres = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue });
     assert.ok(bonEnMarkdown(apres).includes('agent de code (2027-01-04), relue par Awa Diop (2027-01-05)'));
     assert.ok(apres.reserves.some((r) => r.startsWith(`L'implémentation de ${ELEMENT} a changé depuis ce que consigne sa provenance (agent de code, 2027-01-04)`)));
+  });
+
+  test('plusieurs parties manquent : chacune est jugée sur ses scénarios, pas sur ceux des parties qui restent à écrire', async () => {
+    const c = copie('agent-deux-parties');
+    const dossier = join(c.projet, 'modules/reservations/implementations/reference');
+    for (const f of readdirSync(dossier)) if (f.endsWith('.js')) rmSync(join(dossier, f));
+    const bilan = await implementer({ dossierProjet: c.projet, catalogue: c.catalogue, agent: agentDe('bon'), atelier: c.atelier });
+    assert.equal(bilan.ok, true, JSON.stringify(bilan.resultats));
+    assert.deepEqual(bilan.resultats.map((r) => [r.element, r.statut, r.essais]), [
+      [ELEMENT, 'écrite', 1],
+      ['reservations:subscriptions.liberer-salles-agent-parti', 'écrite', 1],
+    ]);
+    // La consigne de la première dit ce qui échoue déjà sans elle ; celle de la seconde n'a plus rien à signaler.
+    assert.match(readFileSync(join(c.atelier, '1', 'atelier', 'CONSIGNE.md'), 'utf8'), /échouent déjà pour une autre raison[^]*`reservations:agent-parti`/);
+    assert.doesNotMatch(readFileSync(join(c.atelier, '2', 'atelier', 'CONSIGNE.md'), 'utf8'), /échouent déjà pour une autre raison/);
+    const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue });
+    assert.deepEqual(statuts(bon), RANGS.map(() => 'réussi'));
   });
 
   test('un agent complaisant est refusé par les scénarios visibles, et rien n\'entre dans le projet', async () => {
