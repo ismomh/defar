@@ -130,6 +130,10 @@ export function membresLies(contenu: Noeud[]): Set<string> {
   parcourir(contenu, (composant) => {
     const bind = texteDe(composant.attributs.bind);
     if (bind) membres.add(bind.split('.')[0]!);
+    // Un tableau des lignes liées (relation) montre aussi un membre : ses erreurs (« lignes.2.quantite »)
+    // s'affichent sur place, et l'onglet qui le contient est signalé.
+    const relation = texteDe(composant.attributs.relation);
+    if (relation) membres.add(relation);
   });
   return membres;
 }

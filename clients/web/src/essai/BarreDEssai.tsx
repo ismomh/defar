@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Popover, Select, Tag } from 'antd';
-import { ClockCircleOutlined, ExperimentOutlined, ReloadOutlined, ToolOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, ExperimentOutlined, LoadingOutlined, ReloadOutlined, ToolOutlined } from '@ant-design/icons';
 import { estErreurApi } from '../api/client';
 import { useApplication, useSocle } from '../contexte';
 import { formaterInstantLong, lireInstant } from '../formats/dates';
@@ -34,7 +34,7 @@ export function BarreDEssai() {
   };
   const signaler = (e: unknown) => { message.error(estErreurApi(e) ? e.detail : "L'action n'a pas abouti"); };
   const avance = useMutation({
-    mutationFn: async (duree: string) => { console.info('MUT debut', duree); try { const r = await api.avancerHorloge(duree); console.info('MUT fin', r); return r; } catch (e) { console.info('MUT erreur', String(e)); throw e; } },
+    mutationFn: (duree: string) => api.avancerHorloge(duree),
     // L'avance est faite dès la réponse : la relecture des données de la page suit sans retenir le bouton.
     onSuccess: (nouvel) => { setInstant(nouvel); void toutRelire(); },
     onError: signaler,
@@ -64,7 +64,6 @@ export function BarreDEssai() {
     });
   };
 
-  console.info('MUT rendu', avance.status, avance.variables);
   const ms = courant ? lireInstant(courant) : null;
   const absentes = manquantes.data ?? [];
   return (
@@ -89,8 +88,10 @@ export function BarreDEssai() {
           {ms !== null ? formaterInstantLong(courant, region.fuseau, region.langue) : 'Horloge de l\'essai'}
           {horloge.data?.reelle && instant === null ? ' (horloge réelle)' : ''}
         </span>
-        <Button size="small" onClick={() => avance.mutate('PT1H')} loading={avance.isPending && avance.variables === 'PT1H'} disabled={avance.isPending}>+ 1 heure</Button>
-        <Button size="small" onClick={() => avance.mutate('P1D')} loading={avance.isPending && avance.variables === 'P1D'} disabled={avance.isPending}>+ 1 jour</Button>
+        {/* Indicateur d'attente dessiné ici plutôt que par la propriété loading d'Ant Design : celle-ci
+            restait parfois active après la réponse, et le bouton ne répondait plus (trouvé par les scénarios). */}
+        <Button size="small" onClick={() => avance.mutate('PT1H')} icon={avance.isPending && avance.variables === 'PT1H' ? <LoadingOutlined /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'PT1H'}>+ 1 heure</Button>
+        <Button size="small" onClick={() => avance.mutate('P1D')} icon={avance.isPending && avance.variables === 'P1D' ? <LoadingOutlined /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'P1D'}>+ 1 jour</Button>
       </span>
       <Button size="small" icon={<ReloadOutlined />} onClick={() => avecAccord('Réinitialiser les données ?', reinitialiser)} loading={remise.isPending}>Réinitialiser les données</Button>
       {absentes.length ? (

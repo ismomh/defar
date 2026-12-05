@@ -91,3 +91,17 @@ test('circuit à plusieurs étapes : la tâche du contrôle budgétaire, le visa
   await expect(page.getByRole('heading', { name: 'Mes tâches' })).toBeVisible();
   await expect(lignes(page).filter({ hasText: 'Audit de sécurité' })).toHaveCount(0);
 });
+
+test('suppression d\'un brouillon depuis son formulaire : retour à la liste, sans relire l\'enregistrement disparu', async ({ page }) => {
+  // Le formulaire a des conditions d'affichage et des lignes liées : rien ne doit repartir vers
+  // l'enregistrement supprimé (la console, surveillée, n'admet aucun 404).
+  await connecter(page, 'fatou');
+  await lignes(page).filter({ hasText: 'Ramettes de papier' }).getByRole('link').first().click();
+  await expect(page.locator('.df-champ-titre .df-etat')).toHaveText('Brouillon');
+  await page.getByRole('button', { name: 'Supprimer' }).click();
+  await page.locator('.ant-modal-confirm').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(message(page, 'suppression enregistrée')).toBeVisible();
+  await expect(page).not.toHaveURL(/[0-9a-f-]{36}$/);
+  await expect(lignes(page).filter({ hasText: 'Ramettes de papier' })).toHaveCount(0);
+  await page.waitForTimeout(500);
+});

@@ -69,7 +69,8 @@ function useConditions(ref: Reference, contenu: Noeud[], f: Formulaire | null): 
   const { data } = useQuery({
     queryKey: cles.conditions(cle, ref, differe),
     queryFn: ({ signal }) => api.conditions(ref, JSON.parse(differe) as Valeurs, signal),
-    enabled: regles.length > 0 && !(f?.chargement ?? false),
+    // Rien à demander pour un enregistrement illisible (introuvable, refusé) : la page d'erreur s'affiche.
+    enabled: regles.length > 0 && !(f?.chargement ?? false) && !f?.erreur,
     placeholderData: keepPreviousData,
     retry: false,
   });

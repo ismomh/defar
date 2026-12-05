@@ -161,9 +161,10 @@ export function Coquille() {
           </Layout.Sider>
           <Layout.Content className="df-contenu">
             <FilDAriane />
-            <main id="df-contenu" tabIndex={-1}>
+            {/* Layout.Content est déjà le repère <main> : un second <main> imbriqué troublerait les lecteurs d'écran. */}
+            <div id="df-contenu" tabIndex={-1}>
               <Outlet />
-            </main>
+            </div>
           </Layout.Content>
         </Layout>
       </Layout>

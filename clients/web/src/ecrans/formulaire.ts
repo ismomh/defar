@@ -30,7 +30,8 @@ export interface Formulaire {
   occupation: string | null;
   definir(nom: string, valeur: unknown): void;
   enregistrer(): Promise<Enregistrement | null>;
-  supprimer(): Promise<boolean>;
+  /** Supprime ; `ensuite` (quitter la page) s'exécute avant la relecture des données, pour que la page de l'enregistrement disparu ne le redemande pas. */
+  supprimer(ensuite?: () => void): Promise<boolean>;
   /** Déclenche une transition ; rend l'enregistrement, { id } s'il n'est plus visible, null en cas d'échec. */
   declencher(transition: string, valeurs?: Valeurs): Promise<Enregistrement | null>;
   abandonner(): void;
@@ -92,6 +93,8 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
   const id = options?.creation ? null : options?.id ?? null;
   const creation = Boolean(options?.creation);
   const actif = options !== null && definition !== undefined;
+  // Créer sans le droit de créer : on ne demande pas les valeurs initiales, la page dit le refus.
+  const creationInterdite = creation && definition !== undefined && definition.create !== true;
   const pour = `${entite}|${creation ? 'nouveau' : id ?? ''}`;
 
   const lecture = useQuery({
@@ -103,7 +106,7 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
   const defauts = useQuery({
     queryKey: cles.defauts(cle, entite),
     queryFn: ({ signal }) => api.defauts(entite, signal),
-    enabled: actif && creation,
+    enabled: actif && creation && !creationInterdite,
     retry: false,
     staleTime: 0,
     gcTime: 0,
@@ -214,14 +217,23 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
     }
   }, [cle, creation, definition, ecrire, enregistrement, entite, id, memoire, message, meta, modifies, occupation, oublierLaSaisie, saisie.valeurs, signaler, valeurs]);
 
-  const supprimer = useCallback(async (): Promise<boolean> => {
+  const supprimer = useCallback(async (ensuite?: () => void): Promise<boolean> => {
     if (!definition || id === null || occupation) return false;
     setOccupation('delete');
     try {
       await api.supprimer(entite, id);
       oublierLaSaisie();
-      memoire.removeQueries({ queryKey: cles.enregistrement(cle, entite, id) });
-      void memoire.invalidateQueries({ queryKey: cles.donnees(cle) });
+      ensuite?.();
+      // Les lectures de l'enregistrement disparu (lui-même, ses conditions, ses lignes liées) ne sont pas
+      // relues : la page qui les montre est en train de se fermer, et le serveur répondrait 404. Elles
+      // sont oubliées dès que plus rien ne les affiche ; tout le reste est relu.
+      const disparu = (cleDeRequete: readonly unknown[]) => cleDeRequete.some((x) => x === id
+        || (typeof x === 'string' && x.includes(`"${id}"`)) // corps des conditions, sérialisé
+        || (typeof x === 'object' && x !== null && (x as { id?: unknown }).id === id));
+      await memoire.cancelQueries({ predicate: (q) => disparu(q.queryKey) });
+      void memoire.invalidateQueries({ queryKey: cles.donnees(cle), predicate: (q) => !disparu(q.queryKey) });
+      const oublier = () => memoire.removeQueries({ predicate: (q) => disparu(q.queryKey) && q.getObserversCount() === 0 });
+      window.setTimeout(oublier, 1000);
       message.success(`${definition.label.singular} : suppression enregistrée`);
       return true;
     } catch (e) {
@@ -269,13 +281,13 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
 
   return useMemo<Formulaire | null>(() => {
     if (!actif || !definition) return null;
-    const erreurBrute = creation ? defauts.error : lecture.error;
+    const erreurBrute = creationInterdite ? new ErreurApi(403, { code: 'forbidden' }) : creation ? defauts.error : lecture.error;
     return {
       entite,
       definition,
       creation,
       id,
-      chargement: creation ? defauts.isPending : id !== null && lecture.isPending,
+      chargement: creation ? !creationInterdite && defauts.isPending : id !== null && lecture.isPending,
       erreur: erreurBrute ? (estErreurApi(erreurBrute) ? erreurBrute : new ErreurApi(0)) : null,
       enregistrement,
       valeurs,
@@ -290,5 +302,5 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
       abandonner: oublierLaSaisie,
       recharger,
     };
-  }, [actif, creation, declencher, defauts.error, defauts.isPending, definir, definition, enregistrement, enregistrer, entite, id, lecture.error, lecture.isPending, modifies.length, occupation, oublierLaSaisie, recharger, saisie.alertes, saisie.erreurs, supprimer, valeurs]);
+  }, [actif, creation, creationInterdite, declencher, defauts.error, defauts.isPending, definir, definition, enregistrement, enregistrer, entite, id, lecture.error, lecture.isPending, modifies.length, occupation, oublierLaSaisie, recharger, saisie.alertes, saisie.erreurs, supprimer, valeurs]);
 }

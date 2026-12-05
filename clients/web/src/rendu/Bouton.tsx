@@ -9,6 +9,13 @@ import { ecranDeListe, estFormulaire, transitionDe } from '../modele/modele';
 import { estVide } from '../modele/valeurs';
 import { useEcran } from './contexte';
 import { icone } from './icones';
+import { LoadingOutlined } from '@ant-design/icons';
+
+/**
+ * Attente dessinée par le client plutôt que par la propriété loading d'Ant Design, qui restait parfois
+ * active après la réponse et rendait le bouton sourd aux clics.
+ */
+const enAttente = (actif: boolean, icon: ReactNode) => ({ icon: actif ? <LoadingOutlined /> : icon, 'aria-busy': actif || undefined });
 import { booleen, texte, type Composant } from './noeuds';
 import { Contenu, texteDeContenu } from './Rendu';
 import { Saisie } from './Saisie';
@@ -78,7 +85,7 @@ export function Bouton({ c }: { c: Composant }) {
     };
     return (
       <>
-        <Button {...apparence} loading={f.occupation === transition} disabled={apparence.disabled && f.occupation !== transition} onClick={cliquer}>{contenu ?? nom}</Button>
+        <Button {...apparence} {...enAttente(f.occupation === transition, apparence.icon)} disabled={apparence.disabled && f.occupation !== transition} onClick={cliquer}>{contenu ?? nom}</Button>
         {fenetre ? <FenetreDeTransition titre={nom} exiges={exiges} danger={apparence.danger} executer={executer} fermer={() => setFenetre(false)} /> : null}
       </>
     );
@@ -100,7 +107,7 @@ export function Bouton({ c }: { c: Composant }) {
       if (ecran.ecran.template === 'list') retourALaListe();
       else if (f.creation) ecran.aller(adresses.enregistrement(ecran.ref, resultat.id), { remplacer: true });
     };
-    return <Button {...apparence} loading={f.occupation === 'save'} disabled={apparence.disabled && f.occupation !== 'save'} onClick={() => void enregistrer()}>{contenu ?? 'Enregistrer'}</Button>;
+    return <Button {...apparence} {...enAttente(f.occupation === 'save', apparence.icon)} disabled={apparence.disabled && f.occupation !== 'save'} onClick={() => void enregistrer()}>{contenu ?? 'Enregistrer'}</Button>;
   }
   if (operation === 'delete') {
     if (!f || !enr?._allowed?.delete) return null;
@@ -111,10 +118,10 @@ export function Bouton({ c }: { c: Composant }) {
         okText: 'Supprimer',
         cancelText: 'Conserver',
         okButtonProps: { danger: true },
-        onOk: async () => { if (await f.supprimer()) retourALaListe(); },
+        onOk: async () => { await f.supprimer(retourALaListe); },
       });
     };
-    return <Button {...apparence} danger loading={f.occupation === 'delete'} disabled={apparence.disabled && f.occupation !== 'delete'} onClick={supprimer}>{contenu ?? 'Supprimer'}</Button>;
+    return <Button {...apparence} danger {...enAttente(f.occupation === 'delete', apparence.icon)} disabled={apparence.disabled && f.occupation !== 'delete'} onClick={supprimer}>{contenu ?? 'Supprimer'}</Button>;
   }
   if (operation === 'cancel') {
     if (!f) return null;
@@ -143,7 +150,7 @@ export function Bouton({ c }: { c: Composant }) {
         setExportEnCours(false);
       }
     };
-    return <Button {...apparence} loading={exportEnCours} onClick={() => void exporter()}>{contenu ?? 'Exporter'}</Button>;
+    return <Button {...apparence} {...enAttente(exportEnCours, apparence.icon)} disabled={apparence.disabled || exportEnCours} onClick={() => void exporter()}>{contenu ?? 'Exporter'}</Button>;
   }
   if (operation === 'print') return <Button {...apparence} onClick={() => window.print()}>{contenu ?? 'Imprimer'}</Button>;
 

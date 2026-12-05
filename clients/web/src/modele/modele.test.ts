@@ -88,7 +88,9 @@ describe("tableaux d'un écran", () => {
   it('relève les règles when et les membres liés', () => {
     const contenu = normaliserContenu(ecran.content);
     expect(reglesDAffichage(contenu)).toEqual(['atelier:estChef']);
-    expect([...membresLies(contenu)]).toEqual(['client', 'objet']);
+    expect([...membresLies(contenu)]).toEqual(['livraisons', 'client', 'objet']);
+    // Les lignes d'une composition montrées par un tableau lié comptent : leurs erreurs restent sur place.
+    expect([...membresLies(normaliserContenu([{ tab: { label: 'Lignes', content: [{ table: { bind: ['designation'], relation: 'lignes' } }] } }]))]).toEqual(['lignes']);
   });
 });
 
