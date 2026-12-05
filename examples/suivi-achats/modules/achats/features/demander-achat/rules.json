@@ -1,0 +1,90 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "montantLigne": {
+      "label": "Montant d'une ligne",
+      "usage": "computation",
+      "entity": "LigneDemande",
+      "expr": { "/": [{ "*": [{ "var": "quantite" }, { "var": "prixUnitaire" }, { "-": [100, { "var": "remise" }] }] }, 100] }
+    },
+    "aDesLignes": {
+      "label": "Demande chiffrée",
+      "usage": "condition",
+      "entity": "DemandeAchat",
+      "expr": { ">": [{ "var": "total" }, 0] }
+    },
+    "delaiSuffisant": {
+      "label": "Délai de prévenance respecté",
+      "usage": "condition",
+      "entity": "DemandeAchat",
+      "expr": { "or": [
+        { "==": [{ "var": "urgence" }, "URGENTE"] },
+        { ">=": [{ "daysBetween": [{ "today": [] }, { "var": "dateBesoin" }] }, 5] }
+      ] }
+    },
+    "soumissible": {
+      "label": "Demande prête à être soumise",
+      "usage": "condition",
+      "entity": "DemandeAchat",
+      "expr": { "and": [{ "rule": "aDesLignes" }, { "rule": "delaiSuffisant" }] },
+      "message": "La demande doit comporter au moins une ligne chiffrée et, sauf urgence, précéder le besoin d'au moins cinq jours"
+    },
+    "montantAuMoins": {
+      "label": "Montant au moins égal à un seuil",
+      "usage": "condition",
+      "entity": "DemandeAchat",
+      "params": { "seuil": { "required": true, "description": "Montant à atteindre, en F CFA" } },
+      "expr": { ">=": [{ "var": "total" }, { "var": "seuil" }] }
+    },
+    "devisManquant": {
+      "label": "Devis à joindre",
+      "usage": "condition",
+      "entity": "DemandeAchat",
+      "expr": { "and": [{ ">=": [{ "var": "total" }, 1000000] }, { "!": [{ "var": "devis" }] }] }
+    },
+    "lignesSansDoublon": {
+      "label": "Pas de ligne en double",
+      "usage": "validation",
+      "entity": "DemandeAchat",
+      "toImplement": true,
+      "description": "Deux lignes d'une même demande ne portent pas la même désignation. La comparaison ne tient compte ni de la casse, ni des espaces en début, en fin ou répétés (« Ramette  A4 » et « ramette a4 » sont la même désignation). Une demande sans ligne est valide.",
+      "message": "Deux lignes de la demande portent la même désignation"
+    },
+    "plafondCategorie": {
+      "label": "Plafond de la catégorie respecté",
+      "usage": "validation",
+      "entity": "DemandeAchat",
+      "expr": { "or": [
+        { "!": [{ "var": "categorie.plafond" }] },
+        { "<=": [{ "var": "total" }, { "var": "categorie.plafond" }] }
+      ] },
+      "message": "Le total de la demande dépasse le plafond de sa catégorie"
+    },
+    "chefDuDemandeur": {
+      "label": "Chef de service du demandeur",
+      "usage": "approver",
+      "entity": "DemandeAchat",
+      "rule": "rh-socle:managerOf",
+      "with": { "of": { "var": "demandeur" } }
+    },
+    "controleursBudget": {
+      "label": "Contrôleurs budgétaires",
+      "usage": "approver",
+      "rule": "roleMembers",
+      "with": { "role": "controleur" }
+    },
+    "referentCategorie": {
+      "label": "Référent de la catégorie d'achat",
+      "usage": "approver",
+      "entity": "DemandeAchat",
+      "expr": { "var": "categorie.referent" }
+    },
+    "mesDemandes": {
+      "label": "Mes demandes",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "rule": "currentUser",
+      "with": { "field": "demandeur" }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "UniteMesure",
+  "kind": "seed",
+  "rows": [
+    { "code": "U", "libelle": "Unité" },
+    { "code": "LOT", "libelle": "Lot" },
+    { "code": "H", "libelle": "Heure" },
+    { "code": "J", "libelle": "Jour" }
+  ]
+}

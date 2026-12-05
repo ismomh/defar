@@ -1,0 +1,31 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reception-detail",
+  "title": "Réception",
+  "template": "form",
+  "entity": "Reception",
+  "content": [
+    { "heading": { "title": "Réception" } },
+    {
+      "card": {
+        "title": "Bon de livraison",
+        "content": [
+          { "field": { "bind": "numeroBon" } },
+          { "field": { "bind": "demande" } },
+          { "row": { "content": [{ "field": { "bind": "dateReception" } }, { "field": { "bind": "complete" } }] } },
+          { "field": { "bind": "observations", "rows": 3 } },
+          { "field": { "bind": "receptionnaire" } }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "primary": true, "content": "Enregistrer", "operation": "save" } }
+        ]
+      }
+    }
+  ]
+}

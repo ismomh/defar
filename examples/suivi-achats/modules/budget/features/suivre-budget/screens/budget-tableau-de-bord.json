@@ -1,0 +1,50 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "budget-tableau-de-bord",
+  "title": "Budget",
+  "template": "dashboard",
+  "content": [
+    { "heading": { "title": "Budget", "subtitle": "Engagements de l'exercice ouvert" } },
+    {
+      "columns": {
+        "cols": 3,
+        "content": [
+          { "kpi": { "label": "Lignes en dépassement", "icon": "alert", "entity": "LigneBudgetaire", "filter": "enDepassement" } },
+          { "kpi": { "label": "Engagements en cours", "icon": "lock", "entity": "Engagement", "filter": "engagementsEnCours" } },
+          { "kpi": { "label": "Alertes à traiter", "icon": "bell", "entity": "AlerteBudgetaire", "filter": "alertesATraiter" } }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "Lignes budgétaires de l'exercice",
+        "content": [
+          {
+            "table": {
+              "entity": "LigneBudgetaire",
+              "bind": ["code", "structure.libelle", "categorie.libelle", "dotation", "engage", "disponible", "tauxEngagement"],
+              "filter": "exerciceOuvert",
+              "sort": ["-tauxEngagement", "code"],
+              "search": ["code", "libelle"],
+              "filters": ["structure", "categorie"],
+              "screen": "ligne-budgetaire-detail",
+              "empty": "Aucune ligne budgétaire"
+            }
+          }
+        ],
+        "slots": {
+          "footer": [{ "progress": { "label": "Avancement de l'exercice", "value": 1, "max": 12, "show-value": true } }]
+        }
+      }
+    },
+    {
+      "card": {
+        "title": "Alertes",
+        "content": [
+          { "list": { "entity": "AlerteBudgetaire", "bind": ["objet", "montant"], "filter": "alertesATraiter", "icon": "bell" } },
+          { "empty": { "icon": "check", "title": "Rien à signaler" } }
+        ]
+      }
+    }
+  ]
+}

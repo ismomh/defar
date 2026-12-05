@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "unite-list",
+  "title": "Unités de mesure",
+  "template": "list",
+  "entity": "UniteMesure",
+  "content": [
+    { "heading": { "title": "Unités de mesure", "content": [{ "button": { "primary": true, "icon": "plus", "content": "Ajouter", "operation": "create" } }] } },
+    { "table": { "bind": ["code", "libelle"], "sort": ["libelle"] } }
+  ]
+}

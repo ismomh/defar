@@ -1,0 +1,26 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "traiter-commandes",
+  "label": "Traiter les commandes",
+  "description": "Passer les commandes des demandes approuvées, suivre les livraisons et tenir le fichier des fournisseurs.",
+  "menu": [
+    { "id": "commandes", "label": "Commandes", "icon": "truck", "category": "Achats", "screen": "commande-list" },
+    { "id": "pilotage-achats", "label": "Pilotage des achats", "icon": "chart", "category": "Pilotage", "screen": "pilotage-achats" },
+    { "id": "fournisseurs", "label": "Fournisseurs", "icon": "building", "category": "Administration", "screen": "fournisseur-list" }
+  ],
+  "api": [
+    {
+      "id": "commandes-en-cours",
+      "label": "Commandes en cours",
+      "description": "Commandes passées et non encore livrées, pour le portail des fournisseurs.",
+      "operation": "list",
+      "entity": "DemandeAchat",
+      "fields": ["objet", "referenceCommande", "fournisseur", "livraisonPrevue", "total"],
+      "filter": "commandesEnCours",
+      "sort": ["livraisonPrevue"],
+      "visibility": "external",
+      "version": 1,
+      "auth": "apiKey"
+    }
+  ]
+}

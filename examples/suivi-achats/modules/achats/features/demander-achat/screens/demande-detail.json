@@ -1,0 +1,115 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-detail",
+  "title": "Demande d'achat",
+  "template": "form",
+  "entity": "DemandeAchat",
+  "content": [
+    { "breadcrumb": { "items": ["Achats", "Mes demandes", "Demande"] } },
+    { "heading": { "title": "Demande d'achat", "content": [{ "field": { "bind": "statut" } }] } },
+    { "stepper": { "steps": ["Brouillon", "Soumise", "Visée", "Approuvée", "Commandée", "Reçue"], "current": 1 } },
+    {
+      "alert": {
+        "variant": "warning",
+        "title": "Devis à joindre",
+        "content": "À partir de 1 000 000 F CFA, joignez un devis à la demande.",
+        "when": "devisManquant"
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Besoin",
+              "active": true,
+              "content": [
+                { "field": { "bind": "objet" } },
+                { "field": { "bind": "categorie" } },
+                {
+                  "row": {
+                    "content": [
+                      { "field": { "bind": "dateBesoin" } },
+                      { "field": { "bind": "urgence" } },
+                      { "field": { "bind": "joursOuvresAvantBesoin" } }
+                    ]
+                  }
+                },
+                { "field": { "bind": "justification", "hint": "Obligatoire pour une demande urgente", "rows": 4 } },
+                { "field": { "bind": "devis" } },
+                { "field": { "bind": "demandeur" } }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Lignes",
+              "content": [
+                {
+                  "table": {
+                    "relation": "lignes",
+                    "bind": ["designation", "quantite", "unite", "prixUnitaire", "remise", "montant"],
+                    "empty": "Aucune ligne"
+                  }
+                },
+                { "row": { "align": "end", "content": [{ "field": { "bind": "total" } }] } }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Commande et livraison",
+              "content": [
+                {
+                  "columns": {
+                    "cols": 3,
+                    "content": [
+                      { "field": { "bind": "fournisseur" } },
+                      { "field": { "bind": "referenceCommande" } },
+                      { "field": { "bind": "livraisonPrevue" } }
+                    ]
+                  }
+                },
+                {
+                  "table": {
+                    "relation": "receptions",
+                    "bind": ["numeroBon", "dateReception", "complete", "observations"],
+                    "sort": ["-dateReception"],
+                    "screen": "reception-detail",
+                    "empty": "Aucune réception"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Suivi",
+              "content": [
+                { "field": { "bind": "dateSoumission" } },
+                { "field": { "bind": "motifRefus" } },
+                { "note": { "label": "Circuit", "content": "Chef de service, contrôle budgétaire à partir de 500 000 F CFA, puis référent de la catégorie ou directeur à partir de 2 000 000 F CFA." } }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "content": "Enregistrer", "operation": "save" } },
+          { "button": { "primary": true, "content": "Soumettre", "transition": "soumettre" } },
+          { "button": { "ghost": true, "content": "Annuler la demande", "transition": "annuler" } },
+          { "button": { "danger": true, "content": "Refuser", "transition": "refuser" } },
+          { "button": { "primary": true, "content": "Viser", "transition": "viser" } },
+          { "button": { "primary": true, "content": "Approuver", "transition": "approuver" } },
+          { "button": { "primary": true, "icon": "truck", "content": "Commander", "transition": "commander", "roles": ["acheteur"] } },
+          { "button": { "content": "Solder", "transition": "recevoir", "roles": ["acheteur"] } }
+        ]
+      }
+    }
+  ]
+}

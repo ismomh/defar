@@ -1,0 +1,35 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "aCommander": {
+      "label": "Demandes à commander",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "expr": { "==": [{ "var": "statut" }, "APPROUVEE"] }
+    },
+    "commandesEnCours": {
+      "label": "Commandes en cours de livraison",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "expr": { "==": [{ "var": "statut" }, "COMMANDEE"] }
+    },
+    "suiviCommandes": {
+      "label": "Demandes à commander ou en cours de livraison",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "expr": { "or": [{ "rule": "aCommander" }, { "rule": "commandesEnCours" }] }
+    },
+    "enRetard": {
+      "label": "Livraisons en retard",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "expr": { "and": [{ "rule": "commandesEnCours" }, { "<": [{ "var": "livraisonPrevue" }, { "today": [] }] }] }
+    },
+    "fournisseursActifs": {
+      "label": "Fournisseurs actifs",
+      "usage": "filter",
+      "entity": "Fournisseur",
+      "expr": { "==": [{ "var": "actif" }, true] }
+    }
+  }
+}

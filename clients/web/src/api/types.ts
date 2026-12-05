@@ -1,0 +1,327 @@
+// Types du contrat d'API (docs/contrat-api.md) : ce que le client reçoit et envoie.
+
+/** Référence qualifiée d'un élément du modèle : « module:Nom ». */
+export type Reference = string;
+
+// ---------------------------------------------------------------- métadonnées
+
+export interface Locale {
+  language?: string;
+  timezone?: string;
+  currency?: string;
+}
+
+export interface SystemeDeDesign {
+  theme?: string;
+  primaryColor?: string;
+  logo?: string;
+}
+
+export type AuthPublique =
+  | { mode: 'essai' }
+  | { mode: 'oidc'; issuer: string | null; clientId: string | null; scope?: string };
+
+export interface MetaPublique {
+  name: string;
+  label?: string;
+  version?: string;
+  locale?: Locale;
+  designSystem?: SystemeDeDesign;
+  auth: AuthPublique;
+  trial?: boolean;
+}
+
+export interface Lien {
+  id: string;
+  _display: string;
+  [chemin: string]: unknown;
+}
+
+export interface MetaSession {
+  id: string;
+  login: string;
+  label: string;
+  description?: string;
+  roles: string[];
+  moduleRoles: string[];
+  userEntity: Reference | null;
+  record: Lien | null;
+}
+
+export type TypeAttribut =
+  | 'text' | 'integer' | 'decimal' | 'amount'
+  | 'date' | 'datetime' | 'time' | 'boolean'
+  | 'email' | 'phone' | 'url' | 'file' | 'image'
+  | 'enum';
+
+export type Cardinalite = 'manyToOne' | 'oneToMany' | 'manyToMany' | 'oneToOne';
+
+/** Attribut ou relation d'une entité, tel que le sert /api/meta/app. */
+export interface Membre {
+  kind: 'attribute' | 'relation';
+  name: string;
+  label: string;
+  description?: string;
+  help?: string;
+  required?: boolean;
+  readOnly?: boolean;
+  unique?: boolean;
+  default?: unknown;
+  /** Ce que l'utilisateur peut faire de l'attribut, tous enregistrements confondus. */
+  access: 'read' | 'write';
+  // attribut
+  type?: TypeAttribut;
+  computed?: boolean;
+  state?: boolean;
+  enum?: Reference;
+  multiline?: boolean;
+  maxLength?: number;
+  pattern?: string;
+  min?: number | string;
+  max?: number | string;
+  precision?: number;
+  scale?: number;
+  currency?: string;
+  notInPast?: boolean;
+  accept?: string[];
+  maxSize?: string;
+  // relation
+  relation?: Cardinalite;
+  target?: Reference;
+  /** Vrai pour un attribut de type « reference » (liste de référence). */
+  reference?: boolean;
+  composition?: boolean;
+  inverse?: string;
+}
+
+export interface Entite {
+  module: string;
+  name: string;
+  label: { singular: string; plural: string };
+  description?: string;
+  display?: string | null;
+  key?: string | null;
+  referenceList?: boolean;
+  behaviors?: { audit?: boolean; softDelete?: boolean; optimisticLock?: boolean; history?: boolean };
+  access: 'read' | 'write';
+  create: boolean;
+  update: boolean;
+  delete: boolean;
+  members: Record<string, Membre>;
+  workflows?: string[];
+}
+
+export interface Enumeration {
+  label?: string;
+  description?: string;
+  values: { code: string; label: string }[];
+}
+
+export interface TransitionDeWorkflow {
+  id: string;
+  label: string;
+  from: string[];
+  to: string;
+  requires?: string[];
+  approval?: string;
+  reject?: boolean;
+}
+
+export interface Workflow {
+  id: string;
+  label?: string;
+  entity: Reference;
+  stateField: string;
+  initial: string;
+  final: string[];
+  editableStates: string[];
+  transitions: TransitionDeWorkflow[];
+}
+
+/** Nœud d'écran au format JSON de wf : chaîne (HTML) ou objet à une seule clé, le nom du composant. */
+export type NoeudBrut = string | { [composant: string]: CorpsBrut };
+export type CellulesBrutes = (string | number)[];
+export type ContenuBrut = string | NoeudBrut | (NoeudBrut | CellulesBrutes)[];
+export type CorpsBrut = null | boolean | string | (NoeudBrut | CellulesBrutes)[] | AttributsBruts;
+export interface AttributsBruts {
+  content?: ContenuBrut;
+  slots?: Record<string, ContenuBrut>;
+  [attribut: string]: unknown;
+}
+
+export type ModeleDEcran = 'list' | 'form' | 'masterDetail' | 'dashboard' | 'wizard' | 'calendar';
+
+export interface Ecran {
+  module: string;
+  feature: Reference;
+  id: string;
+  title: string;
+  description?: string;
+  template: ModeleDEcran;
+  entity?: Reference | null;
+  content: ContenuBrut;
+}
+
+export interface EntreeDeMenu {
+  id: string;
+  label: string;
+  icon?: string | null;
+  category?: string;
+  screen: Reference;
+  feature: Reference;
+}
+
+export interface GroupeDeMenu {
+  group: string;
+  icon?: string;
+  items: EntreeDeMenu[];
+}
+
+export interface MetaApplication {
+  format: string;
+  app: { name: string; label?: string; version?: string; locale?: Locale; designSystem?: SystemeDeDesign };
+  modules: Record<string, { label: string }>;
+  menu: GroupeDeMenu[];
+  features: Record<Reference, { label: string; description?: string; screens: Reference[] }>;
+  screens: Record<Reference, Ecran>;
+  entities: Record<Reference, Entite>;
+  enums: Record<Reference, Enumeration>;
+  workflows: Workflow[];
+}
+
+// ---------------------------------------------------------------- données
+
+export interface Acteur {
+  login: string | null;
+  label: string;
+}
+
+export type StatutDEtape = 'waiting' | 'pending' | 'approved' | 'skipped' | 'rejected' | 'cancelled';
+
+export interface EtapeDApprobation {
+  label: string;
+  status: StatutDEtape;
+  by?: Acteur;
+  at?: string;
+  since?: string;
+  approvers?: Acteur[];
+}
+
+export interface Approbation {
+  transition: string;
+  transitionLabel: string;
+  circuit: string;
+  label: string;
+  since: string;
+  steps: EtapeDApprobation[];
+  canDecide: boolean;
+}
+
+export interface Permis {
+  update: boolean;
+  delete: boolean;
+  transitions: string[];
+}
+
+export interface Fichier {
+  id: string;
+  name: string;
+  size: number;
+  contentType: string;
+}
+
+/** Enregistrement tel que le sert l'API : attributs du modèle et propriétés techniques (_…). */
+export interface Enregistrement {
+  id: string;
+  _display?: string;
+  _version?: number;
+  _audit?: { createdBy: Acteur; createdAt: string; updatedBy: Acteur; updatedAt: string };
+  _allowed?: Permis;
+  _approval?: Approbation | null;
+  [membre: string]: unknown;
+}
+
+/** Valeurs d'un enregistrement en cours de saisie (sans propriété technique obligatoire). */
+export type Valeurs = Record<string, unknown>;
+
+export interface Page<T> {
+  items: T[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface ParametresDeListe {
+  page?: number;
+  size?: number;
+  /** Chemins d'attributs, « - » devant pour décroissant. */
+  sort?: string[];
+  q?: string;
+  /** Expression JSON Logic (sous-ensemble traduisible en requête). */
+  filter?: unknown;
+  fields?: string[];
+  /** Référence de l'écran dont on reprend le tableau (filtre, tri par défaut, recherche). */
+  screen?: Reference;
+}
+
+// ---------------------------------------------------------------- workflow, notifications
+
+export interface Tache {
+  id: string;
+  entity: Reference;
+  record: Lien;
+  transition: string;
+  transitionLabel: string;
+  reject?: string | null;
+  step: string;
+  since: string;
+  late?: boolean;
+  screen?: Reference | null;
+}
+
+export interface Notification {
+  id: string;
+  template: string;
+  label: string;
+  channels: string[];
+  subject: string;
+  body: string;
+  entity: Reference | null;
+  record: string | null;
+  screen: Reference | null;
+  at: string;
+  read: boolean;
+}
+
+// ---------------------------------------------------------------- erreurs
+
+export interface ErreurDeChamp {
+  path: string;
+  code: string;
+  message: string;
+  rule?: string;
+}
+
+export interface ProblemeJson {
+  type?: string;
+  title?: string;
+  status?: number;
+  code?: string;
+  detail?: string;
+  errors?: ErreurDeChamp[];
+}
+
+// ---------------------------------------------------------------- mode essai
+
+export interface Persona {
+  label: string;
+  login: string;
+  roles: string[];
+}
+
+export interface PartieNonImplementee {
+  element: string;
+  usage: string;
+  description: string | null;
+  called: boolean;
+}

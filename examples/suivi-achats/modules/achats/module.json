@@ -1,0 +1,17 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "achats",
+  "label": "Achats",
+  "description": "Demandes d'achat, circuit d'approbation, commandes et réceptions.",
+  "version": "0.1.0",
+  "dependsOn": [
+    { "module": "rh-socle", "uses": ["entities.Agent", "rules.managerOf"] },
+    { "module": "business-lifecycle", "uses": ["elementTypes.workflow", "rules.awaitingDecision"] }
+  ],
+  "exports": {
+    "entities": { "DemandeAchat": "read", "CategorieAchat": "read" },
+    "roles": ["demandeur", "responsable", "acheteur", "controleur", "directeur", "receptionnaire", "administrateur"],
+    "events": ["DemandeApprouvee", "DemandeSoldee"]
+  },
+  "features": ["demander-achat", "approuver-demandes", "traiter-commandes", "receptionner", "administrer-referentiels"]
+}

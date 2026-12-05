@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "suivre-budget",
+  "label": "Suivre le budget",
+  "description": "Tenir les lignes budgétaires, suivre les engagements nés des demandes approuvées et traiter les alertes.",
+  "menu": [
+    { "id": "tableau-de-bord-budget", "label": "Budget", "icon": "chart", "category": "Pilotage", "screen": "budget-tableau-de-bord" },
+    { "id": "lignes-budgetaires", "label": "Lignes budgétaires", "icon": "list", "category": "Pilotage", "screen": "ligne-budgetaire-list" }
+  ],
+  "api": [
+    {
+      "id": "disponible-par-ligne",
+      "label": "Disponible par ligne budgétaire",
+      "operation": "list",
+      "entity": "LigneBudgetaire",
+      "fields": ["code", "dotation", "engage", "disponible"],
+      "filter": "exerciceOuvert",
+      "sort": ["code"]
+    }
+  ]
+}

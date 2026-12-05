@@ -1,0 +1,18 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "prevenir-acheteurs",
+      "label": "Prévenir les acheteurs qu'une demande est à commander",
+      "event": "DemandeApprouvee",
+      "reaction": { "notify": { "to": { "role": "acheteur" }, "template": "demande-a-commander" } }
+    },
+    {
+      "id": "signaler-fournisseur-inactif",
+      "label": "Signaler aux acheteurs qu'un fournisseur n'est plus actif",
+      "event": "FournisseurModifie",
+      "when": { "==": [{ "var": "actif" }, false] },
+      "reaction": { "notify": { "to": { "role": "acheteur" }, "template": "fournisseur-desactive" } }
+    }
+  ]
+}

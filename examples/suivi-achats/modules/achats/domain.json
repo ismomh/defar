@@ -1,0 +1,167 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande d'achat",
+      "values": [
+        { "code": "BROUILLON", "label": "Brouillon" },
+        { "code": "SOUMISE", "label": "Soumise" },
+        { "code": "VISEE", "label": "Visée" },
+        { "code": "APPROUVEE", "label": "Approuvée" },
+        { "code": "COMMANDEE", "label": "Commandée" },
+        { "code": "RECUE", "label": "Reçue" },
+        { "code": "REFUSEE", "label": "Refusée" },
+        { "code": "ANNULEE", "label": "Annulée" }
+      ]
+    },
+    "Urgence": ["NORMALE", "URGENTE"]
+  },
+  "entities": {
+    "UniteMesure": {
+      "label": { "singular": "Unité de mesure", "plural": "Unités de mesure" },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "attributes": {
+        "code": { "type": "text", "required": true, "unique": true, "maxLength": 10, "pattern": "[A-Z]{1,10}" },
+        "libelle": { "type": "text", "required": true, "maxLength": 50, "label": "Libellé" }
+      },
+      "behaviors": { "audit": false, "softDelete": false, "optimisticLock": false }
+    },
+    "CategorieAchat": {
+      "label": { "singular": "Catégorie d'achat", "plural": "Catégories d'achat" },
+      "description": "Famille d'achats : elle porte le plafond d'une demande et le référent qui décide des gros montants.",
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "attributes": {
+        "code": { "type": "text", "required": true, "unique": true, "maxLength": 10, "pattern": "[A-Z]{3,10}" },
+        "libelle": { "type": "text", "required": true, "maxLength": 100, "label": "Libellé" },
+        "plafond": { "type": "amount", "currency": "XOF", "min": 0, "label": "Plafond par demande", "help": "Vide : pas de plafond." }
+      },
+      "relations": {
+        "referent": { "kind": "manyToOne", "target": "rh-socle:Agent", "label": "Référent", "description": "Agent qui décide des demandes de 2 000 000 F CFA et plus dans cette catégorie." }
+      }
+    },
+    "Fournisseur": {
+      "label": { "singular": "Fournisseur", "plural": "Fournisseurs" },
+      "display": "raisonSociale",
+      "key": "code",
+      "attributes": {
+        "code": { "type": "text", "required": true, "unique": true, "pattern": "F[0-9]{3}", "help": "F suivi de trois chiffres." },
+        "raisonSociale": { "type": "text", "required": true, "maxLength": 150, "label": "Raison sociale" },
+        "email": { "type": "email", "label": "Adresse électronique" },
+        "telephone": { "type": "phone", "label": "Téléphone" },
+        "siteWeb": { "type": "url", "label": "Site web" },
+        "evaluation": { "type": "integer", "min": 1, "max": 5, "label": "Évaluation interne", "help": "De 1 (à éviter) à 5 (excellent) ; réservée aux acheteurs." },
+        "actif": { "type": "boolean", "default": true }
+      },
+      "relations": {
+        "categories": { "kind": "manyToMany", "target": "CategorieAchat", "label": "Catégories fournies" }
+      },
+      "behaviors": { "softDelete": false }
+    },
+    "DemandeAchat": {
+      "label": { "singular": "Demande d'achat", "plural": "Demandes d'achat" },
+      "description": "Besoin exprimé par un agent, chiffré ligne par ligne.",
+      "display": "objet",
+      "attributes": {
+        "objet": { "type": "text", "required": true, "maxLength": 200 },
+        "justification": { "type": "text", "multiline": true, "maxLength": 2000 },
+        "categorie": { "type": "reference", "reference": "CategorieAchat", "required": true, "label": "Catégorie" },
+        "urgence": { "type": "enum", "enum": "Urgence", "default": "NORMALE" },
+        "dateBesoin": { "type": "date", "required": true, "notInPast": true, "label": "Date du besoin" },
+        "statut": { "type": "enum", "enum": "StatutDemande", "default": "BROUILLON", "readOnly": true },
+        "dateSoumission": { "type": "date", "readOnly": true, "label": "Date de soumission" },
+        "motifRefus": { "type": "text", "multiline": true, "maxLength": 1000, "label": "Motif du refus" },
+        "referenceCommande": { "type": "text", "unique": true, "maxLength": 30, "label": "N° du bon de commande" },
+        "livraisonPrevue": { "type": "date", "label": "Livraison prévue" },
+        "devis": { "type": "file", "accept": ["application/pdf"], "maxSize": "200KB" },
+        "total": {
+          "type": "amount", "currency": "XOF",
+          "computed": {
+            "description": "Somme des montants des lignes",
+            "expr": { "reduce": [{ "map": [{ "var": "lignes" }, { "var": "montant" }] }, { "+": [{ "var": "accumulator" }, { "var": "current" }] }, 0] }
+          }
+        },
+        "joursOuvresAvantBesoin": {
+          "type": "integer",
+          "label": "Jours ouvrés avant le besoin",
+          "computed": {
+            "description": "Nombre de jours ouvrés (du lundi au vendredi) entre aujourd'hui et la date du besoin : aujourd'hui ne compte pas, la date du besoin compte si elle est ouvrée. Zéro si la date du besoin est aujourd'hui ou passée ; vide si elle n'est pas renseignée.",
+            "toImplement": true
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne", "target": "rh-socle:Agent", "required": true, "readOnly": true,
+          "default": { "expr": { "currentUser": [] } }
+        },
+        "fournisseur": { "kind": "manyToOne", "target": "Fournisseur", "label": "Fournisseur retenu" },
+        "lignes": { "kind": "oneToMany", "target": "LigneDemande", "composition": true },
+        "receptions": { "kind": "oneToMany", "target": "Reception", "inverse": "demande", "label": "Réceptions" }
+      },
+      "constraints": [
+        { "rule": "requiredIf", "field": "motifRefus", "when": { "==": [{ "var": "statut" }, "REFUSEE"] }, "message": "Un refus doit être motivé" },
+        { "rule": "requiredIf", "field": "justification", "when": { "==": [{ "var": "urgence" }, "URGENTE"] }, "message": "Une demande urgente doit être justifiée" },
+        { "rule": "after", "field": "livraisonPrevue", "than": "dateSoumission", "message": "La livraison ne peut pas être prévue avant la soumission de la demande" },
+        {
+          "rule": "expr",
+          "description": "Le fournisseur retenu est actif et fournit la catégorie de la demande.",
+          "expr": { "or": [
+            { "!": [{ "var": "fournisseur" }] },
+            { "and": [
+              { "var": "fournisseur.actif" },
+              { "in": [{ "var": "categorie.code" }, { "map": [{ "var": "fournisseur.categories" }, { "var": "code" }] }] }
+            ] }
+          ] },
+          "message": "Le fournisseur retenu doit être actif et fournir la catégorie de la demande"
+        }
+      ]
+    },
+    "LigneDemande": {
+      "label": { "singular": "Ligne de demande", "plural": "Lignes de demande" },
+      "display": "designation",
+      "attributes": {
+        "designation": { "type": "text", "required": true, "maxLength": 200, "label": "Désignation" },
+        "quantite": { "type": "decimal", "required": true, "precision": 12, "scale": 3, "label": "Quantité" },
+        "unite": { "type": "reference", "reference": "UniteMesure", "label": "Unité" },
+        "prixUnitaire": { "type": "amount", "currency": "XOF", "required": true, "scale": 2, "min": 0, "label": "Prix unitaire" },
+        "remise": { "type": "decimal", "scale": 1, "default": 0, "label": "Remise (%)" },
+        "montant": {
+          "type": "amount", "currency": "XOF",
+          "computed": { "description": "Quantité × prix unitaire, remise déduite", "expr": { "rule": "montantLigne" } }
+        }
+      },
+      "constraints": [
+        { "rule": "greaterThan", "field": "quantite", "value": 0, "message": "La quantité doit être positive" },
+        { "rule": "between", "field": "remise", "min": 0, "max": 100, "message": "La remise est un pourcentage entre 0 et 100" }
+      ],
+      "behaviors": { "audit": false, "softDelete": false, "optimisticLock": false }
+    },
+    "Reception": {
+      "label": { "singular": "Réception", "plural": "Réceptions" },
+      "description": "Livraison constatée pour une demande commandée.",
+      "display": "numeroBon",
+      "key": "numeroBon",
+      "attributes": {
+        "numeroBon": { "type": "text", "required": true, "unique": true, "maxLength": 30, "label": "N° du bon de livraison" },
+        "dateReception": { "type": "date", "required": true, "default": { "expr": { "today": [] } }, "label": "Date de réception" },
+        "complete": { "type": "boolean", "default": false, "label": "Livraison complète", "help": "Cochée : la demande est soldée." },
+        "observations": { "type": "text", "multiline": true, "maxLength": 1000 }
+      },
+      "relations": {
+        "demande": { "kind": "manyToOne", "target": "DemandeAchat", "required": true, "inverse": "receptions" },
+        "receptionnaire": {
+          "kind": "manyToOne", "target": "rh-socle:Agent", "readOnly": true, "label": "Réceptionnaire",
+          "default": { "expr": { "currentUser": [] } }
+        }
+      },
+      "constraints": [
+        { "rule": "expr", "expr": { "==": [{ "var": "demande.statut" }, "COMMANDEE"] }, "message": "On ne réceptionne qu'une demande commandée" }
+      ],
+      "behaviors": { "softDelete": false, "optimisticLock": false }
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande d'achat",
+  "entity": "DemandeAchat",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["RECUE", "ANNULEE"],
+  "editableStates": ["BROUILLON", "REFUSEE"],
+  "transitions": [
+    {
+      "id": "soumettre",
+      "label": "Soumettre",
+      "from": ["BROUILLON", "REFUSEE"],
+      "to": "SOUMISE",
+      "roles": ["demandeur"],
+      "when": { "rule": "soumissible" },
+      "onComplete": [
+        { "set": { "field": "dateSoumission", "value": { "today": [] } } }
+      ]
+    },
+    {
+      "id": "viser",
+      "label": "Viser",
+      "from": "SOUMISE",
+      "to": "VISEE",
+      "approval": "visa"
+    },
+    {
+      "id": "approuver",
+      "label": "Approuver",
+      "from": "VISEE",
+      "to": "APPROUVEE",
+      "approval": "decision",
+      "onComplete": [
+        { "notify": { "to": { "var": "demandeur" }, "template": "demande-approuvee" } },
+        { "emit": "DemandeApprouvee" }
+      ]
+    },
+    {
+      "id": "refuser",
+      "label": "Refuser",
+      "from": ["SOUMISE", "VISEE"],
+      "to": "REFUSEE",
+      "roles": ["directeur"],
+      "requires": ["motifRefus"],
+      "onComplete": [
+        { "notify": { "to": { "var": "demandeur" }, "template": "demande-refusee" } }
+      ]
+    },
+    {
+      "id": "annuler",
+      "label": "Annuler la demande",
+      "from": ["SOUMISE", "VISEE"],
+      "to": "ANNULEE",
+      "roles": ["demandeur"]
+    },
+    {
+      "id": "commander",
+      "label": "Commander",
+      "from": "APPROUVEE",
+      "to": "COMMANDEE",
+      "roles": ["acheteur"],
+      "requires": ["fournisseur", "referenceCommande", "livraisonPrevue"],
+      "onComplete": [
+        { "notify": { "to": { "var": "demandeur" }, "template": "demande-commandee" } }
+      ]
+    },
+    {
+      "id": "recevoir",
+      "label": "Solder",
+      "from": "COMMANDEE",
+      "to": "RECUE",
+      "roles": ["acheteur"],
+      "onComplete": [
+        { "notify": { "to": { "var": "demandeur" }, "template": "demande-recue" } },
+        { "emit": "DemandeSoldee" }
+      ]
+    }
+  ],
+  "approvals": {
+    "visa": {
+      "label": "Visa de la demande",
+      "mode": "parallel",
+      "quorum": "all",
+      "onReject": "refuser",
+      "onNoApprover": "skip",
+      "steps": [
+        {
+          "label": "Chef de service",
+          "approver": { "rule": "chefDuDemandeur" },
+          "timeout": "P2D",
+          "onTimeout": "remind"
+        },
+        {
+          "label": "Contrôle budgétaire",
+          "approver": { "rule": "controleursBudget" },
+          "when": { "rule": ["montantAuMoins", { "seuil": 500000 }] },
+          "timeout": "P3D",
+          "onTimeout": "escalate",
+          "escalateTo": { "role": "directeur" }
+        }
+      ]
+    },
+    "decision": {
+      "label": "Décision d'achat",
+      "mode": "parallel",
+      "quorum": "any",
+      "onReject": "refuser",
+      "onNoApprover": "block",
+      "steps": [
+        {
+          "label": "Référent de la catégorie",
+          "approver": { "rule": "referentCategorie" },
+          "when": { "rule": ["montantAuMoins", { "seuil": 2000000 }] }
+        },
+        {
+          "label": "Directeur",
+          "approver": { "role": "directeur" },
+          "when": { "rule": ["montantAuMoins", { "seuil": 5000000 }] }
+        }
+      ]
+    }
+  }
+}

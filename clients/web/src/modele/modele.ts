@@ -1,0 +1,204 @@
+// Lecture du modèle servi par /api/meta/app : chemins à travers les relations, tableaux d'un écran,
+// workflows. Rien ici n'est propre à une application.
+import type { Ecran, Entite, Enregistrement, Membre, MetaApplication, Reference, TransitionDeWorkflow, Workflow } from '../api/types';
+import { normaliserEcran, parcourir, type Composant, type Noeud } from '../rendu/noeuds';
+
+/** « nomComplet » → « Nom complet » : libellé d'un membre dont le modèle n'est pas connu du client. */
+export function libelleParDefaut(nom: string): string {
+  const mots = nom.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return mots.charAt(0).toUpperCase() + mots.slice(1);
+}
+
+export interface EtapeDeChemin {
+  nom: string;
+  /** Entité qui porte le membre (null si elle n'est pas servie à l'utilisateur). */
+  entite: Reference | null;
+  membre: Membre | null;
+}
+
+export interface CheminResolu {
+  chemin: string;
+  etapes: EtapeDeChemin[];
+  /** Membre au bout du chemin, s'il est connu. */
+  membre: Membre | null;
+  /** Entité qui porte ce membre. */
+  entite: Reference | null;
+  /** Le chemin traverse au moins une relation. */
+  aTravers: boolean;
+}
+
+/** Suit un chemin (« salle.type.code ») depuis une entité. Une étape inconnue laisse la suite sans modèle. */
+export function resoudreChemin(meta: MetaApplication, entite: Reference | null | undefined, chemin: string): CheminResolu {
+  const etapes: EtapeDeChemin[] = [];
+  let courante: Reference | null = entite ?? null;
+  for (const nom of chemin.split('.')) {
+    const membre: Membre | null = courante ? meta.entities[courante]?.members[nom] ?? null : null;
+    etapes.push({ nom, entite: membre ? courante : null, membre });
+    courante = membre?.kind === 'relation' ? membre.target ?? null : null;
+  }
+  const derniere = etapes[etapes.length - 1]!;
+  return { chemin, etapes, membre: derniere.membre, entite: derniere.entite, aTravers: etapes.length > 1 };
+}
+
+/**
+ * Libellé d'un chemin : celui du membre ; à travers une relation, celui de la relation quand on en
+ * montre l'attribut d'affichage (« salle.nom » → « Salle »), sinon « Salle – Capacité ».
+ */
+export function libelleDeChemin(meta: MetaApplication, resolu: CheminResolu): string {
+  const libelles = resolu.etapes.map((e) => e.membre?.label ?? libelleParDefaut(e.nom));
+  if (libelles.length === 1) return libelles[0]!;
+  const derniere = resolu.etapes[resolu.etapes.length - 1]!;
+  const avantDerniere = resolu.etapes[resolu.etapes.length - 2]!;
+  const cible = avantDerniere.membre?.target ? meta.entities[avantDerniere.membre.target] : undefined;
+  if (cible && cible.display === derniere.nom) return libelles.slice(0, -1).join(' – ');
+  return libelles.join(' – ');
+}
+
+const estObjet = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Valeur au bout d'un chemin dans un enregistrement reçu de l'API. Les chemins demandés par `fields`
+ * arrivent dans l'objet de la relation, sous la clé du reste du chemin : { salle: { id, _display,
+ * "type.code": … } }.
+ */
+export function valeurAuChemin(enregistrement: Record<string, unknown> | null | undefined, chemin: string): unknown {
+  if (!enregistrement) return undefined;
+  const segments = chemin.split('.');
+  let courant: unknown = enregistrement;
+  for (let i = 0; i < segments.length; i += 1) {
+    if (!estObjet(courant)) return courant === null ? null : undefined;
+    const reste = segments.slice(i).join('.');
+    if (i > 0 && Object.hasOwn(courant, reste)) return courant[reste];
+    if (!Object.hasOwn(courant, segments[i]!)) return undefined;
+    courant = courant[segments[i]!];
+  }
+  return courant;
+}
+
+// ---------------------------------------------------------------- écrans
+
+export interface TableauDEcran {
+  composant: Composant;
+  /** Entité dont le tableau affiche les enregistrements. */
+  entite: Reference | null;
+  colonnes: string[];
+}
+
+/** Colonnes liées d'un composant (attribut bind en liste), ou null si ce n'en est pas un. */
+export function colonnesLiees(composant: Composant): string[] | null {
+  const bind = composant.attributs.bind;
+  if (!Array.isArray(bind)) return null;
+  const colonnes = bind.filter((c): c is string => typeof c === 'string' && c !== '');
+  return colonnes.length ? colonnes : null;
+}
+
+const texteDe = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+
+/** Tous les tableaux et listes liés d'un écran, dans l'ordre du document. */
+export function tableauxDe(ecran: Ecran, contenu: Noeud[] = normaliserEcran(ecran.content)): TableauDEcran[] {
+  const tableaux: TableauDEcran[] = [];
+  parcourir(contenu, (composant) => {
+    const colonnes = colonnesLiees(composant);
+    if (colonnes) tableaux.push({ composant, entite: texteDe(composant.attributs.entity) ?? ecran.entity ?? null, colonnes });
+  });
+  return tableaux;
+}
+
+/**
+ * Le tableau que désigne le paramètre `screen` d'une liste pour cette entité : le premier composant
+ * lié à une liste de colonnes qui affiche l'entité, hors tableaux d'une relation. C'est la règle du
+ * serveur (docs/contrat-api.md, paramètre screen) : pour ce tableau-là seulement, le serveur reprend
+ * de lui-même le filtre, le tri par défaut et les chemins de recherche.
+ */
+export function tableauPrincipal(ecran: Ecran, entite: Reference, contenu?: Noeud[]): Composant | null {
+  return tableauxDe(ecran, contenu).find((t) => t.entite === entite && !texteDe(t.composant.attributs.relation))?.composant ?? null;
+}
+
+/** Règles citées par les attributs when d'un écran. */
+export function reglesDAffichage(contenu: Noeud[]): string[] {
+  const regles = new Set<string>();
+  parcourir(contenu, (composant) => {
+    const regle = texteDe(composant.attributs.when);
+    if (regle) regles.add(regle);
+  });
+  return [...regles];
+}
+
+/** Membres de l'entité auxquels un champ du contenu est lié (premier segment des bind simples). */
+export function membresLies(contenu: Noeud[]): Set<string> {
+  const membres = new Set<string>();
+  parcourir(contenu, (composant) => {
+    const bind = texteDe(composant.attributs.bind);
+    if (bind) membres.add(bind.split('.')[0]!);
+  });
+  return membres;
+}
+
+/** Écrans auxquels l'utilisateur a accès et qui montrent un enregistrement de l'entité (formulaires d'abord). */
+export function ecransDeLEntite(meta: MetaApplication, entite: Reference): Reference[] {
+  const rang = (e: Ecran) => ({ form: 0, wizard: 0, masterDetail: 1, list: 3 } as Record<string, number>)[e.template] ?? 2;
+  return Object.entries(meta.screens)
+    .filter(([, e]) => e.entity === entite)
+    .sort(([, a], [, b]) => rang(a) - rang(b))
+    .map(([ref]) => ref);
+}
+
+/** Un écran de liste pour revenir d'un formulaire : même fonctionnalité d'abord. */
+export function ecranDeListe(meta: MetaApplication, ecran: Ecran): Reference | null {
+  const candidats = Object.entries(meta.screens).filter(([, e]) => e.entity === ecran.entity && e.template !== 'form' && e.template !== 'wizard');
+  const memeFonctionnalite = candidats.find(([, e]) => e.feature === ecran.feature);
+  return (memeFonctionnalite ?? candidats[0])?.[0] ?? null;
+}
+
+/** Un écran affiche-t-il un seul enregistrement (formulaire) ? */
+export const estFormulaire = (ecran: Ecran): boolean => ecran.template === 'form' || ecran.template === 'wizard';
+
+// ---------------------------------------------------------------- workflows
+
+export function workflowsDe(meta: MetaApplication, entite: Reference | null | undefined): Workflow[] {
+  return entite ? meta.workflows.filter((w) => w.entity === entite) : [];
+}
+
+export function transitionDe(meta: MetaApplication, entite: Reference | null | undefined, id: string): { workflow: Workflow; transition: TransitionDeWorkflow } | null {
+  for (const workflow of workflowsDe(meta, entite)) {
+    const transition = workflow.transitions.find((t) => t.id === id);
+    if (transition) return { workflow, transition };
+  }
+  return null;
+}
+
+export type TonDEtat = 'neutre' | 'attente' | 'succes' | 'refus' | 'clos' | 'cours';
+
+/**
+ * Ton d'un état de workflow, déduit du modèle : état initial (neutre), état d'où part une transition
+ * soumise à approbation (en attente), état atteint par une approbation (succès), par un refus (refus),
+ * autre état final (clos), tout autre état (en cours).
+ */
+export function tonDEtat(workflow: Workflow, etat: string): TonDEtat {
+  if (workflow.transitions.some((t) => t.reject && t.to === etat)) return 'refus';
+  if (workflow.transitions.some((t) => t.approval && t.to === etat)) return 'succes';
+  if (etat === workflow.initial) return 'neutre';
+  if (workflow.transitions.some((t) => t.approval && t.from.includes(etat))) return 'attente';
+  if (workflow.final.includes(etat)) return 'clos';
+  return 'cours';
+}
+
+/** Workflow dont l'attribut porte l'état, s'il y en a un. */
+export function workflowDeLEtat(meta: MetaApplication, entite: Reference | null | undefined, attribut: string): Workflow | null {
+  return workflowsDe(meta, entite).find((w) => w.stateField === attribut) ?? null;
+}
+
+/** Libellé d'un code d'énumération (le code lui-même s'il est inconnu). */
+export function libelleDEnumeration(meta: MetaApplication, enumeration: Reference | undefined, code: unknown): string {
+  if (typeof code !== 'string') return '';
+  return (enumeration ? meta.enums[enumeration]?.values.find((v) => v.code === code)?.label : undefined) ?? code;
+}
+
+/** Texte qui désigne un enregistrement : celui du serveur, à défaut l'attribut d'affichage. */
+export function designation(entite: Entite | undefined, enregistrement: Enregistrement | Record<string, unknown> | null | undefined): string {
+  if (!enregistrement) return '';
+  const servi = enregistrement._display;
+  if (typeof servi === 'string' && servi !== '') return servi;
+  const affichage = entite?.display ? enregistrement[entite.display] : null;
+  return typeof affichage === 'string' || typeof affichage === 'number' ? String(affichage) : '';
+}

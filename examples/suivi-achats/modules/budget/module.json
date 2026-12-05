@@ -1,0 +1,17 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "budget",
+  "label": "Budget",
+  "description": "Lignes budgétaires par exercice, structure et catégorie d'achat ; engagement des demandes approuvées.",
+  "version": "0.1.0",
+  "dependsOn": [
+    { "module": "achats", "uses": ["entities.DemandeAchat", "entities.CategorieAchat", "events.DemandeApprouvee"] },
+    { "module": "rh-socle", "uses": ["entities.Structure"] }
+  ],
+  "exports": {
+    "entities": { "LigneBudgetaire": "read" },
+    "roles": ["gestionnaire", "lecteur"],
+    "events": ["EngagementCree"]
+  },
+  "features": ["suivre-budget"]
+}

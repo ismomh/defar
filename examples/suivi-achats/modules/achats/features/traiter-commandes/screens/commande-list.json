@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "commande-list",
+  "title": "Commandes",
+  "template": "list",
+  "entity": "DemandeAchat",
+  "content": [
+    {
+      "heading": {
+        "title": "Commandes",
+        "subtitle": "Demandes approuvées à commander, et commandes en cours de livraison",
+        "content": [
+          { "dropdown": { "label": "Actions", "icon": "more", "items": ["Exporter la liste", "Imprimer"], "align": "end", "ghost": true } }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["objet", "categorie", "total", "statut", "fournisseur", "referenceCommande", "livraisonPrevue"],
+        "filter": "suiviCommandes",
+        "sort": ["livraisonPrevue", "dateBesoin"],
+        "search": ["objet", "referenceCommande"],
+        "filters": ["statut", "categorie", "fournisseur"],
+        "screen": "demande-detail",
+        "paged": true,
+        "empty": "Aucune commande à traiter"
+      }
+    }
+  ]
+}

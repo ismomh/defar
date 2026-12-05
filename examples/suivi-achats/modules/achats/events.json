@@ -1,0 +1,55 @@
+{
+  "$schema": "https://fabrique.local/schemas/events/v1.json",
+  "events": {
+    "DemandeApprouvee": {
+      "label": "Demande approuvée",
+      "description": "Une demande d'achat a franchi tout le circuit d'approbation.",
+      "version": 1,
+      "entity": "DemandeAchat",
+      "payload": {
+        "objet": { "type": "text", "from": "objet" },
+        "demandeur": { "type": "text", "from": "demandeur.matricule", "required": true },
+        "structure": { "type": "text", "from": "demandeur.structure.code", "description": "Code de la structure du demandeur" },
+        "categorie": { "type": "text", "from": "categorie.code", "required": true },
+        "montant": { "type": "amount", "from": "total", "required": true },
+        "urgence": { "type": "enum", "from": "urgence" }
+      },
+      "delivery": { "orderedByEntity": true, "retries": 5, "deadLetter": true }
+    },
+    "DemandeSoldee": {
+      "label": "Demande soldée",
+      "description": "La livraison d'une demande est complète : la dépense peut être liquidée.",
+      "version": 1,
+      "entity": "DemandeAchat",
+      "external": true,
+      "payload": {
+        "objet": { "type": "text", "from": "objet" },
+        "commande": { "type": "text", "from": "referenceCommande" },
+        "fournisseur": { "type": "text", "from": "fournisseur", "description": "Code du fournisseur" },
+        "montant": { "type": "amount", "from": "total", "required": true }
+      }
+    },
+    "ReceptionEnregistree": {
+      "label": "Réception enregistrée",
+      "version": 1,
+      "entity": "Reception",
+      "payload": {
+        "numeroBon": { "type": "text", "from": "numeroBon", "required": true },
+        "demande": { "type": "text", "from": "demande", "required": true, "description": "Identifiant de la demande livrée" },
+        "complete": { "type": "boolean", "from": "complete" }
+      },
+      "lifecycle": { "on": "created" }
+    },
+    "FournisseurModifie": {
+      "label": "Activité d'un fournisseur modifiée",
+      "version": 1,
+      "entity": "Fournisseur",
+      "payload": {
+        "code": { "type": "text", "from": "code", "required": true },
+        "raisonSociale": { "type": "text", "from": "raisonSociale" },
+        "actif": { "type": "boolean", "from": "actif" }
+      },
+      "lifecycle": { "on": "updated", "fields": ["actif"] }
+    }
+  }
+}

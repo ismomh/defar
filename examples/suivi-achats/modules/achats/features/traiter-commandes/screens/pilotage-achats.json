@@ -1,0 +1,62 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "pilotage-achats",
+  "title": "Pilotage des achats",
+  "template": "dashboard",
+  "content": [
+    { "heading": { "title": "Pilotage des achats", "subtitle": "Où en sont les demandes et les livraisons" } },
+    {
+      "columns": {
+        "cols": 4,
+        "content": [
+          { "kpi": { "label": "En cours d'approbation", "icon": "inbox", "entity": "DemandeAchat", "filter": "enCoursDApprobation" } },
+          { "kpi": { "label": "À commander", "icon": "shopping-cart", "entity": "DemandeAchat", "filter": "aCommander" } },
+          { "kpi": { "label": "Livraisons en retard", "icon": "alert", "entity": "DemandeAchat", "filter": "enRetard" } },
+          { "kpi": { "label": "Fournisseurs actifs", "icon": "building", "entity": "Fournisseur", "filter": "fournisseursActifs" } }
+        ]
+      }
+    },
+    {
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "card": {
+              "title": "Livraisons en retard",
+              "content": [
+                {
+                  "table": {
+                    "entity": "DemandeAchat",
+                    "bind": ["objet", "fournisseur.raisonSociale", "livraisonPrevue", "total"],
+                    "filter": "enRetard",
+                    "sort": ["livraisonPrevue"],
+                    "screen": "demande-detail",
+                    "empty": "Aucune livraison en retard"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "card": {
+              "title": "Fournisseurs",
+              "content": [
+                {
+                  "list": {
+                    "entity": "Fournisseur",
+                    "bind": ["raisonSociale", "evaluation"],
+                    "filter": "fournisseursActifs",
+                    "sort": ["-evaluation", "raisonSociale"],
+                    "screen": "fournisseur-detail",
+                    "chevron": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    { "placeholder": { "kind": "chart", "label": "Montants approuvés par catégorie", "height": 240 } }
+  ]
+}

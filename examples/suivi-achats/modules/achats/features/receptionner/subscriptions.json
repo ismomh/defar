@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "solder-a-reception",
+      "label": "Solder la demande quand la livraison est complète",
+      "event": "ReceptionEnregistree",
+      "when": { "var": "complete" },
+      "reaction": { "callApi": "solder-demande" }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "aReceptionner": {
+      "label": "Demandes commandées ou reçues",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "expr": { "in": [{ "var": "statut" }, ["COMMANDEE", "RECUE"]] }
+    }
+  }
+}

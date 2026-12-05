@@ -1,0 +1,33 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "gestionnaire": {
+      "label": "Gestionnaire du budget",
+      "description": "Tient les exercices et les lignes budgétaires, suit les engagements et traite les alertes.",
+      "features": ["suivre-budget"],
+      "entities": {
+        "Exercice": "write",
+        "LigneBudgetaire": "write",
+        "Engagement": {
+          "access": "write", "create": false, "delete": false,
+          "attributes": { "objet": "read", "montant": "read", "dateEngagement": "read", "ligne": "read", "demande": "read" }
+        },
+        "AlerteBudgetaire": {
+          "access": "write", "create": false, "delete": false,
+          "attributes": { "objet": "read", "montant": "read", "structure": "read", "categorie": "read" }
+        }
+      }
+    },
+    "lecteur": {
+      "label": "Lecteur du budget",
+      "description": "Consulte les lignes budgétaires et leurs engagements.",
+      "features": ["suivre-budget"],
+      "entities": {
+        "Exercice": "read",
+        "LigneBudgetaire": "read",
+        "Engagement": "read",
+        "AlerteBudgetaire": "read"
+      }
+    }
+  }
+}

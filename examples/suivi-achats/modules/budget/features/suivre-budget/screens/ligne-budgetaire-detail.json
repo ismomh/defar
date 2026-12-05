@@ -1,0 +1,57 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "ligne-budgetaire-detail",
+  "title": "Ligne budgétaire",
+  "template": "form",
+  "entity": "LigneBudgetaire",
+  "content": [
+    { "heading": { "title": "Ligne budgétaire" } },
+    {
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "card": {
+              "title": "Imputation",
+              "content": [
+                { "field": { "bind": "code" } },
+                { "field": { "bind": "libelle" } },
+                { "field": { "bind": "exercice" } },
+                { "field": { "bind": "structure" } },
+                { "field": { "bind": "categorie" } }
+              ]
+            }
+          },
+          {
+            "card": {
+              "title": "Montants",
+              "content": [
+                { "field": { "bind": "dotation" } },
+                { "field": { "bind": "engage" } },
+                { "field": { "bind": "disponible" } },
+                { "field": { "bind": "tauxEngagement" } }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "Engagements",
+        "content": [
+          { "table": { "relation": "engagements", "bind": ["objet", "montant", "dateEngagement", "statut"], "sort": ["-dateEngagement"], "empty": "Aucun engagement" } }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete", "roles": ["gestionnaire"] } },
+          { "button": { "primary": true, "content": "Enregistrer", "operation": "save", "roles": ["gestionnaire"] } }
+        ]
+      }
+    }
+  ]
+}

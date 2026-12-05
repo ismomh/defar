@@ -1,0 +1,28 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "ligne-budgetaire-list",
+  "title": "Lignes budgétaires",
+  "template": "list",
+  "entity": "LigneBudgetaire",
+  "content": [
+    {
+      "heading": {
+        "title": "Lignes budgétaires",
+        "content": [
+          { "button": { "primary": true, "icon": "plus", "content": "Ajouter une ligne", "operation": "create", "screen": "ligne-budgetaire-detail", "roles": ["gestionnaire"] } }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["code", "exercice", "structure", "categorie", "dotation", "engage", "disponible"],
+        "sort": ["code"],
+        "search": ["code", "libelle"],
+        "filters": ["exercice", "structure", "categorie"],
+        "screen": "ligne-budgetaire-detail",
+        "paged": true,
+        "empty": "Aucune ligne budgétaire"
+      }
+    }
+  ]
+}

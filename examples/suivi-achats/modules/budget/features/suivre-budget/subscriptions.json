@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "engager-budget",
+      "label": "Engager le budget d'une demande approuvée",
+      "event": "achats:DemandeApprouvee",
+      "reaction": { "toImplement": "Créer un engagement du montant de la demande approuvée (même objet, lié à la demande quand l'événement la désigne) sur la ligne budgétaire de l'exercice ouvert dont les dates contiennent aujourd'hui, pour la catégorie de la demande et la structure du demandeur. Si cette structure n'a pas de ligne pour la catégorie, prendre la ligne de la structure parente la plus proche qui en a une. Une demande qui a déjà un engagement n'est pas engagée une seconde fois. Sans exercice ouvert ou sans ligne budgétaire, l'engagement est impossible : la réaction échoue." }
+    },
+    {
+      "id": "alerter-gros-engagement",
+      "label": "Ouvrir une alerte pour les engagements de 5 000 000 F CFA et plus",
+      "event": "achats:DemandeApprouvee",
+      "when": { ">=": [{ "var": "montant" }, 5000000] },
+      "reaction": { "create": { "entity": "AlerteBudgetaire", "set": {
+        "objet": { "var": "objet" },
+        "montant": { "var": "montant" },
+        "structure": { "var": "structure" },
+        "categorie": { "var": "categorie" }
+      } } }
+    },
+    {
+      "id": "signaler-depassement",
+      "label": "Prévenir les gestionnaires quand une ligne passe en dépassement",
+      "event": "EngagementCree",
+      "when": { "<": [{ "var": "disponible" }, 0] },
+      "reaction": { "notify": { "to": { "role": "gestionnaire" }, "template": "budget-depasse" } }
+    }
+  ]
+}

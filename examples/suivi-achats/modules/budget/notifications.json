@@ -1,0 +1,13 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "budget-depasse": {
+      "label": "Ligne budgétaire dépassée",
+      "event": "EngagementCree",
+      "channels": ["inApp", "email"],
+      "subject": "Dépassement de la ligne {{ligne}}",
+      "body": "L'engagement « {{objet}} » de {{montant}} F CFA porte le disponible à {{disponible}} F CFA.",
+      "screen": "ligne-budgetaire-list"
+    }
+  }
+}

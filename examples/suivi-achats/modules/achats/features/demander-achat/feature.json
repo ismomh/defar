@@ -1,0 +1,32 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demander-achat",
+  "label": "Demander un achat",
+  "description": "Saisir une demande d'achat ligne par ligne, la soumettre et suivre ses demandes.",
+  "menu": [
+    { "id": "mes-demandes", "label": "Mes demandes", "icon": "shopping-cart", "category": "Achats", "screen": "demande-list" }
+  ],
+  "api": [
+    {
+      "id": "creer-demande",
+      "label": "Déposer une demande",
+      "operation": "create",
+      "entity": "DemandeAchat",
+      "fields": ["objet", "categorie", "dateBesoin", "urgence", "justification", "lignes"]
+    },
+    {
+      "id": "consulter-demande",
+      "label": "Consulter une demande",
+      "operation": "read",
+      "entity": "DemandeAchat",
+      "fields": ["objet", "statut", "total", "dateBesoin", "demandeur"]
+    },
+    {
+      "id": "soumettre-demande",
+      "label": "Soumettre une demande",
+      "operation": "transition",
+      "entity": "DemandeAchat",
+      "transition": "soumettre"
+    }
+  ]
+}

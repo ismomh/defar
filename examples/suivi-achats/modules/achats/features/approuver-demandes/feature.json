@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "approuver-demandes",
+  "label": "Approuver les demandes",
+  "description": "Viser, approuver ou refuser les demandes qui attendent une décision.",
+  "menu": [
+    { "id": "demandes-a-approuver", "label": "Demandes à approuver", "icon": "check", "category": "Achats", "screen": "demande-approbation" }
+  ]
+}

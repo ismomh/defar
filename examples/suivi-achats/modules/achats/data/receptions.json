@@ -1,0 +1,8 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Reception",
+  "kind": "sample",
+  "rows": [
+    { "numeroBon": "BL-0457", "demande": { "ref": "fauteuils" }, "dateReception": "2027-01-03", "complete": false, "receptionnaire": "A005", "observations": "Deux fauteuils sur quatre." }
+  ]
+}

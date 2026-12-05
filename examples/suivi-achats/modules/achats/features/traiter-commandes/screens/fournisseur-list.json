@@ -1,0 +1,28 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "fournisseur-list",
+  "title": "Fournisseurs",
+  "template": "list",
+  "entity": "Fournisseur",
+  "content": [
+    {
+      "heading": {
+        "title": "Fournisseurs",
+        "content": [
+          { "button": { "primary": true, "icon": "plus", "content": "Ajouter un fournisseur", "operation": "create", "screen": "fournisseur-detail", "roles": ["administrateur"] } }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["code", "raisonSociale", "categories", "evaluation", "actif"],
+        "sort": ["raisonSociale"],
+        "search": ["raisonSociale", "code"],
+        "filters": ["actif"],
+        "screen": "fournisseur-detail",
+        "paged": true,
+        "empty": "Aucun fournisseur"
+      }
+    }
+  ]
+}

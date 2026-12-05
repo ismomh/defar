@@ -1,0 +1,155 @@
+// Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
+import { ClientHttp, type ValeurDeRequete } from './client';
+import type {
+  Enregistrement, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page, ParametresDeListe,
+  PartieNonImplementee, Persona, Reference, Tache, Valeurs,
+} from './types';
+
+/** « module:Nom » → { module, nom }. */
+export function decouperReference(ref: Reference): { module: string; nom: string } {
+  const i = ref.indexOf(':');
+  if (i <= 0 || i === ref.length - 1) throw new Error(`référence non qualifiée : ${ref}`);
+  return { module: ref.slice(0, i), nom: ref.slice(i + 1) };
+}
+
+const segment = (s: string) => encodeURIComponent(s);
+
+/** Chemin des données d'une entité : /data/{module}/{Entité}. */
+export function cheminDesDonnees(entite: Reference): string {
+  const { module, nom } = decouperReference(entite);
+  return `/data/${segment(module)}/${segment(nom)}`;
+}
+
+/** Paramètres d'une liste, tels qu'ils s'écrivent dans l'URL. */
+export function requeteDeListe(parametres: ParametresDeListe = {}): Record<string, ValeurDeRequete> {
+  return {
+    page: parametres.page,
+    size: parametres.size,
+    sort: parametres.sort?.length ? parametres.sort.join(',') : undefined,
+    q: parametres.q?.trim() || undefined,
+    filter: parametres.filter === undefined || parametres.filter === null ? undefined : JSON.stringify(parametres.filter),
+    fields: parametres.fields?.length ? parametres.fields.join(',') : undefined,
+    screen: parametres.screen,
+  };
+}
+
+export class Api {
+  constructor(readonly http: ClientHttp) {}
+
+  // ---- métadonnées
+  metaPublique(signal?: AbortSignal): Promise<MetaPublique> {
+    return this.http.appeler('GET', '/meta/public', { anonyme: true, signal });
+  }
+
+  metaSession(signal?: AbortSignal): Promise<MetaSession> {
+    return this.http.get('/meta/session', undefined, signal);
+  }
+
+  metaApplication(signal?: AbortSignal): Promise<MetaApplication> {
+    return this.http.get('/meta/app', undefined, signal);
+  }
+
+  // ---- données
+  lister(entite: Reference, parametres?: ParametresDeListe, signal?: AbortSignal): Promise<Page<Enregistrement>> {
+    return this.http.get(cheminDesDonnees(entite), requeteDeListe(parametres), signal);
+  }
+
+  lire(entite: Reference, id: string, signal?: AbortSignal): Promise<Enregistrement> {
+    return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}`, undefined, signal);
+  }
+
+  defauts(entite: Reference, signal?: AbortSignal): Promise<Valeurs> {
+    return this.http.get(`${cheminDesDonnees(entite)}/defaults`, undefined, signal);
+  }
+
+  creer(entite: Reference, valeurs: Valeurs): Promise<Enregistrement> {
+    return this.http.post(cheminDesDonnees(entite), valeurs);
+  }
+
+  modifier(entite: Reference, id: string, valeurs: Valeurs): Promise<Enregistrement> {
+    return this.http.patch(`${cheminDesDonnees(entite)}/${segment(id)}`, valeurs);
+  }
+
+  supprimer(entite: Reference, id: string): Promise<void> {
+    return this.http.supprimer(`${cheminDesDonnees(entite)}/${segment(id)}`);
+  }
+
+  /** Enregistrements liés par une relation vers plusieurs éléments. */
+  lies(entite: Reference, id: string, relation: string, parametres?: ParametresDeListe, signal?: AbortSignal): Promise<Page<Enregistrement>> {
+    return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}/${segment(relation)}`, requeteDeListe(parametres), signal);
+  }
+
+  /** Déclenche une transition ; rend l'enregistrement, ou { id } s'il n'est plus visible pour l'appelant. */
+  declencher(entite: Reference, id: string, transition: string, corps: { values?: Valeurs; _version?: number }): Promise<Enregistrement> {
+    const envoi: { values?: Valeurs; _version?: number } = {};
+    if (corps.values && Object.keys(corps.values).length) envoi.values = corps.values;
+    if (corps._version !== undefined) envoi._version = corps._version;
+    return this.http.post(`${cheminDesDonnees(entite)}/${segment(id)}/transitions/${segment(transition)}`, envoi);
+  }
+
+  /** Conditions d'affichage d'un écran (attribut when), évaluées sur les valeurs en cours de saisie. */
+  async conditions(ecran: Reference, valeurs: Valeurs, signal?: AbortSignal): Promise<Record<string, boolean>> {
+    const { module, nom } = decouperReference(ecran);
+    const reponse = await this.http.post<{ conditions?: Record<string, boolean> }>(`/screens/${segment(module)}/${segment(nom)}/conditions`, valeurs, signal);
+    return reponse?.conditions ?? {};
+  }
+
+  // ---- workflow
+  taches(parametres: { page?: number; size?: number } = {}, signal?: AbortSignal): Promise<Page<Tache>> {
+    return this.http.get('/tasks', parametres, signal);
+  }
+
+  async nombreDeTaches(signal?: AbortSignal): Promise<number> {
+    return (await this.http.get<{ count: number }>('/tasks/count', undefined, signal)).count;
+  }
+
+  // ---- notifications
+  notifications(parametres: { page?: number; size?: number; unread?: boolean } = {}, signal?: AbortSignal): Promise<Page<Notification>> {
+    return this.http.get('/notifications', { page: parametres.page, size: parametres.size, unread: parametres.unread ? 'true' : undefined }, signal);
+  }
+
+  async nombreDeNotifications(signal?: AbortSignal): Promise<number> {
+    return (await this.http.get<{ count: number }>('/notifications/count', undefined, signal)).count;
+  }
+
+  marquerLue(id: string): Promise<void> {
+    return this.http.post(`/notifications/${segment(id)}/read`);
+  }
+
+  // ---- fichiers
+  /** Dépose un fichier ; entity et attribute font contrôler accept et maxSize par le serveur. */
+  deposer(fichier: File, attache?: { entite: Reference; attribut: string }): Promise<Fichier> {
+    const formulaire = new FormData();
+    // Les champs de contrôle d'abord, le fichier ensuite : un serveur peut alors refuser sans tout lire.
+    if (attache) {
+      formulaire.append('entity', attache.entite);
+      formulaire.append('attribute', attache.attribut);
+    }
+    formulaire.append('file', fichier, fichier.name);
+    return this.http.appeler('POST', '/files', { formulaire });
+  }
+
+  /** Contenu d'un fichier (l'authentification passe par un en-tête : une simple adresse ne suffit pas). */
+  telecharger(id: string, signal?: AbortSignal): Promise<Blob> {
+    return this.http.appeler('GET', `/files/${segment(id)}`, { brut: true, signal });
+  }
+
+  // ---- mode essai
+  async personas(signal?: AbortSignal): Promise<Record<string, Persona>> {
+    return (await this.http.appeler<{ personas: Record<string, Persona> }>('GET', '/essai/personas', { anonyme: true, signal })).personas;
+  }
+
+  /** Avance l'horloge de l'essai d'une durée ISO 8601 (PT1H, P1D) ; rend le nouvel instant. */
+  async avancerHorloge(duree: string): Promise<string> {
+    return (await this.http.appeler<{ instant: string }>('POST', '/essai/horloge', { anonyme: true, corps: { avancer: duree } })).instant;
+  }
+
+  /** Recharge le jeu d'essai ; rend l'instant de l'horloge. */
+  async reinitialiser(): Promise<string> {
+    return (await this.http.appeler<{ instant: string }>('POST', '/essai/reinitialiser', { anonyme: true, corps: {} })).instant;
+  }
+
+  async nonImplementes(signal?: AbortSignal): Promise<PartieNonImplementee[]> {
+    return (await this.http.appeler<{ items: PartieNonImplementee[] }>('GET', '/essai/non-implementes', { anonyme: true, signal })).items;
+  }
+}
