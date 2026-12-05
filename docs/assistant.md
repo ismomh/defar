@@ -14,6 +14,8 @@ lance le serveur sur l'entrée et la sortie standard. Pour un client comme Claud
 { "mcpServers": { "defar": { "command": "node", "args": ["bin/assistant-mcp.js", "examples/gestion-salles", "--catalogue", "examples/catalogue"] } } }
 ```
 
+Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json` : l'analyste la retrouve dans le **studio** (`npm run studio -- <projet>`, voir [`studio.md`](studio.md#ce-qui-est-fait)) et y décide ligne par ligne. Une proposition préparée sur un état du projet qui a changé depuis est périmée.
+
 ## Outils
 
 | Outil | Rôle |
@@ -46,4 +48,5 @@ Sur la demande d'exemple de `studio.md` (« Quand on rejette une réservation, o
 
 - Pas encore d'opérations typées pour les écrans, les workflows et les règles : l'assistant passe par les opérations génériques (`ajouter`, `remplacer`, `supprimer` par pointeur), dont les résumés sont génériques.
 - Le périmètre se juge par élément touché, pas par sens : une opération dans le bon élément mais sans rapport avec la demande n'est pas signalée.
-- La page du studio qui présente les propositions (maquette `docs/maquettes/studio/proposition.html`) reste à construire ; aujourd'hui, c'est le client MCP qui présente la proposition à l'analyste.
+- Le studio présente les propositions et permet d'y décider, mais n'a pas encore de panneau de conversation : l'échange avec l'IA se fait dans le client MCP.
+- `proposer` vérifie maintenant chaque opération contre son schéma (message précis par opération), et une opération générique ne peut viser qu'un fichier `.json` du projet.

@@ -299,9 +299,41 @@ Les maquettes des parcours « Faire évoluer » et « Corriger » sont dans [`ma
 
 Limites de wf relevées en maquettant (propositions détaillées dans [`propositions-wf.md`](propositions-wf.md), transmises pour mise en œuvre) : `wf-row` aligne ses colonnes en bas (les maquettes passent par `wf-columns cols="12"`) ; `wf-flow` ne permet pas de mettre en évidence une boîte ou une flèche (un état ou une transition « proposés »).
 
+## Ce qui est fait
+
+**Première page du studio** (5 décembre 2026) : prototype du parcours 5, branché sur la bibliothèque d'édition et sur l'assistant ([`assistant.md`](assistant.md)).
+
+```
+npm run studio -- <projet> [--catalogue <dossier>] [--port 8765] [--wf <clone de wf>]
+```
+
+lance un serveur local (`bin/studio.js`, `src/studio/`, `node:http` sans framework) et affiche l'adresse à ouvrir. La page n'a pas d'étape de construction : elle est dessinée avec les **composants wf** (`wf-layout`, `wf-nav`, `wf-sidebar`, `wf-card`, `wf-table`, `wf-alert`, `wf-badge`, `wf-checkbox`, `wf-kpi`…) chargés depuis le CDN à la version du registre (`src/wf-registre.json`), ou depuis une copie locale (`--wf` ou `DEFAR_WF`), plus un petit JavaScript sans dépendance (`src/studio/studio.js`). defar devient ainsi un utilisateur de wf, et le studio garde l'allure de ses maquettes.
+
+| Vue | Contenu |
+|---|---|
+| Tableau de bord | Application, modules, entités, fonctionnalités (et rôles qui y ont accès), listes de valeurs ; état de validation ; propositions en attente avec leurs signalements |
+| Anomalies | Erreurs puis points d'attention du validateur (message, fichier et pointeur, code) |
+| Propositions | Toutes les propositions : origine (assistant ou studio), date, statut, nombre de lignes, signalements |
+| Revue d'une proposition | Demande, périmètre déclaré, contrôle (anomalies introduites ou corrigées) ; une carte par ligne : résumés calculés par la plateforme (`src/comparaison.js`), pourquoi, hypothèse, badges **hors périmètre**, **ajouté par hypothèse**, **suppression** ; case « Accepter » par ligne ; « Accepter la sélection » et « Refuser » |
+| Saisir une proposition | Demande, périmètre et opérations en JSON, pour essayer le studio sans IA |
+
+Les lignes sans signalement sont cochées d'office ; une ligne signalée ne l'est jamais et doit être choisie explicitement. Accepter écrit seulement les lignes choisies, revalide le projet et montre le résultat ; ensuite, « Essayer » démarre l'aperçu du moteur de référence sur un port libre (comme `npm run essayer`) et « Maquettes » génère les maquettes wf (`src/maquettes/`) dans un dossier temporaire servi par le studio.
+
+**Propositions partagées.** Le serveur MCP de l'assistant et le studio enregistrent chaque proposition dans `<projet>/.defar/propositions/<id>.json` (format `defar-proposition/1` : statut `en attente`, `acceptée`, `refusée` ou `périmée`, date, origine, demande, périmètre, opérations, lignes, anomalies introduites et corrigées, décision). Le dossier `.defar/` est ignoré par git et par l'espace de travail. Une proposition garde l'empreinte du projet sur lequel elle a été préparée : si le projet a changé depuis (une autre proposition acceptée, une modification à la main), elle est **périmée** et ne peut plus être acceptée.
+
+**Sécurité minimale.** Écoute sur `127.0.0.1` seulement, en-tête `Host` vérifié, jeton aléatoire par lancement exigé par toute l'API (`X-Defar-Jeton` ou `?jeton=`), corps JSON obligatoire pour les appels qui écrivent. Une opération générique ne peut viser qu'un fichier `.json` du projet, sans `..` ni dossier caché (`cheminDeProjetValide` dans `src/espace.js`, contrôlé aussi à l'écriture).
+
+**API** : `GET /api/projet`, `GET /api/propositions`, `GET /api/propositions/<id>`, `POST /api/propositions` (`{ demande, perimetre, operations }`), `POST /api/propositions/<id>/accepter` (`{ indices }`), `POST /api/propositions/<id>/refuser`, `POST /api/maquettes`, `POST /api/essayer`.
+
+**Tests** : `tests/studio.test.js` (API sur une copie de `gestion-salles`, registre partagé avec une session de l'assistant, et un test Playwright qui ouvre la page et accepte une sélection, ignoré sans Playwright ou sans copie locale de wf). Captures : `node scripts/capturer-studio.mjs` → [`captures/studio/`](captures/studio/) (tableau de bord, revue d'une proposition, après acceptation).
+
+![Revue d'une proposition](captures/studio/2-revue-proposition.png)
+
+**Limites.** Pas encore de brouillon ni d'étape enregistrée (l'acceptation écrit directement dans le projet) ; pas de panneau de conversation (l'IA travaille dans son client MCP) ; pas de rendu des changements dans les vues métier (fiche d'entité, diagramme d'états) ; les opérations génériques (écrans, workflows) ont des résumés génériques, avec leur pointeur ; un seul analyste à la fois, sans comptes.
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).
 2. ~~**Maquettes wf** des écrans du studio pour les parcours 5 et 4~~ : faites, voir [Maquettes](#maquettes) ; reste à les tester avec un ou deux analystes.
-3. **Prototype du parcours 5** branché sur la bibliothèque et un modèle d'IA.
+3. **Prototype du parcours 5** branché sur la bibliothèque et un modèle d'IA : première page faite, voir [Ce qui est fait](#ce-qui-est-fait) ; restent les brouillons, le panneau de l'assistant et le rendu dans les vues.
 4. Parcours 1, 3 et 7, puis 6.

@@ -15,7 +15,7 @@ const CATALOGUE = join(racine, 'examples/catalogue');
 let temporaire;
 before(() => { temporaire = mkdtempSync(join(tmpdir(), 'defar-test-assistant-')); });
 after(() => { rmSync(temporaire, { recursive: true, force: true }); });
-const copie = (nom) => { const d = join(temporaire, nom); cpSync(join(racine, 'examples/gestion-salles'), d, { recursive: true }); return d; };
+const copie = (nom) => { const d = join(temporaire, nom); cpSync(join(racine, 'examples/gestion-salles'), d, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) }); return d; };
 
 // La demande de l'exemple de docs/studio.md, parcours « Faire évoluer ».
 const DEMANDE = 'Quand on rejette une réservation, on doit choisir un motif : salle indisponible, capacité insuffisante ou autre.';

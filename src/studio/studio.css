@@ -1,0 +1,17 @@
+/* Ajustements du studio par-dessus wf (thème clean). */
+body { margin: 0; }
+.studio-chargement { padding: 24px; font-family: system-ui, sans-serif; }
+.studio-pile > * + * { margin-top: 16px; }
+.studio-ligne { border-left: 4px solid transparent; padding-left: 8px; }
+.studio-ligne.est-signalee { border-left-color: var(--wf-warning, #c77700); }
+.studio-ligne.est-suppression { border-left-color: var(--wf-danger, #c62828); }
+.studio-ligne.est-choisie wf-card { outline: 2px solid var(--wf-primary, #1f5fbf); outline-offset: -1px; }
+.studio-resumes { margin: 0; padding-left: 20px; }
+.studio-resumes li + li { margin-top: 4px; }
+.studio-details { margin: 2px 0 0; padding-left: 18px; color: var(--wf-muted, #666); font-size: 0.92em; }
+.studio-pourquoi { margin: 8px 0 0; color: var(--wf-muted, #555); }
+.studio-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.studio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.studio-code { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 13px; }
+.studio-petit { color: var(--wf-muted, #666); font-size: 0.9em; }
+.studio-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }

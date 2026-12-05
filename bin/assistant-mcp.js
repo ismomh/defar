@@ -13,7 +13,9 @@ if (positionals.length !== 1) {
   process.stderr.write('Usage : npm run assistant -- <dossier-du-projet> [--catalogue <dossier>]\n');
   process.exit(2);
 }
-const session = ouvrirSession(positionals[0], { catalogue: values.catalogue });
+// Chaque proposition est enregistrée dans <projet>/.defar/propositions/ : l'analyste la retrouve dans le
+// studio (npm run studio) et peut y décider ligne par ligne.
+const session = ouvrirSession(positionals[0], { catalogue: values.catalogue, enregistrer: true, source: 'assistant' });
 
 const PERIMETRE = {
   type: 'array',
@@ -62,7 +64,7 @@ const OUTILS = [
   },
   {
     name: 'accepter',
-    description: 'Écrit dans le projet une proposition acceptée par l\'analyste, en entier ou seulement certaines de ses lignes (indices). À n\'appeler que sur décision explicite de l\'analyste.',
+    description: 'Écrit dans le projet une proposition acceptée par l\'analyste, en entier ou seulement certaines de ses lignes (indices). À n\'appeler que sur décision explicite de l\'analyste ; il peut aussi décider dans le studio (npm run studio), où chaque proposition est visible.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, indices: { type: 'array', items: { type: 'integer' } } }, required: ['id'] },
     executer: ({ id, indices }) => session.accepter(id, indices ?? null),
   },

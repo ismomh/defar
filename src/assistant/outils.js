@@ -8,6 +8,8 @@
 import { appliquerOperations, ErreurEdition, NOMS_OPERATIONS, proposer } from '../edition.js';
 import { clonerEspace, ecrireEspace, ouvrirEspace, validerEspace } from '../espace.js';
 import { comparer } from '../comparaison.js';
+import Ajv from 'ajv/dist/2020.js';
+import { empreinteEspace, ouvrirRegistre } from './propositions.js';
 
 const texte = (description) => ({ type: 'string', description });
 const objet = (description) => ({ type: 'object', description });
@@ -155,42 +157,154 @@ export function resumerProjet(espace) {
   return { app: espace.fichiers.get('app.json')?.name ?? null, modules };
 }
 
+/** Un validateur par opération : un message précis plutôt que les erreurs d'un oneOf. */
+let validateurs = null;
+function validateurDe(op) {
+  validateurs ??= Object.fromEntries(SCHEMA_OPERATION.oneOf.map((s) => [s.properties.op.const, new Ajv({ strict: false, allErrors: true }).compile(s)]));
+  return validateurs[op];
+}
+const messageAjv = (e) => {
+  const ou = e.instancePath ? `« ${e.instancePath.slice(1).replaceAll('/', '.')} »` : 'l\'opération';
+  if (e.keyword === 'required') return `paramètre manquant : « ${e.params.missingProperty} »`;
+  if (e.keyword === 'type') return `${ou} doit être de type ${e.params.type}`;
+  if (e.keyword === 'enum') return `${ou} doit valoir ${e.params.allowedValues.join(', ')}`;
+  return `${ou} : ${e.message}`;
+};
+
+/**
+ * Vérifie la forme d'une demande de proposition (celle de l'outil proposer) avant de l'appliquer :
+ * opérations conformes à leur schéma, périmètre bien formé. Lève une ErreurEdition sinon.
+ */
+export function verifierEntree(entree) {
+  if (!entree || typeof entree !== 'object') throw new ErreurEdition('proposition illisible : un objet { demande, perimetre, operations } est attendu');
+  if (entree.demande !== undefined && entree.demande !== null && typeof entree.demande !== 'string') throw new ErreurEdition('la demande doit être un texte');
+  if (entree.perimetre !== undefined && (!Array.isArray(entree.perimetre) || entree.perimetre.some((p) => !p || typeof p.module !== 'string'))) {
+    throw new ErreurEdition('le périmètre doit être une liste d\'éléments { module, … }');
+  }
+  if (!Array.isArray(entree.operations) || entree.operations.length === 0) throw new ErreurEdition('la proposition doit contenir au moins une opération');
+  entree.operations.forEach((operation, indice) => {
+    const valider = validateurDe(operation?.op);
+    if (!valider) throw new ErreurEdition(`opération inconnue : « ${operation?.op} »`, { operation, indice });
+    if (!valider(operation)) {
+      const messages = [...new Set(valider.errors.filter((e) => e.instancePath !== '/op').map(messageAjv))];
+      throw new ErreurEdition(`opération ${operation.op} mal formée : ${messages.join(' ; ')}`, { operation, indice });
+    }
+  });
+}
+
+/** Abrégé d'une proposition pour une liste : compteurs, sans les lignes. */
+function abreger(p) {
+  const compter = (s) => p.lignes.filter((l) => l.signalements.includes(s)).length;
+  return {
+    id: p.id, date: p.date ?? null, statut: p.statut, source: p.source ?? null, demande: p.demande, lignes: p.lignes.length,
+    horsPerimetre: compter('hors périmètre'), hypotheses: compter('ajouté par hypothèse'), suppressions: compter('suppression'),
+    valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null,
+  };
+}
+
 /**
  * Session de travail sur un projet : l'espace en mémoire, les propositions en attente, et l'écriture
  * des seuls changements acceptés.
+ *
+ * Avec `enregistrer`, chaque proposition est enregistrée dans <projet>/.defar/propositions/ (registre
+ * partagé entre le serveur MCP de l'assistant et le studio), et la session relit le projet sur le disque
+ * avant chaque lecture ou décision : un autre processus a pu l'écrire. Une proposition préparée sur un
+ * état du projet qui a changé depuis est périmée et ne peut plus être acceptée.
  */
-export function ouvrirSession(dossier, { catalogue } = {}) {
+export function ouvrirSession(dossier, { catalogue, enregistrer = false, source = 'assistant' } = {}) {
   let espace = ouvrirEspace(dossier, { catalogue });
-  const propositions = new Map();
+  const registre = enregistrer ? ouvrirRegistre(espace.dossier) : null;
+  const enMemoire = new Map();
   let compteur = 0;
+  const actualiser = () => {
+    if (registre) espace = ouvrirEspace(dossier, { catalogue });
+    return espace;
+  };
+  const trouver = (id) => (registre ? registre.lire(id) : enMemoire.get(id)) ?? null;
+  const statutCourant = (p, empreinte) => (p.statut === 'en attente' && p.empreinte !== empreinte ? 'périmée' : p.statut);
+  // Les décisions d'une même session passent une à une : deux acceptations simultanées (deux clics dans le
+  // studio) partiraient sinon du même état, et la seconde écraserait les écritures de la première.
+  let file = Promise.resolve();
+  const enFile = (f) => {
+    const suite = file.then(f, f);
+    file = suite.catch(() => {});
+    return suite;
+  };
+  const marquer = (id, changements) => {
+    if (registre) registre.mettreAJour(id, changements);
+    else if (enMemoire.has(id)) Object.assign(enMemoire.get(id), changements);
+  };
   return {
     get espace() { return espace; },
-    resumer: () => resumerProjet(espace),
+    /** Relit le projet sur le disque (session avec registre) ; rend l'espace. */
+    actualiser,
+    resumer: () => resumerProjet(actualiser()),
     lire: (fichier) => {
+      actualiser();
       if (!espace.fichiers.has(fichier)) throw new ErreurEdition(`le fichier « ${fichier} » n'existe pas`);
       return espace.fichiers.get(fichier);
     },
-    fichiers: () => [...espace.fichiers.keys()],
-    valider: () => validerEspace(espace),
-    async proposer(entree) {
+    fichiers: () => [...actualiser().fichiers.keys()],
+    valider: () => validerEspace(actualiser()),
+    async proposer(entree, { source: origine = source } = {}) {
+      verifierEntree(entree);
+      actualiser();
       const p = await preparerProposition(espace, entree);
-      compteur += 1;
-      const id = `p${compteur}`;
-      propositions.set(id, { ...p, operations: entree.operations, base: espace });
+      const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...p, operations: entree.operations, empreinte: empreinteEspace(espace) };
+      let id;
+      if (registre) id = registre.creer(contenu);
+      else {
+        compteur += 1;
+        id = `p${compteur}`;
+        enMemoire.set(id, { id, ...contenu });
+      }
       return { id, ...p };
     },
-    /** Accepte une proposition, ou certaines de ses lignes (indices), et l'écrit sur le disque. */
-    async accepter(id, indices = null) {
-      const p = propositions.get(id);
+    /** Propositions (abrégées), la plus récente d'abord ; une proposition en attente sur un état passé est « périmée ». */
+    propositions() {
+      const empreinte = empreinteEspace(actualiser());
+      const toutes = registre ? registre.lister() : [...enMemoire.values()].reverse();
+      return toutes.map((p) => abreger({ ...p, statut: statutCourant(p, empreinte) }));
+    },
+    /** Proposition complète. */
+    proposition(id) {
+      const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
-      if (p.base !== espace) throw new ErreurEdition('le projet a changé depuis cette proposition : demandez-en une nouvelle');
-      const gardees = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
+      const { empreinte, ...reste } = p;
+      return { ...reste, statut: statutCourant(p, empreinteEspace(actualiser())) };
+    },
+    /** Accepte une proposition, ou certaines de ses lignes (indices), et l'écrit sur le disque. */
+    accepter: (id, indices = null) => enFile(async () => {
+      const p = trouver(id);
+      if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+      if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);
+      if (indices !== null && (!Array.isArray(indices) || indices.some((i) => !Number.isInteger(i) || i < 0 || i >= p.operations.length))) {
+        throw new ErreurEdition(`indices invalides : des numéros de ligne entre 0 et ${p.operations.length - 1} sont attendus`);
+      }
+      if (indices !== null && indices.length === 0) throw new ErreurEdition('aucune ligne choisie : refusez plutôt la proposition');
+      actualiser();
+      if (p.empreinte !== empreinteEspace(espace)) {
+        marquer(id, { statut: 'périmée' });
+        throw new ErreurEdition('le projet a changé depuis cette proposition : demandez-en une nouvelle');
+      }
+      const choisis = p.operations.map((_, i) => i).filter((i) => indices === null || indices.includes(i));
+      const gardees = choisis.map((i) => p.operations[i]).map(({ pourquoi, hypothese, ...op }) => op);
       const { espace: nouveau } = appliquerOperations(espace, gardees);
       const { valide, anomalies } = await validerEspace(nouveau);
       espace = nouveau;
-      propositions.clear();
       const ecrits = ecrireEspace(clonerEspace(espace));
-      return { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits };
-    },
+      const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits };
+      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
+      else enMemoire.clear();
+      return resultat;
+    }),
+    /** Refuse une proposition en attente : rien n'est écrit dans le projet. */
+    refuser: (id) => enFile(() => {
+      const p = trouver(id);
+      if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+      if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);
+      marquer(id, { statut: 'refusée', decision: { date: new Date().toISOString() } });
+      return { id, statut: 'refusée' };
+    }),
   };
 }

@@ -71,7 +71,19 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 - Un enregistrement en cours d'approbation montre son circuit (`_approval`) ; « Mes tâches » et son
   compteur mènent aux décisions attendues ; les états sont des pastilles colorées d'après le workflow.
 - Sans écran de formulaire pour une entité, un formulaire est généré depuis ses membres.
-- 403, 404, serveur injoignable : pages d'erreur en français, jamais une page blanche.
+- Une transition qui exige des attributs ouvre une fenêtre ; son refus (422) s'y affiche, champ par champ.
+- 403, 404, serveur injoignable : pages d'erreur en français, jamais une page blanche. Ouvrir `…/nouveau`
+  sans le droit de créer affiche « Accès refusé » sans interroger le serveur.
+- Session perdue (401) : retour à la connexion, avec un message qui le dit, puis à la page demandée.
+- Une étape d'approbation sans approbateur possible est signalée « Bloquée ».
+
+### Nombres, montants, dates
+
+- Nombres : au plus l'échelle du modèle, sans zéros forcés (« 50 », « 12,5 ») ; la saisie arrondit à l'échelle.
+- Montants : l'échelle du modèle si elle est donnée ; sinon, au moins les décimales usuelles de la devise,
+  et jamais de centimes masqués (21 476,55 F CFA).
+- Dates et instants : saisis et affichés dans le fuseau de l'application, jamais celui du navigateur
+  (23:30 le 12 janvier à Dakar reste 2027-01-12T23:30:00Z, même pour un navigateur à Tokyo).
 
 ## Commandes
 
@@ -85,16 +97,27 @@ npm test         # tests unitaires (Vitest)
 DEFAR_CHROMIUM=<chemin de chromium> npm run e2e   # parcours Playwright (construire d'abord)
 ```
 
+Les scénarios du modèle (`scenarios.json`) sont rejoués à l'écran par `e2e/joueur.ts` : une étape se fait
+par l'interface (formulaire, bouton de transition, liste, recherche, tâches, barre d'essai) et chaque
+constat est classé `ecran`, `indirect` ou `api` (ce qu'aucun écran ne montre : événements, notifications,
+liste filtrée qu'aucun écran ne reprend). `DEFAR_COUVERTURE=<dossier>` écrit un fichier de couverture par
+scénario. `e2e/robustesse.spec.ts` couvre ce qui casse d'habitude : double clic, retour arrière,
+rechargement d'une page profonde, 401, 500, serveur injoignable, liste vide ou très longue, dates autour
+de minuit, changement de persona en pleine saisie, fenêtre de 390 px.
+
 Servir le client construit : `node bin/essayer.js examples/gestion-salles -c examples/catalogue --interface clients/web/dist`.
 Les parcours Playwright lancent eux-mêmes deux serveurs de référence (gestion-salles sur 18101,
 suivi-achats sur 18103) et exigent une console du navigateur sans erreur ni avertissement.
 
-Captures : [`captures/client-web/`](captures/client-web/) (les deux applications d'exemple, 1280 px et tablette).
+Captures (deviceScaleFactor 2) dans [`captures/client-web/`](captures/client-web/) : choix du persona, liste,
+erreurs de saisie, tâches, circuit d'approbation, barre d'essai, téléphone (gestion-salles) ; pilotage,
+demande et ses lignes, circuit à plusieurs étapes, fenêtre de commande (suivi-achats).
 
 ## Limites
 
-- Les lignes d'une composition ne sont saisissables que si l'entité enfant est servie par `meta/app` ;
-  le serveur de référence ne la sert pas quand aucun rôle ne la cite : elles s'affichent alors en lecture.
+- Lignes d'une composition : saisissables (entité enfant servie avec `compositionOf`). Les colonnes
+  nombreuses font défiler le tableau horizontalement.
+- wf `list` dont les rangées sont écrites dans une chaîne (`rows: "A|B"`) : affichée vide.
 - Modèles d'écran `calendar` et `wizard` : dessinés comme un écran ordinaire (pas de vue calendrier, pas d'étapes guidées).
 - `placeholder` de type graphique : zone réservée, aucun graphique n'est tracé.
 - Interface en français seulement ; nombres et dates suivent la langue du modèle.

@@ -57,7 +57,7 @@ test('retour arrière et rechargement d\'une page profonde', async ({ page }) =>
   const objet = (await lignes(page).first().locator('td').first().innerText()).trim();
   await lignes(page).first().click();
   await expect(page).toHaveURL(/\/reservation-detail\/[0-9a-f-]{36}$/);
-  await expect(champ(page, 'objet')).toContainText(objet.length ? objet : '');
+  await expect(champ(page, 'objet').locator('input')).toHaveValue(objet);
   // Retour arrière : la liste revient, sans page d'erreur.
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Mes réservations', level: 1 })).toBeVisible();
@@ -108,7 +108,7 @@ test('erreur inattendue du serveur (500) : message lisible, saisie gardée', asy
   messages.push(...reste);
 });
 
-test('serveur injoignable pendant la lecture d\'une liste : message et « Réessayer »', async ({ page }) => {
+test('serveur injoignable pendant la lecture d\'une liste : message et « Réessayer »', async ({ page, console: messages }) => {
   await connecter(page, 'fatou');
   await page.route('**/api/data/reservations/Salle?**', (route) => route.abort('connectionrefused'));
   await menu(page, 'Salles').click();
@@ -118,6 +118,10 @@ test('serveur injoignable pendant la lecture d\'une liste : message et « Réess
   await page.unroute('**/api/data/reservations/Salle?**');
   await zone.getByRole('button', { name: 'Réessayer' }).click();
   await expect(lignes(page).first()).toBeVisible();
+  // Seul l'échec provoqué, sur la lecture des salles, est admis dans la console.
+  const reste = messages.filter((m) => !(m.includes('ERR_CONNECTION_REFUSED') && m.includes('/api/data/reservations/Salle?')));
+  messages.length = 0;
+  messages.push(...reste);
 });
 
 test('écran non autorisé par son adresse : page « accès refusé » ou « introuvable », jamais une page blanche', async ({ page }) => {

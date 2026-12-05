@@ -39,6 +39,8 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `renommer` | `module`, `genre` (`entite`, `membre`, `role`, `regle`), `ancien`, `nouveau`, `entite` (pour un membre) |
 | `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour ce qui n'a pas encore d'opération typée (écrans, workflows…) |
 
+Une opération générique ne vise qu'un fichier `.json` du projet : chemin relatif, sans `..` ni dossier caché (`cheminDeProjetValide`, `src/espace.js`, vérifié aussi par `ecrireEspace`). L'espace ignore les dossiers cachés (`.defar/`, `.git`).
+
 ```js
 import { appliquerOperations, proposer } from './src/edition.js';
 const { espace: nouvel, journal } = appliquerOperations(espace, operations); // tout ou rien
