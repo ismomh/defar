@@ -192,3 +192,19 @@ test('fenêtre de téléphone (390 px) : liste et formulaire sans défilement ho
   await page.getByRole('button', { name: 'Afficher le menu' }).click();
   await expect(menu(page, 'Mes réservations')).toBeVisible();
 });
+
+test('créer sans le droit de créer, par l\'adresse : page « accès refusé » sans appel au serveur', async ({ page }) => {
+  const defauts: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/defaults')) defauts.push(r.url()); });
+  // Awa voit ses réservations mais ne crée pas de salle.
+  await connecter(page, 'awa', '/e/reservations/salle-list/nouveau');
+  await expect(page.locator('.df-erreur-de-page')).toBeVisible();
+  await expect(page.locator('.df-erreur-de-page')).toContainText(/accès|droit|introuvable/i);
+  expect(defauts).toEqual([]);
+});
+
+test('un seul repère principal (main) par page, atteint par le lien d\'évitement', async ({ page }) => {
+  await connecter(page, 'fatou');
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.locator('#df-contenu')).toHaveCount(1);
+});
