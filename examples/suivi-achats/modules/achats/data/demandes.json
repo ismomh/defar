@@ -4,42 +4,123 @@
   "kind": "sample",
   "rows": [
     {
-      "_ref": "ordinateurs", "objet": "Renouvellement de cinq ordinateurs portables", "categorie": "INFO", "demandeur": "A002",
-      "dateBesoin": "2027-02-01", "statut": "APPROUVEE", "dateSoumission": "2026-12-21",
+      "_ref": "ordinateurs",
+      "objet": "Renouvellement de cinq ordinateurs portables",
+      "categorie": "INFO",
+      "demandeur": "A002",
+      "dateBesoin": "2027-02-01",
+      "statut": "APPROUVEE",
+      "dateSoumission": "2026-12-21",
       "lignes": [
-        { "designation": "Ordinateur portable 14 pouces", "quantite": 5, "unite": "U", "prixUnitaire": 450000 }
+        {
+          "designation": "Ordinateur portable 14 pouces",
+          "quantite": 5,
+          "unite": "U",
+          "prixUnitaire": 450000
+        }
       ]
     },
     {
-      "_ref": "fauteuils", "objet": "Fauteuils de bureau ergonomiques", "categorie": "MOB", "demandeur": "A005",
-      "dateBesoin": "2027-01-15", "statut": "COMMANDEE", "dateSoumission": "2026-12-10",
-      "fournisseur": "F002", "referenceCommande": "BC-2026-118", "livraisonPrevue": "2027-01-08",
+      "_ref": "fauteuils",
+      "objet": "Fauteuils de bureau ergonomiques",
+      "categorie": "MOB",
+      "demandeur": "A005",
+      "dateBesoin": "2027-01-15",
+      "statut": "COMMANDEE",
+      "dateSoumission": "2026-12-10",
+      "fournisseur": "F002",
+      "referenceCommande": "BC-2026-118",
+      "livraisonPrevue": "2027-01-08",
       "lignes": [
-        { "designation": "Fauteuil ergonomique", "quantite": 4, "unite": "U", "prixUnitaire": 85000 }
+        {
+          "designation": "Fauteuil ergonomique",
+          "quantite": 4,
+          "unite": "U",
+          "prixUnitaire": 85000
+        }
       ]
     },
     {
-      "_ref": "papier", "objet": "Ramettes de papier", "categorie": "FOUR", "demandeur": "A003",
-      "dateBesoin": "2027-01-20", "statut": "BROUILLON",
+      "_ref": "papier",
+      "objet": "Ramettes de papier",
+      "categorie": "FOUR",
+      "demandeur": "A003",
+      "dateBesoin": "2027-01-20",
+      "statut": "BROUILLON",
       "lignes": [
-        { "designation": "Ramette A4 80 g", "quantite": 50, "unite": "U", "prixUnitaire": 3500, "remise": 10 },
-        { "designation": "Ramette A3 80 g", "quantite": 10, "unite": "U", "prixUnitaire": 7200 }
+        {
+          "designation": "Ramette A4 80 g",
+          "quantite": 50,
+          "unite": "U",
+          "prixUnitaire": 3500,
+          "remise": 10
+        },
+        {
+          "designation": "Ramette A3 80 g",
+          "quantite": 10,
+          "unite": "U",
+          "prixUnitaire": 7200
+        }
       ]
     },
     {
-      "_ref": "audit", "objet": "Audit de sécurité du système d'information", "categorie": "PREST", "demandeur": "A004",
-      "dateBesoin": "2027-03-01", "statut": "SOUMISE", "dateSoumission": "2027-01-02",
+      "_ref": "audit",
+      "objet": "Audit de sécurité du système d'information",
+      "categorie": "PREST",
+      "demandeur": "A004",
+      "dateBesoin": "2027-03-01",
+      "statut": "SOUMISE",
+      "dateSoumission": "2027-01-02",
       "justification": "Recommandation du dernier contrôle interne.",
       "lignes": [
-        { "designation": "Audit de sécurité", "quantite": 10, "unite": "J", "prixUnitaire": 350000 }
+        {
+          "designation": "Audit de sécurité",
+          "quantite": 10,
+          "unite": "J",
+          "prixUnitaire": 350000
+        }
       ]
     },
     {
-      "_ref": "cartouches", "objet": "Cartouches d'encre", "categorie": "FOUR", "demandeur": "A002",
-      "dateBesoin": "2027-01-18", "statut": "REFUSEE", "dateSoumission": "2026-12-28",
+      "_ref": "cartouches",
+      "objet": "Cartouches d'encre",
+      "categorie": "FOUR",
+      "demandeur": "A002",
+      "dateBesoin": "2027-01-18",
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-28",
       "motifRefus": "Le marché de fournitures est en cours de renouvellement.",
       "lignes": [
-        { "designation": "Cartouche noire", "quantite": 12, "unite": "U", "prixUnitaire": 18000 }
+        {
+          "designation": "Cartouche noire",
+          "quantite": 12,
+          "unite": "U",
+          "prixUnitaire": 18000
+        }
+      ]
+    },
+    {
+      "_ref": "licences",
+      "objet": "Licences du progiciel de gestion",
+      "categorie": "INFO",
+      "demandeur": "A005",
+      "dateBesoin": "2027-02-15",
+      "statut": "VISEE",
+      "dateSoumission": "2026-12-29",
+      "justification": "Renouvellement annuel des licences.",
+      "lignes": [
+        {
+          "designation": "Licence utilisateur",
+          "quantite": 40,
+          "unite": "U",
+          "prixUnitaire": 125000
+        },
+        {
+          "designation": "Assistance annuelle",
+          "quantite": 1,
+          "unite": "LOT",
+          "prixUnitaire": 1000000
+        }
       ]
     }
   ]

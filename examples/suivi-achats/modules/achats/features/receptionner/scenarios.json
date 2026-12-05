@@ -1,0 +1,63 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "reception-partielle",
+      "label": "Une livraison partielle est enregistrée sans solder la demande",
+      "covers": ["events.ReceptionEnregistree", "subscriptions.solder-a-reception"],
+      "steps": [
+        { "label": "La magasinière enregistre un bon de livraison : la date du jour et son nom sont repris", "as": "mariama", "create": "Reception", "name": "bon",
+          "with": { "numeroBon": "BL-0460", "demande": { "ref": "fauteuils" }, "observations": "Un fauteuil de plus." },
+          "expect": { "values": { "dateReception": "2027-01-04", "receptionnaire": "A005", "complete": false, "demande": { "ref": "fauteuils" }, "demande.statut": "COMMANDEE" },
+            "emitted": ["ReceptionEnregistree"], "notified": [], "can": ["update", "delete"] } },
+        { "label": "La demande reste commandée, avec deux réceptions", "as": "fatou", "read": "fauteuils", "expect": { "values": { "statut": "COMMANDEE" }, "can": ["recevoir"] } },
+        { "as": "mariama", "list": "Reception", "expect": { "count": 2, "contains": ["bon", { "entity": "Reception", "key": "BL-0457" }] } },
+        { "label": "Recherche par le numéro du bon ou les observations", "as": "mariama", "list": "Reception", "screen": "reception-list", "search": "deux fauteuils", "expect": { "count": 1, "excludes": ["bon"] } }
+      ]
+    },
+    {
+      "id": "reception-complete",
+      "label": "Une livraison complète solde la demande",
+      "covers": ["api.solder-demande", "subscriptions.solder-a-reception", "events.DemandeSoldee"],
+      "steps": [
+        { "label": "La magasinière coche « Livraison complète » : la demande passe à l'état Reçue, la demandeuse est prévenue", "as": "mariama", "create": "Reception", "name": "bon",
+          "with": { "numeroBon": "BL-0461", "demande": { "ref": "fauteuils" }, "complete": true },
+          "expect": { "values": { "complete": true, "demande.statut": "RECUE" }, "emitted": ["ReceptionEnregistree", "DemandeSoldee"], "notified": [{ "to": "mariama", "template": "demande-recue" }] } },
+        { "as": "fatou", "read": "fauteuils", "expect": { "values": { "statut": "RECUE" }, "cannot": ["recevoir", "commander"] } },
+        { "label": "Une demande soldée ne se réceptionne plus", "as": "mariama", "create": "Reception", "with": { "numeroBon": "BL-0462", "demande": { "ref": "fauteuils" } }, "expect": { "refused": "expr" } }
+      ]
+    },
+    {
+      "id": "solde-sans-objet",
+      "label": "Le solde ne change rien quand la livraison n'est pas complète ou que la demande n'est pas à solder",
+      "covers": ["api.solder-demande", "subscriptions.solder-a-reception"],
+      "holdout": true,
+      "steps": [
+        { "label": "Un bon complet pour une demande inconnue : rien ne change, rien n'échoue", "emit": "ReceptionEnregistree", "with": { "numeroBon": "BL-9001", "demande": "inconnue", "complete": true }, "expect": { "emitted": [], "notified": [] } },
+        { "label": "Un bon sans indication de livraison complète ne solde rien", "emit": "ReceptionEnregistree", "with": { "numeroBon": "BL-9002", "demande": "inconnue" }, "expect": { "emitted": [], "notified": [] } },
+        { "as": "fatou", "read": "fauteuils", "expect": { "values": { "statut": "COMMANDEE" } } },
+        { "label": "Une livraison complète solde la demande", "as": "mariama", "create": "Reception", "with": { "numeroBon": "BL-9003", "demande": { "ref": "fauteuils" }, "complete": true },
+          "expect": { "values": { "demande.statut": "RECUE" }, "emitted": ["ReceptionEnregistree", "DemandeSoldee"] } },
+        { "label": "Les autres demandes n'ont pas bougé", "as": "fatou", "read": "ordinateurs", "expect": { "values": { "statut": "APPROUVEE" } } }
+      ]
+    },
+    {
+      "id": "reception-controlee",
+      "label": "On ne réceptionne qu'une demande commandée, sous un numéro de bon unique",
+      "covers": ["roles.receptionnaire", "roles.demandeur"],
+      "steps": [
+        { "label": "Les ordinateurs ne sont pas commandés", "as": "mariama", "create": "Reception", "with": { "numeroBon": "BL-0470", "demande": { "ref": "ordinateurs" } }, "expect": { "refused": "expr" } },
+        { "label": "Le numéro du bon est unique", "as": "mariama", "create": "Reception", "with": { "numeroBon": "BL-0457", "demande": { "ref": "fauteuils" } }, "expect": { "refused": "unique" } },
+        { "label": "La demande livrée est obligatoire", "as": "mariama", "create": "Reception", "with": { "numeroBon": "BL-0470" }, "expect": { "refused": "required" } },
+        { "label": "Le réceptionnaire ne se choisit pas", "as": "mariama", "create": "Reception", "with": { "numeroBon": "BL-0470", "demande": { "ref": "fauteuils" }, "receptionnaire": "A003" }, "expect": { "refused": "attribute-not-writable" } },
+        { "label": "L'acheteuse consulte les réceptions sans en enregistrer", "as": "fatou", "create": "Reception", "with": { "numeroBon": "BL-0470", "demande": { "ref": "fauteuils" } }, "expect": { "refused": "forbidden" } },
+        { "as": "fatou", "read": { "entity": "Reception", "key": "BL-0457" }, "expect": { "values": { "complete": false }, "cannot": ["update", "delete"] } },
+        { "label": "Un demandeur ne voit que les réceptions de ses demandes", "as": "awa", "list": "Reception", "expect": { "count": 0 } },
+        { "as": "moussa", "read": { "entity": "Reception", "key": "BL-0457" }, "expect": { "refused": "not-found" } },
+        { "label": "Les demandes à réceptionner : commandées ou reçues", "as": "mariama", "list": "DemandeAchat", "filter": "aReceptionner", "expect": { "count": 1, "contains": ["fauteuils"] } },
+        { "label": "Elle corrige un bon", "as": "mariama", "update": { "entity": "Reception", "key": "BL-0457" }, "with": { "observations": "Deux fauteuils sur quatre, emballages abîmés." },
+          "expect": { "values": { "observations": "Deux fauteuils sur quatre, emballages abîmés." }, "emitted": [] } }
+      ]
+    }
+  ]
+}

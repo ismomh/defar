@@ -3,9 +3,11 @@
   "entity": "UniteMesure",
   "kind": "seed",
   "rows": [
-    { "code": "U", "libelle": "Unité" },
-    { "code": "LOT", "libelle": "Lot" },
-    { "code": "H", "libelle": "Heure" },
-    { "code": "J", "libelle": "Jour" }
+    {"code": "U", "libelle": "Unité"},
+    {"code": "LOT", "libelle": "Lot"},
+    {"code": "H", "libelle": "Heure"},
+    {"code": "J", "libelle": "Jour"},
+    {"code": "M", "libelle": "Mètre"},
+    {"code": "KG", "libelle": "Kilogramme"}
   ]
 }

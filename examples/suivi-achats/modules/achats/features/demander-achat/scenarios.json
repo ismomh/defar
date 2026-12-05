@@ -1,0 +1,282 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demande-nominale",
+      "label": "Une demande saisie ligne par ligne est chiffrée, soumise, visée par le chef de service et le contrôle budgétaire, puis approuvée",
+      "steps": [
+        { "label": "Awa saisit sa demande : elle en est le demandeur, le total est la somme des lignes", "as": "awa", "create": "DemandeAchat", "name": "ecrans",
+          "with": { "objet": "Écrans pour le service des études", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Écran 27 pouces", "quantite": 2, "unite": "U", "prixUnitaire": 180000 },
+            { "designation": "Station d'accueil", "quantite": 2, "unite": "U", "prixUnitaire": 120000 } ] },
+          "expect": { "values": { "statut": "BROUILLON", "demandeur": "A001", "urgence": "NORMALE", "total": 600000, "joursOuvresAvantBesoin": 20, "categorie": "INFO", "demandeur.structure": "ETU" },
+            "can": ["update", "delete", "soumettre"], "cannot": ["viser", "approuver", "refuser", "annuler", "commander", "recevoir"] } },
+        { "label": "Elle la soumet : la date de soumission est notée, son chef de service et la contrôleuse budgétaire sont sollicités en même temps", "as": "awa", "transition": "soumettre", "on": "ecrans",
+          "expect": { "values": { "statut": "SOUMISE", "dateSoumission": "2027-01-04" }, "awaiting": ["moussa", "mariama"],
+            "notified": [{ "to": "moussa", "template": "approval-requested" }, { "to": "mariama", "template": "approval-requested" }],
+            "emitted": [], "can": ["annuler"], "cannot": ["update", "delete", "soumettre", "viser", "refuser"] } },
+        { "label": "Le chef de service vise : il faut encore le visa du contrôle budgétaire", "as": "moussa", "transition": "viser", "on": "ecrans",
+          "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["mariama"], "notified": [], "cannot": ["viser", "update"] } },
+        { "label": "La contrôleuse vise : sous 2 000 000 F CFA, aucune décision n'est requise, la demande est approuvée", "as": "mariama", "transition": "viser", "on": "ecrans",
+          "expect": { "values": { "statut": "APPROUVEE" }, "awaiting": [],
+            "notified": [{ "to": "awa", "template": "demande-approuvee" }, { "to": "fatou", "template": "demande-a-commander" }],
+            "cannot": ["viser", "refuser"] } },
+        { "label": "Awa ne peut plus rien changer à sa demande approuvée", "as": "awa", "read": "ecrans", "expect": { "cannot": ["update", "delete", "soumettre", "annuler"] } }
+      ]
+    },
+    {
+      "id": "calculs-exacts",
+      "label": "Les montants des lignes et le total se calculent sans erreur d'arrondi",
+      "description": "Quantités et prix à décimales, remise en pourcentage : 3 × 1 250,10 = 3 750,30 ; 12,5 × 1 250,10 = 15 626,25 ; 0,375 × 6 400 moins 12,5 % = 2 100.",
+      "covers": ["rules.montantLigne", "entities.DemandeAchat.attributes.total"],
+      "steps": [
+        { "as": "awa", "create": "DemandeAchat", "name": "cables",
+          "with": { "objet": "Câblage de la salle de réunion", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Câble réseau", "quantite": 3, "unite": "M", "prixUnitaire": 1250.10 },
+            { "designation": "Gaine technique", "quantite": 12.5, "unite": "M", "prixUnitaire": 1250.10 },
+            { "designation": "Fil de cuivre", "quantite": 0.375, "unite": "KG", "prixUnitaire": 6400, "remise": 12.5 } ] },
+          "expect": { "values": { "total": 21476.55 } } },
+        { "label": "Une ligne en moins : le total suit", "as": "awa", "update": "cables",
+          "with": { "lignes": [
+            { "designation": "Câble réseau", "quantite": 3, "unite": "M", "prixUnitaire": 1250.10 },
+            { "designation": "Fil de cuivre", "quantite": 0.375, "unite": "KG", "prixUnitaire": 6400, "remise": 12.5 } ] },
+          "expect": { "values": { "total": 5850.30 } } },
+        { "label": "Une remise de 100 % annule la ligne", "as": "awa", "update": "cables",
+          "with": { "lignes": [
+            { "designation": "Câble réseau", "quantite": 3, "unite": "M", "prixUnitaire": 1250.10 },
+            { "designation": "Échantillon offert", "quantite": 7, "unite": "U", "prixUnitaire": 19.99, "remise": 100 } ] },
+          "expect": { "values": { "total": 3750.30 } } },
+        { "label": "Sans ligne, le total est nul et la demande ne peut pas être soumise", "as": "awa", "update": "cables", "with": { "lignes": [] },
+          "expect": { "values": { "total": 0 }, "can": ["update"], "cannot": ["soumettre"] } }
+      ]
+    },
+    {
+      "id": "saisie-controlee",
+      "label": "Les contrôles de saisie d'une demande et de ses lignes",
+      "steps": [
+        { "label": "L'objet est obligatoire", "as": "awa", "create": "DemandeAchat", "with": { "categorie": "FOUR", "dateBesoin": "2027-02-01" }, "expect": { "refused": "required" } },
+        { "label": "La catégorie aussi", "as": "awa", "create": "DemandeAchat", "with": { "objet": "Stylos", "dateBesoin": "2027-02-01" }, "expect": { "refused": "required" } },
+        { "label": "Le besoin ne peut pas être dans le passé", "as": "awa", "create": "DemandeAchat", "with": { "objet": "Stylos", "categorie": "FOUR", "dateBesoin": "2027-01-03" }, "expect": { "refused": "notInPast" } },
+        { "label": "Une demande urgente doit être justifiée", "as": "awa", "create": "DemandeAchat", "with": { "objet": "Stylos", "categorie": "FOUR", "dateBesoin": "2027-02-01", "urgence": "URGENTE" }, "expect": { "refused": "requiredIf" } },
+        { "label": "Une quantité doit être positive", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Stylos", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Stylo bleu", "quantite": 0, "prixUnitaire": 150 }] }, "expect": { "refused": "greaterThan" } },
+        { "label": "Une remise est un pourcentage entre 0 et 100", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Stylos", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Stylo bleu", "quantite": 10, "prixUnitaire": 150, "remise": 120 }] }, "expect": { "refused": "between" } },
+        { "label": "Un prix unitaire ne peut pas être négatif", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Stylos", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Stylo bleu", "quantite": 10, "prixUnitaire": -150 }] }, "expect": { "refused": "min" } },
+        { "label": "Une ligne a une désignation", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Stylos", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "quantite": 10, "prixUnitaire": 150 }] }, "expect": { "refused": "required" } },
+        { "label": "Le total ne dépasse pas le plafond de la catégorie (3 000 000 F CFA pour les fournitures)", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Stock de fournitures", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Lot de fournitures", "quantite": 31, "unite": "LOT", "prixUnitaire": 100000 }] }, "expect": { "refused": "plafondCategorie" } },
+        { "label": "Au plafond exactement, la demande est acceptée", "as": "awa", "create": "DemandeAchat", "name": "stock",
+          "with": { "objet": "Stock de fournitures", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Lot de fournitures", "quantite": 30, "unite": "LOT", "prixUnitaire": 100000 }] }, "expect": { "values": { "total": 3000000, "statut": "BROUILLON" } } },
+        { "label": "Le plafond est aussi vérifié quand les lignes changent", "as": "awa", "update": "stock",
+          "with": { "lignes": [{ "designation": "Lot de fournitures", "quantite": 30.5, "unite": "LOT", "prixUnitaire": 100000 }] }, "expect": { "refused": "plafondCategorie" } },
+        { "label": "Une catégorie sans plafond n'a pas de limite", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Étude de marché", "categorie": "PREST", "dateBesoin": "2027-03-01", "lignes": [{ "designation": "Étude", "quantite": 1, "unite": "LOT", "prixUnitaire": 45000000 }] }, "expect": { "values": { "total": 45000000 } } }
+      ]
+    },
+    {
+      "id": "lignes-en-double",
+      "label": "Deux lignes d'une demande ne portent pas la même désignation",
+      "covers": ["rules.lignesSansDoublon"],
+      "steps": [
+        { "label": "Deux fois la même désignation : refusé", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Papier", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Ramette A4", "quantite": 10, "prixUnitaire": 3500 },
+            { "designation": "Ramette A4", "quantite": 5, "prixUnitaire": 3400 } ] },
+          "expect": { "refused": "lignesSansDoublon" } },
+        { "label": "Deux désignations différentes : accepté", "as": "awa", "create": "DemandeAchat", "name": "papier-etudes",
+          "with": { "objet": "Papier", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Ramette A4", "quantite": 10, "prixUnitaire": 3500 },
+            { "designation": "Ramette A3", "quantite": 5, "prixUnitaire": 7200 } ] },
+          "expect": { "values": { "total": 71000 } } },
+        { "label": "Le doublon est aussi refusé à la modification", "as": "awa", "update": "papier-etudes",
+          "with": { "lignes": [
+            { "designation": "Ramette A4", "quantite": 10, "prixUnitaire": 3500 },
+            { "designation": "Ramette A3", "quantite": 5, "prixUnitaire": 7200 },
+            { "designation": "Ramette A3", "quantite": 1, "prixUnitaire": 7200 } ] },
+          "expect": { "refused": "lignesSansDoublon" } },
+        { "label": "La demande refusée à la modification n'a pas changé", "as": "awa", "read": "papier-etudes", "expect": { "values": { "total": 71000 } } }
+      ]
+    },
+    {
+      "id": "lignes-en-double-a-la-casse-pres",
+      "label": "La comparaison des désignations ignore la casse et les espaces superflus",
+      "covers": ["rules.lignesSansDoublon"],
+      "holdout": true,
+      "steps": [
+        { "label": "Majuscules et minuscules ne distinguent pas deux lignes", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Papier", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Ramette A4", "quantite": 10, "prixUnitaire": 3500 },
+            { "designation": "RAMETTE a4", "quantite": 5, "prixUnitaire": 3400 } ] },
+          "expect": { "refused": "lignesSansDoublon" } },
+        { "label": "Ni les espaces en début, en fin ou répétés", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Papier", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Ramette A4", "quantite": 10, "prixUnitaire": 3500 },
+            { "designation": "Chemise cartonnée", "quantite": 20, "prixUnitaire": 250 },
+            { "designation": "  ramette   A4 ", "quantite": 5, "prixUnitaire": 3400 } ] },
+          "expect": { "refused": "lignesSansDoublon" } },
+        { "label": "Une désignation qui en contient une autre n'est pas un doublon", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Papier", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Ramette A4", "quantite": 10, "prixUnitaire": 3500 },
+            { "designation": "Ramette A4 couleur", "quantite": 5, "prixUnitaire": 5400 } ] },
+          "expect": { "values": { "total": 62000 } } },
+        { "label": "Une demande sans ligne est valide", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "À chiffrer", "categorie": "FOUR", "dateBesoin": "2027-02-01" }, "expect": { "values": { "total": 0 } } }
+      ]
+    },
+    {
+      "id": "delai-de-prevenance",
+      "label": "Sauf urgence, une demande se soumet au moins cinq jours ouvrés avant le besoin",
+      "description": "Nous sommes le lundi 4 janvier 2027.",
+      "covers": ["entities.DemandeAchat.attributes.joursOuvresAvantBesoin", "rules.soumissible", "rules.delaiSuffisant"],
+      "steps": [
+        { "label": "Besoin le vendredi 8 : quatre jours ouvrés, la soumission n'est pas proposée", "as": "awa", "create": "DemandeAchat", "name": "toner",
+          "with": { "objet": "Toner", "categorie": "FOUR", "dateBesoin": "2027-01-08", "lignes": [{ "designation": "Toner noir", "quantite": 2, "prixUnitaire": 45000 }] },
+          "expect": { "values": { "joursOuvresAvantBesoin": 4 }, "cannot": ["soumettre"] } },
+        { "label": "La soumission est refusée", "as": "awa", "transition": "soumettre", "on": "toner", "expect": { "refused": "soumissible" } },
+        { "label": "Besoin le lundi 11 : cinq jours ouvrés, la soumission est proposée", "as": "awa", "update": "toner", "with": { "dateBesoin": "2027-01-11" },
+          "expect": { "values": { "joursOuvresAvantBesoin": 5 }, "can": ["soumettre"] } },
+        { "as": "awa", "transition": "soumettre", "on": "toner", "expect": { "values": { "statut": "SOUMISE" } } },
+        { "label": "Une demande urgente et justifiée se soumet sans délai", "as": "awa", "create": "DemandeAchat", "name": "toner-urgent",
+          "with": { "objet": "Toner en urgence", "categorie": "FOUR", "dateBesoin": "2027-01-05", "urgence": "URGENTE", "justification": "L'imprimante du service est à l'arrêt.", "lignes": [{ "designation": "Toner noir", "quantite": 1, "prixUnitaire": 45000 }] },
+          "expect": { "values": { "joursOuvresAvantBesoin": 1 }, "can": ["soumettre"] } },
+        { "as": "awa", "transition": "soumettre", "on": "toner-urgent", "expect": { "values": { "statut": "SOUMISE" } } },
+        { "label": "Une demande sans ligne chiffrée ne se soumet pas, même à temps", "as": "awa", "create": "DemandeAchat", "name": "vide",
+          "with": { "objet": "À chiffrer", "categorie": "FOUR", "dateBesoin": "2027-02-01" }, "expect": { "cannot": ["soumettre"] } },
+        { "as": "awa", "transition": "soumettre", "on": "vide", "expect": { "refused": "soumissible" } }
+      ]
+    },
+    {
+      "id": "jours-ouvres-et-week-ends",
+      "label": "Les samedis et dimanches ne comptent pas dans le délai, et le délai se réduit avec le temps",
+      "description": "Le scénario commence le vendredi 8 janvier 2027.",
+      "at": "2027-01-08T10:00",
+      "covers": ["entities.DemandeAchat.attributes.joursOuvresAvantBesoin"],
+      "holdout": true,
+      "steps": [
+        { "label": "Besoin aujourd'hui : zéro jour", "as": "awa", "create": "DemandeAchat", "name": "jour-meme",
+          "with": { "objet": "Besoin du jour", "categorie": "FOUR", "dateBesoin": "2027-01-08" }, "expect": { "values": { "joursOuvresAvantBesoin": 0 } } },
+        { "label": "Besoin demain samedi : zéro jour ouvré", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Besoin de samedi", "categorie": "FOUR", "dateBesoin": "2027-01-09" }, "expect": { "values": { "joursOuvresAvantBesoin": 0 } } },
+        { "label": "Besoin dimanche : toujours zéro", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Besoin de dimanche", "categorie": "FOUR", "dateBesoin": "2027-01-10" }, "expect": { "values": { "joursOuvresAvantBesoin": 0 } } },
+        { "label": "Besoin lundi : un jour ouvré, le week-end ne compte pas", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Besoin de lundi", "categorie": "FOUR", "dateBesoin": "2027-01-11" }, "expect": { "values": { "joursOuvresAvantBesoin": 1 } } },
+        { "label": "Besoin le vendredi suivant : cinq jours ouvrés, la demande est soumissible", "as": "awa", "create": "DemandeAchat", "name": "vendredi",
+          "with": { "objet": "Besoin de vendredi", "categorie": "FOUR", "dateBesoin": "2027-01-15", "lignes": [{ "designation": "Agrafeuse", "quantite": 3, "prixUnitaire": 4500 }] },
+          "expect": { "values": { "joursOuvresAvantBesoin": 5 }, "can": ["soumettre"] } },
+        { "label": "Besoin dans quatre semaines : vingt jours ouvrés", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Besoin de février", "categorie": "FOUR", "dateBesoin": "2027-02-05" }, "expect": { "values": { "joursOuvresAvantBesoin": 20 } } },
+        { "label": "Trois jours passent : nous sommes lundi", "wait": "P3D" },
+        { "label": "Il ne reste que quatre jours ouvrés : la demande n'est plus soumissible", "as": "awa", "read": "vendredi",
+          "expect": { "values": { "joursOuvresAvantBesoin": 4 }, "cannot": ["soumettre"] } },
+        { "label": "Un besoin passé donne zéro", "as": "awa", "read": "jour-meme", "expect": { "values": { "joursOuvresAvantBesoin": 0 } } }
+      ]
+    },
+    {
+      "id": "chacun-ses-demandes",
+      "label": "Chacun voit les demandes que ses rôles lui ouvrent",
+      "covers": ["roles.demandeur", "roles.acheteur", "roles.directeur"],
+      "steps": [
+        { "label": "Awa n'a encore rien demandé", "as": "awa", "list": "DemandeAchat", "expect": { "count": 0 } },
+        { "as": "awa", "create": "DemandeAchat", "name": "classeurs",
+          "with": { "objet": "Classeurs d'archives", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Classeur à levier", "quantite": 40, "prixUnitaire": 1500 }] } },
+        { "label": "Elle voit sa demande, et elle seule", "as": "awa", "list": "DemandeAchat", "expect": { "count": 1, "contains": ["classeurs"], "excludes": ["ordinateurs", "papier"] } },
+        { "label": "Elle ne peut pas consulter celle d'un autre", "as": "awa", "read": "papier", "expect": { "refused": "not-found" } },
+        { "label": "Mariama, contrôleuse, voit toutes les demandes", "as": "mariama", "list": "DemandeAchat", "expect": { "count": 7 } },
+        { "label": "Le directeur aussi, sans pouvoir les modifier", "as": "ibrahima", "read": "classeurs", "expect": { "cannot": ["update", "delete", "soumettre"] } },
+        { "label": "Fatou voit sa demande, celles de son service et, comme acheteuse, les demandes approuvées ou commandées", "as": "fatou", "list": "DemandeAchat",
+          "expect": { "count": 4, "contains": ["papier", "fauteuils", "licences", "ordinateurs"], "excludes": ["classeurs", "audit", "cartouches"] } },
+        { "label": "Elle ne modifie que la sienne", "as": "fatou", "read": "papier", "expect": { "can": ["update", "delete", "soumettre"] } },
+        { "as": "fatou", "read": "ordinateurs", "expect": { "can": ["commander"], "cannot": ["update", "delete"] } },
+        { "label": "Personne ne modifie la demande d'un autre", "as": "moussa", "update": "classeurs", "with": { "objet": "Classeurs" }, "expect": { "refused": "forbidden" } }
+      ]
+    },
+    {
+      "id": "demande-refusee-corrigee",
+      "label": "Une demande en brouillon ou refusée se corrige ; une demande soumise ne se modifie plus",
+      "steps": [
+        { "label": "Moussa retrouve sa demande refusée, avec son motif", "as": "moussa", "read": "cartouches",
+          "expect": { "values": { "statut": "REFUSEE", "total": 216000 }, "can": ["update", "soumettre"], "cannot": ["annuler"] } },
+        { "label": "Il la corrige", "as": "moussa", "update": "cartouches",
+          "with": { "dateBesoin": "2027-02-08", "lignes": [{ "designation": "Cartouche noire", "quantite": 6, "unite": "U", "prixUnitaire": 18000 }] },
+          "expect": { "values": { "total": 108000, "statut": "REFUSEE" } } },
+        { "label": "Tant qu'elle est refusée, le motif du refus ne s'efface pas", "as": "moussa", "update": "cartouches", "with": { "motifRefus": null }, "expect": { "refused": "requiredIf" } },
+        { "label": "Il la soumet de nouveau : c'est le directeur général, son supérieur, qui la vise", "as": "moussa", "transition": "soumettre", "on": "cartouches",
+          "expect": { "values": { "statut": "SOUMISE", "dateSoumission": "2027-01-04" }, "awaiting": ["ibrahima"], "notified": [{ "to": "ibrahima", "template": "approval-requested" }] } },
+        { "label": "Soumise, elle ne se modifie plus", "as": "moussa", "update": "cartouches", "with": { "objet": "Cartouches" }, "expect": { "refused": "not-editable" } },
+        { "label": "Ni ne se supprime", "as": "moussa", "delete": "cartouches", "expect": { "refused": "not-editable" } },
+        { "label": "Un brouillon se supprime", "as": "fatou", "delete": "papier" },
+        { "as": "fatou", "list": "DemandeAchat", "filter": "mesDemandes", "expect": { "count": 0 } }
+      ]
+    },
+    {
+      "id": "champs-proteges",
+      "label": "Le statut, le demandeur et les champs de la commande ne se saisissent pas dans une demande",
+      "covers": ["roles.demandeur"],
+      "steps": [
+        { "label": "Le statut ne se choisit pas", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Souris", "categorie": "INFO", "dateBesoin": "2027-02-01", "statut": "APPROUVEE" }, "expect": { "refused": "attribute-not-writable" } },
+        { "label": "On ne dépose pas une demande au nom d'un autre", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Souris", "categorie": "INFO", "dateBesoin": "2027-02-01", "demandeur": "A002" }, "expect": { "refused": "attribute-not-writable" } },
+        { "as": "awa", "create": "DemandeAchat", "name": "souris",
+          "with": { "objet": "Souris", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Souris sans fil", "quantite": 5, "unite": "U", "prixUnitaire": 9500 }] },
+          "expect": { "values": { "total": 47500 } } },
+        { "label": "Le fournisseur est choisi par l'acheteur, pas par le demandeur", "as": "awa", "update": "souris", "with": { "fournisseur": "F001" }, "expect": { "refused": "attribute-not-writable" } },
+        { "label": "Le numéro du bon de commande non plus", "as": "awa", "update": "souris", "with": { "referenceCommande": "BC-2027-001" }, "expect": { "refused": "attribute-not-writable" } },
+        { "label": "Le total se calcule, il ne se saisit pas", "as": "awa", "update": "souris", "with": { "total": 10 }, "expect": { "refused": "attribute-not-writable" } },
+        { "label": "L'évaluation interne des fournisseurs est cachée aux demandeurs", "as": "awa", "read": { "entity": "Fournisseur", "key": "F001" },
+          "expect": { "hidden": ["evaluation"], "cannot": ["update", "delete"] } }
+      ]
+    },
+    {
+      "id": "annulation",
+      "label": "Le demandeur annule sa demande tant qu'elle n'est pas approuvée",
+      "steps": [
+        { "as": "awa", "create": "DemandeAchat", "name": "chaises",
+          "with": { "objet": "Chaises visiteurs", "categorie": "MOB", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Chaise visiteur", "quantite": 6, "unite": "U", "prixUnitaire": 35000 }] },
+          "expect": { "cannot": ["annuler"] } },
+        { "label": "Un brouillon ne s'annule pas : il se supprime", "as": "awa", "transition": "annuler", "on": "chaises", "expect": { "refused": "transition-not-available" } },
+        { "as": "awa", "transition": "soumettre", "on": "chaises", "expect": { "awaiting": ["moussa"] } },
+        { "label": "Un autre agent ne peut pas l'annuler à sa place", "as": "mariama", "transition": "annuler", "on": "chaises", "expect": { "refused": true } },
+        { "label": "Awa annule : plus personne n'est sollicité, la demande est close", "as": "awa", "transition": "annuler", "on": "chaises",
+          "expect": { "values": { "statut": "ANNULEE" }, "awaiting": [], "cannot": ["update", "delete", "soumettre", "annuler"] } },
+        { "label": "Le chef de service ne peut plus la viser", "as": "moussa", "transition": "viser", "on": "chaises", "expect": { "refused": "transition-not-available" } },
+        { "label": "Une demande approuvée ne s'annule plus", "as": "moussa", "transition": "annuler", "on": "ordinateurs", "expect": { "refused": "transition-not-available" } }
+      ]
+    },
+    {
+      "id": "recherche-et-filtres",
+      "label": "La liste des demandes se filtre et se parcourt par mots",
+      "covers": ["rules.mesDemandes", "rules.demandesDeMonService", "screens.demande-list"],
+      "steps": [
+        { "label": "Mes demandes : celles que j'ai déposées", "as": "moussa", "list": "DemandeAchat", "filter": "mesDemandes", "expect": { "count": 2, "contains": ["ordinateurs", "cartouches"] } },
+        { "label": "Mariama voit tout, mais n'a déposé que deux demandes", "as": "mariama", "list": "DemandeAchat", "filter": "mesDemandes", "expect": { "count": 2, "contains": ["fauteuils", "licences"] } },
+        { "label": "Les demandes de mon service : celles des agents de ma structure", "as": "mariama", "list": "DemandeAchat", "filter": "demandesDeMonService",
+          "expect": { "count": 3, "contains": ["fauteuils", "licences", "papier"], "excludes": ["audit", "ordinateurs"] } },
+        { "label": "Le directeur général n'a qu'une demande dans sa propre structure", "as": "ibrahima", "list": "DemandeAchat", "filter": "demandesDeMonService", "expect": { "count": 1, "contains": ["audit"] } },
+        { "label": "Recherche par un mot de l'objet", "as": "ibrahima", "list": "DemandeAchat", "search": "ordinateurs", "expect": { "count": 1, "contains": ["ordinateurs"] } },
+        { "label": "La recherche ignore la casse", "as": "ibrahima", "list": "DemandeAchat", "search": "SÉCURITÉ", "expect": { "count": 1, "contains": ["audit"] } },
+        { "label": "Dans l'écran « Mes demandes », la recherche porte sur ce que l'écran affiche", "as": "ibrahima", "list": "DemandeAchat", "screen": "demande-list", "search": "audit", "expect": { "count": 1, "contains": ["audit"] } },
+        { "as": "ibrahima", "list": "DemandeAchat", "search": "introuvable", "expect": { "count": 0 } }
+      ]
+    },
+    {
+      "id": "agent-sans-fiche",
+      "label": "Un utilisateur dont la fiche d'agent a disparu ne voit et ne dépose plus rien",
+      "description": "Le jeu d'essai ne peut pas déclarer un persona sans fiche d'agent : la fiche d'Awa, qui n'a rien demandé, est supprimée en cours de scénario.",
+      "covers": ["roles.demandeur", "rules.mesDemandes"],
+      "steps": [
+        { "label": "Awa a sa fiche et n'a encore rien demandé", "as": "awa", "list": "DemandeAchat", "expect": { "count": 0 } },
+        { "label": "L'administrateur supprime la fiche d'Awa", "as": "ibrahima", "delete": { "entity": "rh-socle:Agent", "key": "A001" }, "expect": { "emitted": ["rh-socle:AgentParti"] } },
+        { "label": "Sans fiche, le filtre « ses propres demandes » ne laisse rien voir", "as": "awa", "list": "DemandeAchat", "expect": { "count": 0 } },
+        { "as": "awa", "read": "papier", "expect": { "refused": "not-found" } },
+        { "label": "Et une demande ne peut pas être déposée : son demandeur est obligatoire", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Stylos", "categorie": "FOUR", "dateBesoin": "2027-02-01" }, "expect": { "refused": "required" } },
+        { "label": "Les listes de référence lui restent lisibles", "as": "awa", "list": "CategorieAchat", "expect": { "count": 4 } }
+      ]
+    }
+  ]
+}

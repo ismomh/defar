@@ -97,7 +97,7 @@ function reagir(moteur, abonnement, ev) {
         }
       } else if (r.create) {
         const valeurs = Object.fromEntries(Object.entries(r.create.set).map(([nom, expr]) => [nom, moteur.evaluer(expr, ev.payload)]));
-        moteur.creer(moteur.SYSTEME, r.create.entity, valeurs, { interne: true });
+        moteur.creer(moteur.SYSTEME, r.create.entity, designerLesLiens(moteur, r.create.entity, valeurs), { interne: true });
       } else if (r.callApi) {
         appelerApi(moteur, r.callApi, ev);
       } else {
@@ -119,6 +119,28 @@ function reagir(moteur, abonnement, ev) {
   });
 }
 
+/**
+ * Valeurs tirées d'une charge utile, pour créer ou modifier un enregistrement : un enregistrement lié y
+ * est désigné par sa clé métier (valeurDeCharge), à défaut par son identifiant ; il redevient ici un
+ * identifiant. Une valeur qui ne désigne rien est laissée telle quelle : la validation la refusera.
+ */
+function designerLesLiens(moteur, ref, valeurs) {
+  const e = moteur.modele.entities[ref];
+  const designer = (m, v) => {
+    if (v === null || v === undefined || estObjet(v)) return v;
+    const cible = moteur.modele.entities[m.target];
+    const existe = typeof v === 'string' && moteur.magasin.lire(m.target, v);
+    if (existe && !existe._deleted) return v;
+    const parCle = cible.key ? moteur.magasin.tous(m.target).find((x) => !x._deleted && x[cible.key] === v) : null;
+    return parCle ? parCle.id : v;
+  };
+  return Object.fromEntries(Object.entries(valeurs).map(([nom, v]) => {
+    const m = e.members[nom];
+    if (!m || m.kind !== 'relation' || m.composition) return [nom, v];
+    return [nom, Array.isArray(v) ? v.map((x) => designer(m, x)) : designer(m, v)];
+  }));
+}
+
 /** Réaction callApi : appelle une API déclarée par le module, avec la charge utile en entrée. */
 function appelerApi(moteur, refApi, ev) {
   const api = Object.values(moteur.modele.features).flatMap((f) => f.api).find((a) => a.id === refApi);
@@ -127,11 +149,11 @@ function appelerApi(moteur, refApi, ev) {
   if (api.operation === 'custom') {
     moteur.ilot(`${refApi.replace(':', ':api.')}`, 'api', { entree: ev.payload });
   } else if (api.operation === 'create') {
-    moteur.creer(moteur.SYSTEME, api.entity, restreindre(ev.payload), { interne: true });
+    moteur.creer(moteur.SYSTEME, api.entity, designerLesLiens(moteur, api.entity, restreindre(ev.payload)), { interne: true });
   } else if (api.operation === 'transition' && ev.record) {
     flux.declencher(moteur, moteur.SYSTEME, api.entity, ev.record, api.transition, { values: {} });
   } else if (api.operation === 'update' && ev.record) {
-    moteur.modifier(moteur.SYSTEME, api.entity, ev.record, restreindre(ev.payload), { interne: true });
+    moteur.modifier(moteur.SYSTEME, api.entity, ev.record, designerLesLiens(moteur, api.entity, restreindre(ev.payload)), { interne: true });
   } else {
     throw new Error(`l'API « ${refApi} » (${api.operation}) ne peut pas être appelée en réaction à un événement`);
   }

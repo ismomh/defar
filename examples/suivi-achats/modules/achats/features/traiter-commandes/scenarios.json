@@ -1,0 +1,104 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "commande-nominale",
+      "label": "L'acheteuse passe la commande d'une demande approuvée, puis la solde",
+      "steps": [
+        { "label": "Les ordinateurs de Moussa sont approuvés : seule l'acheteuse peut commander", "as": "moussa", "read": "ordinateurs", "expect": { "values": { "statut": "APPROUVEE", "total": 2250000 }, "cannot": ["commander", "update", "annuler"] } },
+        { "as": "moussa", "transition": "commander", "on": "ordinateurs", "with": { "fournisseur": "F001", "referenceCommande": "BC-2027-001", "livraisonPrevue": "2027-01-20" }, "expect": { "refused": "transition-forbidden" } },
+        { "label": "Une commande a un fournisseur, un numéro de bon et une date de livraison", "as": "fatou", "transition": "commander", "on": "ordinateurs", "expect": { "refused": "required" } },
+        { "as": "fatou", "transition": "commander", "on": "ordinateurs", "with": { "fournisseur": "F001", "referenceCommande": "BC-2027-001" }, "expect": { "refused": "required" } },
+        { "label": "L'acheteuse commande : le demandeur est prévenu", "as": "fatou", "transition": "commander", "on": "ordinateurs",
+          "with": { "fournisseur": "F001", "referenceCommande": "BC-2027-001", "livraisonPrevue": "2027-01-20" },
+          "expect": { "values": { "statut": "COMMANDEE", "fournisseur": "F001", "referenceCommande": "BC-2027-001", "livraisonPrevue": "2027-01-20", "fournisseur.raisonSociale": "Sahel Informatique" },
+            "notified": [{ "to": "moussa", "template": "demande-commandee" }], "emitted": [], "can": ["recevoir"], "cannot": ["commander", "update"] } },
+        { "label": "Le demandeur suit sa commande sans pouvoir y toucher", "as": "moussa", "read": "ordinateurs", "expect": { "values": { "referenceCommande": "BC-2027-001" }, "cannot": ["update", "recevoir", "annuler"] } },
+        { "label": "L'acheteuse solde la commande : la demande est reçue, l'événement de solde part", "as": "fatou", "transition": "recevoir", "on": "ordinateurs",
+          "expect": { "values": { "statut": "RECUE" }, "notified": [{ "to": "moussa", "template": "demande-recue" }], "emitted": ["DemandeSoldee"], "cannot": ["recevoir", "commander", "update", "delete"] } }
+      ]
+    },
+    {
+      "id": "commande-controlee",
+      "label": "Le fournisseur retenu est actif et fournit la catégorie ; le bon de commande est unique ; la livraison suit la soumission",
+      "steps": [
+        { "label": "Bureau Plus ne fournit pas de matériel informatique", "as": "fatou", "transition": "commander", "on": "ordinateurs",
+          "with": { "fournisseur": "F002", "referenceCommande": "BC-2027-001", "livraisonPrevue": "2027-01-20" }, "expect": { "refused": "expr" } },
+        { "label": "Le numéro BC-2026-118 est celui d'une autre commande", "as": "fatou", "transition": "commander", "on": "ordinateurs",
+          "with": { "fournisseur": "F001", "referenceCommande": "BC-2026-118", "livraisonPrevue": "2027-01-20" }, "expect": { "refused": "unique" } },
+        { "label": "La livraison ne peut pas précéder la soumission (21 décembre 2026)", "as": "fatou", "transition": "commander", "on": "ordinateurs",
+          "with": { "fournisseur": "F001", "referenceCommande": "BC-2027-001", "livraisonPrevue": "2026-12-20" }, "expect": { "refused": "after" } },
+        { "label": "Après ces refus, la demande est toujours à commander, sans fournisseur", "as": "fatou", "read": "ordinateurs", "expect": { "values": { "statut": "APPROUVEE", "fournisseur": null, "referenceCommande": null }, "can": ["commander"] } },
+        { "label": "L'administrateur désactive Sahel Informatique", "as": "ibrahima", "update": { "entity": "Fournisseur", "key": "F001" }, "with": { "actif": false } },
+        { "label": "Un fournisseur inactif ne peut plus être retenu", "as": "fatou", "transition": "commander", "on": "ordinateurs",
+          "with": { "fournisseur": "F001", "referenceCommande": "BC-2027-001", "livraisonPrevue": "2027-01-20" }, "expect": { "refused": "expr" } },
+        { "as": "ibrahima", "update": { "entity": "Fournisseur", "key": "F001" }, "with": { "actif": true } },
+        { "label": "Réactivé, il peut l'être", "as": "fatou", "transition": "commander", "on": "ordinateurs",
+          "with": { "fournisseur": "F001", "referenceCommande": "BC-2027-001", "livraisonPrevue": "2027-01-20" }, "expect": { "values": { "statut": "COMMANDEE" } } }
+      ]
+    },
+    {
+      "id": "fichier-des-fournisseurs",
+      "label": "L'administrateur crée et supprime les fournisseurs ; l'acheteuse les tient à jour ; les autres les consultent",
+      "covers": ["roles.acheteur", "roles.administrateur", "roles.receptionnaire", "screens.fournisseur-list"],
+      "steps": [
+        { "label": "L'administrateur crée un fournisseur de deux catégories : il est actif d'office", "as": "ibrahima", "create": "Fournisseur", "name": "atlas",
+          "with": { "code": "F005", "raisonSociale": "Atlas Équipement", "email": "contact@atlas-equipement.example", "siteWeb": "https://atlas-equipement.example", "categories": ["INFO", "MOB"] },
+          "expect": { "values": { "actif": true, "categories": ["INFO", "MOB"] }, "can": ["update", "delete"] } },
+        { "label": "Le code est un F suivi de trois chiffres", "as": "ibrahima", "create": "Fournisseur", "with": { "code": "X12", "raisonSociale": "Mal codé" }, "expect": { "refused": "pattern" } },
+        { "label": "Il est unique", "as": "ibrahima", "create": "Fournisseur", "with": { "code": "F001", "raisonSociale": "Doublon" }, "expect": { "refused": "unique" } },
+        { "label": "L'adresse électronique est contrôlée", "as": "ibrahima", "create": "Fournisseur", "with": { "code": "F006", "raisonSociale": "Sans adresse", "email": "pas-une-adresse" }, "expect": { "refused": "format" } },
+        { "label": "L'adresse du site aussi", "as": "ibrahima", "create": "Fournisseur", "with": { "code": "F006", "raisonSociale": "Sans site", "siteWeb": "atlas" }, "expect": { "refused": "format" } },
+        { "label": "L'évaluation va de 1 à 5", "as": "ibrahima", "create": "Fournisseur", "with": { "code": "F006", "raisonSociale": "Trop bien noté", "evaluation": 6 }, "expect": { "refused": "max" } },
+        { "label": "L'acheteuse ne crée pas de fournisseur", "as": "fatou", "create": "Fournisseur", "with": { "code": "F007", "raisonSociale": "Créé par l'acheteuse" }, "expect": { "refused": "forbidden" } },
+        { "label": "Elle l'évalue et change ses catégories", "as": "fatou", "update": "atlas", "with": { "evaluation": 4, "categories": ["INFO"] },
+          "expect": { "values": { "evaluation": 4, "categories": ["INFO"] }, "can": ["update"], "cannot": ["delete"] } },
+        { "label": "Mais ne change pas son code", "as": "fatou", "update": "atlas", "with": { "code": "F050" }, "expect": { "refused": "attribute-not-writable" } },
+        { "as": "fatou", "delete": "atlas", "expect": { "refused": "forbidden" } },
+        { "label": "Un demandeur consulte les fournisseurs sans voir leur évaluation", "as": "awa", "read": "atlas", "expect": { "hidden": ["evaluation"], "cannot": ["update", "delete"] } },
+        { "as": "awa", "update": "atlas", "with": { "telephone": "+221 33 800 00 05" }, "expect": { "refused": "forbidden" } },
+        { "label": "Recherche par la raison sociale ou le code", "as": "fatou", "list": "Fournisseur", "screen": "fournisseur-list", "search": "bureau", "expect": { "count": 1, "contains": [{ "entity": "Fournisseur", "key": "F002" }] } },
+        { "as": "fatou", "list": "Fournisseur", "screen": "fournisseur-list", "search": "f00", "expect": { "count": 5 } },
+        { "label": "Quatre fournisseurs sont actifs", "as": "fatou", "list": "Fournisseur", "filter": "fournisseursActifs", "expect": { "count": 4, "contains": ["atlas"], "excludes": [{ "entity": "Fournisseur", "key": "F004" }] } },
+        { "label": "Un fournisseur retenu pour une commande ne se supprime pas", "as": "ibrahima", "delete": { "entity": "Fournisseur", "key": "F002" }, "expect": { "refused": "in-use" } },
+        { "label": "Un fournisseur sans commande se supprime", "as": "ibrahima", "delete": "atlas" },
+        { "as": "fatou", "list": "Fournisseur", "expect": { "count": 4 } }
+      ]
+    },
+    {
+      "id": "fournisseur-desactive",
+      "label": "Les acheteurs sont prévenus quand un fournisseur cesse d'être actif, et seulement alors",
+      "covers": ["events.FournisseurModifie", "subscriptions.signaler-fournisseur-inactif"],
+      "steps": [
+        { "label": "Une modification qui ne touche pas à l'activité n'émet rien", "as": "fatou", "update": { "entity": "Fournisseur", "key": "F003" }, "with": { "telephone": "+221 33 800 00 03", "evaluation": 4 },
+          "expect": { "emitted": [], "notified": [] } },
+        { "label": "La désactivation émet l'événement et prévient les acheteurs", "as": "ibrahima", "update": { "entity": "Fournisseur", "key": "F003" }, "with": { "actif": false },
+          "expect": { "values": { "actif": false }, "emitted": ["FournisseurModifie"], "notified": [{ "to": "fatou", "template": "fournisseur-desactive" }] } },
+        { "label": "Enregistrer de nouveau la même valeur n'émet rien", "as": "ibrahima", "update": { "entity": "Fournisseur", "key": "F003" }, "with": { "actif": false }, "expect": { "emitted": [], "notified": [] } },
+        { "label": "La réactivation émet l'événement, sans prévenir personne", "as": "fatou", "update": { "entity": "Fournisseur", "key": "F003" }, "with": { "actif": true },
+          "expect": { "emitted": ["FournisseurModifie"], "notified": [] } },
+        { "label": "Un événement simulé de désactivation prévient aussi les acheteurs", "emit": "FournisseurModifie", "with": { "code": "F002", "raisonSociale": "Bureau Plus", "actif": false },
+          "expect": { "notified": [{ "to": "fatou", "template": "fournisseur-desactive" }] } }
+      ]
+    },
+    {
+      "id": "pilotage-des-achats",
+      "label": "Les indicateurs du pilotage comptent les demandes à chaque stade, et les retards de livraison",
+      "covers": ["screens.pilotage-achats", "screens.commande-list", "rules.aCommander", "rules.commandesEnCours", "rules.suiviCommandes", "rules.enRetard"],
+      "steps": [
+        { "as": "ibrahima", "list": "DemandeAchat", "filter": "enCoursDApprobation", "expect": { "count": 2 } },
+        { "as": "ibrahima", "list": "DemandeAchat", "filter": "aCommander", "expect": { "count": 1, "contains": ["ordinateurs"] } },
+        { "as": "ibrahima", "list": "DemandeAchat", "filter": "commandesEnCours", "expect": { "count": 1, "contains": ["fauteuils"] } },
+        { "label": "Les fauteuils sont attendus le 8 janvier : pas encore de retard", "as": "ibrahima", "list": "DemandeAchat", "filter": "enRetard", "expect": { "count": 0 } },
+        { "label": "L'écran des commandes réunit les demandes à commander et les commandes en cours", "as": "fatou", "list": "DemandeAchat", "screen": "commande-list", "expect": { "count": 2, "contains": ["ordinateurs", "fauteuils"], "excludes": ["licences", "papier"] } },
+        { "label": "Le 8 janvier, jour prévu de la livraison : toujours pas de retard", "wait": "P4D" },
+        { "as": "ibrahima", "list": "DemandeAchat", "filter": "enRetard", "expect": { "count": 0 } },
+        { "label": "Le 9 janvier, la livraison est en retard", "wait": "P1D" },
+        { "as": "ibrahima", "list": "DemandeAchat", "filter": "enRetard", "expect": { "count": 1, "contains": ["fauteuils"] } },
+        { "label": "Soldée, la commande n'est plus en retard", "as": "fatou", "transition": "recevoir", "on": "fauteuils" },
+        { "as": "ibrahima", "list": "DemandeAchat", "filter": "enRetard", "expect": { "count": 0 } },
+        { "as": "ibrahima", "list": "DemandeAchat", "filter": "commandesEnCours", "expect": { "count": 0 } }
+      ]
+    }
+  ]
+}

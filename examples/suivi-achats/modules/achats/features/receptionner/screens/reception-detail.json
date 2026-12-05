@@ -5,16 +5,53 @@
   "template": "form",
   "entity": "Reception",
   "content": [
-    { "heading": { "title": "Réception" } },
+    {
+      "heading": {
+        "title": "Réception"
+      }
+    },
     {
       "card": {
         "title": "Bon de livraison",
         "content": [
-          { "field": { "bind": "numeroBon" } },
-          { "field": { "bind": "demande" } },
-          { "row": { "content": [{ "field": { "bind": "dateReception" } }, { "field": { "bind": "complete" } }] } },
-          { "field": { "bind": "observations", "rows": 3 } },
-          { "field": { "bind": "receptionnaire" } }
+          {
+            "field": {
+              "bind": "numeroBon"
+            }
+          },
+          {
+            "field": {
+              "bind": "demande"
+            }
+          },
+          {
+            "row": {
+              "content": [
+                {
+                  "field": {
+                    "bind": "dateReception"
+                  }
+                },
+                {
+                  "checkbox": {
+                    "label": "Livraison complète",
+                    "bind": "complete"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "field": {
+              "bind": "observations",
+              "rows": 3
+            }
+          },
+          {
+            "field": {
+              "bind": "receptionnaire"
+            }
+          }
         ]
       }
     },
@@ -22,8 +59,20 @@
       "row": {
         "align": "end",
         "content": [
-          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
-          { "button": { "primary": true, "content": "Enregistrer", "operation": "save" } }
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          }
         ]
       }
     }

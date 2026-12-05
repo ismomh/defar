@@ -4,7 +4,13 @@
   "label": "Réceptionner les livraisons",
   "description": "Constater les livraisons ; une livraison complète solde la demande.",
   "menu": [
-    { "id": "receptions", "label": "Réceptions", "icon": "package", "category": "Achats", "screen": "reception-list" }
+    {
+      "id": "receptions",
+      "label": "Réceptions",
+      "icon": "package",
+      "category": "Achats",
+      "screen": "reception-list"
+    }
   ],
   "api": [
     {
@@ -13,7 +19,13 @@
       "description": "Dépôt d'un bon de livraison par l'application du magasin.",
       "operation": "create",
       "entity": "Reception",
-      "fields": ["numeroBon", "demande", "dateReception", "complete", "observations"],
+      "fields": [
+        "numeroBon",
+        "demande",
+        "dateReception",
+        "complete",
+        "observations"
+      ],
       "visibility": "external",
       "version": 2,
       "auth": "oauth2"
@@ -21,13 +33,28 @@
     {
       "id": "solder-demande",
       "label": "Solder une demande",
-      "description": "Solde la demande désignée par son identifiant : si elle est commandée, elle passe à l'état « Reçue » ; dans tout autre état, rien ne change. Rend l'identifiant de la demande, son statut après l'appel et « soldee » (vrai si l'appel l'a fait passer à « Reçue »). Une demande inconnue est une erreur.",
+      "description": "Solde la demande désignée par son identifiant : si elle est commandée, elle passe à l'état « Reçue » ; dans tout autre état, ou si la demande n'existe pas, rien ne change. Rend l'identifiant reçu, le statut de la demande après l'appel (vide si elle n'existe pas) et « soldee » (vrai si l'appel l'a fait passer à « Reçue »).",
       "operation": "custom",
-      "inputs": { "demande": { "type": "text", "required": true, "description": "Identifiant de la demande" } },
+      "inputs": {
+        "demande": {
+          "type": "text",
+          "required": true,
+          "description": "Identifiant de la demande"
+        }
+      },
       "outputs": {
-        "demande": { "type": "text", "required": true },
-        "statut": { "type": "text", "required": true },
-        "soldee": { "type": "boolean", "required": true }
+        "demande": {
+          "type": "text",
+          "required": true
+        },
+        "statut": {
+          "type": "text",
+          "description": "Vide si la demande n'existe pas"
+        },
+        "soldee": {
+          "type": "boolean",
+          "required": true
+        }
       }
     }
   ]

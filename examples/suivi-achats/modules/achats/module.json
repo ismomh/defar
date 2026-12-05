@@ -5,13 +5,47 @@
   "description": "Demandes d'achat, circuit d'approbation, commandes et réceptions.",
   "version": "0.1.0",
   "dependsOn": [
-    { "module": "rh-socle", "uses": ["entities.Agent", "rules.managerOf"] },
-    { "module": "business-lifecycle", "uses": ["elementTypes.workflow", "rules.awaitingDecision"] }
+    {
+      "module": "rh-socle",
+      "uses": [
+        "entities.Agent",
+        "entities.Structure",
+        "rules.managerOf",
+        "rules.sameStructureAs"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "uses": [
+        "elementTypes.workflow",
+        "rules.awaitingDecision"
+      ]
+    }
   ],
   "exports": {
-    "entities": { "DemandeAchat": "read", "CategorieAchat": "read" },
-    "roles": ["demandeur", "responsable", "acheteur", "controleur", "directeur", "receptionnaire", "administrateur"],
-    "events": ["DemandeApprouvee", "DemandeSoldee"]
+    "entities": {
+      "DemandeAchat": "read",
+      "CategorieAchat": "read"
+    },
+    "roles": [
+      "demandeur",
+      "responsable",
+      "acheteur",
+      "controleur",
+      "directeur",
+      "receptionnaire",
+      "administrateur"
+    ],
+    "events": [
+      "DemandeApprouvee",
+      "DemandeSoldee"
+    ]
   },
-  "features": ["demander-achat", "approuver-demandes", "traiter-commandes", "receptionner", "administrer-referentiels"]
+  "features": [
+    "demander-achat",
+    "approuver-demandes",
+    "traiter-commandes",
+    "receptionner",
+    "administrer-referentiels"
+  ]
 }

@@ -5,42 +5,128 @@
       "label": "Montant d'une ligne",
       "usage": "computation",
       "entity": "LigneDemande",
-      "expr": { "/": [{ "*": [{ "var": "quantite" }, { "var": "prixUnitaire" }, { "-": [100, { "var": "remise" }] }] }, 100] }
+      "expr": {
+        "/": [
+          {
+            "*": [
+              {
+                "var": "quantite"
+              },
+              {
+                "var": "prixUnitaire"
+              },
+              {
+                "-": [
+                  100,
+                  {
+                    "var": "remise"
+                  }
+                ]
+              }
+            ]
+          },
+          100
+        ]
+      }
     },
     "aDesLignes": {
       "label": "Demande chiffrée",
       "usage": "condition",
       "entity": "DemandeAchat",
-      "expr": { ">": [{ "var": "total" }, 0] }
+      "expr": {
+        ">": [
+          {
+            "var": "total"
+          },
+          0
+        ]
+      }
     },
     "delaiSuffisant": {
       "label": "Délai de prévenance respecté",
       "usage": "condition",
       "entity": "DemandeAchat",
-      "expr": { "or": [
-        { "==": [{ "var": "urgence" }, "URGENTE"] },
-        { ">=": [{ "daysBetween": [{ "today": [] }, { "var": "dateBesoin" }] }, 5] }
-      ] }
+      "expr": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": "urgence"
+              },
+              "URGENTE"
+            ]
+          },
+          {
+            ">=": [
+              {
+                "var": "joursOuvresAvantBesoin"
+              },
+              5
+            ]
+          }
+        ]
+      }
     },
     "soumissible": {
       "label": "Demande prête à être soumise",
       "usage": "condition",
       "entity": "DemandeAchat",
-      "expr": { "and": [{ "rule": "aDesLignes" }, { "rule": "delaiSuffisant" }] },
-      "message": "La demande doit comporter au moins une ligne chiffrée et, sauf urgence, précéder le besoin d'au moins cinq jours"
+      "expr": {
+        "and": [
+          {
+            "rule": "aDesLignes"
+          },
+          {
+            "rule": "delaiSuffisant"
+          }
+        ]
+      },
+      "message": "La demande doit comporter au moins une ligne chiffrée et, sauf urgence, précéder le besoin d'au moins cinq jours ouvrés"
     },
     "montantAuMoins": {
       "label": "Montant au moins égal à un seuil",
       "usage": "condition",
       "entity": "DemandeAchat",
-      "params": { "seuil": { "required": true, "description": "Montant à atteindre, en F CFA" } },
-      "expr": { ">=": [{ "var": "total" }, { "var": "seuil" }] }
+      "params": {
+        "seuil": {
+          "required": true,
+          "description": "Montant à atteindre, en F CFA"
+        }
+      },
+      "expr": {
+        ">=": [
+          {
+            "var": "total"
+          },
+          {
+            "var": "seuil"
+          }
+        ]
+      }
     },
     "devisManquant": {
       "label": "Devis à joindre",
       "usage": "condition",
       "entity": "DemandeAchat",
-      "expr": { "and": [{ ">=": [{ "var": "total" }, 1000000] }, { "!": [{ "var": "devis" }] }] }
+      "expr": {
+        "and": [
+          {
+            ">=": [
+              {
+                "var": "total"
+              },
+              1000000
+            ]
+          },
+          {
+            "!": [
+              {
+                "var": "devis"
+              }
+            ]
+          }
+        ]
+      }
     },
     "lignesSansDoublon": {
       "label": "Pas de ligne en double",
@@ -54,10 +140,27 @@
       "label": "Plafond de la catégorie respecté",
       "usage": "validation",
       "entity": "DemandeAchat",
-      "expr": { "or": [
-        { "!": [{ "var": "categorie.plafond" }] },
-        { "<=": [{ "var": "total" }, { "var": "categorie.plafond" }] }
-      ] },
+      "expr": {
+        "or": [
+          {
+            "!": [
+              {
+                "var": "categorie.plafond"
+              }
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "total"
+              },
+              {
+                "var": "categorie.plafond"
+              }
+            ]
+          }
+        ]
+      },
       "message": "Le total de la demande dépasse le plafond de sa catégorie"
     },
     "chefDuDemandeur": {
@@ -65,26 +168,45 @@
       "usage": "approver",
       "entity": "DemandeAchat",
       "rule": "rh-socle:managerOf",
-      "with": { "of": { "var": "demandeur" } }
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
     },
     "controleursBudget": {
       "label": "Contrôleurs budgétaires",
       "usage": "approver",
       "rule": "roleMembers",
-      "with": { "role": "controleur" }
+      "with": {
+        "role": "controleur"
+      }
     },
     "referentCategorie": {
       "label": "Référent de la catégorie d'achat",
       "usage": "approver",
       "entity": "DemandeAchat",
-      "expr": { "var": "categorie.referent" }
+      "expr": {
+        "var": "categorie.referent"
+      }
     },
     "mesDemandes": {
       "label": "Mes demandes",
       "usage": "filter",
       "entity": "DemandeAchat",
       "rule": "currentUser",
-      "with": { "field": "demandeur" }
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "demandesDeMonService": {
+      "label": "Demandes de mon service",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "rule": "rh-socle:sameStructureAs",
+      "with": {
+        "field": "demandeur"
+      }
     }
   }
 }

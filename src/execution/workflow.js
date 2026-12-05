@@ -188,7 +188,7 @@ function demander(moteur, a, etape, enr, logins, modele = 'approval-requested') 
  * session : l'utilisateur dont l'action a fait entrer l'enregistrement dans cet état (l'auteur de la
  * demande, écarté des approbateurs) ; le système ou un chargement de données n'écartent personne.
  */
-export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, profondeur = 0 } = {}) {
+export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, profondeur = 0, auteur = undefined } = {}) {
   for (const w of moteur.workflowsDe.get(ref) ?? []) {
     for (const t of w.transitions) {
       const enr = moteur.magasin.lire(ref, id);
@@ -204,7 +204,7 @@ export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, p
         transition: t.id,
         circuit: circuit.id,
         status: 'open',
-        openedBy: session.systeme ? null : session.login,
+        openedBy: auteur !== undefined ? auteur : session.systeme ? null : session.login,
         openedAt: moteur.instant(),
         closedBy: null,
         closedAt: null,
@@ -251,7 +251,7 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
   }
   moteur.magasin.remplacer('_approvals', a);
   if (complet) {
-    franchir(moteur, session, a.entity, enr, w, t, {}, { parApprobation: true, profondeur: profondeur + 1 });
+    franchir(moteur, session, a.entity, enr, w, t, {}, { parApprobation: true, profondeur: profondeur + 1, auteur: a.openedBy });
   } else if (!silencieux) {
     for (const etape of nouvelles) demander(moteur, a, etape, enr, etape.approvers);
   }
@@ -305,7 +305,7 @@ export function fermerCircuits(moteur, ref, id, statut, { transition = null, ses
 // ---------------------------------------------------------------- transitions
 
 /** Change l'état de l'enregistrement, exécute les actions de la transition et ouvre les circuits du nouvel état. */
-function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = false, profondeur = 0 } = {}) {
+function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = false, profondeur = 0, auteur = null } = {}) {
   if (profondeur > MAX_TRANSITIONS_AUTOMATIQUES) throw new Error(`workflow « ${w.id} » : les transitions s'enchaînent sans fin`);
   const ecrire = (avant, changements) => {
     const apres = { ...avant, ...changements, _version: avant._version + 1 };
@@ -332,8 +332,9 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
   }
   faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
   // L'auteur de la demande est celui qui fait entrer l'enregistrement dans l'état par une transition
-  // ordinaire ; un accord d'approbation n'écarte personne des circuits suivants.
-  ouvrirCircuits(moteur, ref, enr.id, parApprobation ? moteur.SYSTEME : session, { profondeur });
+  // ordinaire. Un accord d'approbation ne fait pas de l'approbateur l'auteur : le circuit suivant garde
+  // l'auteur du circuit qui vient d'aboutir, qui reste écarté de ses approbateurs.
+  ouvrirCircuits(moteur, ref, enr.id, parApprobation ? moteur.SYSTEME : session, { profondeur, auteur: parApprobation ? auteur : undefined });
 }
 
 /**
@@ -411,7 +412,8 @@ export function echeances(moteur) {
           }
         } else if (def.onTimeout === 'escalate' && ecoulees >= 1 && !etape.escalated) {
           // L'escalade ajoute des approbateurs : ceux de départ peuvent toujours décider.
-          const ajoutes = resoudreApprobateurs(moteur, def.escalateTo, vue).filter((login) => !etape.approvers.includes(login));
+          const ajoutes = resoudreApprobateurs(moteur, def.escalateTo, vue)
+            .filter((login) => !etape.approvers.includes(login) && (circuit.allowSelfApproval || login !== a.openedBy));
           etape.escalated = true;
           etape.approvers.push(...ajoutes);
           change = true;

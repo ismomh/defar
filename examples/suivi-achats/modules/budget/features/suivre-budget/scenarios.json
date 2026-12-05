@@ -1,0 +1,165 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "engagement-a-l-approbation",
+      "label": "Une demande approuvée engage la ligne budgétaire de sa catégorie et de la structure du demandeur",
+      "covers": ["subscriptions.engager-budget", "events.EngagementCree"],
+      "steps": [
+        { "label": "La ligne informatique du service des études porte déjà l'engagement des ordinateurs", "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-ETU-INFO" },
+          "expect": { "values": { "dotation": 20000000, "engage": 2250000, "disponible": 17750000, "tauxEngagement": 11.25 } } },
+        { "label": "Awa, du service des études, demande 600 000 F CFA de matériel informatique", "as": "awa", "create": "achats:DemandeAchat", "name": "ecrans",
+          "with": { "objet": "Écrans pour le service des études", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Écran 27 pouces", "quantite": 2, "prixUnitaire": 300000 }] } },
+        { "label": "Tant que la demande n'est pas approuvée, rien n'est engagé", "as": "awa", "transition": "soumettre", "on": "ecrans", "expect": { "emitted": [] } },
+        { "as": "moussa", "transition": "viser", "on": "ecrans", "expect": { "emitted": [] } },
+        { "label": "L'approbation crée l'engagement", "as": "mariama", "transition": "viser", "on": "ecrans",
+          "expect": { "values": { "statut": "APPROUVEE" }, "emitted": ["achats:DemandeApprouvee", "EngagementCree"] } },
+        { "label": "La ligne du service des études est engagée du montant de la demande", "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-ETU-INFO" },
+          "expect": { "values": { "engage": 2850000, "disponible": 17150000, "tauxEngagement": 14.25 } } },
+        { "label": "Les autres lignes n'ont pas bougé", "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-DG-INFO" }, "expect": { "values": { "engage": 0, "disponible": 50000000 } } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2026-ETU-INFO" }, "expect": { "values": { "engage": 0 } } },
+        { "as": "mariama", "list": "Engagement", "filter": "engagementsEnCours", "expect": { "count": 3 } }
+      ]
+    },
+    {
+      "id": "engagement-sur-la-structure-parente",
+      "label": "Faute de ligne pour la structure, l'engagement remonte à la structure parente la plus proche ; une demande n'est engagée qu'une fois",
+      "description": "Une cellule statistique dépend du service des études.",
+      "covers": ["subscriptions.engager-budget"],
+      "holdout": true,
+      "given": [
+        { "entity": "rh-socle:Structure", "rows": [{ "_ref": "cellule", "code": "CEL", "libelle": "Cellule statistique", "parent": "ETU" }] }
+      ],
+      "steps": [
+        { "label": "Les licences de Mariama (service logistique, informatique) sont approuvées : la logistique n'a pas de ligne informatique", "as": "fatou", "transition": "approuver", "on": "licences",
+          "expect": { "emitted": ["achats:DemandeApprouvee", "EngagementCree"] } },
+        { "label": "L'engagement est porté par la ligne de la direction générale", "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-DG-INFO" },
+          "expect": { "values": { "engage": 6000000, "disponible": 44000000, "tauxEngagement": 12 } } },
+        { "label": "Le même événement reçu une seconde fois pour la même demande n'engage rien de plus", "emit": "achats:DemandeApprouvee", "on": "licences",
+          "with": { "objet": "Licences du progiciel de gestion", "demandeur": "A005", "structure": "LOG", "categorie": "INFO", "montant": 6000000 }, "expect": { "emitted": [] } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-DG-INFO" }, "expect": { "values": { "engage": 6000000 } } },
+        { "as": "mariama", "list": "Engagement", "expect": { "count": 3 } },
+        { "label": "La cellule n'a pas de ligne de fournitures : c'est le service des études, son parent direct, qui est engagé, pas la direction générale", "emit": "achats:DemandeApprouvee",
+          "with": { "objet": "Fournitures de la cellule", "demandeur": "A001", "structure": "CEL", "categorie": "FOUR", "montant": 50000 }, "expect": { "emitted": ["EngagementCree"] } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-ETU-FOUR" }, "expect": { "values": { "engage": 50000, "disponible": 450000, "tauxEngagement": 10 } } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-DG-FOUR" }, "expect": { "values": { "engage": 0 } } },
+        { "label": "Ni le service des études ni la cellule n'ont de ligne de mobilier : l'engagement remonte de deux niveaux", "emit": "achats:DemandeApprouvee",
+          "with": { "objet": "Mobilier de la cellule", "demandeur": "A001", "structure": "CEL", "categorie": "MOB", "montant": 1200000 }, "expect": { "emitted": ["EngagementCree"] } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-DG-MOB" }, "expect": { "values": { "engage": 1200000, "tauxEngagement": 4 } } },
+        { "label": "La ligne de l'exercice 2026, clos, n'est jamais engagée", "emit": "achats:DemandeApprouvee",
+          "with": { "objet": "Clavier", "demandeur": "A001", "structure": "ETU", "categorie": "INFO", "montant": 25000 }, "expect": { "emitted": ["EngagementCree"] } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2026-ETU-INFO" }, "expect": { "values": { "engage": 0 } } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-ETU-INFO" }, "expect": { "values": { "engage": 2275000 } } },
+        { "label": "Deux événements qui ne désignent aucune demande sont deux engagements", "emit": "achats:DemandeApprouvee",
+          "with": { "objet": "Clavier", "demandeur": "A001", "structure": "ETU", "categorie": "INFO", "montant": 25000 }, "expect": { "emitted": ["EngagementCree"] } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-ETU-INFO" }, "expect": { "values": { "engage": 2300000 } } }
+      ]
+    },
+    {
+      "id": "depassement-signale",
+      "label": "Les gestionnaires du budget sont prévenus quand un engagement met une ligne en dépassement",
+      "covers": ["subscriptions.signaler-depassement", "rules.enDepassement"],
+      "steps": [
+        { "as": "mariama", "list": "LigneBudgetaire", "filter": "enDepassement", "expect": { "count": 0 } },
+        { "label": "Les fournitures du service des études sont dotées de 500 000 F CFA : Awa en demande 600 000", "as": "awa", "create": "achats:DemandeAchat", "name": "consommables",
+          "with": { "objet": "Consommables d'impression", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Toner couleur", "quantite": 8, "prixUnitaire": 75000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "consommables" },
+        { "as": "moussa", "transition": "viser", "on": "consommables" },
+        { "label": "L'approbation engage la ligne au-delà de sa dotation", "as": "mariama", "transition": "viser", "on": "consommables",
+          "expect": { "values": { "statut": "APPROUVEE" }, "emitted": ["achats:DemandeApprouvee", "EngagementCree"] } },
+        { "as": "mariama", "read": { "entity": "LigneBudgetaire", "key": "2027-ETU-FOUR" }, "expect": { "values": { "engage": 600000, "disponible": -100000, "tauxEngagement": 120 } } },
+        { "as": "mariama", "list": "LigneBudgetaire", "filter": "enDepassement", "expect": { "count": 1, "contains": [{ "entity": "LigneBudgetaire", "key": "2027-ETU-FOUR" }] } },
+        { "label": "Un engagement qui porte le disponible sous zéro prévient la gestionnaire du budget", "emit": "EngagementCree",
+          "with": { "objet": "Consommables d'impression", "ligne": "2027-ETU-FOUR", "montant": 600000, "disponible": -100000 }, "expect": { "notified": [{ "to": "mariama", "template": "budget-depasse" }] } },
+        { "label": "Un engagement qui épuise exactement la dotation ne prévient personne", "emit": "EngagementCree",
+          "with": { "objet": "Tabouret", "ligne": "2027-LOG-MOB", "montant": 100000, "disponible": 0 }, "expect": { "notified": [] } },
+        { "label": "Un engagement qui laisse du disponible non plus", "emit": "EngagementCree",
+          "with": { "objet": "Souris", "ligne": "2027-ETU-INFO", "montant": 30000, "disponible": 17720000 }, "expect": { "notified": [] } }
+      ]
+    },
+    {
+      "id": "alerte-gros-engagement",
+      "label": "Une demande approuvée de 5 000 000 F CFA et plus ouvre une alerte que le contrôle budgétaire traite",
+      "covers": ["subscriptions.alerter-gros-engagement", "rules.alertesATraiter", "roles.gestionnaire"],
+      "given": [
+        { "entity": "AlerteBudgetaire", "rows": [{ "_ref": "alerte-serveurs", "objet": "Remplacement des serveurs", "montant": 7500000, "structure": "DG", "categorie": "INFO" }] }
+      ],
+      "steps": [
+        { "as": "mariama", "list": "AlerteBudgetaire", "filter": "alertesATraiter", "expect": { "count": 1, "contains": ["alerte-serveurs"] } },
+        { "label": "La gestionnaire traite l'alerte et la commente", "as": "mariama", "update": "alerte-serveurs", "with": { "traitee": true, "commentaire": "Dépense prévue au plan d'équipement." },
+          "expect": { "values": { "traitee": true, "structure": "DG", "categorie": "INFO" }, "can": ["update"], "cannot": ["delete"] } },
+        { "label": "Elle n'en change ni l'objet ni le montant", "as": "mariama", "update": "alerte-serveurs", "with": { "montant": 1 }, "expect": { "refused": "attribute-not-writable" } },
+        { "as": "mariama", "delete": "alerte-serveurs", "expect": { "refused": "forbidden" } },
+        { "label": "Le directeur consulte les alertes sans les traiter", "as": "ibrahima", "update": "alerte-serveurs", "with": { "traitee": false }, "expect": { "refused": "forbidden" } },
+        { "as": "mariama", "list": "AlerteBudgetaire", "filter": "alertesATraiter", "expect": { "count": 0 } },
+        { "label": "Les licences (6 000 000 F CFA) sont approuvées : une alerte s'ouvre", "as": "fatou", "transition": "approuver", "on": "licences" },
+        { "as": "mariama", "list": "AlerteBudgetaire", "filter": "alertesATraiter", "expect": { "count": 1, "excludes": ["alerte-serveurs"] } },
+        { "label": "À 4 999 999 F CFA, pas d'alerte", "emit": "achats:DemandeApprouvee",
+          "with": { "objet": "Postes de travail", "demandeur": "A001", "structure": "ETU", "categorie": "INFO", "montant": 4999999 } },
+        { "as": "mariama", "list": "AlerteBudgetaire", "expect": { "count": 2 } },
+        { "label": "À 5 000 000 F CFA exactement, une alerte", "emit": "achats:DemandeApprouvee",
+          "with": { "objet": "Postes de travail", "demandeur": "A001", "structure": "ETU", "categorie": "INFO", "montant": 5000000 } },
+        { "as": "mariama", "list": "AlerteBudgetaire", "expect": { "count": 3 } },
+        { "as": "mariama", "list": "AlerteBudgetaire", "filter": "alertesATraiter", "expect": { "count": 2 } },
+        { "label": "Un agent sans rôle sur le budget n'y a pas accès", "as": "awa", "list": "AlerteBudgetaire", "expect": { "refused": "forbidden" } }
+      ]
+    },
+    {
+      "id": "gestion-du-budget",
+      "label": "La gestionnaire tient les exercices et les lignes ; elle solde ou annule les engagements sans en changer le montant",
+      "covers": ["roles.gestionnaire", "roles.lecteur", "screens.ligne-budgetaire-list"],
+      "steps": [
+        { "label": "Une nouvelle ligne : rien d'engagé, tout est disponible", "as": "mariama", "create": "LigneBudgetaire", "name": "ligne-log-info",
+          "with": { "code": "2027-LOG-INFO", "libelle": "Informatique, service logistique", "exercice": 2027, "structure": "LOG", "categorie": "INFO", "dotation": 3000000 },
+          "expect": { "values": { "engage": 0, "disponible": 3000000, "tauxEngagement": 0, "exercice": 2027, "structure": "LOG" }, "can": ["update", "delete"] } },
+        { "label": "Une seule ligne par exercice, structure et catégorie", "as": "mariama", "create": "LigneBudgetaire",
+          "with": { "code": "2027-LOG-INFOBIS", "exercice": 2027, "structure": "LOG", "categorie": "INFO", "dotation": 1 }, "expect": { "refused": "unique" } },
+        { "label": "La même structure et la même catégorie sur un autre exercice : accepté", "as": "mariama", "create": "LigneBudgetaire",
+          "with": { "code": "2026-LOG-INFO", "exercice": 2026, "structure": "LOG", "categorie": "INFO", "dotation": 1 } },
+        { "label": "Le code suit le modèle année-structure-catégorie", "as": "mariama", "create": "LigneBudgetaire",
+          "with": { "code": "LOG-FOUR", "exercice": 2027, "structure": "LOG", "categorie": "FOUR", "dotation": 1 }, "expect": { "refused": "pattern" } },
+        { "label": "Une dotation n'est pas négative", "as": "mariama", "create": "LigneBudgetaire",
+          "with": { "code": "2027-LOG-FOUR", "exercice": 2027, "structure": "LOG", "categorie": "FOUR", "dotation": -5 }, "expect": { "refused": "min" } },
+        { "label": "L'exercice est obligatoire", "as": "mariama", "create": "LigneBudgetaire",
+          "with": { "code": "2027-LOG-FOUR", "structure": "LOG", "categorie": "FOUR", "dotation": 5 }, "expect": { "refused": "required" } },
+        { "label": "Un exercice finit après son début", "as": "mariama", "create": "Exercice", "with": { "annee": 2028, "libelle": "Exercice 2028", "debut": "2028-12-31", "fin": "2028-01-01" }, "expect": { "refused": "after" } },
+        { "as": "mariama", "create": "Exercice", "with": { "annee": 2028, "libelle": "Exercice 2028", "debut": "2028-01-01", "fin": "2028-12-31" }, "expect": { "values": { "ouvert": true } } },
+        { "as": "mariama", "create": "Exercice", "with": { "annee": 2028, "libelle": "Doublon", "debut": "2028-01-01", "fin": "2028-12-31" }, "expect": { "refused": "unique" } },
+        { "as": "mariama", "create": "Exercice", "with": { "annee": 1999, "libelle": "Trop ancien", "debut": "1999-01-01", "fin": "1999-12-31" }, "expect": { "refused": "min" } },
+        { "label": "Le directeur lit le budget sans le modifier", "as": "ibrahima", "read": "ligne-log-info", "expect": { "values": { "dotation": 3000000 }, "cannot": ["update", "delete"] } },
+        { "as": "ibrahima", "update": "ligne-log-info", "with": { "dotation": 9000000 }, "expect": { "refused": "forbidden" } },
+        { "as": "ibrahima", "create": "Exercice", "with": { "annee": 2029, "libelle": "Exercice 2029", "debut": "2029-01-01", "fin": "2029-12-31" }, "expect": { "refused": "forbidden" } },
+        { "label": "Une ligne qui porte des engagements ne se supprime pas", "as": "mariama", "delete": { "entity": "LigneBudgetaire", "key": "2027-ETU-INFO" }, "expect": { "refused": "in-use" } },
+        { "label": "Une ligne sans engagement se supprime", "as": "mariama", "delete": "ligne-log-info" },
+        { "label": "L'engagé et le disponible se calculent : ils ne se saisissent pas", "as": "mariama", "update": { "entity": "LigneBudgetaire", "key": "2027-ETU-INFO" }, "with": { "engage": 0 }, "expect": { "refused": "attribute-not-writable" } },
+        { "label": "Baisser la dotation sous l'engagé met la ligne en dépassement", "as": "mariama", "update": { "entity": "LigneBudgetaire", "key": "2027-ETU-INFO" }, "with": { "dotation": 2000000 },
+          "expect": { "values": { "disponible": -250000, "tauxEngagement": 112.5 } } },
+        { "as": "mariama", "list": "LigneBudgetaire", "filter": "enDepassement", "expect": { "count": 1 } },
+        { "label": "La gestionnaire ne change pas le montant d'un engagement", "as": "mariama", "update": "engagement-ordinateurs", "with": { "montant": 1 }, "expect": { "refused": "attribute-not-writable" } },
+        { "as": "mariama", "delete": "engagement-ordinateurs", "expect": { "refused": "forbidden" } },
+        { "label": "Soldé, l'engagement compte toujours dans l'engagé", "as": "mariama", "update": "engagement-ordinateurs", "with": { "statut": "SOLDE" }, "expect": { "values": { "ligne.engage": 2250000 } } },
+        { "label": "Annulé, il libère la ligne", "as": "mariama", "update": "engagement-ordinateurs", "with": { "statut": "ANNULE" }, "expect": { "values": { "ligne.engage": 0, "ligne.disponible": 2000000, "ligne.tauxEngagement": 0 } } },
+        { "as": "mariama", "list": "LigneBudgetaire", "filter": "enDepassement", "expect": { "count": 0 } },
+        { "as": "mariama", "list": "Engagement", "filter": "engagementsEnCours", "expect": { "count": 1, "contains": ["engagement-fauteuils"], "excludes": ["engagement-ordinateurs"] } }
+      ]
+    },
+    {
+      "id": "tableau-de-bord-budget",
+      "label": "Le tableau de bord montre les lignes des exercices ouverts, de la plus engagée à la moins engagée",
+      "covers": ["screens.budget-tableau-de-bord", "rules.exerciceOuvert", "rules.engagementsEnCours"],
+      "steps": [
+        { "label": "Sept lignes sur l'exercice 2027 ; celle de 2026, clos, n'y figure pas", "as": "mariama", "list": "LigneBudgetaire", "screen": "budget-tableau-de-bord",
+          "expect": { "count": 7, "excludes": [{ "entity": "LigneBudgetaire", "key": "2026-ETU-INFO" }] } },
+        { "as": "mariama", "list": "LigneBudgetaire", "expect": { "count": 8 } },
+        { "label": "Recherche par le code ou le libellé", "as": "ibrahima", "list": "LigneBudgetaire", "screen": "budget-tableau-de-bord", "search": "mobilier", "expect": { "count": 2 } },
+        { "as": "ibrahima", "list": "LigneBudgetaire", "screen": "ligne-budgetaire-list", "search": "etu-", "expect": { "count": 3 } },
+        { "as": "ibrahima", "list": "Engagement", "filter": "engagementsEnCours", "expect": { "count": 2 } },
+        { "as": "ibrahima", "list": "AlerteBudgetaire", "filter": "alertesATraiter", "expect": { "count": 0 } },
+        { "label": "L'exercice 2026 rouvert, sa ligne revient", "as": "mariama", "update": { "entity": "Exercice", "key": 2026 }, "with": { "ouvert": true } },
+        { "as": "mariama", "list": "LigneBudgetaire", "filter": "exerciceOuvert", "expect": { "count": 8 } },
+        { "label": "Un agent sans rôle sur le budget n'y a pas accès", "as": "awa", "list": "LigneBudgetaire", "expect": { "refused": "forbidden" } },
+        { "as": "fatou", "read": { "entity": "LigneBudgetaire", "key": "2027-LOG-MOB" }, "expect": { "refused": "forbidden" } }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,19 @@
   "template": "form",
   "entity": "Fournisseur",
   "content": [
-    { "heading": { "title": "Fournisseur", "content": [{ "badge": { "variant": "info", "content": "Fichier des fournisseurs" } }] } },
+    {
+      "heading": {
+        "title": "Fournisseur",
+        "content": [
+          {
+            "badge": {
+              "variant": "info",
+              "content": "Fichier des fournisseurs"
+            }
+          }
+        ]
+      }
+    },
     {
       "columns": {
         "cols": 2,
@@ -14,10 +26,27 @@
             "card": {
               "title": "Identité",
               "content": [
-                { "field": { "bind": "code" } },
-                { "field": { "bind": "raisonSociale" } },
-                { "field": { "bind": "categories" } },
-                { "field": { "bind": "actif" } }
+                {
+                  "field": {
+                    "bind": "code"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "raisonSociale"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "categories"
+                  }
+                },
+                {
+                  "switch": {
+                    "label": "Fournisseur actif",
+                    "bind": "actif"
+                  }
+                }
               ]
             }
           },
@@ -25,10 +54,28 @@
             "card": {
               "title": "Contact",
               "content": [
-                { "field": { "bind": "email" } },
-                { "field": { "bind": "telephone" } },
-                { "field": { "bind": "siteWeb", "placeholder": "https://" } },
-                { "field": { "bind": "evaluation", "hint": "De 1 à 5" } }
+                {
+                  "field": {
+                    "bind": "email"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "telephone"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "siteWeb",
+                    "placeholder": "https://"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "evaluation",
+                    "hint": "De 1 à 5"
+                  }
+                }
               ]
             }
           }
@@ -39,9 +86,30 @@
       "row": {
         "align": "end",
         "content": [
-          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete", "roles": ["administrateur"] } },
-          { "button": { "ghost": true, "content": "Annuler", "operation": "cancel" } },
-          { "button": { "primary": true, "content": "Enregistrer", "operation": "save" } }
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete",
+              "roles": [
+                "administrateur"
+              ]
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "content": "Annuler",
+              "operation": "cancel"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          }
         ]
       }
     }

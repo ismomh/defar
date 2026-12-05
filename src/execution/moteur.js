@@ -473,15 +473,19 @@ export class Moteur {
     return valeur;
   }
 
-  /** Valeurs reçues → valeurs enregistrées, membre par membre. Les propriétés techniques (_…) sont ignorées. */
-  normaliser(ref, entree) {
+  /**
+   * Valeurs reçues → valeurs enregistrées, membre par membre. Les propriétés techniques (_…) sont
+   * ignorées, sauf, pour le moteur lui-même (technique), le lien masqué d'un enfant vers son parent.
+   */
+  normaliser(ref, entree, { technique = false } = {}) {
     if (!estObjet(entree)) mauvaiseRequete('un objet est attendu');
     const e = this.entite(ref);
     const erreurs = [];
     const valeurs = {};
     for (const [nom, brut] of Object.entries(entree)) {
-      if (nom === 'id' || nom.startsWith('_')) continue;
       const m = e.members[nom];
+      if (technique && m?.hidden) { valeurs[nom] = brut; continue; }
+      if (nom === 'id' || nom.startsWith('_')) continue;
       if (!m || m.hidden) mauvaiseRequete(`« ${nom} » n'est ni un attribut ni une relation de « ${e.name} »`);
       const valeur = this.convertir(ref, nom, m, brut, erreurs);
       if (valeur !== undefined) valeurs[nom] = valeur;
@@ -504,14 +508,28 @@ export class Moteur {
   }
 
   /**
+   * Membres enregistrés dont dépend un membre : lui-même, ou, pour un attribut calculé, ceux que lit
+   * son expression (de proche en proche) ; TOUT si le calcul est à implémenter ou appelle une règle.
+   */
+  dependances(ref, nom, vus = new Set()) {
+    const m = this.modele.entities[ref].members[nom];
+    if (nom === TOUT || !m || m.kind !== 'attribute' || !m.computed) return [nom];
+    if (vus.has(nom)) return [];
+    vus.add(nom);
+    if (m.computed.toImplement) return [TOUT];
+    return [...variablesDe(m.computed.expr)].flatMap((n) => this.dependances(ref, n, vus));
+  }
+
+  /**
    * Contrôles d'un enregistrement déjà écrit dans le magasin : options des attributs, contraintes du
    * domaine et règles de validation de l'entité. Un contrôle n'est évalué qu'à la création ou quand un
    * membre qu'il cite a changé ; une règle à implémenter l'est toujours.
    */
-  valider(ref, avant, apres, session = SYSTEME) {
+  valider(ref, avant, apres, session = SYSTEME, { ecrites = [] } = {}) {
     const e = this.modele.entities[ref];
-    const change = this.changements(ref, avant, apres);
-    const touche = (noms) => !avant || noms.some((n) => n === TOUT || change.has(n));
+    // Ont changé : les membres enregistrés qui diffèrent, et les compositions reçues avec la modification.
+    const change = new Set([...this.changements(ref, avant, apres), ...ecrites]);
+    const touche = (noms) => !avant || noms.some((n) => this.dependances(ref, n).some((d) => d === TOUT || change.has(d)));
     const vue = this.vue(ref, apres, session);
     const erreurs = [];
     const refus = (path, code, message, plus = {}) => erreurs.push({ path, code, message, ...plus });
@@ -613,7 +631,7 @@ export class Moteur {
     const createurs = this.rolesSur(session, ref).filter((r) => r.droits.create);
     if (!session.systeme && !createurs.length) interdit(`vous ne pouvez pas créer de ${e.label.singular.toLowerCase()}`);
     const resultat = this.magasin.transaction(() => {
-      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree));
+      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree, { technique: Boolean(options.technique) }));
       const enr = { id: options.id ?? this.magasin.nouvelIdentifiant(), _version: 1, _deleted: false };
       // Valeurs par défaut d'abord : un membre en lecture seule ne peut recevoir que sa valeur par défaut.
       const brouillon = { ...valeurs };
@@ -635,9 +653,10 @@ export class Moteur {
       for (const nom of Object.keys(valeurs)) if (e.members[nom].kind === 'attribute' && e.members[nom].computed && !options.interne) interdit(`« ${e.members[nom].label} » est calculé`, 'attribute-not-writable');
       this.auditer(enr, session, true);
       this.magasin.inserer(ref, enr);
-      this.ecrireCompositions(session, ref, enr, enfants, options);
+      const erreursEnfants = this.ecrireCompositions(session, ref, enr, enfants, options);
       if (options.sansControle) return enr;
-      const erreurs = this.valider(ref, null, enr, session);
+      // Les erreurs des enfants d'abord, seules : le parent ne se juge pas sur des enfants invalides.
+      const erreurs = erreursEnfants.length ? erreursEnfants : this.valider(ref, null, enr, session);
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme) {
         const acces = this.acces(session, ref, enr);
@@ -663,23 +682,35 @@ export class Moteur {
     return { ...reste, enfants };
   }
 
-  /** Composition : la liste reçue remplace l'ensemble des enfants (avec id : modifié ; sans : créé ; absent : supprimé). */
+  /**
+   * Composition : la liste reçue remplace l'ensemble des enfants (avec id : modifié ; sans : créé ;
+   * absent : supprimé). Rend les erreurs de validation des enfants, leur chemin préfixé par le nom de
+   * la composition et le rang de l'enfant dans la liste reçue (« lignes.2.quantite »).
+   */
   ecrireCompositions(session, ref, parent, enfants, options = {}) {
     const e = this.modele.entities[ref];
+    const erreurs = [];
     for (const [nom, liste] of Object.entries(enfants ?? {})) {
       const m = e.members[nom];
       const existants = new Map(this.lies(ref, parent, nom, m).map((x) => [x.id, x]));
-      for (const enfant of liste) {
-        const { id, ...valeurs } = enfant;
-        if (id && existants.has(id)) {
-          this.modifier(SYSTEME, m.target, id, valeurs, { interne: true, brut: true });
-          existants.delete(id);
-        } else {
-          this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, brut: true, sansControle: options.sansControle });
+      liste.forEach((enfant, rang) => {
+        // Le lien vers le parent ne se reçoit pas : c'est la place de l'enfant dans la liste qui le fixe.
+        const { id, [m.inverse]: _lien, ...valeurs } = enfant;
+        try {
+          if (id && existants.has(id)) {
+            this.modifier(SYSTEME, m.target, id, valeurs, { interne: true });
+            existants.delete(id);
+          } else {
+            this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, technique: true, sansControle: options.sansControle });
+          }
+        } catch (erreur) {
+          if (!(erreur instanceof Probleme) || erreur.code !== 'validation') throw erreur;
+          for (const x of erreur.errors) erreurs.push({ ...x, path: [nom, rang, x.path].filter((p) => p !== '').join('.') });
         }
-      }
+      });
       for (const id of existants.keys()) this.supprimer(SYSTEME, m.target, id, { cascade: true });
     }
+    return erreurs;
   }
 
   modifier(session, ref, id, entree, options = {}) {
@@ -699,8 +730,16 @@ export class Moteur {
       }
       const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree));
       const apres = { ...avant };
+      let calcules = null; // valeurs calculées en cours, lues seulement si le client en renvoie
       for (const [nom, v] of Object.entries(valeurs)) {
         const m = e.members[nom];
+        if (m.kind === 'attribute' && m.computed) {
+          // Un attribut calculé renvoyé tel qu'il a été lu n'est pas une modification (il n'est jamais stocké).
+          calcules ??= this.vue(ref, avant);
+          if (JSON.stringify(v) === JSON.stringify(calcules[nom] ?? null)) continue;
+          if (options.interne) continue;
+          interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
+        }
         if (JSON.stringify(v) === JSON.stringify(avant[nom] ?? null)) continue;
         if (!options.interne && (m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write')) {
           interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
@@ -711,8 +750,8 @@ export class Moteur {
       apres._version = avant._version + 1;
       this.auditer(apres, session, false);
       this.magasin.remplacer(ref, apres);
-      this.ecrireCompositions(session, ref, apres, enfants);
-      const erreurs = this.valider(ref, avant, apres, session);
+      const erreursEnfants = this.ecrireCompositions(session, ref, apres, enfants);
+      const erreurs = erreursEnfants.length ? erreursEnfants : this.valider(ref, avant, apres, session, { ecrites: Object.keys(enfants) });
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme && !this.acces(session, ref, apres).update) interdit('cet enregistrement sortirait de votre périmètre');
       faits.cycleDeVie(this, ref, 'updated', avant, apres);
@@ -1049,6 +1088,16 @@ export class Moteur {
       if (id === null) mauvaiseRequete(`jeu de données : ${JSON.stringify(valeur)} ne désigne aucun enregistrement de ${m.target}`);
       return id;
     };
+    // Valeur d'un membre dans une ligne : relation résolue ; composition : lignes des enfants, résolues de même.
+    const valeurDeLigne = (m, v) => {
+      if (m.kind !== 'relation') return v;
+      if (!m.composition) return Array.isArray(v) ? v.map((x) => resoudre(m, x)) : resoudre(m, v);
+      const enfant = this.modele.entities[m.target];
+      return (v ?? []).map((ligne) => Object.fromEntries(Object.entries(ligne).filter(([nom]) => nom !== '_ref').map(([nom, x]) => {
+        if (!enfant.members[nom] || enfant.members[nom].hidden) mauvaiseRequete(`jeu de données : « ${nom} » n'est ni un attribut ni une relation de « ${enfant.name} »`);
+        return [nom, valeurDeLigne(enfant.members[nom], x)];
+      })));
+    };
     this.magasin.transaction(() => {
       for (const { entity, ligne, id } of attente) {
         const e = this.modele.entities[entity];
@@ -1056,8 +1105,7 @@ export class Moteur {
         for (const [nom, v] of Object.entries(ligne)) {
           if (nom === '_ref') continue;
           const m = e.members[nom];
-          if (m.kind === 'relation' && !m.composition) valeurs[nom] = Array.isArray(v) ? v.map((x) => resoudre(m, x)) : resoudre(m, v);
-          else valeurs[nom] = v;
+          valeurs[nom] = valeurDeLigne(m, v);
         }
         // Une ligne déjà chargée (même clé métier) est mise à jour : c'est ainsi que se rechargent les données de référence.
         const existant = this.magasin.lire(entity, id);

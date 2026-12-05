@@ -10,20 +10,97 @@
         "title": "Commandes",
         "subtitle": "Demandes approuvées à commander, et commandes en cours de livraison",
         "content": [
-          { "dropdown": { "label": "Actions", "icon": "more", "items": ["Exporter la liste", "Imprimer"], "align": "end", "ghost": true } }
+          {
+            "dropdown": {
+              "label": "Actions",
+              "icon": "more",
+              "items": [
+                "Exporter la liste",
+                "Imprimer"
+              ],
+              "align": "end",
+              "ghost": true
+            }
+          }
         ]
       }
     },
     {
       "table": {
-        "bind": ["objet", "categorie", "total", "statut", "fournisseur", "referenceCommande", "livraisonPrevue"],
+        "bind": [
+          "objet",
+          "categorie",
+          "total",
+          "statut",
+          "fournisseur",
+          "referenceCommande",
+          "livraisonPrevue"
+        ],
         "filter": "suiviCommandes",
-        "sort": ["livraisonPrevue", "dateBesoin"],
-        "search": ["objet", "referenceCommande"],
-        "filters": ["statut", "categorie", "fournisseur"],
+        "sort": [
+          "livraisonPrevue",
+          "dateBesoin"
+        ],
+        "search": [
+          "objet",
+          "referenceCommande"
+        ],
+        "filters": [
+          "statut",
+          "categorie",
+          "fournisseur"
+        ],
         "screen": "demande-detail",
         "paged": true,
         "empty": "Aucune commande à traiter"
+      }
+    },
+    {
+      "drawer": {
+        "title": "Filtres",
+        "side": "right",
+        "closed": true,
+        "content": [
+          {
+            "select": {
+              "label": "Statut",
+              "bind": "statut",
+              "placeholder": "Tous"
+            }
+          },
+          {
+            "select": {
+              "label": "Fournisseur",
+              "bind": "fournisseur",
+              "placeholder": "Tous"
+            }
+          }
+        ],
+        "slots": {
+          "actions": [
+            {
+              "button": {
+                "ghost": true,
+                "content": "Réinitialiser"
+              }
+            },
+            {
+              "button": {
+                "primary": true,
+                "content": "Appliquer"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "toast": {
+        "variant": "success",
+        "title": "Commande passée",
+        "floating": true,
+        "closable": true,
+        "content": "Le demandeur est prévenu."
       }
     }
   ]

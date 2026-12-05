@@ -1,0 +1,249 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "visa-de-tous",
+      "label": "Le visa exige l'accord de tous les approbateurs sollicités, dans n'importe quel ordre",
+      "steps": [
+        { "as": "awa", "create": "DemandeAchat", "name": "imprimante",
+          "with": { "objet": "Imprimante du service", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Imprimante laser", "quantite": 1, "unite": "U", "prixUnitaire": 750000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "imprimante", "expect": { "awaiting": ["moussa", "mariama"] } },
+        { "label": "Les deux approbateurs se voient proposer le visa, ou le refus", "as": "mariama", "read": "imprimante", "expect": { "can": ["viser", "refuser"], "cannot": ["approuver", "update", "annuler"] } },
+        { "as": "moussa", "read": "imprimante", "expect": { "can": ["viser", "refuser"], "cannot": ["approuver", "update", "annuler"] } },
+        { "label": "Un chef de service qui n'est pas sollicité ne voit pas la demande", "as": "fatou", "read": "imprimante", "expect": { "refused": "not-found" } },
+        { "label": "Le directeur la voit, peut la refuser, mais ne la vise pas", "as": "ibrahima", "read": "imprimante", "expect": { "can": ["refuser"], "cannot": ["viser", "approuver"] } },
+        { "as": "ibrahima", "transition": "viser", "on": "imprimante", "expect": { "refused": "transition-forbidden" } },
+        { "label": "La contrôleuse vise la première : la demande attend encore le chef de service", "as": "mariama", "transition": "viser", "on": "imprimante",
+          "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["moussa"], "notified": [], "emitted": [] } },
+        { "label": "Elle ne vise pas deux fois", "as": "mariama", "transition": "viser", "on": "imprimante", "expect": { "refused": "transition-forbidden" } },
+        { "label": "Le chef de service vise à son tour : la demande est approuvée", "as": "moussa", "transition": "viser", "on": "imprimante",
+          "expect": { "values": { "statut": "APPROUVEE" }, "awaiting": [], "notified": [{ "to": "awa", "template": "demande-approuvee" }, { "to": "fatou", "template": "demande-a-commander" }] } }
+      ]
+    },
+    {
+      "id": "decision-au-choix",
+      "label": "Pour la décision d'achat, l'accord d'un seul des approbateurs sollicités suffit",
+      "description": "Les licences du progiciel (6 000 000 F CFA, matériel informatique) sont visées : elles attendent la référente de la catégorie ou le directeur.",
+      "steps": [
+        { "as": "fatou", "read": "licences", "expect": { "values": { "statut": "VISEE", "total": 6000000 }, "awaiting": ["fatou", "ibrahima"], "can": ["approuver", "refuser"], "cannot": ["viser", "update"] } },
+        { "as": "ibrahima", "read": "licences", "expect": { "can": ["approuver", "refuser"], "cannot": ["viser"] } },
+        { "label": "La demandeuse ne décide pas de sa propre demande", "as": "mariama", "transition": "approuver", "on": "licences", "expect": { "refused": "transition-forbidden" } },
+        { "label": "La référente approuve : c'est décidé, sans attendre le directeur", "as": "fatou", "transition": "approuver", "on": "licences",
+          "expect": { "values": { "statut": "APPROUVEE" }, "awaiting": [], "notified": [{ "to": "mariama", "template": "demande-approuvee" }, { "to": "fatou", "template": "demande-a-commander" }], "can": ["commander"] } },
+        { "label": "Le directeur n'a plus à se prononcer", "as": "ibrahima", "transition": "approuver", "on": "licences", "expect": { "refused": "transition-not-available" } },
+        { "as": "ibrahima", "read": "licences", "expect": { "cannot": ["approuver", "refuser", "viser"] } }
+      ]
+    },
+    {
+      "id": "etapes-selon-le-montant",
+      "label": "Le circuit d'approbation dépend du montant de la demande",
+      "description": "Contrôle budgétaire à partir de 500 000 F CFA ; référent de la catégorie à partir de 2 000 000 ; directeur à partir de 5 000 000.",
+      "covers": ["rules.montantAuMoins", "rules.controleursBudget", "rules.chefDuDemandeur", "rules.referentCategorie"],
+      "steps": [
+        { "label": "499 999 F CFA : le chef de service seul", "as": "awa", "create": "DemandeAchat", "name": "petite",
+          "with": { "objet": "Petit matériel", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Petit matériel", "quantite": 1, "unite": "LOT", "prixUnitaire": 499999 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "petite", "expect": { "awaiting": ["moussa"], "notified": [{ "to": "moussa", "template": "approval-requested" }] } },
+        { "as": "moussa", "transition": "viser", "on": "petite", "expect": { "values": { "statut": "APPROUVEE" }, "awaiting": [] } },
+        { "label": "500 000 F CFA : le contrôle budgétaire s'ajoute", "as": "awa", "create": "DemandeAchat", "name": "moyenne",
+          "with": { "objet": "Matériel de mesure", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Matériel de mesure", "quantite": 1, "unite": "LOT", "prixUnitaire": 500000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "moyenne", "expect": { "awaiting": ["moussa", "mariama"] } },
+        { "label": "2 000 000 F CFA : après les visas, la référente de la catégorie décide", "as": "awa", "create": "DemandeAchat", "name": "grosse",
+          "with": { "objet": "Serveur de fichiers", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Serveur", "quantite": 1, "unite": "U", "prixUnitaire": 2000000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "grosse", "expect": { "awaiting": ["moussa", "mariama"] } },
+        { "as": "moussa", "transition": "viser", "on": "grosse" },
+        { "as": "mariama", "transition": "viser", "on": "grosse",
+          "expect": { "values": { "statut": "VISEE" }, "awaiting": ["fatou"], "notified": [{ "to": "fatou", "template": "approval-requested" }], "emitted": [] } },
+        { "as": "awa", "read": "grosse", "expect": { "can": ["annuler"], "cannot": ["update", "approuver"] } },
+        { "as": "fatou", "transition": "approuver", "on": "grosse", "expect": { "values": { "statut": "APPROUVEE" } } },
+        { "label": "5 000 000 F CFA : la référente ou le directeur", "as": "awa", "create": "DemandeAchat", "name": "tres-grosse",
+          "with": { "objet": "Baie de stockage", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Baie de stockage", "quantite": 2, "unite": "U", "prixUnitaire": 2500000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "tres-grosse" },
+        { "as": "mariama", "transition": "viser", "on": "tres-grosse" },
+        { "as": "moussa", "transition": "viser", "on": "tres-grosse",
+          "expect": { "values": { "statut": "VISEE" }, "awaiting": ["fatou", "ibrahima"], "notified": [{ "to": "fatou", "template": "approval-requested" }, { "to": "ibrahima", "template": "approval-requested" }] } },
+        { "label": "Cette fois, c'est le directeur qui décide", "as": "ibrahima", "transition": "approuver", "on": "tres-grosse", "expect": { "values": { "statut": "APPROUVEE" }, "awaiting": [] } }
+      ]
+    },
+    {
+      "id": "demande-du-directeur",
+      "label": "Une étape sans approbateur possible est passée dans le circuit de visa",
+      "description": "Le directeur général n'a pas de supérieur : pour ses demandes, le visa du chef de service est sans objet.",
+      "steps": [
+        { "label": "L'audit du directeur (3 500 000 F CFA) n'attend que le contrôle budgétaire", "as": "mariama", "read": "audit",
+          "expect": { "values": { "statut": "SOUMISE", "total": 3500000, "demandeur": "A004" }, "awaiting": ["mariama"], "can": ["viser"] } },
+        { "label": "Le directeur ne vise pas sa propre demande", "as": "ibrahima", "transition": "viser", "on": "audit", "expect": { "refused": "transition-forbidden" } },
+        { "label": "La contrôleuse vise : le référent des prestations décide", "as": "mariama", "transition": "viser", "on": "audit",
+          "expect": { "values": { "statut": "VISEE" }, "awaiting": ["moussa"], "notified": [{ "to": "moussa", "template": "approval-requested" }] } },
+        { "as": "moussa", "transition": "approuver", "on": "audit",
+          "expect": { "values": { "statut": "APPROUVEE" }, "notified": [{ "to": "ibrahima", "template": "demande-approuvee" }, { "to": "fatou", "template": "demande-a-commander" }] } },
+        { "label": "Une petite demande du directeur n'a aucun approbateur : elle est approuvée dès sa soumission", "as": "ibrahima", "create": "DemandeAchat", "name": "agenda",
+          "with": { "objet": "Agendas de la direction", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Agenda 2027", "quantite": 10, "unite": "U", "prixUnitaire": 6000 }] } },
+        { "as": "ibrahima", "transition": "soumettre", "on": "agenda",
+          "expect": { "values": { "statut": "APPROUVEE", "dateSoumission": "2027-01-04" }, "awaiting": [], "notified": [{ "to": "ibrahima", "template": "demande-approuvee" }, { "to": "fatou", "template": "demande-a-commander" }] } }
+      ]
+    },
+    {
+      "id": "sans-referent",
+      "label": "La décision d'achat attend tant que personne ne peut la prendre",
+      "description": "Les fournitures de bureau n'ont pas de référent : une demande de 2 000 000 F CFA et plus reste visée jusqu'à ce qu'un référent soit désigné.",
+      "steps": [
+        { "as": "awa", "create": "DemandeAchat", "name": "archives",
+          "with": { "objet": "Boîtes d'archives", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Boîte d'archives", "quantite": 1000, "unite": "U", "prixUnitaire": 2500 }] },
+          "expect": { "values": { "total": 2500000 } } },
+        { "as": "awa", "transition": "soumettre", "on": "archives" },
+        { "as": "moussa", "transition": "viser", "on": "archives" },
+        { "label": "Visée, la demande ne trouve personne pour décider : elle reste en attente", "as": "mariama", "transition": "viser", "on": "archives",
+          "expect": { "values": { "statut": "VISEE" }, "awaiting": [], "notified": [] } },
+        { "label": "Le temps n'y change rien", "wait": "P1D", "expect": { "notified": [] } },
+        { "as": "ibrahima", "read": "archives", "expect": { "values": { "statut": "VISEE" }, "awaiting": [], "cannot": ["approuver"] } },
+        { "label": "L'administrateur désigne une référente pour les fournitures", "as": "ibrahima", "update": { "entity": "CategorieAchat", "key": "FOUR" }, "with": { "referent": "A003" } },
+        { "label": "Au passage suivant de l'échéancier, la référente est sollicitée", "wait": "PT1H", "expect": { "notified": [{ "to": "fatou", "template": "approval-requested" }] } },
+        { "as": "fatou", "transition": "approuver", "on": "archives", "expect": { "values": { "statut": "APPROUVEE" }, "awaiting": [] } }
+      ]
+    },
+    {
+      "id": "pas-d-auto-approbation",
+      "label": "Personne n'approuve sa propre demande, à aucune étape",
+      "steps": [
+        { "label": "Moussa, référent des prestations, demande une prestation de 2 500 000 F CFA", "as": "moussa", "create": "DemandeAchat", "name": "formation",
+          "with": { "objet": "Formation à l'analyse de données", "categorie": "PREST", "dateBesoin": "2027-03-01", "lignes": [{ "designation": "Journée de formation", "quantite": 5, "unite": "J", "prixUnitaire": 500000 }] } },
+        { "label": "Son supérieur et la contrôleuse sont sollicités", "as": "moussa", "transition": "soumettre", "on": "formation", "expect": { "awaiting": ["ibrahima", "mariama"], "cannot": ["viser"] } },
+        { "as": "moussa", "transition": "viser", "on": "formation", "expect": { "refused": "transition-forbidden" } },
+        { "as": "ibrahima", "transition": "viser", "on": "formation" },
+        { "label": "Visée, la demande reviendrait à son référent, qui est le demandeur : personne n'est sollicité", "as": "mariama", "transition": "viser", "on": "formation",
+          "expect": { "values": { "statut": "VISEE" }, "awaiting": [], "notified": [] } },
+        { "as": "moussa", "read": "formation", "expect": { "cannot": ["approuver", "viser"] } },
+        { "as": "moussa", "transition": "approuver", "on": "formation", "expect": { "refused": "transition-forbidden" } },
+        { "label": "Une contrôleuse ne vise pas sa propre demande : le contrôle budgétaire est passé, faute d'un autre contrôleur", "as": "mariama", "create": "DemandeAchat", "name": "rayonnages",
+          "with": { "objet": "Rayonnages du magasin", "categorie": "MOB", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Rayonnage métallique", "quantite": 8, "unite": "U", "prixUnitaire": 95000 }] } },
+        { "as": "mariama", "transition": "soumettre", "on": "rayonnages", "expect": { "values": { "total": 760000 }, "awaiting": ["fatou"], "cannot": ["viser"] } },
+        { "as": "fatou", "transition": "viser", "on": "rayonnages", "expect": { "values": { "statut": "APPROUVEE" } } }
+      ]
+    },
+    {
+      "id": "perimetre-du-responsable",
+      "label": "Un chef de service suit les demandes des agents de son service",
+      "covers": ["roles.responsable.DemandeAchat"],
+      "steps": [
+        { "as": "awa", "create": "DemandeAchat", "name": "classeurs",
+          "with": { "objet": "Classeurs d'archives", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Classeur à levier", "quantite": 40, "prixUnitaire": 1500 }] } },
+        { "label": "Moussa, chef du service des études, voit ses demandes et celle d'Awa, même en brouillon", "as": "moussa", "list": "DemandeAchat",
+          "expect": { "count": 3, "contains": ["classeurs", "ordinateurs", "cartouches"], "excludes": ["papier", "fauteuils", "licences", "audit"] } },
+        { "label": "Il la consulte sans pouvoir la modifier", "as": "moussa", "read": "classeurs", "expect": { "values": { "total": 60000 }, "cannot": ["update", "delete", "soumettre"] } },
+        { "label": "Fatou, chef du service logistique, ne voit pas la demande d'Awa", "as": "fatou", "read": "classeurs", "expect": { "refused": "not-found" } },
+        { "label": "Elle voit celles de Mariama, agent de son service, quel que soit leur état", "as": "fatou", "read": "licences", "expect": { "values": { "statut": "VISEE", "demandeur": "A005" } } }
+      ]
+    },
+    {
+      "id": "perimetre-a-tous-les-niveaux",
+      "label": "Le périmètre d'un responsable descend dans l'organigramme et suit les changements de responsable",
+      "description": "Une cellule statistique dépend du service des études, et un atelier dépend de cette cellule.",
+      "covers": ["roles.responsable.DemandeAchat"],
+      "holdout": true,
+      "given": [
+        { "entity": "rh-socle:Structure", "rows": [{ "_ref": "cellule", "code": "CEL", "libelle": "Cellule statistique", "parent": "ETU" }, { "_ref": "atelier", "code": "ATE", "libelle": "Atelier de reprographie", "parent": { "ref": "cellule" } }] },
+        { "entity": "rh-socle:Agent", "rows": [{ "_ref": "ousmane", "matricule": "A006", "nomComplet": "Ousmane Kane", "structure": { "ref": "cellule" } }, { "_ref": "aminata", "matricule": "A007", "nomComplet": "Aminata Sarr", "structure": { "ref": "atelier" } }] },
+        { "entity": "DemandeAchat", "rows": [
+          { "_ref": "logiciel-statistique", "objet": "Logiciel de statistique", "categorie": "INFO", "demandeur": { "ref": "ousmane" }, "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Licence annuelle", "quantite": 2, "prixUnitaire": 150000 }] },
+          { "_ref": "encre-atelier", "objet": "Encre de l'atelier", "categorie": "FOUR", "demandeur": { "ref": "aminata" }, "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Bidon d'encre", "quantite": 4, "prixUnitaire": 20000 }] } ] }
+      ],
+      "steps": [
+        { "label": "Moussa voit les demandes de la cellule et de l'atelier, qui dépendent de son service", "as": "moussa", "list": "DemandeAchat",
+          "expect": { "count": 4, "contains": ["logiciel-statistique", "encre-atelier", "ordinateurs", "cartouches"] } },
+        { "label": "Fatou ne les voit pas", "as": "fatou", "list": "DemandeAchat", "expect": { "count": 4, "excludes": ["logiciel-statistique", "encre-atelier"] } },
+        { "label": "Fatou cède la responsabilité du service logistique à Moussa", "as": "ibrahima", "update": { "entity": "rh-socle:Structure", "key": "LOG" }, "with": { "responsable": "A002" } },
+        { "label": "Moussa suit maintenant les deux services, mais pas la direction générale", "as": "moussa", "list": "DemandeAchat",
+          "expect": { "count": 7, "contains": ["papier", "fauteuils", "licences", "encre-atelier"], "excludes": ["audit"] } },
+        { "label": "Fatou n'est plus responsable d'aucune structure : il lui reste sa demande, ce que voit une acheteuse et les licences, dont elle est approbatrice comme référente", "as": "fatou", "list": "DemandeAchat",
+          "expect": { "count": 4, "contains": ["papier", "ordinateurs", "fauteuils", "licences"], "excludes": ["encre-atelier", "logiciel-statistique"] } },
+        { "label": "L'atelier est rattaché au service logistique : le périmètre de Moussa ne change pas", "as": "ibrahima", "update": "atelier", "with": { "parent": "LOG" } },
+        { "as": "moussa", "list": "DemandeAchat", "expect": { "count": 7 } },
+        { "label": "Le service des études passe à un autre responsable : Moussa perd la cellule, garde l'atelier", "as": "ibrahima", "update": { "entity": "rh-socle:Structure", "key": "ETU" }, "with": { "responsable": "A004" } },
+        { "as": "moussa", "list": "DemandeAchat",
+          "expect": { "count": 6, "contains": ["encre-atelier", "ordinateurs", "cartouches", "papier"], "excludes": ["logiciel-statistique", "audit"] } },
+        { "label": "Sans aucune structure à sa charge, il ne voit plus que ses propres demandes", "as": "ibrahima", "update": { "entity": "rh-socle:Structure", "key": "LOG" }, "with": { "responsable": null } },
+        { "as": "moussa", "list": "DemandeAchat", "expect": { "count": 2, "contains": ["ordinateurs", "cartouches"] } }
+      ]
+    },
+    {
+      "id": "refus",
+      "label": "Un approbateur ou le directeur refuse une demande en motivant son refus",
+      "steps": [
+        { "as": "awa", "create": "DemandeAchat", "name": "tablettes",
+          "with": { "objet": "Tablettes de terrain", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Tablette", "quantite": 3, "unite": "U", "prixUnitaire": 200000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "tablettes", "expect": { "awaiting": ["moussa", "mariama"] } },
+        { "label": "Un refus sans motif n'est pas accepté", "as": "ibrahima", "transition": "refuser", "on": "tablettes", "expect": { "refused": "required" } },
+        { "label": "Un agent qui n'est ni directeur ni sollicité ne refuse pas", "as": "fatou", "transition": "refuser", "on": "tablettes", "expect": { "refused": true } },
+        { "label": "Un approbateur sollicité doit lui aussi motiver son refus", "as": "moussa", "transition": "refuser", "on": "tablettes", "expect": { "refused": "required" } },
+        { "label": "Le directeur refuse, bien qu'il ne soit pas sollicité : le circuit s'arrête, la demandeuse est prévenue", "as": "ibrahima", "transition": "refuser", "on": "tablettes",
+          "with": { "motifRefus": "Les tablettes du parc actuel suffisent." },
+          "expect": { "values": { "statut": "REFUSEE", "motifRefus": "Les tablettes du parc actuel suffisent." }, "awaiting": [], "notified": [{ "to": "awa", "template": "demande-refusee" }], "emitted": [] } },
+        { "label": "Les approbateurs n'ont plus à viser", "as": "moussa", "transition": "viser", "on": "tablettes", "expect": { "refused": "transition-not-available" } },
+        { "label": "Awa corrige et soumet de nouveau : le circuit repart du début", "as": "awa", "update": "tablettes",
+          "with": { "lignes": [{ "designation": "Tablette", "quantite": 2, "unite": "U", "prixUnitaire": 200000 }] }, "expect": { "values": { "total": 400000 } } },
+        { "as": "awa", "transition": "soumettre", "on": "tablettes", "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["moussa"] } },
+        { "label": "Cette fois, c'est le chef de service sollicité qui refuse", "as": "moussa", "transition": "refuser", "on": "tablettes", "with": { "motifRefus": "À regrouper avec la commande du trimestre." },
+          "expect": { "values": { "statut": "REFUSEE", "motifRefus": "À regrouper avec la commande du trimestre." }, "awaiting": [], "notified": [{ "to": "awa", "template": "demande-refusee" }], "cannot": ["viser", "refuser"] } },
+        { "label": "Une demande déjà visée se refuse aussi", "as": "ibrahima", "transition": "refuser", "on": "licences", "with": { "motifRefus": "Le contrat de licences est renégocié." },
+          "expect": { "values": { "statut": "REFUSEE" }, "awaiting": [], "notified": [{ "to": "mariama", "template": "demande-refusee" }] } },
+        { "label": "Une demande approuvée ne se refuse plus", "as": "ibrahima", "transition": "refuser", "on": "ordinateurs", "with": { "motifRefus": "Trop tard." }, "expect": { "refused": "transition-not-available" } }
+      ]
+    },
+    {
+      "id": "relance-et-escalade",
+      "label": "Le chef de service est relancé tous les deux jours ; après trois jours, le contrôle budgétaire est aussi confié au directeur",
+      "steps": [
+        { "label": "L'audit en attente dans le jeu d'essai est d'abord visé, pour que seule la demande du scénario ait une échéance", "as": "mariama", "transition": "viser", "on": "audit" },
+        { "as": "awa", "create": "DemandeAchat", "name": "videoprojecteur",
+          "with": { "objet": "Vidéoprojecteur", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Vidéoprojecteur", "quantite": 1, "unite": "U", "prixUnitaire": 650000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "videoprojecteur", "expect": { "awaiting": ["moussa", "mariama"] } },
+        { "label": "Un jour passe : rien", "wait": "P1D", "expect": { "notified": [] } },
+        { "label": "Deux jours : le chef de service est relancé", "wait": "P1D", "expect": { "notified": [{ "to": "moussa", "template": "approval-reminder" }] } },
+        { "label": "Trois jours : le directeur est sollicité à son tour pour le contrôle budgétaire", "wait": "P1D", "expect": { "notified": [{ "to": "ibrahima", "template": "approval-requested" }] } },
+        { "label": "La contrôleuse peut toujours viser, le directeur le peut aussi", "as": "mariama", "read": "videoprojecteur", "expect": { "awaiting": ["moussa", "mariama", "ibrahima"], "can": ["viser"] } },
+        { "as": "ibrahima", "read": "videoprojecteur", "expect": { "can": ["viser", "refuser"] } },
+        { "label": "Quatre jours : seconde relance du chef de service, pas de nouvelle escalade", "wait": "P1D", "expect": { "notified": [{ "to": "moussa", "template": "approval-reminder" }] } },
+        { "label": "Le directeur vise à la place de la contrôleuse", "as": "ibrahima", "transition": "viser", "on": "videoprojecteur", "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["moussa"] } },
+        { "label": "La contrôleuse n'a plus à viser", "as": "mariama", "transition": "viser", "on": "videoprojecteur", "expect": { "refused": "transition-forbidden" } },
+        { "as": "moussa", "transition": "viser", "on": "videoprojecteur", "expect": { "values": { "statut": "APPROUVEE" } } },
+        { "label": "Une demande approuvée ne relance plus personne", "wait": "P5D", "expect": { "notified": [] } }
+      ]
+    },
+    {
+      "id": "escalade-sans-auto-approbation",
+      "label": "L'escalade ne confie pas au directeur le visa de sa propre demande",
+      "steps": [
+        { "label": "L'audit en attente dans le jeu d'essai est d'abord visé, pour que seule la demande du scénario ait une échéance", "as": "mariama", "transition": "viser", "on": "audit" },
+        { "as": "ibrahima", "create": "DemandeAchat", "name": "vehicule",
+          "with": { "objet": "Entretien du véhicule de direction", "categorie": "PREST", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Révision complète", "quantite": 1, "unite": "LOT", "prixUnitaire": 800000 }] } },
+        { "as": "ibrahima", "transition": "soumettre", "on": "vehicule", "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["mariama"] } },
+        { "label": "Trois jours passent : l'escalade vers le directeur ne sollicite pas le demandeur lui-même", "wait": "P3D", "expect": { "notified": [] } },
+        { "as": "ibrahima", "read": "vehicule", "expect": { "awaiting": ["mariama"], "cannot": ["viser"] } },
+        { "as": "ibrahima", "transition": "viser", "on": "vehicule", "expect": { "refused": "transition-forbidden" } },
+        { "as": "mariama", "transition": "viser", "on": "vehicule", "expect": { "values": { "statut": "APPROUVEE" } } }
+      ]
+    },
+    {
+      "id": "demandes-a-approuver",
+      "label": "Chaque approbateur retrouve les demandes qui attendent sa décision",
+      "covers": ["rules.aTraiter", "rules.enCoursDApprobation", "rules.urgentesEnCours", "screens.demande-approbation"],
+      "steps": [
+        { "label": "La contrôleuse doit viser l'audit", "as": "mariama", "list": "DemandeAchat", "filter": "aTraiter", "expect": { "count": 1, "contains": ["audit"] } },
+        { "label": "La référente du matériel informatique doit décider des licences", "as": "fatou", "list": "DemandeAchat", "filter": "aTraiter", "expect": { "count": 1, "contains": ["licences"] } },
+        { "label": "Le directeur aussi", "as": "ibrahima", "list": "DemandeAchat", "filter": "aTraiter", "expect": { "count": 1, "contains": ["licences"], "excludes": ["audit"] } },
+        { "label": "Le chef du service des études n'a rien à traiter", "as": "moussa", "list": "DemandeAchat", "filter": "aTraiter", "expect": { "count": 0 } },
+        { "label": "L'écran des demandes à approuver montre la même chose", "as": "mariama", "list": "DemandeAchat", "screen": "demande-approbation", "expect": { "count": 1, "contains": ["audit"] } },
+        { "label": "Deux demandes sont en cours d'approbation", "as": "ibrahima", "list": "DemandeAchat", "filter": "enCoursDApprobation", "expect": { "count": 2, "contains": ["audit", "licences"] } },
+        { "label": "Aucune n'est urgente", "as": "ibrahima", "list": "DemandeAchat", "filter": "urgentesEnCours", "expect": { "count": 0 } },
+        { "as": "awa", "create": "DemandeAchat", "name": "onduleur",
+          "with": { "objet": "Onduleur de la salle serveur", "categorie": "INFO", "dateBesoin": "2027-01-06", "urgence": "URGENTE", "justification": "L'onduleur est en panne.", "lignes": [{ "designation": "Onduleur", "quantite": 1, "unite": "U", "prixUnitaire": 300000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "onduleur" },
+        { "label": "Soumise, la demande urgente apparaît", "as": "ibrahima", "list": "DemandeAchat", "filter": "urgentesEnCours", "expect": { "count": 1, "contains": ["onduleur"] } },
+        { "as": "moussa", "list": "DemandeAchat", "filter": "aTraiter", "expect": { "count": 1, "contains": ["onduleur"] } },
+        { "label": "Visée par Moussa, elle est approuvée et quitte les deux listes", "as": "moussa", "transition": "viser", "on": "onduleur" },
+        { "as": "moussa", "list": "DemandeAchat", "filter": "aTraiter", "expect": { "count": 0 } },
+        { "as": "ibrahima", "list": "DemandeAchat", "filter": "urgentesEnCours", "expect": { "count": 0 } }
+      ]
+    }
+  ]
+}

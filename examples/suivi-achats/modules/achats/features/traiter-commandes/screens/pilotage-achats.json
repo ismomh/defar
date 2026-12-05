@@ -4,15 +4,64 @@
   "title": "Pilotage des achats",
   "template": "dashboard",
   "content": [
-    { "heading": { "title": "Pilotage des achats", "subtitle": "Où en sont les demandes et les livraisons" } },
+    {
+      "heading": {
+        "title": "Pilotage des achats",
+        "subtitle": "Où en sont les demandes et les livraisons"
+      }
+    },
     {
       "columns": {
-        "cols": 4,
+        "cols": 3,
         "content": [
-          { "kpi": { "label": "En cours d'approbation", "icon": "inbox", "entity": "DemandeAchat", "filter": "enCoursDApprobation" } },
-          { "kpi": { "label": "À commander", "icon": "shopping-cart", "entity": "DemandeAchat", "filter": "aCommander" } },
-          { "kpi": { "label": "Livraisons en retard", "icon": "alert", "entity": "DemandeAchat", "filter": "enRetard" } },
-          { "kpi": { "label": "Fournisseurs actifs", "icon": "building", "entity": "Fournisseur", "filter": "fournisseursActifs" } }
+          {
+            "kpi": {
+              "label": "En cours d'approbation",
+              "icon": "inbox",
+              "entity": "DemandeAchat",
+              "filter": "enCoursDApprobation"
+            }
+          },
+          {
+            "kpi": {
+              "label": "Urgentes en cours",
+              "icon": "alert",
+              "entity": "DemandeAchat",
+              "filter": "urgentesEnCours"
+            }
+          },
+          {
+            "kpi": {
+              "label": "À commander",
+              "icon": "shopping-cart",
+              "entity": "DemandeAchat",
+              "filter": "aCommander"
+            }
+          },
+          {
+            "kpi": {
+              "label": "Livraisons en retard",
+              "icon": "alert",
+              "entity": "DemandeAchat",
+              "filter": "enRetard"
+            }
+          },
+          {
+            "kpi": {
+              "label": "Fournisseurs actifs",
+              "icon": "building",
+              "entity": "Fournisseur",
+              "filter": "fournisseursActifs"
+            }
+          },
+          {
+            "kpi": {
+              "label": "Demandes de mon service",
+              "icon": "users",
+              "entity": "DemandeAchat",
+              "filter": "demandesDeMonService"
+            }
+          }
         ]
       }
     },
@@ -27,9 +76,16 @@
                 {
                   "table": {
                     "entity": "DemandeAchat",
-                    "bind": ["objet", "fournisseur.raisonSociale", "livraisonPrevue", "total"],
+                    "bind": [
+                      "objet",
+                      "fournisseur.raisonSociale",
+                      "livraisonPrevue",
+                      "total"
+                    ],
                     "filter": "enRetard",
-                    "sort": ["livraisonPrevue"],
+                    "sort": [
+                      "livraisonPrevue"
+                    ],
                     "screen": "demande-detail",
                     "empty": "Aucune livraison en retard"
                   }
@@ -44,9 +100,15 @@
                 {
                   "list": {
                     "entity": "Fournisseur",
-                    "bind": ["raisonSociale", "evaluation"],
+                    "bind": [
+                      "raisonSociale",
+                      "evaluation"
+                    ],
                     "filter": "fournisseursActifs",
-                    "sort": ["-evaluation", "raisonSociale"],
+                    "sort": [
+                      "-evaluation",
+                      "raisonSociale"
+                    ],
                     "screen": "fournisseur-detail",
                     "chevron": true
                   }
@@ -57,6 +119,12 @@
         ]
       }
     },
-    { "placeholder": { "kind": "chart", "label": "Montants approuvés par catégorie", "height": 240 } }
+    {
+      "placeholder": {
+        "kind": "chart",
+        "label": "Montants approuvés par catégorie",
+        "height": 240
+      }
+    }
   ]
 }
