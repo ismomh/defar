@@ -90,15 +90,15 @@ export function bonEnMarkdown(bon) {
   if (bon.hypotheses) {
     l.push('## Hypothèses à confirmer');
     l.push('');
-    const aConfirmer = bon.hypotheses.filter((h) => h.statut !== 'confirmée').length;
+    const aConfirmer = bon.hypotheses.filter((h) => h.statut === 'à confirmer').length;
     l.push(bon.hypotheses.length
-      ? `${aConfirmer} hypothèse(s) à confirmer sur ${bon.hypotheses.length}, prises pendant le cadrage ; chacune non confirmée est une réserve. Les hypothèses confirmées figurent aussi, pour mémoire.`
+      ? `${aConfirmer} hypothèse(s) à confirmer sur ${bon.hypotheses.length}, prises pendant le cadrage ; chacune non confirmée est une réserve. Les hypothèses confirmées et rejetées figurent aussi, pour mémoire (une hypothèse rejetée encore mise en œuvre est une réserve).`
       : 'Aucune hypothèse n\'est consignée.');
     l.push('');
     if (bon.hypotheses.length) {
       l.push('| Hypothèse | Prise par | Exigences | Statut | Tenue par |');
       l.push('|---|---|---|---|---|');
-      for (const h of bon.hypotheses) l.push(`| **${h.id}** ${cellule(h.texte)} | ${h.origine} | ${h.exigences.join(', ') || '—'} | ${h.statut} | ${scenarios(h.scenarios)} |`);
+      for (const h of bon.hypotheses) l.push(`| **${h.id}** ${cellule(h.texte)} | ${h.origine} | ${h.exigences.join(', ') || '—'} | ${h.statut}${h.motif ? ` (${cellule(h.motif)})` : ''} | ${scenarios(h.scenarios)} |`);
       l.push('');
     }
   }

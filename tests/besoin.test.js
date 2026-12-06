@@ -85,6 +85,10 @@ describe('anomalies du besoin', () => {
     attendre(verifier((p) => { delete besoin(p).requirements[11].verifiedBy; }), { code: 'exigence-sans-scenario', chemin: '/requirements/11', gravite: 'avertissement' });
   });
 
+  test('une hypothèse rejetée encore reliée au modèle est signalée (avertissement)', () => {
+    attendre(verifier((p) => { Object.assign(besoin(p).assumptions[4], { status: 'rejected', rejectionReason: 'non' }); }), { code: 'hypothese-rejetee-en-oeuvre', chemin: '/assumptions/4', gravite: 'avertissement' });
+  });
+
   test('une exigence reliée à aucun élément est signalée (avertissement)', () => {
     attendre(verifier((p) => { besoin(p).requirements[11].realizedBy = []; }), { code: 'exigence-non-realisee', chemin: '/requirements/11', gravite: 'avertissement' });
   });

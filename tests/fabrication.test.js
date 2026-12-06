@@ -163,6 +163,10 @@ describe('bon de livraison : exigences et hypothèses (requirements.json)', () =
     delete besoin.requirements[11].verifiedBy; // E12 : la DRH voit toutes les demandes
     for (const h of besoin.assumptions) h.status = 'confirmed';
     besoin.assumptions[3].status = 'toConfirm'; // H4, qu'aucun scénario ne tient
+    // H5 rejetée mais encore mise en œuvre : réserve ; H7 rejetée sans lien : pour mémoire seulement.
+    Object.assign(besoin.assumptions[4], { status: 'rejected', rejectionReason: 'Pas voulu' });
+    Object.assign(besoin.assumptions[6], { status: 'rejected' });
+    delete besoin.assumptions[6].realizedBy; delete besoin.assumptions[6].verifiedBy;
     writeFileSync(chemin, JSON.stringify(besoin, null, 2));
     const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue });
     assert.equal(bon.verdict, 'conforme avec réserves');
@@ -170,8 +174,11 @@ describe('bon de livraison : exigences et hypothèses (requirements.json)', () =
     assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Exigence ')), ['Exigence E12 non couverte : aucun scénario vert ne la vérifie — « La DRH voit toutes les demandes. »']);
     // L'avertissement du validateur n'est pas compté deux fois.
     assert.ok(!bon.reserves.some((r) => r.includes('exigence-sans-scenario')));
-    assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Hypothèse ')).map((r) => r.slice(0, 13)), ['Hypothèse H4 ']);
+    assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Hypothèse ')).map((r) => r.slice(0, 13)), ['Hypothèse H4 ', 'Hypothèse H5 ']);
+    assert.match(bon.reserves.find((r) => r.startsWith('Hypothèse H5 ')), /rejetée par l'analyste mais encore mise en œuvre/);
+    assert.equal(bon.hypotheses.find((h) => h.id === 'H5').motif, 'Pas voulu');
     assert.match(bonEnMarkdown(bon), /1 hypothèse\(s\) à confirmer sur 19/);
+    assert.match(bonEnMarkdown(bon), /\| rejetée \(Pas voulu\) \|/);
   });
 
   test('une exigence dont un scénario échoue est en échec, et le bon non conforme', async () => {

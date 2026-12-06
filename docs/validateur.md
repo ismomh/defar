@@ -138,6 +138,7 @@ Les agrégats sont vérifiés par `src/validateur-agregats.js` (grammaire et typ
 | `scenario-inconnu` | requirements.json | Chaque scénario de `verifiedBy` existe dans son module |
 | `id-en-double`, `exigence-inconnue` | requirements.json | Numéros d'exigence et d'hypothèse uniques ; une hypothèse ne cite que des exigences du fichier |
 | `exigence-sans-scenario` ⚠, `exigence-non-realisee` ⚠ | requirements.json | Chaque exigence est vérifiée par au moins un scénario et réalisée par au moins un élément |
+| `hypothese-rejetee-en-oeuvre` ⚠ | requirements.json | Une hypothèse rejetée n'est plus reliée au modèle ni à des scénarios (`realizedBy`, `verifiedBy`) |
 
 Corrections apportées le 5 décembre 2026 en écrivant ces tests :
 

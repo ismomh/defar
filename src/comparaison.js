@@ -281,12 +281,13 @@ const COMPARATEURS = {
       },
     });
     parCle(ex(avant.assumptions), ex(apres.assumptions), {
-      ajout: (id, h) => sortie({ bloc, fichier, nature: 'ajout', chemin: `/assumptions/${indiceDe(apres.assumptions, id)}`, resume: `Ajout de l'hypothèse ${id}, ${h.status === 'confirmed' ? 'confirmée' : 'à confirmer'} : ${court(h.text)}.` }),
+      ajout: (id, h) => sortie({ bloc, fichier, nature: 'ajout', chemin: `/assumptions/${indiceDe(apres.assumptions, id)}`, resume: `Ajout de l'hypothèse ${id}, ${{ confirmed: 'confirmée', rejected: 'rejetée' }[h.status] ?? 'à confirmer'} : ${court(h.text)}.` }),
       suppression: (id, h) => sortie({ bloc, fichier, nature: 'suppression', chemin: `/assumptions/${indiceDe(avant.assumptions, id)}`, resume: `Hypothèse ${id} retirée du besoin : ${court(h.text)}.` }),
       modification: (id, a, b) => {
         const chemin = `/assumptions/${indiceDe(apres.assumptions, id)}`;
-        if (a.status !== b.status && egal({ ...a, status: null }, { ...b, status: null })) {
-          sortie({ bloc, fichier, nature: 'modification', chemin, resume: `Hypothèse ${id} ${b.status === 'confirmed' ? 'confirmée' : 'de nouveau à confirmer'} : ${court(b.text)}.`, technique: [`${chemin}/status : ${a.status} → ${b.status}`] });
+        if (a.status !== b.status && egal({ ...a, status: null, rejectionReason: null }, { ...b, status: null, rejectionReason: null })) {
+          const quoi = { confirmed: 'confirmée', rejected: `rejetée${b.rejectionReason ? ` (motif : ${court(b.rejectionReason)})` : ''}` }[b.status] ?? 'de nouveau à confirmer';
+          sortie({ bloc, fichier, nature: 'modification', chemin, resume: `Hypothèse ${id} ${quoi} : ${court(b.text)}.`, technique: [`${chemin}/status : ${a.status} → ${b.status}`] });
         } else sortie({ bloc, fichier, nature: 'modification', chemin, resume: `Hypothèse ${id} modifiée : ${court(b.text)}.`, technique: technique(a, b, 'assumptions', id) });
       },
     });

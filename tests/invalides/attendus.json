@@ -104,5 +104,7 @@
   "requirements/origine-inconnue.json": { "chemin": "/assumptions/0/origin", "motCle": "enum" },
   "requirements/numero-mal-forme.json": { "chemin": "/requirements/0/id", "motCle": "pattern" },
   "requirements/cle-inconnue.json": { "chemin": "/requirements/0", "motCle": "additionalProperties" },
-  "requirements/element-en-double.json": { "chemin": "/requirements/0/realizedBy", "motCle": "uniqueItems" }
+  "requirements/element-en-double.json": { "chemin": "/requirements/0/realizedBy", "motCle": "uniqueItems" },
+  "requirements/motif-sans-rejet.json": { "chemin": "/assumptions/0", "motCle": "not" },
+  "requirements/statut-inconnu.json": { "chemin": "/assumptions/0/status", "motCle": "enum" }
 }

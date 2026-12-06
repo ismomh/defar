@@ -1,0 +1,8 @@
+{
+  "requirements": [
+    { "id": "E1", "text": "Un agent réserve une salle." }
+  ],
+  "assumptions": [
+    { "id": "H1", "text": "Une réservation annulée libère le créneau.", "origin": "assistant", "status": "toConfirm", "rejectionReason": "Sans objet." }
+  ]
+}

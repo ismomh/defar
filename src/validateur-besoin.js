@@ -1,6 +1,6 @@
 // Besoin et traçabilité (requirements.json, facultatif, à la racine du projet) : chaque exigence du
 // besoin est reliée aux éléments du modèle qui la réalisent et aux scénarios qui la vérifient ; les
-// hypothèses du cadrage disent qui les a prises, si elles sont confirmées et quel scénario les tient.
+// hypothèses du cadrage disent qui les a prises, si elles sont confirmées ou rejetées et quel scénario les tient.
 // Le validateur relève les références mortes, les scénarios cités qui n'existent pas, et les exigences
 // que rien ne vérifie : des scénarios verts ne prouvent que ce qu'ils testent.
 import { pointeur } from './anomalies.js';
@@ -78,5 +78,11 @@ export function verifierBesoin(v) {
     (hypothese.requirements ?? []).forEach((id, j) => {
       if (!exigences.has(id)) v.erreur('exigence-inconnue', fichier, pointeur(...base, 'requirements', j), `aucune exigence ne porte le numéro « ${id} »`);
     });
+    // Une hypothèse rejetée ne doit plus être mise en œuvre ni tenue par un scénario : soit le modèle
+    // n'a pas encore été corrigé, soit les liens sont restés.
+    if (hypothese.status === 'rejected' && ((hypothese.realizedBy ?? []).length || (hypothese.verifiedBy ?? []).length)) {
+      const liens = [...(hypothese.realizedBy ?? []), ...(hypothese.verifiedBy ?? [])];
+      v.avertissement('hypothese-rejetee-en-oeuvre', fichier, pointeur(...base), `l'hypothèse ${hypothese.id} est rejetée mais reste reliée à ${liens.join(', ')} : corrigez le modèle et les scénarios qui la mettent en œuvre, puis retirez ces liens`);
+    }
   });
 }

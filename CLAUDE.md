@@ -79,5 +79,5 @@ Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèl
 1. Second essai pilote sur un besoin réel du porteur, avec un analyste aux commandes du studio ; mesurer temps et coût.
 2. Seconde cible `dotnet-react` (.NET 10, écrite depuis la spécification seule : `docs/cibles/seconde-cible.md`), puis client mobile Expo ; comparaison différentielle étendue à `suivi-achats` et `conges`.
 3. Production de `spring-react` : OIDC contre un vrai fournisseur, migrations d'une version du modèle à l'autre, conditionnement, recherche simple sur un affichage calculé en SQL.
-4. Studio : étapes et retour en arrière dans un brouillon, vues métier des écrans et des droits, statut « rejetée » pour les hypothèses (schéma de `requirements.json`), flux poussé plutôt qu'interrogation.
+4. Studio : étapes et retour en arrière dans un brouillon, vues métier des écrans et des droits, flux poussé plutôt qu'interrogation.
 5. Client web : modèles d'écran `calendar` et `wizard`, découpage du paquet.

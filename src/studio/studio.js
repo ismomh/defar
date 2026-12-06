@@ -526,9 +526,12 @@ ${scenarios}`;
   <div class="studio-badges">${e.scenarios.length ? e.scenarios.map(pastilleScenario).join(' ') : '<wf-badge variant="warning">aucun scénario ne la vérifie</wf-badge>'}</div>
 </wf-card>`).join('\n');
     const hypotheses = b.hypotheses.length ? b.hypotheses.map((h) => `<wf-card title="${echapper(`${h.id} · ${h.texte}`)}" subtitle="${echapper([h.origine && `origine : ${h.origine}`, h.exigences.length && `exigences : ${h.exigences.join(', ')}`].filter(Boolean).join(' · '))}">
-  <div slot="actions"><wf-badge variant="${h.confirmee ? 'success' : 'warning'}">${echapper(h.statut)}</wf-badge></div>
+  <div slot="actions"><wf-badge variant="${h.confirmee ? 'success' : h.rejetee ? 'neutral' : 'warning'}">${echapper(h.statut)}</wf-badge></div>
+  ${h.rejetee && h.motif ? `<p class="studio-petit">Motif du rejet : ${echapper(h.motif)}</p>` : ''}
   ${h.scenarios.length ? `<div class="studio-badges">${h.scenarios.map(pastilleScenario).join(' ')}</div>` : ''}
-  ${h.confirmee ? '' : `<wf-input data-motif="${echapper(h.id)}" label="Motif ou précision (facultatif)" value="${echapper(etat.motifs[h.id] ?? '')}"></wf-input>
+  ${h.confirmee ? '' : h.rejetee ? `<div class="studio-actions">
+    <wf-button icon="check" data-action="hypothese-confirmer" data-hypothese="${echapper(h.id)}">Confirmer malgré tout</wf-button>
+  </div>` : `<wf-input data-motif="${echapper(h.id)}" label="Motif ou précision (facultatif)" value="${echapper(etat.motifs[h.id] ?? '')}"></wf-input>
   <div class="studio-actions">
     <wf-button primary icon="check" data-action="hypothese-confirmer" data-hypothese="${echapper(h.id)}">Confirmer</wf-button>
     <wf-button danger icon="x" data-action="hypothese-rejeter" data-hypothese="${echapper(h.id)}">Rejeter</wf-button>

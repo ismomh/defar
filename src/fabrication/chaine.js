@@ -279,7 +279,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
 }
 
 const ORIGINES = { assistant: 'assistant', analyst: 'analyste' };
-const STATUTS = { toConfirm: 'à confirmer', confirmed: 'confirmée' };
+const STATUTS = { toConfirm: 'à confirmer', confirmed: 'confirmée', rejected: 'rejetée' };
 
 /**
  * Besoin et traçabilité (requirements.json) : chaque exigence avec les scénarios qui la vérifient et
@@ -310,11 +310,14 @@ function tracerLeBesoin(bon, projet, bilan, rang) {
   bon.hypotheses = (besoin.assumptions ?? []).map((h) => {
     const liste = scenarios(h.verifiedBy);
     const statut = STATUTS[h.status] ?? h.status;
-    if (h.status !== 'confirmed') {
+    if (h.status === 'rejected') {
+      const liens = [...(h.realizedBy ?? []), ...(h.verifiedBy ?? [])];
+      if (liens.length) bon.reserves.push(`Hypothèse ${h.id} rejetée par l'analyste mais encore mise en œuvre (${liens.join(', ')}) — « ${h.text} »`);
+    } else if (h.status !== 'confirmed') {
       const tenue = liste.length ? `tenue par ${liste.map((s) => `${s.id}${s.ok === false ? ' (en échec)' : ''}`).join(', ')}` : 'aucun scénario ne la tient';
       bon.reserves.push(`Hypothèse ${h.id} à confirmer par l'analyste (prise par ${h.origin === 'analyst' ? 'l\'analyste' : 'l\'assistant'} ; ${tenue}) — « ${h.text} »`);
     }
-    return { id: h.id, texte: h.text, origine: ORIGINES[h.origin] ?? h.origin, statut, exigences: h.requirements ?? [], scenarios: liste };
+    return { id: h.id, texte: h.text, origine: ORIGINES[h.origin] ?? h.origin, statut, ...(h.rejectionReason ? { motif: h.rejectionReason } : {}), exigences: h.requirements ?? [], scenarios: liste };
   });
 }
 

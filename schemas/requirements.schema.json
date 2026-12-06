@@ -13,7 +13,7 @@
       "items": { "$ref": "#/$defs/requirement" }
     },
     "assumptions": {
-      "description": "Hypothèses prises pendant le cadrage, à confirmer par l'analyste.",
+      "description": "Hypothèses prises pendant le cadrage, à confirmer ou à rejeter par l'analyste.",
       "type": "array",
       "items": { "$ref": "#/$defs/assumption" }
     }
@@ -56,7 +56,8 @@
         "id": { "$ref": "#/$defs/id" },
         "text": { "description": "L'hypothèse, en une phrase.", "type": "string", "minLength": 1 },
         "origin": { "description": "Qui l'a prise : l'assistant de cadrage ou l'analyste.", "enum": ["assistant", "analyst"] },
-        "status": { "description": "À confirmer par l'analyste, ou confirmée.", "enum": ["toConfirm", "confirmed"] },
+        "status": { "description": "À confirmer par l'analyste, confirmée ou rejetée. Une hypothèse rejetée reste dans le fichier, pour mémoire de la décision.", "enum": ["toConfirm", "confirmed", "rejected"] },
+        "rejectionReason": { "description": "Motif du rejet donné par l'analyste (hypothèse rejetée seulement).", "type": "string", "minLength": 1 },
         "requirements": {
           "description": "Exigences que l'hypothèse précise.",
           "type": "array",
@@ -67,6 +68,9 @@
         "verifiedBy": { "description": "Scénarios qui la tiennent.", "$ref": "#/$defs/scenarioRefs" }
       },
       "required": ["id", "text", "origin", "status"],
+      "if": { "properties": { "status": { "const": "rejected" } } },
+      "then": true,
+      "else": { "not": { "required": ["rejectionReason"] } },
       "additionalProperties": false
     }
   }

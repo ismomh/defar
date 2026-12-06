@@ -667,17 +667,24 @@ const OPERATIONS = {
   },
 
   // ---- Besoin et traçabilité (requirements.json) : décisions de l'analyste sur les hypothèses du cadrage
+  // Une hypothèse rejetée peut encore être confirmée (l'analyste revient sur sa décision) ; une hypothèse
+  // confirmée ne se rejette plus : le modèle la met en œuvre, on le change par une proposition.
   confirmerHypothese(espace, { identifiant }) {
     const [, h] = hypotheseDe(espace, identifiant);
     if (h.status === 'confirmed') echec(`l'hypothèse ${identifiant} est déjà confirmée`);
     h.status = 'confirmed';
+    delete h.rejectionReason;
   },
-  rejeterHypothese(espace, { identifiant }) {
-    // Le format (requirements.json) ne connaît que « à confirmer » et « confirmée » : une hypothèse rejetée
-    // est retirée du besoin ; son texte et le motif du rejet restent dans le registre des propositions.
-    const [liste, h] = hypotheseDe(espace, identifiant);
+  rejeterHypothese(espace, { identifiant, motif }) {
+    // L'hypothèse rejetée reste dans requirements.json (statut « rejected », motif), pour mémoire : le
+    // validateur signale ce qui la met encore en œuvre (realizedBy, verifiedBy).
+    const [, h] = hypotheseDe(espace, identifiant);
     if (h.status === 'confirmed') echec(`l'hypothèse ${identifiant} est confirmée : elle ne se rejette plus (modifiez le modèle par une proposition)`);
-    liste.splice(liste.indexOf(h), 1);
+    if (h.status === 'rejected') echec(`l'hypothèse ${identifiant} est déjà rejetée`);
+    if (motif !== undefined && (typeof motif !== 'string' || !motif.trim())) echec('le motif du rejet est un texte non vide');
+    h.status = 'rejected';
+    if (motif) h.rejectionReason = motif.trim();
+    else delete h.rejectionReason;
   },
 
   // Opérations génériques, pour ce qui n'a pas d'opération typée (cas rares : préférer les opérations typées).

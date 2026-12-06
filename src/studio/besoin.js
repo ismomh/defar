@@ -14,7 +14,7 @@ import { jouerScenarios, transportLocal } from '../execution/scenarios.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
 
 const ORIGINES = { assistant: 'assistant', analyst: 'analyste' };
-const STATUTS = { toConfirm: 'à confirmer', confirmed: 'confirmée' };
+const STATUTS = { toConfirm: 'à confirmer', confirmed: 'confirmée', rejected: 'rejetée' };
 
 /** Scénarios de l'espace, sans les jouer : « module:id » → { id, label, fonctionnalite, holdout }. */
 export function scenariosDeLEspace(espace) {
@@ -97,7 +97,7 @@ export function etatDuBesoin(espace, jeu = null) {
     return { id: e.id, texte: e.text, note: e.note ?? null, elements: (e.realizedBy ?? []).map((r) => ({ reference: r, libelle: libelleElement(espace, r) })), scenarios: liste, verdict };
   });
   const hypotheses = (doc?.assumptions ?? []).map((h) => ({
-    id: h.id, texte: h.text, origine: ORIGINES[h.origin] ?? h.origin, statut: STATUTS[h.status] ?? h.status, confirmee: h.status === 'confirmed',
+    id: h.id, texte: h.text, origine: ORIGINES[h.origin] ?? h.origin, statut: STATUTS[h.status] ?? h.status, confirmee: h.status === 'confirmed', rejetee: h.status === 'rejected', motif: h.rejectionReason ?? null,
     exigences: h.requirements ?? [], scenarios: scenarios(h.verifiedBy),
   }));
   return {
@@ -113,7 +113,8 @@ export function etatDuBesoin(espace, jeu = null) {
       enEchec: exigences.filter((e) => e.verdict === 'en échec').length,
       nonCouvertes: exigences.filter((e) => e.verdict === 'non couverte').length,
       hypotheses: hypotheses.length,
-      aConfirmer: hypotheses.filter((h) => !h.confirmee).length,
+      aConfirmer: hypotheses.filter((h) => !h.confirmee && !h.rejetee).length,
+      rejetees: hypotheses.filter((h) => h.rejetee).length,
     },
   };
 }

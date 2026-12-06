@@ -474,7 +474,7 @@ Des scénarios verts prouvent que le modèle tient ce qu'il dit, pas qu'il dit t
 
 - `realizedBy` : éléments au format des `covers` d'un scénario, précédés du nom du module (`conges:entities.DemandeConge.attributes.joursOuvres`, `conges:features.tableau-de-bord`, `rh-socle:rules.sameStructureAs`). Catégories : `entities`, `enums`, `rules`, `roles`, `screens`, `events`, `features`, `subscriptions`, `api`.
 - `verifiedBy` : scénarios désignés par `module:identifiant`.
-- `origin` : `assistant` ou `analyst` ; `status` : `toConfirm` ou `confirmed`.
+- `origin` : `assistant` ou `analyst` ; `status` : `toConfirm`, `confirmed` ou `rejected`. Une hypothèse rejetée reste dans le fichier, pour mémoire de la décision, avec son motif facultatif `rejectionReason` (refusé pour un autre statut). Seul l'analyste confirme ou rejette (page « Besoin » du studio).
 - Le validateur relève une référence morte (`reference-inconnue`), un scénario cité qui n'existe pas (`scenario-inconnu`), un numéro en double, et signale une exigence sans scénario ou sans élément. Le renommage d'un élément met à jour `realizedBy`.
 - Le bon de livraison reprend chaque exigence (couverte par N scénarios verts, ou non couverte) et chaque hypothèse (statut, scénario qui la tient) ; une exigence sans scénario vert ou une hypothèse non confirmée y est une réserve ([`fabrication.md`](fabrication.md)).
 

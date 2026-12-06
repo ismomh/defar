@@ -255,15 +255,22 @@ function verifierBesoinPourAssistant(entree, espace) {
   const { operation, indice } = generiques[0];
   const avant = espace.fichiers.get('requirements.json') ?? {};
   const besoin = apres.fichiers.get('requirements.json') ?? {};
-  const statuts = new Map((avant.assumptions ?? []).map((h) => [h?.id, h?.status]));
+  // Confirmer ou rejeter est une décision de l'analyste : l'assistant ne la prend pas, ne la défait pas et
+  // n'efface pas l'hypothèse qui la porte (ni son motif de rejet).
+  const decidees = new Set(['confirmed', 'rejected']);
+  const precedentes = new Map((avant.assumptions ?? []).map((h) => [h?.id, h]));
   for (const h of besoin.assumptions ?? []) {
-    if (h?.status === 'confirmed' && statuts.get(h.id) !== 'confirmed') {
-      throw new ErreurEdition(`seul l'analyste confirme une hypothèse (page « Besoin » du studio) : l'hypothèse ${h.id} doit rester « toConfirm »`, { operation, indice });
+    const a = precedentes.get(h?.id);
+    if (decidees.has(h?.status) && a?.status !== h.status) {
+      throw new ErreurEdition(`seul l'analyste confirme ou rejette une hypothèse (page « Besoin » du studio) : l'hypothèse ${h.id} doit rester « toConfirm »`, { operation, indice });
+    }
+    if (decidees.has(a?.status) && (h.status !== a.status || h.rejectionReason !== a.rejectionReason)) {
+      throw new ErreurEdition(`l'hypothèse ${h.id} a été ${a.status === 'confirmed' ? 'confirmée' : 'rejetée'} par l'analyste : l'assistant ne revient pas sur cette décision`, { operation, indice });
     }
   }
   const restantes = new Set((besoin.assumptions ?? []).map((h) => h?.id));
-  for (const [id, statut] of statuts) {
-    if (statut === 'confirmed' && !restantes.has(id)) throw new ErreurEdition(`l'hypothèse ${id} est confirmée par l'analyste : l'assistant ne la retire pas`, { operation, indice });
+  for (const [id, a] of precedentes) {
+    if (decidees.has(a?.status) && !restantes.has(id)) throw new ErreurEdition(`l'hypothèse ${id} est ${a.status === 'confirmed' ? 'confirmée' : 'rejetée'} par l'analyste : l'assistant ne la retire pas`, { operation, indice });
   }
   const tenus = idsTenusAEcart(espace);
   if (!tenus.size) return;
