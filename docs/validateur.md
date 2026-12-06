@@ -62,7 +62,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `composant-de-projet` ⚠ | screens/*.json | Composant préfixé hors wf (ex. `app-planning`), non vérifié |
 | `attribut-inconnu` ⚠ | screens/*.json | Attribut ou slot inconnu du composant wf, ou non prévu pour `field` |
 | `icone-inconnue` ⚠ | feature.json, app.json, screens/*.json | Icône d'une entrée de menu (`menu[].icon` d'une fonctionnalité ou d'un groupe du manifeste), d'un composant (`icon`) ou d'un composant `icon` (`name`) absente de la liste des icônes de wf (`icones` de `src/wf-registre.json`, importée de `$defs.icons`) : elle s'afficherait comme un carré en pointillés |
-| `bind-sans-entite`, `bind-multiple` | screens/*.json | Un `bind` suppose une entité d'écran ; une liste de `bind` est réservée aux tableaux et listes |
+| `bind-sans-entite`, `bind-multiple` | screens/*.json | Un `bind` suppose une entité d'écran ; une liste de `bind` est réservée aux tableaux, listes et calendriers |
 | `role-sans-acces` ⚠ | screens/*.json | Le rôle d'un composant a accès à la fonctionnalité de l'écran |
 | `agregat-composant` | screens/*.json | `group`, `measure`, `limit` seulement sur `table`, `kpi`, `chart` ; nombre de regroupements et de mesures selon le composant (tableau 0–2 et 1–8, indicateur 0 et 1, graphique 1–2 et 1) ; `kind="pie"` à un regroupement ; pas de `limit` sur un graphique à deux regroupements ; `search`, `relation`, `screen` refusés en mode agrégé |
 | `agregat-sans-entite` | screens/*.json | Un composant agrégé a une entité (la sienne ou celle de l'écran) |
@@ -71,8 +71,24 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `mesure-invalide` | screens/*.json | Fonction compatible avec le type mesuré (`sum`, `avg` sur un nombre ; `min`, `max` sur un nombre, une date ou une heure ; `countDistinct` hors fichier, image, texte multiligne) |
 | `tri-hors-agregat` | screens/*.json | En mode agrégé, chaque colonne de `sort` figure dans `group` ou `measure` ; hors mode agrégé, aucune colonne préfixée (`sum:…`) |
 | `id-composant-en-double` | screens/*.json | Les `id` des composants d'un écran sont uniques |
-| `valeur-ignoree` ⚠ | screens/*.json | `value` sur un indicateur agrégé ; `columns` d'un tableau agrégé qui n'a pas autant de libellés que de colonnes |
+| `valeur-ignoree` ⚠ | screens/*.json | `value` sur un indicateur agrégé ; `columns` d'un tableau agrégé qui n'a pas autant de libellés que de colonnes ; attributs de maquette `date`, `today`, `lanes`, `series` sur un calendrier, `current` sur un assistant |
 | `agregat-illisible` ⚠ | screens/*.json | Pour un rôle applicatif qui a accès à l'écran, un attribut cité n'est pas lisible par chacun de ses rôles sur l'entité : le composant lui sera retiré (« lisible partout ») |
+| `calendrier-absent` | screens/*.json | Un écran `calendar` contient exactement un composant `calendar` |
+| `calendrier-composant` | screens/*.json | `calendar` seulement dans un écran `calendar` ou `dashboard` ; `from`, `to`, `lane`, `color` seulement sur un calendrier ; sur un calendrier, `group`, `measure`, `limit`, `sort`, `search`, `relation`, `operation` refusés ; `bind` de 1 à 3 chemins |
+| `calendrier-sans-entite` | screens/*.json | Un calendrier a une entité (la sienne ou celle de l'écran) |
+| `periode-invalide` | screens/*.json | `from` et `to` : attributs **directs** (pas de chemin) de type `date` ou `datetime`, stockés ou calculés ; `to` du même type que `from` et distinct |
+| `couloir-invalide` | screens/*.json | `lane` : chemin et type d'un regroupement d'agrégat sans granularité, ni date ni date-heure |
+| `couleur-invalide` | screens/*.json | `color` : chemin vers une énumération |
+| `vue-invalide` | screens/*.json | `view` d'un calendrier : `month`, `week` ou `list` |
+| `reference-inconnue`, `chemin-vers-plusieurs` | screens/*.json | Membres de `from`, `to`, `lane`, `color` connus ; `lane` et `color` ne traversent que des relations vers un enregistrement |
+| `calendrier-illisible` ⚠ | screens/*.json | Pour un rôle applicatif qui a l'écran, `from` ou `to` n'est pas lisible par chacun de ses rôles sur l'entité, ou `lane` ne l'est par aucun : le calendrier lui sera retiré |
+| `assistant-structure` | screens/*.json | Écran `wizard` ⇔ exactement un `wizard` ; enfants d'un `wizard` : de 2 à 10 `step`, rien d'autre ; `step` toujours enfant direct d'un `wizard`, avec un `label` et un contenu |
+| `assistant-etape-roles` | screens/*.json | Pas de `roles` sur une étape (numérotation identique pour tous) |
+| `champ-hors-etape` | screens/*.json | Dans un écran `wizard`, aucun composant lié au domaine (`bind`, tableau à `relation`) hors des étapes |
+| `assistant-action-mal-placee` | screens/*.json | Dans un écran `wizard`, un bouton `save`, `delete` ou `transition` est dans le slot `actions` de l'assistant ; `delete` n'y est pas admis |
+| `assistant-sans-fin` | screens/*.json | Le slot `actions` a au moins un bouton `save` ou `transition` |
+| `assistant-membre-absent` ⚠ | screens/*.json | Un membre obligatoire, modifiable à la création et sans valeur par défaut, est lié dans une étape sans `when` : sinon la création par cet assistant pourrait échouer |
+| `assistant-transition-initiale` ⚠ | screens/*.json | Une transition du slot `actions` part de l'état initial et ne passe pas par une approbation : sinon elle ne servira pas à la création |
 | `type-element-invalide` | module.json (fournisseur) | Le schéma et le validateur déclarés dans `elementTypes` existent et sont utilisables |
 | `type-element-manquant`, `type-element-inconnu`, `type-element-ambigu` | élément (workflow.json…) | L'élément déclare un type fourni par une seule dépendance du module |
 | `validateur-en-echec` | élément | Le validateur du type s'exécute sans exception |
@@ -95,6 +111,8 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `catalogue-non-verifie` ⚠ | app.json | Rappel quand les métadonnées du catalogue ne sont pas fournies |
 
 ⚠ : avertissement.
+
+Les calendriers et les assistants sont vérifiés par `src/validateur-ecrans-modeles.js` ; tests par mutation de `gestion-salles`, `conges` et `suivi-achats` dans `tests/validateur-ecrans-modeles.test.js`, une mutation par code. Le renommage d'un membre récrit aussi `from`, `to`, `lane` et `color` (sorte `chemin` de `REFERENCES_NOYAU`).
 
 Les agrégats sont vérifiés par `src/validateur-agregats.js` (grammaire et types partagés avec le moteur de référence dans `src/agregats.js`) ; tests par mutation de `conges` dans `tests/validateur-agregats.test.js`, une mutation par code. Le renommage d'un membre récrit aussi les colonnes d'agrégat en gardant leur préfixe (`sum:joursOuvres` → `sum:nbJours`, sorte `colonne` de `REFERENCES_NOYAU`).
 
@@ -131,7 +149,8 @@ Les agrégats sont vérifiés par `src/validateur-agregats.js` (grammaire et typ
 | `scenario-en-double` | scenarios.json | Identifiant de scénario unique dans le module |
 | `persona-inconnu`, `persona-manquant` | scenarios.json | Chaque étape (hors `wait` et `emit`) dit quel persona agit ; personas de `as`, `awaiting` et `notified` connus |
 | `cible-manquante` | scenarios.json | Une étape `transition` désigne son instance (`on`) |
-| `composant-introuvable` | scenarios.json | L'écran et le composant d'une étape `aggregate` (forme écran) existent, et le composant est agrégé (`measure`) |
+| `composant-introuvable` | scenarios.json | L'écran et le composant d'une étape `aggregate` (forme écran) ou `calendar` existent, et le composant est agrégé (`measure`), ou un calendrier |
+| `etape-inconnue` | scenarios.json | Une étape `validate` désigne un écran `wizard` et un numéro d'étape de 1 à N ; une période `calendar` ne finit pas avant de commencer |
 | `a-implementer-sans-scenario` ⚠ | domain.json, roles.json, rules.json, subscriptions.json | Chaque partie à implémenter d'un module local est citée par le `covers` d'un scénario (quand le module a des scénarios) |
 | `role-inatteignable` ⚠ | roles.json | Chaque rôle d'un module local est inclus dans un rôle applicatif |
 | `reference-inconnue` | requirements.json | Chaque élément de `realizedBy` existe dans son module (module du projet, élément de la bonne catégorie) |

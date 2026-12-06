@@ -4,7 +4,8 @@
   "label": "Valider une réservation",
   "description": "Examiner les réservations soumises, les valider ou les rejeter.",
   "menu": [
-    { "id": "reservations-a-valider", "label": "Réservations à valider", "icon": "check", "category": "Réservations", "screen": "reservation-validation" }
+    { "id": "reservations-a-valider", "label": "Réservations à valider", "icon": "check", "category": "Réservations", "screen": "reservation-validation" },
+    { "id": "planning-salles", "label": "Planning des salles", "icon": "calendar", "category": "Réservations", "screen": "planning-salles" }
   ],
   "api": [
     {

@@ -113,9 +113,17 @@ export function verifierAgregat(v, nom, nomWf, corps, chemin, ctx, local) {
  * agregat-illisible : pour un rôle applicatif (ou, sans rôles applicatifs, un rôle du module) qui a accès
  * à la fonctionnalité de l'écran, un attribut cité doit être lisible par chacun de ses rôles qui donnent
  * accès à l'entité ; sinon le composant lui sera retiré (docs/contrat-api.md, « Agrégat », droits).
+ * options : code et attribut de l'anomalie, message(attribut, rôle, rôle applicatif), et unSuffit (un seul
+ * rôle qui le lit suffit : règle des listes). Rend true si une anomalie a été signalée.
  */
-function verifierLisibilite(v, ctx, local, cites, chemin) {
-  if (!cites.size || local.m !== ctx.m) return;
+export function verifierLisibilite(v, ctx, local, cites, chemin, options = {}) {
+  const {
+    code = 'agregat-illisible',
+    attribut: ptrAttribut = 'measure',
+    unSuffit = false,
+    message = (attribut, role, groupe) => `« ${attribut} » n'est pas lisible par le rôle « ${role} »${groupe !== role ? ` (rôle applicatif « ${groupe} »)` : ''} : ce composant agrégé ne lui sera pas montré`,
+  } = options;
+  if (!cites.size || local.m !== ctx.m) return false;
   const roles = ctx.m.roles?.roles ?? {};
   const nomModule = ctx.m.nom;
   const appRoles = v.app?.roles;
@@ -127,6 +135,7 @@ function verifierLisibilite(v, ctx, local, cites, chemin) {
     if (!definis.some(([, r]) => (r.features ?? []).includes(ctx.feature))) continue;
     for (const attribut of cites) {
       const fermants = [];
+      let ouverts = 0;
       for (const [nomRole, r] of definis) {
         const droits = r.entities?.[local.nomEntite];
         if (droits === undefined || droits === 'none') continue;
@@ -134,14 +143,15 @@ function verifierLisibilite(v, ctx, local, cites, chemin) {
         if (access === 'none') continue;
         const niveau = typeof droits === 'string' ? droits : droits.attributes?.[attribut] ?? access;
         if (niveau === 'none') fermants.push(nomRole);
+        else ouverts += 1;
       }
-      if (fermants.length) {
-        v.avertissement('agregat-illisible', ctx.fichier, pointeur(...chemin, 'measure'),
-          `« ${attribut} » n'est pas lisible par le rôle « ${fermants[0]} »${nomGroupe !== fermants[0] ? ` (rôle applicatif « ${nomGroupe} »)` : ''} : ce composant agrégé ne lui sera pas montré`);
-        return;
+      if (fermants.length && (!unSuffit || !ouverts)) {
+        v.avertissement(code, ctx.fichier, pointeur(...chemin, ptrAttribut), message(attribut, fermants[0], nomGroupe));
+        return true;
       }
     }
   }
+  return false;
 }
 
 /** id-composant-en-double : les id des composants d'un écran sont uniques. */

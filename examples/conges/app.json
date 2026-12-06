@@ -72,7 +72,8 @@
     {
       "group": "Pilotage",
       "items": [
-        "conges:absences-du-mois"
+        "conges:absences-du-mois",
+        "conges:calendrier-absences"
       ]
     },
     {

@@ -104,6 +104,15 @@
         ]
       }
     },
+    "devisExige": {
+      "label": "Devis exigé",
+      "usage": "condition",
+      "entity": "DemandeAchat",
+      "rule": "montantAuMoins",
+      "with": {
+        "seuil": 1000000
+      }
+    },
     "devisManquant": {
       "label": "Devis à joindre",
       "usage": "condition",

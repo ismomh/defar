@@ -22,7 +22,7 @@
     "directeur": { "label": "Directeur", "includes": ["reservations:directeur"] }
   },
   "menu": [
-    { "group": "Réservations", "items": ["reservations:mes-reservations", "reservations:reservations-a-valider"] },
+    { "group": "Réservations", "items": ["reservations:mes-reservations", "reservations:reservations-a-valider", "reservations:planning-salles"] },
     { "group": "Administration", "items": ["reservations:salles", "reservations:types-salle", "rh-socle:structures"] }
   ],
   "auth": {

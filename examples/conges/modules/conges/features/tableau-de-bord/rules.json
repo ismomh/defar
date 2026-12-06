@@ -22,6 +22,22 @@
         ]
       }
     },
+    "absencesPrevues": {
+      "label": "Absences soumises ou validées",
+      "usage": "filter",
+      "entity": "DemandeConge",
+      "expr": {
+        "in": [
+          {
+            "var": "statut"
+          },
+          [
+            "SOUMISE",
+            "VALIDEE"
+          ]
+        ]
+      }
+    },
     "demandesValidees": {
       "label": "Demandes validées",
       "usage": "filter",

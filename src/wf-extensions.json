@@ -1,7 +1,7 @@
 {
   "$schema": "https://ismomh.github.io/wf/wf-app.schema.json#/$defs/extensions",
   "name": "defar",
-  "description": "Ajouts de la plateforme defar au format JSON de wf (schemas/screen.schema.json) : composant field relié au domaine, liaison des composants (bind), actions (transition, operation, screen), visibilité (roles, when) et alimentation des tableaux, listes et indicateurs (entity, relation, filter, sort, search, filters), agrégats (group, measure, limit). Comme dans defar, ces attributs sont acceptés sur tout composant : l'aller-retour avec l'éditeur de wf ne perd rien. Maintenu dans defar (src/wf-extensions.json), repris du fichier type de wf (examples/json/plateforme/defar.extensions.json).",
+  "description": "Ajouts de la plateforme defar au format JSON de wf (schemas/screen.schema.json) : composant field relié au domaine, liaison des composants (bind), actions (transition, operation, screen), visibilité (roles, when) et alimentation des tableaux, listes et indicateurs (entity, relation, filter, sort, search, filters), agrégats (group, measure, limit), calendriers (from, to, lane, color). Comme dans defar, ces attributs sont acceptés sur tout composant : l'aller-retour avec l'éditeur de wf ne perd rien. Maintenu dans defar (src/wf-extensions.json), repris du fichier type de wf (examples/json/plateforme/defar.extensions.json).",
   "version": "1",
   "$defs": {
     "chemin": {
@@ -48,7 +48,11 @@
         "description": "Agrégat : mesures calculées par groupe (count, countDistinct:, sum:, avg:, min:, max:) ; le composant passe en mode agrégé",
         "oneOf": [{ "$ref": "#/$defs/mesure" }, { "type": "array", "items": { "$ref": "#/$defs/mesure" }, "minItems": 1, "maxItems": 8, "uniqueItems": true }]
       },
-      "limit": { "description": "Agrégat : nombre de groupes rendus, après le tri", "type": "integer", "minimum": 1, "maximum": 500 }
+      "limit": { "description": "Agrégat : nombre de groupes rendus, après le tri", "type": "integer", "minimum": 1, "maximum": 500 },
+      "from": { "description": "Calendrier : attribut date ou date-heure qui donne le début de chaque élément", "$ref": "#/$defs/chemin" },
+      "to": { "description": "Calendrier : attribut du même type qui donne la fin (incluse pour une date, exclue pour une date-heure)", "$ref": "#/$defs/chemin" },
+      "lane": { "description": "Calendrier : une ligne par valeur de ce chemin (planning)", "$ref": "#/$defs/chemin" },
+      "color": { "description": "Calendrier : énumération qui donne la couleur de l'élément", "$ref": "#/$defs/chemin" }
     }
   },
   "components": {

@@ -11,7 +11,7 @@
         "title": "Mes demandes d'achat",
         "subtitle": "Les demandes que vous avez déposées",
         "content": [
-          { "button": { "primary": true, "icon": "plus", "content": "Nouvelle demande", "operation": "create", "screen": "demande-detail" } },
+          { "button": { "primary": true, "icon": "plus", "content": "Nouvelle demande", "operation": "create", "screen": "demande-assistant" } },
           { "button": { "ghost": true, "icon": "download", "content": "Exporter", "operation": "export" } }
         ]
       }

@@ -99,6 +99,10 @@ export const REFERENCES_NOYAU = {
     ref('/content/**/filters', 'chemin', { entite: '~composant' }),
     ref('/content/**/group', 'colonne', { entite: '~composant' }),
     ref('/content/**/measure', 'colonne', { entite: '~composant' }),
+    ref('/content/**/from', 'chemin', { entite: '~composant' }),
+    ref('/content/**/to', 'chemin', { entite: '~composant' }),
+    ref('/content/**/lane', 'chemin', { entite: '~composant' }),
+    ref('/content/**/color', 'chemin', { entite: '~composant' }),
   ],
   rules: [
     ref('/rules/*', 'cle-regle'),

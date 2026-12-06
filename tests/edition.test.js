@@ -459,4 +459,15 @@ describe('renommage : colonnes d\'agrégat (conges)', () => {
     assert.match(composant(e, 'jours-par-type'), /"group":\["year:debut","type"\],"measure":"sum:joursOuvres","sort":\["-year:debut","type"\]/);
     assert.match(JSON.stringify(doc(e, `${TB}/scenarios.json`)), /"year:debut":"2027"/);
   });
+
+  // Calendrier des absences : début, ligne et couleur sont des chemins de l'entité du composant.
+  const calendrier = (e) => doc(e, `${TB}/screens/calendrier-absences.json`).content[1].calendar;
+  test('renommer la date de début, l\'agent ou le statut met à jour from, lane et color du calendrier', async () => {
+    assert.equal(calendrier(await renommerValide({ ancien: 'dateDebut', nouveau: 'debut' })).from, 'debut');
+    assert.equal(calendrier(await renommerValide({ ancien: 'dateFin', nouveau: 'fin' })).to, 'fin');
+    const parAgent = calendrier(await renommerValide({ ancien: 'agent', nouveau: 'demandeur' }));
+    assert.equal(parAgent.lane, 'demandeur');
+    assert.deepEqual(parAgent.filters, ['demandeur.structure', 'type']);
+    assert.equal(calendrier(await renommerValide({ ancien: 'statut', nouveau: 'etat' })).color, 'etat');
+  });
 });

@@ -235,7 +235,9 @@ Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un *
   - `transition` ou `operation` (`create`, `save`, `delete`, `cancel`, `export`, `print`) sur un bouton ;
   - `roles` : rôles **du module** qui voient le composant.
   - `group`, `measure`, `limit` sur `table`, `kpi` et `chart` : **agrégats** (ci-dessous) ;
-  - `id` (attribut global de wf) : nom d'un composant, unique dans l'écran, par lequel un scénario désigne un agrégat.
+  - `from`, `to`, `lane`, `color` sur `calendar` : **calendrier** (ci-dessous) ;
+  - `id` (attribut global de wf) : nom d'un composant, unique dans l'écran, par lequel un scénario désigne un agrégat ou un calendrier.
+- Le modèle d'écran (`template`) dit quel est le composant principal : `calendar` pour un écran calendrier, `wizard` (et ses `step`) pour un assistant ; les autres modèles n'imposent pas de composant.
 - L'icône et le groupe de menu ne figurent pas dans l'écran : ils appartiennent à l'entrée de menu de `feature.json`.
 - `wf` devra accepter ces ajouts (ses composants refusent aujourd'hui les attributs inconnus) ; en attendant, defar vérifie les composants contre une copie de son registre.
 - Le générateur Jmix fait la correspondance composant générique → composant Vaadin/Jmix.
@@ -311,6 +313,69 @@ chemin       := membre ("." membre)*
 ```
 
 Le tableau de bord complet est celui de `conges` (`features/tableau-de-bord/screens/tableau-absences.json`) ; le comportement garanti (tri, groupes vides, moyennes, fuseau) est décrit dans [`contrat-api.md`](contrat-api.md#agrégat).
+
+### Calendrier
+
+Un calendrier (`calendar`, composant `wf-calendar` de wf 0.10.0) place les enregistrements d'une entité sur des jours : vue mois, semaine ou liste ; avec `lane`, il devient un **planning** (une ligne par valeur, les jours en colonnes). C'est le composant principal d'un écran `"template": "calendar"` (exactement un) ; il peut aussi figurer dans un tableau de bord. Conception et justifications : [`conception-calendrier-assistant.md`](conception-calendrier-assistant.md).
+
+| Attribut | Valeur | Rôle |
+|---|---|---|
+| `from` (obligatoire) | attribut **direct** `date` ou `datetime`, stocké ou calculé | Début de l'élément |
+| `to` | attribut direct, du même type que `from` | Fin : incluse pour une date, exclue pour une date-heure. Absente ou vide : un jour (date) ou un instant (date-heure) |
+| `lane` | chemin, à travers des relations vers un enregistrement, jusqu'à un texte non multiligne, un e-mail, une énumération, un booléen, un entier, une relation vers un enregistrement ou une `reference` | Une ligne par valeur : planning |
+| `color` | chemin vers une énumération | Couleur de l'élément (rang de la valeur dans la déclaration), légende |
+| `bind` | chemin, ou liste de 1 à 3 chemins | Texte de l'élément (valeurs jointes par « · », vides omises) ; absent : `_display` |
+| `entity`, `filter`, `filters` | comme pour un tableau | Entité (obligatoire dans un tableau de bord sans entité), règle `filter`, filtres proposés au-dessus |
+| `screen` | écran du module | Ouvert par un clic sur un élément |
+| `view` (wf) | `month` (défaut), `week`, `list` | Vue initiale |
+| `label`, `empty` (wf) | texte | Titre et nom accessible ; message si la période est vide |
+
+Refusés sur un calendrier : `group`, `measure`, `limit`, `sort` (l'ordre est celui de `from`), `search`, `relation`, `operation`. `from`, `to`, `lane`, `color` ne s'appliquent qu'à un calendrier. Les attributs de maquette de wf (`date`, `today`, `lanes`, `series`) sont ignorés à l'exécution (avertissement).
+
+- **Période affichée** : un mois civil, ou une semaine du lundi au dimanche ; la vue liste garde la période de la dernière vue mois ou semaine. Au plus **200** éléments par période (la borne d'une liste), avec un bandeau au-delà.
+- **Droits.** Le calendrier montre exactement les enregistrements de la liste : il n'élargit rien. `from` et `to` doivent être lisibles par **chacun** des rôles de l'utilisateur qui donnent accès à l'entité (le niveau d'un membre se juge enregistrement par enregistrement : sans cette règle, des éléments arriveraient sans date) ; `lane` doit être lisible par au moins un de ses rôles. Sinon le serveur retire le composant de `/api/meta/app` ; le validateur le signale (`calendrier-illisible`). `bind`, `color` et `lane` se lisent enregistrement par enregistrement : illisibles, ils donnent le texte `_display`, la couleur neutre, la ligne « Non renseigné ».
+- **Lignes** : les valeurs de `lane` présentes dans les éléments chargés, rangées comme les groupes d'un agrégat, « Non renseigné » en dernier. Pas de ligne vide : pour qui ne voit qu'une partie des enregistrements, une ligne vide dirait « libre » à tort.
+- **Sémantique d'affichage** (jours d'un élément, empilement, ordre, couleurs, texte) : [`contrat-api.md`, « Calendrier »](contrat-api.md#calendrier), figée par les vecteurs `tests/vecteurs/calendrier.json`.
+
+```json
+{ "calendar": {
+    "id": "planning", "label": "Planning des salles",
+    "from": "debut", "to": "fin", "lane": "salle", "color": "statut",
+    "filter": "reservationsPlanifiees", "filters": ["salle", "statut"],
+    "screen": "reservation-detail", "view": "week", "empty": "Aucune réservation sur la période"
+} }
+```
+
+Exemples complets : `planning-salles` (`gestion-salles`, fonctionnalité `valider-reservation`), `calendrier-absences` (`conges`, `tableau-de-bord`).
+
+### Assistant
+
+Un assistant découpe la saisie d'un enregistrement en étapes : composant **`wizard`** (wf 0.10.0), seul composant principal d'un écran `"template": "wizard"` et seulement là, dont les enfants sont des **`step`**, sur le modèle de `tabs` et `tab`.
+
+- **`wizard`** : attributs wf `label`, `previous`, `next` (libellés des boutons, par défaut « Précédent » et « Suivant ») ; contenu : de 2 à 10 `step`, rien d'autre ; slot `actions` : les boutons de fin. `current` (attribut de maquette) est ignoré à l'exécution.
+- **`step`** : toujours enfant direct d'un `wizard`. `label` obligatoire, `description` facultative, `when` permis (règle `condition` de l'entité de l'écran : l'étape est sautée si elle est fausse), `roles` **interdit** (les numéros d'étape sont les mêmes pour tous). Une étape a un contenu.
+- **Boutons** : ceux qui écrivent (`operation: save`, `transition`) se placent dans le slot `actions` du `wizard` et n'apparaissent qu'à la **dernière étape visible**, à la place de « Suivant » ; les autres (`cancel`, bouton de navigation `screen`) à chaque étape. Ailleurs dans l'écran, aucun bouton n'écrit ; `delete` est interdit. Le slot a au moins un bouton `save` ou `transition`.
+- **Étape d'un membre** : la première étape qui le lie (premier segment d'un `bind`, `relation` d'un tableau). Lié à nouveau dans une étape suivante, il s'y affiche **en lecture** : un récapitulatif s'écrit en reliant à nouveau les membres, sans attribut à apprendre. Hors des étapes, aucun composant n'est lié au domaine.
+- **Rien n'est écrit avant un bouton de fin.** « Suivant » fait valider l'étape par le serveur (erreurs jugeables à cette étape seulement : [`contrat-api.md`, « Assistant »](contrat-api.md#assistant)). `save` crée l'enregistrement dans l'état initial du workflow ; une `transition` le crée et la déclenche **dans une seule transaction**. Ouvert sur un enregistrement existant, l'assistant est un formulaire découpé (navigation libre, `save` modifie).
+
+```json
+{ "wizard": {
+    "label": "Nouvelle demande d'achat",
+    "content": [
+      { "step": { "label": "Besoin", "content": [{ "field": { "bind": "objet" } }, { "field": { "bind": "categorie" } }] } },
+      { "step": { "label": "Lignes", "content": [{ "table": { "relation": "lignes", "bind": ["designation", "quantite", "prixUnitaire"] } }] } },
+      { "step": { "label": "Devis", "when": "devisExige", "content": [{ "field": { "bind": "devis" } }] } },
+      { "step": { "label": "Récapitulatif", "content": [{ "field": { "bind": "objet" } }, { "field": { "bind": "total" } }] } }
+    ],
+    "slots": { "actions": [
+      { "button": { "ghost": true, "content": "Abandonner", "operation": "cancel" } },
+      { "button": { "content": "Enregistrer en brouillon", "operation": "save" } },
+      { "button": { "primary": true, "content": "Soumettre la demande", "transition": "soumettre" } }
+    ] }
+} }
+```
+
+Exemple complet : `demande-assistant` (`suivi-achats`, fonctionnalité `demander-achat`). `stepper` reste un indicateur d'état (les états du workflow d'une fiche), sans contenu à saisir.
 
 ### Règles de gestion
 

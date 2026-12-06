@@ -10,7 +10,7 @@ import { libelleDeRegle, libelleDeRoleModule, lireExpression } from './lecture.j
 import { analyserTri, estAgrege, listeDe } from '../agregats.js';
 
 /** Attributs propres à la plateforme, retirés des composants wf. */
-export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit'];
+export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color'];
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const TAILLE_LISTE = 20;

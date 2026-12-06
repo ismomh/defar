@@ -10,6 +10,13 @@
       "icon": "inbox",
       "category": "Pilotage",
       "screen": "tableau-absences"
+    },
+    {
+      "id": "calendrier-absences",
+      "label": "Calendrier des absences",
+      "icon": "calendar",
+      "category": "Pilotage",
+      "screen": "calendrier-absences"
     }
   ]
 }

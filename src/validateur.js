@@ -15,15 +15,16 @@ import {
 } from './validateur-execution.js';
 import { verifierBesoin } from './validateur-besoin.js';
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
+import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
 // Icônes connues de wf (registre importé de wf, depuis la 0.8.0) ; registre sans liste : pas de contrôle.
 const ICONES_WF = new Set(REGISTRE_WF.icones ?? []);
-export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit']);
+export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color']);
 /** Attributs du composant field, propre à la plateforme (le reste se déduit du domaine). */
 export const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
 /** Composants dont bind peut être une liste (une colonne par chemin). */
-const COMPOSANTS_A_COLONNES = new Set(['wf-table', 'wf-list']);
+const COMPOSANTS_A_COLONNES = new Set(['wf-table', 'wf-list', 'wf-calendar']);
 
 /** Charge puis vérifie un projet. Renvoie { valide, anomalies }. */
 export async function validerProjet(dossier, options = {}) {
@@ -1075,9 +1076,10 @@ class Verification {
           entite = m.domain.entities[ecran.entity];
           if (!entite) this.erreur('reference-inconnue', fichier, '/entity', `l'entité « ${ecran.entity} » n'existe pas dans le module « ${m.nom} »`);
         }
-        const contexte = { m, fichier, feature: nomFeature, entite, nomEntite: ecran.entity, ecranSansEntite: !ecran.entity };
+        const contexte = { m, fichier, feature: nomFeature, entite, nomEntite: ecran.entity, ecranSansEntite: !ecran.entity, template: ecran.template };
         verifierIdsComposants(this, ecran.content, fichier);
         this.parcourirContenu(ecran.content, ['content'], contexte);
+        verifierModeleEcran(this, ecran, fichier, contexte);
       }
     }
   }
@@ -1134,7 +1136,7 @@ class Verification {
     if (corps.bind !== undefined) {
       const liste = Array.isArray(corps.bind);
       if (liste && !COMPOSANTS_A_COLONNES.has(nomWf)) {
-        this.erreur('bind-multiple', fichier, pointeur(...chemin, 'bind'), `seuls un tableau ou une liste acceptent plusieurs bind ; « ${nom} » n'en prend qu'un`);
+        this.erreur('bind-multiple', fichier, pointeur(...chemin, 'bind'), `seuls un tableau, une liste ou un calendrier acceptent plusieurs bind ; « ${nom} » n'en prend qu'un`);
       } else if (local.sansEntite) {
         this.erreur('bind-sans-entite', fichier, pointeur(...chemin, 'bind'), "bind impossible : l'écran ne déclare pas d'entité");
       } else if (local.entite) {
@@ -1143,6 +1145,7 @@ class Verification {
       }
     }
     const triVerifie = nom !== 'field' && verifierAgregat(this, nom, nomWf, corps, chemin, ctx, local);
+    if (nom !== 'field') verifierCalendrier(this, nomWf.slice(3), corps, chemin, ctx, local);
     this.verifierAjoutsEcran(corps, chemin, ctx, local, triVerifie);
 
     if (corps.transition && ctx.entite) this.verifierTransition(ctx.m, ctx.nomEntite, corps.transition, fichier, pointeur(...chemin, 'transition'));

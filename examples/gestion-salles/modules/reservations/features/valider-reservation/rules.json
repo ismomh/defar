@@ -12,6 +12,12 @@
       "usage": "filter",
       "entity": "Reservation",
       "expr": { "==": [{ "var": "statut" }, "VALIDEE"] }
+    },
+    "reservationsPlanifiees": {
+      "label": "Réservations soumises ou validées",
+      "usage": "filter",
+      "entity": "Reservation",
+      "expr": { "in": [{ "var": "statut" }, ["SOUMISE", "VALIDEE"]] }
     }
   }
 }

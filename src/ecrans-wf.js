@@ -101,6 +101,8 @@ function cheminsLies(modele, contenu, refEntite, sortie = []) {
     if (typeof corps.entity === 'string') local = modele.entities[corps.entity] ? corps.entity : null;
     else if (typeof corps.relation === 'string' && ref) local = modele.entities[ref]?.members?.[corps.relation]?.target ?? null;
     if (corps.bind !== undefined && local) for (const b of [corps.bind].flat()) sortie.push([local, b]);
+    // Calendrier : début, fin, ligne et couleur sont des chemins de l'entité du composant.
+    for (const a of ['from', 'to', 'lane', 'color']) if (typeof corps[a] === 'string' && local) sortie.push([local, corps[a]]);
     visiter(corps.content, ref);
     for (const s of Object.values(corps.slots ?? {})) visiter(s, ref);
   };

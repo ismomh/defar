@@ -100,14 +100,14 @@
         "create": { "description": "Crée une instance de cette entité.", "$ref": "#/$defs/entityRef" },
         "update": { "description": "Modifie l'instance.", "$ref": "#/$defs/target" },
         "delete": { "description": "Supprime l'instance.", "$ref": "#/$defs/target" },
-        "transition": { "description": "Déclenche cette transition du workflow sur l'instance désignée par on.", "type": "string", "minLength": 1 },
+        "transition": { "description": "Déclenche cette transition du workflow sur l'instance désignée par on ; avec create, crée puis déclenche dans une seule transaction (POST …?transition=t) : au moindre refus, rien n'est créé.", "type": "string", "minLength": 1 },
         "read": { "description": "Consulte l'instance.", "$ref": "#/$defs/target" },
         "list": { "description": "Liste les instances de cette entité visibles par le persona.", "$ref": "#/$defs/entityRef" },
         "aggregate": { "$ref": "#/$defs/aggregate" },
         "wait": { "description": "Laisse passer du temps (durée ISO 8601, ex. P3D, PT2H, P1W ; un mois vaut 30 jours, une année 365) : relances et échéances se déclenchent.", "type": "string", "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$" },
         "emit": { "description": "Simule l'arrivée de cet événement (du module ou « module:Evenement »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },
-        "on": { "description": "Instance concernée par la transition ou l'événement.", "$ref": "#/$defs/target" },
-        "with": { "description": "Valeurs saisies (create, update, transition) ou charge utile (emit).", "$ref": "#/$defs/values" },
+        "on": { "description": "Instance concernée par la transition, l'événement, ou la validation d'une étape en modification.", "$ref": "#/$defs/target" },
+        "with": { "description": "Valeurs saisies (create, update, transition, validate) ou charge utile (emit).", "$ref": "#/$defs/values" },
         "name": { "description": "Nom donné à l'instance créée, pour la désigner dans les étapes suivantes.", "$ref": "#/$defs/name" },
         "screen": { "description": "Avec list : la liste telle que l'affiche le tableau de cet écran (filtre et tri compris).", "$ref": "../module/v1.json#/$defs/kebabName" },
         "filter": { "description": "Avec list : règle de type filter appliquée.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
@@ -132,20 +132,43 @@
       "message": "un agrégat désigne soit le composant d'un écran (screen et component), soit une entité et ses mesures (entity, measure, et group, filter, sort, limit)",
       "additionalProperties": false
     },
+    "calendar": {
+      "description": "Lit un calendrier comme le voit le persona : le composant d'un écran (screen et component, l'id du composant) tel que /api/meta/app le sert (absent : refus forbidden), sur une période écrite en clair, premier et dernier jour compris. L'appel est la liste filtrée de docs/contrat-api.md, « Calendrier ».",
+      "type": "object",
+      "properties": {
+        "screen": { "$ref": "../module/v1.json#/$defs/kebabName" },
+        "component": { "description": "Attribut id du calendrier dans l'écran.", "type": "string", "minLength": 1 },
+        "period": { "description": "Fenêtre AAAA-MM-JJ/AAAA-MM-JJ : premier et dernier jour, compris.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+      },
+      "required": ["screen", "component", "period"],
+      "additionalProperties": false
+    },
+    "validate": {
+      "description": "Valide à blanc l'étape d'un assistant (POST /api/screens/{module}/{écran}/validate?step=n) avec les valeurs de with ; on désigne l'enregistrement en modification. Rend les erreurs jugeables à cette étape.",
+      "type": "object",
+      "properties": {
+        "screen": { "$ref": "../module/v1.json#/$defs/kebabName" },
+        "step": { "description": "Numéro de l'étape, à partir de 1 ; les étapes masquées par leur condition comptent.", "type": "integer", "minimum": 1, "maximum": 10 }
+      },
+      "required": ["screen", "step"],
+      "additionalProperties": false
+    },
     "expect": { "$ref": "#/$defs/expect" }
       },
       "oneOf": [
         { "required": ["create"] },
         { "required": ["update"] },
         { "required": ["delete"] },
-        { "required": ["transition"] },
+        { "required": ["transition"], "not": { "required": ["create"] } },
         { "required": ["read"] },
         { "required": ["list"] },
         { "required": ["aggregate"] },
+        { "required": ["calendar"] },
+        { "required": ["validate"] },
         { "required": ["wait"] },
         { "required": ["emit"] }
       ],
-      "message": "une étape contient une seule action parmi create, update, delete, transition, read, list, aggregate, wait, emit",
+      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, validate, wait, emit",
       "additionalProperties": false
     },
     "expect": {
@@ -172,9 +195,25 @@
           "description": "Personas dont une décision d'approbation est attendue sur l'instance.",
           "type": "array", "items": { "$ref": "../module/v1.json#/$defs/kebabName" }, "uniqueItems": true
         },
-        "contains": { "description": "Avec list : instances qui doivent y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
-        "excludes": { "description": "Avec list : instances qui ne doivent pas y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
-        "count": { "description": "Avec list : nombre d'instances.", "type": "integer", "minimum": 0 },
+        "contains": { "description": "Avec list ou calendar : instances qui doivent y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
+        "excludes": { "description": "Avec list ou calendar : instances qui ne doivent pas y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
+        "count": { "description": "Avec list ou calendar : nombre d'instances.", "type": "integer", "minimum": 0 },
+        "lanes": { "description": "Avec calendar : lignes du planning, dans l'ordre ; chacune par la clé métier (ou { \"ref\": nom }) d'une relation, le code d'une énumération, la valeur, ou null pour la ligne « Non renseigné ».", "type": "array" },
+        "errors": {
+          "description": "Avec validate : ensemble exact des erreurs rendues, chacune { path, code } ou { rule } (avec ou sans module), step facultatif ; [] : aucune erreur.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string" },
+              "code": { "type": "string", "minLength": 1 },
+              "rule": { "type": "string", "minLength": 1 },
+              "step": { "type": ["integer", "null"], "minimum": 1 }
+            },
+            "anyOf": [{ "required": ["code"] }, { "required": ["rule"] }],
+            "additionalProperties": false
+          }
+        },
         "rows": {
           "description": "Avec aggregate : rangées attendues, dans l'ordre et en même nombre ; chaque rangée ne compare que les colonnes qu'elle cite (clé : la colonne telle qu'écrite, ex. agent.structure, sum:joursOuvres). Une relation s'écrit par sa clé métier ou { \"ref\": nom }.",
           "type": "array",

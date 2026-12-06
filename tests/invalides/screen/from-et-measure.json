@@ -1,0 +1,1 @@
+{ "id": "t", "title": "T", "template": "dashboard", "content": [{ "chart": { "entity": "Reservation", "from": "debut", "group": "statut", "measure": "count" } }] }

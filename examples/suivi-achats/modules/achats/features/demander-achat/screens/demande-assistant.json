@@ -1,0 +1,42 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-assistant",
+  "title": "Nouvelle demande d'achat",
+  "template": "wizard",
+  "entity": "DemandeAchat",
+  "content": [
+    { "breadcrumb": { "items": ["Achats", "Mes demandes", "Nouvelle demande"] } },
+    { "heading": { "title": "Nouvelle demande d'achat", "subtitle": "Le besoin, les lignes chiffrées, puis l'envoi" } },
+    { "wizard": {
+        "label": "Nouvelle demande d'achat",
+        "content": [
+          { "step": { "label": "Besoin", "description": "Ce que vous voulez acheter, et pour quand", "content": [
+              { "field": { "bind": "objet" } },
+              { "field": { "bind": "categorie" } },
+              { "row": { "content": [
+                  { "field": { "bind": "dateBesoin" } },
+                  { "radio": { "label": "Urgence", "bind": "urgence", "inline": true } } ] } },
+              { "field": { "bind": "justification", "hint": "Obligatoire pour une demande urgente", "rows": 4 } } ] } },
+          { "step": { "label": "Lignes", "description": "Une ligne par article, avec son prix", "content": [
+              { "table": { "relation": "lignes", "bind": ["designation", "quantite", "unite", "prixUnitaire", "remise", "montant"],
+                           "empty": "Ajoutez au moins une ligne" } },
+              { "row": { "align": "end", "content": [ { "field": { "bind": "total" } } ] } } ] } },
+          { "step": { "label": "Devis", "description": "À partir de 1 000 000 F CFA", "when": "devisExige", "content": [
+              { "note": { "label": "Pourquoi", "content": "Une demande d'au moins 1 000 000 F CFA est accompagnée du devis du fournisseur pressenti." } },
+              { "field": { "bind": "devis" } } ] } },
+          { "step": { "label": "Récapitulatif", "content": [
+              { "columns": { "cols": 2, "content": [
+                  { "field": { "bind": "objet" } }, { "field": { "bind": "categorie" } },
+                  { "field": { "bind": "dateBesoin" } }, { "field": { "bind": "joursOuvresAvantBesoin" } },
+                  { "field": { "bind": "urgence" } }, { "field": { "bind": "total" } } ] } },
+              { "alert": { "variant": "warning", "title": "Devis à joindre", "content": "Joignez le devis avant de soumettre.", "when": "devisManquant" } },
+              { "note": { "label": "Circuit", "content": "Chef de service, contrôle budgétaire à partir de 500 000 F CFA, puis référent de la catégorie ou directeur à partir de 2 000 000 F CFA." } } ] } }
+        ],
+        "slots": { "actions": [
+          { "button": { "ghost": true, "content": "Abandonner", "operation": "cancel" } },
+          { "button": { "content": "Enregistrer en brouillon", "operation": "save" } },
+          { "button": { "primary": true, "content": "Soumettre la demande", "transition": "soumettre" } }
+        ] }
+    } }
+  ]
+}

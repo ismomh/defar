@@ -54,7 +54,7 @@ test('une application wf par module local, avec le vocabulaire de defar', () => 
   const app = appDe(salles, 'reservations');
   assert.deepEqual(app.extensions, [FICHIER_VOCABULAIRE]);
   assert.deepEqual(JSON.parse(salles.fichiers[1].contenu), VOCABULAIRE);
-  assert.deepEqual(app.screens.map((s) => s.file).sort(), ['reservation-detail.html', 'reservation-list.html', 'reservation-validation.html', 'salle-detail.html', 'salle-list.html', 'type-salle-list.html']);
+  assert.deepEqual(app.screens.map((s) => s.file).sort(), ['planning-salles.html', 'reservation-detail.html', 'reservation-list.html', 'reservation-validation.html', 'salle-detail.html', 'salle-list.html', 'type-salle-list.html']);
   // Menu : groupe = fonctionnalité, icône de l'entrée de menu.
   assert.equal(ecranDe(app, 'reservation-list').group, 'Réserver une salle');
   assert.equal(ecranDe(app, 'reservation-list').icon, 'calendar');

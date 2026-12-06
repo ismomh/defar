@@ -53,6 +53,7 @@ describe('exemple de référence gestion-salles', () => {
       'modules/reservations/features/valider-reservation/feature.json',
       'modules/reservations/features/valider-reservation/rules.json',
       'modules/reservations/features/valider-reservation/scenarios.json',
+      'modules/reservations/features/valider-reservation/screens/planning-salles.json',
       'modules/reservations/features/valider-reservation/screens/reservation-validation.json',
       'modules/reservations/module.json',
       'modules/reservations/notifications.json',

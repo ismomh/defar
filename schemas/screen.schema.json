@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fabrique.local/schemas/screen/v1.json",
   "title": "Écran",
-  "description": "Écran d'une fonctionnalité (fichier features/<nom>/screens/<id>.json). Le contenu reprend le format JSON de la librairie de wireframes wf (nœud = chaîne HTML ou objet à une seule clé, le nom du composant), avec les ajouts de la plateforme : composant field, attributs bind, transition, operation et roles, agrégats (group, measure, limit).",
+  "description": "Écran d'une fonctionnalité (fichier features/<nom>/screens/<id>.json). Le contenu reprend le format JSON de la librairie de wireframes wf (nœud = chaîne HTML ou objet à une seule clé, le nom du composant), avec les ajouts de la plateforme : composant field, attributs bind, transition, operation et roles, agrégats (group, measure, limit), calendrier (from, to, lane, color).",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -58,6 +58,11 @@
           "description": "Un field est toujours relié à un attribut du domaine.",
           "if": { "required": ["field"] },
           "then": { "properties": { "field": { "type": "object", "allOf": [{ "required": ["bind"], "message": "un field doit être relié à un attribut du domaine par bind" }] } } }
+        },
+        {
+          "description": "Un calendrier place ses éléments par from.",
+          "if": { "required": ["calendar"] },
+          "then": { "properties": { "calendar": { "type": "object", "allOf": [{ "required": ["from"], "message": "un calendrier place ses éléments par from (début), et to (fin) facultatif" }] } } }
         }
       ]
     },
@@ -158,17 +163,34 @@
         "when": {
           "description": "Ajout de la plateforme : règle de type condition ; le composant n'est affiché que si elle est vraie.",
           "$ref": "../rules/v1.json#/$defs/ruleRef"
+        },
+        "from": {
+          "description": "Ajout de la plateforme (calendrier) : attribut direct date ou date-heure qui donne le début de chaque élément.",
+          "$ref": "#/$defs/bindPath"
+        },
+        "to": {
+          "description": "Ajout de la plateforme (calendrier) : attribut direct, du même type que from, qui donne la fin (incluse pour une date, exclue pour une date-heure) ; absent ou vide : un jour ou un instant.",
+          "$ref": "#/$defs/bindPath"
+        },
+        "lane": {
+          "description": "Ajout de la plateforme (calendrier) : chemin dont chaque valeur fait une ligne ; le calendrier devient un planning.",
+          "$ref": "#/$defs/bindPath"
+        },
+        "color": {
+          "description": "Ajout de la plateforme (calendrier) : chemin vers une énumération ; couleur de l'élément selon le rang de la valeur dans sa déclaration.",
+          "$ref": "#/$defs/bindPath"
         }
       },
       "patternProperties": {
-        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|when|group|measure|limit)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
+        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|when|group|measure|limit|from|to|lane|color)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
       },
       "additionalProperties": false,
       "allOf": [
         { "not": { "required": ["transition", "operation"] }, "message": "un bouton déclenche soit une transition, soit une opération, pas les deux" },
-        { "not": { "required": ["bind", "measure"] }, "message": "un composant affiche soit des enregistrements (bind), soit des agrégats (measure), pas les deux" }
+        { "not": { "required": ["bind", "measure"] }, "message": "un composant affiche soit des enregistrements (bind), soit des agrégats (measure), pas les deux" },
+        { "not": { "required": ["from", "measure"] }, "message": "un composant est soit un calendrier (from), soit un agrégat (measure), pas les deux" }
       ],
-      "dependentRequired": { "group": ["measure"], "limit": ["measure"] }
+      "dependentRequired": { "group": ["measure"], "limit": ["measure"], "to": ["from"], "lane": ["from"], "color": ["from"] }
     },
     "groupColumn": {
       "description": "Colonne de regroupement : chemin, ou granularité:chemin (day, month, year).",

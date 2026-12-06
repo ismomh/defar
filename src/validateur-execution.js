@@ -7,6 +7,7 @@ import { pointeur } from './anomalies.js';
 import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
 import { accesProjet, composantParId } from './validateur-agregats.js';
 import { analyserColonne, analyserTri, estAgrege, listeDe, parcourirChemin, problemeMesure, problemeRegroupement } from './agregats.js';
+import { parcourirEcran } from './validateur-ecrans-modeles.js';
 
 /** Notifications produites par le moteur de workflow lui-même, sans modèle dans le projet. */
 export const NOTIFICATIONS_INTEGREES = new Set(Object.keys(MODELES_INTEGRES));
@@ -511,7 +512,7 @@ function verifierDonneesDEssai(v, essai) {
 
 // ---------------------------------------------------------------- scénarios
 
-const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'wait', 'emit'];
+const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'wait', 'emit'];
 
 /** scenarios.json de chaque fonctionnalité : personas, instances, entités, transitions, attentes. */
 export function verifierScenarios(v, m) {
@@ -602,6 +603,7 @@ export function verifierScenarios(v, m) {
             const ref = qualifier(m, etape[action]);
             visee = { ...entiteQualifiee(v, ref), ref };
             if (action === 'create' && etape.name) nommer(etape.name, ref, pointeur(...cheminEtape, 'name'));
+            if (action === 'create' && etape.transition !== undefined && visee.m === m) v.verifierTransition(m, visee.nom, etape.transition, fichier, pointeur(...cheminEtape, 'transition'));
           }
         } else if (action === 'update' || action === 'delete' || action === 'read') {
           visee = cibler(etape[action], pointeur(...cheminEtape, action));
@@ -623,9 +625,16 @@ export function verifierScenarios(v, m) {
           }
           if (etape.on !== undefined) cibler(etape.on, pointeur(...cheminEtape, 'on'));
         }
-        if (action !== 'emit') verifierValeurs(etape.with, [...cheminEtape, 'with']);
+        if (action !== 'emit' && action !== 'validate') verifierValeurs(etape.with, [...cheminEtape, 'with']);
 
         if (action === 'aggregate') verifierEtapeAgregat(v, m, etape.aggregate, fichier, [...cheminEtape, 'aggregate']);
+        if (action === 'calendar') verifierEtapeCalendrier(v, m, etape.calendar, fichier, [...cheminEtape, 'calendar']);
+        if (action === 'validate') {
+          const nomEntite = verifierEtapeValidation(v, m, etape.validate, fichier, [...cheminEtape, 'validate']);
+          if (etape.on !== undefined) visee = cibler(etape.on, pointeur(...cheminEtape, 'on'));
+          else if (nomEntite) visee = { ...entiteQualifiee(v, qualifier(m, nomEntite)), ref: qualifier(m, nomEntite) };
+          verifierValeurs(etape.with, [...cheminEtape, 'with']);
+        }
         if (etape.screen !== undefined) {
           const ecran = v.ecrans(m)?.get(etape.screen);
           if (v.ecrans(m) && !ecran) {
@@ -795,4 +804,43 @@ function verifierEtapeAgregat(v, m, agregat, fichier, base) {
   (agregat.sort ?? []).forEach((t, i) => {
     if (!colonnes.has(analyserTri(t).cle)) v.erreur('tri-hors-agregat', fichier, pointeur(...base, 'sort', i), `tri « ${t} » : on trie sur une colonne de group ou de measure`);
   });
+}
+
+/** Étape calendar d'un scénario : l'écran et le calendrier d'id donné existent (composant-introuvable). */
+function verifierEtapeCalendrier(v, m, cal, fichier, base) {
+  const ecrans = v.ecrans(m);
+  if (!ecrans) return;
+  const ecran = ecrans.get(cal.screen);
+  if (!ecran) {
+    v.erreur('composant-introuvable', fichier, pointeur(...base, 'screen'), `l'écran « ${cal.screen} » n'existe dans aucune fonctionnalité du module`);
+    return;
+  }
+  const trouve = ecran.document ? composantParId(ecran.document.content, cal.component) : null;
+  if (!trouve) v.erreur('composant-introuvable', fichier, pointeur(...base, 'component'), `l'écran « ${cal.screen} » n'a pas de composant d'id « ${cal.component} »`);
+  else if (trouve.nom.replace(/^wf-/, '') !== 'calendar') v.erreur('composant-introuvable', fichier, pointeur(...base, 'component'), `le composant « ${cal.component} » de l'écran « ${cal.screen} » n'est pas un calendrier (calendar)`);
+  const [debut, fin] = cal.period.split('/');
+  if (fin < debut) v.erreur('etape-inconnue', fichier, pointeur(...base, 'period'), `période « ${cal.period} » : le dernier jour précède le premier`);
+}
+
+/**
+ * Étape validate d'un scénario : l'écran est un assistant et l'étape existe (etape-inconnue).
+ * Rend le nom de l'entité de l'écran, ou null.
+ */
+function verifierEtapeValidation(v, m, val, fichier, base) {
+  const ecrans = v.ecrans(m);
+  if (!ecrans) return null;
+  const ecran = ecrans.get(val.screen)?.document;
+  if (!ecrans.has(val.screen)) {
+    v.erreur('etape-inconnue', fichier, pointeur(...base, 'screen'), `l'écran « ${val.screen} » n'existe dans aucune fonctionnalité du module`);
+    return null;
+  }
+  if (!ecran) return null;
+  if (ecran.template !== 'wizard') {
+    v.erreur('etape-inconnue', fichier, pointeur(...base, 'screen'), `l'écran « ${val.screen} » n'est pas un assistant (template wizard) : il n'a pas d'étapes`);
+    return null;
+  }
+  let n = 0;
+  parcourirEcran(ecran.content, (nom, corps, chemin, parents) => { if (nom === 'step' && parents[0]?.nom === 'wizard' && !parents[0].slot) n += 1; });
+  if (val.step > n) v.erreur('etape-inconnue', fichier, pointeur(...base, 'step'), `l'assistant « ${val.screen} » a ${n} étape(s) : il n'y a pas d'étape ${val.step}`);
+  return ecran.entity ?? null;
 }
