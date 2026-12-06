@@ -46,6 +46,10 @@ public static class Depot
     public static string ModeleResolu(string application) =>
         File.ReadAllText(Path.Combine(DossierModeles.Value, application, "modele.json"));
 
+    /// <summary>Jeu d'essai résolu d'un exemple (<c>essai.json</c>, produit avec le modèle).</summary>
+    public static string EssaiResolu(string application) =>
+        File.ReadAllText(Path.Combine(DossierModeles.Value, application, "essai.json"));
+
     public static readonly string[] Exemples = ["gestion-salles", "suivi-achats", "conges"];
 
     private static string ResoudreExemples()

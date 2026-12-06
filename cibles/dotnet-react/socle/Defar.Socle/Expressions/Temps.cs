@@ -100,6 +100,24 @@ public static partial class Temps
 
     public static string EcrireHeure(LocalTime heure) => LocalTimePattern.ExtendedIso.Format(heure);
 
+    private static readonly InstantPattern MotifInstantServi = InstantPattern.CreateWithInvariantCulture("uuuu'-'MM'-'dd'T'HH':'mm':'ss'Z'");
+    private static readonly InstantPattern MotifInstantServiMs = InstantPattern.CreateWithInvariantCulture("uuuu'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'");
+    private static readonly LocalTimePattern MotifHeureServie = LocalTimePattern.CreateWithInvariantCulture("HH':'mm':'ss;FFFFFFFFF");
+
+    /// <summary>
+    /// Écriture d'une date-heure servie par l'API ou rangée dans un enregistrement : UTC, sans fraction de
+    /// seconde nulle (<c>2027-01-11T09:00:00Z</c>) ; sinon en millisecondes, tronquées, sur trois chiffres
+    /// (<c>2027-01-11T09:00:00.500Z</c>), comme la référence (contrat d'API, « Principes »).
+    /// </summary>
+    public static string EcrireInstantServi(Instant instant)
+    {
+        var ms = instant.Minus(Instant.FromUnixTimeSeconds(instant.ToUnixTimeSeconds()));
+        return ms.TotalMilliseconds >= 1 ? MotifInstantServiMs.Format(instant) : MotifInstantServi.Format(instant);
+    }
+
+    /// <summary>Écriture d'une heure servie : <c>HH:MM:SS</c>, fraction de seconde seulement si elle n'est pas nulle.</summary>
+    public static string EcrireHeureServie(LocalTime heure) => MotifHeureServie.Format(heure);
+
     /// <summary>Fuseau IANA ; un nom inconnu est refusé (<c>fuseau</c>).</summary>
     public static DateTimeZone Fuseau(string? nom)
     {

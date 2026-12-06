@@ -133,8 +133,20 @@ public sealed class TraducteurFiltres(ModeleResolu modele, ContexteEvaluation co
         return Traduire(requete, filtre.Expr);
     }
 
+    /// <summary>
+    /// Colonne au bout d'un chemin (<c>salle.nom</c>), avec ses jointures externes dans <paramref name="requete"/> :
+    /// pour un tri, une recherche ou un regroupement. Une relation donne l'identifiant de la cible.
+    /// </summary>
+    public (string Sql, Famille Famille) ColonneDe(RequeteSql requete, string chemin)
+    {
+        var colonne = new Traduction(this, requete).CheminPublic(chemin);
+        return (colonne.Sql, colonne.Famille);
+    }
+
     private sealed class Traduction(TraducteurFiltres t, RequeteSql requete)
     {
+        internal Colonne CheminPublic(string chemin) => Chemin(chemin);
+
         private DateTimeZone Fuseau => t.contexte.Fuseau;
         private const int ProfondeurMax = 32;
         private int profondeur;

@@ -169,7 +169,7 @@ La création (ou, avec un `id` existant, la modification) est jouée puis **enti
 
 ### Valeurs par défaut — `GET …/defaults`
 
-Pour chaque membre non caché, non calculé, porté par l'entité : sa valeur par défaut (état initial pour l'attribut d'état ; expression évaluée pour l'utilisateur, dans l'ordre des membres, chaque défaut voyant les précédents), une relation servie `{ id, _display }`. Exige le droit de création.
+Pour chaque membre non caché, non calculé, porté par l'entité : sa valeur par défaut (état initial pour l'attribut d'état ; expression évaluée pour l'utilisateur, dans l'ordre des membres, chaque défaut voyant les précédents), une relation servie `{ id, _display }`, `null` pour une relation vers plusieurs sans défaut (pas de liste vide). Exige le droit de création.
 
 ## Validation
 
@@ -183,7 +183,7 @@ Garanti : quels contrôles, quels codes, quels chemins ; et **quand** ils s'appl
    - `required` (valeur vide : `null`, `""`, liste vide) — et rien d'autre pour ce membre ;
    - relation : chaque enregistrement désigné doit exister et être vivant (`reference`) ; une composition n'est pas contrôlée ici ;
    - `maxLength` ; `pattern` (expression ancrée, Unicode) → `pattern` ;
-   - `format` : `email`, `phone`, `url` (expressions de `moteur.js`), code d'énumération inconnu, plus de `scale` décimales, plus de `precision` chiffres en tout (partie entière, plus `scale` décimales si `scale` est donné, sinon les décimales de la valeur) ;
+   - `format` : `email` (`^[^\s@]+@[^\s@]+\.[^\s@]+$`), `phone` (`^\+?[0-9][0-9 \-]*[0-9]$`), `url` (`^https?://\S+$`), code d'énumération inconnu, plus de `scale` décimales, plus de `precision` chiffres en tout (partie entière, plus `scale` décimales si `scale` est donné, sinon les décimales de la valeur) ;
    - `min`, `max` (bornes d'une date-heure lues dans le fuseau de l'application), comparés comme en expression ;
    - `notInPast` : une `date` comparée à aujourd'hui, une date-heure à maintenant ;
    - `unique` : aucun autre enregistrement vivant n'a la même valeur (égalité stricte).
@@ -192,7 +192,7 @@ Garanti : quels contrôles, quels codes, quels chemins ; et **quand** ils s'appl
 
 Messages : celui du modèle (`message` de la contrainte ou de la règle) s'il existe, sinon un message français construit à partir du libellé du membre (« « Objet » est obligatoire »). Les messages par défaut ne sont pas garantis mot pour mot ; les codes et chemins le sont.
 
-**Non contrôlés par la référence** : `precision` (nombre total de chiffres), `currency`.
+**Non contrôlé par la référence** : `currency`.
 
 ## Calculs, valeurs par défaut et vues
 
