@@ -547,7 +547,8 @@ ${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » 
       evenements.push({ date: e.date, ligne: `${actuelle ? '*' : ''}${texteEtape(date(e.date))} | ${titre} | ${detail}` });
     }
     for (const r of f.retours ?? []) {
-      evenements.push({ date: r.date, ligne: `${texteEtape(date(r.date))} | Retour à l'étape ${texteEtape(r.etape)} | ${r.annulees.length ? `${r.annulees.length > 1 ? 'Étapes annulées' : 'Étape annulée'} : ${r.annulees.map(texteEtape).join(', ')}` : 'Aucune étape annulée'}` });
+      const ecartees = r.horsEtapes?.length ? `<div class="studio-resumes-etape"><strong>Modifications faites hors des étapes, écartées :</strong>${r.horsEtapes.map((c) => `<div>${texteEtape(c)}</div>`).join('')}</div>` : '';
+      evenements.push({ date: r.date, ligne: `${texteEtape(date(r.date))} | Retour à l'étape ${texteEtape(r.etape)} | ${r.annulees.length ? `${r.annulees.length > 1 ? 'Étapes annulées' : 'Étape annulée'} : ${r.annulees.map(texteEtape).join(', ')}` : 'Aucune étape annulée'}${ecartees}` });
     }
     evenements.sort((x, y) => String(x.date).localeCompare(String(y.date)));
     const actives = b.etapes.filter((e) => e.statut !== 'annulée').length;

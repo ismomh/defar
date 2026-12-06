@@ -1,7 +1,7 @@
 // Studio dans un navigateur (Playwright et un clone de wf, sinon ignoré) : conversation avec le moteur
 // simulé, vues métier de la proposition, acceptation dans un brouillon, publication ; étapes du brouillon
 // et retour en arrière ; vues « écran » et « droits » d'une proposition ; page « Besoin » (scénarios joués,
-// hypothèse confirmée).
+// hypothèse confirmée) ; flux poussé ; parcours complet sur conges, sans rechargement et sans texte interprété.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -254,6 +254,88 @@ test('flux poussé : la page suit sans interroger, garde la saisie, se reconnect
     // Arrêt du studio : la page l'apprend (« fin ») et passe en repli.
     await studio.fermer();
     await page.locator('html[data-flux="repli"]').waitFor();
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('parcours complet sur conges : demande, deux étapes, retour, publication, sans rechargement', { skip: raison }, async (t) => {
+  const dossier = copie('conges', 'conges-parcours');
+  // Demandes piégées : tout texte de l'analyste ou de l'IA doit rester du texte dans la page.
+  const piege = ' <img src=x onerror="window.__xss=1"> Lien@javascript:window.__xss=2 | **gras**';
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
+  const appeler = async (chemin, corps) => (await fetch(studio.base + chemin, { method: 'POST', headers: { 'x-defar-jeton': studio.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) })).json();
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = surveiller(page);
+    const aller = (ancre) => page.evaluate((a) => { location.hash = a; }, ancre); // navigation par l'ancre, sans recharger
+    await page.goto(`${studio.adresse}#/assistant`);
+    await page.locator('html[data-flux="ouvert"]').waitFor();
+    let chargements = 0;
+    page.on('load', () => { chargements += 1; });
+    await page.evaluate(() => { window.__sansRechargement = true; });
+
+    // 1. Demande → proposition p1, suivie par le flux (aucune action de l'analyste après l'envoi).
+    await page.locator('wf-input[data-conv="demande"] textarea').fill(`Noter des observations${piege}`);
+    await page.locator('wf-button[data-action="conv-envoyer"]').click();
+    await page.getByText('Réponse de l\'assistant').waitFor({ timeout: 10000 });
+    await page.locator('[data-zone-conversation] wf-list').getByText('Proposition p1').waitFor();
+
+    // 2. Acceptation dans un brouillon : étape 1.
+    await page.locator('[data-zone-conversation] wf-list').getByText('Proposition p1').click();
+    await page.locator('[data-actions-revue] wf-button[data-action="accepter-brouillon"]').first().click();
+    await page.getByText('écrite dans le brouillon b1', { exact: false }).first().waitFor();
+
+    // 3. Seconde demande, sur le brouillon → p2 ; acceptée depuis une autre session (API) pendant que la page
+    //    montre le brouillon : la page affiche l'étape 2 d'elle-même.
+    await aller('#/assistant');
+    await page.locator('wf-input[data-conv="demande"] textarea').fill(`Encore des observations${piege}`);
+    await page.locator('wf-button[data-action="conv-envoyer"]').click();
+    await page.locator('[data-zone-conversation] wf-list').getByText('Proposition p2').waitFor({ timeout: 10000 });
+    await page.getByText('Réponse de l\'assistant').waitFor();
+    await aller('#/brouillon');
+    const etapes = page.locator('[data-etapes]');
+    await etapes.waitFor();
+    assert.match(await etapes.getAttribute('title'), /1 active/);
+    const acceptation = await appeler('/api/propositions/p2/accepter', {});
+    assert.equal(acceptation.etape, 2);
+    await page.waitForFunction(() => /2 actives/.test(document.querySelector('[data-etapes]')?.getAttribute('title') ?? ''), null, { timeout: 5000 });
+    assert.equal(await etapes.locator('li.is-current').getByText('Étape 2').count(), 1);
+    const domaineBrouillon = join(dossier, '.defar/brouillon/projet/modules/conges/domain.json');
+    assert.match(readFileSync(domaineBrouillon, 'utf8'), /"observations2"/);
+
+    // 4. Retour à l'étape 1 depuis la page.
+    await etapes.locator('wf-button[data-action="brouillon-revenir"][data-etape="1"]').click();
+    await page.getByText('Brouillon b1 revenu à l\'étape 1').waitFor();
+    await page.locator('[data-etapes] wf-badge', { hasText: 'annulée le' }).waitFor();
+    assert.equal(await page.locator('[data-etapes] li.is-current').getByText('Étape 1').count(), 1);
+    assert.doesNotMatch(readFileSync(domaineBrouillon, 'utf8'), /"observations2"/);
+    assert.match(readFileSync(domaineBrouillon, 'utf8'), /"observations"/);
+
+    // 5. Publication : le projet reçoit l'étape 1 seulement ; p2 repasse en attente avec sa trace.
+    await page.locator('wf-button[data-action="brouillon-publier"]').click();
+    await page.getByText('Brouillon b1 publié dans le projet').waitFor();
+    const domaine = readFileSync(join(dossier, 'modules/conges/domain.json'), 'utf8');
+    assert.match(domaine, /"observations"/);
+    assert.doesNotMatch(domaine, /"observations2"/);
+    await aller('#/propositions/p2');
+    await page.getByText('Acceptée puis annulée').waitFor();
+
+    // Toute la suite s'est faite sans recharger la page ; aucun texte n'a été interprété comme du HTML ou un lien.
+    assert.equal(chargements, 0);
+    assert.equal(await page.evaluate(() => window.__sansRechargement), true);
+    for (const ancre of ['#/', '#/propositions', '#/assistant', '#/brouillon', '#/propositions/p1', '#/propositions/p2']) {
+      await aller(ancre);
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => window.__xss ?? null), null, `aucun script exécuté (${ancre})`);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => /^\s*javascript:/i.test(h))), [], `aucun lien javascript: (${ancre})`);
+      assert.equal(await page.locator('.wf-broken').count(), 0);
+    }
+    assert.ok(await page.getByText('Lien@javascript:window.__xss=2', { exact: false }).count() >= 1, 'la demande piégée s\'affiche comme du texte');
+    assert.deepEqual(problemes, []);
   } finally {
     await nav.close();
     await studio.fermer();

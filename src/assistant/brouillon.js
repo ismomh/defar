@@ -155,6 +155,17 @@ export function revenirAEtape(dossierProjet, numero, { catalogue } = {}) {
     rmSync(preparee, { recursive: true, force: true });
     throw new ErreurEdition(`l'état gardé de l'étape ${numero} ne correspond plus à son empreinte : retour refusé`);
   }
+  // Ce que le retour écarte sans que ce soit une étape (fichier du brouillon modifié à la main depuis l'étape
+  // courante) : il n'a pas de proposition à remettre en attente, ses résumés sont gardés dans la trace du retour.
+  const courante = etapeCourante(fiche);
+  const empreinteCourante = courante ? actives.find((e) => e.numero === courante).empreinte : fiche.base;
+  const travail = ouvrirEspace(copie, { catalogue });
+  let horsEtapes = [];
+  if (empreinteCourante && empreinteEspace(travail) !== empreinteCourante) {
+    const reference = dossierEtape(dossierProjet, courante);
+    horsEtapes = existsSync(reference) ? comparer(ouvrirEspace(reference, { catalogue }), travail).map((c) => c.resume) : ['modifications hors des étapes (non détaillées)'];
+    if (!horsEtapes.length) horsEtapes = ['modifications hors des étapes (non détaillées)'];
+  }
   renameSync(copie, retiree);
   renameSync(preparee, copie);
   rmSync(retiree, { recursive: true, force: true });
@@ -166,7 +177,7 @@ export function revenirAEtape(dossierProjet, numero, { catalogue } = {}) {
   const gardees = new Set(etapesActives(fiche).map((e) => e.proposition));
   const retirees = new Set(annulees.map((e) => e.proposition).filter((p) => !gardees.has(p)));
   fiche.propositions = fiche.propositions.filter((p) => !retirees.has(p));
-  fiche.retours = [...(fiche.retours ?? []), { date, etape: numero, annulees: annulees.map((e) => e.numero) }];
+  fiche.retours = [...(fiche.retours ?? []), { date, etape: numero, depuis: courante, annulees: annulees.map((e) => e.numero), ...(horsEtapes.length ? { horsEtapes } : {}) }];
   ecrireJson(meta, fiche);
   return { fiche, etape: numero, annulees: fiche.etapes.filter((e) => numerosAnnules.has(e.numero)), date };
 }

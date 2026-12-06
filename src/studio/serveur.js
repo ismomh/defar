@@ -251,8 +251,13 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const corps = await lireCorps(req);
       // L'assistant travaille sur le brouillon pendant une conversation : le changer sous lui fausserait ses
       // propositions (préparées sur un état qui disparaît). On attend la fin de la conversation.
-      if (conversations.enCours()) throw new ErreurHttp(409, 'une conversation de l\'assistant est en cours sur le brouillon : attendez sa fin ou arrêtez-la avant de revenir en arrière');
-      return session.revenirBrouillon(corps.etape);
+      // La vérification est refaite dans la file des décisions : le retour peut y attendre une acceptation, le
+      // temps qu'une conversation démarre.
+      const garde = () => {
+        if (conversations.enCours()) throw new ErreurHttp(409, 'une conversation de l\'assistant est en cours sur le brouillon : attendez sa fin ou arrêtez-la avant de revenir en arrière');
+      };
+      garde();
+      return session.revenirBrouillon(corps.etape, { garde });
     }
     m = /^\/api\/brouillon\/(ouvrir|publier|abandonner)$/.exec(chemin);
     if (methode === 'POST' && m) {

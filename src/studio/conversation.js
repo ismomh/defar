@@ -28,6 +28,9 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
   const dossier = join(session.dossier, '.defar', 'conversations');
   const bornes = { dureeMax: limites.dureeMax ?? 900, coutMax: limites.coutMax ?? 3 };
   let courante = null; // { fiche, controleur, promesse }
+  // Démarrage en cours (le moteur vérifie sa disponibilité) : la place est déjà prise, pour qu'une seconde
+  // demande, ou un retour en arrière dans le brouillon, ne passe pas pendant cette attente.
+  let demarrage = null; // { annule }
   let disponibilite = null;
   // Le flux poussé ne doit jamais gêner la conversation.
   const pousser = (type, donnees) => { try { signaler(type, donnees); } catch { /* sans effet sur la conversation */ } };
@@ -50,8 +53,8 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       if (!disponibilite || rafraichir) disponibilite = await moteur.disponibilite();
       return disponibilite;
     },
-    /** Une conversation est-elle en cours ? */
-    enCours: () => Boolean(courante),
+    /** Une conversation est-elle en cours (ou en train de démarrer) ? */
+    enCours: () => Boolean(courante || demarrage),
     /** Conversation en cours, sinon la dernière tracée, ou null. */
     courante: () => (courante ? courante.fiche : derniere()),
     /** Conversations tracées, la plus récente d'abord, sans leurs événements. */
@@ -65,9 +68,15 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
      * que l'analyste répond aux questions de l'IA.
      */
     async demarrer({ demande, suite = false }) {
-      if (courante) throw new ConversationEnCours();
+      if (courante || demarrage) throw new ConversationEnCours();
       if (typeof demande !== 'string' || !demande.trim()) throw new TypeError('la demande est vide');
-      const dispo = await this.disponibilite({ rafraichir: true });
+      const reservation = { annule: false };
+      demarrage = reservation;
+      let dispo;
+      // Rien n'attend entre la fin de cette réservation et l'enregistrement de la conversation (courante) :
+      // aucune autre requête ne peut s'intercaler.
+      try { dispo = await this.disponibilite({ rafraichir: true }); } finally { demarrage = null; }
+      if (reservation.annule) throw new Error('conversation arrêtée avant son démarrage');
       if (!dispo.disponible) throw new Error(`moteur « ${moteur.nom} » indisponible : ${dispo.raison}`);
       const precedente = suite ? derniere() : null;
       const avant = new Set(session.propositions().map((p) => p.id));
@@ -131,6 +140,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
     },
     /** Arrête la conversation en cours (rien n'est écrit dans le projet : les propositions déjà faites restent en attente). */
     arreter() {
+      if (demarrage) demarrage.annule = true;
       if (!courante) return null;
       courante.arreter('arrêtée par l\'analyste');
       return courante.fiche;

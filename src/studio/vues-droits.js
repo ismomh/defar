@@ -6,7 +6,10 @@
 import { lecteurEspace, libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
 
-const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Forme canonique (clés triées) : deux droits identiques écrits dans un autre ordre sont égaux. */
+const canonique = (v) => (Array.isArray(v) ? v.map(canonique)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonique(v[k])])) : v);
+const egal = (a, b) => JSON.stringify(canonique(a)) === JSON.stringify(canonique(b));
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
 const OPERATIONS = [['create', 'création'], ['update', 'modification'], ['delete', 'suppression']];
 const COLONNES = ['acces', 'operations', 'filtre', 'masques', 'exceptions'];
@@ -48,17 +51,24 @@ function texteFiltre(L, module, filtre) {
 }
 
 /** Cases lisibles d'une ligne rôle × entité : { acces, operations, filtre, masques, exceptions } (textes), et les valeurs brutes pour comparer. */
-function cases(lire, L, module, entite, d) {
+/** Valeurs brutes d'une ligne rôle × entité, ce qui compte pour l'exécution : de quoi comparer deux versions. */
+function brutDe(d) {
   const n = normaliser(d);
   const sans = n.access === 'none';
   const exceptions = Object.entries(n.attributes ?? {});
-  const brut = {
+  return {
     acces: n.access,
     operations: n.access === 'write' ? OPERATIONS.filter(([k]) => n[k] !== false).map(([k]) => k) : [],
     filtre: sans ? null : n.filter ?? null,
     masques: sans ? [] : exceptions.filter(([, v]) => v === 'none').map(([k]) => k).sort(),
     exceptions: sans ? [] : exceptions.filter(([, v]) => v !== 'none').sort(([a], [b]) => (a < b ? -1 : 1)),
   };
+}
+
+function cases(lire, L, module, entite, d) {
+  const n = normaliser(d);
+  const sans = n.access === 'none';
+  const brut = brutDe(d);
   const membre = (k) => libelleMembre(lire, module, entite, k);
   const texte = {
     acces: ACCES[n.access] ?? String(n.access),
@@ -155,7 +165,7 @@ export function vuesDroits(avant, apres) {
       [...new Set(Object.values(ra).flatMap((r) => Object.keys(r?.entities ?? {})))],
     );
     const entites = entitesCitees
-      .filter((e) => union(Object.keys(rb), Object.keys(ra)).some((r) => !egal(normaliser(ra[r]?.entities?.[e]), normaliser(rb[r]?.entities?.[e]))))
+      .filter((e) => union(Object.keys(rb), Object.keys(ra)).some((r) => !egal(brutDe(ra[r]?.entities?.[e]), brutDe(rb[r]?.entities?.[e]))))
       .map((e) => droitsEntite(avant, apres, module, e, La, Lb));
     const m = matrice(avant, apres, module, La, Lb);
     const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque));

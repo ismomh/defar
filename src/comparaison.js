@@ -675,7 +675,8 @@ function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
     if (!estNoeud(x) || !estNoeud(y)) {
       const resume = `Contenu modifié ${lieu(apres, ancetresB)}.`;
       evenements.push({ op: 'direct', changement: { nature: 'modification', bloc, fichier, chemin, resume, technique: technique(x, y, ...chemin.slice(1).split('/')) } });
-      if (ancetresA.length && ancetresB.length) marquer('modification', ancetresA.at(-1), ancetresB.at(-1), resume);
+      // Sans composant parent (texte placé directement dans l'écran) : le changement est détaillé sans pastille.
+      marquer('modification', ancetresA.at(-1) ?? null, ancetresB.at(-1) ?? null, resume);
       return;
     }
     const [px, py] = [proprietesNoeud(x), proprietesNoeud(y)];

@@ -431,9 +431,12 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
      * l'état après cette étape, les étapes suivantes sont annulées et leurs propositions repassent « en
      * attente » (« périmée » si elles ne s'appliquent plus à l'état rétabli) ; leur décision annulée est
      * gardée dans `annulations`. Le brouillon est revalidé. Rend { fiche, etape, annulees, validation }.
+     * `garde()` est appelée à son tour dans la file des décisions, juste avant le retour : elle peut le
+     * refuser (exception) au vu de l'état à ce moment-là (le studio : une conversation a démarré entre-temps).
      */
-    revenirBrouillon: (numero) => enFile(async () => {
+    revenirBrouillon: (numero, { garde = null } = {}) => enFile(async () => {
       if (!registre) throw new ErreurEdition('les brouillons demandent une session avec registre');
+      garde?.();
       const r = revenirAEtape(racine, numero, { catalogue });
       for (const e of r.annulees) {
         const p = trouver(e.proposition);

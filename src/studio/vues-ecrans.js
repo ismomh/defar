@@ -26,6 +26,12 @@ const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /** Attributs jamais recopiés d'un écran vers le rendu : liens, style, identifiants, ouverture de fenêtres. */
 const ECARTES = new Set(['id', 'class', 'style', 'href', 'target', 'opens', 'closes', 'slot', 'lang', 'hidden', 'link']);
+/**
+ * Attributs que wf lit comme une liste d'entrées « Libellé@lien » (barre de navigation, fil d'Ariane, menu,
+ * onglets…) : écrits en chaîne, leurs liens sont neutralisés (« @ » → « \@ », que wf affiche comme un @).
+ */
+const LISTES = new Set(['items', 'options', 'columns', 'steps', 'series']);
+const sansLiens = (v) => String(v).replace(/(?<!\\)@/g, '\\@');
 const TYPES_SAISIE = {
   integer: 'number', decimal: 'number', amount: 'number', date: 'date', datetime: 'datetime-local', time: 'time',
   email: 'email', phone: 'tel', url: 'url', file: 'file',
@@ -160,14 +166,17 @@ function traduireNoeud(n, ctx) {
       const attrs = {};
       for (const [k, v] of Object.entries(corps)) {
         if (k === 'content' || k === 'slots' || ECARTES.has(k) || AJOUTS_PLATEFORME.includes(k) || !connus.has(k)) continue;
-        if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') attrs[k] = v;
+        if (typeof v === 'string' && LISTES.has(k)) attrs[k] = sansLiens(v);
+        else if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') attrs[k] = v;
         else if (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number')) attrs[k] = v.map((x) => elementDeListe(x));
       }
       let cible = nom;
       // Une fenêtre fermée (prototype) serait invisible : elle se montre comme une carte.
       if ((nom === 'modal' || nom === 'drawer') && attrs.closed) {
         cible = 'card';
-        delete attrs.closed;
+        // La carte ne garde que les attributs qu'elle connaît (side, width… du tiroir ne la concernent pas).
+        const carte = new Set([...REGISTRE.composants['wf-card'].attributs, ...REGISTRE.attributsGlobaux]);
+        for (const k of Object.keys(attrs)) if (!carte.has(k)) delete attrs[k];
         attrs.title = `${attrs.title ?? 'Fenêtre'} (fenêtre)`;
       }
       // Repli des ajouts de la plateforme sur les attributs de wf (comme le vocabulaire src/wf-extensions.json).
