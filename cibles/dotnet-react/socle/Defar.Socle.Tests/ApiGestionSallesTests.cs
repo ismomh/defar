@@ -367,4 +367,49 @@ public class ApiGestionSallesTests : IClassFixture<ApiGestionSalles>
         Assert.Equal(0, Appeler("GET", "/api/essai/notifications", parametres: new() { ["depuis"] = "0" }).Json!["total"]!.GetValue<int>());
         Assert.Equal(IdSalle("Baobab"), observe["values"]!["salle"]!["id"]!.GetValue<string>());
     }
+
+    // ------------------------------------------------------------------ écarts de la comparaison différentielle
+
+    [Theory]
+    [InlineData("""{"+":[1]}""", "+")]
+    [InlineData("""{"map":[[1],{"var":""}]}""", "map")]
+    [InlineData("""{"==":[{"var":["nom","x"]},"Baobab"]}""", "var")]
+    public void Un_filtre_hors_du_sous_ensemble_traduisible_est_refuse_meme_constant(string filtre, string operateur)
+    {
+        var liste = Appeler("GET", "/api/data/reservations/Salle", "awa", parametres: new() { ["filter"] = filtre });
+        Probleme(liste, 400, "bad-request");
+        Assert.Contains($"« {operateur} »", liste.Detail);
+        Probleme(Appeler("GET", "/api/data/reservations/Salle/aggregate", "awa", parametres: new() { ["measure"] = "count", ["filter"] = filtre }), 400, "bad-request");
+    }
+
+    [Fact]
+    public void Un_filtre_illisible_se_refuse_avant_les_droits_d_une_liste_mais_apres_ceux_d_un_agregat()
+    {
+        var parametres = new Dictionary<string, string?> { ["filter"] = "{ illisible" };
+        Probleme(Appeler("GET", "/api/data/rh-socle/Agent", "awa", parametres: parametres), 400, "bad-request");
+        Probleme(Appeler("GET", "/api/data/reservations/Inconnue", "awa", parametres: parametres), 404, "not-found");
+        Probleme(Appeler("GET", $"/api/data/reservations/Salle/{IdSalle("Baobab")}/reservations", "awa", parametres: parametres), 400, "bad-request");
+        Probleme(Appeler("GET", "/api/data/rh-socle/Agent/aggregate", "awa", parametres: new() { ["measure"] = "count", ["filter"] = "{ illisible" }), 403, "forbidden");
+    }
+
+    [Fact]
+    public void Une_mesure_sur_un_decimal_sans_echelle_declaree_a_l_echelle_zero()
+    {
+        var colonnes = Appeler("GET", "/api/data/reservations/Reservation/aggregate", "fatou",
+            parametres: new() { ["measure"] = "sum:duree,avg:duree,min:duree,max:duree" }).Json!["columns"]!.AsArray();
+        Assert.Equal([0, 2, 0, 0], colonnes.Select(c => c!["scale"]!.GetValue<int>()));
+    }
+
+    [Fact]
+    public void Le_cote_non_porteur_est_ignore_a_la_creation_et_refuse_a_la_modification()
+    {
+        var type = f.App.Id("reservations:TypeSalle", "code", "REUNION");
+        var creee = Appeler("POST", "/api/data/reservations/Salle", "fatou", corps: $$"""{"nom":"Kapok","type":"{{type}}","capacite":10,"reservations":[]}""");
+        Assert.Equal(201, creee.Statut);
+        var malFormee = Appeler("POST", "/api/data/reservations/Salle", "fatou", corps: """{"reservations":"pas-une-liste"}""");
+        Probleme(malFormee, 422, "validation");
+        Assert.Equal("reservations", malFormee.Json!["errors"]![0]!["path"]!.GetValue<string>());
+        Assert.Equal("format", malFormee.Json["errors"]![0]!["code"]!.GetValue<string>());
+        Probleme(Appeler("PATCH", $"/api/data/reservations/Salle/{IdSalle("Baobab")}", "fatou", corps: """{"reservations":[]}"""), 400, "bad-request");
+    }
 }

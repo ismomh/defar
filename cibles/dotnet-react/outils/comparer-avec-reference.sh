@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Comparaison différentielle du socle dotnet-react avec le moteur de référence, sur l'exemple gestion-salles :
+# lance le serveur de référence (port 18300) et l'application d'essai .NET (port 18301, outils/essai-gestion-
+# salles.sh), envoie les mêmes requêtes aux deux (cibles/spring-react/outils/comparer-reference.mjs, commun aux
+# cibles), puis les arrête. Demande la grappe PostgreSQL locale (démarrée par essai-gestion-salles.sh).
+#
+#   outils/comparer-avec-reference.sh [--sans-construire] [--details] [--avec-processus]
+#
+# Par défaut, la comparaison passe --messages-libres (les messages par défaut ne sont pas garantis mot pour mot,
+# docs/contrat-api.md, « Erreurs ») et --sans-processus (le moteur de processus arrive à l'étape 3) ;
+# --avec-processus retire ce dernier.
+set -euo pipefail
+
+CIBLE="$(cd "$(dirname "$0")/.." && pwd)"
+DEPOT="$(cd "$CIBLE/../.." && pwd)"
+OUTILS_JAVA="$DEPOT/cibles/spring-react/outils"
+JOURNAUX="${DEFAR_JOURNAUX:-$(mktemp -d)}"
+PORT_REFERENCE="${DEFAR_PORT_REFERENCE:-18300}"
+PORT_SOCLE="${DEFAR_ESSAI_PORT:-18301}"
+ESSAI=()
+OPTIONS=(--messages-libres --sans-processus)
+for argument in "$@"; do
+  case "$argument" in
+    --sans-construire) ESSAI=(--sans-construire) ;;
+    --details) OPTIONS+=(--details) ;;
+    --avec-processus) OPTIONS=("${OPTIONS[@]/--sans-processus}") ;;
+    *) echo "argument inconnu : $argument" >&2; exit 2 ;;
+  esac
+done
+
+attendre() {
+  for _ in $(seq 1 240); do
+    curl -sf -o /dev/null "$1" && return 0
+    sleep 0.5
+  done
+  echo "$1 ne répond pas (journaux dans $JOURNAUX)" >&2
+  return 1
+}
+
+arreter() {
+  "$OUTILS_JAVA/arreter-port.sh" "$PORT_REFERENCE" >/dev/null || true
+  "$OUTILS_JAVA/arreter-port.sh" "$PORT_SOCLE" >/dev/null || true
+}
+trap arreter EXIT
+
+(cd "$DEPOT" && node bin/essayer.js examples/gestion-salles -c examples/catalogue --port "$PORT_REFERENCE" >"$JOURNAUX/reference.log" 2>&1 &)
+DEFAR_ESSAI_PORT="$PORT_SOCLE" "$CIBLE/outils/essai-gestion-salles.sh" "${ESSAI[@]}" >"$JOURNAUX/socle.log" 2>&1 &
+attendre "http://127.0.0.1:$PORT_REFERENCE/sante"
+attendre "http://127.0.0.1:$PORT_SOCLE/sante"
+OPTIONS_NON_VIDES=()
+for o in "${OPTIONS[@]}"; do [ -n "$o" ] && OPTIONS_NON_VIDES+=("$o"); done
+node "$OUTILS_JAVA/comparer-reference.mjs" --reference "http://127.0.0.1:$PORT_REFERENCE" --socle "http://127.0.0.1:$PORT_SOCLE" "${OPTIONS_NON_VIDES[@]}"

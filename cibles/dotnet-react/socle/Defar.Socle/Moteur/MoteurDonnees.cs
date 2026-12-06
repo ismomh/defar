@@ -362,6 +362,8 @@ public sealed partial class MoteurDonnees
     public Objet Lister(Session session, string entite, ParametresListe parametres) => Executer(session, op =>
     {
         var e = EntiteConnue(entite);
+        // Un filtre qui n'est pas du JSON se refuse à la lecture de la requête, avant les droits (contrat-api.md).
+        if (!string.IsNullOrEmpty(parametres.Filter)) LireFiltre(parametres.Filter);
         return ListerDans(op, e, parametres, null);
     });
 
@@ -373,9 +375,12 @@ public sealed partial class MoteurDonnees
     {
         var e = EntiteConnue(entite);
         ExigerAcces(op, e);
-        if (op.Vue(e, id) is null || !Droits.Acces(op, e, id).Visible) throw ErreurMoteur.Introuvable();
+        var acces = op.Vue(e, id) is null ? null : Droits.Acces(op, e, id);
+        if (acces is not { Visible: true }) throw ErreurMoteur.Introuvable();
         if (e.Membre(relation) is not Relation { VersUn: false, Hidden: false } r)
-            throw ErreurMoteur.Introuvable($"« {relation} » n'est pas une relation vers plusieurs enregistrements de « {e.Name} »");
+            throw ErreurMoteur.Introuvable($"« {relation} » n'est pas une relation vers plusieurs éléments de « {e.Name} »");
+        if (acces.NiveauDe(r.Name) < Niveau.Lecture) throw ErreurMoteur.Interdit($"vous n'avez pas accès à « {r.Label} »");
+        if (!string.IsNullOrEmpty(parametres.Filter)) LireFiltre(parametres.Filter);
         var cible = Modele.Entite(r.Target);
         var lies = Porteur.PorteLaRelation(e, r) && r.Cardinalite == "manyToMany"
             ? (op.Vue(e, id)!.Enregistrement.Valeur(r.Name) as IEnumerable<object?> ?? []).OfType<string>().ToList()
@@ -401,6 +406,7 @@ public sealed partial class MoteurDonnees
         {
             var filtre = LireFiltre(p.Filter);
             ControlerFiltre(op, e, roles, filtre, partout: false);
+            ControlerSousEnsemble(filtre, "d'une liste");
             AjouterFiltre(traducteur, requete, filtre, conditions, filtresEnMemoire);
         }
 
@@ -501,6 +507,13 @@ public sealed partial class MoteurDonnees
         {
             throw ErreurMoteur.Requete($"filter : {e.Message}");
         }
+    }
+
+    /// <summary>Filtre de la requête hors du sous-ensemble traduisible (docs/expressions.md) : <c>400</c>, qui nomme l'opérateur.</summary>
+    internal static void ControlerSousEnsemble(JsonNode? filtre, string ou)
+    {
+        if (SousEnsembleTraduisible.OperateursHors(filtre) is [var premier, ..])
+            throw ErreurMoteur.Requete($"filtre : « {premier} » ne peut pas servir dans le filtre {ou} (docs/expressions.md)");
     }
 
     internal static JsonNode? LireFiltre(string texte)

@@ -18,6 +18,9 @@ cibles/dotnet-react/outils/tester.sh                         # tous les tests ; 
 cibles/dotnet-react/outils/tester.sh --filter Vecteur        # arguments passés à dotnet test
 cibles/dotnet-react/outils/essai-gestion-salles.sh           # gestion-salles à l'essai sur http://127.0.0.1:18301
 npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18301
+npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue \
+  --cible ./cibles/dotnet-react/cible.js --sortie /tmp/fab-gs          # rangs 0 à 5 (assemble, publie, démarre)
+cibles/dotnet-react/outils/comparer-avec-reference.sh [--sans-construire] [--details] [--avec-processus]
 ```
 
 - `outils/essai-gestion-salles.sh [--sans-construire]` résout le modèle dans `applications/gestion-salles/defar/`
@@ -28,6 +31,15 @@ npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --ur
   `Defar__Schema=<schéma>`, `DEFAR_PG=<chaîne Npgsql>`, `--urls http://127.0.0.1:<port>` (c'est ainsi que
   `suivi-achats` et `conges` ont été comparés à la référence ; leurs îlots ne sont pas compilés).
 
+- `npm run fabriquer -- … --cible ./cibles/dotnet-react/cible.js --sortie <dossier>` : `cible.js` assemble le projet
+  .NET de l'application dans `<dossier>/application` (csproj qui référence le **projet** du socle, `Program.cs`,
+  `appsettings*.json`, `defar/modele.json` + `essai.json`, îlots `.cs` des modules dans `Ilots/<Module>/`,
+  `fabrication.json`), le publie (`dotnet publish -c Release -o publication`), le démarre sur un port libre
+  (`ASPNETCORE_ENVIRONMENT=Essai`, base `defar_dotnet_<application>` de la grappe locale créée si besoin, schéma
+  `fabrication` recréé ; `DEFAR_PG` l'emporte) et attend `/sante`. Une minute environ par application.
+- `outils/comparer-avec-reference.sh` lance la référence (18300) et l'hôte d'essai (18301), puis
+  `cibles/spring-react/outils/comparer-reference.mjs --messages-libres --sans-processus` (outil commun aux cibles,
+  paramétré par `--reference` et `--socle`), et les arrête. Le « Terminated » final vient de l'arrêt de l'hôte.
 - `outils/tester.sh` démarre la grappe PostgreSQL des essais (`cibles/spring-react/outils/postgres-local.sh`,
   port 55432) quand `DEFAR_TEST_PG` n'est pas définie, puis lance `dotnet test Defar.slnx`.
 - `DEFAR_TEST_PG` : chaîne de connexion Npgsql (`Host=127.0.0.1;Port=55432;Username=defar;Database=postgres`).
@@ -47,9 +59,10 @@ npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --ur
 | `socle/Defar.Socle/` | le socle (bibliothèque) ; NodaTime 3.3.7, Npgsql 10.0.4 |
 | `socle/Defar.Socle.Tests/` | tests xUnit ; vecteurs lus sur place dans `tests/vecteurs/` |
 | `outils/tester.sh` | lance les tests (grappe PostgreSQL comprise) |
-| `applications/gestion-salles/` | hôte d'essai minimal (`Program.cs` : `AddDefar()`, `MapDefar()`) ; compile les îlots `examples/…/implementations/dotnet-react/*.cs` (aucun encore) |
+| `applications/gestion-salles/` | hôte d'essai minimal (`Program.cs` : `AddDefar()`, `MapDefar()`) ; compile les îlots `examples/gestion-salles/modules/*/implementations/dotnet-react/*.cs` et ceux de `rh-socle` (`PasDeChevauchement`, `SameStructureAs`) |
 | `outils/essai-gestion-salles.sh` | lance l'hôte à l'essai sur le port 18301 |
-| `cible.js` | contrat de cible minimal : nom, îlots (`<module>/implementations/dotnet-react/*.cs`, casse Pascal) ; assembler, construire, démarrer refusent jusqu'à l'étape 4 |
+| `cible.js` | contrat de cible : nom, îlots (`<module>/implementations/dotnet-react/*.cs`, casse Pascal), contrat des îlots par usage ; `assembler`, `construire`, `demarrer` **minimaux mais réels** depuis l'étape 2 (référence au projet du socle, pas de gabarit complet, de migrations, d'interface web ni d'OIDC : étape 4) ; pas de `verifierIlot` |
+| `outils/comparer-avec-reference.sh` | comparaison différentielle avec la référence sur gestion-salles (18300 contre 18301) |
 
 Espaces de noms du socle (homologues des paquetages du socle Java) :
 
@@ -103,8 +116,8 @@ Choix de la cible (écarts permis par le plan) :
 
 ## Étape 2 — Données, moteur, API (terminée)
 
-Contrôle : `cibles/dotnet-react/outils/tester.sh` → **878 tests, 0 échec, 0 ignoré** (845 à la fin du moteur,
-742 à la fin de l'étape 1) ; `npm test` → 1648 tests, 0 échec :
+Contrôle : `cibles/dotnet-react/outils/tester.sh` → **884 tests, 0 échec, 0 ignoré** (878 avant le contrôle de
+sortie, 845 à la fin du moteur, 742 à la fin de l'étape 1) ; `npm test` → 1648 tests, 0 échec :
 
 | Tests | Nombre | Ce qu'ils vérifient |
 |---|---|---|
@@ -112,54 +125,69 @@ Contrôle : `cibles/dotnet-react/outils/tester.sh` → **878 tests, 0 échec, 0 
 | `MoteurSuiviAchatsTests` | 10 | compositions (erreurs préfixées `lignes.i`, remplacement des lignes, cascade), relation vers plusieurs, `precision`, filtres de rôle, niveaux dans les listes, agrégats (`lisible partout`, résultat égal au JSON relevé sur la référence, SQL = mémoire, paramètres refusés) |
 | `MoteurCongesTests` + `RegistreIlotsTests` | 4 + 1 | règle `call` vers un îlot de filtre avec paramètre, calcul par un îlot, agrégats égaux à la référence, clé métier date et rechargement, hors essai `500 not-implemented` ; recensement des îlots |
 | `VecteursAgregatsTests` | 50 | les 25 vecteurs de `tests/vecteurs/agregats.json`, chacun par le `GROUP BY` paramétré **et** par le calcul en mémoire |
-| `ApiGestionSallesTests` | 22 | par le `Routeur`, sans HTTP : sonde, ordre `404 → 405 → 401` et défi, persona par login, métadonnées publiques à l'essai et hors essai (pas de `/api/essai/`, `Bearer`), session, modèle servi selon les rôles, OpenAPI par utilisateur, entité inconnue → corps → droits, création/lecture/modification/conflit/suppression avec `_audit` `{ login, label }`, `422` groupées, validation à blanc, listes et pagination, défauts, agrégats, API déclarées, fichiers (`accept`, déposant seul, `Content-Disposition`), conditions, horloge d'essai, réinitialisation, observer, non-implémentés |
+| `ApiGestionSallesTests` | 28 | par le `Routeur`, sans HTTP : sonde, ordre `404 → 405 → 401` et défi, persona par login, métadonnées publiques à l'essai et hors essai (pas de `/api/essai/`, `Bearer`), session, modèle servi selon les rôles, OpenAPI par utilisateur, entité inconnue → corps → droits, création/lecture/modification/conflit/suppression avec `_audit` `{ login, label }`, `422` groupées, validation à blanc, listes et pagination, défauts, agrégats, API déclarées, fichiers (`accept`, déposant seul, `Content-Disposition`), conditions, horloge d'essai, réinitialisation, observer, non-implémentés ; contrôle de sortie : filtre hors du sous-ensemble traduisible refusé même constant (théorie, 3 cas), ordre de lecture du filtre (liste : `400` avant `403` ; agrégat : `403` avant `400`), échelle `0` d'une mesure sur un décimal sans `scale`, côté non porteur ignoré à la création et refusé à la modification |
 | `HoteEssaiTests` | 7 | l'hôte ASP.NET Core réel sur la boucle locale (port 0) : en-têtes de sécurité, document de problème et `WWW-Authenticate`, CORS ouvert à l'essai (`OPTIONS` → `204`), dépôt multipart, horloge, **refus du mode essai si `DEFAR_OIDC_ISSUER` est présent** |
 | `RouteurTests` | 4 | sans base : segment littéral préféré, repli sur la route à variable, ordre des refus, erreur inattendue (détail seulement à l'essai) |
 
-Scénarios (`npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18301`) :
-**5 réussis sur 20** (`saisie-controlee`, `chacun-ses-reservations`, `administration-des-salles`,
-`recherche-et-tri-des-salles`, `annuaire-en-lecture`). Les 15 échecs, classés un à un, sont tous attendus :
+Scénarios (`npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18301`,
+hôte de `outils/essai-gestion-salles.sh`, qui compile désormais les îlots `PasDeChevauchement` et `SameStructureAs`) :
+**7 réussis sur 20**, soit **tous les scénarios hors workflow** : `saisie-controlee`, `double-reservation-refusee`,
+`creneaux-qui-se-suivent`, `chacun-ses-reservations`, `administration-des-salles`, `recherche-et-tri-des-salles`,
+`annuaire-en-lecture`. Les **13 échecs touchent tous le workflow (étape 3)** :
 
-- **workflow (étape 3)**, 11 : transitions (`…/transitions/…` : chemin inconnu), `_allowed.transitions`
-  (« devrait pouvoir : soumettre »), visibilité des approbateurs (`refus-du-chef-de-service`,
-  `rejet-par-le-gestionnaire`, `reservations-a-valider`), relance (`approval-reminder`), événement
-  `rh-socle:AgentParti` (`not-implemented`) ;
-- **îlot absent** (`reservations:rules.pasDeChevauchement`, à porter par l'atelier, étape 4), 3 :
-  `double-reservation-refusee`, `creneaux-qui-se-suivent`, `reservations-closes-ne-bloquent-pas` ; à l'essai, la
-  règle absente laisse passer, comme le veut l'usage `validation`.
+| Scénario | Ce qui manque |
+|---|---|
+| `reservation-nominale` | `_allowed.transitions` (« devrait pouvoir : soumettre »), route de transition |
+| `capacite-depassee` | route `…/transitions/…` |
+| `reservations-closes-ne-bloquent-pas` | étapes 1 à 3 réussies (îlot de validation), étape 4 : transition |
+| `brouillon-seul-modifiable` | `_allowed.transitions` |
+| `annulation` | transition `annuler` |
+| `agent-parti` | événement `rh-socle:AgentParti` (`not-implemented`), réaction `liberer-salles` |
+| `grande-reunion`, `demande-du-directeur` | approbations (`rh-socle:managerOf`, étapes) |
+| `refus-du-chef-de-service`, `rejet-par-le-gestionnaire` | visibilité de l'approbateur, décision, `_allowed` |
+| `relance-de-l-approbateur` | relance (`approval-reminder`) |
+| `reservations-a-valider` | liste `awaitingDecision` |
+| `salle-a-preparer` | tâche et notification après transition |
 
-Aucun défaut hors workflow ne reste. Pour mémoire, sur les mêmes hôtes : `suivi-achats` 8 sur 41 et `conges`
-2 sur 24, échecs tous dus au workflow ou aux îlots absents (`managerOf`, `sameStructureAs`, filtres `toImplement`,
-`joursPris`, `joursOuvres`, `joursOuvresAvantBesoin`, `absencesDuMois`, `soldeSuffisant`).
+Pour mémoire, mêmes hôtes : `suivi-achats` 9 sur 41 et `conges` 3 sur 24, échecs dus au workflow ou aux îlots
+non portés (`managerOf`, filtres `toImplement`, `joursPris`, `joursOuvres`, `joursOuvresAvantBesoin`,
+`absencesDuMois`, `soldeSuffisant`).
 
-Contrôles dérivés du modèle (rang 4 de la chaîne, `jouerControles` appelé par un script temporaire contre
-l'hôte démarré, la référence pour oracle ; `npm run fabriquer -- … --cible ./cibles/dotnet-react/cible.js`
-s'arrête au rang 2 tant que `cible.js` n'assemble pas, étape 4) :
+Contrôles dérivés du modèle : **par la chaîne de fabrication elle-même**, `npm run fabriquer -- examples/gestion-salles
+--catalogue examples/catalogue --cible ./cibles/dotnet-react/cible.js --sortie <dossier>` (`cible.js` assemble,
+publie et démarre l'application d'essai, base `defar_dotnet_<application>`, schéma `fabrication`, la référence pour
+oracle). Rangs 0, 1, 2 réussis ; rang 3 = scénarios ci-dessus ; rang 4 :
 
 | Famille | gestion-salles | suivi-achats | conges |
 |---|---|---|---|
-| `droits` | 301 / 301 | 755 / 755 | 358 / 358 |
-| `cloisonnement` | 104 / 104 | 159 / 159 | 195 / 195 |
-| `validation` (contraintes) | 17 / 17 | 49 / 49 | 17 / 17 |
-| `agregats` | 8 / 8 | 18 / 18 | 66 / 66 |
+| `droits` | **301 / 301** | **755 / 755** | **358 / 358** |
+| `cloisonnement` | **104 / 104** | **159 / 159** | **195 / 195** |
+| `validation` (contraintes) | **17 / 17** | **49 / 49** | **17 / 17** |
+| `agregats` | **8 / 8** | **18 / 18** | **66 / 66** |
 | `anonyme` | 8 / 10 | 15 / 17 | 8 / 10 |
-| `transitions` | 22 / 110 | 34 / 272 | 24 / 120 |
-| `reference` | 31 / 41 | 67 / 76 | 37 / 73 |
+| `transitions` | 22 / 110 | 34 / 272 | 32 / 160 |
+| `reference` | 31 / 41 | 67 / 76 | 39 / 73 |
 
-Les manques d'`anonyme` sont `/api/tasks` et `/api/notifications` (étape 3) ; ceux de `transitions` et
-`reference`, le workflow et les îlots absents.
+Les quatre familles demandées sont à 100 % sur les trois applications. Manques restants, tous de l'étape 3 :
+`anonyme` (`/api/tasks`, `/api/notifications`), `transitions`, `reference` (`_allowed`, tâches, visibilité des
+approbateurs). Rang 5 (gestion-salles) : `pasDeChevauchement` « échouée » (son scénario tenu à l'écart passe par
+une transition), `liberer-salles` et `managerOf` absentes, `sameStructureAs` « sans scénario ».
 
-Comparaison différentielle en boîte noire avec la référence (`npm run essayer`, ports 18300/18310/18320 contre
-18301/18311/18321 ; script temporaire, non gardé), pour tous les personas des trois applications :
+Comparaison différentielle en boîte noire avec la référence : `cibles/dotnet-react/outils/comparer-avec-reference.sh`
+(référence 18300, hôte .NET 18301, `comparer-reference.mjs` commun aux deux cibles, options `--messages-libres
+--sans-processus`). Gestion-salles, tous les personas : **4527 requêtes, aucun écart non expliqué** ; 19
+identifiants de données d'essai appariés (par `_ref` ou clé métier, écart 16) ; écarts expliqués : 879 messages par
+défaut (écart 21), 267 `_allowed.transitions`/`unavailable`/`_approval` (étape 3), 112 visibilité de l'approbateur
+(étape 3), 15 tris sur l'identifiant (écart 22), 1 îlot de processus absent (étape 3). Même outil contre Java
+(`cibles/spring-react/outils/comparer-avec-reference.sh --sans-construire`) : 4917 requêtes, aucun écart non
+expliqué — pas de régression.
+
+Comparaison des trois applications (contrôle de l'étape, avant la sortie, script temporaire non gardé) :
 
 - `/api/meta/public`, `/api/meta/app` et **`/api/openapi.json` identiques**, ordre des clés compris ;
   `/api/meta/session` identique à l'identifiant de la fiche près (identifiants opaques, dérivés autrement) ;
-- listes, lectures et défauts de toutes les entités : seules différences, le workflow (`_allowed.transitions`,
-  `unavailable`, visibilité des approbateurs) et les îlots absents ;
-- une cinquantaine de requêtes d'erreur (chemins, méthodes, corps, droits, paramètres, agrégats, fichiers,
-  API déclarées, essai) : même statut et même `code` partout, sauf `POST /api/essai/observer` sans `entity`
-  (la référence répond `404` « entité inconnue : undefined », la cible `400` « entity est attendu » : point
-  d'essai, laissé ainsi).
+- `POST /api/essai/observer` sans `entity` : la référence répond `404` « entité inconnue : undefined », la cible
+  `400` « entity est attendu » (point d'essai, hors comparaison outillée, laissé ainsi).
 
 Choix de la cible :
 
@@ -251,6 +279,36 @@ socle Java.
 15. **Fichier relu.** En-tête `Content-Disposition: inline; filename*=UTF-8''…` et `404` « fichier inconnu »
     pour qui n'a pas le droit de le lire. **Correction** : table « Notifications et fichiers ».
 
+Écarts constatés au contrôle de sortie de l'étape 2 (scénarios, contrôles dérivés, comparaison outillée), tous
+observés en boîte noire avant d'ouvrir le code de la référence ou du socle Java :
+
+16. **Identifiants des données d'essai.** L'outil de comparaison supposait des identifiants égaux d'une mise en
+    œuvre à l'autre ; `docs/execution.md` ne garantit que leur opacité, et la cible les dérive autrement (2478
+    requêtes en écart au premier passage). **Correction de l'outil**, pas de la spécification :
+    `comparer-reference.mjs` apparie les identifiants (refs rendues par `/api/essai/reinitialiser`, puis clé
+    métier par `observer` côté référence et `resoudre` côté cible) et compare à cette substitution près.
+17. **Filtre hors du sous-ensemble traduisible, même constant.** La référence refuse (`400`) `{"+": [1]}` ou
+    `map` dans le paramètre `filter` ; la cible les évaluait. Contrôle syntaxique à l'exécution non écrit.
+    **Correction** : `docs/expressions.md`, « Sous-ensemble traduisible en requête » (dernier paragraphe) ;
+    défaut de la cible corrigé (`Expressions/SousEnsembleTraduisible.cs`).
+18. **Ordre de lecture du paramètre `filter`.** Liste : `404` entité, puis filtre illisible (JSON) `400`, puis
+    droits `403` ; liste d'une relation : `403`, `404`, relation inconnue `404`, relation non lisible `403`
+    (contrôle absent de la cible), filtre `400` ; agrégat : `403` d'abord. **Correction** : `docs/contrat-api.md`,
+    « Lecture du paramètre filter ».
+19. **Échelle d'un agrégat.** `scale` sur toutes les colonnes `decimal`/`amount` : `0` pour un décimal sans
+    `scale` déclarée (la cible omettait la clé), `2` par défaut pour un montant, `+2` pour `avg`.
+    **Correction** : `docs/contrat-api.md` (agrégats), `docs/conception-agregats.md`.
+20. **Côté non porteur d'une relation à la création.** La référence l'ignore (une valeur mal formée donne
+    `format`) ; la cible le refusait (`400`). À la modification, `400` des deux côtés. **Correction** :
+    `docs/execution.md`, création, étape 2.
+21. **Messages par défaut.** 879 réponses d'erreur ne diffèrent que par le texte (`vous ne pouvez pas modifier
+    <affichage>` contre « cet enregistrement de … », « dépasse N caractères » contre « ne doit pas dépasser »,
+    « la valeur « X » » d'un unique, préfixe « filtre : », messages d'agrégats). **Correction** :
+    `docs/contrat-api.md`, « Erreurs » : seuls statut, `code`, et pour chaque erreur `path`, `code`, `rule`
+    sont garantis ; option `--messages-libres` de l'outil.
+22. **Tri sur l'identifiant.** `sort=id` (ou `….id`) donne un ordre différent : écart permis (identifiants
+    opaques), classé par l'outil (raison `triIdentifiant`).
+
 Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs) :
 
 - **Précision d'un instant sous la milliseconde** : la référence calcule en nombres binaires (deux instants à
@@ -258,8 +316,7 @@ Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs
 - *Réglé à la relecture* — **écriture d'un instant calculé** (`now`) : la référence et le socle Java écrivent
   `2027-01-01T00:00:00.000Z` (UTC, à la milliseconde) ; `docs/expressions.md` le dit maintenant et la cible
   s'y range. *Réglé à l'étape 2* — écriture des dates-heures servies par l'API : écart 6.
-- **Messages d'erreur** : seuls statut et `code` sont comparés ; certains `detail` diffèrent (ex. regroupement
-  sur un texte multiligne : « texte long » dans la référence, « texte multiligne » ici).
+- *Réglé au contrôle de sortie de l'étape 2* — **messages d'erreur** : écart 21.
 - **Schéma de sécurité OpenAPI hors essai** (`bearer`) : invérifiable, la référence ne tourne qu'à l'essai.
 - **Casse hors de l'ASCII courant** : `in` minuscule par `ToLowerInvariant`, qui laisse `İ` (U+0130) tel
   quel, alors que la référence (`toLowerCase`) en fait `i̇` : `{"in": ["i", "İstanbul"]}` vaut vrai en JS,
@@ -312,6 +369,22 @@ script SQL contre `OutilMigrations initiale` (identique sur les trois applicatio
   signale).
 - Hôte : un projet `Sdk.Web` qui inclut des `.cs` hors de son dossier (îlots) par `<Compile Include>` ; les
   fichiers `defar/` et `publication/` y sont ignorés par git.
+- `cible.js` assemble dans le dossier de sortie un `.csproj` dont la `ProjectReference` vers le socle est un
+  **chemin absolu** (le dossier de sortie est quelconque) : à remplacer par un paquet NuGet à l'étape 4. Il garde
+  `bin/`, `obj/`, `publication/` d'un assemblage à l'autre (publication incrémentale).
+- `demarrer` (chaîne de fabrication) lance l'hôte en `Essai` sur le schéma `fabrication` (et non `essai`) d'une
+  base `defar_dotnet_<application>` créée au besoin dans la grappe locale (`postgres-local.sh`) : il recrée ce
+  schéma à chaque démarrage. `DEFAR_PG` et `Defar__Schema` le remplacent.
+- `comparer-avec-reference.sh` : le « Terminated » en fin de sortie vient de l'arrêt des deux serveurs (trap),
+  pas d'un échec. L'outil commun est `cibles/spring-react/outils/comparer-reference.mjs` : toute nouvelle option
+  doit garder le comportement par défaut de la cible Java (`--messages-libres`, `--sans-processus` sont
+  facultatives).
+- `--sans-processus` retire `_allowed.transitions`, `_allowed.unavailable` et `_approval`, et classe les
+  réponses sur un enregistrement attendu par un approbateur (listes `observer` des personas) : les listes et
+  agrégats de ces personas ne sont donc pas tout à fait comparés tant que l'étape 3 n'est pas faite. À retirer
+  du script à l'étape 3 (`--avec-processus`).
+- Les îlots `PasDeChevauchement` et `SameStructureAs` sont portés à la main depuis la référence, hors atelier,
+  holdouts non cachés (consigné dans `provenance.json`) : l'atelier devra les reprendre (étape 4).
 
 ## Reste à faire
 
@@ -319,10 +392,13 @@ script SQL contre `OutilMigrations initiale` (identique sur les trois applicatio
   appelés par le moteur : `Permissions`, `Approbation`, `ConditionApprobateur`, `FiltreIntegre`, `Cree`,
   `Modifie`, `Supprime`, `Charge`, `Livrer` ; et pour l'API et l'essai : `Attendus`, `Echeances`,
   `EmettreEssai`, `Journal`). Routes à ajouter : `…/{id}/transitions/{t}` et `…/validate`, `/api/tasks`,
-  `/api/notifications` (+ `count`, `read`). Contrôle : les 15 scénarios restants de `gestion-salles` moins les 3
-  de `pasDeChevauchement`, familles `transitions` et `anonyme` à 100 %.
+  `/api/notifications` (+ `count`, `read`). Contrôle : les 13 scénarios workflow de `gestion-salles` (liste à
+  l'étape 2), familles `transitions`, `anonyme` et `reference` à 100 % par `npm run fabriquer`, comparaison
+  `comparer-avec-reference.sh --avec-processus` sans écart non expliqué. Îlots de processus à porter :
+  `rh-socle:managerOf`, réaction `liberer-salles`.
 - API déclarées : opérations `transition` et `custom` (`500 not-implemented` aujourd'hui) avec l'étape 3.
-- Étape 4 : `cible.js` (assembler, construire, démarrer) pour que `npm run fabriquer -- … --cible
-  ./cibles/dotnet-react/cible.js` aille au-delà du rang 2 ; îlots portés par l'atelier ; OIDC (le
-  `securitySchemes` `bearer` de l'OpenAPI hors essai est à confronter au socle Java).
+- Étape 4 : conditionnement (paquet NuGet du socle au lieu du chemin absolu, gabarit), `verifierIlot` et îlots
+  par l'atelier (dont ceux de `suivi-achats` et `conges`), migrations, OIDC (le `securitySchemes` `bearer` de
+  l'OpenAPI hors essai est à confronter au socle Java), interface web.
+- Point d'essai laissé : `POST /api/essai/observer` sans `entity` (`404` référence, `400` cible).
 - Étape 5 : voir le plan.

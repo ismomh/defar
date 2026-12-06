@@ -23,10 +23,10 @@ public sealed partial class MoteurDonnees
 
     /// <summary>
     /// Lit le corps d'une écriture : un membre inconnu ou caché est refusé (<c>400</c>), de même que le côté non
-    /// porteur d'une relation ; <c>id</c> et les propriétés <c>_…</c> sont ignorés ; une valeur mal formée donne une
+    /// porteur d'une relation à la modification (ignoré à la création, sauf valeur mal formée) ; <c>id</c> et les propriétés <c>_…</c> sont ignorés ; une valeur mal formée donne une
     /// erreur <c>format</c> mise de côté. <paramref name="lienIgnore"/> : le lien d'un enfant vers son parent.
     /// </summary>
-    internal Corps LireCorps(Operation op, Entite e, JsonObject? corps, string? lienIgnore = null, bool enfant = false)
+    internal Corps LireCorps(Operation op, Entite e, JsonObject? corps, string? lienIgnore = null, bool enfant = false, bool creation = false)
     {
         var resultat = new Corps();
         foreach (var (nom, noeud) in corps ?? [])
@@ -50,7 +50,20 @@ public sealed partial class MoteurDonnees
                 continue;
             }
             if (membre is Relation relation && !Porteur.PorteLaRelation(e, relation))
+            {
+                // À la création, le côté non porteur reçu est ignoré (une valeur mal formée reste une erreur format) ;
+                // à la modification, il est refusé (docs/execution.md, « Écriture »).
+                if (creation)
+                {
+                    if (Convertir(op, membre, noeud, out _) is { } malForme)
+                    {
+                        resultat.Formats.Add(new ErreurChamp(nom, "format", $"« {membre.Label} » : {malForme}"));
+                        resultat.MalFormes.Add(nom);
+                    }
+                    continue;
+                }
                 throw ErreurMoteur.Requete($"« {membre.Label} » ne s'écrit pas depuis « {e.Name} » : il se renseigne sur « {Modele.Entite(relation.Target).Name} »");
+            }
             if (Convertir(op, membre, noeud, out var valeur) is { } message)
             {
                 resultat.Formats.Add(new ErreurChamp(nom, "format", $"« {membre.Label} » : {message}"));
@@ -218,7 +231,7 @@ public sealed partial class MoteurDonnees
         var roles = ExigerAcces(op, e);
         if (!op.Session.EstSysteme && !roles.Any(r => r.Droit.Create))
             throw ErreurMoteur.Interdit($"vous ne pouvez pas créer de {Minuscule(e.Label.Singular)}");
-        var corps = LireCorps(op, e, json);
+        var corps = LireCorps(op, e, json, creation: true);
         var brouillon = new EnregistrementStocke { Id = Guid.NewGuid().ToString("D") };
         foreach (var membre in e.Membres)
         {

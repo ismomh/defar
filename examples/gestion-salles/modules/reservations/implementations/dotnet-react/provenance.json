@@ -1,0 +1,11 @@
+{
+  "reservations:rules.pasDeChevauchement": {
+    "auteur": "agent de code",
+    "commande": "à la main, hors atelier (chantier dotnet-react, étape 2)",
+    "date": "2026-12-06T16:38:21.823Z",
+    "essais": 1,
+    "empreinte": "20ed0fd2379fb20a53abecf0a399b1bf678f06d4e0595ef93331d8e946ec1b65",
+    "relecture": null,
+    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+  }
+}

@@ -146,6 +146,7 @@ public sealed partial class MoteurDonnees
         foreach (var c in cheminsFiltre.Where(c => c.Contains('.')))
             if (SuiteIllisible(op, e, c, partout: true) is { } refus)
                 throw refus.Statut == 403 ? ErreurMoteur.Interdit($"agrégat sur un attribut que vous ne pouvez pas lire partout : {c}") : refus;
+        ControlerSousEnsemble(filtre, "d'un agrégat");
 
         if (analyseSeule) return null;
 
@@ -292,11 +293,12 @@ public sealed partial class MoteurDonnees
     }
 
     /// <summary>Échelle d'un attribut numérique pour l'agrégat : la sienne, 0 pour un entier, 2 pour un montant sans échelle.</summary>
-    private static int? Echelle(Attribut a) => a.Type switch
+    /// <summary>Échelle d'un attribut mesuré : 0 pour un entier ou un décimal sans échelle déclarée, 2 pour un montant sans échelle.</summary>
+    private static int Echelle(Attribut a) => a.Type switch
     {
-        "integer" => 0,
         "amount" => a.Options.Scale ?? 2,
-        _ => a.Options.Scale,
+        "decimal" => a.Options.Scale ?? 0,
+        _ => 0,
     };
 
     private Objet DescriptionDeColonne(ColonneAgregat c)
@@ -321,14 +323,14 @@ public sealed partial class MoteurDonnees
             {
                 o["type"] = a.Type == "amount" ? "amount" : "decimal";
                 if (a.Type == "amount" && (a.Options.Currency ?? Modele.App.Locale.Currency) is { } devise) o["currency"] = devise;
-                o["scale"] = (decimal)((Echelle(a) ?? 0) + 2);
+                o["scale"] = (decimal)(Echelle(a) + 2);
             }
             else
             {
                 o["type"] = a.Type;
                 if (a.Type == "enum") o["enum"] = a.Enum;
                 if (a.Type == "amount" && (a.Options.Currency ?? Modele.App.Locale.Currency) is { } devise) o["currency"] = devise;
-                if (a.Type is "decimal" or "amount" && Echelle(a) is { } s) o["scale"] = (decimal)s;
+                if (a.Type is "decimal" or "amount") o["scale"] = (decimal)Echelle(a);
             }
         }
         return o;
@@ -369,7 +371,7 @@ public sealed partial class MoteurDonnees
             {
                 "countDistinct" => $"COUNT(DISTINCT {sql})",
                 "sum" => $"COALESCE(SUM({sql}), 0)",
-                "avg" => $"ROUND(AVG({sql})::numeric, {(Echelle(c.Attribut!) ?? 0) + 2})",
+                "avg" => $"ROUND(AVG({sql})::numeric, {Echelle(c.Attribut!) + 2})",
                 "min" => $"MIN({sql})",
                 _ => $"MAX({sql})",
             });
@@ -432,7 +434,7 @@ public sealed partial class MoteurDonnees
                     "countDistinct" => (decimal)valeurs.Select(x => Valeurs.Ecrire(x)).Distinct(StringComparer.Ordinal).Count(),
                     "sum" => valeurs.OfType<decimal>().Sum(),
                     "avg" => valeurs.OfType<decimal>().ToList() is { Count: > 0 } nombres
-                        ? Math.Round(nombres.Sum() / nombres.Count, (Echelle(c.Attribut!) ?? 0) + 2, MidpointRounding.AwayFromZero)
+                        ? Math.Round(nombres.Sum() / nombres.Count, Echelle(c.Attribut!) + 2, MidpointRounding.AwayFromZero)
                         : null,
                     "min" => valeurs.Count == 0 ? null : valeurs.Aggregate((a, b) => Comparaison.ComparerValeurs(a!, b!) <= 0 ? a : b),
                     _ => valeurs.Count == 0 ? null : valeurs.Aggregate((a, b) => Comparaison.ComparerValeurs(a!, b!) >= 0 ? a : b),

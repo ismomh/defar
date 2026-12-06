@@ -75,4 +75,6 @@ Un filtre (règle d'usage `filter`, filtre d'un rôle, filtre d'un écran, param
 
 Tout autre opérateur dans un filtre est une erreur du validateur (`filtre-non-traduisible`). L'égalité avec `null` se traduit par « est vide » ; les comparaisons gardent le sens ci-dessus (fausses sur une valeur vide).
 
+Le paramètre `filter` d'une liste ou d'un agrégat (que le validateur ne voit pas) subit le même contrôle, **syntaxique**, à l'exécution : un opérateur hors de cette liste (`===` et `!==` comptent comme `==` et `!=`), **même dans une sous-expression qui ne lit pas l'enregistrement** (`{"+": [1]}`, `{"map": [[1], {"var": ""}]}`), ou admis sous une forme non traduisible (`var` vide ou avec une valeur par défaut, `in` vers autre chose qu'une liste littérale ou une variable, `hasRole` sur un rôle calculé) est refusé (`400`, le message nomme l'opérateur). Les paramètres d'un appel `rule` sont contrôlés de même. Ce contrôle vient après ceux des attributs cités (inconnu `400`, illisible `403`).
+
 Un même filtre doit sélectionner les mêmes enregistrements qu'il soit évalué en mémoire ou traduit : les vecteurs `tests/vecteurs/filtres.json` le vérifient sur chaque cible.

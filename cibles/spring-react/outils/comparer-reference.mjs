@@ -1,10 +1,19 @@
 #!/usr/bin/env node
-// Comparaison différentielle du socle spring-react avec le moteur de référence : les mêmes requêtes
-// sont envoyées aux deux serveurs, en mode essai, et leurs réponses comparées (statut, corps), aux
-// identifiants des enregistrements créés près. Les deux serveurs tournent déjà sur le même projet
-// (outils/comparer-avec-reference.sh les lance).
+// Comparaison différentielle d'un socle (spring-react, dotnet-react…) avec le moteur de référence : les mêmes
+// requêtes sont envoyées aux deux serveurs, en mode essai, et leurs réponses comparées (statut, corps), aux
+// identifiants près (enregistrements créés, et données d'essai appariées par `_ref` et clé métier). Les deux
+// serveurs tournent déjà sur le même projet (outils/comparer-avec-reference.sh de chaque cible les lance).
 //
-//   node outils/comparer-reference.mjs [--reference http://127.0.0.1:18209] [--socle http://127.0.0.1:18201] [--details]
+//   node outils/comparer-reference.mjs [--reference http://127.0.0.1:18209] [--socle http://127.0.0.1:18201]
+//                                      [--messages-libres] [--sans-processus] [--details]
+//
+// --messages-libres : un écart qui ne porte que sur le texte d'un message (`detail`, `errors[].message`), à
+//   statut, `code`, chemins et codes d'erreur égaux, est compté à part (les messages par défaut ne sont pas
+//   garantis mot pour mot : docs/contrat-api.md, « Erreurs »).
+// --sans-processus : pour un socle qui n'a pas encore de moteur de processus (dotnet-react avant son étape 3) :
+//   la partie « processus » n'est pas jouée, et ce qui en dépend dans les autres réponses est compté à part
+//   (`_allowed.transitions` et `.unavailable`, `_approval`, enregistrements que la référence montre à un approbateur
+//   attendu, parties à implémenter d'usage approver, reaction ou api).
 //
 // Les requêtes viennent du modèle (servi par /api/meta/app et /api/essai/personas) : pour chaque
 // persona, lectures, listes (tri, filtre, recherche, pagination, fields, screen), valeurs par défaut,
@@ -18,23 +27,123 @@ const { values: options } = parseArgs({
   options: {
     reference: { type: 'string', default: 'http://127.0.0.1:18209' },
     socle: { type: 'string', default: 'http://127.0.0.1:18201' },
+    'messages-libres': { type: 'boolean', default: false },
+    'sans-processus': { type: 'boolean', default: false },
     details: { type: 'boolean', default: false },
   },
 });
 
-// Écarts expliqués : ils tiennent à un choix du socle signalé dans cibles/spring-react/AVANCEMENT.md.
-// Ils sont comptés à part, jamais tus.
+// Écarts expliqués : ils tiennent à un choix du socle signalé dans son AVANCEMENT.md, ou à ce que la
+// spécification ne garantit pas. Ils sont comptés à part, jamais tus.
 const RAISONS = {
   calcule: 'attribut calculé dans un filtre ou un tri : refusé par le socle (aucune colonne), évalué en mémoire par la référence',
+  message: 'texte d\'un message par défaut (detail, errors[].message), à statut, code, chemins et codes égaux : non garanti mot pour mot (--messages-libres)',
+  triIdentifiant: 'tri sur un identifiant : seul le caractère opaque des identifiants est garanti, les mêmes enregistrements viennent dans un autre ordre',
+  permissions: 'processus absent (--sans-processus) : _allowed.transitions, _allowed.unavailable et _approval',
+  approbateur: 'processus absent (--sans-processus) : enregistrement que la référence montre à son approbateur attendu',
+  ilotsProcessus: 'processus absent (--sans-processus) : parties à implémenter d\'usage approver, reaction ou api',
 };
+
+/** Ce que sait la comparaison pour expliquer un écart : approbateurs attendus (référence), par persona et entité. */
+const connu = { attentes: new Map() };
+
+const copie = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const egales = (a, b) => differences(a, b).length === 0;
+
+/** Retire `_allowed.transitions`, `_allowed.unavailable` et `_approval` d'un enregistrement ou d'une page. */
+function sansPermissionsDeProcessus(corps) {
+  const retirer = (enr) => {
+    if (estObjet(enr?._allowed)) {
+      delete enr._allowed.transitions;
+      delete enr._allowed.unavailable;
+    }
+    if (estObjet(enr)) delete enr._approval;
+  };
+  const c = copie(corps);
+  if (estObjet(c)) {
+    retirer(c);
+    if (Array.isArray(c.items)) c.items.forEach(retirer);
+  }
+  return c;
+}
+
+/** Retire les textes des messages, si les deux réponses ont le même statut, le même code et les mêmes erreurs. */
+function sansMessages(reference, socle) {
+  const a = reference.corps;
+  const b = socle.corps;
+  if (!estObjet(a) || !estObjet(b) || reference.status !== socle.status || a.code !== b.code) return null;
+  const ea = a.errors ?? [];
+  const eb = b.errors ?? [];
+  if (!Array.isArray(ea) || !Array.isArray(eb) || ea.length !== eb.length) return null;
+  if (ea.some((e, i) => e?.path !== eb[i]?.path || e?.code !== eb[i]?.code || e?.rule !== eb[i]?.rule)) return null;
+  const nettoyer = (c) => {
+    const r = copie(c);
+    if (reference.status >= 400) delete r.detail;
+    if (Array.isArray(r.errors)) r.errors = r.errors.map(({ message, ...reste }) => reste);
+    return r;
+  };
+  return { reference: { ...reference, corps: nettoyer(a) }, socle: { ...socle, corps: nettoyer(b) } };
+}
+
+/** Entité visée par un chemin de données (`/api/data/m/E…` → `m:E`), et l'identifiant qui suit éventuellement. */
+function cibleDuChemin(chemin) {
+  const m = /^\/api\/data\/([^/]+)\/([^/?]+)(?:\/([^/?]+))?(?:\/([^/?]+))?/.exec(chemin);
+  return m ? { entite: `${m[1]}:${m[2]}`, id: m[3], suite: m[4] } : null;
+}
 
 /**
  * Retire d'une paire de réponses ce qu'expliquent des différences connues ; rend les réponses à comparer
  * et les raisons retenues (sans réponses : l'écart entier est expliqué).
  */
-function expliquer(reference, socle) {
+function expliquer(reference, socle, { methode, chemin, requete = {}, persona = null } = {}) {
   if (reference.status === 200 && socle.status === 400 && /attribut calculé/.test(socle.corps?.detail ?? '')) return { raisons: [RAISONS.calcule] };
-  return { reference, socle, raisons: [] };
+  if (egales(reference, socle)) return { reference, socle, raisons: [] };
+  const raisons = [];
+  let [a, b] = [reference, socle];
+
+  if (options['sans-processus']) {
+    if (chemin === '/api/essai/non-implementes' && Array.isArray(b.corps?.items)) {
+      const items = b.corps.items.filter((x) => !['approver', 'reaction', 'api'].includes(x.usage));
+      if (items.length !== b.corps.items.length) {
+        b = { ...b, corps: { ...b.corps, items } };
+        raisons.push(RAISONS.ilotsProcessus);
+      }
+    }
+    const [pa, pb] = [{ ...a, corps: sansPermissionsDeProcessus(a.corps) }, { ...b, corps: sansPermissionsDeProcessus(b.corps) }];
+    if (differences(pa, pb).length < differences(a, b).length) {
+      [a, b] = [pa, pb];
+      raisons.push(RAISONS.permissions);
+    }
+    // Ce que la référence montre à un approbateur attendu : sans processus, le socle ne le montre pas.
+    const cible = ['GET', 'PATCH', 'DELETE'].includes(methode) ? cibleDuChemin(chemin) : null;
+    const parEntite = persona && cible ? connu.attentes.get(persona) : null;
+    // Une liste liée (…/{id}/{relation}) montre une autre entité : toutes les attentes de la persona comptent.
+    const attendus = !parEntite ? null : cible.suite ? new Set([...parEntite.values()].flatMap((x) => [...x])) : parEntite.get(cible.entite);
+    if (attendus?.size && !egales(a, b)) {
+      const montre = (c) => (Array.isArray(c?.items) ? c.items.some((x) => attendus.has(x?.id)) : attendus.has(c?.id));
+      const lecture = cible.id && !cible.suite && cible.id !== 'aggregate' && cible.id !== 'defaults';
+      if ((lecture && attendus.has(cible.id)) || cible.id === 'aggregate' || montre(a.corps) || a.corps?.total !== b.corps?.total) {
+        return { raisons: [...raisons, RAISONS.approbateur] };
+      }
+    }
+  }
+
+  // Tri sur un identifiant : mêmes enregistrements, ordre propre à chaque serveur.
+  const tri = String(requete.sort ?? '').split(',').map((x) => x.replace(/^-/, '').trim());
+  if (tri.some((t) => t === 'id' || t.endsWith('.id')) && Array.isArray(a.corps?.items) && Array.isArray(b.corps?.items) && a.status === b.status) {
+    const range = (c) => ({ ...c, items: [...c.items].sort((x, y) => String(x?.id).localeCompare(String(y?.id))) });
+    const [ta, tb] = [{ ...a, corps: range(a.corps) }, { ...b, corps: range(b.corps) }];
+    if (egales(ta, tb)) return { raisons: [...raisons, RAISONS.triIdentifiant] };
+  }
+
+  if (options['messages-libres'] && !egales(a, b)) {
+    const nettoyees = sansMessages(a, b);
+    if (nettoyees && differences(nettoyees.reference, nettoyees.socle).length < differences(a, b).length) {
+      [a, b] = [nettoyees.reference, nettoyees.socle];
+      raisons.push(RAISONS.message);
+    }
+  }
+  return egales(a, b) ? { raisons } : { reference: a, socle: b, raisons };
 }
 
 /**
@@ -75,20 +184,36 @@ class Paire {
   constructor() {
     this.versSocle = new Map();
     this.versReference = new Map();
+    // Identifiants des données d'essai : seul leur caractère opaque est garanti (docs/execution.md, « Données »),
+    // une cible peut donc les dériver autrement que la référence. Ils sont appariés une fois (par `_ref` et par
+    // clé métier) et gardés d'une réinitialisation à l'autre, puisque chaque serveur les redonne à l'identique.
+    this.fixes = { versSocle: new Map(), versReference: new Map() };
+    this.apparies = new Set(); // identifiants (côté référence) des données d'essai appariés, mêmes identifiants compris
     this.comparaisons = 0;
     this.ecarts = [];
     this.expliques = new Map();
   }
 
   oublier() {
-    this.versSocle.clear();
-    this.versReference.clear();
+    this.versSocle = new Map(this.fixes.versSocle);
+    this.versReference = new Map(this.fixes.versReference);
   }
 
-  associer(idReference, idSocle) {
-    if (typeof idReference !== 'string' || typeof idSocle !== 'string' || idReference === idSocle) return;
+  associer(idReference, idSocle, { fixe = false } = {}) {
+    if (typeof idReference !== 'string' || typeof idSocle !== 'string') return;
+    if (fixe) this.apparies.add(idReference);
+    if (idReference === idSocle) return;
     this.versSocle.set(idReference, idSocle);
     this.versReference.set(idSocle, idReference);
+    if (fixe) {
+      this.fixes.versSocle.set(idReference, idSocle);
+      this.fixes.versReference.set(idSocle, idReference);
+    }
+  }
+
+  /** Apparie les enregistrements nommés (`_ref`) que rendent les deux réinitialisations. */
+  associerLesRefs(reference, socle) {
+    for (const [nom, r] of Object.entries(reference?.refs ?? {})) this.associer(r?.id, socle?.refs?.[nom]?.id, { fixe: true });
   }
 
   /** Remplace, dans une valeur, des identifiants selon une table (identifiant entier, ou ses six derniers caractères en fin de texte). */
@@ -115,10 +240,11 @@ class Paire {
       corps: appelOptions.corps === undefined ? undefined : versSocle(appelOptions.corps),
     });
     if (reference.status === 201 && socle.status === 201) this.associer(reference.corps?.id, socle.corps?.id);
+    if (chemin === '/api/essai/reinitialiser' && reference.status === 200 && socle.status === 200) this.associerLesRefs(reference.corps, socle.corps);
     if (IDENTIFIANTS_PROPRES.test(chemin)) this.apparier(reference.corps, socle.corps);
     const vu = { status: socle.status, corps: Paire.traduire(socle.corps, this.versReference) };
     this.comparaisons += 1;
-    const explication = expliquer({ status: reference.status, corps: reference.corps }, vu);
+    const explication = expliquer({ status: reference.status, corps: reference.corps }, vu, { methode, chemin, requete: appelOptions.requete, persona: appelOptions.persona });
     for (const raison of explication.raisons) this.expliques.set(raison, (this.expliques.get(raison) ?? 0) + 1);
     if (!explication.reference) return { reference, socle: vu };
     for (const ecart of differences(explication.reference, explication.socle)) {
@@ -214,6 +340,31 @@ async function enregistrementsDe(paire, entites, personas) {
     ids.set(ref, [...vus]);
   }
   return ids;
+}
+
+/**
+ * Apparie les identifiants des données d'essai des deux serveurs par leur clé métier : la clé est lue sur la
+ * référence (`/api/essai/observer`), puis résolue sur le socle (`/api/essai/resoudre`). Rend le nombre
+ * d'enregistrements qui n'ont pu être appariés (sans clé ni `_ref`, ou clé inconnue du socle) : leurs écarts
+ * d'identifiant restent visibles.
+ */
+async function apparierLesDonnees(paire, meta, tous) {
+  let orphelins = 0;
+  for (const [ref, ids] of tous) {
+    const cle = meta.toutes[ref]?.key;
+    for (const id of ids) {
+      if (paire.apparies.has(id)) continue;
+      if (typeof cle !== 'string') { orphelins += 1; continue; }
+      const vu = await appel(options.reference, 'POST', '/api/essai/observer', { corps: { entity: ref, id, paths: [cle] } });
+      let valeur = vu.corps?.values?.[cle];
+      if (estObjet(valeur)) valeur = valeur.key ?? null;
+      const r = valeur === null || valeur === undefined ? null : await appel(options.socle, 'POST', '/api/essai/resoudre', { corps: { entity: ref, key: valeur } });
+      if (r?.status === 200 && typeof r.corps?.id === 'string') paire.associer(id, r.corps.id, { fixe: true });
+      else orphelins += 1;
+    }
+  }
+  paire.oublier();
+  return orphelins;
 }
 
 async function comparerLesLectures(paire, persona, meta, tous) {
@@ -394,7 +545,8 @@ async function comparerGestionSalles(paire, meta, personas) {
   await paire.comparer('salle utilisée par des réservations', 'DELETE', `${S}/${teranga}`, { persona: 'fatou' });
   await paire.comparer('salle sans réservation', 'DELETE', `${S}/${salle.reference.corps?.id}`, { persona: 'fatou' });
   await paire.comparer('salles après suppression', 'GET', S, { persona: 'awa', requete: { sort: 'nom' } });
-  await comparerLeProcessus(paire, personas, { resoudre, baobab, teranga });
+  if (options['sans-processus']) console.log('Processus non comparé (--sans-processus) : transitions, circuits, tâches, notifications, échéances, événements.');
+  else await comparerLeProcessus(paire, personas, { resoudre, baobab, teranga });
 }
 
 /**
@@ -499,6 +651,23 @@ for (const persona of personas) {
   Object.assign(meta.ecrans, app.screens);
 }
 const tous = await enregistrementsDe(paire, meta.toutes, personas);
+const orphelins = await apparierLesDonnees(paire, meta, tous);
+if (options['sans-processus']) {
+  // Approbateurs attendus sur les données d'essai, vus par la référence : persona → entité → identifiants.
+  const parLogin = new Map(Object.entries(annuaire).map(([id, p]) => [p.login, id]));
+  for (const [ref, ids] of tous) {
+    for (const id of ids) {
+      const vu = await appel(options.reference, 'POST', '/api/essai/observer', { corps: { entity: ref, id, paths: [] } });
+      for (const login of vu.corps?.awaiting ?? []) {
+        const persona = parLogin.get(login) ?? login;
+        if (!connu.attentes.has(persona)) connu.attentes.set(persona, new Map());
+        const parEntite = connu.attentes.get(persona);
+        if (!parEntite.has(ref)) parEntite.set(ref, new Set());
+        parEntite.get(ref).add(id);
+      }
+    }
+  }
+}
 for (const persona of personas) {
   await paire.reinitialiser();
   await comparerLesLectures(paire, persona, meta, tous);
@@ -507,6 +676,8 @@ for (const persona of personas) {
 await comparerGestionSalles(paire, meta, personas);
 
 console.log(`${paire.comparaisons} requêtes comparées, ${personas.length} personas, ${Object.keys(meta.toutes).length} entités.`);
+const traduits = paire.fixes.versSocle.size;
+if (traduits || orphelins) console.log(`  identifiants des données d'essai : ${traduits} apparié(s) par _ref ou clé métier${orphelins ? `, ${orphelins} non apparié(s)` : ''}`);
 for (const [raison, nombre] of paire.expliques) console.log(`  écart expliqué ${nombre} fois — ${raison}`);
 if (paire.ecarts.length) {
   // Un écart par requête, avec ses premières différences.
