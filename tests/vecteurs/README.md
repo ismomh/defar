@@ -1,4 +1,4 @@
-# Vecteurs de conformité des expressions
+# Vecteurs de conformité des expressions et des agrégats
 
 Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/expressions.md`](../../docs/expressions.md). Ils ne dépendent d'aucun langage : ce sont des données.
 
@@ -6,6 +6,7 @@ Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/
 |---|---|
 | `expressions.json` | une expression, des données, la valeur attendue (ou une erreur attendue) |
 | `filtres.json` | un filtre, des enregistrements, les identifiants des enregistrements retenus |
+| `agregats.json` | des enregistrements typés, une requête d'agrégat, les rangées attendues ([`docs/contrat-api.md`](../../docs/contrat-api.md), « Agrégat ») |
 
 ## Règle du jeu
 
@@ -52,7 +53,7 @@ Comment rejouer un vecteur :
 
 - **Contexte.** Sans `fuseau`, le fuseau est `UTC`. Sans `utilisateur`, personne n'est connecté : `currentUser` vaut `null`, `hasRole` est faux. Un utilisateur peut n'avoir aucun enregistrement lié (`"enregistrement": null`). Tout vecteur qui emploie `today` ou `now` donne son `horloge` ; elle ne bouge pas pendant l'évaluation.
 - **Données.** Un attribut absent de `donnees` vaut `null`. Un enregistrement lié est un objet imbriqué qui porte son `id` ; une relation vers plusieurs enregistrements est une liste.
-- **Natures.** Les vecteurs ne portent pas de modèle : la nature d'une chaîne se lit à sa forme. `AAAA-MM-JJ` est une date, une chaîne ISO 8601 avec l'heure (`2027-01-11T09:00:00Z`, `2027-01-11T10:00:00+01:00`) est un instant, `HH:MM:SS` est une heure, tout le reste est un texte.
+- **Natures.** Les vecteurs ne portent pas de modèle : la nature d'une chaîne se lit à sa forme. `AAAA-MM-JJ` est une date, une chaîne ISO 8601 avec l'heure (`2027-01-11T09:00:00Z`, `2027-01-11T10:00:00+01:00`) est un instant, `HH:MM` ou `HH:MM:SS` est une heure, tout le reste est un texte (règle complète : [`docs/expressions.md`](../../docs/expressions.md), « Nature d'une chaîne »).
 - **Comparaison du résultat.** Le résultat doit être égal à `attendu` comme valeur JSON : même type, listes dans le même ordre, objets aux mêmes clés (l'ordre des clés ne compte pas). Deux nombres sont égaux s'ils ont la même valeur : `4` et `4.0`, `2.5` et `2.50` sont le même nombre.
 - **Erreur attendue.** L'évaluation doit échouer ; ni le code ni le message de l'erreur ne sont comparés. Une cible qui refuse l'expression avant de l'exécuter (à la validation, à la traduction) passe le vecteur.
 - **Règles nommées.** Les vecteurs n'ont pas de registre de règles : `rule` n'y apparaît que dans des cas d'erreur. L'appel d'une règle (paramètres évalués sur l'enregistrement courant, règle évaluée avec ces paramètres) est vérifié par `tests/evaluation.test.js`. Un vecteur avec `params` vaut l'évaluation de l'expression d'une règle appelée avec ces paramètres.
@@ -161,6 +162,43 @@ Tous les cas filtrent l'entité `Reservation` du modèle ci-dessous (au format d
   }
 }
 ```
+
+## `agregats.json`
+
+Contrairement aux deux autres fichiers, les agrégats ont besoin d'un modèle : l'ordre d'une énumération, l'échelle d'une moyenne ou le fuseau d'une date-heure ne se lisent pas à la forme d'une valeur. Le fichier porte donc un petit domaine commun et une liste de vecteurs :
+
+```json
+{
+  "enums": { "Categorie": ["HAUTE", "MOYENNE", "BASSE"] },
+  "entites": {
+    "Service": { "display": "libelle", "membres": { "libelle": { "type": "text", "label": "Libellé" } } },
+    "Ligne": { "display": "libelle", "membres": { "quantite": { "type": "integer", "label": "Quantité" }, "service": { "relation": "manyToOne", "target": "Service", "label": "Service" } } }
+  },
+  "vecteurs": [
+    {
+      "nom": "groupe vide : rangé après les autres dans l'ordre croissant",
+      "fuseau": "Europe/Paris",
+      "donnees": { "Service": [], "Ligne": [{ "id": "l1", "categorie": "BASSE" }, { "id": "l2" }] },
+      "requete": { "group": ["categorie"], "measure": ["count"], "sort": ["-count"], "limit": 2 },
+      "rangees": [{ "categorie": "BASSE", "count": 1 }, { "categorie": null, "count": 1 }],
+      "total": 2,
+      "tronque": false
+    }
+  ]
+}
+```
+
+| Champ | Rôle |
+|---|---|
+| `enums`, `entites` | le domaine du module `vecteurs` : membres typés comme dans `domain.json` (`type`, `enum`, `scale`, `currency`), relations `manyToOne` (`relation`, `target`), attribut d'affichage (`display`) |
+| `nom` | ce que le vecteur vérifie (unique) |
+| `fuseau` | fuseau de l'application (UTC par défaut) : il range les date-heures dans un jour, un mois, une année |
+| `donnees` | les enregistrements de chaque entité, avec leur `id` ; une relation s'écrit par l'`id` de l'enregistrement lié ; un attribut absent est vide |
+| `requete` | `group`, `measure`, `sort` (listes), `limit` : les paramètres de `GET …/aggregate` |
+| `rangees`, `total`, `tronque` | le résultat attendu : `rows` dans l'ordre, `total`, `truncated` |
+| `colonnes` | facultatif : la description des colonnes (`columns`) attendue telle quelle |
+
+Comment rejouer un vecteur : l'agrégat porte sur l'entité `Ligne`, calculé par un utilisateur qui voit tout (aucun droit ne s'applique). Une valeur de relation attendue (`{ "id", "_display" }`) se compare par ces deux clés seulement ; les nombres se comparent par valeur. La référence les rejoue dans `tests/execution-agregats.test.js` ; le socle Java en mémoire et sur PostgreSQL (`VecteursAgregatsTest`).
 
 ## Ce que les vecteurs ne fixent pas
 

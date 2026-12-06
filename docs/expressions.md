@@ -23,6 +23,8 @@ Les **vecteurs de conformité** de `tests/vecteurs/` (expression, données, rés
 | relation vers plusieurs enregistrements | liste d'enregistrements |
 | `file`, `image` | objet `{ id, name, size, contentType }`, ou `null` |
 
+**Nature d'une chaîne.** Quand le modèle ne donne pas le type d'une valeur (littéral d'une expression, paramètre, charge utile, vecteur), sa nature se lit à sa forme : `AAAA-MM-JJ` d'un jour qui existe est une date ; `AAAA-MM-JJTHH:MM`, avec ou sans secondes et fraction de seconde, avec ou sans décalage (`Z`, `+01:00`, `+0100`), est un instant (sans décalage, il est lu dans le fuseau de l'application) ; `HH:MM` ou `HH:MM:SS` (fraction de seconde admise) est une heure ; tout le reste est un texte. Deux heures ou deux instants se comparent par leur valeur : `"14:00"` égale `"14:00:00"`. Dans une requête, la nature vient du type de la colonne.
+
 ## Variables
 
 - `{ "var": "participants" }` lit un attribut ou une relation de l'enregistrement courant ; `{ "var": "salle.capacite" }` traverse une relation. Si une étape du chemin vaut `null`, le résultat est `null`. `{ "var": "" }` est l'enregistrement courant.
@@ -40,14 +42,14 @@ JSON Logic hérite des conversions implicites de JavaScript ; elles sont refusé
 4. **Vérité.** Pour `if`, `?:`, `and`, `or`, `!`, `!!` : sont faux `null`, `false`, `0`, `""` et `[]` ; tout le reste est vrai (comme JSON Logic).
 5. **Sous-chaîne sans tenir compte de la casse.** `{ "in": ["comité", texte] }` est vrai si `texte` contient « comité », « Comité » ou « COMITÉ » ; les accents comptent (« comite » n'y est pas). C'est vrai partout, pas seulement dans un filtre : une même expression donne le même résultat en mémoire et en base.
 
-Le reste suit JSON Logic : `and` et `or` rendent le premier opérande décisif, `in` teste l'appartenance à une liste ou la présence d'une sous-chaîne (écart 5 pour la casse), `cat` concatène (`null` compte pour une chaîne vide), `substr` accepte des indices négatifs, `missing` et `missing_some` rendent les noms des variables absentes (`null` ou chaîne vide), `merge` aplatit, `log` rend son argument.
+Le reste suit JSON Logic : `and` et `or` rendent le premier opérande décisif, `in` teste l'appartenance à une liste ou la présence d'une sous-chaîne (écart 5 pour la casse), `cat` concatène (`null` compte pour une chaîne vide), `substr` accepte des indices négatifs (rang et longueur sont des nombres entiers, sinon erreur ; ils comptent des caractères, au sens des points de code Unicode), `missing` et `missing_some` rendent les noms des variables absentes (`null` ou chaîne vide), `merge` aplatit, `log` rend son argument.
 
 ## Opérateurs de la plateforme
 
 | Opérateur | Arguments | Résultat |
 |---|---|---|
 | `today` | — | Date du jour dans le fuseau de l'application |
-| `now` | — | Instant courant |
+| `now` | — | Instant courant, écrit en UTC à la milliseconde (`2027-01-11T09:00:00.000Z`) |
 | `hoursBetween` | deux instants | Nombre d'heures, décimal, du premier au second (négatif si le second précède) ; `null` si un argument vaut `null` |
 | `daysBetween` | deux dates ou instants | Nombre de jours calendaires du premier au second, dans le fuseau de l'application ; `null` si un argument vaut `null` |
 | `currentUser` | — | Enregistrement de l'entité des utilisateurs (`auth.userEntity` du manifeste) lié à l'utilisateur connecté, ou `null` |

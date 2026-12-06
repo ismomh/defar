@@ -27,6 +27,7 @@ import defar.socle.json.Json;
 import defar.socle.modele.ApiDeclaree;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Membre;
+import defar.socle.moteur.Cles;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.Probleme;
 import defar.socle.moteur.Session;
@@ -284,7 +285,7 @@ final class Evenements {
             return v;
         }
         Requete requete = new Requete(moteur.modele(), cible);
-        Map<String, Object> parCle = moteur.magasin().premier(requete.si(moteur.magasin().vaut(requete, cible.membre(cible.cle()), v)));
+        Map<String, Object> parCle = moteur.magasin().premier(requete.si(moteur.magasin().vaut(requete, cible.membre(cible.cle()), Cles.pourRequete(cible, v))));
         return parCle != null ? parCle.get(Magasin.ID) : v;
     }
 

@@ -110,7 +110,8 @@ public final class Chargement {
             return Identifiants.deTexte(e.ref() + "/ref:" + nom);
         }
         if (e.cle() != null && ligne.containsKey(e.cle())) {
-            return Identifiants.deTexte(e.ref() + "/cle:" + Moteur.texte(ligne.get(e.cle())));
+            String cle = Cles.de(e, ligne.get(e.cle()));
+            return Identifiants.deTexte(e.ref() + "/cle:" + (cle != null ? cle : Moteur.texte(ligne.get(e.cle()))));
         }
         long rang = rangs.computeIfAbsent(e.ref(), ref -> moteur.magasin.nombreDeLignes(e));
         rangs.put(e.ref(), rang + 1);
@@ -170,13 +171,17 @@ public final class Chargement {
         if (cible.cle() == null) {
             return null;
         }
+        String voulue = Cles.de(cible, cle);
+        if (voulue == null) {
+            return null;
+        }
         for (EnAttente a : attente) {
-            if (a.entite() == cible && a.ligne().containsKey(cible.cle()) && Moteur.memeJson(a.ligne().get(cible.cle()), cle)) {
+            if (a.entite() == cible && a.ligne().containsKey(cible.cle()) && voulue.equals(Cles.de(cible, a.ligne().get(cible.cle())))) {
                 return a.id();
             }
         }
         Requete requete = new Requete(moteur.modele, cible);
-        Map<String, Object> trouve = moteur.magasin.premier(requete.si(moteur.magasin.vaut(requete, cible.membre(cible.cle()), cle)));
+        Map<String, Object> trouve = moteur.magasin.premier(requete.si(moteur.magasin.vaut(requete, cible.membre(cible.cle()), Cles.pourRequete(cible, cle))));
         return trouve == null ? null : (String) trouve.get(Magasin.ID);
     }
 }

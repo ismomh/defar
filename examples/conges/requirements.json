@@ -222,7 +222,7 @@
     },
     {
       "id": "H19",
-      "text": "Les jours ouvrés du tableau de bord sont ceux des demandes qui touchent le mois, comptés en entier : une demande commencée le mois précédent y compte aussi ses jours de ce mois-là.",
+      "text": "Les jours ouvrés du tableau de bord sont ceux des demandes qui touchent le mois, comptés en entier : une demande à cheval sur deux mois compte tous ses jours ouvrés dans chacun des deux mois, sans répartition.",
       "origin": "assistant", "status": "toConfirm",
       "requirements": ["E14"],
       "realizedBy": ["conges:screens.tableau-absences"],

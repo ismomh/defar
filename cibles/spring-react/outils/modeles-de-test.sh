@@ -12,6 +12,7 @@ DEPOT="$(cd "$CIBLE/../.." && pwd)"
 cd "$DEPOT"
 node bin/resoudre.js examples/gestion-salles -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/gestion-salles"
 node bin/resoudre.js examples/suivi-achats -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/suivi-achats"
+node bin/resoudre.js examples/conges -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/conges"
 node bin/resoudre.js examples/gestion-salles -c examples/catalogue -o "$CIBLE/applications/gestion-salles/src/main/resources/defar"
 node bin/resoudre.js examples/suivi-achats -c examples/catalogue -o "$CIBLE/applications/suivi-achats/src/main/resources/defar"
 node bin/resoudre.js examples/conges -c examples/catalogue -o "$CIBLE/applications/conges/src/main/resources/defar"
@@ -28,3 +29,12 @@ for (const persona of Object.keys(api.traiter({ methode: 'GET', chemin: '/api/es
   writeFileSync(sortie + '/' + persona + '.json', JSON.stringify(doc, null, 2) + '\n');
 }
 " "$CIBLE/socle/src/test/resources/defar/gestion-salles/openapi"
+# Modèle des vecteurs d'agrégats (tests/vecteurs/agregats.json), rejoués par VecteursAgregatsTest.
+node --input-type=module -e "
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { modeleDesVecteurs } from './tests/vecteurs/modele-agregats.js';
+const sortie = process.argv[1];
+mkdirSync(sortie, { recursive: true });
+const doc = JSON.parse(readFileSync('tests/vecteurs/agregats.json', 'utf8'));
+writeFileSync(sortie + '/modele.json', JSON.stringify(modeleDesVecteurs(doc), null, 2) + '\\n');
+" "$CIBLE/socle/src/test/resources/defar/agregats"

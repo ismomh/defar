@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { segments } from './pointeurs.js';
+import { analyserColonne, libelleColonne, listeDe } from './agregats.js';
 
 export const guillemets = (texte) => `« ${texte} »`;
 
@@ -35,7 +36,7 @@ export const COMPOSANTS = {
   field: ['champ', 'm'], input: ['zone de saisie', 'f'], select: ['liste déroulante', 'f'], checkbox: ['case à cocher', 'f'],
   radio: ['choix exclusif', 'm'], switch: ['interrupteur', 'm'], button: ['bouton', 'm'], table: ['tableau', 'm'], list: ['liste', 'f'],
   card: ['carte', 'f'], columns: ['colonnes', 'fp'], col: ['colonne', 'f'], row: ['ligne', 'f'], heading: ['titre', 'm'],
-  tabs: ['onglets', 'mp'], tab: ['onglet', 'm'], modal: ['fenêtre', 'f'], drawer: ['panneau', 'm'], kpi: ['indicateur', 'm'],
+  tabs: ['onglets', 'mp'], tab: ['onglet', 'm'], modal: ['fenêtre', 'f'], drawer: ['panneau', 'm'], kpi: ['indicateur', 'm'], chart: ['graphique', 'm'],
   badge: ['badge', 'm'], alert: ['alerte', 'f'], note: ['note', 'f'], placeholder: ['espace réservé', 'm'], stepper: ['suite d\'étapes', 'f'],
   dropdown: ['menu déroulant', 'm'], toast: ['message', 'm'], avatar: ['avatar', 'm'], accordion: ['accordéon', 'm'],
   progress: ['barre de progression', 'f'], timeline: ['chronologie', 'f'], empty: ['message d\'absence', 'm'], toolbar: ['barre d\'outils', 'f'],
@@ -171,7 +172,23 @@ export function libelleComposant(L, module, ecran, noeud, ancetres = []) {
 export function decrireComposant(L, module, ecran, noeud, ancetres = []) {
   const [nom] = nomComposant(typeNoeud(noeud));
   const libelle = libelleComposant(L, module, ecran, noeud, ancetres);
-  return libelle ? `${nom} ${guillemets(libelle)}` : nom;
+  const agregat = decrireAgregat(L, module, ecran, noeud, ancetres);
+  return `${nom}${libelle ? ` ${guillemets(libelle)}` : ''}${agregat ? ` (${agregat})` : ''}`;
+}
+
+/** Ce que calcule un composant agrégé : « Nombre, Jours ouvrés (total) par Agent › Structure », ou null. */
+function decrireAgregat(L, module, ecran, noeud, ancetres) {
+  const p = proprietesNoeud(noeud);
+  if (p.measure === undefined) return null;
+  const entite = entiteDuComposant(L, module, ecran, [...ancetres, noeud]);
+  const libelle = (texte, sorte) => {
+    const col = analyserColonne(texte, sorte);
+    if (!col) return texte;
+    return libelleColonne(col, col.chemin && entite ? L.membre(module, entite, col.chemin) : undefined);
+  };
+  const mesures = listeDe(p.measure).map((m) => libelle(m, 'measure')).join(', ');
+  const groupes = listeDe(p.group).map((g) => libelle(g, 'group')).join(' et ');
+  return groupes ? `${mesures} par ${groupes}` : mesures;
 }
 
 /** « de la carte », « du tableau », « de l'onglet », « des colonnes ». */

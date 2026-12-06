@@ -257,6 +257,32 @@ async function comparerLesLectures(paire, persona, meta, tous) {
         if (m.kind === 'relation' && m.relation === 'oneToMany') await paire.comparer(`${ref} : liste liée`, 'GET', `${chemin(ref)}/${id}/${nom}`, { persona, requete: { sort: '-debut' } });
       }
     }
+    // Agrégats : chaque membre regroupable, chaque mesure admise, tri, limite, filtre, et les refus.
+    const agreger = (libelle, requete) => paire.comparer(`${ref} : agrégat ${libelle}`, 'GET', `${chemin(ref)}/aggregate`, { persona, requete });
+    await agreger('sans regroupement', { measure: 'count' });
+    for (const [nom, m] of membres) {
+      if (m.kind === 'relation') {
+        if (m.relation === 'manyToOne' || m.relation === 'oneToOne') {
+          await agreger('par relation', { group: nom, measure: 'count', sort: '-count' });
+          await agreger('valeurs distinctes', { measure: `countDistinct:${nom}` });
+        }
+        continue;
+      }
+      if (m.type === 'date' || m.type === 'datetime') {
+        for (const g of ['day', 'month', 'year']) await agreger('par période', { group: `${g}:${nom}`, measure: 'count', sort: `-${g}:${nom}` });
+      } else if (['enum', 'boolean', 'integer', 'email'].includes(m.type) || (m.type === 'text' && !m.multiline)) {
+        await agreger('par valeur', { group: nom, measure: 'count', limit: 3 });
+      } else {
+        await agreger('regroupement refusé', { group: nom, measure: 'count' });
+      }
+      if (['integer', 'decimal', 'amount'].includes(m.type)) await agreger('mesures', { measure: `sum:${nom},avg:${nom},min:${nom},max:${nom}` });
+      if (['date', 'datetime', 'time'].includes(m.type)) await agreger('bornes', { measure: `min:${nom},max:${nom}` });
+    }
+    const relations = membres.filter(([, m]) => m.kind === 'relation' && m.relation === 'manyToOne').map(([n]) => n);
+    if (relations.length) await agreger('deux regroupements', { group: relations.slice(0, 2).join(','), measure: 'count', filter: JSON.stringify({ '!=': [{ var: relations[0] }, null] }) });
+    for (const requete of [{}, { measure: 'total' }, { measure: 'count', limit: '0' }, { measure: 'count', group: 'inconnu' }, { measure: 'count', sort: 'inconnu' }, { measure: 'count', filter: '{ illisible' }]) {
+      await agreger('refusé', requete);
+    }
     await paire.comparer(`${ref} : lecture inconnue`, 'GET', `${chemin(ref)}/00000000-0000-4000-8000-00000000ffff`, { persona });
     await paire.comparer(`${ref} : lecture d'un identifiant mal formé`, 'GET', `${chemin(ref)}/pas-un-uuid`, { persona });
     await paire.comparer(`${ref} : relation inconnue`, 'GET', `${chemin(ref)}/${ids[0] ?? 'x'}/inconnue`, { persona });

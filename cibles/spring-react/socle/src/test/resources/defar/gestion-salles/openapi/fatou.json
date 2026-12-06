@@ -618,6 +618,71 @@
         }
       }
     },
+    "/api/data/reservations/TypeSalle/aggregate": {
+      "get": {
+        "operationId": "agreger.reservations.TypeSalle",
+        "summary": "Agrégat : Types de salle",
+        "tags": [
+          "reservations"
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : code, libelle."
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : aucun ; dates et heures (min, max) : aucun."
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            },
+            "description": "Nombre de groupes rendus, après le tri"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Groupes et mesures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Agregat"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
     "/api/data/reservations/TypeSalle/{id}": {
       "parameters": [
         {
@@ -844,6 +909,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erreurs"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/data/reservations/Salle/aggregate": {
+      "get": {
+        "operationId": "agreger.reservations.Salle",
+        "summary": "Agrégat : Salles",
+        "tags": [
+          "reservations"
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : nom, type, capacite, active."
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : capacite ; dates et heures (min, max) : aucun."
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            },
+            "description": "Nombre de groupes rendus, après le tri"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Groupes et mesures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Agregat"
                 }
               }
             }
@@ -1155,6 +1285,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Erreurs"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/data/reservations/Reservation/aggregate": {
+      "get": {
+        "operationId": "agreger.reservations.Reservation",
+        "summary": "Agrégat : Réservations",
+        "tags": [
+          "reservations"
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : objet, day:debut, month:debut, year:debut, day:fin, month:fin, year:fin, participants, statut, salle, demandeur."
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : participants, duree ; dates et heures (min, max) : debut, fin."
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            },
+            "description": "Nombre de groupes rendus, après le tri"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Groupes et mesures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Agregat"
                 }
               }
             }
@@ -1675,6 +1870,71 @@
         }
       }
     },
+    "/api/data/rh-socle/Structure/aggregate": {
+      "get": {
+        "operationId": "agreger.rh-socle.Structure",
+        "summary": "Agrégat : Structures",
+        "tags": [
+          "rh-socle"
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : code, libelle, parent, responsable."
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : aucun ; dates et heures (min, max) : aucun."
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            },
+            "description": "Nombre de groupes rendus, après le tri"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Groupes et mesures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Agregat"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
     "/api/data/rh-socle/Structure/{id}": {
       "parameters": [
         {
@@ -1764,6 +2024,71 @@
                       "type": "integer"
                     }
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/data/rh-socle/Agent/aggregate": {
+      "get": {
+        "operationId": "agreger.rh-socle.Agent",
+        "summary": "Agrégat : Agents",
+        "tags": [
+          "rh-socle"
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : matricule, nomComplet, structure."
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : aucun ; dates et heures (min, max) : aucun."
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            },
+            "description": "Nombre de groupes rendus, après le tri"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Groupes et mesures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Agregat"
                 }
               }
             }
@@ -2366,6 +2691,99 @@
         ],
         "properties": {
           "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "Agregat": {
+        "type": "object",
+        "required": [
+          "entity",
+          "columns",
+          "rows",
+          "total",
+          "truncated"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColonneDAgregat"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Un groupe : valeur de chaque colonne, indexée par sa clé"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Nombre de groupes avant limit"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ColonneDAgregat": {
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "group",
+              "measure"
+            ]
+          },
+          "function": {
+            "enum": [
+              "count",
+              "countDistinct",
+              "sum",
+              "avg",
+              "min",
+              "max"
+            ]
+          },
+          "granularity": {
+            "enum": [
+              "day",
+              "month",
+              "year"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "enum": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "scale": {
             "type": "integer"
           }
         }

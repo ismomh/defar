@@ -1,8 +1,8 @@
 // Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
-  Enregistrement, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page, ParametresDeListe,
-  PartieNonImplementee, Persona, Reference, Tache, Valeurs,
+  Agregat, Enregistrement, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page, ParametresDeListe,
+  ParametresDAgregat, PartieNonImplementee, Persona, Reference, Tache, Valeurs,
 } from './types';
 
 /** « module:Nom » → { module, nom }. */
@@ -41,6 +41,17 @@ export function requeteDeListe(parametres: ParametresDeListe = {}): Record<strin
   };
 }
 
+/** Paramètres d'un agrégat, tels qu'ils s'écrivent dans l'URL (listes séparées par des virgules). */
+export function requeteDAgregat(parametres: ParametresDAgregat): Record<string, ValeurDeRequete> {
+  return {
+    group: parametres.group?.length ? parametres.group.join(',') : undefined,
+    measure: parametres.measure.join(','),
+    sort: parametres.sort?.length ? parametres.sort.join(',') : undefined,
+    limit: parametres.limit,
+    filter: parametres.filter === undefined || parametres.filter === null ? undefined : JSON.stringify(parametres.filter),
+  };
+}
+
 export class Api {
   constructor(readonly http: ClientHttp) {}
 
@@ -60,6 +71,11 @@ export class Api {
   // ---- données
   lister(entite: Reference, parametres?: ParametresDeListe, signal?: AbortSignal): Promise<Page<Enregistrement>> {
     return this.http.get(cheminDesDonnees(entite), requeteDeListe(parametres), signal);
+  }
+
+  /** Regroupements et mesures sur les enregistrements que voit l'utilisateur. */
+  agreger(entite: Reference, parametres: ParametresDAgregat, signal?: AbortSignal): Promise<Agregat> {
+    return this.http.get(`${cheminDesDonnees(entite)}/aggregate`, requeteDAgregat(parametres), signal);
   }
 
   lire(entite: Reference, id: string, signal?: AbortSignal): Promise<Enregistrement> {

@@ -20,6 +20,11 @@ public final class Modeles {
         return charger("suivi-achats");
     }
 
+    /** Modèle de la troisième application d'exemple (tableau de bord agrégé), produit par {@code outils/modeles-de-test.sh}. */
+    public static Modele conges() {
+        return charger("conges");
+    }
+
     /** Modèle des cas de {@code tests/vecteurs/filtres.json} (README des vecteurs), plus quelques règles nommées. */
     public static Modele vecteurs() {
         return charger("vecteurs");

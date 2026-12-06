@@ -321,6 +321,56 @@ public final class Lecture {
         });
     }
 
+    // ---------------------------------------------------------------- enregistrements d'un agrégat
+
+    /**
+     * Enregistrements retenus par un agrégat : ceux d'une liste de l'entité (rôles, approbateur), puis le
+     * filtre de l'appelant, traduit en SQL ou, s'il lit un attribut calculé, gardé pour la mémoire.
+     *
+     * @param requete   la requête des candidats (sa partie traduisible)
+     * @param enMemoire filtres à appliquer aux vues des candidats
+     */
+    record Candidats(Requete requete, List<Filtre> enMemoire) {
+    }
+
+    /** Candidats d'un agrégat (à appeler dans une transaction) ; le filtre de l'appelant a déjà été contrôlé. */
+    Candidats candidats(Session session, Entite e, Object filtreAppelant) {
+        Requete requete = new Requete(moteur.modele, e);
+        Jointures jointures = requete.jointures();
+        TraducteurFiltres traducteur = moteur.traducteur(session);
+        Contexte contexte = moteur.contexte(session, Map.of(), null);
+        if (!session.systeme()) {
+            List<Fragment> visibles = new ArrayList<>();
+            for (RoleSur r : moteur.rolesSur(session, e.ref())) {
+                visibles.add(traducteur.traduire(moteur.filtreDuRole(r.droits().filtre(), session), jointures, contexte));
+            }
+            Fragment approbateur = moteur.processus().conditionApprobateur(session, requete);
+            if (approbateur != null) {
+                visibles.add(approbateur);
+            }
+            requete.si(Fragment.ou(visibles));
+        }
+        List<Filtre> enMemoire = new ArrayList<>();
+        if (filtreAppelant != null) {
+            Filtre filtre = Filtre.de(Expression.de(filtreAppelant), Map.of());
+            try {
+                requete.si(filtreDeLAppelant(filtre, traducteur, jointures, contexte));
+            } catch (ErreurFiltre erreur) {
+                if (!erreur.surAttributCalcule()) {
+                    throw Probleme.mauvaiseRequete("filtre : " + erreur.getMessage());
+                }
+                enMemoire.add(filtre);
+            }
+        }
+        return new Candidats(requete, enMemoire);
+    }
+
+    /** Vues des candidats retenus par les filtres en mémoire (au plus {@link #LIMITE_EN_MEMOIRE} candidats). */
+    List<Vue> vues(Session session, Entite e, Candidats candidats) {
+        return enMemoire(session, e, candidats.requete(), candidats.enMemoire(), List.of()).stream()
+                .map(ligne -> moteur.vue(e, ligne.enr(), session)).toList();
+    }
+
     /** Accès à une ligne de liste, d'après les drapeaux de la requête : un par rôle, puis celui de l'approbateur. */
     private static Acces accesDeLigne(Session session, List<RoleSur> roles, boolean avecApprobateur, List<Boolean> drapeaux) {
         if (session.systeme()) {

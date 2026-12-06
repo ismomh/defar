@@ -203,6 +203,42 @@ et rendu en SQL par `SchemaSql`) :
 | attribut calculé | aucune colonne |
 | langue de l'application | collation `defar_tri` (ICU, tri des textes) |
 
+Cette convention fait foi pour toute cible qui range ses données dans PostgreSQL (`dotnet-react` produit le
+même script, octet pour octet, sur les trois applications de référence) :
+
+- **Noms.** Un nom du modèle devient un identifiant ainsi : un tiret bas entre une minuscule ou un chiffre et
+  la majuscule qui la suit, tout en minuscules, puis tout caractère hors de `[a-z0-9_]` remplacé par un tiret
+  bas (`nomComplet` → `nom_complet`, `rh-socle` → `rh_socle`, lien caché `_DemandeAchat_lignes` →
+  `_demande_achat_lignes_id`). Table d'une entité : `<module>_<entité>`. Un identifiant de plus de 63
+  caractères est coupé à 54 et terminé par `_` et l'empreinte CRC-32 (IEEE) du nom complet, en 8 chiffres
+  hexadécimaux minuscules. Tous les identifiants sont écrits entre guillemets. Deux membres (ou deux tables)
+  que la convention confond sont une erreur du modèle.
+- **Contraintes et index** : `<préfixe>_<table>_<colonne>`, préfixes `ck` (codes d'une énumération), `ux`
+  (unicité), `ix` (index), `fk` (clé étrangère). Chaque table d'entité a un index sur `_ordre`, sur chaque
+  colonne de relation et sur chaque colonne de fichier ; une table de liaison a pour clé (`source_id`,
+  `cible_id`), un index sur `cible_id`, une clé étrangère `ON DELETE CASCADE` vers la source. Toutes les clés
+  étrangères sont `DEFERRABLE INITIALLY DEFERRED`. Pas d'unicité sur une relation un-à-un.
+- **Colonnes techniques**, dans cet ordre : `id uuid PRIMARY KEY`, `_ordre bigint NOT NULL DEFAULT
+  nextval('defar_ordre')`, `_version integer NOT NULL DEFAULT 1`, puis `_supprime boolean NOT NULL DEFAULT
+  false` (suppression logique), puis `_cree_par text`, `_cree_le timestamptz`, `_modifie_par text`,
+  `_modifie_le timestamptz` (audit) ; ensuite les membres stockés, dans l'ordre du modèle.
+- **Collation** : `CREATE COLLATION "defar_tri" (provider = icu, locale = '<langue>-u-ks-level1',
+  deterministic = false)`, `<langue>` étant `app.locale.language`.
+- **Tables du système** (créées avant celles des entités ; `rang bigint NOT NULL DEFAULT
+  nextval('defar_ordre')` sauf pour les fichiers ; colonnes obligatoires marquées *) :
+
+  | Table | Colonnes | Index |
+  |---|---|---|
+  | `defar_fichier` | `id`, `nom`*, `type_contenu`*, `taille`* `bigint`, `contenu` `bytea`, `depose_par`, `depose_le`* `timestamptz` | — |
+  | `defar_evenement` | `id`, `rang`, `evenement`*, `version`* `integer`, `entite`, `enregistrement` (texte), `charge`* `json`, `emis_le`*, `livre` `boolean NOT NULL DEFAULT false` | `ix_defar_evenement_en_attente` sur `rang` `WHERE NOT "livre"` |
+  | `defar_approbation` | `id`, `rang`, `entite`*, `enregistrement`* `uuid`, `workflow`*, `transition`*, `circuit`*, `statut`*, `ouverte_par`, `ouverte_le`*, `close_par`, `close_le`, `etapes`* `jsonb` | `enregistrement`, `statut` |
+  | `defar_notification` | `id`, `rang`, `destinataire`*, `modele`*, `libelle`, `canaux`* `jsonb`, `sujet`, `corps`, `entite`, `enregistrement` (texte), `ecran`, `emise_le`*, `lue` `boolean NOT NULL DEFAULT false` | `destinataire` |
+  | `defar_echec` | `id`, `rang`, `abonnement`*, `evenement`*, `evenement_id`* `uuid`, `survenu_le`*, `code`*, `message`, `erreurs`* `json` | — |
+
+  Les colonnes sans type indiqué sont `text`, les dates `timestamptz`.
+- **Ordre des instructions** : séquence, collation, tables (système puis entités dans l'ordre du modèle, la
+  table de liaison d'une relation avant celle de son entité), index, clés étrangères.
+
 ## Migrations
 
 La base de production est menée par **Flyway** (`classpath:db/migration`). Les migrations ne sont pas

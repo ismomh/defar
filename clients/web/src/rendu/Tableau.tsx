@@ -7,7 +7,7 @@ import { Alert, App, Avatar, Button, DatePicker, Empty, Input, Pagination, Selec
 import { RightOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { estErreurApi } from '../api/client';
-import type { Enregistrement, Lien, Membre, ParametresDeListe, Reference } from '../api/types';
+import type { Enregistrement, Lien, Membre, MetaApplication, ParametresDeListe, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
@@ -59,6 +59,27 @@ export function conjonction(filtres: unknown[]): unknown {
 export function enCsv(lignes: string[][]): string {
   const cellule = (t: string) => (/[";\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t);
   return `﻿${lignes.map((l) => l.map(cellule).join(';')).join('\r\n')}\r\n`;
+}
+
+/** Chemins de l'attribut filters qui se proposent comme critères (relation vers un, énumération, date, texte…). */
+export function cheminsFiltrables(meta: MetaApplication, entite: Reference | null, chemins: string[]): string[] {
+  return chemins.filter((chemin) => {
+    const m = resoudreChemin(meta, entite, chemin).membre;
+    if (!m) return false;
+    if (m.kind === 'relation') return (m.relation === 'manyToOne' || m.relation === 'oneToOne') && Boolean(m.target && meta.entities[m.target]);
+    return m.type !== 'file' && m.type !== 'image' && m.type !== 'integer' && m.type !== 'decimal' && m.type !== 'amount' && m.type !== 'time';
+  });
+}
+
+/** Ce que demande la rangée de critères au-dessus d'un tableau (liste ou agrégat). */
+export interface CriteresProposes {
+  entite: Reference | null;
+  rechercheProposee: boolean;
+  recherche: string;
+  chercher(texte: string): void;
+  cheminsDeFiltre: string[];
+  filtres: Record<string, unknown>;
+  filtrer(chemin: string, valeur: unknown): void;
 }
 
 interface Colonne {
@@ -140,12 +161,7 @@ function useDonnees(c: Composant): Donnees {
   const triDuModele = liste(c, 'sort');
   const premier = triDuModele[0];
   const triParDefaut: Tri | null = premier ? { chemin: premier.replace(/^-/, ''), ordre: premier.startsWith('-') ? 'descend' : 'ascend' } : null;
-  const cheminsDeFiltre = useMemo(() => liste(c, 'filters').filter((chemin) => {
-    const m = resoudreChemin(meta, entite, chemin).membre;
-    if (!m) return false;
-    if (m.kind === 'relation') return (m.relation === 'manyToOne' || m.relation === 'oneToOne') && Boolean(m.target && meta.entities[m.target]);
-    return m.type !== 'file' && m.type !== 'image' && m.type !== 'integer' && m.type !== 'decimal' && m.type !== 'amount' && m.type !== 'time';
-  }), [c, entite, meta]);
+  const cheminsDeFiltre = useMemo(() => cheminsFiltrables(meta, entite, liste(c, 'filters')), [c, entite, meta]);
 
   const parametres = useMemo<ParametresDeListe>(() => {
     const choisis = cheminsDeFiltre.map((chemin) => expressionDeFiltre(chemin, resoudreChemin(meta, entite, chemin).membre, filtres[chemin], region.fuseau));
@@ -246,7 +262,7 @@ function useDonnees(c: Composant): Donnees {
 
 // ---------------------------------------------------------------- critères
 
-function Criteres({ d }: { d: Donnees }) {
+export function Criteres({ d }: { d: CriteresProposes }) {
   const { meta } = useApplication();
   if (!d.rechercheProposee && d.cheminsDeFiltre.length === 0) return null;
   return (

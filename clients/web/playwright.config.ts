@@ -4,9 +4,10 @@ import { defineConfig } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 const racine = fileURLToPath(new URL('../..', import.meta.url));
-// Deux applications d'exemple, un serveur chacune : le même client construit sert les deux.
+// Trois applications d'exemple, un serveur chacune : le même client construit sert les deux.
 const PORT = 18101;
 const PORT_ACHATS = 18103;
+const PORT_CONGES = 18105;
 const serveur = (application: string, port: number) => ({
   command: `node bin/essayer.js examples/${application} -c examples/catalogue --port ${port} --interface clients/web/dist`,
   cwd: racine,
@@ -40,8 +41,9 @@ export default defineConfig({
     launchOptions: executable ? { executablePath: executable } : {},
   },
   projects: [
-    { name: 'gestion-salles', testIgnore: /achats\.spec\.ts$/ },
+    { name: 'gestion-salles', testIgnore: /(achats|conges)\.spec\.ts$/ },
     { name: 'suivi-achats', testMatch: /achats\.spec\.ts$/, use: { baseURL: `http://127.0.0.1:${PORT_ACHATS}` } },
+    { name: 'conges', testMatch: /conges\.spec\.ts$/, use: { baseURL: `http://127.0.0.1:${PORT_CONGES}` } },
   ],
-  webServer: [serveur('gestion-salles', PORT), serveur('suivi-achats', PORT_ACHATS)],
+  webServer: [serveur('gestion-salles', PORT), serveur('suivi-achats', PORT_ACHATS), serveur('conges', PORT_CONGES)],
 });

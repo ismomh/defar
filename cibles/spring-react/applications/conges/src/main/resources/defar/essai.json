@@ -116,51 +116,6 @@
       ]
     },
     {
-      "entity": "conges:JourFerie",
-      "rows": [
-        {
-          "_ref": "jour-an-2027",
-          "date": "2027-01-01",
-          "libelle": "Jour de l'an"
-        },
-        {
-          "_ref": "paques-2027",
-          "date": "2027-03-29",
-          "libelle": "Lundi de Pâques"
-        },
-        {
-          "_ref": "independance-2027",
-          "date": "2027-04-04",
-          "libelle": "Fête de l'indépendance"
-        },
-        {
-          "_ref": "travail-2027",
-          "date": "2027-05-01",
-          "libelle": "Fête du travail"
-        },
-        {
-          "_ref": "ascension-2027",
-          "date": "2027-05-06",
-          "libelle": "Ascension"
-        },
-        {
-          "_ref": "assomption-2027",
-          "date": "2027-08-15",
-          "libelle": "Assomption"
-        },
-        {
-          "_ref": "toussaint-2027",
-          "date": "2027-11-01",
-          "libelle": "Toussaint"
-        },
-        {
-          "_ref": "noel-2027",
-          "date": "2027-12-25",
-          "libelle": "Noël"
-        }
-      ]
-    },
-    {
       "entity": "conges:SoldeConge",
       "rows": [
         {
@@ -1991,6 +1946,19 @@
           }
         },
         {
+          "label": "Un jour férié livré en donnée de référence se désigne par sa date (clé métier)",
+          "as": "awa",
+          "read": {
+            "entity": "conges:JourFerie",
+            "key": "2027-04-04"
+          },
+          "expect": {
+            "values": {
+              "libelle": "Fête de l'indépendance"
+            }
+          }
+        },
+        {
           "label": "L'écran d'administration est réservé à la DRH",
           "as": "moussa",
           "list": "conges:JourFerie",
@@ -2238,6 +2206,488 @@
           "screen": "conges:tableau-absences",
           "expect": {
             "count": 0
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:tableau-de-bord"
+    },
+    {
+      "id": "conges:absences-par-service",
+      "label": "Le tableau de bord compte les absences du mois par service, selon le périmètre de chacun",
+      "covers": [
+        "conges:screens.tableau-absences",
+        "conges:rules.absencesDuMois",
+        "conges:features.tableau-de-bord"
+      ],
+      "steps": [
+        {
+          "label": "La DRH voit les deux services touchés : la formation d'Awa aux études ; l'arrêt de Mariama et la fin du congé de Fatou (6 jours, dont 4 en décembre) à la logistique",
+          "as": "khady",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "absences-par-service"
+          },
+          "expect": {
+            "rows": [
+              {
+                "agent.structure": "ETU",
+                "count": 1,
+                "countDistinct:agent": 1,
+                "sum:joursOuvres": 2
+              },
+              {
+                "agent.structure": "LOG",
+                "count": 2,
+                "countDistinct:agent": 2,
+                "sum:joursOuvres": 9
+              }
+            ],
+            "total": 2,
+            "truncated": false
+          }
+        },
+        {
+          "label": "Le même total en graphique",
+          "as": "khady",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "jours-par-service"
+          },
+          "expect": {
+            "rows": [
+              {
+                "agent.structure": "ETU",
+                "sum:joursOuvres": 2
+              },
+              {
+                "agent.structure": "LOG",
+                "sum:joursOuvres": 9
+              }
+            ]
+          }
+        },
+        {
+          "label": "Les indicateurs du mois",
+          "as": "khady",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "agents-absents"
+          },
+          "expect": {
+            "rows": [
+              {
+                "countDistinct:agent": 3
+              }
+            ]
+          }
+        },
+        {
+          "as": "khady",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "jours-du-mois"
+          },
+          "expect": {
+            "rows": [
+              {
+                "sum:joursOuvres": 11
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le chef du service des études ne voit que son service",
+          "as": "moussa",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "absences-par-service"
+          },
+          "expect": {
+            "rows": [
+              {
+                "agent.structure": "ETU",
+                "count": 1,
+                "countDistinct:agent": 1,
+                "sum:joursOuvres": 2
+              }
+            ]
+          }
+        },
+        {
+          "label": "La cheffe de la logistique ne voit que la sienne",
+          "as": "fatou",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "absences-par-service"
+          },
+          "expect": {
+            "rows": [
+              {
+                "agent.structure": "LOG",
+                "count": 2,
+                "countDistinct:agent": 2,
+                "sum:joursOuvres": 9
+              }
+            ]
+          }
+        },
+        {
+          "label": "Par type de congé, pour la DRH",
+          "as": "khady",
+          "aggregate": {
+            "entity": "conges:DemandeConge",
+            "filter": "conges:absencesDuMois",
+            "group": [
+              "agent.structure",
+              "type"
+            ],
+            "measure": "sum:joursOuvres"
+          },
+          "expect": {
+            "rows": [
+              {
+                "agent.structure": "ETU",
+                "type": "EXCEPTIONNEL",
+                "sum:joursOuvres": 2
+              },
+              {
+                "agent.structure": "LOG",
+                "type": "ANNUEL",
+                "sum:joursOuvres": 6
+              },
+              {
+                "agent.structure": "LOG",
+                "type": "MALADIE",
+                "sum:joursOuvres": 3
+              }
+            ]
+          }
+        },
+        {
+          "label": "Un agent n'a pas le tableau de bord",
+          "as": "awa",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "absences-par-service"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:tableau-de-bord"
+    },
+    {
+      "id": "conges:demandes-par-etat",
+      "label": "Le tableau de bord compte les demandes par état, dans l'ordre du cycle de vie",
+      "covers": [
+        "conges:screens.tableau-absences"
+      ],
+      "steps": [
+        {
+          "label": "Pour la DRH, les sept demandes du jeu d'essai ; aucune n'est annulée",
+          "as": "khady",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "demandes-par-etat"
+          },
+          "expect": {
+            "rows": [
+              {
+                "statut": "BROUILLON",
+                "count": 1
+              },
+              {
+                "statut": "SOUMISE",
+                "count": 1
+              },
+              {
+                "statut": "VALIDEE",
+                "count": 4
+              },
+              {
+                "statut": "REFUSEE",
+                "count": 1
+              }
+            ],
+            "total": 4
+          }
+        },
+        {
+          "label": "Pour le chef des études, les demandes de son service",
+          "as": "moussa",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "demandes-par-etat"
+          },
+          "expect": {
+            "rows": [
+              {
+                "statut": "SOUMISE",
+                "count": 1
+              },
+              {
+                "statut": "VALIDEE",
+                "count": 2
+              },
+              {
+                "statut": "REFUSEE",
+                "count": 1
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une demande soumise change de groupe",
+          "as": "fatou",
+          "transition": "soumettre",
+          "on": "brouillon-fatou"
+        },
+        {
+          "as": "khady",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "demandes-par-etat"
+          },
+          "expect": {
+            "rows": [
+              {
+                "statut": "SOUMISE",
+                "count": 2
+              },
+              {
+                "statut": "VALIDEE",
+                "count": 4
+              },
+              {
+                "statut": "REFUSEE",
+                "count": 1
+              }
+            ]
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:tableau-de-bord"
+    },
+    {
+      "id": "conges:jours-par-type",
+      "label": "Le tableau de bord additionne les jours validés par type de congé et par année",
+      "covers": [
+        "conges:screens.tableau-absences",
+        "conges:rules.demandesValidees"
+      ],
+      "steps": [
+        {
+          "label": "L'année la plus récente d'abord, puis les types dans l'ordre de l'énumération",
+          "as": "khady",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "jours-par-type"
+          },
+          "expect": {
+            "rows": [
+              {
+                "year:dateDebut": "2027",
+                "type": "ANNUEL",
+                "sum:joursOuvres": 5
+              },
+              {
+                "year:dateDebut": "2027",
+                "type": "MALADIE",
+                "sum:joursOuvres": 3
+              },
+              {
+                "year:dateDebut": "2027",
+                "type": "EXCEPTIONNEL",
+                "sum:joursOuvres": 2
+              },
+              {
+                "year:dateDebut": "2026",
+                "type": "ANNUEL",
+                "sum:joursOuvres": 6
+              }
+            ],
+            "total": 4
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:tableau-de-bord"
+    },
+    {
+      "id": "conges:agregats-limites",
+      "label": "Agrégats : demande à cheval sur deux mois, demande refusée, groupe vide, groupes tronqués",
+      "covers": [
+        "conges:screens.tableau-absences",
+        "conges:rules.absencesDuMois"
+      ],
+      "holdout": true,
+      "given": [
+        {
+          "entity": "conges:DemandeConge",
+          "rows": [
+            {
+              "_ref": "a-cheval-fevrier",
+              "agent": "A005",
+              "type": "ANNUEL",
+              "dateDebut": "2027-01-29",
+              "dateFin": "2027-02-02",
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "refusee-janvier",
+              "agent": "A001",
+              "type": "ANNUEL",
+              "dateDebut": "2027-01-20",
+              "dateFin": "2027-01-21",
+              "statut": "REFUSEE"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "La demande à cheval sur janvier et février compte en entier ; la demande refusée ne compte pas",
+          "as": "khady",
+          "aggregate": {
+            "screen": "conges:tableau-absences",
+            "component": "absences-par-service"
+          },
+          "expect": {
+            "rows": [
+              {
+                "agent.structure": "ETU",
+                "count": 1,
+                "countDistinct:agent": 1,
+                "sum:joursOuvres": 2
+              },
+              {
+                "agent.structure": "LOG",
+                "count": 3,
+                "countDistinct:agent": 2,
+                "sum:joursOuvres": 12
+              }
+            ]
+          }
+        },
+        {
+          "label": "Les demandes jamais soumises forment un groupe vide, rangé en dernier",
+          "as": "khady",
+          "aggregate": {
+            "entity": "conges:DemandeConge",
+            "group": "month:dateSoumission",
+            "measure": "count"
+          },
+          "expect": {
+            "rows": [
+              {
+                "month:dateSoumission": "2026-12",
+                "count": 4
+              },
+              {
+                "month:dateSoumission": "2027-01",
+                "count": 2
+              },
+              {
+                "month:dateSoumission": null,
+                "count": 3
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le même groupe vide reste en dernier dans l'ordre décroissant",
+          "as": "khady",
+          "aggregate": {
+            "entity": "conges:DemandeConge",
+            "group": "month:dateSoumission",
+            "measure": "count",
+            "sort": [
+              "-month:dateSoumission"
+            ]
+          },
+          "expect": {
+            "rows": [
+              {
+                "month:dateSoumission": "2027-01"
+              },
+              {
+                "month:dateSoumission": "2026-12"
+              },
+              {
+                "month:dateSoumission": null
+              }
+            ]
+          }
+        },
+        {
+          "label": "Limité au service le plus absent",
+          "as": "khady",
+          "aggregate": {
+            "entity": "conges:DemandeConge",
+            "filter": "conges:absencesDuMois",
+            "group": "agent.structure",
+            "measure": "count",
+            "sort": [
+              "-count"
+            ],
+            "limit": 1
+          },
+          "expect": {
+            "rows": [
+              {
+                "agent.structure": "LOG",
+                "count": 3
+              }
+            ],
+            "total": 2,
+            "truncated": true
+          }
+        },
+        {
+          "label": "Sans regroupement, une seule rangée, même sans enregistrement",
+          "as": "khady",
+          "aggregate": {
+            "entity": "conges:DemandeConge",
+            "filter": "conges:enAttenteDeValidation",
+            "measure": [
+              "count",
+              "sum:joursOuvres",
+              "max:dateFin"
+            ]
+          },
+          "expect": {
+            "rows": [
+              {
+                "count": 1,
+                "sum:joursOuvres": 15,
+                "max:dateFin": "2027-02-05"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Hors du tableau de bord, un agent n'agrège que ses propres demandes",
+          "as": "awa",
+          "aggregate": {
+            "entity": "conges:DemandeConge",
+            "group": "statut",
+            "measure": "count"
+          },
+          "expect": {
+            "rows": [
+              {
+                "statut": "VALIDEE",
+                "count": 2
+              },
+              {
+                "statut": "REFUSEE",
+                "count": 2
+              }
+            ]
           }
         }
       ],

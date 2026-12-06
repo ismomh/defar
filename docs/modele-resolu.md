@@ -211,7 +211,7 @@ Relation :
 
   Un membre `hidden` est stocké (c'est la clé étrangère vers le parent) mais n'est jamais servi par l'API, ni accepté en écriture, ni cité dans les métadonnées.
 
-- **Côté porteur.** La résolution n'indique pas quel côté d'une relation porte les identifiants ; la règle est : `manyToOne` porte, `oneToMany` ne porte pas ; pour `oneToOne` et `manyToMany`, le côté sans `inverse` porte, et si les deux côtés sont déclarés, celui dont `"<entité>.<relation>"` est le plus petit dans l'ordre lexicographique (`porteLaRelation` dans `src/execution/moteur.js`).
+- **Côté porteur.** La résolution n'indique pas quel côté d'une relation porte les identifiants ; la règle est : `manyToOne` porte, `oneToMany` ne porte pas ; pour `oneToOne` et `manyToMany`, le côté sans `inverse` porte, et si les deux côtés sont déclarés, celui dont `"<entité>.<relation>"` est le plus petit dans l'ordre lexicographique (`porteLaRelation` dans `src/execution/moteur.js`). `<entité>` est la référence **qualifiée** de l'entité (`"achats:DemandeAchat.lignes"`), et l'ordre est celui des unités de code UTF-16, sans collation (`<` de JavaScript, `String.compareTo` de Java, `string.CompareOrdinal` de .NET).
 
 ### `rules`
 

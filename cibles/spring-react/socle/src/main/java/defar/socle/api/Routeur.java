@@ -25,6 +25,8 @@ import defar.socle.modele.Entite;
 import defar.socle.modele.JeuDeDonnees;
 import defar.socle.modele.Modele;
 import defar.socle.modele.PartieAImplementer;
+import defar.socle.moteur.Agregation;
+import defar.socle.moteur.Cles;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.ParametresDeListe;
 import defar.socle.moteur.Probleme;
@@ -122,6 +124,11 @@ public final class Routeur {
 
         route("GET", "data/:module/:entite", c -> Reponse.ok(moteur.lecture().lister(c.session(), entite(c), parametresDeListe(c.requete()))));
         route("POST", "data/:module/:entite", c -> Reponse.de(201, moteur.ecriture().creer(c.session(), entite(c), objet(c.corps()))));
+        route("GET", "data/:module/:entite/aggregate", c -> {
+            String ref = entite(c);
+            moteur.agregation().exigerAcces(c.session(), ref);
+            return Reponse.ok(moteur.agregation().agreger(c.session(), ref, parametresDAgregat(c.requete())));
+        });
         route("GET", "data/:module/:entite/defaults", c -> Reponse.ok(moteur.ecriture().defauts(c.session(), entite(c))));
         route("POST", "data/:module/:entite/validate", c -> Reponse.ok(moteur.ecriture().verifier(c.session(), entite(c), objet(c.corps()))));
         route("GET", "data/:module/:entite/:id", c -> Reponse.ok(moteur.lecture().lire(c.session(), entite(c), c.p().get("id"))));
@@ -191,6 +198,25 @@ public final class Routeur {
 
     private static List<String> liste(String valeur) {
         return valeur == null || valeur.isEmpty() ? List.of() : Arrays.stream(valeur.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList();
+    }
+
+    /** Paramètres d'un agrégat lus dans la requête (docs/contrat-api.md, « Agrégat »). */
+    private static Agregation.Parametres parametresDAgregat(Map<String, String> requete) {
+        Object filtre = null;
+        String recu = requete.get("filter");
+        if (recu != null && !recu.isEmpty()) {
+            try {
+                filtre = Json.lire(recu);
+            } catch (ErreurJson e) {
+                throw Probleme.mauvaiseRequete("filter : expression JSON illisible");
+            }
+        }
+        return new Agregation.Parametres(colonnes(requete.get("group")), colonnes(requete.get("measure")), colonnes(requete.get("sort")),
+                requete.get("limit"), filtre);
+    }
+
+    private static List<String> colonnes(String recu) {
+        return recu == null || recu.isEmpty() ? List.of() : Arrays.stream(recu.split(",", -1)).map(String::trim).toList();
     }
 
     /** Paramètres d'une liste lus dans la requête (docs/contrat-api.md, « Paramètres d'une liste »). */
@@ -358,9 +384,9 @@ public final class Routeur {
             if (e == null) {
                 throw Probleme.introuvable("entité inconnue : " + corps.get("entity"));
             }
-            Map<String, Object> enr = e.cle() == null ? null : moteur.transaction(() -> {
+            Map<String, Object> enr = Cles.de(e, corps.get("key")) == null ? null : moteur.transaction(() -> {
                 Requete requete = new Requete(modele, e);
-                return moteur.magasin().premier(requete.si(moteur.magasin().vaut(requete, e.membre(e.cle()), corps.get("key"))));
+                return moteur.magasin().premier(requete.si(moteur.magasin().vaut(requete, e.membre(e.cle()), Cles.pourRequete(e, corps.get("key")))));
             });
             if (enr == null) {
                 throw Probleme.introuvable("aucun enregistrement de " + e.ref() + " n'a pour clé " + Json.ecrire(corps.get("key")));

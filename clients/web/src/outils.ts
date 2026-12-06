@@ -20,6 +20,7 @@ export const cles = {
   enregistrement: (cle: string, entite: string, id: string) => [cle, 'donnees', 'enregistrement', entite, id] as const,
   defauts: (cle: string, entite: string) => [cle, 'donnees', 'defauts', entite] as const,
   liste: (cle: string, entite: string, parametres: unknown) => [cle, 'donnees', 'liste', entite, parametres] as const,
+  agregat: (cle: string, entite: string, parametres: unknown) => [cle, 'donnees', 'agregat', entite, parametres] as const,
   lies: (cle: string, entite: string, id: string, relation: string, parametres: unknown) => [cle, 'donnees', 'lies', entite, id, relation, parametres] as const,
   conditions: (cle: string, ecran: string, valeurs: unknown) => [cle, 'donnees', 'conditions', ecran, valeurs] as const,
   taches: (cle: string, page: number) => [cle, 'donnees', 'taches', page] as const,

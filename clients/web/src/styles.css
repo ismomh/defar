@@ -216,3 +216,33 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helv
 .df-transition-indisponible { display: inline-block; cursor: not-allowed; border-radius: 6px; }
 .df-transition-indisponible .ant-btn { pointer-events: none; }
 .df-transition-indisponible:focus-visible { outline: 2px solid var(--ant-color-primary, #1677ff); outline-offset: 2px; }
+
+/* Graphiques (wf-chart) : couleurs dans l'ordre des séries, texte dans les couleurs du texte */
+:root {
+  --df-graphique-1: #2563eb; --df-graphique-2: #f47230; --df-graphique-3: #00b894;
+  --df-graphique-4: #f2a600; --df-graphique-5: #ee7fac; --df-graphique-6: #008a17;
+}
+.df-graphique { margin: 0; }
+.df-graphique-titre { margin-bottom: 6px; font-weight: 600; }
+.df-graphique-svg { display: block; width: 100%; height: auto; overflow: visible; font-size: 12px; }
+.df-graphique-grille { stroke: var(--df-bord); stroke-width: 1; stroke-dasharray: 2 3; }
+.df-graphique-grille.df-graphique-zero { stroke-dasharray: none; stroke: #c3cad3; }
+circle.df-graphique-grille { stroke: var(--df-fond); stroke-dasharray: none; }
+.df-graphique-graduation, .df-graphique-categorie { fill: var(--df-texte-discret); }
+.df-graphique-valeur { fill: #1c2530; font-weight: 600; }
+.df-graphique-total { fill: #1c2530; font-size: 22px; font-weight: 700; }
+.df-graphique-c1 { --df-graphique-c: var(--df-graphique-1); } .df-graphique-c2 { --df-graphique-c: var(--df-graphique-2); }
+.df-graphique-c3 { --df-graphique-c: var(--df-graphique-3); } .df-graphique-c4 { --df-graphique-c: var(--df-graphique-4); }
+.df-graphique-c5 { --df-graphique-c: var(--df-graphique-5); } .df-graphique-c6 { --df-graphique-c: var(--df-graphique-6); }
+.df-graphique-marque { fill: var(--df-graphique-c); }
+.df-graphique-marque:hover, .df-graphique-point:hover { opacity: .85; }
+.df-graphique-motif { pointer-events: none; }
+.df-graphique pattern line { stroke: #fff; stroke-width: 2; }
+.df-graphique-courbe { stroke: var(--df-graphique-c); stroke-width: 2; stroke-linejoin: round; }
+.df-graphique-point { fill: var(--df-graphique-c); stroke: #fff; stroke-width: 2; }
+.df-graphique-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; }
+.df-graphique-cle { display: inline-flex; align-items: center; gap: 6px; }
+.df-graphique-cle i { width: 12px; height: 12px; border-radius: 3px; background: var(--df-graphique-c); }
+.df-graphique-cle i.df-graphique-hachure { background: repeating-linear-gradient(45deg, var(--df-graphique-c) 0 3px, #fff 3px 5px); }
+.df-graphique-attente { background: var(--df-fond); border-radius: 6px; }
+.df-agregat > * + * { margin-top: 12px; }

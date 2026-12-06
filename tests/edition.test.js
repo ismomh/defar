@@ -425,3 +425,38 @@ describe('création depuis rien', () => {
     assert.equal(doc(espace, 'modules/reservations/features/statistiques/feature.json').name, 'statistiques');
   });
 });
+
+describe('renommage : colonnes d\'agrégat (conges)', () => {
+  const conges = ouvrirEspace(join(racine, 'examples/conges'), { catalogue: CATALOGUE });
+  const TB = 'modules/conges/features/tableau-de-bord';
+  const composant = (e, id) => JSON.stringify(doc(e, `${TB}/screens/tableau-absences.json`)).match(new RegExp(`\\{"id":"${id}"[^}]*\\}`))?.[0] ?? '';
+
+  async function renommerValide(cible) {
+    const { espace, journal } = appliquerOperations(conges, [{ op: 'renommer', module: 'conges', genre: 'membre', entite: 'DemandeConge', ...cible }]);
+    assert.ok(journal[0].modifications.length > 0);
+    const r = await validerEspace(espace);
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+    return espace;
+  }
+
+  test('renommer une mesure : measure des composants et rangées attendues des scénarios, préfixes conservés', async () => {
+    const e = await renommerValide({ ancien: 'joursOuvres', nouveau: 'nbJours' });
+    assert.match(composant(e, 'absences-par-service'), /"measure":\["count","countDistinct:agent","sum:nbJours"\]/);
+    assert.match(composant(e, 'jours-par-type'), /"measure":"sum:nbJours"/);
+    const scenarios = JSON.stringify(doc(e, `${TB}/scenarios.json`));
+    assert.match(scenarios, /"sum:nbJours":9/);
+    assert.doesNotMatch(scenarios, /sum:joursOuvres/);
+  });
+
+  test('renommer une relation : group, countDistinct et chemins des colonnes', async () => {
+    const e = await renommerValide({ ancien: 'agent', nouveau: 'demandeur' });
+    assert.match(composant(e, 'absences-par-service'), /"group":"demandeur\.structure","measure":\["count","countDistinct:demandeur","sum:joursOuvres"\]/);
+    assert.match(JSON.stringify(doc(e, `${TB}/scenarios.json`)), /"demandeur\.structure":"ETU"/);
+  });
+
+  test('renommer une date : granularité conservée dans group et sort', async () => {
+    const e = await renommerValide({ ancien: 'dateDebut', nouveau: 'debut' });
+    assert.match(composant(e, 'jours-par-type'), /"group":\["year:debut","type"\],"measure":"sum:joursOuvres","sort":\["-year:debut","type"\]/);
+    assert.match(JSON.stringify(doc(e, `${TB}/scenarios.json`)), /"year:debut":"2027"/);
+  });
+});

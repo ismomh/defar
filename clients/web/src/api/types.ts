@@ -276,6 +276,44 @@ export interface ParametresDeListe {
   screen?: Reference;
 }
 
+/** Paramètres d'un agrégat (docs/contrat-api.md, « Agrégat »). */
+export interface ParametresDAgregat {
+  /** Regroupements : chemin, ou day:, month:, year: devant une date (0 à 2). */
+  group?: string[];
+  /** Mesures : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin (1 à 8). */
+  measure: string[];
+  /** Colonnes de group ou de measure, « - » devant pour décroissant. */
+  sort?: string[];
+  limit?: number;
+  /** Expression JSON Logic (sous-ensemble traduisible en requête). */
+  filter?: unknown;
+}
+
+/** Colonne d'un agrégat, décrite par le serveur. */
+export interface ColonneDAgregat {
+  key: string;
+  kind: 'group' | 'measure';
+  function?: 'count' | 'countDistinct' | 'sum' | 'avg' | 'min' | 'max';
+  granularity?: 'day' | 'month' | 'year';
+  path?: string;
+  label: string;
+  /** Type de la valeur : integer, decimal, amount, text, enum, date, relation… */
+  type: string;
+  target?: Reference;
+  enum?: Reference;
+  currency?: string;
+  scale?: number;
+}
+
+/** Agrégat : une rangée par groupe, indexée par la clé des colonnes ; total avant limit. */
+export interface Agregat {
+  entity: Reference;
+  columns: ColonneDAgregat[];
+  rows: Record<string, unknown>[];
+  total: number;
+  truncated: boolean;
+}
+
 // ---------------------------------------------------------------- workflow, notifications
 
 export interface Tache {

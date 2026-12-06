@@ -84,6 +84,7 @@ public final class Moteur {
     private final Validation validation = new Validation(this);
     private final Ecriture ecriture = new Ecriture(this, validation);
     private final Lecture lecture = new Lecture(this);
+    private final Agregation agregation = new Agregation(this);
     private final Chargement chargement = new Chargement(this, ecriture);
 
     /**
@@ -133,6 +134,10 @@ public final class Moteur {
 
     public Lecture lecture() {
         return lecture;
+    }
+
+    public Agregation agregation() {
+        return agregation;
     }
 
     public Chargement chargement() {

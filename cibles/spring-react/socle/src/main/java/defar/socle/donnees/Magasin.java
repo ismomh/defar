@@ -285,6 +285,50 @@ public final class Magasin {
         return nombre == null ? 0 : nombre;
     }
 
+    /**
+     * Regroupement des enregistrements d'une requête (docs/contrat-api.md, « Agrégat ») : une rangée par
+     * groupe, les expressions dans l'ordre ; les {@code regroupements} premières forment le groupe
+     * ({@code GROUP BY} par position, car une expression qui lie un paramètre ne se répète pas à l'identique).
+     *
+     * @param natures nature de chaque expression : TEXTE (chaîne), NOMBRE (décimal), BOOLEEN, INSTANT (écriture ISO en UTC)
+     */
+    public List<Object[]> grouper(Requete requete, List<Fragment> expressions, List<TypeSql.Nature> natures, int regroupements) {
+        List<Object> morceaux = new ArrayList<>();
+        morceaux.add("SELECT ");
+        for (int i = 0; i < expressions.size(); i++) {
+            morceaux.add(i == 0 ? "" : ", ");
+            morceaux.add(expressions.get(i));
+        }
+        morceaux.add(requete.source());
+        if (regroupements > 0) {
+            StringBuilder positions = new StringBuilder(" GROUP BY ");
+            for (int i = 1; i <= regroupements; i++) {
+                positions.append(i == 1 ? "" : ", ").append(i);
+            }
+            morceaux.add(positions.toString());
+        }
+        Fragment sql = Fragment.assembler(morceaux.toArray());
+        return jdbc.query(sql.sql(), lignes -> {
+            List<Object[]> rangees = new ArrayList<>();
+            while (lignes.next()) {
+                Object[] rangee = new Object[expressions.size()];
+                for (int i = 0; i < rangee.length; i++) {
+                    rangee[i] = switch (natures.get(i)) {
+                        case NOMBRE -> lignes.getBigDecimal(i + 1);
+                        case BOOLEEN -> {
+                            boolean booleen = lignes.getBoolean(i + 1);
+                            yield lignes.wasNull() ? null : booleen;
+                        }
+                        case INSTANT -> lireInstant(lignes, i + 1);
+                        default -> lignes.getString(i + 1);
+                    };
+                }
+                rangees.add(rangee);
+            }
+            return rangees;
+        }, sql.parametres().toArray());
+    }
+
     public boolean existe(Requete requete) {
         return premier(requete) != null;
     }

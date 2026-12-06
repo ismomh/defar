@@ -1,0 +1,1355 @@
+{
+ "description": "Vecteurs de conformité des agrégats (docs/contrat-api.md, « Agrégat ») : une entité typée, des enregistrements, une requête, le résultat attendu. Règles du jeu : tests/vecteurs/README.md.",
+ "enums": {
+  "Categorie": [
+   "HAUTE",
+   "MOYENNE",
+   "BASSE"
+  ]
+ },
+ "entites": {
+  "Service": {
+   "display": "libelle",
+   "membres": {
+    "libelle": {
+     "type": "text",
+     "label": "Libellé"
+    }
+   }
+  },
+  "Ligne": {
+   "display": "libelle",
+   "membres": {
+    "libelle": {
+     "type": "text",
+     "label": "Libellé"
+    },
+    "categorie": {
+     "type": "enum",
+     "enum": "Categorie",
+     "label": "Catégorie"
+    },
+    "quantite": {
+     "type": "integer",
+     "label": "Quantité"
+    },
+    "montant": {
+     "type": "amount",
+     "currency": "XOF",
+     "label": "Montant"
+    },
+    "taux": {
+     "type": "decimal",
+     "scale": 1,
+     "label": "Taux"
+    },
+    "jour": {
+     "type": "date",
+     "label": "Jour"
+    },
+    "instant": {
+     "type": "datetime",
+     "label": "Instant"
+    },
+    "actif": {
+     "type": "boolean",
+     "label": "Actif"
+    },
+    "service": {
+     "relation": "manyToOne",
+     "target": "Service",
+     "label": "Service"
+    }
+   }
+  }
+ },
+ "vecteurs": [
+  {
+   "nom": "groupe vide : rangé après les autres dans l'ordre croissant",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l2"
+     },
+     {
+      "id": "l3",
+      "categorie": "HAUTE"
+     },
+     {
+      "id": "l4",
+      "categorie": "BASSE"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "categorie"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "categorie": "HAUTE",
+     "count": 1
+    },
+    {
+     "categorie": "BASSE",
+     "count": 2
+    },
+    {
+     "categorie": null,
+     "count": 1
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "groupe vide : rangé après les autres dans l'ordre décroissant aussi",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l2"
+     },
+     {
+      "id": "l3",
+      "categorie": "HAUTE"
+     },
+     {
+      "id": "l4",
+      "categorie": "BASSE"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "categorie"
+    ],
+    "measure": [
+     "count"
+    ],
+    "sort": [
+     "-categorie"
+    ]
+   },
+   "rangees": [
+    {
+     "categorie": "BASSE",
+     "count": 2
+    },
+    {
+     "categorie": "HAUTE",
+     "count": 1
+    },
+    {
+     "categorie": null,
+     "count": 1
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "ensemble vide sans regroupement : une rangée, count et sum à 0, avg, min et max vides",
+   "donnees": {
+    "Service": [],
+    "Ligne": []
+   },
+   "requete": {
+    "measure": [
+     "count",
+     "sum:quantite",
+     "sum:montant",
+     "avg:quantite",
+     "min:jour",
+     "max:montant",
+     "countDistinct:libelle"
+    ]
+   },
+   "rangees": [
+    {
+     "count": 0,
+     "sum:quantite": 0,
+     "sum:montant": 0,
+     "avg:quantite": null,
+     "min:jour": null,
+     "max:montant": null,
+     "countDistinct:libelle": 0
+    }
+   ],
+   "total": 1,
+   "tronque": false
+  },
+  {
+   "nom": "ensemble vide avec regroupement : aucune rangée",
+   "donnees": {
+    "Service": [],
+    "Ligne": []
+   },
+   "requete": {
+    "group": [
+     "categorie"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [],
+   "total": 0,
+   "tronque": false
+  },
+  {
+   "nom": "countDistinct : les valeurs vides ne comptent pas",
+   "donnees": {
+    "Service": [
+     {
+      "id": "s1",
+      "libelle": "Logistique"
+     },
+     {
+      "id": "s2",
+      "libelle": "études"
+     },
+     {
+      "id": "s3",
+      "libelle": "Achats"
+     }
+    ],
+    "Ligne": [
+     {
+      "id": "l1",
+      "libelle": "a",
+      "service": "s1"
+     },
+     {
+      "id": "l2",
+      "libelle": "a",
+      "service": "s1"
+     },
+     {
+      "id": "l3",
+      "libelle": "b"
+     },
+     {
+      "id": "l4"
+     }
+    ]
+   },
+   "requete": {
+    "measure": [
+     "countDistinct:libelle",
+     "countDistinct:service",
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "countDistinct:libelle": 2,
+     "countDistinct:service": 1,
+     "count": 4
+    }
+   ],
+   "total": 1,
+   "tronque": false
+  },
+  {
+   "nom": "avg : moyenne d'entiers à deux décimales, arrondie à égale distance en s'éloignant de zéro",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "quantite": 1
+     },
+     {
+      "id": "l2",
+      "quantite": 0
+     },
+     {
+      "id": "l3",
+      "quantite": 0
+     },
+     {
+      "id": "l4",
+      "quantite": 0
+     },
+     {
+      "id": "l5",
+      "quantite": 0
+     },
+     {
+      "id": "l6",
+      "quantite": 0
+     },
+     {
+      "id": "l7",
+      "quantite": 0
+     },
+     {
+      "id": "l8",
+      "quantite": 0
+     }
+    ]
+   },
+   "requete": {
+    "measure": [
+     "avg:quantite"
+    ]
+   },
+   "rangees": [
+    {
+     "avg:quantite": 0.13
+    }
+   ],
+   "total": 1,
+   "tronque": false
+  },
+  {
+   "nom": "avg : arrondi à égale distance d'une moyenne négative",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "quantite": -1
+     },
+     {
+      "id": "l2",
+      "quantite": 0
+     },
+     {
+      "id": "l3",
+      "quantite": 0
+     },
+     {
+      "id": "l4",
+      "quantite": 0
+     },
+     {
+      "id": "l5",
+      "quantite": 0
+     },
+     {
+      "id": "l6",
+      "quantite": 0
+     },
+     {
+      "id": "l7",
+      "quantite": 0
+     },
+     {
+      "id": "l8",
+      "quantite": 0
+     }
+    ]
+   },
+   "requete": {
+    "measure": [
+     "avg:quantite"
+    ]
+   },
+   "rangees": [
+    {
+     "avg:quantite": -0.13
+    }
+   ],
+   "total": 1,
+   "tronque": false
+  },
+  {
+   "nom": "avg : un décimal à une décimale se moyenne à trois, valeurs vides écartées",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "taux": 0.1
+     },
+     {
+      "id": "l2",
+      "taux": 0
+     },
+     {
+      "id": "l3",
+      "taux": 0
+     },
+     {
+      "id": "l4",
+      "taux": 0
+     },
+     {
+      "id": "l5",
+      "taux": 0
+     },
+     {
+      "id": "l6",
+      "taux": 0
+     },
+     {
+      "id": "l7",
+      "taux": 0
+     },
+     {
+      "id": "l8",
+      "taux": 0
+     },
+     {
+      "id": "l9"
+     }
+    ]
+   },
+   "requete": {
+    "measure": [
+     "avg:taux",
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "avg:taux": 0.013,
+     "count": 9
+    }
+   ],
+   "total": 1,
+   "tronque": false
+  },
+  {
+   "nom": "sum et avg d'un montant",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "categorie": "HAUTE",
+      "montant": 10.1
+     },
+     {
+      "id": "l2",
+      "categorie": "HAUTE",
+      "montant": 20.25
+     },
+     {
+      "id": "l3",
+      "categorie": "BASSE"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "categorie"
+    ],
+    "measure": [
+     "sum:montant",
+     "avg:montant",
+     "min:montant",
+     "max:montant"
+    ]
+   },
+   "rangees": [
+    {
+     "categorie": "HAUTE",
+     "sum:montant": 30.35,
+     "avg:montant": 15.175,
+     "min:montant": 10.1,
+     "max:montant": 20.25
+    },
+    {
+     "categorie": "BASSE",
+     "sum:montant": 0,
+     "avg:montant": null,
+     "min:montant": null,
+     "max:montant": null
+    }
+   ],
+   "total": 2,
+   "tronque": false
+  },
+  {
+   "nom": "month : une date-heure se range dans le mois de son fuseau (Europe/Paris, autour de minuit)",
+   "fuseau": "Europe/Paris",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "instant": "2027-01-31T22:30:00Z"
+     },
+     {
+      "id": "l2",
+      "instant": "2027-01-31T23:30:00Z"
+     },
+     {
+      "id": "l3",
+      "instant": "2027-03-28T00:30:00Z"
+     },
+     {
+      "id": "l4",
+      "instant": "2027-03-28T22:30:00Z"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "month:instant"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "month:instant": "2027-01",
+     "count": 1
+    },
+    {
+     "month:instant": "2027-02",
+     "count": 1
+    },
+    {
+     "month:instant": "2027-03",
+     "count": 2
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "day : une date-heure se range dans le jour de son fuseau, passage à l'heure d'été compris (Europe/Paris)",
+   "fuseau": "Europe/Paris",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "instant": "2027-01-31T22:30:00Z"
+     },
+     {
+      "id": "l2",
+      "instant": "2027-01-31T23:30:00Z"
+     },
+     {
+      "id": "l3",
+      "instant": "2027-03-28T00:30:00Z"
+     },
+     {
+      "id": "l4",
+      "instant": "2027-03-28T22:30:00Z"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "day:instant"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "day:instant": "2027-01-31",
+     "count": 1
+    },
+    {
+     "day:instant": "2027-02-01",
+     "count": 1
+    },
+    {
+     "day:instant": "2027-03-28",
+     "count": 1
+    },
+    {
+     "day:instant": "2027-03-29",
+     "count": 1
+    }
+   ],
+   "total": 4,
+   "tronque": false
+  },
+  {
+   "nom": "year : une date-heure se range dans l'année de son fuseau (Pacific/Auckland, UTC+13 en été)",
+   "fuseau": "Pacific/Auckland",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "instant": "2026-12-31T10:30:00Z"
+     },
+     {
+      "id": "l2",
+      "instant": "2026-12-31T11:30:00Z"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "year:instant"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "year:instant": "2026",
+     "count": 1
+    },
+    {
+     "year:instant": "2027",
+     "count": 1
+    }
+   ],
+   "total": 2,
+   "tronque": false
+  },
+  {
+   "nom": "month, year, day sur une date : sans fuseau",
+   "fuseau": "Pacific/Auckland",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "jour": "2027-01-01"
+     },
+     {
+      "id": "l2",
+      "jour": "2027-01-31"
+     },
+     {
+      "id": "l3",
+      "jour": "2027-02-01"
+     },
+     {
+      "id": "l4",
+      "jour": "2026-12-31"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "year:jour",
+     "month:jour"
+    ],
+    "measure": [
+     "count"
+    ],
+    "sort": [
+     "-year:jour",
+     "month:jour"
+    ]
+   },
+   "rangees": [
+    {
+     "year:jour": "2027",
+     "month:jour": "2027-01",
+     "count": 2
+    },
+    {
+     "year:jour": "2027",
+     "month:jour": "2027-02",
+     "count": 1
+    },
+    {
+     "year:jour": "2026",
+     "month:jour": "2026-12",
+     "count": 1
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "énumération : rangée dans l'ordre de sa déclaration, pas dans l'ordre alphabétique des codes",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l2",
+      "categorie": "MOYENNE"
+     },
+     {
+      "id": "l3",
+      "categorie": "HAUTE"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "categorie"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "categorie": "HAUTE",
+     "count": 1
+    },
+    {
+     "categorie": "MOYENNE",
+     "count": 1
+    },
+    {
+     "categorie": "BASSE",
+     "count": 1
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "texte : ordre alphabétique sans accents ni casse, puis par code à égalité",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "libelle": "Zèbre"
+     },
+     {
+      "id": "l2",
+      "libelle": "Étude"
+     },
+     {
+      "id": "l3",
+      "libelle": "école"
+     },
+     {
+      "id": "l4",
+      "libelle": "etude"
+     },
+     {
+      "id": "l5",
+      "libelle": "abri"
+     },
+     {
+      "id": "l6",
+      "libelle": "Étude"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "libelle"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "libelle": "abri",
+     "count": 1
+    },
+    {
+     "libelle": "école",
+     "count": 1
+    },
+    {
+     "libelle": "etude",
+     "count": 1
+    },
+    {
+     "libelle": "Étude",
+     "count": 2
+    },
+    {
+     "libelle": "Zèbre",
+     "count": 1
+    }
+   ],
+   "total": 5,
+   "tronque": false
+  },
+  {
+   "nom": "relation : un groupe par enregistrement lié, rangé par son affichage",
+   "donnees": {
+    "Service": [
+     {
+      "id": "s1",
+      "libelle": "Logistique"
+     },
+     {
+      "id": "s2",
+      "libelle": "études"
+     },
+     {
+      "id": "s3",
+      "libelle": "Achats"
+     }
+    ],
+    "Ligne": [
+     {
+      "id": "l1",
+      "service": "s1"
+     },
+     {
+      "id": "l2",
+      "service": "s2"
+     },
+     {
+      "id": "l3",
+      "service": "s3"
+     },
+     {
+      "id": "l4",
+      "service": "s1"
+     },
+     {
+      "id": "l5"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "service"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "service": {
+      "id": "s3",
+      "_display": "Achats"
+     },
+     "count": 1
+    },
+    {
+     "service": {
+      "id": "s2",
+      "_display": "études"
+     },
+     "count": 1
+    },
+    {
+     "service": {
+      "id": "s1",
+      "_display": "Logistique"
+     },
+     "count": 2
+    },
+    {
+     "service": null,
+     "count": 1
+    }
+   ],
+   "total": 4,
+   "tronque": false
+  },
+  {
+   "nom": "relation : deux enregistrements de même affichage font deux groupes, rangés par identifiant",
+   "donnees": {
+    "Service": [
+     {
+      "id": "s2",
+      "libelle": "Bureau"
+     },
+     {
+      "id": "s1",
+      "libelle": "Bureau"
+     }
+    ],
+    "Ligne": [
+     {
+      "id": "l1",
+      "service": "s2"
+     },
+     {
+      "id": "l2",
+      "service": "s1"
+     },
+     {
+      "id": "l3",
+      "service": "s2"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "service"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "service": {
+      "id": "s1",
+      "_display": "Bureau"
+     },
+     "count": 1
+    },
+    {
+     "service": {
+      "id": "s2",
+      "_display": "Bureau"
+     },
+     "count": 2
+    }
+   ],
+   "total": 2,
+   "tronque": false
+  },
+  {
+   "nom": "chemin : regroupement par un attribut d'un enregistrement lié",
+   "donnees": {
+    "Service": [
+     {
+      "id": "s1",
+      "libelle": "Logistique"
+     },
+     {
+      "id": "s2",
+      "libelle": "études"
+     },
+     {
+      "id": "s3",
+      "libelle": "Achats"
+     }
+    ],
+    "Ligne": [
+     {
+      "id": "l1",
+      "service": "s1",
+      "quantite": 2
+     },
+     {
+      "id": "l2",
+      "service": "s3",
+      "quantite": 3
+     },
+     {
+      "id": "l3",
+      "service": "s1",
+      "quantite": 3
+     },
+     {
+      "id": "l4",
+      "quantite": 7
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "service.libelle"
+    ],
+    "measure": [
+     "sum:quantite"
+    ]
+   },
+   "rangees": [
+    {
+     "service.libelle": "Achats",
+     "sum:quantite": 3
+    },
+    {
+     "service.libelle": "Logistique",
+     "sum:quantite": 5
+    },
+    {
+     "service.libelle": null,
+     "sum:quantite": 7
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "tri par mesure décroissante : égalités départagées par les regroupements croissants",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "categorie": "HAUTE"
+     },
+     {
+      "id": "l2",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l3",
+      "categorie": "MOYENNE"
+     },
+     {
+      "id": "l4",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l5",
+      "categorie": "HAUTE"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "categorie"
+    ],
+    "measure": [
+     "count"
+    ],
+    "sort": [
+     "-count"
+    ]
+   },
+   "rangees": [
+    {
+     "categorie": "HAUTE",
+     "count": 2
+    },
+    {
+     "categorie": "BASSE",
+     "count": 2
+    },
+    {
+     "categorie": "MOYENNE",
+     "count": 1
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "limit : les premiers groupes, total avant la limite, tronqué",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "categorie": "HAUTE"
+     },
+     {
+      "id": "l2",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l3",
+      "categorie": "MOYENNE"
+     },
+     {
+      "id": "l4",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l5",
+      "categorie": "HAUTE"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "categorie"
+    ],
+    "measure": [
+     "count"
+    ],
+    "sort": [
+     "-count"
+    ],
+    "limit": 2
+   },
+   "rangees": [
+    {
+     "categorie": "HAUTE",
+     "count": 2
+    },
+    {
+     "categorie": "BASSE",
+     "count": 2
+    }
+   ],
+   "total": 3,
+   "tronque": true
+  },
+  {
+   "nom": "limit égal au nombre de groupes : pas tronqué",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "categorie": "HAUTE"
+     },
+     {
+      "id": "l2",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l3",
+      "categorie": "MOYENNE"
+     },
+     {
+      "id": "l4",
+      "categorie": "BASSE"
+     },
+     {
+      "id": "l5",
+      "categorie": "HAUTE"
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "categorie"
+    ],
+    "measure": [
+     "count"
+    ],
+    "limit": 3
+   },
+   "rangees": [
+    {
+     "categorie": "HAUTE",
+     "count": 2
+    },
+    {
+     "categorie": "MOYENNE",
+     "count": 1
+    },
+    {
+     "categorie": "BASSE",
+     "count": 2
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "deux regroupements : booléen faux avant vrai, groupe vide à la fin",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "categorie": "HAUTE",
+      "actif": true
+     },
+     {
+      "id": "l2",
+      "categorie": "HAUTE",
+      "actif": false
+     },
+     {
+      "id": "l3",
+      "categorie": "HAUTE"
+     },
+     {
+      "id": "l4",
+      "categorie": "BASSE",
+      "actif": true
+     },
+     {
+      "id": "l5",
+      "categorie": "HAUTE",
+      "actif": true
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "categorie",
+     "actif"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "categorie": "HAUTE",
+     "actif": false,
+     "count": 1
+    },
+    {
+     "categorie": "HAUTE",
+     "actif": true,
+     "count": 2
+    },
+    {
+     "categorie": "HAUTE",
+     "actif": null,
+     "count": 1
+    },
+    {
+     "categorie": "BASSE",
+     "actif": true,
+     "count": 1
+    }
+   ],
+   "total": 4,
+   "tronque": false
+  },
+  {
+   "nom": "entier : regroupement et tri numériques, pas alphabétiques",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "quantite": 10
+     },
+     {
+      "id": "l2",
+      "quantite": 2
+     },
+     {
+      "id": "l3",
+      "quantite": -3
+     },
+     {
+      "id": "l4",
+      "quantite": 10
+     }
+    ]
+   },
+   "requete": {
+    "group": [
+     "quantite"
+    ],
+    "measure": [
+     "count"
+    ]
+   },
+   "rangees": [
+    {
+     "quantite": -3,
+     "count": 1
+    },
+    {
+     "quantite": 2,
+     "count": 1
+    },
+    {
+     "quantite": 10,
+     "count": 2
+    }
+   ],
+   "total": 3,
+   "tronque": false
+  },
+  {
+   "nom": "min et max d'une date",
+   "donnees": {
+    "Service": [],
+    "Ligne": [
+     {
+      "id": "l1",
+      "jour": "2027-01-01"
+     },
+     {
+      "id": "l2",
+      "jour": "2027-02-01"
+     },
+     {
+      "id": "l3",
+      "jour": "2026-12-31"
+     },
+     {
+      "id": "l4"
+     }
+    ]
+   },
+   "requete": {
+    "measure": [
+     "min:jour",
+     "max:jour"
+    ]
+   },
+   "rangees": [
+    {
+     "min:jour": "2026-12-31",
+     "max:jour": "2027-02-01"
+    }
+   ],
+   "total": 1,
+   "tronque": false
+  },
+  {
+   "nom": "colonnes : types, échelles et libellés de la réponse",
+   "donnees": {
+    "Service": [],
+    "Ligne": []
+   },
+   "requete": {
+    "group": [
+     "month:jour",
+     "service"
+    ],
+    "measure": [
+     "count",
+     "avg:quantite",
+     "sum:montant"
+    ]
+   },
+   "colonnes": [
+    {
+     "key": "month:jour",
+     "kind": "group",
+     "granularity": "month",
+     "path": "jour",
+     "label": "Jour (mois)",
+     "type": "text"
+    },
+    {
+     "key": "service",
+     "kind": "group",
+     "path": "service",
+     "label": "Service",
+     "type": "relation",
+     "target": "vecteurs:Service"
+    },
+    {
+     "key": "count",
+     "kind": "measure",
+     "function": "count",
+     "label": "Nombre",
+     "type": "integer"
+    },
+    {
+     "key": "avg:quantite",
+     "kind": "measure",
+     "function": "avg",
+     "path": "quantite",
+     "label": "Quantité (moyenne)",
+     "type": "decimal",
+     "scale": 2
+    },
+    {
+     "key": "sum:montant",
+     "kind": "measure",
+     "function": "sum",
+     "path": "montant",
+     "label": "Montant (total)",
+     "type": "amount",
+     "currency": "XOF",
+     "scale": 2
+    }
+   ],
+   "rangees": [],
+   "total": 0,
+   "tronque": false
+  }
+ ]
+}

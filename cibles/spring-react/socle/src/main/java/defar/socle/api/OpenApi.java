@@ -219,6 +219,56 @@ final class OpenApi {
 
     // ---------------------------------------------------------------- chemins
 
+    /**
+     * Paramètres d'un agrégat sur une entité : les descriptions de group et measure énumèrent les membres
+     * directs admis (vus par l'utilisateur ; la règle « lisible partout » s'applique en plus).
+     */
+    private static List<Object> parametresAgregat(Map<?, ?> e) {
+        List<String> admisGroupe = new ArrayList<>();
+        List<String> nombres = new ArrayList<>();
+        List<String> temps = new ArrayList<>();
+        for (Map.Entry<?, ?> entree : table(e.get("members")).entrySet()) {
+            String nom = (String) entree.getKey();
+            Map<?, ?> m = table(entree.getValue());
+            if ("relation".equals(m.get("kind"))) {
+                if ("manyToOne".equals(m.get("relation")) || "oneToOne".equals(m.get("relation"))) {
+                    admisGroupe.add(nom);
+                }
+                continue;
+            }
+            Object type = m.get("type");
+            if ("date".equals(type)) {
+                admisGroupe.add(nom + " (day:, month:, year:)");
+            } else if ("datetime".equals(type)) {
+                admisGroupe.add("day:" + nom + ", month:" + nom + ", year:" + nom);
+            } else if (List.of("enum", "boolean", "integer", "email").contains(type) || ("text".equals(type) && !Boolean.TRUE.equals(m.get("multiline")))) {
+                admisGroupe.add(nom);
+            }
+            if (List.of("integer", "decimal", "amount").contains(type)) {
+                nombres.add(nom);
+            }
+            if (List.of("date", "datetime", "time").contains(type)) {
+                temps.add(nom);
+            }
+        }
+        Map<String, Object> chaine = o("type", "string");
+        return List.of(
+                o("name", "group", "in", "query", "schema", chaine, "description",
+                        "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : " + enumerer(admisGroupe) + "."),
+                o("name", "measure", "in", "query", "required", true, "schema", chaine, "description",
+                        "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : "
+                                + enumerer(nombres) + " ; dates et heures (min, max) : " + enumerer(temps) + "."),
+                parametre("filter"),
+                o("name", "sort", "in", "query", "schema", chaine, "description",
+                        "Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)"),
+                o("name", "limit", "in", "query", "schema", o("type", "integer", "minimum", 1, "maximum", 500, "default", 500), "description",
+                        "Nombre de groupes rendus, après le tri"));
+    }
+
+    private static String enumerer(List<String> noms) {
+        return noms.isEmpty() ? "aucun" : String.join(", ", noms);
+    }
+
     private static void cheminsEntite(Map<?, ?> meta, String ref, Map<?, ?> e, Map<String, Object> chemins) {
         String module = (String) e.get("module");
         String base = "/api/data/" + module + "/" + e.get("name");
@@ -252,6 +302,10 @@ final class OpenApi {
                 op.put("responses", reponses(200, reponse("Erreurs de validation", ref("Erreurs"))));
             })));
         }
+        chemins.put(base + "/aggregate", o("get", operation("agreger." + n, "Agrégat : " + libelle, module, op -> {
+            op.put("parameters", parametresAgregat(e));
+            op.put("responses", reponses(200, reponse("Groupes et mesures", ref("Agregat"))));
+        })));
         Map<String, Object> un = o("parameters", List.of(id), "get", operation("lire." + n, "Lecture : " + libelle, module,
                 op -> op.put("responses", reponses(200, reponse("Enregistrement", lu)))));
         if (modifier) {
@@ -418,6 +472,19 @@ final class OpenApi {
                         "subject", chaineOuNul, "body", chaineOuNul, "entity", chaineOuNul, "record", chaineOuNul,
                         "screen", chaineOuNul, "at", instant, "read", o("type", "boolean"))));
         s.put("Compte", o("type", "object", "required", List.of("count"), "properties", o("count", o("type", "integer"))));
+        s.put("Agregat", o("type", "object",
+                "required", List.of("entity", "columns", "rows", "total", "truncated"),
+                "properties", o(
+                        "entity", chaine, "columns", o("type", "array", "items", ref("ColonneDAgregat")),
+                        "rows", o("type", "array", "items", o("type", "object", "description", "Un groupe : valeur de chaque colonne, indexée par sa clé")),
+                        "total", o("type", "integer", "description", "Nombre de groupes avant limit"), "truncated", o("type", "boolean"))));
+        s.put("ColonneDAgregat", o("type", "object",
+                "required", List.of("key", "kind", "label", "type"),
+                "properties", o(
+                        "key", chaine, "kind", o("enum", List.of("group", "measure")),
+                        "function", o("enum", List.of("count", "countDistinct", "sum", "avg", "min", "max")),
+                        "granularity", o("enum", List.of("day", "month", "year")), "path", chaine, "label", chaine, "type", chaine,
+                        "target", chaine, "enum", chaine, "currency", chaine, "scale", o("type", "integer"))));
         return s;
     }
 

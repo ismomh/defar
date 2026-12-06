@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Socle de la cible dotnet-react : exécute le modèle résolu defar-modele/1 (docs/cibles/seconde-cible.md). -->
+  <PropertyGroup>
+    <RootNamespace>Defar.Socle</RootNamespace>
+    <PackageId>Defar.Socle</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Socle .NET des applications fabriquées par defar (cible dotnet-react).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NodaTime" Version="3.3.7" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+  </ItemGroup>
+
+</Project>

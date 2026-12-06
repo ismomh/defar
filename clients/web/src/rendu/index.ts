@@ -1,15 +1,20 @@
 // Registre des composants d'écran : le vocabulaire wf (« wf-heading » s'écrit « heading ») et les
 // ajouts de la plateforme (field, tableaux et listes liés, boutons d'opération et de transition).
 import { createElement } from 'react';
+import { estAgrege, GraphiqueAgrege, IndicateurAgrege, TableauAgrege } from './Agregat';
 import { Bouton } from './Bouton';
 import { Champ } from './Champ';
 import { colonnesLiees } from '../modele/modele';
 import type { Composant } from './noeuds';
 import { enregistrer } from './Rendu';
 import * as s from './statiques';
+import { GraphiqueStatique } from './Graphique';
 import { ListeDeDonnees, TableauDeDonnees } from './Tableau';
 
-const Tableau = ({ c }: { c: Composant }) => createElement(colonnesLiees(c) ? TableauDeDonnees : s.TableauStatique, { c });
+/** Tableau : agrégé (measure), lié aux données (bind) ou écrit dans l'écran. */
+const Tableau = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? TableauAgrege : colonnesLiees(c) ? TableauDeDonnees : s.TableauStatique, { c });
+const Indicateur = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? IndicateurAgrege : s.Indicateur, { c });
+const GraphiqueDEcran = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? GraphiqueAgrege : GraphiqueStatique, { c });
 /** Composant de saisie wf : relié à un attribut par bind, il devient un champ du modèle. */
 const saisie = (Libre: (p: { c: Composant }) => ReturnType<typeof createElement>) => ({ c }: { c: Composant }) =>
   createElement(typeof c.attributs.bind === 'string' && c.attributs.bind !== '' ? Champ : Libre, { c });
@@ -43,7 +48,8 @@ enregistrer({
   alert: s.Alerte,
   toast: s.Message,
   note: s.Note,
-  kpi: s.Indicateur,
+  kpi: Indicateur,
+  chart: GraphiqueDEcran,
   empty: s.Vide,
   stepper: s.Etapes,
   progress: s.Progression,
