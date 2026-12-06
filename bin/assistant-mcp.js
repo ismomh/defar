@@ -7,8 +7,8 @@ import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { existsSync, mkdirSync } from 'node:fs';
 import { lireReference, ouvrirSession, SCHEMA_OPERATION } from '../src/assistant/outils.js';
-import { ErreurEdition } from '../src/edition.js';
-import { masquerTenusAEcart, verifierPourAssistant } from '../src/assistant/scenarios.js';
+import { appliquerOperations, ErreurEdition } from '../src/edition.js';
+import { masquerAnomalies, masquerProposition, masquerTenusAEcart, verifierPourAssistant } from '../src/assistant/scenarios.js';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { catalogue: { type: 'string', short: 'c' } } });
 if (positionals.length !== 1) {
@@ -67,13 +67,18 @@ const OUTILS = [
     name: 'reference_lire',
     description: 'Documentation de la plateforme, en lecture seule : sans argument, la liste des fichiers ; avec « fichier », son contenu. On y trouve la spécification du métamodèle (docs/metamodele.md), les scénarios (docs/scenarios.md), les schémas JSON de chaque bloc (schemas/*.schema.json) et les applications d\'exemple (examples/gestion-salles, examples/suivi-achats), à imiter.',
     inputSchema: { type: 'object', properties: { fichier: { type: 'string' } } },
-    executer: ({ fichier }) => lireReference(fichier),
+    // Les exemples de référence ont aussi des scénarios tenus à l'écart : masqués de même.
+    executer: ({ fichier }) => masquerTenusAEcart(fichier, lireReference(fichier)),
   },
   {
     name: 'projet_valider',
     description: 'Anomalies du projet tel qu\'il est (erreurs et points d\'attention du validateur).',
     inputSchema: { type: 'object', properties: {} },
-    executer: async () => session.valider(),
+    // Les anomalies d'un scénario tenu à l'écart sont masquées (une mention générique).
+    executer: async () => {
+      const v = await session.valider();
+      return { ...v, anomalies: masquerAnomalies(v.anomalies, session.espace) };
+    },
   },
   {
     name: 'scenarios_jouer',
@@ -103,8 +108,12 @@ const OUTILS = [
     // La réponse ne répète pas les opérations (l'assistant vient de les écrire) : une grosse proposition
     // resterait sinon illisible pour le client, qui n'y verrait plus la validité ni les anomalies.
     executer: async (entree) => {
-      verifierPourAssistant(entree);
-      const { lignes, ...p } = await session.proposer(entree);
+      verifierPourAssistant(entree, session.actualiser());
+      const proposee = await session.proposer(entree);
+      // Un renommage met à jour les scénarios tenus à l'écart : ces changements et leurs anomalies sont masqués.
+      const avant = session.espace;
+      const { espace: apres } = appliquerOperations(avant, entree.operations.map(({ pourquoi, hypothese, ...op }) => op));
+      const { lignes, ...p } = masquerProposition(proposee, avant, apres);
       return { ...p, lignes: lignes.map(({ operation, ...l }) => ({ ...l, op: operation.op })) };
     },
   },
@@ -112,7 +121,10 @@ const OUTILS = [
     name: 'accepter',
     description: 'Écrit dans le projet une proposition acceptée par l\'analyste, en entier ou seulement certaines de ses lignes (indices). À n\'appeler que sur décision explicite de l\'analyste ; il peut aussi décider dans le studio (npm run studio), où chaque proposition est visible.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, indices: { type: 'array', items: { type: 'integer' } } }, required: ['id'] },
-    executer: ({ id, indices }) => session.accepter(id, indices ?? null),
+    executer: async ({ id, indices }) => {
+      const r = await session.accepter(id, indices ?? null);
+      return { ...r, erreurs: masquerAnomalies(r.erreurs, session.espace) };
+    },
   },
   {
     name: 'refuser',

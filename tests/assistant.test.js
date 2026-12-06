@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv/dist/2020.js';
 import { ouvrirSession, dansPerimetre, cibleDe, SCHEMA_OPERATION } from '../src/assistant/outils.js';
-import { NOMS_OPERATIONS } from '../src/edition.js';
+import { appliquerOperations, NOMS_OPERATIONS } from '../src/edition.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -143,7 +143,8 @@ describe('serveur MCP', () => {
       const jeu = JSON.parse((await appeler('tools/call', { name: 'scenarios_jouer', arguments: { fonctionnalite: 'reserver-salle' } })).result.content[0].text);
       assert.equal(jeu.valide, true);
       assert.deepEqual(jeu.echecs, []);
-      assert.equal(jeu.tenusAEcart, 2);
+      assert.equal(jeu.tenusAEcart, undefined, 'le nombre de scénarios tenus à l\'écart n\'est pas donné');
+      assert.equal(jeu.joues, 8);
       const lus = JSON.parse((await appeler('tools/call', { name: 'projet_lire', arguments: { fichier: 'modules/reservations/features/reserver-salle/scenarios.json' } })).result.content[0].text);
       assert.ok(lus.scenarios.every((x) => !x.holdout), 'les scénarios tenus à l\'écart ne sont pas montrés');
       const generique = await appeler('tools/call', { name: 'proposer', arguments: { demande: 'x', perimetre: [], operations: [{ op: 'remplacer', fichier: 'modules/reservations/features/reserver-salle/scenarios.json', chemin: '/scenarios', valeur: [], pourquoi: 'x' }] } });
@@ -220,7 +221,7 @@ describe('scénarios joués par l\'assistant', () => {
     const tous = await session.jouerScenarios();
     assert.equal(tous.valide, true);
     assert.equal(tous.joues, 17);
-    assert.equal(tous.tenusAEcart, 3);
+    assert.equal(tous.tenusAEcart, undefined);
     assert.deepEqual(tous.echecs, []);
     assert.match(tous.bilan, /17 scénario\(s\) joué\(s\) sur le moteur de référence : 17 réussi\(s\), 0 en échec/);
     const holdouts = (await import('../src/execution/demarrage.js')).demarrer;
@@ -271,10 +272,52 @@ describe('scénarios joués par l\'assistant', () => {
     const vu = masquerTenusAEcart(fichier, contenu);
     assert.ok(vu.scenarios.every((s) => !s.holdout));
     assert.ok(vu.scenarios.length < contenu.scenarios.length);
-    assert.match(vu._tenusAEcart, /masqué/);
+    assert.match(vu._tenusAEcart, /masqués/);
+    assert.doesNotMatch(vu._tenusAEcart, /\d/, 'pas de nombre');
     assert.equal(masquerTenusAEcart('modules/conges/domain.json', contenu), contenu);
     assert.throws(() => verifierPourAssistant({ operations: [{ op: 'remplacer', fichier, chemin: '', valeur: {} }] }), /ajouterScenario/);
     verifierPourAssistant({ operations: [{ op: 'ajouter', fichier: 'modules/conges/notifications.json', chemin: '/notifications/x', valeur: {} }] });
+  });
+});
+
+describe('rien ne fuit des scénarios tenus à l\'écart', () => {
+  // gestion-salles : creneaux-qui-se-suivent et reservations-closes-ne-bloquent-pas (reserver-salle) sont tenus à l'écart.
+  const TENU = 'creneaux-qui-se-suivent';
+  const LIBELLE = /Deux créneaux qui se suivent|libère son créneau/;
+
+  test('une étape ne s\'ajoute pas à un scénario tenu à l\'écart : refus identique à un scénario inconnu', async () => {
+    const { verifierPourAssistant } = await import('../src/assistant/scenarios.js');
+    const { espace } = ouvrirSession(copie('fuite-etape'), { catalogue: CATALOGUE });
+    const etape = (scenario) => ({ operations: [{ op: 'ajouterEtape', module: 'reservations', scenario, etape: { as: 'awa', list: 'Reservation' } }] });
+    const message = (scenario) => { try { verifierPourAssistant(etape(scenario), espace); return null; } catch (e) { return e.message.replace(scenario, 'X'); } };
+    assert.ok(message(TENU));
+    let inconnu;
+    try { appliquerOperations(espace, etape('inexistant').operations); } catch (e) { inconnu = e.message.replace('inexistant', 'X'); }
+    assert.equal(message(TENU), inconnu);
+    verifierPourAssistant(etape('reservation-nominale'), espace);
+    assert.throws(() => verifierPourAssistant({ operations: [{ op: 'ajouterScenario', module: 'reservations', fonctionnalite: 'reserver-salle', scenario: { id: 'x', holdout: true, steps: [{}] } }] }, espace), /tenu à l'écart/);
+  });
+
+  test('un renommage ou une suppression qui touche un scénario tenu à l\'écart ne le montre pas', async () => {
+    const { masquerProposition, masquerAnomalies } = await import('../src/assistant/scenarios.js');
+    const session = ouvrirSession(copie('fuite-renommage'), { catalogue: CATALOGUE });
+    const renommage = { op: 'renommer', module: 'reservations', genre: 'membre', entite: 'Reservation', ancien: 'objet', nouveau: 'intitule' };
+    const p = await session.proposer({ demande: 'x', perimetre: [{ module: 'reservations' }], operations: [{ ...renommage, pourquoi: 'x' }] });
+    assert.match(JSON.stringify(p), LIBELLE, 'la proposition brute (studio) montre tout');
+    const { espace: apres } = appliquerOperations(session.espace, [renommage]);
+    const vue = masquerProposition(p, session.espace, apres);
+    const texte = JSON.stringify(vue);
+    assert.doesNotMatch(texte, LIBELLE);
+    assert.doesNotMatch(texte, /reserver-salle\/scenarios\.json \/scenarios\/[45]\//);
+    assert.match(vue.lignes[0].changements[0].resume, /et des scénarios tenus à l'écart/);
+    const suppression = { op: 'supprimerAttribut', module: 'reservations', entite: 'Reservation', attribut: 'objet' };
+    const q = await session.proposer({ demande: 'x', perimetre: [{ module: 'reservations' }], operations: [{ ...suppression, pourquoi: 'x' }] });
+    const { espace: sans } = appliquerOperations(session.espace, [suppression]);
+    const vueQ = masquerProposition(q, session.espace, sans);
+    assert.doesNotMatch(JSON.stringify(vueQ), LIBELLE);
+    assert.equal(vueQ.introduites.filter((a) => a.code === 'scenario-tenu-a-ecart').length, 1, 'une seule mention, sans nombre');
+    const { anomalies } = await (await import('../src/espace.js')).validerEspace(sans);
+    assert.doesNotMatch(JSON.stringify(masquerAnomalies(anomalies, sans)), /scenarios\/[45]\//);
   });
 });
 

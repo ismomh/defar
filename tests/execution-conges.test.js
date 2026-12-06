@@ -88,7 +88,7 @@ test('conges : maquettes wf générées sans avertissement, pour chaque persona'
   for (const persona of Object.keys(reference.essai.personas)) {
     assert.ok(fichiers.some((f) => f.chemin.startsWith(`${persona}/`)), persona);
   }
-  assert.ok(fichiers.some((f) => f.chemin === 'mariama/tableau-absences.html'));
+  assert.ok(fichiers.some((f) => f.chemin === 'khady/tableau-absences.html'));
 });
 
 test("sans réglages d'apparence, designSystem est absent des métadonnées, comme sur la cible spring-react", () => {
@@ -100,7 +100,7 @@ test("sans réglages d'apparence, designSystem est absent des métadonnées, com
 });
 
 test("un attribut d'affichage calculé désigne l'enregistrement (intitule), dans les listes comme dans les liens", () => {
-  const lire = (ref) => reference.api.traiter({ methode: 'GET', chemin: `/api/data/conges/${ref}`, requete: { size: 200 }, identifiant: 'mariama' }).corps.items;
+  const lire = (ref) => reference.api.traiter({ methode: 'GET', chemin: `/api/data/conges/${ref}`, requete: { size: 200 }, identifiant: 'khady' }).corps.items;
   const demandes = lire('DemandeConge');
   assert.ok(demandes.length > 0);
   for (const d of demandes) {
@@ -112,4 +112,16 @@ test("un attribut d'affichage calculé désigne l'enregistrement (intitule), dan
   // Une tâche d'approbation désigne aussi la demande par son intitulé.
   const taches = reference.api.traiter({ methode: 'GET', chemin: '/api/tasks', requete: {}, identifiant: 'moussa' }).corps.items;
   for (const t of taches) assert.doesNotMatch(t.record._display, /^Demande de congé [0-9a-f]{6}$/);
+});
+
+test("la DRH est une persona propre au projet : agent et service déclarés dans trial.json, membre du rôle drh", () => {
+  const { moteur, essai } = reference;
+  assert.equal(essai.personas.khady.login, 'A010');
+  assert.deepEqual(essai.data.slice(-3).map((j) => j.entity), ['rh-socle:Structure', 'rh-socle:Agent', 'conges:SoldeConge']);
+  const agent = reference.api.traiter({ methode: 'GET', chemin: '/api/meta/app', requete: {}, identifiant: 'khady' }).corps;
+  assert.ok(agent.user ?? agent.app, 'la DRH se connecte');
+  const membres = moteur.appelerRegle('roleMembers', { role: 'conges:drh' }, {});
+  assert.deepEqual(membres.map((m) => m.matricule ?? m), ['A010']);
+  assert.equal(membres[0].structure.libelle, 'Service des ressources humaines');
+  assert.equal(moteur.nomDe('A010'), 'Khady Sarr');
 });

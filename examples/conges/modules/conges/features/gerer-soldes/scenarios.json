@@ -10,7 +10,7 @@
       ],
       "steps": [
         {
-          "as": "mariama",
+          "as": "khady",
           "create": "SoldeConge",
           "name": "fatou-2028",
           "with": {
@@ -28,7 +28,7 @@
         },
         {
           "label": "Un seul solde par agent et par année",
-          "as": "mariama",
+          "as": "khady",
           "create": "SoldeConge",
           "with": {
             "agent": "A003",
@@ -40,7 +40,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "create": "SoldeConge",
           "with": {
             "agent": "A001",
@@ -86,7 +86,7 @@
         },
         {
           "label": "Le solde ne devient jamais négatif : les droits ne descendent pas sous les 5 jours déjà pris",
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 4
@@ -97,7 +97,7 @@
         },
         {
           "label": "Ramenés à 5, le solde tombe exactement à zéro",
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 5
@@ -109,7 +109,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 26
@@ -122,11 +122,11 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "SoldeConge",
           "screen": "solde-list",
           "expect": {
-            "count": 6
+            "count": 7
           }
         }
       ]
@@ -136,7 +136,7 @@
       "label": "La DRH tient la liste des jours fériés",
       "steps": [
         {
-          "as": "mariama",
+          "as": "khady",
           "create": "JourFerie",
           "with": {
             "date": "2027-01-13",
@@ -145,7 +145,7 @@
         },
         {
           "label": "Une date ne figure qu'une fois",
-          "as": "mariama",
+          "as": "khady",
           "create": "JourFerie",
           "with": {
             "date": "2027-01-01",

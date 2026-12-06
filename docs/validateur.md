@@ -115,6 +115,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `role-applicatif-inconnu` | trial.json | Les rôles des personas sont des rôles applicatifs du manifeste |
 | `persona-sans-utilisateur`, `login-en-double` | trial.json | Avec `auth.user`, chaque persona a un login distinct, présent dans les lignes de l'entité des utilisateurs |
 | `role-sans-persona` ⚠ | trial.json | Chaque rôle applicatif est tenu par au moins un persona |
+| `reference-inconnue`, `valeur-manquante`, `valeur-invalide`, `instance-inconnue`, `cle-en-double` | trial.json | Données propres (`data`) : entité d'un module du projet, lignes complètes et cohérentes, clés uniques avec les jeux de données des modules |
 | `jeu-d-essai-absent` | scenarios.json | Des scénarios supposent un `trial.json` |
 | `scenario-en-double` | scenarios.json | Identifiant de scénario unique dans le module |
 | `persona-inconnu`, `persona-manquant` | scenarios.json | Chaque étape (hors `wait` et `emit`) dit quel persona agit ; personas de `as`, `awaiting` et `notified` connus |

@@ -15,7 +15,7 @@ Schémas dans [`schemas/`](../schemas/) (draft 2020-12), validés par `npm test`
 | `subscriptions.schema.json` | `https://fabrique.local/schemas/subscriptions/v1.json` | Abonnements `features/<nom>/subscriptions.json` |
 | `notifications.schema.json` | `https://fabrique.local/schemas/notifications/v1.json` | Modèles de notification `notifications.json` (racine du module) |
 | `data.schema.json` | `https://fabrique.local/schemas/data/v1.json` | Jeux de données `data/<nom>.json` (données de référence `seed`, jeu d'essai `sample`) |
-| `trial.schema.json` | `https://fabrique.local/schemas/trial/v1.json` | Jeu d'essai du projet `trial.json` (horloge, personas) |
+| `trial.schema.json` | `https://fabrique.local/schemas/trial/v1.json` | Jeu d'essai du projet `trial.json` (horloge, personas, données propres au projet pour toute entité, catalogue compris) |
 | `scenarios.schema.json` | `https://fabrique.local/schemas/scenarios/v1.json` | Scénarios d'acceptation `features/<nom>/scenarios.json` |
 | `requirements.schema.json` | `https://fabrique.local/schemas/requirements/v1.json` | Besoin et traçabilité du projet `requirements.json` (exigences reliées aux éléments et aux scénarios, hypothèses), facultatif |
 

@@ -5,7 +5,7 @@ Un scénario est un cas concret qui dit ce que l'application doit faire : il par
 | Fichier | Rôle |
 |---|---|
 | `features/<nom>/scenarios.json` | scénarios d'une fonctionnalité (schéma `schemas/scenarios.schema.json`) |
-| `trial.json` (racine du projet) | jeu d'essai : horloge et personas (schéma `schemas/trial.schema.json`) |
+| `trial.json` (racine du projet) | jeu d'essai : horloge, personas et données propres au projet (schéma `schemas/trial.schema.json`) |
 | `data/*.json` | données de référence (`kind: "seed"`, livrées) et d'essai (`kind: "sample"`, essai seulement) |
 | `src/execution/scenarios.js` | exécuteur (`jouerScenarios`, transports local et HTTP, compte rendu) |
 | `bin/scenarios.js` | commande `npm run scenarios` |
@@ -27,6 +27,18 @@ Un scénario est un cas concret qui dit ce que l'application doit faire : il par
 - `clock` : l'instant auquel le jeu d'essai est cohérent (fuseau de l'application sans décalage). Chaque scénario démarre à cet instant, sauf son propre `at`. Sans `clock`, l'horloge n'est pas figée.
 - `personas` : utilisateurs fictifs, désignés dans les scénarios par leur identifiant (`awa`). `login` est leur identifiant de connexion, c'est-à-dire la valeur de l'attribut `auth.user.login` de leur enregistrement (`rh-socle:Agent.matricule = "A001"`) ; il vaut l'identifiant du persona s'il n'est pas donné. `roles` : rôles **applicatifs** du manifeste.
 
+- `data` (facultatif) : **annuaire et données propres au projet**, pour toute entité d'un module du projet, catalogue compris, désignée par son nom qualifié. C'est là qu'un projet déclare une persona que le jeu d'essai du catalogue ne connaît pas, par exemple la DRH de `examples/conges` et son service :
+
+```json
+"personas": { "khady": { "label": "Khady Sarr, DRH", "login": "A010", "roles": ["drh"] } },
+"data": [
+  { "entity": "rh-socle:Structure", "rows": [{ "code": "RH", "libelle": "Service des ressources humaines", "parent": "DG", "responsable": "A010" }] },
+  { "entity": "rh-socle:Agent", "rows": [{ "matricule": "A010", "nomComplet": "Khady Sarr", "structure": "RH" }] }
+]
+```
+
+  Ces lignes sont des données d'essai : chargées après celles des modules (elles peuvent les citer, et les modules peuvent les citer aussi), vérifiées comme une ligne de `data/*.json` (entité connue, membres obligatoires, clés uniques avec celles du catalogue), jamais livrées en production. La persona y trouve son enregistrement d'utilisateur ; les règles qui lisent l'annuaire (`roleMembers`, `rh-socle:managerOf`…) la voient comme les autres, sur les deux cibles (la résolution les ajoute à `data` de `essai.json`).
+
 Les données d'essai (`kind: "sample"`) suivent la forme des jeux de données : une ligne par enregistrement, `_ref` pour la nommer, une relation par la clé métier de la cible ou par `{ "ref": nom }` :
 
 ```json
@@ -34,7 +46,7 @@ Les données d'essai (`kind: "sample"`) suivent la forme des jeux de données : 
   "debut": "2027-01-05T10:00", "fin": "2027-01-05T11:00", "participants": 6, "statut": "SOUMISE" }
 ```
 
-Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sortie`) contient `clock`, `personas`, `data` (jeux d'essai, entités qualifiées) et `scenarios` (voir « Résolution »).
+Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sortie`) contient `clock`, `personas`, `data` (jeux d'essai des modules puis données propres de `trial.json`, entités qualifiées) et `scenarios` (voir « Résolution »).
 
 ## Format d'un scénario
 

@@ -12,7 +12,7 @@
       "steps": [
         {
           "label": "En janvier : la formation d'Awa, l'arrêt de Mariama et la fin du congé de Fatou commencé en décembre",
-          "as": "mariama",
+          "as": "khady",
           "list": "DemandeConge",
           "filter": "absencesDuMois",
           "expect": {
@@ -31,7 +31,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "DemandeConge",
           "screen": "tableau-absences",
           "expect": {
@@ -81,7 +81,7 @@
       ],
       "steps": [
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "DemandeConge",
           "filter": "enAttenteDeValidation",
           "expect": {
@@ -97,7 +97,7 @@
           "on": "brouillon-fatou"
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "DemandeConge",
           "filter": "enAttenteDeValidation",
           "expect": {
@@ -188,7 +188,7 @@
       "steps": [
         {
           "label": "En février : le congé de février d'Awa, la demande qui finit le 1er février et celle qui commence le 28",
-          "as": "mariama",
+          "as": "khady",
           "list": "DemandeConge",
           "filter": "absencesDuMois",
           "expect": {
@@ -214,7 +214,7 @@
           "wait": "P28D"
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "DemandeConge",
           "filter": "absencesDuMois",
           "expect": {

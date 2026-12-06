@@ -92,7 +92,7 @@
   "assumptions": [
     {
       "id": "H1",
-      "text": "La DRH est Mariama Ba (A005, service logistique) : les données de rh-socle ne comptent aucun agent de DRH.",
+      "text": "La DRH est Khady Sarr (A010), cheffe d'un service des ressources humaines rattaché à la direction générale, déclarés dans le jeu d'essai du projet (trial.json) : les données de rh-socle ne comptent aucun agent de DRH.",
       "origin": "assistant", "status": "toConfirm",
       "requirements": ["E8", "E12", "E13"],
       "verifiedBy": ["conges:drh-propre-demande"]

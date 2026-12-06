@@ -423,3 +423,8 @@ Mêmes décisions que le moteur de référence (`docs/execution.md`, fin) :
   maintenant rendue avec les erreurs `format`). Modèle de test suivi-achats ajouté (`SocleDeTest.suiviAchats`).
 - Vérifié : `mvn -B -q install` (819 tests, 0 échec, 0 ignoré) ; `outils/comparer-avec-reference.sh`
   (4167 requêtes, aucun écart non expliqué).
+
+## Texte d'affichage calculé et données propres du jeu d'essai (6 décembre 2026)
+
+- `Moteur.affichage` sert un `display` qui désigne un attribut calculé (calcul sans filtre de droits, repli sur « libellé + fin de l'identifiant » en cas d'échec ou de calcul qui se cite lui-même), comme le moteur de référence ; une relation ou un fichier retombe sur le texte par défaut. Le tri sur une relation dont la cible a un affichage calculé passe en mémoire (`Lecture.calcule`). Test : `api.AffichageCalculeTest` (gestion-salles retouché). La recherche simple par défaut ignore toujours un affichage calculé (pas de colonne) alors que le moteur de référence le parcourt : écart connu, non traité.
+- Les données propres de `trial.json` (`data`) arrivent par `essai.json` (résolution) : aucun code du socle n'a changé. Vérifié par `npm run fabriquer -- examples/conges --catalogue examples/catalogue --cible spring-react` (rang 3 : 20 scénarios sur 20, dont ceux de la DRH Khady Sarr déclarée dans le jeu d'essai du projet).

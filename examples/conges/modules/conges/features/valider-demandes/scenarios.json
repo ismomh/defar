@@ -88,7 +88,7 @@
         },
         {
           "label": "La DRH n'intervient qu'après le chef de service",
-          "as": "mariama",
+          "as": "khady",
           "transition": "valider",
           "on": "onze",
           "expect": {
@@ -104,11 +104,11 @@
               "statut": "SOUMISE"
             },
             "awaiting": [
-              "mariama"
+              "khady"
             ],
             "notified": [
               {
-                "to": "mariama",
+                "to": "khady",
                 "template": "approval-requested"
               }
             ]
@@ -124,7 +124,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "valider",
           "on": "onze",
           "expect": {
@@ -309,7 +309,7 @@
         },
         {
           "label": "La DRH refuse une demande qui attend encore le chef de service",
-          "as": "mariama",
+          "as": "khady",
           "transition": "refuser",
           "on": "conge-moussa",
           "with": {
@@ -330,7 +330,7 @@
         },
         {
           "label": "Une demande validée ne se refuse plus",
-          "as": "mariama",
+          "as": "khady",
           "transition": "refuser",
           "on": "conge-fevrier",
           "with": {
@@ -412,7 +412,7 @@
         },
         {
           "label": "La DRH voit tout",
-          "as": "mariama",
+          "as": "khady",
           "list": "DemandeConge",
           "expect": {
             "count": 7
@@ -466,10 +466,10 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "SoldeConge",
           "expect": {
-            "count": 5
+            "count": 6
           }
         }
       ]
@@ -523,11 +523,11 @@
               "statut": "SOUMISE"
             },
             "awaiting": [
-              "mariama"
+              "khady"
             ],
             "notified": [
               {
-                "to": "mariama",
+                "to": "khady",
                 "template": "approval-requested"
               }
             ]
@@ -542,7 +542,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "DemandeConge",
           "filter": "aTraiter",
           "expect": {
@@ -553,7 +553,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "valider",
           "on": "conge-moussa",
           "expect": {
@@ -571,7 +571,7 @@
         },
         {
           "label": "Les 15 jours sont pris sur le solde de Moussa",
-          "as": "mariama",
+          "as": "khady",
           "read": "solde-moussa",
           "expect": {
             "values": {
@@ -665,13 +665,13 @@
     {
       "id": "drh-propre-demande",
       "label": "La DRH ne valide pas sa propre demande de plus de 10 jours : l'étape DRH est passée",
-      "description": "Conséquence de l'hypothèse « une seule DRH, Mariama Ba » et de onNoApprover: skip. À confirmer par l'analyste.",
+      "description": "Conséquence de l'hypothèse « une seule DRH » et de onNoApprover: skip. La DRH, Khady Sarr, est cheffe du service des ressources humaines : sa demande va à son supérieur, le directeur général, puis l'étape DRH est passée. À confirmer par l'analyste.",
       "covers": [
         "rules.plusDeJoursQue"
       ],
       "steps": [
         {
-          "as": "mariama",
+          "as": "khady",
           "create": "DemandeConge",
           "name": "longue-drh",
           "with": {
@@ -686,17 +686,18 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "soumettre",
           "on": "longue-drh",
           "expect": {
             "awaiting": [
-              "fatou"
+              "ibrahima"
             ]
-          }
+          },
+          "label": "Cheffe du service des ressources humaines, la DRH relève du directeur général"
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "valider",
           "on": "longue-drh",
           "expect": {
@@ -704,8 +705,8 @@
           }
         },
         {
-          "label": "Après sa cheffe de service, personne d'autre que Mariama n'a le rôle DRH : la demande est validée",
-          "as": "fatou",
+          "label": "Après le directeur général, personne d'autre que Khady n'a le rôle DRH : la demande est validée",
+          "as": "ibrahima",
           "transition": "valider",
           "on": "longue-drh",
           "expect": {
@@ -746,7 +747,7 @@
         },
         {
           "label": "La DRH ramène les droits d'Awa à 8 jours (5 déjà pris) : la demande soumise ne passe plus",
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 8
@@ -795,13 +796,13 @@
           "on": "onze-jours",
           "expect": {
             "awaiting": [
-              "mariama"
+              "khady"
             ]
           }
         },
         {
           "label": "À son étape, la DRH ne refuse pas sans motif",
-          "as": "mariama",
+          "as": "khady",
           "transition": "refuser",
           "on": "onze-jours",
           "expect": {
@@ -809,7 +810,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "refuser",
           "on": "onze-jours",
           "with": {

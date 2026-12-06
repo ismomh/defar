@@ -289,7 +289,7 @@
         },
         {
           "label": "La DRH déclare un jour férié exceptionnel le mercredi 13 janvier",
-          "as": "mariama",
+          "as": "khady",
           "create": "JourFerie",
           "with": {
             "date": "2027-01-13",
@@ -375,7 +375,7 @@
         },
         {
           "label": "La DRH porte les droits d'Awa à 25 jours",
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 25

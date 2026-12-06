@@ -394,7 +394,7 @@ gestion-salles/
 
 Les modules du catalogue n'apparaissent pas dans `modules/` : ils sont seulement référencés dans le manifeste.
 
-À la racine, à côté de `app.json`, deux fichiers facultatifs, trouvés par leur nom (le manifeste ne les cite pas) : `trial.json` (jeu d'essai : horloge, personas) et `requirements.json` (besoin et traçabilité, ci-dessous).
+À la racine, à côté de `app.json`, deux fichiers facultatifs, trouvés par leur nom (le manifeste ne les cite pas) : `trial.json` (jeu d'essai : horloge, personas, annuaire et données propres au projet) et `requirements.json` (besoin et traçabilité, ci-dessous).
 
 ### Besoin et traçabilité (`requirements.json`)
 

@@ -186,7 +186,10 @@ describe('notifications, menus, authentification', () => {
     assert.ok(doc(espace, 'modules/reservations/notifications.json').notifications['reservation-annulee']);
     assert.equal(doc(espace, 'app.json').menu.at(-1).group, 'Référentiel');
     assert.match(resumes.join('\n'), /Ajout de l'entrée de menu « Types de salle »/);
+    assert.match(resumes.join('\n'), /groupe du menu « Référentiel » ajouté \(entrées « reservations:types-de-salle »\)/);
     const { espace: auth } = appliquerOperations(base, [{ op: 'definirAuthentification', fournisseur: 'oidc', entite: 'rh-socle:Agent', login: 'matricule', email: 'email' }]);
+    const resumeAuth = (await proposer(base, [{ op: 'definirAuthentification', fournisseur: 'oidc', entite: 'rh-socle:Agent', login: 'matricule' }])).changements.map((c) => c.resume).join('\n');
+    assert.match(resumeAuth, /authentification : fournisseur « oidc », utilisateurs « rh-socle:Agent » \(connexion par « matricule »\)/);
     assert.deepEqual(doc(auth, 'app.json').auth, { provider: 'oidc', user: { entity: 'rh-socle:Agent', login: 'matricule', email: 'email' } });
     refus({ op: 'ajouterEntreeMenu', module: M, fonctionnalite: 'gerer-salles', entree: { id: 'x', label: 'X', screen: 'absent' } }, /l'écran « absent » n'existe pas/);
     refus({ op: 'ajouterGroupeMenu', groupe: 'Vide' }, /soit un module entier/);

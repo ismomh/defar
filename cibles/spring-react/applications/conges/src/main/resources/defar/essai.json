@@ -23,10 +23,10 @@
       ]
     },
     "mariama": {
-      "label": "Mariama Ba, DRH (agent du service logistique)",
+      "label": "Mariama Ba, agent du service logistique",
       "login": "A005",
       "roles": [
-        "drh"
+        "agent"
       ]
     },
     "ibrahima": {
@@ -34,6 +34,13 @@
       "login": "A004",
       "roles": [
         "chef-service"
+      ]
+    },
+    "khady": {
+      "label": "Khady Sarr, DRH, cheffe du service des ressources humaines",
+      "login": "A010",
+      "roles": [
+        "drh"
       ]
     }
   },
@@ -242,6 +249,39 @@
           "libelle": "Service logistique",
           "parent": "DG",
           "responsable": "A003"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "RH",
+          "libelle": "Service des ressources humaines",
+          "parent": "DG",
+          "responsable": "A010"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "A010",
+          "nomComplet": "Khady Sarr",
+          "email": "khady.sarr@exemple.org",
+          "structure": "RH"
+        }
+      ]
+    },
+    {
+      "entity": "conges:SoldeConge",
+      "rows": [
+        {
+          "_ref": "solde-khady",
+          "agent": "A010",
+          "annee": 2027,
+          "droits": 30
         }
       ]
     }
@@ -541,7 +581,7 @@
         },
         {
           "label": "La DRH déclare un jour férié exceptionnel le mercredi 13 janvier",
-          "as": "mariama",
+          "as": "khady",
           "create": "conges:JourFerie",
           "with": {
             "date": "2027-01-13",
@@ -629,7 +669,7 @@
         },
         {
           "label": "La DRH porte les droits d'Awa à 25 jours",
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 25
@@ -1016,7 +1056,7 @@
         },
         {
           "label": "La DRH n'intervient qu'après le chef de service",
-          "as": "mariama",
+          "as": "khady",
           "transition": "valider",
           "on": "onze",
           "expect": {
@@ -1032,11 +1072,11 @@
               "statut": "SOUMISE"
             },
             "awaiting": [
-              "mariama"
+              "khady"
             ],
             "notified": [
               {
-                "to": "mariama",
+                "to": "khady",
                 "template": "approval-requested"
               }
             ]
@@ -1052,7 +1092,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "valider",
           "on": "onze",
           "expect": {
@@ -1241,7 +1281,7 @@
         },
         {
           "label": "La DRH refuse une demande qui attend encore le chef de service",
-          "as": "mariama",
+          "as": "khady",
           "transition": "refuser",
           "on": "conge-moussa",
           "with": {
@@ -1262,7 +1302,7 @@
         },
         {
           "label": "Une demande validée ne se refuse plus",
-          "as": "mariama",
+          "as": "khady",
           "transition": "refuser",
           "on": "conge-fevrier",
           "with": {
@@ -1346,7 +1386,7 @@
         },
         {
           "label": "La DRH voit tout",
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:DemandeConge",
           "expect": {
             "count": 7
@@ -1400,10 +1440,10 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:SoldeConge",
           "expect": {
-            "count": 5
+            "count": 6
           }
         }
       ],
@@ -1459,11 +1499,11 @@
               "statut": "SOUMISE"
             },
             "awaiting": [
-              "mariama"
+              "khady"
             ],
             "notified": [
               {
-                "to": "mariama",
+                "to": "khady",
                 "template": "approval-requested"
               }
             ]
@@ -1478,7 +1518,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:DemandeConge",
           "filter": "conges:aTraiter",
           "expect": {
@@ -1489,7 +1529,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "valider",
           "on": "conge-moussa",
           "expect": {
@@ -1507,7 +1547,7 @@
         },
         {
           "label": "Les 15 jours sont pris sur le solde de Moussa",
-          "as": "mariama",
+          "as": "khady",
           "read": "solde-moussa",
           "expect": {
             "values": {
@@ -1605,13 +1645,13 @@
     {
       "id": "conges:drh-propre-demande",
       "label": "La DRH ne valide pas sa propre demande de plus de 10 jours : l'étape DRH est passée",
-      "description": "Conséquence de l'hypothèse « une seule DRH, Mariama Ba » et de onNoApprover: skip. À confirmer par l'analyste.",
+      "description": "Conséquence de l'hypothèse « une seule DRH » et de onNoApprover: skip. La DRH, Khady Sarr, est cheffe du service des ressources humaines : sa demande va à son supérieur, le directeur général, puis l'étape DRH est passée. À confirmer par l'analyste.",
       "covers": [
         "conges:rules.plusDeJoursQue"
       ],
       "steps": [
         {
-          "as": "mariama",
+          "as": "khady",
           "create": "conges:DemandeConge",
           "name": "longue-drh",
           "with": {
@@ -1626,17 +1666,18 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "soumettre",
           "on": "longue-drh",
           "expect": {
             "awaiting": [
-              "fatou"
+              "ibrahima"
             ]
-          }
+          },
+          "label": "Cheffe du service des ressources humaines, la DRH relève du directeur général"
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "valider",
           "on": "longue-drh",
           "expect": {
@@ -1644,8 +1685,8 @@
           }
         },
         {
-          "label": "Après sa cheffe de service, personne d'autre que Mariama n'a le rôle DRH : la demande est validée",
-          "as": "fatou",
+          "label": "Après le directeur général, personne d'autre que Khady n'a le rôle DRH : la demande est validée",
+          "as": "ibrahima",
           "transition": "valider",
           "on": "longue-drh",
           "expect": {
@@ -1688,7 +1729,7 @@
         },
         {
           "label": "La DRH ramène les droits d'Awa à 8 jours (5 déjà pris) : la demande soumise ne passe plus",
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 8
@@ -1737,13 +1778,13 @@
           "on": "onze-jours",
           "expect": {
             "awaiting": [
-              "mariama"
+              "khady"
             ]
           }
         },
         {
           "label": "À son étape, la DRH ne refuse pas sans motif",
-          "as": "mariama",
+          "as": "khady",
           "transition": "refuser",
           "on": "onze-jours",
           "expect": {
@@ -1751,7 +1792,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "transition": "refuser",
           "on": "onze-jours",
           "with": {
@@ -1783,7 +1824,7 @@
       ],
       "steps": [
         {
-          "as": "mariama",
+          "as": "khady",
           "create": "conges:SoldeConge",
           "name": "fatou-2028",
           "with": {
@@ -1801,7 +1842,7 @@
         },
         {
           "label": "Un seul solde par agent et par année",
-          "as": "mariama",
+          "as": "khady",
           "create": "conges:SoldeConge",
           "with": {
             "agent": "A003",
@@ -1813,7 +1854,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "create": "conges:SoldeConge",
           "with": {
             "agent": "A001",
@@ -1859,7 +1900,7 @@
         },
         {
           "label": "Le solde ne devient jamais négatif : les droits ne descendent pas sous les 5 jours déjà pris",
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 4
@@ -1870,7 +1911,7 @@
         },
         {
           "label": "Ramenés à 5, le solde tombe exactement à zéro",
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 5
@@ -1882,7 +1923,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "update": "solde-awa",
           "with": {
             "droits": 26
@@ -1895,11 +1936,11 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:SoldeConge",
           "screen": "conges:solde-list",
           "expect": {
-            "count": 6
+            "count": 7
           }
         }
       ],
@@ -1911,7 +1952,7 @@
       "label": "La DRH tient la liste des jours fériés",
       "steps": [
         {
-          "as": "mariama",
+          "as": "khady",
           "create": "conges:JourFerie",
           "with": {
             "date": "2027-01-13",
@@ -1920,7 +1961,7 @@
         },
         {
           "label": "Une date ne figure qu'une fois",
-          "as": "mariama",
+          "as": "khady",
           "create": "conges:JourFerie",
           "with": {
             "date": "2027-01-01",
@@ -1973,7 +2014,7 @@
       "steps": [
         {
           "label": "En janvier : la formation d'Awa, l'arrêt de Mariama et la fin du congé de Fatou commencé en décembre",
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:DemandeConge",
           "filter": "conges:absencesDuMois",
           "expect": {
@@ -1992,7 +2033,7 @@
           }
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:DemandeConge",
           "screen": "conges:tableau-absences",
           "expect": {
@@ -2044,7 +2085,7 @@
       ],
       "steps": [
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:DemandeConge",
           "filter": "conges:enAttenteDeValidation",
           "expect": {
@@ -2060,7 +2101,7 @@
           "on": "brouillon-fatou"
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:DemandeConge",
           "filter": "conges:enAttenteDeValidation",
           "expect": {
@@ -2153,7 +2194,7 @@
       "steps": [
         {
           "label": "En février : le congé de février d'Awa, la demande qui finit le 1er février et celle qui commence le 28",
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:DemandeConge",
           "filter": "conges:absencesDuMois",
           "expect": {
@@ -2179,7 +2220,7 @@
           "wait": "P28D"
         },
         {
-          "as": "mariama",
+          "as": "khady",
           "list": "conges:DemandeConge",
           "filter": "conges:absencesDuMois",
           "expect": {

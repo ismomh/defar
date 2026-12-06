@@ -868,6 +868,37 @@ function titresEnDouble(...espaces) {
   return doubles;
 }
 
+/** Menu et authentification du manifeste, dits en clair (opérations ajouterGroupeMenu, definirAuthentification). */
+function phrasesManifeste(avant, apres) {
+  const phrases = [];
+  const liste = (xs) => xs.map(guillemets).join(', ');
+  const groupes = (app) => new Map((Array.isArray(app.menu) ? app.menu : []).map((g) => [g?.group, g]));
+  const ga = groupes(avant);
+  const gb = groupes(apres);
+  const contenu = (g) => (g.from ? `toutes les entrées du module ${guillemets(g.from)}` : `entrées ${liste(g.items ?? [])}`);
+  for (const [nom, g] of gb) {
+    const a = ga.get(nom);
+    if (!a) phrases.push(`groupe du menu ${guillemets(nom)} ajouté (${contenu(g)})`);
+    else if (!egal(a, g)) {
+      const ajoutees = (g.items ?? []).filter((x) => !(a.items ?? []).includes(x));
+      const retirees = (a.items ?? []).filter((x) => !(g.items ?? []).includes(x));
+      const detail = [...(ajoutees.length ? [`${ajoutees.length > 1 ? 'entrées ajoutées' : 'entrée ajoutée'} ${liste(ajoutees)}`] : []),
+        ...(retirees.length ? [`${retirees.length > 1 ? 'entrées retirées' : 'entrée retirée'} ${liste(retirees)}`] : [])];
+      phrases.push(`groupe du menu ${guillemets(nom)} modifié${detail.length ? ` (${detail.join(', ')})` : ''}`);
+    }
+  }
+  for (const nom of ga.keys()) if (!gb.has(nom)) phrases.push(`groupe du menu ${guillemets(nom)} retiré`);
+  if (!egal(avant.auth, apres.auth)) {
+    const a = apres.auth;
+    if (!a) phrases.push('authentification retirée');
+    else {
+      const qui = a.user ? `, utilisateurs ${guillemets(a.user.entity)} (connexion par ${guillemets(a.user.login)}${a.user.email ? `, e-mail ${guillemets(a.user.email)}` : ''})` : '';
+      phrases.push(`authentification : fournisseur ${guillemets(a.provider)}${qui}${a.params ? ', paramètres précisés' : ''}`);
+    }
+  }
+  return phrases;
+}
+
 /** Comparaison des fichiers sans comparateur dédié (écran, élément typé, manifeste, descripteur…). */
 function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, ctx = {}) {
   const blocs = { screen: 'ecrans', element: 'elements', app: 'projet', module: 'module', trial: 'projet', data: 'donnees', notifications: 'notifications' };
@@ -891,7 +922,10 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie); return; }
   const diff = technique(avant, apres);
   const objets = (v) => v && typeof v === 'object' && !Array.isArray(v);
-  const phrases = objets(avant) && objets(apres) ? phrasesProprietes(PROPRIETES_DIVERSES, avant, apres) : [pluriel(diff.length, 'changement')];
+  const ignorer = sorte === 'app' ? ['menu', 'auth'] : [];
+  const phrases = objets(avant) && objets(apres)
+    ? [...(sorte === 'app' ? phrasesManifeste(avant, apres) : []), ...phrasesProprietes(PROPRIETES_DIVERSES, avant, apres, { ignorer })]
+    : [pluriel(diff.length, 'changement')];
   sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom}${deuxPoints(phrases)}.`, technique: diff });
 }
 

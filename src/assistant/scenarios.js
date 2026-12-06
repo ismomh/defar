@@ -13,7 +13,7 @@ import { creerApi } from '../execution/api.js';
 import { chargerImplementations } from '../execution/implementations.js';
 import { jouerScenarios, transportLocal } from '../execution/scenarios.js';
 import { avecLieux } from '../anomalies.js';
-import { lecteurEspace } from '../lieux.js';
+import { decrireLieu, lecteurEspace, pluriel } from '../lieux.js';
 import { ErreurEdition } from '../edition.js';
 
 const court = (id) => (typeof id === 'string' ? id.split(':').pop() : id);
@@ -29,7 +29,7 @@ export async function jouerScenariosEspace(espace, { fonctionnalite, scenario } 
   const projet = await chargerProjet(espace.dossier, { catalogue: espace.catalogue ?? undefined, fs: systemeDeFichiers(espace) });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) {
-    return { valide: false, erreurs: avecLieux(anomalies.filter((a) => a.gravite === 'erreur'), lecteurEspace(espace)), message: 'le projet est invalide : corrigez ses erreurs avant de jouer les scénarios' };
+    return { valide: false, erreurs: masquerAnomalies(avecLieux(anomalies.filter((a) => a.gravite === 'erreur'), lecteurEspace(espace)), espace), message: 'le projet est invalide : corrigez ses erreurs avant de jouer les scénarios' };
   }
   const { modele, essai } = resoudreProjet(projet);
   if (!essai) throw new ErreurEdition('le projet n\'a pas de jeu d\'essai (trial.json) : il faut des personas pour jouer des scénarios');
@@ -73,30 +73,131 @@ export async function jouerScenariosEspace(espace, { fonctionnalite, scenario } 
     reussis: bilan.resultats.filter((r) => r.ok).map((r) => r.id),
     echecs,
     partiesAbsentes: absentes,
-    tenusAEcart: (essai.scenarios ?? []).length - ordinaires.length,
     bilan: lignes.join('\n'),
   };
 }
 
-const estFichierScenarios = (fichier) => typeof fichier === 'string' && /^modules\/[^/]+\/features\/[^/]+\/scenarios\.json$/.test(fichier);
+const estFichierScenarios = (fichier) => typeof fichier === 'string' && /(^|\/)modules\/[^/]+\/features\/[^/]+\/scenarios\.json$/.test(fichier);
 
-/** Contenu d'un fichier tel que l'IA peut le lire : sans les scénarios tenus à l'écart. */
+/**
+ * Contenu d'un fichier tel que l'IA peut le lire : sans les scénarios tenus à l'écart. Ni leur nom, ni
+ * leur contenu, ni leur nombre : seulement le fait que le fichier en contient.
+ */
 export function masquerTenusAEcart(fichier, document) {
   if (!estFichierScenarios(fichier) || !Array.isArray(document?.scenarios)) return document;
   const ordinaires = document.scenarios.filter((s) => !s.holdout);
   if (ordinaires.length === document.scenarios.length) return document;
-  return { ...document, scenarios: ordinaires, _tenusAEcart: `${document.scenarios.length - ordinaires.length} scénario(s) tenu(s) à l'écart, masqué(s)` };
+  return { ...document, scenarios: ordinaires, _tenusAEcart: 'ce fichier contient aussi des scénarios tenus à l\'écart, masqués' };
+}
+
+/** Rangs des scénarios tenus à l'écart, par fichier de scénarios d'un espace. */
+function rangsTenusAEcart(espace) {
+  const rangs = new Map();
+  for (const [fichier, doc] of espace?.fichiers ?? []) {
+    if (!estFichierScenarios(fichier) || !Array.isArray(doc?.scenarios)) continue;
+    const indices = new Set(doc.scenarios.flatMap((s, i) => (s?.holdout ? [i] : [])));
+    if (indices.size) rangs.set(fichier, indices);
+  }
+  return rangs;
+}
+
+const RANG = /^\/scenarios\/(\d+)(\/|$)/;
+const surTenuAEcart = (rangs, fichier, chemin) => {
+  const m = typeof chemin === 'string' ? RANG.exec(chemin) : null;
+  return Boolean(m && rangs.get(fichier)?.has(Number(m[1])));
+};
+
+const ANOMALIE_MASQUEE = 'un scénario tenu à l\'écart ne correspond plus au modèle (détail masqué : l\'analyste le voit dans le studio ou par npm run valider)';
+
+/**
+ * Anomalies telles que l'IA peut les lire : celles qui portent sur un scénario tenu à l'écart de
+ * l'espace sont remplacées par une seule mention générique par gravité (sans nom, contenu ni nombre).
+ */
+export function masquerAnomalies(anomalies, espace) {
+  if (!Array.isArray(anomalies)) return anomalies;
+  const rangs = rangsTenusAEcart(espace);
+  if (!rangs.size) return anomalies;
+  const sortie = [];
+  const graves = new Set();
+  for (const a of anomalies) {
+    if (!surTenuAEcart(rangs, a.fichier, a.chemin)) sortie.push(a);
+    else if (!graves.has(a.gravite)) {
+      graves.add(a.gravite);
+      sortie.push({ gravite: a.gravite, code: 'scenario-tenu-a-ecart', message: ANOMALIE_MASQUEE });
+    }
+  }
+  return sortie;
 }
 
 /**
- * Refuse, pour l'assistant, une opération générique qui écrirait un fichier de scénarios par un pointeur :
- * l'IA ne voit pas les scénarios tenus à l'écart, elle les écraserait ou se tromperait de rang. Les
- * opérations typées (ajouterScenario, ajouterEtape) servent à cela.
+ * Proposition telle que l'IA peut la lire : les changements, détails techniques et anomalies qui
+ * portent sur des scénarios tenus à l'écart (un renommage les met à jour) sont masqués. `avant` est
+ * l'espace d'origine, `apres` l'espace tel que la proposition le laisserait.
  */
-export function verifierPourAssistant(entree) {
+export function masquerProposition(p, avant, apres) {
+  const rangsAvant = rangsTenusAEcart(avant);
+  const rangsApres = rangsTenusAEcart(apres);
+  if (!rangsAvant.size && !rangsApres.size) return p;
+  const surTenu = (fichier, chemin) => surTenuAEcart(rangsAvant, fichier, chemin) || surTenuAEcart(rangsApres, fichier, chemin);
+  // « fichier /pointeur … » : une ligne du détail technique.
+  const technique = (t) => {
+    const m = /^(\S+) (\/\S*)/.exec(t);
+    return !(m && surTenu(m[1], m[2]));
+  };
+  // Lieux décrits (« Scénario « … », étape n° 2 ») des scénarios tenus à l'écart, avant et après.
+  const lieux = new Set();
+  for (const [espace, rangs] of [[avant, rangsAvant], [apres, rangsApres]]) {
+    for (const [fichier, indices] of rangs) for (const i of indices) lieux.add(decrireLieu(fichier, `/scenarios/${i}`, lecteurEspace(espace)));
+  }
+  const detail = (d) => ![...lieux].some((l) => d === l || d.startsWith(`${l},`));
+  const lignes = (p.lignes ?? []).map((l) => {
+    const changements = [];
+    let masque = false;
+    for (const c of l.changements ?? []) {
+      const rangs = c.nature === 'suppression' ? rangsAvant : rangsApres;
+      if (surTenuAEcart(rangs, c.fichier, c.chemin)) {
+        if (!masque) changements.push({ nature: 'modification', bloc: 'scenarios', resume: 'Mise à jour de scénarios tenus à l\'écart (détail masqué).' });
+        masque = true;
+        continue;
+      }
+      const d = { ...c };
+      if (Array.isArray(c.technique)) d.technique = c.technique.filter(technique);
+      if (Array.isArray(c.details)) d.details = c.details.filter(detail);
+      // Le compte des références d'un renommage ne dit pas combien de scénarios tenus à l'écart en portaient.
+      if (c.nature === 'renommage' && Array.isArray(d.technique) && d.technique.length !== c.technique.length) {
+        d.resume = c.resume.replace(/\(\d+ références? mises? à jour\)/, `(${pluriel(d.technique.length, 'référence mise à jour', 'références mises à jour')}, et des scénarios tenus à l'écart)`);
+      }
+      changements.push(d);
+    }
+    return { ...l, changements };
+  });
+  return { ...p, lignes, introduites: masquerAnomalies(p.introduites, apres), corrigees: masquerAnomalies(p.corrigees, avant) };
+}
+
+/**
+ * Refuse, pour l'assistant, une opération qui toucherait aux scénarios tenus à l'écart :
+ * - une opération générique qui écrirait un fichier de scénarios par un pointeur (l'IA ne voit pas les
+ *   scénarios tenus à l'écart, elle les écraserait ou se tromperait de rang) ; les opérations typées
+ *   (ajouterScenario, ajouterEtape) servent à cela ;
+ * - une étape ajoutée à un scénario tenu à l'écart : refusée comme pour un scénario inconnu ;
+ * - un scénario tenu à l'écart écrit par l'IA : c'est l'analyste qui les tient.
+ */
+export function verifierPourAssistant(entree, espace = null) {
+  const tenus = new Set();
+  for (const [fichier, doc] of espace?.fichiers ?? []) {
+    if (!estFichierScenarios(fichier)) continue;
+    const module = fichier.split('/')[1];
+    for (const s of doc?.scenarios ?? []) if (s?.holdout) tenus.add(`${module}|${s.id}`);
+  }
   (entree?.operations ?? []).forEach((operation, indice) => {
     if (['ajouter', 'remplacer', 'supprimer'].includes(operation?.op) && estFichierScenarios(operation.fichier)) {
       throw new ErreurEdition(`les scénarios ne s'écrivent pas par l'opération générique « ${operation.op} » : utilisez ajouterScenario ou ajouterEtape`, { operation, indice });
+    }
+    if (operation?.op === 'ajouterEtape' && tenus.has(`${operation.module}|${operation.scenario}`)) {
+      throw new ErreurEdition(`le scénario « ${operation.scenario} » n'existe pas dans le module « ${operation.module} »`, { operation, indice });
+    }
+    if (operation?.op === 'ajouterScenario' && operation.scenario?.holdout) {
+      throw new ErreurEdition('l\'assistant n\'écrit pas de scénario tenu à l\'écart (holdout) : c\'est l\'analyste qui les tient', { operation, indice });
     }
   });
 }
