@@ -72,13 +72,13 @@ Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signa
 
 ## État des travaux et suite
 
-Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèle pour l'exécution et son outillage (cas de schémas, mutations, renommage), évaluateur et vecteurs, moteur de référence, contrat d'API (OpenAPI par utilisateur, motifs d'indisponibilité, validation à blanc), deux applications de référence (`gestion-salles` 20 scénarios, `suivi-achats` 41), chaîne de fabrication et atelier, cible `spring-react` conforme sur les deux applications, client web générique recetté (98 parcours), maquettes wf, écrans dans l'éditeur de wf (aller-retour), assistant (serveur MCP) et première page du studio, intégration continue (trois jobs), wf 0.8.0.
+Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèle pour l'exécution et son outillage, évaluateur et vecteurs, moteur de référence, contrat d'API (OpenAPI par utilisateur, motifs d'indisponibilité, validation à blanc), trois applications de référence (`gestion-salles` 20 scénarios, `suivi-achats` 41, `conges` 20 — cette dernière cadrée par l'assistant lors de l'essai pilote, `docs/pilote-conges.md`), traçabilité du besoin (`requirements.json`) et hypothèses au bon de livraison, chaîne de fabrication et atelier, cible `spring-react` conforme sur les trois applications, client web générique recetté, maquettes wf, écrans dans l'éditeur de wf, assistant (serveur MCP, 47 opérations typées, scénarios jouables par l'IA sans voir les holdouts) et première page du studio, intégration continue, wf 0.8.0.
 
 À faire, par ordre de priorité :
 
-1. Application pilote réelle : cadrer un besoin avec l'assistant et le studio, fabriquer, mesurer le temps et le coût d'IA.
-2. Studio : brouillons, panneau de conversation avec l'assistant (moteur remplaçable), rendu des changements dans les vues métier (fiche d'entité, diagramme d'états), libellés du catalogue dans les résumés.
-3. Production de `spring-react` : OIDC contre un vrai fournisseur, migrations d'une version du modèle à l'autre éprouvées, conditionnement (image, configuration), attributs calculés dans les filtres et tris en SQL.
-4. Seconde cible (mobile ou autre stack) pour éprouver l'indépendance du modèle ; comparaison différentielle étendue à `suivi-achats`.
-5. Client web : modèles d'écran `calendar` et `wizard`, graphiques, découpage du paquet, revue tablette.
-6. wf : disposition de `wf-flow` sur plusieurs rangées, pagination de `wf-table` cohérente avec `total`.
+1. Second essai pilote sur un besoin réel du porteur, avec un analyste aux commandes du studio ; mesurer temps et coût.
+2. Métamodèle : regroupements et agrégats dans les écrans (tableau de bord par service), date comme clé métier.
+3. Studio : brouillons, panneau de conversation avec l'assistant (moteur remplaçable), rendu des changements dans les vues métier, confirmation des hypothèses depuis le studio.
+4. Production de `spring-react` : OIDC contre un vrai fournisseur, migrations d'une version du modèle à l'autre, conditionnement, recherche simple sur un affichage calculé en SQL.
+5. Seconde cible (mobile ou autre stack) ; comparaison différentielle étendue à `suivi-achats` et `conges`.
+6. Client web : modèles d'écran `calendar` et `wizard`, graphiques, découpage du paquet.
