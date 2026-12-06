@@ -157,4 +157,4 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 | 6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio | Fait : outils et serveur MCP (`npm run assistant`), première page du studio (`npm run studio`) ; écrans modifiables dans l'éditeur de wf (`npm run ecrans-wf`) |
 | 7. Seconde application de référence, intégration continue, évolutions de wf | `suivi-achats` (41 scénarios) et intégration continue (trois jobs) faites ; évolutions de wf publiées en 0.8.0 (vocabulaire d'extension, états des champs, rangées cliquables, états finaux) |
 
-Suite : application pilote réelle, studio enrichi (brouillons, conversation, vues métier), seconde cible (mobile ou autre stack) pour éprouver l'indépendance du modèle, mise en production d'une application pilote.
+Suite : application pilote réelle, studio enrichi (brouillons, conversation, vues métier), seconde cible `dotnet-react` (socle .NET 10, décidée le 6 décembre 2026 pour éprouver l'indépendance du modèle, puis client mobile Expo en troisième : [`cibles/seconde-cible.md`](cibles/seconde-cible.md)), mise en production d'une application pilote.
