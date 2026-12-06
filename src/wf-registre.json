@@ -1,6 +1,6 @@
 {
   "$comment": "Généré par scripts/importer-wf.mjs : ne pas modifier à la main.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "source": "https://github.com/ismomh/wf",
   "attributsGlobaux": [
     "id",
@@ -366,6 +366,41 @@
         "values",
         "unit",
         "empty"
+      ],
+      "slots": []
+    },
+    "wf-calendar": {
+      "description": "Calendrier : éléments placés sur des jours (vue mois, semaine ou liste) ; avec lanes, planning (une rangée par ligne, les jours en colonnes). Contenu : une ligne par élément, « début | fin | libellé [| ligne] [| série] » (AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM en heure locale ; fin vide = un jour ou un instant ; fin d'une date incluse, fin d'une date-heure exclue ; Libellé@lien ; * devant = élément sélectionné ; \\| dans un libellé). La cellule « ligne » existe si lanes est donné, « série » si series est donné. Sans contenu : éléments fictifs. Couleurs dans l'ordre des séries (--wf-chart-1 à --wf-chart-6).",
+      "attributs": [
+        "view",
+        "date",
+        "today",
+        "lanes",
+        "series",
+        "label",
+        "empty"
+      ],
+      "slots": []
+    },
+    "wf-wizard": {
+      "description": "Assistant : parcours guidé en étapes (enfants wf-step) ; une étape visible à la fois, indicateur d'étapes cliquable, Précédent / Suivant ; à la dernière étape, les boutons du slot actions remplacent Suivant.",
+      "attributs": [
+        "current",
+        "label",
+        "previous",
+        "next",
+        "expanded"
+      ],
+      "slots": [
+        "actions"
+      ]
+    },
+    "wf-step": {
+      "description": "Étape d'un wf-wizard : son contenu est le panneau de l'étape.",
+      "attributs": [
+        "label",
+        "description",
+        "optional"
       ],
       "slots": []
     },
