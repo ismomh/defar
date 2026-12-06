@@ -44,8 +44,28 @@ public sealed partial class MoteurDonnees
         string.IsNullOrWhiteSpace(texte) ? [] : texte.Split(',', StringSplitOptions.TrimEntries).ToList();
 
     /// <summary><c>GET /api/data/{module}/{Entité}/aggregate</c> → <c>{ entity, columns, rows, total, truncated }</c>.</summary>
-    public Objet Agreger(Session session, string entite, ParametresAgregat p) => Executer(session, op =>
+    public Objet Agreger(Session session, string entite, ParametresAgregat p) => Executer(session, op => AgregerDans(op, entite, p, analyseSeule: false)!);
+
+    /// <summary>
+    /// Un composant agrégé est-il calculable pour la session (accès à l'entité, colonnes et filtre lisibles
+    /// partout) ? C'est ce qui le retire de <c>/api/meta/app</c> (contrat d'API, « Métadonnées »).
+    /// </summary>
+    public bool Calculable(Session session, string entite, ParametresAgregat p)
     {
+        try
+        {
+            Executer<Objet?>(session, op => AgregerDans(op, entite, p, analyseSeule: true), annuler: true);
+            return true;
+        }
+        catch (ErreurMoteur)
+        {
+            return false;
+        }
+    }
+
+    private Objet? AgregerDans(Operation op, string entite, ParametresAgregat p, bool analyseSeule)
+    {
+        {
         var e = EntiteConnue(entite);
         var roles = ExigerAcces(op, e);
 
@@ -127,6 +147,8 @@ public sealed partial class MoteurDonnees
             if (SuiteIllisible(op, e, c, partout: true) is { } refus)
                 throw refus.Statut == 403 ? ErreurMoteur.Interdit($"agrégat sur un attribut que vous ne pouvez pas lire partout : {c}") : refus;
 
+        if (analyseSeule) return null;
+
         // Enregistrements : ceux d'une liste sans paramètre, puis le filtre.
         var requete = new RequeteSql(e);
         var traducteur = op.Traducteur();
@@ -173,7 +195,8 @@ public sealed partial class MoteurDonnees
             ["total"] = (decimal)triees.Count,
             ["truncated"] = triees.Count > rendues.Count,
         };
-    });
+        }
+    }
 
     /// <summary>Membre au bout d'un chemin qui ne traverse que des relations vers un enregistrement (<c>400</c> sinon).</summary>
     private Membre MembreDuChemin(Entite e, string chemin, string colonne)

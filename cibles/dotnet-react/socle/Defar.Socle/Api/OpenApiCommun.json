@@ -1,0 +1,1038 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/openapi.json": {
+      "get": {
+        "operationId": "openapi",
+        "summary": "Document OpenAPI de l'application (vu par l'utilisateur courant)",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "Document OpenAPI de l'application (vu par l'utilisateur courant)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/meta/public": {
+      "get": {
+        "operationId": "metaPublique",
+        "summary": "Métadonnées publiques",
+        "tags": [
+          "application"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Métadonnées publiques",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/meta/session": {
+      "get": {
+        "operationId": "metaSession",
+        "summary": "Utilisateur courant",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "Utilisateur courant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/meta/app": {
+      "get": {
+        "operationId": "metaApplication",
+        "summary": "Le modèle vu par l'utilisateur courant (defar-meta/1)",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "Le modèle vu par l'utilisateur courant (defar-meta/1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "taches",
+        "summary": "Étapes d'approbation en attente",
+        "tags": [
+          "application"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Étapes d'approbation en attente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tache"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/tasks/count": {
+      "get": {
+        "operationId": "nombreDeTaches",
+        "summary": "Nombre de tâches",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nombre de tâches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Compte"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "notifications",
+        "summary": "Notifications",
+        "tags": [
+          "application"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/size"
+          },
+          {
+            "name": "unread",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Seulement les non lues"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/notifications/count": {
+      "get": {
+        "operationId": "nombreDeNotifications",
+        "summary": "Notifications non lues",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifications non lues",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Compte"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "lireNotification",
+        "summary": "Marque une notification comme lue",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "204": {
+            "description": "Lue"
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/files": {
+      "post": {
+        "operationId": "deposerFichier",
+        "summary": "Dépose un fichier",
+        "tags": [
+          "application"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "application/octet-stream"
+                  },
+                  "entity": {
+                    "type": "string"
+                  },
+                  "attribute": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Fichier déposé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fichier"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/files/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "lireFichier",
+        "summary": "Télécharge un fichier",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "Contenu du fichier",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/screens/{module}/{screen}/conditions": {
+      "parameters": [
+        {
+          "name": "module",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "screen",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "conditions",
+        "summary": "Conditions d'affichage d'un écran",
+        "tags": [
+          "application"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Valeur de chaque règle citée par un when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "conditions"
+                  ],
+                  "properties": {
+                    "conditions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    }
+  },
+  "schemas": {
+    "Probleme": {
+      "type": "object",
+      "required": [
+        "type",
+        "title",
+        "status",
+        "code"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "code": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Erreur"
+          }
+        }
+      }
+    },
+    "Erreur": {
+      "type": "object",
+      "required": [
+        "path",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        }
+      }
+    },
+    "Erreurs": {
+      "type": "object",
+      "required": [
+        "errors"
+      ],
+      "properties": {
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Erreur"
+          }
+        }
+      }
+    },
+    "Lien": {
+      "type": "object",
+      "required": [
+        "id",
+        "_display"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "_display": {
+          "type": "string"
+        }
+      }
+    },
+    "LienEcrit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Fichier": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "size",
+        "contentType"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "contentType": {
+          "type": "string"
+        }
+      }
+    },
+    "Utilisateur": {
+      "type": "object",
+      "required": [
+        "login",
+        "label"
+      ],
+      "properties": {
+        "login": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "Audit": {
+      "type": "object",
+      "properties": {
+        "createdBy": {
+          "$ref": "#/components/schemas/Utilisateur"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "$ref": "#/components/schemas/Utilisateur"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "Permissions": {
+      "type": "object",
+      "required": [
+        "update",
+        "delete",
+        "transitions",
+        "unavailable"
+      ],
+      "properties": {
+        "update": {
+          "type": "boolean"
+        },
+        "delete": {
+          "type": "boolean"
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unavailable": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "state",
+                  "approval",
+                  "forbidden",
+                  "condition"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "rule": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "Approbation": {
+      "type": "object",
+      "properties": {
+        "transition": {
+          "type": "string"
+        },
+        "transitionLabel": {
+          "type": "string"
+        },
+        "circuit": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "canDecide": {
+          "type": "boolean"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "status"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "waiting",
+                  "pending",
+                  "approved",
+                  "skipped",
+                  "rejected",
+                  "cancelled"
+                ]
+              },
+              "by": {
+                "$ref": "#/components/schemas/Utilisateur"
+              },
+              "at": {
+                "type": "string"
+              },
+              "since": {
+                "type": "string"
+              },
+              "approvers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Utilisateur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "CorpsTransition": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "object"
+        },
+        "_version": {
+          "type": "integer"
+        }
+      }
+    },
+    "Tache": {
+      "type": "object",
+      "required": [
+        "id",
+        "entity",
+        "record",
+        "transition",
+        "transitionLabel",
+        "reject",
+        "step",
+        "since",
+        "late",
+        "screen"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "entity": {
+          "type": "string"
+        },
+        "record": {
+          "$ref": "#/components/schemas/Lien"
+        },
+        "transition": {
+          "type": "string"
+        },
+        "transitionLabel": {
+          "type": "string"
+        },
+        "reject": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step": {
+          "type": "string"
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "late": {
+          "type": "boolean"
+        },
+        "screen": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Notification": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "body": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entity": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "record": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "screen": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "read": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Compte": {
+      "type": "object",
+      "required": [
+        "count"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer"
+        }
+      }
+    },
+    "Agregat": {
+      "type": "object",
+      "required": [
+        "entity",
+        "columns",
+        "rows",
+        "total",
+        "truncated"
+      ],
+      "properties": {
+        "entity": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ColonneDAgregat"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "Un groupe : valeur de chaque colonne, indexée par sa clé"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "description": "Nombre de groupes avant limit"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ColonneDAgregat": {
+      "type": "object",
+      "required": [
+        "key",
+        "kind",
+        "label",
+        "type"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "group",
+            "measure"
+          ]
+        },
+        "function": {
+          "enum": [
+            "count",
+            "countDistinct",
+            "sum",
+            "avg",
+            "min",
+            "max"
+          ]
+        },
+        "granularity": {
+          "enum": [
+            "day",
+            "month",
+            "year"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "enum": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "scale": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "parameters": {
+    "id": {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+        "type": "string"
+      },
+      "description": "Identifiant de l'enregistrement"
+    },
+    "recordId": {
+      "name": "recordId",
+      "in": "path",
+      "required": true,
+      "schema": {
+        "type": "string"
+      },
+      "description": "Identifiant de l'enregistrement"
+    },
+    "page": {
+      "name": "page",
+      "in": "query",
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "default": 1
+      },
+      "description": "Page, à partir de 1"
+    },
+    "size": {
+      "name": "size",
+      "in": "query",
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200,
+        "default": 20
+      },
+      "description": "Taille de la page"
+    },
+    "sort": {
+      "name": "sort",
+      "in": "query",
+      "schema": {
+        "type": "string"
+      },
+      "description": "Attributs séparés par des virgules, - devant pour décroissant"
+    },
+    "q": {
+      "name": "q",
+      "in": "query",
+      "schema": {
+        "type": "string"
+      },
+      "description": "Recherche simple"
+    },
+    "filter": {
+      "name": "filter",
+      "in": "query",
+      "schema": {
+        "type": "string"
+      },
+      "description": "Expression JSON Logic (sous-ensemble traduisible en requête)"
+    },
+    "fields": {
+      "name": "fields",
+      "in": "query",
+      "schema": {
+        "type": "string"
+      },
+      "description": "Attributs à renvoyer, séparés par des virgules"
+    },
+    "screen": {
+      "name": "screen",
+      "in": "query",
+      "schema": {
+        "type": "string"
+      },
+      "description": "Référence d'un écran dont la liste reprend filtre, tri et recherche"
+    }
+  },
+  "responses": {
+    "Probleme": {
+      "description": "Erreur (RFC 9457)",
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/Probleme"
+          }
+        }
+      }
+    }
+  },
+  "securitySchemes": {
+    "essai": {
+      "type": "http",
+      "scheme": "basic",
+      "description": "Mode essai : identifiant d'un persona, mot de passe ignoré"
+    }
+  }
+}

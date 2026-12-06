@@ -9,6 +9,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- ASP.NET Core : seulement pour l'habillage HTTP (Configuration) ; le routeur de l'API n'en dépend pas. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Api/OpenApiCommun.json" LogicalName="Defar.Socle.Api.OpenApiCommun.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="NodaTime" Version="3.3.7" />
     <PackageReference Include="Npgsql" Version="10.0.4" />
   </ItemGroup>

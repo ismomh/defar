@@ -52,6 +52,7 @@ public static class ConversionsSql
         double x => (decimal)x,
         bool b => b,
         string s => s,
+        byte[] o => o,
         DateOnly d => d.ToString("yyyy'-'MM'-'dd", CultureInfo.InvariantCulture),
         TimeOnly t => Temps.EcrireHeureServie(LocalTime.FromTimeOnly(t)),
         TimeSpan t => Temps.EcrireHeureServie(LocalTime.FromTicksSinceMidnight(t.Ticks)),
@@ -494,6 +495,26 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
             new ParametreSql("le", le.ToDateTimeUtc(), NpgsqlDbType.TimestampTz),
         ]);
         return new Objet { ["id"] = id.ToString("D"), ["name"] = nom, ["size"] = (decimal)contenu.Length, ["contentType"] = typeContenu };
+    }
+
+    /// <summary>Fichier déposé : nom, type de contenu, contenu et auteur du dépôt, ou <c>null</c>.</summary>
+    public (string Nom, string TypeContenu, byte[] Contenu, string? DeposePar)? ContenuFichier(string id)
+    {
+        if (!Guid.TryParse(id, out var guid)) return null;
+        var lignes = Lignes($"SELECT \"nom\", \"type_contenu\", \"contenu\", \"depose_par\" FROM {G(SchemaSql.TableFichiers)} WHERE \"id\" = @id",
+            [new ParametreSql("id", guid, NpgsqlDbType.Uuid)]);
+        if (lignes.Count == 0) return null;
+        return ((string)lignes[0][0]!, (string)lignes[0][1]!, lignes[0][2] as byte[] ?? [], lignes[0][3] as string);
+    }
+
+    /// <summary>Identifiants des enregistrements vivants de l'entité dont l'attribut fichier <paramref name="attribut"/> vaut <paramref name="fichier"/>.</summary>
+    public List<string> ReferencesAuFichier(Entite entite, Attribut attribut, string fichier)
+    {
+        if (!Guid.TryParse(fichier, out var guid)) return [];
+        var vivants = entite.Behaviors.SoftDelete ? " AND NOT \"_supprime\"" : "";
+        return Lignes($"SELECT \"id\" FROM {G(NomsSql.Table(entite))} WHERE {G(NomsSql.Colonne(attribut))} = @f{vivants}",
+                [new ParametreSql("f", guid, NpgsqlDbType.Uuid)])
+            .Select(l => l[0]!.ToString()!).ToList();
     }
 
     /// <summary>Vide toutes les tables (réinitialisation du mode essai).</summary>

@@ -41,7 +41,22 @@ public interface IProcessus
 
     /// <summary>Après la validation de la transaction externe : livraison des événements émis.</summary>
     void Livrer();
+
+    /// <summary>Identifiants de connexion des approbateurs dont une décision est attendue sur l'enregistrement (étapes en attente).</summary>
+    IReadOnlyList<string> Attendus(Operation operation, Entite entite, string id);
+
+    /// <summary>Traite les échéances des circuits (relances, escalades), après un changement de l'horloge.</summary>
+    void Echeances();
+
+    /// <summary>Mode essai : émet un événement comme le ferait un tiers et le livre ; rend son identifiant.</summary>
+    string EmettreEssai(string evenement, object? charge, string? enregistrement);
+
+    /// <summary>Mode essai : journal des événements émis, des notifications produites ou des réactions en échec, à partir du rang <paramref name="depuis"/> (<c>{ items, total }</c>).</summary>
+    Objet Journal(JournalEssai journal, long depuis);
 }
+
+/// <summary>Journaux du mode essai (<c>/api/essai/evenements</c>, <c>/notifications</c>, <c>/echecs</c>).</summary>
+public enum JournalEssai { Evenements, Notifications, Echecs }
 
 /// <summary>Aucun processus : pas de circuit, pas de transition calculée, pas d'événement (étape 2 du chantier).</summary>
 public sealed class SansProcessus : IProcessus
@@ -64,4 +79,15 @@ public sealed class SansProcessus : IProcessus
     public void Supprime(Operation operation, Entite entite, EnregistrementStocke enregistrement) { }
     public void Charge(Operation operation, IReadOnlyList<(Entite Entite, string Id)> enregistrements) { }
     public void Livrer() { }
+
+    public IReadOnlyList<string> Attendus(Operation operation, Entite entite, string id) => [];
+
+    public void Echeances() { }
+
+    /// <summary>Sans moteur d'événements, un événement émis à l'essai n'est pas livré : refus explicite plutôt qu'un succès trompeur.</summary>
+    public string EmettreEssai(string evenement, object? charge, string? enregistrement) =>
+        throw ErreurMoteur.NonImplemente("les événements ne sont pas encore pris en charge par ce socle (moteur de processus)");
+
+    /// <summary>Rien n'est émis ni notifié sans moteur de processus : journaux vides.</summary>
+    public Objet Journal(JournalEssai journal, long depuis) => new() { ["items"] = new List<object?>(), ["total"] = 0m };
 }
