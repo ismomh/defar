@@ -98,6 +98,35 @@ const page = (items) => ({
 
 const operation = (id, resume, module, plus = {}) => ({ operationId: id, summary: resume, tags: [module], ...plus });
 
+/**
+ * Paramètres d'un agrégat sur une entité : les descriptions de group et measure énumèrent les membres
+ * directs admis (vus par l'utilisateur ; la règle « lisible partout » s'applique en plus).
+ */
+function parametresAgregat(e) {
+  const admisGroupe = [];
+  const nombres = [];
+  const temps = [];
+  for (const [nom, m] of Object.entries(e.members)) {
+    if (m.kind === 'relation') {
+      if (m.relation === 'manyToOne' || m.relation === 'oneToOne') admisGroupe.push(nom);
+      continue;
+    }
+    if (m.type === 'date') admisGroupe.push(`${nom} (day:, month:, year:)`);
+    else if (m.type === 'datetime') admisGroupe.push(`day:${nom}, month:${nom}, year:${nom}`);
+    else if (['enum', 'boolean', 'integer', 'email'].includes(m.type) || (m.type === 'text' && !m.multiline)) admisGroupe.push(nom);
+    if (['integer', 'decimal', 'amount'].includes(m.type)) nombres.push(nom);
+    if (['date', 'datetime', 'time'].includes(m.type)) temps.push(nom);
+  }
+  const liste = (l) => (l.length ? l.join(', ') : 'aucun');
+  return [
+    { name: 'group', in: 'query', schema: { type: 'string' }, description: `Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : ${liste(admisGroupe)}.` },
+    { name: 'measure', in: 'query', required: true, schema: { type: 'string' }, description: `Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : ${liste(nombres)} ; dates et heures (min, max) : ${liste(temps)}.` },
+    PARAMETRE('filter'),
+    { name: 'sort', in: 'query', schema: { type: 'string' }, description: 'Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)' },
+    { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 500, default: 500 }, description: 'Nombre de groupes rendus, après le tri' },
+  ];
+}
+
 /** Chemins de l'API des données d'une entité (docs/contrat-api.md, « Données » et « Workflow »). */
 function cheminsEntite(meta, ref, e) {
   const chemins = {};
@@ -116,6 +145,12 @@ function cheminsEntite(meta, ref, e) {
   if (e.create || e.update) {
     chemins[`${base}/validate`] = { post: operation(`valider.${n}`, `Validation sans enregistrement : ${libelle}`, e.module, { requestBody: corps, responses: { 200: reponse('Erreurs de validation', REF('Erreurs')), default: PROBLEME } }) };
   }
+  chemins[`${base}/aggregate`] = {
+    get: operation(`agreger.${n}`, `Agrégat : ${libelle}`, e.module, {
+      parameters: parametresAgregat(e),
+      responses: { 200: reponse('Groupes et mesures', REF('Agregat')), default: PROBLEME },
+    }),
+  };
   const un = { parameters: [id], get: operation(`lire.${n}`, `Lecture : ${libelle}`, e.module, { responses: { 200: reponse('Enregistrement', lu), default: PROBLEME } }) };
   if (e.update) un.patch = operation(`modifier.${n}`, `Modification : ${libelle}`, e.module, { requestBody: corps, responses: { 200: reponse('Enregistrement modifié', lu), default: PROBLEME } });
   if (e.delete) un.delete = operation(`supprimer.${n}`, `Suppression : ${libelle}`, e.module, { responses: { 204: reponse('Supprimé'), default: PROBLEME } });
@@ -262,6 +297,24 @@ const COMPOSANTS = {
     },
   },
   Compte: { type: 'object', required: ['count'], properties: { count: { type: 'integer' } } },
+  Agregat: {
+    type: 'object',
+    required: ['entity', 'columns', 'rows', 'total', 'truncated'],
+    properties: {
+      entity: { type: 'string' }, columns: { type: 'array', items: REF('ColonneDAgregat') },
+      rows: { type: 'array', items: { type: 'object', description: 'Un groupe : valeur de chaque colonne, indexée par sa clé' } },
+      total: { type: 'integer', description: 'Nombre de groupes avant limit' }, truncated: { type: 'boolean' },
+    },
+  },
+  ColonneDAgregat: {
+    type: 'object',
+    required: ['key', 'kind', 'label', 'type'],
+    properties: {
+      key: { type: 'string' }, kind: { enum: ['group', 'measure'] }, function: { enum: ['count', 'countDistinct', 'sum', 'avg', 'min', 'max'] },
+      granularity: { enum: ['day', 'month', 'year'] }, path: { type: 'string' }, label: { type: 'string' }, type: { type: 'string' },
+      target: { type: 'string' }, enum: { type: 'string' }, currency: { type: 'string' }, scale: { type: 'integer' },
+    },
+  },
 };
 
 const PARAMETRES = {
