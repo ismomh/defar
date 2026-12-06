@@ -7,9 +7,10 @@
 // par ctx.liens (le plan des pages). Rien n'est écrit ici.
 import { arobaseDeLien, cellule, echapper, elementDeListe } from './html.js';
 import { libelleDeRegle, libelleDeRoleModule, lireExpression } from './lecture.js';
+import { analyserTri, estAgrege, listeDe } from '../agregats.js';
 
 /** Attributs propres à la plateforme, retirés des composants wf. */
-export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when'];
+export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit'];
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const TAILLE_LISTE = 20;
@@ -171,6 +172,7 @@ function traduireNoeud(n, ctx) {
   if (nom === 'stepper' && ctx.enr) return etapesDuWorkflow(corps, ctx);
   if (nom === 'card' && ctx.ecran.template === 'masterDetail' && !ctx.enr && contientChamp(corps)) return carteSansSelection(corps, ctx);
   if (nom === 'field') return champ(corps, ctx);
+  if (['table', 'kpi', 'chart'].includes(nom) && estAgrege(corps)) return agregat(nom, corps, ctx);
   if ((nom === 'table' || nom === 'list') && corps.bind) return tableau(nom, corps, ctx);
   if (nom === 'kpi' && corps.entity && corps.value === undefined) return indicateur(corps, ctx);
   if (nom === 'button' && (corps.transition || corps.operation || corps.screen)) return bouton(corps, ctx);
@@ -225,7 +227,7 @@ function etapesDuWorkflow(corps, ctx) {
 
 function nomLisible(nom, corps) {
   const texte = typeof corps.content === 'string' ? corps.content : corps.label ?? corps.title;
-  const noms = { button: 'Bouton', alert: 'Alerte', card: 'Carte', table: 'Tableau', field: 'Champ', tab: 'Onglet', kpi: 'Indicateur', note: 'Note' };
+  const noms = { button: 'Bouton', alert: 'Alerte', card: 'Carte', table: 'Tableau', field: 'Champ', tab: 'Onglet', kpi: 'Indicateur', chart: 'Graphique', note: 'Note' };
   return `${noms[nom] ?? nom}${texte ? ` « ${String(texte).replace(/<[^>]*>/g, '')} »` : ''}`;
 }
 
@@ -640,6 +642,99 @@ function indicateur(corps, ctx) {
   const valeur = page ? ctx.format.nombre(page.total) : '—';
   ctx.notes.cumuler('Indicateurs (nombre d\'enregistrements que voit le persona)', `${corps.label ?? ''} : ${e.label?.plural ?? e.name}${regle ? `, filtre « ${libelleDeRegle(ctx.modele, regle)} »` : ''}`);
   return generique('kpi', corps, ctx, { value: valeur });
+}
+
+/**
+ * Composant agrégé (group, measure : tableau, indicateur, graphique) rempli par GET …/aggregate au nom du
+ * persona, comme le client web. Les groupes vides s'affichent « (vide) ».
+ */
+function agregat(nom, corps, ctx) {
+  const e = entite(ctx, corps.entity ?? ctx.ecran.entity);
+  const titre = nomLisible(nom, corps);
+  if (!e) {
+    ctx.notes.ajouter(titre, 'entité non lisible pour ce persona : composant absent');
+    return null;
+  }
+  const regle = corps.filter ? (corps.filter.includes(':') ? corps.filter : `${ctx.ecran.module}:${corps.filter}`) : null;
+  const joindre = (v) => (v === undefined ? undefined : listeDe(v).join(','));
+  const parametres = { group: joindre(corps.group), measure: joindre(corps.measure), sort: joindre(corps.sort), limit: corps.limit };
+  if (regle) parametres.filter = JSON.stringify({ rule: regle });
+  const reponse = ctx.source.agreger(e.ref, parametres);
+  const rangees = reponse?.rows ?? [];
+  const colonnes = reponse?.columns ?? [];
+  const groupes = colonnes.filter((c) => c.kind === 'group');
+  const mesures = colonnes.filter((c) => c.kind === 'measure');
+  const valeurDe = (c, v) => {
+    if (v === null || v === undefined) return c.kind === 'group' ? '(vide)' : '—';
+    if (c.granularity === 'day') return ctx.format.date(v);
+    if (c.granularity === 'month') return `${String(v).slice(5, 7)}/${String(v).slice(0, 4)}`;
+    if (c.granularity) return String(v);
+    if (c.type === 'relation') return ctx.format.valeur(v, { kind: 'relation' });
+    return ctx.format.valeur(v, { kind: 'attribute', type: c.type, enum: c.enum, currency: c.currency });
+  };
+
+  // Annotation : ce que calcule le composant.
+  const detail = [];
+  if (groupes.length) detail.push(`regroupé par ${groupes.map((c) => c.label).join(', puis ')}`);
+  detail.push(`${mesures.length > 1 ? 'mesures' : 'mesure'} : ${mesures.map((c) => c.label).join(', ')}`);
+  if (regle) detail.push(`filtre « ${libelleDeRegle(ctx.modele, regle)} »`);
+  const portee = porteeDuPersona(ctx, e.ref);
+  if (portee.length) detail.push(`périmètre du persona : ${portee.join(' ; ')}`);
+  if (corps.sort) {
+    const lib = (cle) => colonnes.find((c) => c.key === cle)?.label ?? cle;
+    detail.push(`tri : ${corps.sort.map((t) => { const { cle, sens } = analyserTri(t); return sens < 0 ? `${lib(cle)} décroissant` : lib(cle); }).join(', ')}`);
+  }
+  if (groupes.length) detail.push(`${reponse?.total ?? 0} groupe${(reponse?.total ?? 0) > 1 ? 's' : ''} dans le jeu d'essai${reponse?.truncated ? `, ${rangees.length} premiers affichés` : ''}`);
+
+  if (nom === 'kpi') {
+    const c = mesures[0];
+    const valeur = c && rangees[0] ? valeurDe(c, rangees[0][c.key]) : '—';
+    ctx.notes.cumuler('Indicateurs (calculés sur les enregistrements que voit le persona)', `${corps.label ?? ''} : ${c?.label ?? ''} des ${e.label?.plural ?? e.name}${regle ? `, filtre « ${libelleDeRegle(ctx.modele, regle)} »` : ''}`);
+    return generique('kpi', corps, ctx, { value: valeur });
+  }
+  const titreNote = `${nom === 'chart' ? 'Graphique' : 'Tableau'} agrégé — ${e.label?.plural ?? e.name}`;
+  let noeud;
+  if (nom === 'table') {
+    const entetes = Array.isArray(corps.columns) && corps.columns.length === colonnes.length ? corps.columns : colonnes.map((c) => c.label);
+    const rangs = rangees.map((r) => colonnes.map((c) => cellule(valeurDe(c, r[c.key]))));
+    noeud = generique('table', { ...corps, content: undefined, columns: undefined }, ctx, {
+      columns: entetes.map(elementDeListe),
+      empty: rangs.length ? undefined : corps.empty ?? 'Aucun élément',
+    });
+    if (rangs.length) noeud.table.content = rangs;
+  } else {
+    const m = mesures[0];
+    const nombre = (v) => (typeof v === 'number' ? v : Number(v) || 0);
+    let contenu;
+    let series;
+    if (groupes.length < 2) {
+      contenu = rangees.map((r) => [cellule(valeurDe(groupes[0], r[groupes[0].key])), nombre(r[m.key])]);
+    } else {
+      // Deux regroupements : une catégorie par valeur du premier, une série par valeur du second.
+      const [g1, g2] = groupes;
+      const cles = new Map();
+      const noms = new Map();
+      for (const r of rangees) {
+        const a = valeurDe(g1, r[g1.key]);
+        const b = valeurDe(g2, r[g2.key]);
+        if (!cles.has(a)) cles.set(a, new Map());
+        if (!noms.has(b)) noms.set(b, true);
+        cles.get(a).set(b, nombre(r[m.key]));
+      }
+      series = [...noms.keys()];
+      contenu = [...cles.entries()].map(([a, vals]) => [cellule(a), ...series.map((b) => vals.get(b) ?? 0)]);
+    }
+    noeud = generique('chart', { ...corps, content: undefined }, ctx, {
+      series: series ? series.map(elementDeListe) : corps.series,
+      empty: contenu.length ? undefined : corps.empty ?? 'Aucune donnée',
+    });
+    if (contenu.length) noeud.chart.content = contenu;
+  }
+  const sortie = [];
+  const barre = barreDeRecherche(ctx, e.ref, corps);
+  if (barre) sortie.push(barre);
+  sortie.push(noeud);
+  return { marker: { n: ctx.notes.marquer(titreNote, detail.join(' ; ')), content: sortie } };
 }
 
 // ---- Boutons ----------------------------------------------------------------------------------------

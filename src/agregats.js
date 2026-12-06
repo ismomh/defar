@@ -167,3 +167,22 @@ export function colonnesDu(corps) {
     ...listeDe(corps.measure).map((g) => analyserColonne(g, 'measure') ?? { cle: g, sorte: 'measure', invalide: true }),
   ];
 }
+
+/** Cherche un composant d'id donné dans le contenu d'un écran (format wf) : { nom, corps }, ou null. */
+export function composantParId(contenu, id) {
+  let trouve = null;
+  const visiter = (n) => {
+    if (trouve) return;
+    if (Array.isArray(n)) { n.forEach(visiter); return; }
+    if (n === null || typeof n !== 'object') return;
+    const [nom] = Object.keys(n);
+    const corps = n[nom];
+    if (Array.isArray(corps)) { visiter(corps); return; }
+    if (corps === null || typeof corps !== 'object') return;
+    if (corps.id !== undefined && String(corps.id) === id) { trouve = { nom, corps }; return; }
+    visiter(corps.content);
+    for (const c of Object.values(corps.slots ?? {})) visiter(c);
+  };
+  visiter(contenu);
+  return trouve;
+}

@@ -8,6 +8,7 @@
       },
       "description": "Jour chômé qui ne compte pas comme jour ouvré.",
       "display": "libelle",
+      "key": "date",
       "referenceList": true,
       "attributes": {
         "date": {

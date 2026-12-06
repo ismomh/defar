@@ -12,30 +12,99 @@
     },
     {
       "columns": {
-        "cols": 3,
+        "cols": 4,
         "content": [
           {
             "kpi": {
-              "label": "Absences du mois",
-              "icon": "users",
+              "label": "Demandes",
+              "icon": "inbox",
               "entity": "DemandeConge",
               "filter": "absencesDuMois"
             }
           },
           {
             "kpi": {
-              "label": "En attente de validation",
-              "icon": "inbox",
+              "id": "agents-absents",
+              "label": "Agents absents",
+              "icon": "users",
               "entity": "DemandeConge",
-              "filter": "enAttenteDeValidation"
+              "filter": "absencesDuMois",
+              "measure": "countDistinct:agent"
             }
           },
           {
             "kpi": {
-              "label": "À valider par moi",
-              "icon": "check",
+              "id": "jours-du-mois",
+              "label": "Jours ouvrés",
+              "icon": "calendar",
               "entity": "DemandeConge",
-              "filter": "aTraiter"
+              "filter": "absencesDuMois",
+              "measure": "sum:joursOuvres"
+            }
+          },
+          {
+            "kpi": {
+              "label": "En attente de validation",
+              "icon": "clock",
+              "entity": "DemandeConge",
+              "filter": "enAttenteDeValidation"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "card": {
+              "title": "Par service",
+              "content": [
+                {
+                  "table": {
+                    "id": "absences-par-service",
+                    "entity": "DemandeConge",
+                    "filter": "absencesDuMois",
+                    "group": "agent.structure",
+                    "measure": [
+                      "count",
+                      "countDistinct:agent",
+                      "sum:joursOuvres"
+                    ],
+                    "columns": [
+                      "Service",
+                      "Demandes",
+                      "Agents absents",
+                      "Jours ouvrés"
+                    ],
+                    "filters": [
+                      "type"
+                    ],
+                    "empty": "Aucune absence ce mois-ci"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "card": {
+              "title": "Jours ouvrés par service",
+              "content": [
+                {
+                  "chart": {
+                    "id": "jours-par-service",
+                    "kind": "bar",
+                    "label": "Jours ouvrés d'absence par service",
+                    "entity": "DemandeConge",
+                    "filter": "absencesDuMois",
+                    "group": "agent.structure",
+                    "measure": "sum:joursOuvres",
+                    "values": true,
+                    "height": 240
+                  }
+                }
+              ]
             }
           }
         ]
@@ -43,7 +112,7 @@
     },
     {
       "card": {
-        "title": "Absences du mois par service",
+        "title": "Détail des absences du mois",
         "content": [
           {
             "table": {
@@ -72,10 +141,57 @@
       }
     },
     {
-      "placeholder": {
-        "kind": "chart",
-        "label": "Jours d'absence du mois par service",
-        "height": 240
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "card": {
+              "title": "Demandes par état",
+              "content": [
+                {
+                  "chart": {
+                    "id": "demandes-par-etat",
+                    "kind": "bar",
+                    "horizontal": true,
+                    "label": "Demandes par état",
+                    "entity": "DemandeConge",
+                    "group": "statut",
+                    "measure": "count",
+                    "values": true
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "card": {
+              "title": "Jours pris par type et par année",
+              "content": [
+                {
+                  "table": {
+                    "id": "jours-par-type",
+                    "entity": "DemandeConge",
+                    "filter": "demandesValidees",
+                    "group": [
+                      "year:dateDebut",
+                      "type"
+                    ],
+                    "measure": "sum:joursOuvres",
+                    "sort": [
+                      "-year:dateDebut",
+                      "type"
+                    ],
+                    "columns": [
+                      "Année",
+                      "Type de congé",
+                      "Jours ouvrés"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
       }
     }
   ]

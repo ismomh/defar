@@ -15,6 +15,7 @@ const NIVEAUX = { none: 0, read: 1, write: 2 };
 const TEXTES = new Set(['text', 'longText', 'richText', 'email', 'phone', 'url']);
 const NOMBRES = new Set(['integer', 'decimal', 'amount', 'percent']);
 const cheminDe = (ref) => `/api/data/${ref.replace(':', '/')}`;
+const joindre = (v) => (v === undefined || v === null ? undefined : [].concat(v).join(','));
 const taille = 200;
 
 /** Rôles de module d'un persona, par ses rôles applicatifs. */
@@ -49,6 +50,36 @@ function atteinteParComposition(modele, roles, ref, vues = new Set()) {
   }
   return false;
 }
+
+/** Composants agrégés (measure) d'un contenu d'écran, dans l'ordre : [{ nom, corps }]. */
+export function composantsAgreges(contenu) {
+  const trouves = [];
+  const visiter = (n) => {
+    if (Array.isArray(n)) { n.forEach(visiter); return; }
+    if (n === null || typeof n !== 'object') return;
+    const [nom] = Object.keys(n);
+    const corps = n[nom];
+    if (Array.isArray(corps)) { visiter(corps); return; }
+    if (corps === null || typeof corps !== 'object') return;
+    if (corps.measure !== undefined) trouves.push({ nom, corps });
+    visiter(corps.content);
+    for (const c of Object.values(corps.slots ?? {})) visiter(c);
+  };
+  visiter(contenu);
+  return trouves;
+}
+
+/** Premiers membres cités par un composant agrégé (regroupements et mesures ; count n'en cite pas). */
+const premiersMembres = (corps) => [...new Set([...[].concat(corps.group ?? []), ...[].concat(corps.measure)]
+  .map((c) => c.replace(/^(day|month|year|countDistinct|sum|avg|min|max):/, ''))
+  .filter((c) => c !== 'count')
+  .map((c) => c.split('.')[0]))];
+
+/** Requête GET …/aggregate d'un composant servi. */
+const requeteAgregat = (corps) => ({
+  group: joindre(corps.group), measure: joindre(corps.measure), sort: joindre(corps.sort), limit: corps.limit,
+  filter: corps.filter ? JSON.stringify({ rule: corps.filter }) : undefined,
+});
 
 const aUnCircuit = (modele, ref) => modele.workflows.some((w) => w.entity === ref && Object.keys(w.approvals ?? {}).length > 0);
 
@@ -325,6 +356,44 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
     }
   }
 
+  // ------------------------------------------------------------------ agrégats : présence, cohérence avec les listes, cloisonnement
+  if (voulue('agregats')) {
+    await reinitialiser();
+    const ecrans = Object.entries(modele.screens ?? {}).map(([ref, e]) => ({ ref, ecran: e, agreges: composantsAgreges(e.content) })).filter((x) => x.agreges.length);
+    for (const persona of personas) {
+      const meta = ecrans.length ? await appel('GET', '/api/meta/app', { persona: persona.id }) : null;
+      for (const { ref, ecran, agreges } of ecrans) {
+        const servi = meta?.corps?.screens?.[ref];
+        if (!servi) continue; // fonctionnalité hors de portée : rien à attendre
+        const servis = composantsAgreges(servi.content);
+        for (const [i, { nom, corps }] of agreges.entries()) {
+          const entite = corps.entity ?? ecran.entity;
+          const nomComposant = `${ref} › ${corps.id ?? `${nom} n° ${i + 1}`}`;
+          const droits = droitsSur(modele, persona.module, entite);
+          const parRoles = !Array.isArray(corps.roles) || corps.roles.some((r) => persona.module.includes(r));
+          const illisible = premiersMembres(corps).find((m) => droits.some((d) => (d.attributes?.[m] ?? d.access) === 'none'));
+          const attendu = parRoles && droits.length > 0 && !illisible;
+          const present = servis.some((x) => x.nom === nom && JSON.stringify(x.corps.measure) === JSON.stringify(corps.measure) && JSON.stringify(x.corps.group ?? null) === JSON.stringify(corps.group ?? null) && (x.corps.id ?? null) === (corps.id ?? null));
+          noter('agregats', `${persona.id} : ${nomComposant} est ${attendu ? 'servi' : 'retiré'} dans /api/meta/app${illisible ? ` (« ${illisible} » illisible pour un de ses rôles)` : ''}`, attendu === present);
+          if (!attendu || !present) continue;
+          const r = await appel('GET', `${cheminDe(entite)}/aggregate`, { persona: persona.id, requete: requeteAgregat(corps) });
+          if (!noter('agregats', `${persona.id} : ${nomComposant} se calcule`, r.status === 200 && Array.isArray(r.corps?.rows), `réponse : ${dire(r)}`)) continue;
+          if ([].concat(corps.measure).includes('count') && !r.corps.truncated) {
+            const somme = r.corps.rows.reduce((t, x) => t + (x.count ?? 0), 0);
+            const liste = await appel('GET', cheminDe(entite), { persona: persona.id, requete: { page: 1, size: 1, filter: corps.filter ? JSON.stringify({ rule: corps.filter }) : undefined } });
+            noter('agregats', `${persona.id} : ${nomComposant}, la somme des comptes est le total de la liste de même filtre`, liste.status === 200 && liste.corps.total === somme, `somme ${somme}, liste : ${liste.status === 200 ? liste.corps.total : dire(liste)}`);
+          }
+        }
+      }
+      // Cloisonnement : sans accès à une entité, pas d'agrégat non plus.
+      for (const ref of entites) {
+        if (droitsSur(modele, persona.module, ref).length || atteinteParComposition(modele, persona.module, ref)) continue;
+        const r = await appel('GET', `${cheminDe(ref)}/aggregate`, { persona: persona.id, requete: { measure: 'count' } });
+        noter('agregats', `${persona.id} : GET ${ref}/aggregate est refusé (aucun accès à l'entité)`, r.status === 403, `réponse : ${dire(r)}`);
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ mêmes réponses que l'exécution de référence
   if (oracle && voulue('reference')) {
     const reference = vers(oracle);
@@ -356,6 +425,17 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
           : a.map((x, i) => premierEcart(x, b[i], `« ${x._display ?? i} »`)).find(Boolean);
         noter('reference', `${persona.id} : la liste de ${ref} est celle de l'exécution de référence`, !ecart, ecart);
       }
+      // Les agrégats servis au persona : mêmes colonnes, mêmes rangées dans le même ordre.
+      const metaRef = await reference('GET', '/api/meta/app', { persona: persona.id });
+      for (const [refEcran, ecran] of Object.entries(metaRef.corps?.screens ?? {})) {
+        for (const [i, { nom, corps }] of composantsAgreges(ecran.content).entries()) {
+          const chemin = `${cheminDe(corps.entity ?? ecran.entity)}/aggregate`;
+          const options = { persona: persona.id, requete: requeteAgregat(corps) };
+          const [a, b] = [await reference('GET', chemin, options), await appel('GET', chemin, options)];
+          const ecart = a.status !== b.status ? `statut attendu ${a.status}, reçu ${dire(b)}` : premierEcart(sansIdentifiants(a.corps), sansIdentifiants(b.corps));
+          noter('reference', `${persona.id} : l'agrégat ${refEcran} › ${corps.id ?? `${nom} n° ${i + 1}`} est celui de l'exécution de référence`, !ecart, ecart);
+        }
+      }
       const [attendues, recues] = [await reference('GET', '/api/tasks', { persona: persona.id }), await appel('GET', '/api/tasks', { persona: persona.id })];
       const ecart = attendues.status !== recues.status ? `statut attendu ${attendues.status}, reçu ${dire(recues)}`
         : premierEcart(trie(attendues.corps?.items ?? []), trie(recues.corps?.items ?? []), 'tâches');
@@ -380,7 +460,8 @@ export const FAMILLES = {
   cloisonnement: 'Accès direct refusé à ce qu\'une liste ne montre pas',
   transitions: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition',
   validation: 'Contraintes des attributs et membres obligatoires',
-  reference: 'Mêmes métadonnées, mêmes listes et mêmes tâches que l\'exécution de référence',
+  agregats: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement',
+  reference: 'Mêmes métadonnées, mêmes listes, mêmes agrégats et mêmes tâches que l\'exécution de référence',
 };
 
 /** Compte rendu lisible des contrôles : les échecs en détail, le reste en chiffres. */

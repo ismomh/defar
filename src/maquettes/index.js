@@ -35,6 +35,7 @@ function creerSource(api, persona, avertir) {
   return {
     appeler,
     lister: (entite, params) => appeler('GET', chemin(entite), params),
+    agreger: (entite, params) => appeler('GET', `${chemin(entite)}/aggregate`, params),
     lire: (entite, id) => appeler('GET', `${chemin(entite)}/${encodeURIComponent(id)}`),
     lies: (entite, id, relation, params) => appeler('GET', `${chemin(entite)}/${encodeURIComponent(id)}/${relation}`, params),
     defauts: (entite) => appeler('GET', `${chemin(entite)}/defaults`),

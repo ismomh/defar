@@ -214,8 +214,27 @@ describe('contrôles dérivés du modèle', () => {
   test('l\'application conforme au modèle passe tous les contrôles', async () => {
     const bilan = await controler(() => {});
     assert.equal(bilan.ok, true, rapportControles(bilan));
-    assert.deepEqual(Object.keys(bilan.familles).sort(), ['anonyme', 'cloisonnement', 'droits', 'transitions', 'validation']);
+    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'cloisonnement', 'droits', 'transitions', 'validation']);
     assert.ok(bilan.total > 300);
+  });
+
+  test('agrégats de conges : composants servis selon les droits, comptes égaux aux listes, mêmes réponses que la référence', async () => {
+    const projet = await chargerProjet(join(racine, 'examples/conges'), { catalogue: CATALOGUE });
+    const { modele, essai } = resoudreProjet(projet);
+    const { implementations } = await chargerImplementations(projet, modele);
+    const demarrer = (m) => { const moteur = creerMoteur(m, { implementations, essai }); moteur.reinitialiser(); return transportLocal(creerApi(moteur)); };
+    const juste = await jouerControles({ modele, essai, transport: demarrer(modele), oracle: demarrer(modele), familles: ['agregats', 'reference'] });
+    assert.equal(juste.ok, true, rapportControles(juste));
+    assert.ok(juste.controles.some((c) => c.description === 'moussa : conges:tableau-absences › absences-par-service, la somme des comptes est le total de la liste de même filtre'));
+    assert.ok(juste.controles.some((c) => c.description === 'khady : l\'agrégat conges:tableau-absences › jours-par-type est celui de l\'exécution de référence'));
+    // Une application qui ferme « joursOuvres » aux chefs de service retire leurs composants qui le somment.
+    const altere = structuredClone(modele);
+    altere.moduleRoles['conges:responsable'].entities['conges:DemandeConge'].attributes.joursOuvres = 'none';
+    const faux = await jouerControles({ modele, essai, transport: demarrer(altere), oracle: demarrer(modele), familles: ['agregats', 'reference'] });
+    const ko = echecs(faux);
+    assert.ok(ko.includes('moussa : conges:tableau-absences › absences-par-service est servi dans /api/meta/app'), rapportControles(faux));
+    assert.ok(ko.includes('moussa : l\'agrégat conges:tableau-absences › absences-par-service est celui de l\'exécution de référence'));
+    assert.ok(!ko.some((d) => d.startsWith('khady')), 'la DRH n\'est pas touchée');
   });
 
   test('un droit de création accordé à tort est détecté', async () => {

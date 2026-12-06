@@ -36,9 +36,9 @@ test('le projet conges est valide, sans avertissement', async () => {
 });
 
 describe('scénarios de conges', () => {
-  test("le projet a ses 20 scénarios, dont 3 tenus à l'écart, et toutes ses parties à implémenter", () => {
-    assert.equal(reference.essai.scenarios.length, 20);
-    assert.equal(reference.essai.scenarios.filter((s) => s.holdout).length, 3);
+  test("le projet a ses 24 scénarios, dont 4 tenus à l'écart, et toutes ses parties à implémenter", () => {
+    assert.equal(reference.essai.scenarios.length, 24);
+    assert.equal(reference.essai.scenarios.filter((s) => s.holdout).length, 4);
     assert.deepEqual(reference.absentes, []);
   });
   test("chaque partie à implémenter a un scénario ordinaire et un scénario tenu à l'écart", () => {

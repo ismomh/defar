@@ -220,10 +220,10 @@ describe('scénarios joués par l\'assistant', () => {
     const session = ouvrirSession(copieConges('jouer'), { catalogue: CATALOGUE });
     const tous = await session.jouerScenarios();
     assert.equal(tous.valide, true);
-    assert.equal(tous.joues, 17);
+    assert.equal(tous.joues, 20);
     assert.equal(tous.tenusAEcart, undefined);
     assert.deepEqual(tous.echecs, []);
-    assert.match(tous.bilan, /17 scénario\(s\) joué\(s\) sur le moteur de référence : 17 réussi\(s\), 0 en échec/);
+    assert.match(tous.bilan, /20 scénario\(s\) joué\(s\) sur le moteur de référence : 20 réussi\(s\), 0 en échec/);
     const holdouts = (await import('../src/execution/demarrage.js')).demarrer;
     const { essai } = await holdouts(join(racine, 'examples/conges'), { catalogue: CATALOGUE });
     for (const s of essai.scenarios.filter((x) => x.holdout)) {

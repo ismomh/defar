@@ -530,6 +530,13 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
             for (const cle of ['create', 'list', 'emit']) if (etape[cle]) etape[cle] = q(etape[cle]);
             for (const cle of ['update', 'delete', 'read', 'on']) if (etape[cle] !== undefined) etape[cle] = cible(etape[cle]);
             if (etape.screen) etape.screen = `${M}:${etape.screen}`;
+            if (etape.aggregate) {
+              const a = { ...etape.aggregate };
+              if (a.screen) a.screen = `${M}:${a.screen}`;
+              if (a.entity) a.entity = q(a.entity);
+              if (a.filter) a.filter = qualifierRegle(M, a.filter);
+              etape.aggregate = a;
+            }
             if (etape.filter) etape.filter = qualifierRegle(M, etape.filter);
             if (etape.expect) {
               const x = { ...etape.expect };

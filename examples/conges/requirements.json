@@ -84,9 +84,8 @@
     {
       "id": "E14",
       "text": "Un tableau de bord montre les absences du mois par service.",
-      "realizedBy": ["conges:features.tableau-de-bord", "conges:screens.tableau-absences", "conges:rules.absencesDuMois"],
-      "verifiedBy": ["conges:absences-du-mois", "conges:absences-limites-du-mois"],
-      "note": "Couverte en partie : le tableau est trié par service, mais le métamodèle n'a ni regroupement ni agrégat (pas de compte par service)."
+      "realizedBy": ["conges:features.tableau-de-bord", "conges:screens.tableau-absences", "conges:rules.absencesDuMois", "conges:rules.demandesValidees"],
+      "verifiedBy": ["conges:absences-du-mois", "conges:absences-limites-du-mois", "conges:absences-par-service", "conges:demandes-par-etat", "conges:jours-par-type", "conges:agregats-limites"]
     }
   ],
   "assumptions": [
@@ -219,14 +218,15 @@
       "text": "Dans le tableau de bord, le chef de service voit son service et la DRH voit tout.",
       "origin": "assistant", "status": "toConfirm",
       "requirements": ["E14"],
-      "verifiedBy": ["conges:absences-du-mois"]
+      "verifiedBy": ["conges:absences-du-mois", "conges:absences-par-service"]
     },
     {
       "id": "H19",
-      "text": "Le graphique des absences par service est un emplacement réservé.",
+      "text": "Les jours ouvrés du tableau de bord sont ceux des demandes qui touchent le mois, comptés en entier : une demande commencée le mois précédent y compte aussi ses jours de ce mois-là.",
       "origin": "assistant", "status": "toConfirm",
       "requirements": ["E14"],
-      "realizedBy": ["conges:screens.tableau-absences"]
+      "realizedBy": ["conges:screens.tableau-absences"],
+      "verifiedBy": ["conges:absences-par-service", "conges:agregats-limites"]
     }
   ]
 }

@@ -16,6 +16,7 @@ import { resoudreProjet } from './resolution.js';
 import { ouvrirEspace, ecrireEspace } from './espace.js';
 import { proposer } from './edition.js';
 import { elementDeListe } from './maquettes/html.js';
+import { analyserColonne, libelleColonne, listeDe } from './agregats.js';
 
 /** Vocabulaire d'extension de defar pour wf (copié en defar.extensions.json à côté de chaque app.json). */
 export const VOCABULAIRE = JSON.parse(readFileSync(new URL('./wf-extensions.json', import.meta.url), 'utf8'));
@@ -107,6 +108,36 @@ function cheminsLies(modele, contenu, refEntite, sortie = []) {
   return sortie;
 }
 
+/** Colonnes d'agrégat d'un contenu d'écran (group, measure), avec l'entité du composant. */
+function colonnesAgregees(modele, contenu, refEntite, sortie = []) {
+  const visiter = (n, ref) => {
+    if (Array.isArray(n)) { n.forEach((x) => visiter(x, ref)); return; }
+    if (!n || typeof n !== 'object') return;
+    const [nom] = Object.keys(n);
+    const corps = n[nom];
+    if (Array.isArray(corps)) { visiter(corps, ref); return; }
+    if (!corps || typeof corps !== 'object') return;
+    const local = typeof corps.entity === 'string' ? (modele.entities[corps.entity] ? corps.entity : null) : ref;
+    if (corps.measure !== undefined && local) {
+      for (const g of listeDe(corps.group)) sortie.push([local, g, 'group']);
+      for (const m of listeDe(corps.measure)) sortie.push([local, m, 'measure']);
+    }
+    visiter(corps.content, ref);
+    for (const s of Object.values(corps.slots ?? {})) visiter(s, ref);
+  };
+  visiter(contenu, refEntite);
+  return sortie;
+}
+
+/** Libellé neutre d'une colonne d'agrégat (« Jours ouvrés (total) »), d'après le domaine. */
+function libelleAgrege(modele, ref, texte, sorte) {
+  const col = analyserColonne(texte, sorte);
+  if (!col) return null;
+  if (!col.chemin) return libelleColonne(col);
+  const membres = membresDuChemin(modele, ref, col.chemin);
+  return membres ? libelleColonne(col, membres.at(-1).label ?? membres.at(-1).name) : null;
+}
+
 /**
  * Lookup d'un écran du modèle résolu : tous les membres de son entité, puis les chemins liés par ses
  * composants (relatifs à l'entité du composant quand il en désigne une) ; à clé égale, l'entité de l'écran l'emporte.
@@ -120,7 +151,17 @@ export function lookupDeLEcran(modele, ecran) {
   };
   if (ecran.entity) for (const nom of Object.keys(modele.entities[ecran.entity]?.members ?? {})) ajouter(ecran.entity, nom);
   for (const [ref, chemin] of cheminsLies(modele, ecran.content, ecran.entity ?? null)) ajouter(ref, chemin);
-  return Object.keys(bind).length ? { bind } : undefined;
+  // Colonnes d'agrégat : un libellé chacune (lookup.group["agent.structure"], lookup.measure["sum:joursOuvres"]).
+  const agreges = { group: {}, measure: {} };
+  for (const [ref, texte, sorte] of colonnesAgregees(modele, ecran.content, ecran.entity ?? null)) {
+    if (Object.hasOwn(agreges[sorte], texte)) continue;
+    const label = libelleAgrege(modele, ref, texte, sorte);
+    if (label) agreges[sorte][texte] = { label };
+  }
+  const lookup = {};
+  if (Object.keys(bind).length) lookup.bind = bind;
+  for (const sorte of ['group', 'measure']) if (Object.keys(agreges[sorte]).length) lookup[sorte] = agreges[sorte];
+  return Object.keys(lookup).length ? lookup : undefined;
 }
 
 // ---- Export ---------------------------------------------------------------------------------------------

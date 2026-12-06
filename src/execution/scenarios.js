@@ -3,6 +3,7 @@
 // avec n'importe quelle application fabriquée (transportHttp). Mêmes scénarios, même verdict.
 import { lireHeure, lireInstant } from '../operateurs.js';
 import { estObjet } from './commun.js';
+import { composantParId } from '../agregats.js';
 
 /** Transport direct : appelle le routeur du moteur de référence. */
 export const transportLocal = (api) => async (methode, chemin, { requete = {}, corps = null, persona = null } = {}) => (
@@ -123,6 +124,38 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       return (attendu ?? null) === (observe ?? null);
     };
 
+    /**
+     * Rangées attendues d'un agrégat : même nombre, dans l'ordre ; chaque rangée attendue ne compare que
+     * les colonnes qu'elle cite ; une relation s'écrit par la clé métier de la cible ou { ref }.
+     */
+    const comparerRangees = async (attendues, agregat) => {
+      const erreurs = [];
+      const montrer = (v) => (estObjet(v) && v._display !== undefined ? v._display : ecrire(v));
+      const resume = () => agregat.rows.map((r) => Object.values(r).map(montrer).join(' | ')).join(' ; ') || 'aucune';
+      if (attendues.length !== agregat.rows.length) {
+        erreurs.push(`nombre de rangées : attendu ${attendues.length}, obtenu ${agregat.rows.length} (${resume()})`);
+        return erreurs;
+      }
+      const colonnes = new Map((agregat.columns ?? []).map((c) => [c.key, c]));
+      for (const [i, attendue] of attendues.entries()) {
+        for (const [cle, valeur] of Object.entries(attendue)) {
+          const observe = Object.hasOwn(agregat.rows[i], cle) ? agregat.rows[i][cle] : undefined;
+          let egal;
+          if (observe === undefined) egal = false;
+          else if (estObjet(observe) && typeof observe.id === 'string') {
+            if (valeur === null) egal = false;
+            else if (estRef(valeur)) egal = observe.id === noms.get(valeur.ref)?.id;
+            else {
+              const cibleRef = colonnes.get(cle)?.target;
+              egal = cibleRef ? observe.id === (await cible({ entity: cibleRef, key: valeur })).id : false;
+            }
+          } else egal = (valeur ?? null) === (observe ?? null);
+          if (!egal) erreurs.push(`rangée ${i + 1}, ${cle} : attendu ${ecrire(valeur)}, obtenu ${observe === undefined ? 'aucune colonne' : montrer(observe)}`);
+        }
+      }
+      return erreurs;
+    };
+
     async function jouerEtape(etape) {
       const erreurs = [];
       const x = etape.expect ?? {};
@@ -158,6 +191,33 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         action = `list ${etape.list}`;
         const requete = { size: 200, screen: etape.screen, q: etape.search, filter: etape.filter ? ecrire({ rule: etape.filter }) : undefined };
         reponse = await appel('GET', cheminDe(etape.list), { persona, requete });
+      } else if (etape.aggregate) {
+        const a = etape.aggregate;
+        action = `aggregate ${a.screen ? `${a.screen} › ${a.component}` : a.entity}`;
+        let def = a;
+        if (a.screen) {
+          // Forme écran : le composant tel que /api/meta/app le sert au persona (absent : refus forbidden).
+          def = null;
+          const meta = await appel('GET', '/api/meta/app', { persona });
+          if (meta.status >= 400) reponse = meta;
+          else {
+            const ecran = meta.corps?.screens?.[a.screen];
+            const trouve = ecran ? composantParId(ecran.content, a.component) : null;
+            if (!trouve || trouve.corps.measure === undefined) {
+              reponse = { status: 403, corps: { code: 'forbidden', detail: `le composant « ${a.component} » de l'écran « ${a.screen} » n'est pas servi à ${persona}`, errors: [] } };
+            } else {
+              const c = trouve.corps;
+              def = { entity: c.entity ?? ecran.entity, group: c.group, measure: c.measure, filter: c.filter, sort: c.sort, limit: c.limit };
+            }
+          }
+        }
+        if (def) {
+          const joindre = (v) => (v === undefined || v === null ? undefined : [].concat(v).join(','));
+          reponse = await appel('GET', `${cheminDe(def.entity)}/aggregate`, {
+            persona,
+            requete: { group: joindre(def.group), measure: joindre(def.measure), sort: joindre(def.sort), limit: def.limit, filter: def.filter ? ecrire({ rule: def.filter }) : undefined },
+          });
+        }
       } else if (etape.wait) {
         action = `wait ${etape.wait}`;
         reponse = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
@@ -227,6 +287,14 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           for (const d of x.excludes ?? []) if (ids.has((await cible(d)).id)) erreurs.push(`la liste ne devrait pas contenir ${ecrire(d)}`);
         }
       }
+      if (x.rows || x.total !== undefined || x.truncated !== undefined) {
+        if (!Array.isArray(vu?.rows)) erreurs.push('rows, total, truncated : la réponse n\'est pas un agrégat');
+        else {
+          if (x.total !== undefined && vu.total !== x.total) erreurs.push(`nombre de groupes : attendu ${x.total}, obtenu ${vu.total}`);
+          if (x.truncated !== undefined && vu.truncated !== x.truncated) erreurs.push(`truncated : attendu ${x.truncated}, obtenu ${vu.truncated}`);
+          if (x.rows) erreurs.push(...await comparerRangees(x.rows, vu));
+        }
+      }
       if (x.notified && !memesElements(x.notified, notifies)) {
         const lister = (l) => l.map((n) => `${n.template} → ${n.to}`).join(', ') || 'aucune';
         erreurs.push(`notifications attendues : ${lister(x.notified)} ; produites : ${lister(notifies)}`);
@@ -247,7 +315,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       try {
         resultat = await jouerEtape(etape);
       } catch (e) {
-        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
+        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
       }
       etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs });
       // Une étape en échec fausse les suivantes : le scénario s'arrête là.

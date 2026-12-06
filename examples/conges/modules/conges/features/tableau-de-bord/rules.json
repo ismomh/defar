@@ -21,6 +21,19 @@
           "SOUMISE"
         ]
       }
+    },
+    "demandesValidees": {
+      "label": "Demandes validées",
+      "usage": "filter",
+      "entity": "DemandeConge",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "VALIDEE"
+        ]
+      }
     }
   }
 }

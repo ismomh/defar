@@ -14,6 +14,7 @@ import { ATTRIBUTS_PLATEFORME, ATTRIBUTS_FIELD, validerProjet } from '../src/val
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SALLES = join(RACINE, 'examples', 'gestion-salles');
 const ACHATS = join(RACINE, 'examples', 'suivi-achats');
+const CONGES = join(RACINE, 'examples', 'conges');
 const CATALOGUE = join(RACINE, 'examples', 'catalogue');
 const WF = process.env.DEFAR_WF ?? join(RACINE, '..', 'wf');
 
@@ -89,6 +90,14 @@ test('lookup calculé depuis le domaine, relatif à l\'entité de l\'écran', ()
   assert.ok(tableau.lookup && Object.keys(tableau.lookup.bind).length > 0);
 });
 
+test('lookup des colonnes d\'agrégat : un libellé neutre par regroupement et par mesure', async () => {
+  const conges = await exporterEcrans({ dossier: CONGES, catalogue: CATALOGUE });
+  const { lookup } = ecranDe(appDe(conges, 'conges'), 'tableau-absences');
+  assert.deepEqual(lookup.group['agent.structure'], { label: 'Structure' });
+  assert.deepEqual(lookup.group['year:dateDebut'], { label: 'Date de début (année)' });
+  assert.deepEqual(lookup.measure, { 'countDistinct:agent': { label: 'Agent (valeurs distinctes)' }, 'sum:joursOuvres': { label: 'Jours ouvrés (total)' }, count: { label: 'Nombre' } });
+});
+
 test('options d\'énumération échappées pour une liste de wf', () => {
   const modele = { entities: { 'm:E': { members: { e: { kind: 'attribute', type: 'enum', name: 'e', label: 'E', enum: 'm:X' } } } }, enums: { 'm:X': { values: [{ code: 'A', label: 'Achats | Ventes' }, { code: 'B', label: '*B' }] } } };
   assert.deepEqual(entreeDeLookup(modele, 'm:E', 'e').options, ['Achats \\| Ventes', '\\*B']);
@@ -102,7 +111,7 @@ test('vocabulaire aligné sur les ajouts de la plateforme acceptés par le valid
   assert.deepEqual(VOCABULAIRE.components.field.required, ['bind']);
 });
 
-for (const [nom, source] of [['gestion-salles', SALLES], ['suivi-achats', ACHATS]]) {
+for (const [nom, source] of [['gestion-salles', SALLES], ['suivi-achats', ACHATS], ['conges', CONGES]]) {
   test(`${nom} : export puis import sans modification = aucun fichier changé`, () => surCopie(source, async (dossier) => {
     const avant = instantane(dossier);
     const { applications } = await exporterEcrans({ dossier, catalogue: CATALOGUE });

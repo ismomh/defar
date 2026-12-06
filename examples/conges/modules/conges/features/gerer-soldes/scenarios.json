@@ -175,6 +175,19 @@
           }
         },
         {
+          "label": "Un jour férié livré en donnée de référence se désigne par sa date (clé métier)",
+          "as": "awa",
+          "read": {
+            "entity": "JourFerie",
+            "key": "2027-04-04"
+          },
+          "expect": {
+            "values": {
+              "libelle": "Fête de l'indépendance"
+            }
+          }
+        },
+        {
           "label": "L'écran d'administration est réservé à la DRH",
           "as": "moussa",
           "list": "JourFerie",

@@ -80,7 +80,8 @@
     }
   },
   "render": {
-    "table": { "columns": "{bind|label}", "href": "{screen}.html" },
+    "table": { "columns": ["{bind|label}", "{group|label}"], "href": "{screen}.html" },
+    "chart": { "label": ["{label}", "{measure|label}"] },
     "select": { "label": "{bind|label}", "options": "{bind.options}" },
     "input": { "label": "{bind|label}" },
     "checkbox": { "label": "{bind|label}" },

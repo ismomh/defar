@@ -3,7 +3,7 @@
 // mesure-invalide, tri-hors-agregat, id-composant-en-double, valeur-ignoree, agregat-illisible.
 import { pointeur } from './anomalies.js';
 import {
-  COMPOSANTS_AGREGES, analyserColonne, analyserTri, listeDe, estAgrege, parcourirChemin, problemeRegroupement, problemeMesure, triPrefixe,
+  COMPOSANTS_AGREGES, composantParId, analyserColonne, analyserTri, listeDe, estAgrege, parcourirChemin, problemeRegroupement, problemeMesure, triPrefixe,
 } from './agregats.js';
 
 /** Accès au domaine d'un projet chargé, sous la forme commune des membres (src/agregats.js). */
@@ -165,21 +165,4 @@ export function verifierIdsComposants(v, contenu, fichier) {
   visiter(contenu, ['content']);
 }
 
-/** Cherche un composant d'id donné dans le contenu d'un écran : son corps et son nom, ou null. */
-export function composantParId(contenu, id) {
-  let trouve = null;
-  const visiter = (n) => {
-    if (trouve) return;
-    if (Array.isArray(n)) { n.forEach(visiter); return; }
-    if (n === null || typeof n !== 'object') return;
-    const [nom] = Object.keys(n);
-    const corps = n[nom];
-    if (Array.isArray(corps)) { visiter(corps); return; }
-    if (corps === null || typeof corps !== 'object') return;
-    if (corps.id !== undefined && String(corps.id) === id) { trouve = { nom, corps }; return; }
-    visiter(corps.content);
-    for (const c of Object.values(corps.slots ?? {})) visiter(c);
-  };
-  visiter(contenu);
-  return trouve;
-}
+export { composantParId };

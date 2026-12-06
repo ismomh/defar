@@ -69,7 +69,7 @@ describe('page « Besoin »', () => {
 
       const joue = (await appeler('POST', '/api/scenarios/jouer', {})).corps;
       assert.equal(joue.joue.valide, true);
-      assert.equal(joue.scenarios.length, 20);
+      assert.equal(joue.scenarios.length, 24);
       assert.ok(joue.scenarios.every((s) => s.ok === true), JSON.stringify(joue.scenarios.filter((s) => !s.ok)));
       assert.equal(joue.compteurs.couvertes, 14);
       assert.equal((await appeler('GET', '/api/besoin')).corps.compteurs.couvertes, 14, 'résultats gardés tant que le modèle ne change pas');
