@@ -63,8 +63,11 @@ test('un chef de service ne voit que les absences de son service', async ({ page
 });
 
 test('à 390 px, le tableau de bord se lit sans débordement et les barres passent à l\'horizontale', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Le menu se replie à cette largeur : on ouvre le tableau de bord puis on rétrécit la fenêtre (le dessin suit sa largeur).
   await ouvrirLeTableauDeBord(page, 'khady');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(composant(page, 'absences-par-service').locator('tbody tr.ant-table-row').first()).toBeVisible();
   const jours = composant(page, 'jours-par-service');
   await expect(jours.locator('.df-graphique')).toHaveClass(/df-graphique-horizontal/);
   await expect(jours.locator('.df-graphique-marque')).toHaveCount(2);
