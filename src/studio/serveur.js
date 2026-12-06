@@ -4,7 +4,8 @@
 // avec les composants wf (CDN à la version du registre, ou copie locale).
 //
 // Sécurité minimale : écoute sur 127.0.0.1 seulement, en-tête Host vérifié (contre le rebond DNS), jeton
-// aléatoire par lancement exigé par toute l'API (en-tête X-Defar-Jeton, ou ?jeton= dans l'adresse).
+// aléatoire par lancement exigé par toute l'API (en-tête X-Defar-Jeton, ou ?jeton= dans l'adresse) ; le flux
+// poussé (GET /api/flux, Server-Sent Events) n'accepte que l'en-tête ou un ticket à usage unique (flux.js).
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -23,6 +24,7 @@ import { vuesMetier } from './vues.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { pageStudio } from './page.js';
+import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
 
 const ICI = new URL('.', import.meta.url);
@@ -100,9 +102,19 @@ async function resumerPourLaPage(espace, session) {
  * jeton (imposé, pour les tests), moteur (nom du moteur d'IA : claude-code, api, simule, ou un objet
  * moteur ; défaut DEFAR_MOTEUR, sinon claude-code), optionsMoteur, limites ({ dureeMax (s), coutMax (USD) }).
  */
-export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes(18).toString('base64url'), moteur = null, optionsMoteur = {}, limites = {} } = {}) {
+export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes(18).toString('base64url'), moteur = null, optionsMoteur = {}, limites = {}, flux: optionsFlux = {} } = {}) {
   const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'studio' });
-  const conversations = creerConversations({ session, catalogue, moteur: creerMoteurIA(moteur, optionsMoteur), limites });
+  // Flux poussé : la veille ne tourne que tant qu'une page au moins est abonnée.
+  let veille = null;
+  const diffuseur = creerDiffuseur({ ...optionsFlux, surAbonnes: (n) => { if (n && !veille.active()) veille.demarrer(); else if (!n) veille.arreter(); } });
+  veille = creerVeille(dossier, { catalogue, publier: (type, donnees) => diffuseur.publier(type, donnees) });
+  const tickets = creerTickets();
+  const signaler = (type, donnees) => {
+    diffuseur.publier('conversation', { type, ...donnees });
+    // Une proposition de l'IA, ou la fin de la conversation : les statuts des propositions ont pu changer.
+    if (type === 'propositions' || type === 'fin') veille.verifier();
+  };
+  const conversations = creerConversations({ session, catalogue, moteur: creerMoteurIA(moteur, optionsMoteur), limites, signaler });
   let jeu = null; // derniers scénarios joués : { empreinte, date, resultats, … }
   const libLocale = libWfLocale(wf);
   if (wf && !libLocale) throw new Error(`wf.js et wf.css introuvables dans ${resolve(wf)} (ni dans son dossier lib/)`);
@@ -282,6 +294,10 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const corps = await lireCorps(req);
       return deciderHypothese(m[1], m[2], typeof corps.motif === 'string' && corps.motif.trim() ? corps.motif.trim() : null);
     }
+    if (methode === 'POST' && chemin === '/api/flux/ticket') {
+      await lireCorps(req);
+      return tickets.emettre();
+    }
     if (methode === 'POST' && chemin === '/api/maquettes') return genererMaquettes();
     if (methode === 'POST' && chemin === '/api/essayer') return lancerEssai();
     throw new ErreurHttp(404, `ressource inconnue : ${methode} ${chemin}`);
@@ -299,10 +315,22 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const hote = (req.headers.host ?? '').replace(/:\d+$/, '');
       if (!['127.0.0.1', 'localhost', '[::1]'].includes(hote)) throw new ErreurHttp(403, 'hôte refusé');
       const chemin = url.pathname;
+      if (chemin === '/api/flux') {
+        // EventSource n'envoie pas d'en-tête : la page présente un ticket à usage unique (POST /api/flux/ticket).
+        // Le jeton lui-même n'est pas accepté dans l'adresse d'une connexion durable.
+        if (req.method !== 'GET') throw new ErreurHttp(405, 'méthode non permise');
+        if (!jetonValide(req.headers['x-defar-jeton']) && !tickets.consommer(url.searchParams.get('ticket'))) throw new ErreurHttp(401, 'ticket absent, expiré ou déjà utilisé : demandez-en un (POST /api/flux/ticket)');
+        if (!diffuseur.accepte()) throw new ErreurHttp(503, 'trop de flux ouverts, ou studio en cours d\'arrêt');
+        return diffuseur.abonner(req, res);
+      }
       if (chemin.startsWith('/api/')) {
         if (!jetonValide(req.headers['x-defar-jeton'] ?? url.searchParams.get('jeton'))) throw new ErreurHttp(401, 'jeton absent ou invalide : ouvrez le studio par l\'adresse affichée à son lancement');
         if (req.method === 'POST' && !/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new ErreurHttp(415, 'corps JSON attendu (content-type: application/json)');
-        const r = await api(req.method, chemin, req);
+        let r;
+        try { r = await api(req.method, chemin, req); } finally {
+          // Une écriture du studio (même refusée en partie) : les pages abonnées en sont averties sans attendre.
+          if (req.method === 'POST' && chemin !== '/api/flux/ticket') veille.verifier();
+        }
         if (r && typeof r === 'object' && 'status' in r && 'corps' in r) return envoyer(res, r.status, r.corps);
         return envoyer(res, 200, r);
       }
@@ -332,9 +360,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     jeton,
     session,
     conversations,
+    flux: diffuseur,
+    veille,
     async fermer() {
       conversations.arreter();
       await conversations.attendre().catch(() => {});
+      // Les pages abonnées reçoivent « fin », puis leur flux est terminé : rien ne reste ouvert.
+      diffuseur.fermer();
+      veille.arreter();
       if (essai) await fermerServeur(essai.serveur);
       await fermerServeur(serveur);
       for (const d of temporaires) rmSync(d, { recursive: true, force: true });

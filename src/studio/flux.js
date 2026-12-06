@@ -1,0 +1,218 @@
+// Flux poussé du studio (docs/studio.md, « Flux poussé ») : Server-Sent Events sur GET /api/flux.
+//
+// - diffuseur : les abonnés (réponses text/event-stream ouvertes), l'envoi d'un événement à tous, un
+//   battement régulier (la page sait ainsi que le flux vit), la fermeture propre à l'arrêt du studio ;
+// - tickets : EventSource ne permet pas d'en-tête, et le jeton du studio ne doit pas figurer dans l'adresse
+//   d'une connexion durable ; la page échange donc son jeton (en-tête) contre un ticket à usage unique, valable
+//   quelques secondes, qu'elle met dans l'adresse du flux ;
+// - veille : compare l'état lisible par la page (statuts des propositions, brouillon et ses étapes, empreinte
+//   du projet ou du brouillon) à ce qu'il était, et pousse les différences. Elle est déclenchée par les
+//   écritures du studio et par une surveillance du dossier du projet (fs.watch), qui voit aussi ce qu'écrivent
+//   le serveur MCP de l'assistant ou l'analyste à la main.
+//
+// Rien n'est poussé que la page ne puisse déjà lire par l'API : identifiants, statuts, numéros d'étape, et la
+// fiche de la conversation (celle de GET /api/conversation). Ni contenu de fichier, ni scénario.
+import { randomBytes } from 'node:crypto';
+import { watch } from 'node:fs';
+import { ouvrirSession } from '../assistant/outils.js';
+import { empreinteEspace } from '../assistant/propositions.js';
+import { etapeCourante, historiqueBrouillons } from '../assistant/brouillon.js';
+
+/** Trame SSE d'un événement nommé ; `data` est du JSON sur une ligne. */
+const trame = (id, type, donnees) => `id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(donnees)}\n\n`;
+
+/**
+ * Diffuseur des événements aux pages abonnées. `battement` : intervalle (ms) de l'événement « battement » ;
+ * `maxAbonnes` : au-delà, un nouvel abonnement est refusé ; `surAbonnes(n)` : appelé quand le nombre d'abonnés change.
+ */
+export function creerDiffuseur({ battement = 15000, maxAbonnes = 16, surAbonnes = () => {} } = {}) {
+  const abonnes = new Set();
+  let numero = 0;
+  let minuterie = null;
+  let ferme = false;
+
+  const ecrire = (res, texte) => { if (!res.writableEnded) res.write(texte); };
+  const retirer = (res) => {
+    if (!abonnes.delete(res)) return;
+    if (!abonnes.size && minuterie) { clearInterval(minuterie); minuterie = null; }
+    surAbonnes(abonnes.size);
+  };
+
+  return {
+    /** Nombre d'abonnés. */
+    nombre: () => abonnes.size,
+    /** Peut-on encore abonner une page ? (false une fois fermé, ou au-delà du maximum) */
+    accepte: () => !ferme && abonnes.size < maxAbonnes,
+    /** Ouvre le flux sur la réponse `res` (requête `req`) ; le premier événement est « bonjour ». */
+    abonner(req, res) {
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive',
+        'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-accel-buffering': 'no',
+      });
+      req.socket.setNoDelay?.(true);
+      abonnes.add(res);
+      numero += 1;
+      ecrire(res, `retry: 5000\n${trame(numero, 'bonjour', { battement })}`);
+      const fin = () => retirer(res);
+      req.on('close', fin);
+      res.on('close', fin);
+      if (!minuterie) {
+        minuterie = setInterval(() => { numero += 1; for (const r of abonnes) ecrire(r, trame(numero, 'battement', {})); }, battement);
+        minuterie.unref?.();
+      }
+      surAbonnes(abonnes.size);
+    },
+    /** Envoie l'événement `type` à toutes les pages abonnées. */
+    publier(type, donnees) {
+      if (!abonnes.size) return;
+      numero += 1;
+      const t = trame(numero, type, donnees);
+      for (const r of abonnes) ecrire(r, t);
+    },
+    /** Coupe les flux ouverts sans rien annoncer, comme une liaison qui tombe : les pages se reconnectent. */
+    deconnecter() {
+      for (const r of [...abonnes]) { r.destroy(); retirer(r); }
+    },
+    /** Arrêt du studio : un dernier événement « fin », puis chaque flux est terminé. */
+    fermer() {
+      ferme = true;
+      numero += 1;
+      for (const r of [...abonnes]) {
+        ecrire(r, trame(numero, 'fin', { raison: 'studio arrêté' }));
+        r.end();
+        retirer(r);
+      }
+      if (minuterie) { clearInterval(minuterie); minuterie = null; }
+    },
+  };
+}
+
+/** Tickets d'accès au flux : à usage unique, valables `duree` ms, au plus `max` en circulation. */
+export function creerTickets({ duree = 30000, max = 8 } = {}) {
+  const tickets = new Map(); // ticket → échéance
+  const purger = () => { const t = Date.now(); for (const [k, e] of tickets) if (e <= t) tickets.delete(k); };
+  return {
+    emettre() {
+      purger();
+      while (tickets.size >= max) tickets.delete(tickets.keys().next().value);
+      const ticket = randomBytes(24).toString('base64url');
+      tickets.set(ticket, Date.now() + duree);
+      return { ticket, expire: Math.round(duree / 1000) };
+    },
+    /** Consomme un ticket : vrai s'il existait et n'avait pas expiré ; il ne vaut plus ensuite. */
+    consommer(ticket) {
+      purger();
+      if (typeof ticket !== 'string' || !tickets.has(ticket)) return false;
+      tickets.delete(ticket);
+      return true;
+    },
+  };
+}
+
+/** Changement de statut d'une proposition → type d'événement. */
+const typeDeStatut = (statut) => ({ 'acceptée': 'decidee', 'refusée': 'decidee', 'périmée': 'perimee', 'en attente': 'reprise' })[statut] ?? 'decidee';
+
+/**
+ * Veille sur l'état du projet que lit la page. `publier(type, donnees)` reçoit les différences :
+ *   projet       { type: 'modifie', cible: 'projet' | 'brouillon' }
+ *   brouillon    { type: 'ouvert' | 'etape' | 'retour' | 'publie' | 'abandonne', id, etape }
+ *   propositions { type: 'nouvelle' | 'decidee' | 'perimee' | 'reprise', id, statut, source? }
+ * `demarrer()` prend l'état de référence et surveille le dossier ; `verifier()` compare tout de suite ;
+ * `declencher()` compare un peu plus tard (regroupe les écritures rapprochées) ; `arreter()`.
+ */
+export function creerVeille(dossier, { catalogue, publier, delai = 120, intervalleRepli = 2000 } = {}) {
+  const lecture = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'studio' });
+  let etat = null;
+  let surveillance = null;
+  let minuterie = null;
+  let relecture = false;
+
+  const lire = () => {
+    const propositions = lecture.propositions(); // relit le projet (ou le brouillon) sur le disque
+    const fiche = lecture.brouillon();
+    return {
+      cible: lecture.cible(),
+      empreinte: empreinteEspace(lecture.espace),
+      propositions: new Map(propositions.map((p) => [p.id, { statut: p.statut, source: p.source }])),
+      brouillon: fiche ? { id: fiche.id, etape: etapeCourante(fiche), etapes: fiche.etapes?.length ?? 0, retours: fiche.retours?.length ?? 0, derniere: fiche.etapes?.at(-1)?.numero ?? 0 } : null,
+    };
+  };
+
+  const comparer = (avant, apres) => {
+    const sortie = [];
+    const a = avant.brouillon;
+    const b = apres.brouillon;
+    if (a && (!b || b.id !== a.id)) {
+      const archive = historiqueBrouillons(lecture.dossier).find((h) => h.id === a.id);
+      sortie.push(['brouillon', { type: archive?.statut === 'publié' ? 'publie' : 'abandonne', id: a.id, etape: a.etape }]);
+    }
+    if (b && (!a || b.id !== a.id)) sortie.push(['brouillon', { type: 'ouvert', id: b.id, etape: 0 }]);
+    const depart = a && b && a.id === b.id ? a : { etapes: 0, retours: 0 };
+    if (b && b.retours > depart.retours) sortie.push(['brouillon', { type: 'retour', id: b.id, etape: b.etape }]);
+    if (b && b.etapes > depart.etapes) sortie.push(['brouillon', { type: 'etape', id: b.id, etape: b.derniere }]);
+    for (const [id, p] of apres.propositions) {
+      const q = avant.propositions.get(id);
+      if (!q) sortie.push(['propositions', { type: 'nouvelle', id, statut: p.statut, source: p.source }]);
+      else if (q.statut !== p.statut) sortie.push(['propositions', { type: typeDeStatut(p.statut), id, statut: p.statut }]);
+    }
+    if (avant.cible !== apres.cible || avant.empreinte !== apres.empreinte) sortie.push(['projet', { type: 'modifie', cible: apres.cible }]);
+    return sortie;
+  };
+
+  const veille = {
+    /** Compare l'état à la référence et publie les différences (sans effet si la veille est arrêtée). */
+    verifier() {
+      if (!etat) return;
+      clearTimeout(minuterie);
+      minuterie = null;
+      let nouveau;
+      try { nouveau = lire(); } catch {
+        // Un fichier en cours d'écriture par un autre processus (ou laissé illisible à la main) : on relit une
+        // fois un peu plus tard ; ensuite, la prochaine écriture relancera la comparaison.
+        if (!relecture) { relecture = true; veille.declencher(delai * 3); }
+        return;
+      }
+      relecture = false;
+      const differences = comparer(etat, nouveau);
+      etat = nouveau;
+      for (const [type, donnees] of differences) publier(type, donnees);
+    },
+    declencher(attente = delai) {
+      if (!etat || minuterie) return;
+      minuterie = setTimeout(() => { minuterie = null; veille.verifier(); }, attente);
+      minuterie.unref?.();
+    },
+    demarrer() {
+      if (etat) return;
+      etat = lire();
+      const parIntervalle = () => {
+        const t = setInterval(() => veille.verifier(), intervalleRepli);
+        t.unref?.();
+        return { fermer: () => clearInterval(t) };
+      };
+      try {
+        const w = watch(lecture.dossier, { recursive: true }, (_, nom) => {
+          // Les fiches de conversation changent à chaque événement de l'IA : elles sont poussées par ailleurs.
+          if (nom && /^\.defar[\\/]conversations([\\/]|$)/.test(String(nom))) return;
+          veille.declencher();
+        });
+        w.unref?.();
+        w.on('error', () => { w.close(); if (surveillance) surveillance = parIntervalle(); });
+        surveillance = { fermer: () => w.close() };
+      } catch {
+        // Pas de surveillance du système de fichiers ici : on compare à intervalle régulier.
+        surveillance = parIntervalle();
+      }
+    },
+    arreter() {
+      clearTimeout(minuterie);
+      minuterie = null;
+      surveillance?.fermer();
+      surveillance = null;
+      etat = null;
+    },
+    /** La veille est-elle en marche ? */
+    active: () => Boolean(etat),
+  };
+  return veille;
+}

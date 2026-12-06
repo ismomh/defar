@@ -2,6 +2,8 @@
 // JavaScript sans dépendance ni construction. Navigation par l'ancre (#/, #/anomalies, #/besoin,
 // #/assistant, #/brouillon, #/propositions, #/propositions/p3, #/nouvelle). Tout texte venu du projet passe par echapper() (contenu HTML) ou
 // cellule() (cellule d'un wf-table, dont « | », « @ » et « * » structurent la syntaxe).
+// La page se met à jour sur les événements du flux poussé (GET /api/flux, voir « Flux poussé » plus bas),
+// avec un repli par interrogation lente quand la liaison tombe.
 (() => {
   'use strict';
 
@@ -65,6 +67,7 @@
     if (!r.ok) {
       const e = new Error(donnees.erreur ?? `erreur ${r.status}`);
       e.indice = donnees.indice;
+      e.status = r.status;
       throw e;
     }
     return donnees;
@@ -95,6 +98,7 @@
   <wf-nav slot="header" brand="defar · ${echapper(p?.app.label ?? 'studio')}" icon="folder">
     ${p?.brouillon ? `<wf-badge variant="info">Brouillon ${echapper(p.brouillon.id)} : ${echapper(p.brouillon.nom.length > 40 ? `${p.brouillon.nom.slice(0, 38)}…` : p.brouillon.nom)}</wf-badge>` : ''}
     ${etat.conversation?.statut === 'en cours' ? '<wf-badge variant="warning">Assistant au travail…</wf-badge>' : ''}
+    ${liaison.etat === 'repli' ? `<wf-badge variant="neutral" data-flux-repli>Liaison interrompue : actualisation toutes les ${REPLI / 1000} s</wf-badge>` : ''}
     <wf-badge variant="${erreurs ? 'error' : 'success'}">${erreurs ? pluriel(erreurs, 'erreur') : (p?.brouillon ? 'Brouillon valide' : 'Projet valide')}</wf-badge>
     <wf-button ghost icon="image" data-action="maquettes">Maquettes</wf-button>
     <wf-button icon="play" data-action="essayer">Essayer</wf-button>
@@ -671,30 +675,43 @@ ${jeu}
     if (!etat.projet) return;
     const r = route();
     const vue = { accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, besoin: vueBesoin }[r.vue];
+    etat.aRedessiner = false;
     racine.innerHTML = gabarit(r, vue());
     document.title = `Studio defar · ${etat.projet.app.label ?? ''}`;
+    demarrerHorloge();
   }
 
   /** Lignes cochées d'office : celles qui ne portent aucun signalement. */
   const selectionParDefaut = (p) => new Set(p.statut === 'en attente' ? p.lignes.filter((l) => !l.signalements.length).map((l) => l.indice) : []);
 
-  async function charger({ garderMessage = false } = {}) {
+  /**
+   * Charge l'état de la vue courante et redessine. Avec `siChange` (événement du flux, interrogation de
+   * repli), la page n'est redessinée que si ce qu'elle montre a changé, et pas pendant une saisie : elle le
+   * sera quand le champ perd le focus (la saisie et la position dans la page sont ainsi gardées).
+   */
+  async function charger({ garderMessage = false, siChange = false } = {}) {
     const r = route();
     const [projet, propositions, conversation] = await Promise.all([appeler('GET', '/api/projet'), appeler('GET', '/api/propositions'), appeler('GET', '/api/conversation')]);
-    etat.projet = projet;
-    etat.propositions = propositions;
-    etat.conversation = conversation.conversation;
+    let proposition = null;
+    let vues = null;
     if (r.vue === 'revue') {
-      const avant = etat.proposition?.id;
-      try { etat.proposition = await appeler('GET', `/api/propositions/${r.id}`); } catch { etat.proposition = null; }
-      if (etat.proposition && avant !== etat.proposition.id) etat.selection = selectionParDefaut(etat.proposition);
-      etat.vues = etat.proposition ? await appeler('GET', `/api/propositions/${r.id}/vues`).catch(() => null) : null;
-    } else { etat.proposition = null; etat.vues = null; }
+      try { proposition = await appeler('GET', `/api/propositions/${r.id}`); } catch { proposition = null; }
+      // Les vues métier ne changent qu'avec la proposition ou l'état sur lequel elle s'applique.
+      const memes = siChange && etat.vues && JSON.stringify(proposition) === JSON.stringify(etat.proposition) && JSON.stringify(projet) === JSON.stringify(etat.projet);
+      vues = memes ? etat.vues : (proposition ? await appeler('GET', `/api/propositions/${r.id}/vues`).catch(() => null) : null);
+    }
     if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await appeler('GET', '/api/moteur').catch(() => null);
-    if (r.vue === 'brouillon') etat.brouillon = await appeler('GET', '/api/brouillon');
-    if (r.vue === 'besoin') etat.besoin = await appeler('GET', '/api/besoin');
-    suivreConversation();
+    const brouillon = r.vue === 'brouillon' ? await appeler('GET', '/api/brouillon') : etat.brouillon;
+    const besoin = r.vue === 'besoin' ? await appeler('GET', '/api/besoin') : etat.besoin;
+    const c = conversation.conversation;
+    const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin]);
+    const avant = etat.proposition?.id;
+    Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, brouillon, besoin });
+    if (proposition && avant !== proposition.id) etat.selection = selectionParDefaut(proposition);
+    if (siChange && signature === etat.signature) { majConversation(); return; }
+    etat.signature = signature;
     if (!garderMessage) etat.message = null;
+    if (siChange && saisieEnCours()) { etat.aRedessiner = true; return; }
     dessiner();
   }
 
@@ -711,7 +728,6 @@ ${jeu}
         etat.conv = { demande: '', suite: false };
         etat.message = null;
         dessiner();
-        suivreConversation();
         return;
       }
       if (action === 'conv-arreter') {
@@ -859,29 +875,154 @@ ${jeu}
     charger({ garderMessage }).catch(afficherErreur);
   });
 
-  // Suivi de la conversation en cours : la zone de la conversation est mise à jour chaque seconde, sans
-  // redessiner la page (la saisie en cours est gardée) ; à la fin, la page entière est rechargée.
-  let suivi = null;
-  function suivreConversation() {
-    if (suivi || etat.conversation?.statut !== 'en cours') return;
-    suivi = setInterval(async () => {
-      try {
-        const { conversation } = await appeler('GET', '/api/conversation');
-        etat.conversation = conversation;
-        if (conversation?.statut !== 'en cours') {
-          clearInterval(suivi);
-          suivi = null;
-          await charger({ garderMessage: true });
-          return;
-        }
-        const zone = document.querySelector('[data-zone-conversation]');
-        if (zone) zone.innerHTML = zoneConversation();
-      } catch { /* le prochain tour réessaie */ }
-    }, 1000);
+  // ---- Flux poussé (GET /api/flux, Server-Sent Events) -------------------------------------------
+  // La page échange son jeton contre un ticket à usage unique (EventSource n'envoie pas d'en-tête), ouvre le
+  // flux et se met à jour sur événement. Si le flux tombe, elle se reconnecte d'elle-même (attente croissante,
+  // un nouveau ticket à chaque fois) et, en attendant, interroge lentement le serveur (repli).
+  const REPLI = 5000; // ms entre deux interrogations de repli
+  const liaison = { etat: 'fermé', source: null, essais: 0, reconnexion: null, repli: null, silence: null, battement: 15000, ouvertUneFois: false, planifie: null, horloge: null };
+  const marquerFlux = (e) => {
+    const badge = (x) => x === 'repli'; // seul l'état « repli » se voit (badge dans l'en-tête)
+    const change = badge(liaison.etat) !== badge(e);
+    liaison.etat = e;
+    document.documentElement.dataset.flux = e;
+    if (change && etat.projet) { if (saisieEnCours()) etat.aRedessiner = true; else dessiner(); }
+  };
+
+  /** Une saisie est en cours dans la page (champ de texte qui a le focus) : on ne redessine pas sous elle. */
+  function saisieEnCours() {
+    const a = document.activeElement;
+    return Boolean(a && racine.contains(a) && a.matches('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])'));
+  }
+  document.addEventListener('focusout', () => {
+    // Un peu plus tard : un clic sur un bouton (qui retire le focus du champ) doit d'abord aboutir.
+    setTimeout(() => { if (etat.aRedessiner && !saisieEnCours() && !etat.occupe) dessiner(); }, 400);
+  });
+
+  /** Recharge l'état (regroupe les événements rapprochés) ; redessine seulement ce qui a changé. */
+  function actualiser(delai = 150) {
+    if (liaison.planifie) return;
+    liaison.planifie = setTimeout(async () => {
+      liaison.planifie = null;
+      if (etat.occupe) { actualiser(300); return; } // l'action en cours recharge déjà la page
+      try { await charger({ garderMessage: true, siChange: true }); } catch { /* la prochaine actualisation réessaie */ }
+    }, delai);
+  }
+
+  /** Met à jour la seule zone de la conversation (sans redessiner la page : la saisie est gardée). */
+  function majConversation() {
+    const zone = document.querySelector('[data-zone-conversation]');
+    if (zone) zone.innerHTML = zoneConversation();
+    demarrerHorloge();
+  }
+
+  /** Pendant une conversation, le temps écoulé avance chaque seconde, sans appel au serveur. */
+  function demarrerHorloge() {
+    if (etat.conversation?.statut === 'en cours' && !liaison.horloge) {
+      liaison.horloge = setInterval(() => {
+        if (etat.conversation?.statut !== 'en cours') { clearInterval(liaison.horloge); liaison.horloge = null; return; }
+        const z = document.querySelector('[data-zone-conversation]');
+        if (z) z.innerHTML = zoneConversation();
+      }, 1000);
+    }
+  }
+
+  function surConversation(d) {
+    const c = etat.conversation;
+    if (d.type === 'debut' || d.type === 'fin') {
+      etat.conversation = d.conversation;
+      actualiser(0); // badge « Assistant au travail », boutons désactivés pendant la conversation, propositions
+      return;
+    }
+    if (!c || c.id !== d.id) { actualiser(0); return; }
+    if (d.type === 'progression') {
+      // Un événement manqué (rang inattendu) : on relit la conversation entière.
+      if (liaison.rang !== undefined && liaison.rangDe === d.id && d.rang !== liaison.rang + 1) {
+        liaison.rang = d.rang;
+        appeler('GET', '/api/conversation').then((x) => { etat.conversation = x.conversation; majConversation(); }).catch(() => {});
+        return;
+      }
+      liaison.rang = d.rang;
+      liaison.rangDe = d.id;
+      c.evenements = [...(c.evenements ?? []), d.evenement].slice(-400);
+      if (d.cout !== null && d.cout !== undefined) c.cout = d.cout;
+    } else if (d.type === 'questions') c.questions = [...(c.questions ?? []), ...d.questions];
+    else if (d.type === 'propositions') { c.propositions = d.propositions; actualiser(); }
+    majConversation();
+  }
+
+  function surveillerSilence() {
+    clearTimeout(liaison.silence);
+    // Plus rien (pas même le battement) pendant trois battements : la liaison est morte sans l'avoir dit.
+    liaison.silence = setTimeout(() => { liaison.source?.close(); fluxTombe(); }, liaison.battement * 3);
+  }
+
+  function demarrerRepli() {
+    if (liaison.repli) return;
+    liaison.repli = setInterval(() => { charger({ garderMessage: true, siChange: true }).catch(() => {}); }, REPLI);
+  }
+  function arreterRepli() { clearInterval(liaison.repli); liaison.repli = null; }
+
+  async function ouvrirFlux() {
+    clearTimeout(liaison.reconnexion);
+    liaison.reconnexion = null;
+    if (typeof EventSource !== 'function') { marquerFlux('repli'); demarrerRepli(); return; }
+    let ticket;
+    try { ({ ticket } = await appeler('POST', '/api/flux/ticket', {})); } catch (e) { fluxTombe(e.status === 401); return; }
+    const source = new EventSource(`/api/flux?ticket=${encodeURIComponent(ticket)}`);
+    liaison.source = source;
+    const ecouter = (type, f) => source.addEventListener(type, (m) => {
+      surveillerSilence();
+      let d = {};
+      try { d = JSON.parse(m.data); } catch { return; }
+      f(d);
+    });
+    ecouter('bonjour', (d) => {
+      const reprise = liaison.ouvertUneFois;
+      liaison.ouvertUneFois = true;
+      liaison.essais = 0;
+      if (d.battement) liaison.battement = d.battement;
+      arreterRepli();
+      marquerFlux('ouvert');
+      surveillerSilence();
+      if (reprise) actualiser(0); // rattrape ce qui a changé pendant la coupure
+    });
+    ecouter('battement', () => {});
+    ecouter('conversation', surConversation);
+    ecouter('propositions', () => actualiser());
+    ecouter('brouillon', () => actualiser());
+    ecouter('projet', () => actualiser());
+    ecouter('fin', () => { source.close(); fluxTombe(); });
+    source.onerror = () => {
+      // Le ticket ne vaut qu'une fois : la reconnexion automatique d'EventSource échouerait. On la fait nous-mêmes.
+      if (liaison.source !== source) return;
+      source.close();
+      fluxTombe();
+    };
+  }
+
+  /** Le flux est tombé : repli par interrogation lente, et reconnexion après une attente croissante. */
+  function fluxTombe(definitif = false) {
+    clearTimeout(liaison.silence);
+    liaison.source = null;
+    if (definitif) {
+      // Le jeton n'est plus reconnu : le studio a été relancé (nouveau jeton). Inutile d'insister.
+      arreterRepli();
+      marquerFlux('fermé');
+      etat.message = { variant: 'error', titre: 'Studio relancé ou adresse périmée', texte: 'Ouvrez la nouvelle adresse affichée au lancement du studio.' };
+      if (etat.projet) dessiner();
+      return;
+    }
+    marquerFlux('repli');
+    demarrerRepli();
+    if (liaison.reconnexion) return;
+    const attente = Math.min(30000, 1000 * 2 ** liaison.essais);
+    liaison.essais += 1;
+    liaison.reconnexion = setTimeout(ouvrirFlux, attente);
   }
 
   function afficherErreur(e) {
     racine.innerHTML = `<wf-alert variant="error" title="Studio indisponible">${echapper(e.message)}</wf-alert>`;
   }
-  charger().catch(afficherErreur);
+  charger().then(ouvrirFlux, afficherErreur);
 })();

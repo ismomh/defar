@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { demarrerStudio } from '../src/studio/serveur.js';
+import { ouvrirSession } from '../src/assistant/outils.js';
 import { DEMANDE, DEMANDE_ECRAN_DROITS, OPERATIONS, OPERATIONS_ECRAN_DROITS, PERIMETRE, SCRIPT_ASSISTANT } from './studio-exemple.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -191,6 +192,68 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée', { skip: rai
     assert.match(readFileSync(join(dossier, 'requirements.json'), 'utf8'), /"id": "H1",[^}]*"status": "confirmed"/s);
     assert.equal(await page.locator('.wf-broken').count(), 0);
     assert.deepEqual(problemes, []);
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('flux poussé : la page suit sans interroger, garde la saisie, se reconnecte', { skip: raison }, async (t) => {
+  const dossier = copie('gestion-salles', 'gestion-salles-flux');
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
+  const assistant = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true }); // comme le serveur MCP, à part
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = surveiller(page);
+    const appels = [];
+    page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/')) appels.push(`${r.method()} ${u.pathname}`); });
+    await page.goto(`${studio.adresse}#/propositions`);
+    await page.locator('html[data-flux="ouvert"]').waitFor();
+    assert.ok(appels.includes('POST /api/flux/ticket') && appels.includes('GET /api/flux'));
+    assert.equal(await page.locator('html').evaluate(() => performance.getEntriesByType('resource').some((e) => /[?&]jeton=/.test(e.name) && e.name.includes('/api/flux'))), false, 'le jeton n\'est pas dans l\'adresse du flux');
+
+    // Au repos, la page n'interroge plus le serveur.
+    appels.length = 0;
+    await page.waitForTimeout(2500);
+    assert.deepEqual(appels, [], 'aucun appel au repos');
+
+    // Une proposition préparée hors du studio apparaît d'elle-même.
+    const p1 = await assistant.proposer({ demande: 'Proposition venue du serveur MCP', perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) });
+    await page.locator('wf-table').getByText('Proposition venue du serveur MCP').waitFor({ timeout: 5000 });
+    assert.ok(await page.locator('wf-sidebar').getAttribute('items').then((x) => x.includes(`Proposition ${p1.id}`)));
+
+    // Une saisie en cours n'est pas écrasée par un événement : le champ garde son texte et le focus.
+    await page.goto(`${studio.adresse}#/nouvelle`);
+    const champ = page.locator('wf-input[data-champ="demande"] input');
+    await champ.click();
+    await champ.pressSequentially('Je tape ma demande');
+    await assistant.proposer({ demande: 'Autre proposition', perimetre: PERIMETRE, operations: [OPERATIONS[5]] });
+    await page.waitForTimeout(800);
+    assert.equal(await champ.inputValue(), 'Je tape ma demande');
+    assert.equal(await champ.evaluate((e) => document.activeElement === e), true, 'le focus est resté dans le champ');
+    await page.locator('wf-heading').first().click(); // le champ perd le focus : la page se met à jour
+    await page.waitForFunction(() => document.querySelector('wf-sidebar')?.getAttribute('items')?.includes('Proposition p2'));
+    assert.equal(await champ.inputValue(), 'Je tape ma demande', 'la saisie est gardée après la mise à jour');
+
+    // La liaison tombe : repli par interrogation lente (badge), reconnexion, rattrapage de ce qui a changé.
+    await page.goto(`${studio.adresse}#/propositions`);
+    await page.locator('html[data-flux="ouvert"]').waitFor();
+    studio.flux.deconnecter();
+    await page.locator('html[data-flux="repli"]').waitFor();
+    await page.locator('[data-flux-repli]').waitFor();
+    await assistant.proposer({ demande: 'Pendant la coupure', perimetre: PERIMETRE, operations: [OPERATIONS[5]] });
+    await page.locator('html[data-flux="ouvert"]').waitFor({ timeout: 5000 });
+    await page.locator('wf-table').getByText('Pendant la coupure').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('[data-flux-repli]').count(), 0);
+    assert.equal(await page.locator('.wf-broken').count(), 0);
+    // Le navigateur signale la connexion coupée : c'est la coupure provoquée plus haut.
+    assert.deepEqual(problemes.filter((m) => !/ERR_INCOMPLETE_CHUNKED_ENCODING/.test(m)), []);
+
+    // Arrêt du studio : la page l'apprend (« fin ») et passe en repli.
+    await studio.fermer();
+    await page.locator('html[data-flux="repli"]').waitFor();
   } finally {
     await nav.close();
     await studio.fermer();

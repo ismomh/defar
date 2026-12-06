@@ -17,13 +17,20 @@ export class ConversationEnCours extends Error {
 
 /**
  * Gestionnaire des conversations d'un studio. `session` : session de l'assistant (ouvrirSession) du studio ;
- * `moteur` : un moteur (creerMoteurIA) ; `limites` : { dureeMax (s), coutMax (USD) }.
+ * `moteur` : un moteur (creerMoteurIA) ; `limites` : { dureeMax (s), coutMax (USD) } ; `signaler(type, donnees)` :
+ * appelé à chaque changement de la conversation en cours, pour le flux poussé du studio :
+ *   debut / fin   { conversation }                  (la fiche, telle que GET /api/conversation la rend)
+ *   progression   { id, rang, evenement, cout }     (rang : numéro de l'événement depuis le début, à partir de 1)
+ *   propositions  { id, propositions }              (identifiants des propositions de la conversation)
+ *   questions     { id, questions }                 (questions nouvellement posées)
  */
-export function creerConversations({ session, catalogue, moteur, limites = {} }) {
+export function creerConversations({ session, catalogue, moteur, limites = {}, signaler = () => {} }) {
   const dossier = join(session.dossier, '.defar', 'conversations');
   const bornes = { dureeMax: limites.dureeMax ?? 900, coutMax: limites.coutMax ?? 3 };
   let courante = null; // { fiche, controleur, promesse }
   let disponibilite = null;
+  // Le flux poussé ne doit jamais gêner la conversation.
+  const pousser = (type, donnees) => { try { signaler(type, donnees); } catch { /* sans effet sur la conversation */ } };
 
   const chemin = (id) => join(dossier, `${id}.json`);
   const ids = () => (existsSync(dossier) ? readdirSync(dossier).filter((f) => /^c\d+\.json$/.test(f)).map((f) => f.slice(0, -5)) : []);
@@ -77,8 +84,12 @@ export function creerConversations({ session, catalogue, moteur, limites = {} })
       let raisonArret = null;
       const arreterPour = (raison) => { if (!controleur.signal.aborted) { raisonArret = raison; controleur.abort(new Error(raison)); } };
       const nouvelles = () => session.propositions().filter((p) => !avant.has(p.id) && p.source === 'assistant').map((p) => p.id).reverse();
+      let rang = 0;
       const evenement = (e) => {
-        fiche.evenements.push({ t: Date.now() - debut, ...e });
+        const trace = { t: Date.now() - debut, ...e };
+        const connues = fiche.propositions.join();
+        rang += 1;
+        fiche.evenements.push(trace);
         if (fiche.evenements.length > EVENEMENTS_MAX) fiche.evenements.splice(0, fiche.evenements.length - EVENEMENTS_MAX);
         if (e.type === 'questions') fiche.questions.push(...(e.questions ?? []));
         if (e.type === 'cout' && typeof e.cout === 'number') {
@@ -87,9 +98,13 @@ export function creerConversations({ session, catalogue, moteur, limites = {} })
         }
         if (e.type === 'resultat' && e.outil === 'proposer') fiche.propositions = nouvelles();
         ecrire(fiche);
+        pousser('progression', { id, rang, evenement: trace, cout: fiche.cout, statut: fiche.statut });
+        if (e.type === 'questions' && e.questions?.length) pousser('questions', { id, questions: e.questions });
+        if (fiche.propositions.join() !== connues) pousser('propositions', { id, propositions: fiche.propositions });
       };
       const minuterie = setTimeout(() => arreterPour(`durée maximale atteinte (${bornes.dureeMax} s)`), bornes.dureeMax * 1000);
       ecrire(fiche);
+      pousser('debut', { conversation: fiche });
       const promesse = (async () => {
         try {
           const r = await moteur.lancer({
@@ -107,6 +122,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {} })
           fiche.propositions = nouvelles();
           ecrire(fiche);
           courante = null;
+          pousser('fin', { conversation: fiche });
         }
         return fiche;
       })();
