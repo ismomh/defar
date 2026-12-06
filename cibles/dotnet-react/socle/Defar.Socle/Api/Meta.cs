@@ -41,7 +41,7 @@ public sealed class Meta(MoteurDonnees moteur, JsonObject source)
         var app = Modele.App;
         var o = new Objet { ["name"] = app.Name, ["label"] = app.Label };
         if (app.Version is not null) o["version"] = app.Version;
-        o["locale"] = Valeurs.DepuisJson(Source["app"]?["locale"]);
+        if (Source["app"]?["locale"] is { } locale) o["locale"] = Valeurs.DepuisJson(locale);
         if (app.DesignSystem.Count > 0) o["designSystem"] = Valeurs.DepuisJson(app.DesignSystem);
         return o;
     }
@@ -106,19 +106,30 @@ public sealed class Meta(MoteurDonnees moteur, JsonObject source)
                 roles.Any(r => r.Droit.Access == "write") ? "write" : "read",
                 roles.Any(r => r.Droit.Create), roles.Any(r => r.Droit.Update), roles.Any(r => r.Droit.Delete), null, membres);
         }
-        // Lignes des compositions, servies avec leur parent au niveau d'accès de la composition.
-        foreach (var parent in servies.Values.ToList())
+        // Lignes des compositions, servies avec leur parent au niveau d'accès de la composition, à la suite des
+        // entités servies par les rôles (parcours en largeur, comme la référence). Le lien vers le parent est
+        // technique : il n'est pas servi.
+        var ordre = servies.Keys.ToList();
+        var aServir = new Queue<string>(ordre);
+        while (aServir.Count > 0)
+        {
+            var parent = servies[aServir.Dequeue()];
             foreach (var (m, acces) in parent.Membres)
             {
                 if (m is not Relation { Composition: true } composition || servies.ContainsKey(composition.Target)) continue;
                 var enfant = Modele.Entite(composition.Target);
                 var ecriture = acces == "write";
-                var membres = enfant.Membres.Where(x => !x.Hidden)
+                var membres = enfant.Membres
+                    .Where(x => !x.Hidden && !(x is Relation lien && lien.Target == parent.Entite.Reference
+                        && (lien.Inverse == composition.Name || composition.Inverse == lien.Name)))
                     .Select(x => (x, AccesMembre(x, ecriture ? Niveau.Ecriture : Niveau.Lecture))).ToList();
                 servies[enfant.Reference] = new EntiteServie(enfant, acces, ecriture, ecriture, ecriture,
                     $"{parent.Entite.Reference}.{composition.Name}", membres);
+                ordre.Add(enfant.Reference);
+                aServir.Enqueue(enfant.Reference);
             }
-        return Modele.Entites.Keys.Where(servies.ContainsKey).Select(k => servies[k]).ToList();
+        }
+        return ordre.Select(k => servies[k]).ToList();
     }
 
     private static string AccesMembre(Membre m, Niveau niveau) =>
@@ -133,7 +144,7 @@ public sealed class Meta(MoteurDonnees moteur, JsonObject source)
         var servies = EntitesServies(session);
         var refsServies = servies.Select(s => s.Entite.Reference).ToHashSet(StringComparer.Ordinal);
 
-        var o = new Objet { ["format"] = "defar-meta/1", ["app"] = App() };
+        var o = new Objet { ["format"] = "defar-meta/1", ["app"] = Identite() };
 
         var modules = new Objet();
         foreach (var m in Modele.Modules.Values) modules[m.Name] = new Objet { ["label"] = m.Label };
@@ -170,34 +181,22 @@ public sealed class Meta(MoteurDonnees moteur, JsonObject source)
         o["screens"] = ecrans;
 
         var entites = new Objet();
-        var enums = new HashSet<string>(StringComparer.Ordinal);
+        // Énumérations dans l'ordre où les membres servis les citent (comme la référence).
+        var enumerations = new Objet();
+        var sourceEnums = Source["enums"] as JsonObject ?? [];
         foreach (var s in servies)
         {
             entites[s.Entite.Reference] = EntiteMeta(s);
-            foreach (var (m, _) in s.Membres) if (m is Attribut { Enum: { } en }) enums.Add(en);
+            foreach (var (m, _) in s.Membres)
+                if (m is Attribut { Enum: { } en } && !enumerations.ContainsKey(en) && sourceEnums[en] is { } def)
+                    enumerations[en] = Valeurs.DepuisJson(def);
         }
         o["entities"] = entites;
-
-        var enumerations = new Objet();
-        foreach (var (reference, en) in Source["enums"] as JsonObject ?? [])
-            if (enums.Contains(reference)) enumerations[reference] = Valeurs.DepuisJson(en);
         o["enums"] = enumerations;
 
         var workflows = new List<object?>();
         foreach (var w in Modele.Workflows.Where(w => refsServies.Contains(w.Entity))) workflows.Add(WorkflowMeta(w));
         o["workflows"] = workflows;
-        return o;
-    }
-
-    private Objet App()
-    {
-        var o = new Objet();
-        foreach (var (cle, valeur) in Source["app"] as JsonObject ?? [])
-        {
-            if (cle is "target" or "auth") continue;
-            if (cle == "designSystem" && valeur is JsonObject { Count: 0 }) continue;
-            o[cle] = Valeurs.DepuisJson(valeur);
-        }
         return o;
     }
 

@@ -36,7 +36,9 @@ public sealed class ApiDefar
     /// <summary>Ajoute les routes au routeur.</summary>
     public void Ajouter(Routeur r)
     {
-        r.Ajouter("GET", "/sante", _ => Reponse.Json(new Objet { ["status"] = "UP" }), anonyme: true);
+        // Sonde de vie : répond quelle que soit la méthode, comme la référence.
+        foreach (var methode in new[] { "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE" })
+            r.Ajouter(methode, "/sante", _ => Reponse.Json(new Objet { ["status"] = "UP" }), anonyme: true);
 
         r.Ajouter("GET", "/api/meta/public", _ => Reponse.Json(Meta.Publique(essai, Oidc)), anonyme: true);
         r.Ajouter("GET", "/api/meta/session", q => Reponse.Json(Meta.Session(q.Utilisateur)));

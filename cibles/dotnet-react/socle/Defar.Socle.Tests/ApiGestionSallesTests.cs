@@ -1,0 +1,370 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Defar.Socle.Api;
+using Defar.Socle.Essai;
+
+namespace Defar.Socle.Tests;
+
+/// <summary>
+/// gestion-salles servie par le routeur de l'API en mode essai (sans HTTP) : le moteur sur PostgreSQL, le jeu
+/// d'essai, l'authentification Basic par persona.
+/// </summary>
+public sealed class ApiGestionSalles : IDisposable
+{
+    public ApplicationDeTest App { get; } = new("gestion-salles", "defar_api_gestion_salles");
+    public ModeEssai Essai { get; }
+    public Routeur Routeur { get; }
+    public ApiDefar Api { get; }
+
+    public ApiGestionSalles()
+    {
+        var source = JsonNode.Parse(Depot.ModeleResolu("gestion-salles"))!.AsObject();
+        Essai = new ModeEssai(App.Moteur, App.Essai);
+        Api = new ApiDefar(App.Moteur, source, essai: true);
+        Routeur = ApiDefar.Routeur(Api, Essai, essai: true, Essai.Ajouter);
+    }
+
+    public void Dispose() => App.Dispose();
+}
+
+/// <summary>Une réponse du routeur, son corps relu en JSON.</summary>
+public sealed record Rendu(int Statut, JsonNode? Json, Reponse Brute)
+{
+    public string? Entete(string nom) => Brute.Entetes is { } e && e.TryGetValue(nom, out var v) ? v : null;
+    public string? Code => Json?["code"]?.GetValue<string>();
+    public string? Detail => Json?["detail"]?.GetValue<string>();
+}
+
+/// <summary>
+/// Contrat d'API (docs/contrat-api.md) sur gestion-salles, hors workflow : ordre de résolution des routes
+/// (404, 405, 401), documents de problème RFC 9457, métadonnées, OpenAPI par utilisateur, données, agrégats,
+/// fichiers, conditions d'affichage, points du mode essai.
+/// </summary>
+public class ApiGestionSallesTests : IClassFixture<ApiGestionSalles>
+{
+    private readonly ApiGestionSalles f;
+
+    public ApiGestionSallesTests(ApiGestionSalles fixture)
+    {
+        f = fixture;
+        Assert.Equal(200, Appeler("POST", "/api/essai/reinitialiser", corps: "{}").Statut);
+    }
+
+    private Rendu Appeler(string methode, string chemin, string? persona = null, string? corps = null,
+        Dictionary<string, string?>? parametres = null, FichierRecu? fichier = null, Dictionary<string, string>? formulaire = null)
+    {
+        var reponse = f.Routeur.Traiter(new Requete
+        {
+            Methode = methode,
+            Chemin = chemin,
+            Parametres = parametres ?? new Dictionary<string, string?>(),
+            Corps = corps is null ? null : Encoding.UTF8.GetBytes(corps),
+            TypeContenu = corps is null ? null : "application/json",
+            Autorisation = persona is null ? null : "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(persona + ":x")),
+            Fichier = fichier,
+            Formulaire = formulaire ?? new Dictionary<string, string>(),
+        });
+        var octets = reponse.OctetsDuCorps();
+        JsonNode? json = null;
+        if (reponse.TypeContenu?.Contains("json") == true && octets.Length > 0) json = JsonNode.Parse(octets);
+        return new Rendu(reponse.Statut, json, reponse);
+    }
+
+    private static void Probleme(Rendu r, int statut, string code)
+    {
+        Assert.Equal(statut, r.Statut);
+        Assert.Equal(Reponse.TypeProbleme, r.Brute.TypeContenu);
+        Assert.Equal($"https://fabrique.local/problems/{code}", r.Json!["type"]!.GetValue<string>());
+        Assert.Equal(statut, r.Json["status"]!.GetValue<int>());
+        Assert.Equal(code, r.Code);
+        Assert.False(string.IsNullOrEmpty(r.Json["title"]?.GetValue<string>()));
+        Assert.IsType<JsonArray>(r.Json["errors"]);
+    }
+
+    private string IdSalle(string nom) => f.App.Id("reservations:Salle", "nom", nom);
+
+    // ------------------------------------------------------------------ routes
+
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("POST")]
+    [InlineData("DELETE")]
+    public void La_sonde_de_vie_repond_a_toute_methode_sans_authentification(string methode)
+    {
+        var r = Appeler(methode, "/sante");
+        Assert.Equal(200, r.Statut);
+        Assert.Equal("UP", r.Json!["status"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Un_chemin_inconnu_rend_404_avant_toute_authentification()
+    {
+        var r = Appeler("GET", "/api/inexistant");
+        Probleme(r, 404, "not-found");
+        Assert.Contains("chemin inconnu", r.Detail);
+    }
+
+    [Fact]
+    public void Une_methode_non_admise_rend_405_avant_l_authentification()
+    {
+        var r = Appeler("PUT", "/api/data/reservations/Salle");
+        Probleme(r, 405, "bad-request");
+        Assert.Contains("PUT", r.Detail);
+    }
+
+    [Fact]
+    public void Sans_identite_une_route_authentifiee_rend_401_avec_son_defi()
+    {
+        var r = Appeler("GET", "/api/meta/app");
+        Probleme(r, 401, "unauthenticated");
+        Assert.Equal("Basic realm=\"essai\", charset=\"UTF-8\"", r.Entete("WWW-Authenticate"));
+    }
+
+    [Fact]
+    public void Une_persona_inconnue_est_refusee_et_le_login_vaut_la_persona()
+    {
+        Probleme(Appeler("GET", "/api/meta/session", "personne"), 401, "unauthenticated");
+        var parLogin = Appeler("GET", "/api/meta/session", "A001");
+        Assert.Equal(200, parLogin.Statut);
+        Assert.Equal("awa", parLogin.Json!["id"]!.GetValue<string>());
+    }
+
+    // ------------------------------------------------------------------ métadonnées
+
+    [Fact]
+    public void Les_metadonnees_publiques_annoncent_l_essai()
+    {
+        var r = Appeler("GET", "/api/meta/public");
+        Assert.Equal(200, r.Statut);
+        Assert.True(r.Json!["trial"]!.GetValue<bool>());
+        Assert.Equal("essai", r.Json["auth"]!["mode"]!.GetValue<string>());
+        Assert.Equal("gestion-salles", r.Json["name"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Hors_essai_les_metadonnees_publiques_ne_parlent_pas_d_essai()
+    {
+        var source = JsonNode.Parse(Depot.ModeleResolu("gestion-salles"))!.AsObject();
+        var api = new ApiDefar(f.App.Moteur, source, essai: false);
+        var routeur = ApiDefar.Routeur(api, new SansAuthentification(), essai: false);
+        var r = routeur.Traiter(new Requete { Methode = "GET", Chemin = "/api/meta/public" });
+        var json = JsonNode.Parse(r.OctetsDuCorps())!;
+        Assert.False(json["trial"]!.GetValue<bool>());
+        Assert.Equal("oidc", json["auth"]!["mode"]!.GetValue<string>());
+        // Hors essai, aucun point /api/essai/ n'existe et sans jeton tout est refusé.
+        Assert.Equal(404, routeur.Traiter(new Requete { Methode = "GET", Chemin = "/api/essai/horloge" }).Statut);
+        var refus = routeur.Traiter(new Requete { Methode = "GET", Chemin = "/api/meta/app", Autorisation = "Basic YXdhOng=" });
+        Assert.Equal(401, refus.Statut);
+        Assert.Equal("Bearer", refus.Entetes!["WWW-Authenticate"]);
+    }
+
+    [Fact]
+    public void La_session_rend_l_identite_et_la_fiche_de_l_utilisateur()
+    {
+        var r = Appeler("GET", "/api/meta/session", "fatou").Json!;
+        Assert.Equal("A003", r["login"]!.GetValue<string>());
+        Assert.Equal(["agent", "gestionnaire-salles"], r["roles"]!.AsArray().Select(x => x!.GetValue<string>()).Order());
+        Assert.Equal("rh-socle:Agent", r["userEntity"]!.GetValue<string>());
+        Assert.Equal("Fatou Ndiaye", r["record"]!["_display"]!.GetValue<string>());
+        Assert.Equal(["reservations:demandeur", "reservations:gestionnaire", "rh-socle:lecteur"],
+            r["moduleRoles"]!.AsArray().Select(x => x!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Le_modele_servi_depend_des_roles()
+    {
+        var awa = Appeler("GET", "/api/meta/app", "awa").Json!;
+        var fatou = Appeler("GET", "/api/meta/app", "fatou").Json!;
+        Assert.Equal("defar-meta/1", awa["format"]!.GetValue<string>());
+        Assert.Null(awa["entities"]!["rh-socle:Agent"]);
+        Assert.NotNull(fatou["entities"]!["rh-socle:Agent"]);
+        Assert.False(awa["entities"]!["reservations:Salle"]!["create"]!.GetValue<bool>());
+        Assert.True(fatou["entities"]!["reservations:Salle"]!["create"]!.GetValue<bool>());
+        // Un membre calculé est servi en lecture seule.
+        var duree = awa["entities"]!["reservations:Reservation"]!["members"]!["duree"]!;
+        Assert.True(duree["computed"]!.GetValue<bool>());
+        Assert.Equal("read", duree["access"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void L_openapi_est_celui_de_l_utilisateur()
+    {
+        var awa = Appeler("GET", "/api/openapi.json", "awa").Json!;
+        var fatou = Appeler("GET", "/api/openapi.json", "fatou").Json!;
+        Assert.Equal("3.1.0", awa["openapi"]!.GetValue<string>());
+        Assert.Null(awa["paths"]!["/api/data/reservations/Salle"]!["post"]);
+        Assert.NotNull(fatou["paths"]!["/api/data/reservations/Salle"]!["post"]);
+        Assert.Null(awa["paths"]!["/api/data/rh-socle/Agent"]);
+        Assert.Equal("api.reservations.creer-reservation",
+            awa["paths"]!["/api/services/reservations/creer-reservation"]!["post"]!["operationId"]!.GetValue<string>());
+        // Les textes multilignes ne se regroupent pas.
+        var groupe = awa["paths"]!["/api/data/reservations/Salle/aggregate"]!["get"]!["parameters"]![0]!["description"]!.GetValue<string>();
+        Assert.EndsWith("Membres directs admis : nom, type, capacite, active.", groupe);
+        Assert.Equal("essai", awa["components"]!["securitySchemes"]!.AsObject().Single().Key);
+    }
+
+    // ------------------------------------------------------------------ données
+
+    [Fact]
+    public void L_entite_inconnue_puis_le_corps_puis_les_droits()
+    {
+        Probleme(Appeler("POST", "/api/data/reservations/Inconnue", "awa", "[]"), 404, "not-found");
+        var corps = Appeler("POST", "/api/data/reservations/Salle", "awa", "[]");
+        Probleme(corps, 400, "bad-request");
+        Assert.Equal("le corps de la requête est un objet JSON", corps.Detail);
+        Probleme(Appeler("POST", "/api/data/reservations/Salle", "awa", "{\"nom\":\"X\"}"), 403, "forbidden");
+        Probleme(Appeler("POST", "/api/data/reservations/Salle", "fatou", "{"), 400, "bad-request");
+    }
+
+    [Fact]
+    public void Creer_lire_modifier_supprimer_une_salle()
+    {
+        var type = f.App.Id("reservations:TypeSalle", "code", "REUNION");
+        var cree = Appeler("POST", "/api/data/reservations/Salle", "fatou", $$"""{"nom":"Kapok","type":"{{type}}","capacite":8}""");
+        Assert.Equal(201, cree.Statut);
+        var id = cree.Json!["id"]!.GetValue<string>();
+        Assert.Equal("A003", cree.Json["_audit"]!["createdBy"]!["login"]!.GetValue<string>());
+        Assert.False(string.IsNullOrEmpty(cree.Json["_audit"]!["createdBy"]!["label"]!.GetValue<string>()));
+
+        var lu = Appeler("GET", $"/api/data/reservations/Salle/{id}", "awa");
+        Assert.Equal(200, lu.Statut);
+        Assert.Equal("Kapok", lu.Json!["nom"]!.GetValue<string>());
+        Assert.False(lu.Json["_allowed"]!["update"]!.GetValue<bool>());
+
+        var modifie = Appeler("PATCH", $"/api/data/reservations/Salle/{id}", "fatou", """{"capacite":10,"_version":1}""");
+        Assert.Equal(200, modifie.Statut);
+        Assert.Equal(10, modifie.Json!["capacite"]!.GetValue<int>());
+        Probleme(Appeler("PATCH", $"/api/data/reservations/Salle/{id}", "fatou", """{"capacite":12,"_version":1}"""), 409, "conflict");
+
+        Assert.Equal(204, Appeler("DELETE", $"/api/data/reservations/Salle/{id}", "fatou").Statut);
+        Probleme(Appeler("GET", $"/api/data/reservations/Salle/{id}", "fatou"), 404, "not-found");
+    }
+
+    [Fact]
+    public void Les_erreurs_de_validation_sont_rendues_ensemble()
+    {
+        var r = Appeler("POST", "/api/data/reservations/Salle", "fatou", "{}");
+        Probleme(r, 422, "validation");
+        var chemins = r.Json!["errors"]!.AsArray().Select(e => $"{e!["path"]}:{e["code"]}").ToList();
+        Assert.Equal(["nom:required", "type:required", "capacite:required"], chemins);
+
+        var blanc = Appeler("POST", "/api/data/reservations/Salle/validate", "fatou", """{"capacite":-1}""");
+        Assert.Equal(200, blanc.Statut);
+        Assert.Contains(blanc.Json!["errors"]!.AsArray(), e => e!["path"]!.GetValue<string>() == "capacite" && e["code"]!.GetValue<string>() == "min");
+        Probleme(Appeler("POST", "/api/data/reservations/Salle/validate", "fatou", """{"inconnu":1}"""), 400, "bad-request");
+    }
+
+    [Fact]
+    public void Les_listes_sont_paginees_et_cloisonnees()
+    {
+        var awa = Appeler("GET", "/api/data/reservations/Reservation", "awa").Json!;
+        Assert.All(awa["items"]!.AsArray(), i => Assert.Equal("Awa Diop", i!["demandeur"]!["_display"]!.GetValue<string>()));
+        Assert.Equal(20, awa["size"]!.GetValue<int>());
+        var page = Appeler("GET", "/api/data/reservations/Salle", "fatou", parametres: new() { ["size"] = "1", ["page"] = "2", ["sort"] = "nom" }).Json!;
+        Assert.Single(page["items"]!.AsArray());
+        Assert.Equal(2, page["page"]!.GetValue<int>());
+        Probleme(Appeler("GET", "/api/data/reservations/Salle", "fatou", parametres: new() { ["sort"] = "inconnu" }), 400, "bad-request");
+        Probleme(Appeler("GET", "/api/data/rh-socle/Agent", "awa"), 403, "forbidden");
+    }
+
+    [Fact]
+    public void Valeurs_par_defaut_et_agregats()
+    {
+        var defauts = Appeler("GET", "/api/data/reservations/Reservation/defaults", "awa");
+        Assert.Equal(200, defauts.Statut);
+        Assert.Null(defauts.Json!["id"]);
+
+        var agregat = Appeler("GET", "/api/data/reservations/Salle/aggregate", "fatou",
+            parametres: new() { ["group"] = "type", ["measure"] = "count", ["sort"] = "-count" });
+        Assert.Equal(200, agregat.Statut);
+        Probleme(Appeler("GET", "/api/data/reservations/Salle/aggregate", "fatou"), 400, "bad-request");
+        Probleme(Appeler("GET", "/api/data/reservations/Salle/aggregate", "fatou", parametres: new() { ["group"] = "localisation", ["measure"] = "count" }), 400, "bad-request");
+    }
+
+    [Fact]
+    public void Les_api_declarees_suivent_les_fonctionnalites()
+    {
+        Probleme(Appeler("GET", "/api/external/v1/reservations/reservations-validees", "awa"), 403, "forbidden");
+        Assert.Equal(200, Appeler("GET", "/api/external/v1/reservations/reservations-validees", "fatou").Statut);
+        Probleme(Appeler("GET", "/api/external/v2/reservations/reservations-validees", "fatou"), 404, "not-found");
+        Probleme(Appeler("GET", "/api/services/reservations/inconnue", "awa"), 404, "not-found");
+    }
+
+    // ------------------------------------------------------------------ fichiers et conditions
+
+    [Fact]
+    public void Un_fichier_depose_se_relit_par_son_deposant_seulement()
+    {
+        Probleme(Appeler("POST", "/api/files", "fatou"), 400, "bad-request");
+        var refuse = Appeler("POST", "/api/files", "fatou", fichier: new FichierRecu("plan.txt", "text/plain", [1, 2, 3]),
+            formulaire: new() { ["entity"] = "reservations:Salle", ["attribute"] = "photo" });
+        Probleme(refuse, 422, "validation");
+        Assert.Equal("format", refuse.Json!["errors"]![0]!["code"]!.GetValue<string>());
+
+        var depose = Appeler("POST", "/api/files", "fatou", fichier: new FichierRecu("plan.png", "image/png", [1, 2, 3]),
+            formulaire: new() { ["entity"] = "reservations:Salle", ["attribute"] = "photo" });
+        Assert.Equal(201, depose.Statut);
+        var id = depose.Json!["id"]!.GetValue<string>();
+        Assert.Equal(3, depose.Json["size"]!.GetValue<int>());
+
+        var relu = Appeler("GET", $"/api/files/{id}", "fatou");
+        Assert.Equal(200, relu.Statut);
+        Assert.Equal("image/png", relu.Brute.TypeContenu);
+        Assert.Equal([1, 2, 3], relu.Brute.Octets);
+        Assert.Equal("inline; filename*=UTF-8''plan.png", relu.Entete("Content-Disposition"));
+        Probleme(Appeler("GET", $"/api/files/{id}", "awa"), 404, "not-found");
+    }
+
+    [Fact]
+    public void Les_conditions_d_un_ecran_inconnu_ou_ferme_sont_refusees()
+    {
+        Probleme(Appeler("POST", "/api/screens/reservations/inconnu/conditions", "awa", "{}"), 404, "not-found");
+        Probleme(Appeler("POST", "/api/screens/reservations/salle-list/conditions", "awa", "{}"), 403, "forbidden");
+        var r = Appeler("POST", "/api/screens/reservations/reservation-detail/conditions", "awa", "{}");
+        Assert.Equal(200, r.Statut);
+        Assert.IsType<JsonObject>(r.Json);
+    }
+
+    // ------------------------------------------------------------------ mode essai
+
+    [Fact]
+    public void L_horloge_d_essai_se_fige_avance_et_se_libere()
+    {
+        var depart = Appeler("GET", "/api/essai/horloge").Json!;
+        Assert.True(depart["frozen"]!.GetValue<bool>());
+        Assert.Equal("2027-01-04T08:00:00Z", depart["instant"]!.GetValue<string>());
+
+        var avance = Appeler("POST", "/api/essai/horloge", corps: """{"avancer":"P1DT2H"}""").Json!;
+        Assert.Equal("2027-01-05T10:00:00Z", avance["instant"]!.GetValue<string>());
+        var fixe = Appeler("POST", "/api/essai/horloge", corps: """{"instant":"2027-03-01T09:00"}""").Json!;
+        Assert.True(fixe["frozen"]!.GetValue<bool>());
+        Probleme(Appeler("POST", "/api/essai/horloge", corps: """{"avancer":"P1X"}"""), 400, "bad-request");
+
+        var libre = Appeler("POST", "/api/essai/horloge", corps: "{}").Json!;
+        Assert.False(libre["frozen"]!.GetValue<bool>());
+        Appeler("POST", "/api/essai/reinitialiser", corps: "{}");
+        Assert.True(Appeler("GET", "/api/essai/horloge").Json!["frozen"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Les_points_d_essai_servent_l_executeur_de_scenarios()
+    {
+        var personas = Appeler("GET", "/api/essai/personas").Json!["personas"]!;
+        Assert.Equal("A001", personas["awa"]!["login"]!.GetValue<string>());
+
+        var reinit = Appeler("POST", "/api/essai/reinitialiser", corps: """{"clock":"2027-02-01T08:00"}""").Json!;
+        Assert.Equal("2027-02-01T08:00:00Z", reinit["instant"]!.GetValue<string>());
+        Assert.NotNull(reinit["refs"]!["point-projet"]);
+
+        var manquants = Appeler("GET", "/api/essai/non-implementes").Json!["items"]!.AsArray();
+        Assert.Contains(manquants, i => i!["element"]!.GetValue<string>() == "reservations:rules.pasDeChevauchement");
+
+        var observe = Appeler("POST", "/api/essai/observer", corps: $$"""{"entity":"reservations:Reservation","id":"{{f.App.Ref("point-projet")}}","paths":["statut","salle"]}""").Json!;
+        Assert.True(observe["exists"]!.GetValue<bool>());
+        Assert.Equal("SOUMISE", observe["values"]!["statut"]!.GetValue<string>());
+        Assert.Equal("Baobab", observe["values"]!["salle"]!["_display"]!.GetValue<string>());
+
+        Assert.Equal(0, Appeler("GET", "/api/essai/notifications", parametres: new() { ["depuis"] = "0" }).Json!["total"]!.GetValue<int>());
+        Assert.Equal(IdSalle("Baobab"), observe["values"]!["salle"]!["id"]!.GetValue<string>());
+    }
+}

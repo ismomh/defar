@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Application d'essai gestion-salles sur le socle dotnet-react : le socle, le modèle résolu (defar/modele.json et
+    defar/essai.json, produits par outils/essai-gestion-salles.sh) et les îlots C# du projet, compilés depuis
+    examples/gestion-salles/modules/*/implementations/dotnet-react/ et ceux des modules du catalogue qu'il cite.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Defar.Essai.GestionSalles</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Depot>$(MSBuildThisFileDirectory)../../../../</Depot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../socle/Defar.Socle/Defar.Socle.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(Depot)examples/gestion-salles/modules/*/implementations/dotnet-react/*.cs" LinkBase="Ilots" />
+    <Compile Include="$(Depot)examples/catalogue/rh-socle/implementations/dotnet-react/*.cs" LinkBase="Ilots/rh-socle" />
+    <Content Update="defar/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

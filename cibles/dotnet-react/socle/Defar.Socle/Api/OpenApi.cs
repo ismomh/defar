@@ -239,23 +239,27 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
     /// </summary>
     private JsonObject Agregat(Session session, EntiteServie s, string nom, string pluriel, string tag)
     {
-        var roles = Droits.RolesSur(Modele, session, s.Entite);
-        var lisibles = s.Membres.Select(x => x.Membre).Where(m => Droits.NiveauPartout(roles, m.Name) >= Niveau.Lecture).ToList();
+        // Comme la référence : membres servis à la session (accès au moins en lecture), calculés compris.
         var groupes = new List<string>();
         var nombres = new List<string>();
         var dates = new List<string>();
-        foreach (var m in lisibles)
+        foreach (var (m, _) in s.Membres)
         {
             switch (m)
             {
-                case Attribut { Type: "date" or "datetime" } a when !a.EstCalcule:
-                    groupes.AddRange([$"day:{a.Name}", $"month:{a.Name}", $"year:{a.Name}"]);
+                case Relation r:
+                    if (r.VersUn) groupes.Add(r.Name);
+                    continue;
+                case Attribut { Type: "date" } a:
+                    groupes.Add($"{a.Name} (day:, month:, year:)");
                     break;
-                case Attribut { Type: "text" or "integer" or "enum" or "boolean" or "email" or "phone" or "url" } a when !a.EstCalcule:
+                case Attribut { Type: "datetime" } a:
+                    groupes.Add($"day:{a.Name}, month:{a.Name}, year:{a.Name}");
+                    break;
+                case Attribut { Type: "text", Options.Multiline: true }:
+                    break;
+                case Attribut { Type: "text" or "integer" or "enum" or "boolean" or "email" } a:
                     groupes.Add(a.Name);
-                    break;
-                case Relation { VersUn: true } r:
-                    groupes.Add(r.Name);
                     break;
             }
             if (m is Attribut { Type: "integer" or "decimal" or "amount" } n) nombres.Add(n.Name);
@@ -303,7 +307,7 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
         var version = api.Source["version"] is JsonValue v ? v.ToJsonString() : "1";
         var racine = api.Visibility == "external" ? $"/api/external/v{version}/{module}/{court}" : $"/api/services/{module}/{court}";
         var resume = api.Label ?? api.Id;
-        var op = Operation($"api.{api.Id}", resume, module);
+        var op = Operation($"api.{module}.{court}", resume, module);
         EntiteServie? cible = api.Entity is not null && servies.TryGetValue(api.Entity, out var c) ? c : null;
         var nom = api.Entity is null ? null : NomSchema(Modele.Entite(api.Entity));
         var avecId = false;
@@ -399,7 +403,9 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
     {
         var e = s.Entite;
         var proprietes = new JsonObject();
-        if (e.Behaviors.OptimisticLock) proprietes["_version"] = new JsonObject { ["type"] = "integer" };
+        // Une ligne de composition se désigne par son id quand on la modifie avec son parent.
+        if (s.CompositionDe is not null) proprietes["id"] = new JsonObject { ["type"] = "string" };
+        else if (e.Behaviors.OptimisticLock) proprietes["_version"] = new JsonObject { ["type"] = "integer" };
         foreach (var (m, acces) in s.Membres)
         {
             if (acces != "write" || !MoteurDonnees.EstServi(e, m)) continue;

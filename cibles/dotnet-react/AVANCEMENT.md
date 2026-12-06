@@ -16,7 +16,17 @@ Java (`cibles/spring-react`) qu'après un écart constaté, et on règle l'écar
 sudo apt-get install -y dotnet-sdk-10.0                      # SDK 10.0.115 (archive Ubuntu noble-updates)
 cibles/dotnet-react/outils/tester.sh                         # tous les tests ; démarre la grappe PostgreSQL locale si besoin
 cibles/dotnet-react/outils/tester.sh --filter Vecteur        # arguments passés à dotnet test
+cibles/dotnet-react/outils/essai-gestion-salles.sh           # gestion-salles à l'essai sur http://127.0.0.1:18301
+npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18301
 ```
+
+- `outils/essai-gestion-salles.sh [--sans-construire]` résout le modèle dans `applications/gestion-salles/defar/`
+  (ignoré par git), démarre la grappe PostgreSQL locale, crée la base `defar_dotnet_gestion_salles`, construit
+  l'hôte en Release et le lance au premier plan (`ASPNETCORE_ENVIRONMENT=Essai`, schéma `essai` recréé et jeu
+  d'essai chargé à chaque démarrage). Port : `DEFAR_ESSAI_PORT` (18301).
+- Le même hôte sert une autre application : `Defar__Dossier=<dossier de modele.json et essai.json>`,
+  `Defar__Schema=<schéma>`, `DEFAR_PG=<chaîne Npgsql>`, `--urls http://127.0.0.1:<port>` (c'est ainsi que
+  `suivi-achats` et `conges` ont été comparés à la référence ; leurs îlots ne sont pas compilés).
 
 - `outils/tester.sh` démarre la grappe PostgreSQL des essais (`cibles/spring-react/outils/postgres-local.sh`,
   port 55432) quand `DEFAR_TEST_PG` n'est pas définie, puis lance `dotnet test Defar.slnx`.
@@ -37,6 +47,8 @@ cibles/dotnet-react/outils/tester.sh --filter Vecteur        # arguments passés
 | `socle/Defar.Socle/` | le socle (bibliothèque) ; NodaTime 3.3.7, Npgsql 10.0.4 |
 | `socle/Defar.Socle.Tests/` | tests xUnit ; vecteurs lus sur place dans `tests/vecteurs/` |
 | `outils/tester.sh` | lance les tests (grappe PostgreSQL comprise) |
+| `applications/gestion-salles/` | hôte d'essai minimal (`Program.cs` : `AddDefar()`, `MapDefar()`) ; compile les îlots `examples/…/implementations/dotnet-react/*.cs` (aucun encore) |
+| `outils/essai-gestion-salles.sh` | lance l'hôte à l'essai sur le port 18301 |
 | `cible.js` | contrat de cible minimal : nom, îlots (`<module>/implementations/dotnet-react/*.cs`, casse Pascal) ; assembler, construire, démarrer refusent jusqu'à l'étape 4 |
 
 Espaces de noms du socle (homologues des paquetages du socle Java) :
@@ -49,6 +61,9 @@ Espaces de noms du socle (homologues des paquetages du socle Java) :
 | `Defar.Socle.Donnees` | `NomsSql`, `SchemaSql` (schéma PostgreSQL déduit du modèle, tables du système comprises), `TraducteurFiltres` + `RequeteSql` (filtres en SQL paramétré, règles développées sur place, filtres de rôle), `Porteur` |
 | `Defar.Socle.Donnees` (suite) | `Magasin` : magasin Npgsql (une transaction par opération, portée par `AsyncLocal` ; actions après validation ; annulation pour la validation à blanc), `EnregistrementStocke`, `ConversionsSql` |
 | `Defar.Socle.Moteur` | `MoteurDonnees` (lecture, listes, écritures, validation, défauts, chargement, agrégats ; fichiers partiels par thème), `Session`/`Annuaire`/`Horloge`, `Droits` (droits cumulés par enregistrement, niveaux d'attribut), `Operation` + `Vue` (contexte d'une opération, vues paresseuses des enregistrements), `Comparaison`/`Cles` (tri, clés canoniques), `ErreurMoteur`/`Probleme` (RFC 9457), `IProcessus` (crochets du workflow, `SansProcessus` à l'étape 2) |
+| `Defar.Socle.Api` | `Routeur` (table des routes indépendante d'ASP.NET, ordre `404 → 405 → 401`, erreurs → RFC 9457), `Requete`/`Reponse`/`EcritureJson`, `IAuthentification`/`SansAuthentification`, `ApiDefar` (toutes les routes du contrat hors workflow), `Meta` (`/api/meta/public`, `session`, `app`), `OpenApi` (+ `OpenApiCommun.json` embarqué : chemins et schémas communs relevés sur la référence) |
+| `Defar.Socle.Essai` | `ModeEssai` : authentification Basic par persona (identifiant ou login), points `/api/essai/*` (personas, réinitialiser, resoudre, horloge, evenement, observer, journaux, non-implementes) |
+| `Defar.Socle.Configuration` | `AddDefar()`/`MapDefar()` : `OptionsDefar` (section `Defar`, `ConnectionStrings:Defar` ou `DEFAR_PG`, `DEFAR_CORS_ORIGINES`), lecture de `defar/modele.json` (+ `essai.json`), garde du mode essai, en-têtes de sécurité, CORS, route attrape-tout `/api/{**reste}` et `/sante` vers le `Routeur` |
 | `Defar.Socle.Ilots` | interfaces des parties à implémenter par usage (`IIlotValidation`, `IIlotCondition`, `IIlotCalcul`, `IIlotFiltre`, `IDonneesIlot`, `ContexteIlot`), attribut `[Ilot("module:chemin")]`, `RegistreIlots` (recensement par réflexion, défaut de l'usage à l'essai et consignation, `ErreurPartieAbsente` → `500 not-implemented` hors essai) |
 
 ## Étape 0 — Mise en place (terminée)
@@ -86,9 +101,10 @@ Choix de la cible (écarts permis par le plan) :
 - En base, une relation vers un enregistrement supprimé logiquement vaut vide (jointure `AND NOT _supprime`),
   comme en mémoire (« il disparaît de toute lecture, liste, relation »).
 
-## Étape 2 — Moteur de données (moteur fait ; API, essai et scénarios restent)
+## Étape 2 — Données, moteur, API (terminée)
 
-Contrôle : `cibles/dotnet-react/outils/tester.sh` → **845 tests, 0 échec, 0 ignoré** (742 à la fin de l'étape 1) :
+Contrôle : `cibles/dotnet-react/outils/tester.sh` → **878 tests, 0 échec, 0 ignoré** (845 à la fin du moteur,
+742 à la fin de l'étape 1) ; `npm test` → 1648 tests, 0 échec :
 
 | Tests | Nombre | Ce qu'ils vérifient |
 |---|---|---|
@@ -96,12 +112,54 @@ Contrôle : `cibles/dotnet-react/outils/tester.sh` → **845 tests, 0 échec, 0 
 | `MoteurSuiviAchatsTests` | 10 | compositions (erreurs préfixées `lignes.i`, remplacement des lignes, cascade), relation vers plusieurs, `precision`, filtres de rôle, niveaux dans les listes, agrégats (`lisible partout`, résultat égal au JSON relevé sur la référence, SQL = mémoire, paramètres refusés) |
 | `MoteurCongesTests` + `RegistreIlotsTests` | 4 + 1 | règle `call` vers un îlot de filtre avec paramètre, calcul par un îlot, agrégats égaux à la référence, clé métier date et rechargement, hors essai `500 not-implemented` ; recensement des îlots |
 | `VecteursAgregatsTests` | 50 | les 25 vecteurs de `tests/vecteurs/agregats.json`, chacun par le `GROUP BY` paramétré **et** par le calcul en mémoire |
+| `ApiGestionSallesTests` | 22 | par le `Routeur`, sans HTTP : sonde, ordre `404 → 405 → 401` et défi, persona par login, métadonnées publiques à l'essai et hors essai (pas de `/api/essai/`, `Bearer`), session, modèle servi selon les rôles, OpenAPI par utilisateur, entité inconnue → corps → droits, création/lecture/modification/conflit/suppression avec `_audit` `{ login, label }`, `422` groupées, validation à blanc, listes et pagination, défauts, agrégats, API déclarées, fichiers (`accept`, déposant seul, `Content-Disposition`), conditions, horloge d'essai, réinitialisation, observer, non-implémentés |
+| `HoteEssaiTests` | 7 | l'hôte ASP.NET Core réel sur la boucle locale (port 0) : en-têtes de sécurité, document de problème et `WWW-Authenticate`, CORS ouvert à l'essai (`OPTIONS` → `204`), dépôt multipart, horloge, **refus du mode essai si `DEFAR_OIDC_ISSUER` est présent** |
+| `RouteurTests` | 4 | sans base : segment littéral préféré, repli sur la route à variable, ordre des refus, erreur inattendue (détail seulement à l'essai) |
 
-Vérifié en plus, en boîte noire, par une comparaison différentielle temporaire (non gardée) avec la référence
-(`npm run essayer`) sur les listes, lectures et défauts de toutes les entités pour tous les personas de
-`gestion-salles` et `suivi-achats` : seules différences restantes, le workflow (`_allowed.transitions`,
-`unavailable`, `_approval`, visibilité des approbateurs : étape 3) et les îlots que la référence implémente
-et pas les tests (`joursOuvresAvantBesoin`, filtre `responsable`).
+Scénarios (`npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18301`) :
+**5 réussis sur 20** (`saisie-controlee`, `chacun-ses-reservations`, `administration-des-salles`,
+`recherche-et-tri-des-salles`, `annuaire-en-lecture`). Les 15 échecs, classés un à un, sont tous attendus :
+
+- **workflow (étape 3)**, 11 : transitions (`…/transitions/…` : chemin inconnu), `_allowed.transitions`
+  (« devrait pouvoir : soumettre »), visibilité des approbateurs (`refus-du-chef-de-service`,
+  `rejet-par-le-gestionnaire`, `reservations-a-valider`), relance (`approval-reminder`), événement
+  `rh-socle:AgentParti` (`not-implemented`) ;
+- **îlot absent** (`reservations:rules.pasDeChevauchement`, à porter par l'atelier, étape 4), 3 :
+  `double-reservation-refusee`, `creneaux-qui-se-suivent`, `reservations-closes-ne-bloquent-pas` ; à l'essai, la
+  règle absente laisse passer, comme le veut l'usage `validation`.
+
+Aucun défaut hors workflow ne reste. Pour mémoire, sur les mêmes hôtes : `suivi-achats` 8 sur 41 et `conges`
+2 sur 24, échecs tous dus au workflow ou aux îlots absents (`managerOf`, `sameStructureAs`, filtres `toImplement`,
+`joursPris`, `joursOuvres`, `joursOuvresAvantBesoin`, `absencesDuMois`, `soldeSuffisant`).
+
+Contrôles dérivés du modèle (rang 4 de la chaîne, `jouerControles` appelé par un script temporaire contre
+l'hôte démarré, la référence pour oracle ; `npm run fabriquer -- … --cible ./cibles/dotnet-react/cible.js`
+s'arrête au rang 2 tant que `cible.js` n'assemble pas, étape 4) :
+
+| Famille | gestion-salles | suivi-achats | conges |
+|---|---|---|---|
+| `droits` | 301 / 301 | 755 / 755 | 358 / 358 |
+| `cloisonnement` | 104 / 104 | 159 / 159 | 195 / 195 |
+| `validation` (contraintes) | 17 / 17 | 49 / 49 | 17 / 17 |
+| `agregats` | 8 / 8 | 18 / 18 | 66 / 66 |
+| `anonyme` | 8 / 10 | 15 / 17 | 8 / 10 |
+| `transitions` | 22 / 110 | 34 / 272 | 24 / 120 |
+| `reference` | 31 / 41 | 67 / 76 | 37 / 73 |
+
+Les manques d'`anonyme` sont `/api/tasks` et `/api/notifications` (étape 3) ; ceux de `transitions` et
+`reference`, le workflow et les îlots absents.
+
+Comparaison différentielle en boîte noire avec la référence (`npm run essayer`, ports 18300/18310/18320 contre
+18301/18311/18321 ; script temporaire, non gardé), pour tous les personas des trois applications :
+
+- `/api/meta/public`, `/api/meta/app` et **`/api/openapi.json` identiques**, ordre des clés compris ;
+  `/api/meta/session` identique à l'identifiant de la fiche près (identifiants opaques, dérivés autrement) ;
+- listes, lectures et défauts de toutes les entités : seules différences, le workflow (`_allowed.transitions`,
+  `unavailable`, visibilité des approbateurs) et les îlots absents ;
+- une cinquantaine de requêtes d'erreur (chemins, méthodes, corps, droits, paramètres, agrégats, fichiers,
+  API déclarées, essai) : même statut et même `code` partout, sauf `POST /api/essai/observer` sans `entity`
+  (la référence répond `404` « entité inconnue : undefined », la cible `400` « entity est attendu » : point
+  d'essai, laissé ainsi).
 
 Choix de la cible :
 
@@ -167,6 +225,32 @@ socle Java.
    pour une relation vers plusieurs sans défaut ; la cible servait `[]`. **Correction** : `docs/execution.md`
    (« Valeurs par défaut ») ; cible alignée.
 
+Écarts constatés à l'étape 2 (API et mode essai), tous en boîte noire contre la référence, réglés dans
+`docs/contrat-api.md` :
+
+10. **Corps d'une écriture contrôlé avant les droits.** « Ordre des contrôles en écriture » commençait par
+    le droit sur l'entité. La référence contrôle d'abord l'entité (`404` « entité inconnue ») puis que le corps
+    est un objet JSON, absent compris (`400` « le corps de la requête est un objet JSON »), **avant** le `403`.
+    **Correction** : étape 0 ajoutée ; cible alignée (`ApiDefar.Ref` puis `CorpsObjet`).
+11. **Résolution d'une requête.** Le contrat ne disait ni l'ordre `404 → 405 → 401`, ni le défi
+    `WWW-Authenticate`, ni que `PATCH …/aggregate` tombe sur la route `{id}` (la première version de la cible
+    rendait `405`), ni la sonde `/sante` (toute méthode, `{ "status": "UP" }`), ni le CORS ouvert de l'essai
+    (`OPTIONS` → `204`). **Correction** : « Authentification » ; cible alignée.
+12. **Forme de `/api/meta/app` et de `/api/meta/session`.** Non écrites : `app` réduit à cinq clés (la cible
+    servait `description`), ordre des entités (lignes de composition **à la suite**, en largeur ; la cible les
+    rangeait dans l'ordre du modèle), ordre des énumérations (première citation ; la cible suivait le modèle),
+    `referenceList` seulement vrai, pas de `workflows` sur une ligne de composition, `approval` absent s'il est
+    nul, `reject: true`, `moduleRoles` non trié. **Correction** : « Métadonnées », paragraphe « Forme exacte ».
+13. **OpenAPI.** Non écrits : `operationId` d'une API déclarée (`api.<module>.<id>` ; la cible gardait le
+    `:` de la référence qualifiée), colonnes de regroupement de l'agrégat (membres **servis**, calculés
+    compris, pas « lisibles partout » ; ni `phone` ni `url` ni texte multiligne ; une date et une date-heure ne
+    s'écrivent pas de la même façon), `id` dans l'écriture d'une ligne de composition. Lu dans
+    `src/execution/openapi.js` après le constat. **Correction** : « Document OpenAPI », « Précisions de forme ».
+14. **Horloge d'essai.** `{}` libère l'horloge comme `{ "instant": null }` ; une durée à composante décimale
+    (`PT1.5S`) est refusée (`400`). **Correction** : table du « Mode essai ».
+15. **Fichier relu.** En-tête `Content-Disposition: inline; filename*=UTF-8''…` et `404` « fichier inconnu »
+    pour qui n'a pas le droit de le lire. **Correction** : table « Notifications et fichiers ».
+
 Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs) :
 
 - **Précision d'un instant sous la milliseconde** : la référence calcule en nombres binaires (deux instants à
@@ -174,6 +258,9 @@ Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs
 - *Réglé à la relecture* — **écriture d'un instant calculé** (`now`) : la référence et le socle Java écrivent
   `2027-01-01T00:00:00.000Z` (UTC, à la milliseconde) ; `docs/expressions.md` le dit maintenant et la cible
   s'y range. *Réglé à l'étape 2* — écriture des dates-heures servies par l'API : écart 6.
+- **Messages d'erreur** : seuls statut et `code` sont comparés ; certains `detail` diffèrent (ex. regroupement
+  sur un texte multiligne : « texte long » dans la référence, « texte multiligne » ici).
+- **Schéma de sécurité OpenAPI hors essai** (`bearer`) : invérifiable, la référence ne tourne qu'à l'essai.
 - **Casse hors de l'ASCII courant** : `in` minuscule par `ToLowerInvariant`, qui laisse `İ` (U+0130) tel
   quel, alors que la référence (`toLowerCase`) en fait `i̇` : `{"in": ["i", "İstanbul"]}` vaut vrai en JS,
   faux ici. Non fixé par la spécification.
@@ -215,15 +302,27 @@ script SQL contre `OutilMigrations initiale` (identique sur les trois applicatio
   à celle lue (ou au défaut, à la création) est ignorée : comparer après conversion.
 - Les erreurs `format` (lecture du corps) suivent l'ordre du **corps** ; les autres erreurs de membre l'ordre
   du **modèle** (comme la référence).
+- `MapDefar` en essai **supprime et recrée** le schéma configuré (`Defar:Schema`) : ne jamais pointer l'essai
+  sur le schéma d'une vraie base. La garde refuse le démarrage si `DEFAR_OIDC_ISSUER`, `DEFAR_OIDC_JWK_SET_URI`
+  ou `Defar:Oidc:*` est présent.
+- Le routeur s'exécute dans `Task.Run` (le moteur est synchrone, Npgsql synchrone) : ne pas l'appeler sur le
+  fil de la requête.
+- `OpenApiCommun.json` est une copie des parties constantes du document de la référence (chemins communs,
+  schémas, paramètres, réponses) : si la référence les change, la recopier (la comparaison différentielle le
+  signale).
+- Hôte : un projet `Sdk.Web` qui inclut des `.cs` hors de son dossier (îlots) par `<Compile Include>` ; les
+  fichiers `defar/` et `publication/` y sont ignorés par git.
 
 ## Reste à faire
 
-- **Étape 2 (suite)** — `Api` (routeur HTTP, `/api/meta/*`, conditions `when`, OpenAPI, fichiers, API
-  déclarées), `Essai` (routes `essai/…` : réinitialisation, horloge, non-implémentés, chargement), serveur
-  d'essai et `outils/essai-gestion-salles.sh` (port 18301). Contrôle : scénarios de `gestion-salles` hors
-  workflow, familles `droits`, `cloisonnement`, `contraintes` à 100 %. Le moteur de données expose déjà tout
-  ce qu'il faut (`MoteurDonnees`, `ChargerEssai`, `SessionDe`, `RegistreIlots.NonImplementees`).
 - **Étape 3** — workflow, approbations, événements, notifications : implémenter `IProcessus` (crochets déjà
   appelés par le moteur : `Permissions`, `Approbation`, `ConditionApprobateur`, `FiltreIntegre`, `Cree`,
-  `Modifie`, `Supprime`, `Charge`, `Livrer`).
-- Étapes 4 et 5 : voir le plan.
+  `Modifie`, `Supprime`, `Charge`, `Livrer` ; et pour l'API et l'essai : `Attendus`, `Echeances`,
+  `EmettreEssai`, `Journal`). Routes à ajouter : `…/{id}/transitions/{t}` et `…/validate`, `/api/tasks`,
+  `/api/notifications` (+ `count`, `read`). Contrôle : les 15 scénarios restants de `gestion-salles` moins les 3
+  de `pasDeChevauchement`, familles `transitions` et `anonyme` à 100 %.
+- API déclarées : opérations `transition` et `custom` (`500 not-implemented` aujourd'hui) avec l'étape 3.
+- Étape 4 : `cible.js` (assembler, construire, démarrer) pour que `npm run fabriquer -- … --cible
+  ./cibles/dotnet-react/cible.js` aille au-delà du rang 2 ; îlots portés par l'atelier ; OIDC (le
+  `securitySchemes` `bearer` de l'OpenAPI hors essai est à confronter au socle Java).
+- Étape 5 : voir le plan.

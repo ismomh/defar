@@ -19,6 +19,9 @@ Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. 
 - En production : jeton porteur OIDC (`Authorization: Bearer …`). L'utilisateur est identifié par son **identifiant de connexion** (la revendication configurée, `preferred_username` par défaut), qui est la valeur de l'attribut `auth.user.login` de l'entité des utilisateurs. Les rôles **applicatifs** (`app.json`, rubrique `roles`) sont lus dans le jeton ; le serveur en déduit les rôles de module.
 - En mode essai (voir plus bas) : authentification HTTP Basic dont le nom d'utilisateur est l'identifiant d'un **persona** du jeu d'essai (`trial.json`) ou son identifiant de connexion ; le mot de passe est ignoré. Un persona porte des rôles applicatifs, comme un vrai utilisateur.
 - Sans authentification valide : `401`. Seuls `/api/meta/public`, la sonde de santé et, en mode essai, `/api/essai/…` sont anonymes.
+- Sonde de santé : `/sante` → `{ "status": "UP" }`, quelle que soit la méthode.
+- Résolution d'une requête, dans l'ordre : chemin inconnu (`404`, « chemin inconnu : … ») ; méthode non admise sur ce chemin (`405`) ; authentification (`401`, avec l'en-tête `WWW-Authenticate` : `Basic realm="essai", charset="UTF-8"` à l'essai, `Bearer` sinon) ; puis le traitement. Un segment littéral l'emporte sur une variable (`…/aggregate` sur `…/{id}`), mais faute de route littérale pour la méthode, la route à variable s'applique : `PATCH …/Salle/aggregate` vise l'enregistrement d'identifiant `aggregate` (`404`).
+- CORS : en mode essai, toute origine est admise (l'origine reçue, sinon `*` ; en-têtes `authorization, content-type` ; méthodes `GET, POST, PATCH, DELETE, OPTIONS`) et une requête `OPTIONS` répond `204` ; en production, CORS est fermé sauf pour les origines configurées.
 
 ## Enregistrement
 
@@ -165,6 +168,7 @@ Réponse :
 
 ### Ordre des contrôles en écriture
 
+0. Entité inconnue (`404`), puis corps qui n'est pas un objet JSON, absent compris (`400`, « le corps de la requête est un objet JSON ») : ces deux contrôles passent **avant** les droits.
 1. Droit sur l'entité (`403`, que l'enregistrement visé existe ou non), puis visibilité de l'enregistrement existant (`404`) et droit de le modifier ou de le supprimer (`403`).
 2. État du workflow : hors des états modifiables (`editableStates`), l'enregistrement ne se modifie ni ne se supprime (`409`, `not-editable`).
 3. Verrouillage optimiste : `409` (`conflict`) si le `_version` reçu ne correspond plus.
@@ -213,7 +217,7 @@ Une tâche :
 | `GET /api/notifications/count` | `{ "count": 2 }` : notifications non lues |
 | `POST /api/notifications/{id}/read` | Marque comme lue → `204` |
 | `POST /api/files` | Dépose un fichier → `201` `{ "id", "name", "size", "contentType" }` |
-| `GET /api/files/{id}` | Télécharge, si l'utilisateur a déposé le fichier ou peut lire un enregistrement qui le référence |
+| `GET /api/files/{id}` | Télécharge, si l'utilisateur a déposé le fichier ou peut lire un enregistrement qui le référence (sinon `404` « fichier inconnu », comme un fichier absent) ; en-tête `Content-Disposition: inline; filename*=UTF-8''<nom encodé en pourcentage>` |
 
 Une notification : `{ "id", "template": "reservations:reservation-validee", "label", "channels": ["inApp", "email"], "subject", "body", "entity", "record", "screen", "at", "read" }`. `record` est l'identifiant de l'enregistrement concerné et `screen` l'écran où l'ouvrir (ou `null`).
 
@@ -240,6 +244,14 @@ Dans `/api/meta/session` :
 - l'entité des lignes d'une composition est servie avec son parent, au niveau d'accès de la composition, même si aucun rôle ne la cite ; elle porte alors `compositionOf` (`module:Parent.composition`), et le lien vers le parent n'y figure pas (les lignes ne se lisent et ne s'écrivent qu'à travers le parent) ;
 - pour chaque attribut ou relation : `access` (`read` ou `write`) ; un attribut calculé porte `computed: true` (son expression n'est pas servie) ; une valeur par défaut calculée n'est pas servie (on la demande à `/defaults`) ;
 - pour chaque workflow : `id`, `label`, `entity`, `stateField`, `initial`, `final`, `editableStates`, et ses transitions (`id`, `label`, `from`, `to`, `requires`, `approval`, `reject`).
+
+Forme exacte (une seconde cible la compare en boîte noire à la référence) :
+
+- `app` ne garde que `name`, `label`, `version`, `locale` et `designSystem` (absent s'il est vide) : ni `description`, ni `target`, ni `auth` ;
+- `entities` : d'abord les entités qu'un rôle de l'utilisateur ouvre, dans l'ordre du modèle, puis les lignes de composition, dans l'ordre où on les rencontre en parcourant en largeur les entités déjà servies ; une entité porte `referenceList` seulement s'il est vrai, ni `constraints` ni `validations` ; les lignes de composition n'ont pas de `workflows` ;
+- `enums` : les énumérations citées par un membre servi, dans l'ordre de leur première citation (entités dans l'ordre ci-dessus, membres dans l'ordre du modèle) ;
+- une transition ne porte `approval` que s'il n'est pas nul, et `reject: true` que si elle est le `onReject` d'un circuit du workflow ;
+- dans `/api/meta/session`, `moduleRoles` suit l'ordre des rôles applicatifs puis de leurs `includes` (sans doublon), sans tri.
 
 ### Conditions d'affichage
 
@@ -269,7 +281,9 @@ Elles partagent droits, règles et workflow avec les écrans ; l'appelant doit a
 
 ## Document OpenAPI
 
-`GET /api/openapi.json` (authentifié, comme `/api/meta/app`) rend un document OpenAPI 3.1 produit depuis le modèle, **pour l'utilisateur courant** : il se déduit de ce que lui sert `/api/meta/app` et des API déclarées des fonctionnalités qui lui sont ouvertes, et ne décrit donc rien qu'il ne puisse déjà lire. On y trouve les chemins communs (métadonnées, tâches, notifications, fichiers, conditions d'affichage), pour chaque entité servie (hors lignes de composition) les chemins des données que ses droits permettent (liste, lecture, et selon `create`, `update`, `delete` : création, valeurs par défaut, validation, modification, suppression), les listes liées, l'agrégat (`…/aggregate`, opération `agreger.<n>`, colonnes admises pour cette entité et cet utilisateur énumérées dans la description des paramètres), les transitions et leur validation à blanc, puis les API déclarées (`x-defar-fields` : leurs attributs que l'utilisateur voit) ; dans `components.schemas`, deux schémas par entité, `module.Entité` (enregistrement lu ; un attribut en lecture seule pour l'utilisateur y porte `readOnly`) et `module.Entité.ecriture` (ce qu'il peut écrire ; un fichier s'y désigne par son identifiant, et un attribut non modifiable n'y figure pas, même si le serveur tolère qu'on le renvoie inchangé), et les objets communs (`Probleme`, `Lien`, `Fichier`, `Permissions`, `Approbation`, `Tache`, `Agregat`, `ColonneDAgregat`…). L'authentification déclarée est HTTP Basic en mode essai, le jeton porteur sinon. Un client s'en sert pour se générer des types ou documenter l'API ; `/api/meta/app` reste la source d'une interface générique.
+`GET /api/openapi.json` (authentifié, comme `/api/meta/app`) rend un document OpenAPI 3.1 produit depuis le modèle, **pour l'utilisateur courant** : il se déduit de ce que lui sert `/api/meta/app` et des API déclarées des fonctionnalités qui lui sont ouvertes, et ne décrit donc rien qu'il ne puisse déjà lire. On y trouve les chemins communs (métadonnées, tâches, notifications, fichiers, conditions d'affichage), pour chaque entité servie (hors lignes de composition) les chemins des données que ses droits permettent (liste, lecture, et selon `create`, `update`, `delete` : création, valeurs par défaut, validation, modification, suppression), les listes liées, l'agrégat (`…/aggregate`, opération `agreger.<n>`, colonnes admises pour cette entité et cet utilisateur énumérées dans la description des paramètres), les transitions et leur validation à blanc, puis les API déclarées (`x-defar-fields` : leurs attributs que l'utilisateur voit) ; dans `components.schemas`, deux schémas par entité, `module.Entité` (enregistrement lu ; un attribut en lecture seule pour l'utilisateur y porte `readOnly`) et `module.Entité.ecriture` (ce qu'il peut écrire ; un fichier s'y désigne par son identifiant, et un attribut non modifiable n'y figure pas, même si le serveur tolère qu'on le renvoie inchangé), et les objets communs (`Probleme`, `Lien`, `Fichier`, `Permissions`, `Approbation`, `Tache`, `Agregat`, `ColonneDAgregat`…). L'authentification déclarée est HTTP Basic en mode essai, le jeton porteur sinon.
+
+Précisions de forme (relevées sur la référence ; une seconde cible doit rendre le même document) : l'`operationId` d'une API déclarée est `api.<module>.<id>` et son `summary` son `label`, à défaut sa référence qualifiée ; les colonnes de regroupement admises par `…/aggregate` sont, parmi les membres **servis** à l'utilisateur (calculés compris), les relations vers un, les attributs `enum`, `boolean`, `integer`, `email` et `text` non multiligne, une date s'écrivant `nom (day:, month:, year:)` et une date-heure `day:nom, month:nom, year:nom` ; le schéma `.ecriture` d'une ligne de composition porte `id` (`string`, pour désigner une ligne existante) et jamais `_version`. Un client s'en sert pour se générer des types ou documenter l'API ; `/api/meta/app` reste la source d'une interface générique.
 
 ## Erreurs
 
@@ -314,7 +328,7 @@ Un profil d'exécution réservé aux essais et à la vérification (**jamais act
 | `POST /api/essai/reinitialiser` `{ "clock"?, "given"? }` | Vide les données, fige l'horloge (`clock`, sinon celle du jeu d'essai), recharge les données de référence, le jeu d'essai, puis les jeux `given` (`[{ "entity", "rows" }]`, forme des jeux de données, voir `docs/scenarios.md`). → `{ "instant", "refs": { nom: { "entity", "id" } } }` : les enregistrements nommés (`_ref`) |
 | `POST /api/essai/resoudre` `{ "entity", "key" }` | Identifiant de l'enregistrement qui a cette clé métier → `{ "entity", "id" }` (`404` sinon). La clé est comparée sous sa forme canonique (`5` et `"5"` pour un entier, `AAAA-MM-JJ` pour une date) |
 | `GET /api/essai/horloge` | Lit l'horloge sans la changer → `{ "instant", "frozen" }` (`frozen` : figée ; sinon elle suit l'heure réelle) |
-| `POST /api/essai/horloge` `{ "instant" }` ou `{ "avancer": "P1D" }` | Fige l'horloge à un instant (`null` : la libère) ou l'avance d'une durée, puis traite les échéances (relances, escalades) → `{ "instant", "frozen" }` |
+| `POST /api/essai/horloge` `{ "instant" }` ou `{ "avancer": "P1D" }` | Fige l'horloge à un instant (`null` ou absent, `{}` : la libère) ou l'avance d'une durée (composantes entières seulement : `PT1.5S` est refusé, `400`), puis traite les échéances (relances, escalades) → `{ "instant", "frozen" }` |
 | `POST /api/essai/evenement` `{ "event", "payload", "record"? }` | Émet un événement comme le ferait un tiers, et le livre → `202` `{ "id" }` |
 | `POST /api/essai/observer` `{ "entity", "id", "paths" }` | Valeurs d'un enregistrement **sans contrôle de droits** → `{ "exists", "values": { chemin: valeur }, "awaiting": [identifiants de connexion des approbateurs attendus] }` ; un enregistrement lié y figure comme `{ "id", "key", "_display" }` |
 | `GET /api/essai/evenements?depuis=n` | Événements émis depuis la réinitialisation, à partir du rang `n` → `{ "items": [{ "id", "event", "version", "entity", "record", "payload", "at" }], "total" }` |
