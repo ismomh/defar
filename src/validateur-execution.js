@@ -254,36 +254,46 @@ export function indexerDonnees(v) {
   const refs = new Map();
   const lignes = new Map(); // « module:Entité » → [ligne, …]
   let complet = true;
+  const indexer = (ref, entite, nomEntite, rows, kind, fichier, base) => {
+    if (!parCle.has(ref)) parCle.set(ref, new Map());
+    if (!lignes.has(ref)) lignes.set(ref, []);
+    rows.forEach((ligne, i) => {
+      lignes.get(ref).push(ligne);
+      const chemin = pointeur(...base, 'rows', i);
+      if (entite.key && ligne[entite.key] !== undefined) {
+        const cle = String(ligne[entite.key]);
+        if (parCle.get(ref).has(cle)) {
+          v.erreur('cle-en-double', fichier, chemin, `une autre ligne de « ${nomEntite} » a déjà la clé « ${cle} » (${parCle.get(ref).get(cle).fichier})`);
+        } else {
+          parCle.get(ref).set(cle, { kind, fichier });
+        }
+      }
+      if (ligne._ref !== undefined) {
+        if (refs.has(ligne._ref)) {
+          v.erreur('nom-en-double', fichier, pointeur(...base, 'rows', i, '_ref'), `le nom « ${ligne._ref} » désigne déjà une autre ligne (${refs.get(ligne._ref).fichier})`);
+        } else {
+          refs.set(ligne._ref, { entite: ref, kind, fichier });
+        }
+      }
+    });
+  };
   for (const m of v.modules.values()) {
     if (!v.examinable(m.nom)) { complet = false; continue; }
     for (const { document, fichier } of m.data.values()) {
       if (!document) { complet = false; continue; }
       const entite = m.domain.entities[document.entity];
       if (!entite) continue;
-      const ref = `${m.nom}:${document.entity}`;
-      if (!parCle.has(ref)) parCle.set(ref, new Map());
-      if (!lignes.has(ref)) lignes.set(ref, []);
-      document.rows.forEach((ligne, i) => {
-        lignes.get(ref).push(ligne);
-        const chemin = pointeur('rows', i);
-        if (entite.key && ligne[entite.key] !== undefined) {
-          const cle = String(ligne[entite.key]);
-          if (parCle.get(ref).has(cle)) {
-            v.erreur('cle-en-double', fichier, chemin, `une autre ligne de « ${document.entity} » a déjà la clé « ${cle} »`);
-          } else {
-            parCle.get(ref).set(cle, { kind: document.kind, fichier });
-          }
-        }
-        if (ligne._ref !== undefined) {
-          if (refs.has(ligne._ref)) {
-            v.erreur('nom-en-double', fichier, pointeur('rows', i, '_ref'), `le nom « ${ligne._ref} » désigne déjà une autre ligne (${refs.get(ligne._ref).fichier})`);
-          } else {
-            refs.set(ligne._ref, { entite: ref, kind: document.kind, fichier });
-          }
-        }
-      });
+      indexer(`${m.nom}:${document.entity}`, entite, document.entity, document.rows, document.kind, fichier, []);
     }
   }
+  // Données propres au jeu d'essai (trial.json) : des lignes d'essai pour n'importe quelle entité du projet.
+  const essai = v.projet.trial;
+  if (essai && !essai.document) complet = false;
+  (essai?.document?.data ?? []).forEach((jeu, j) => {
+    const trouvee = entiteQualifiee(v, jeu.entity);
+    if (!trouvee) { if (!v.examinable(jeu.entity.split(':')[0])) complet = false; return; }
+    indexer(jeu.entity, trouvee.entite, jeu.entity, jeu.rows, 'sample', essai.fichier, ['data', j]);
+  });
   v.donnees = { parCle, refs, lignes, complet };
   return v.donnees;
 }
@@ -460,11 +470,38 @@ export function verifierEssai(v) {
         `aucune ligne de « ${user.entity} » n'a « ${user.login} » = « ${persona.login} » dans les jeux de données`);
     }
   }
+  verifierDonneesDEssai(v, essai);
   for (const role of Object.keys(rolesApp)) {
     if (!rolesCouverts.has(role)) {
       v.avertissement('role-sans-persona', fichier, '/personas', `aucun persona n'a le rôle applicatif « ${role} » : il ne sera pas essayé`);
     }
   }
+}
+
+/**
+ * Données propres du jeu d'essai (data de trial.json) : chaque entité existe dans un module du projet
+ * (catalogue compris), chaque ligne est complète et cohérente avec elle, comme une ligne de data/*.json.
+ */
+function verifierDonneesDEssai(v, essai) {
+  const { fichier } = essai;
+  (essai.document.data ?? []).forEach((jeu, j) => {
+    const [nomModule, nomEntite] = jeu.entity.split(':');
+    if (!v.modules.has(nomModule)) {
+      v.erreur('reference-inconnue', fichier, pointeur('data', j, 'entity'), `« ${nomModule} » n'est pas un module du projet (${[...v.modules.keys()].join(', ')})`);
+      return;
+    }
+    const m = v.examinable(nomModule);
+    if (!m) return; // module du catalogue non fourni : ses entités ne se vérifient pas
+    const entite = m.domain?.entities?.[nomEntite];
+    if (!entite) {
+      v.erreur('reference-inconnue', fichier, pointeur('data', j, 'entity'), `l'entité « ${nomEntite} » n'existe pas dans le module « ${nomModule} »`);
+      return;
+    }
+    const etat = champsEtat(v, m).get(nomEntite);
+    jeu.rows.forEach((ligne, i) => {
+      verifierLigne(v, m, nomEntite, entite, ligne, fichier, ['data', j, 'rows', i], { complet: true, kind: 'sample', etat });
+    });
+  });
 }
 
 // ---------------------------------------------------------------- scénarios

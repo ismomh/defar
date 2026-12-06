@@ -26,7 +26,7 @@ const TYPES = {
   url: 'adresse web', file: 'fichier', image: 'image',
 };
 const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plusieurs', manyToMany: 'plusieurs vers plusieurs', oneToOne: 'une vers une' };
-const ACCES = { read: 'lecture', write: 'modification', none: 'aucun accès' };
+const ACCES = { read: 'lecture', write: 'lecture et écriture', none: 'aucun accès' };
 const USAGES = { validation: 'validation', computation: 'calcul', condition: 'condition', approver: 'approbateur', filter: 'filtre' };
 // « Renommage de l'entité… », « du rôle… » : complément du nom, article contracté compris.
 const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle' };
@@ -48,7 +48,10 @@ const PROPRIETES_REGLE = {
   rule: ['règle appelée', 'f'], with: ['paramètres', 'mp'], params: ['paramètres attendus', 'mp'],
 };
 const PROPRIETES_EVENEMENT = { ...COMMUNES, entity: ['entité', 'f'], payload: ['charge utile', 'f'], delivery: ['livraison', 'f'] };
-const PROPRIETES_DROITS = { access: ['accès', 'm'], filter: ['filtre', 'm'], attributes: ['droits par attribut', 'mp'], operations: ['opérations permises', 'fp'] };
+const PROPRIETES_DROITS = {
+  access: ['accès', 'm'], filter: ['filtre', 'm'], attributes: ['droits par attribut', 'mp'], operations: ['opérations permises', 'fp'],
+  create: ['droit de créer', 'm'], update: ['droit de modifier', 'm'], delete: ['droit de supprimer', 'm'],
+};
 const PROPRIETES_ENTITE = {
   ...COMMUNES, display: ['attribut d\'affichage', 'm'], key: ['clé', 'f'], referenceList: ['liste de référence', 'f'],
   behaviors: ['comportements', 'mp'], constraints: ['contraintes', 'fp'],
@@ -84,6 +87,24 @@ const PROPRIETES_CIRCUIT = {
 const PROPRIETES_ETAPE = {
   ...COMMUNES, approver: ['approbateur', 'm'], timeout: ['délai', 'm'], onTimeout: ['conduite à l\'échéance', 'f'], when: ['condition', 'f'],
 };
+
+/**
+ * Droits d'un rôle sur une entité en clair : « lecture et écriture (création, modification, suppression) »,
+ * « lecture et écriture, sans suppression », exceptions par attribut et filtre.
+ */
+function decrireDroits(L, module, entite, d) {
+  let texte = ACCES[d.access] ?? d.access;
+  if (d.access === 'write') {
+    const retires = [['create', 'création'], ['update', 'modification'], ['delete', 'suppression']].filter(([k]) => d[k] === false).map(([, n]) => n);
+    const gardes = [['create', 'création'], ['update', 'modification'], ['delete', 'suppression']].filter(([k]) => d[k] !== false).map(([, n]) => n);
+    const liste = (l, conj) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} ${conj} ${l.at(-1)}` : l[0]);
+    texte += retires.length ? (gardes.length ? ` (${liste(gardes, 'et')}, sans ${liste(retires, 'ni')})` : ' (ni création, ni modification, ni suppression)') : ' (création, modification et suppression)';
+  }
+  const exceptions = Object.entries(d.attributes ?? {}).map(([a, n]) => `${L.membre(module, entite, a)} : ${ACCES[n] ?? n}`);
+  if (exceptions.length) texte += `, sauf ${exceptions.join(', ')}`;
+  if (d.filter) texte += `, filtrées par ${d.filter.rule === 'expr' ? 'une expression' : `la règle ${guillemets(d.filter.rule)}`}`;
+  return texte;
+}
 
 /** Valeur simple en clair (texte entre guillemets, oui/non…), ou null pour une valeur composée. */
 function valeurSimple(v) {
@@ -329,12 +350,12 @@ const COMPARATEURS = {
         }
         const detail = (d) => (typeof d === 'string' ? { access: d } : d ?? {});
         parCle(a.entities, b.entities, {
-          ajout: (e, d) => emettre({ nature: 'ajout', chemin: pointeur('roles', nom, 'entities', e), resume: `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))} : ${ACCES[detail(d).access]}.` }),
+          ajout: (e, d) => emettre({ nature: 'ajout', chemin: pointeur('roles', nom, 'entities', e), resume: `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))} : ${decrireDroits(L, module, e, detail(d))}.` }),
           suppression: (e) => emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'entities', e), resume: `Le rôle ${guillemets(libelle)} n'a plus de droits sur ${guillemets(L.entite(module, e))}.` }),
           modification: (e, x, y) => {
             const [dx, dy] = [detail(x), detail(y)];
             const resume = dx.access !== dy.access
-              ? `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))} : ${ACCES[dx.access]} → ${ACCES[dy.access]}.`
+              ? `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))} : ${decrireDroits(L, module, e, dx)} → ${decrireDroits(L, module, e, dy)}.`
               : `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))}${deuxPoints(phrasesProprietes(PROPRIETES_DROITS, dx, dy, { ignorer: ['access'] }))}.`;
             emettre({ nature: 'modification', chemin: pointeur('roles', nom, 'entities', e), resume, technique: technique(x, y, 'roles', nom, 'entities', e) });
           },
@@ -439,6 +460,49 @@ const COMPARATEURS = {
     });
   },
 
+  data(L, module, fichier, avant, apres, sortie) {
+    const bloc = 'donnees';
+    const nom = guillemets(fichier.split('/').at(-1).replace(/\.json$/, ''));
+    const sorteDe = (d) => (d.kind === 'sample' ? 'données d\'essai' : 'données de référence');
+    const entite = (d) => guillemets(L.entite(module, d.entity));
+    if (!avant.entity || !apres.entity) {
+      const ajout = !avant.entity;
+      const d = ajout ? apres : avant;
+      sortie({ nature: ajout ? 'ajout' : 'suppression', bloc, fichier, chemin: '',
+        resume: ajout ? `Ajout des ${sorteDe(d)} ${nom} sur ${entite(d)}, ${pluriel((d.rows ?? []).length, 'ligne')}.` : `Suppression des ${sorteDe(d)} ${nom}.` });
+      return;
+    }
+    const proprietes = phrasesProprietes({ ...COMMUNES, entity: ['entité', 'f'], kind: ['sorte', 'f'] }, avant, apres, { ignorer: ['rows', '$schema'], lisible: (k, v) => (k === 'kind' ? sorteDe({ kind: v }) : k === 'entity' ? L.entite(module, v) : v) });
+    if (proprietes.length) sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Données ${nom} : ${proprietes.join(' ; ')}.`, technique: technique({ ...avant, rows: undefined }, { ...apres, rows: undefined }) });
+    decrireLignes(L, module, avant.entity, avant.rows, apres.rows, ['rows'], `des ${sorteDe(apres)} ${nom}`, (c) => sortie({ bloc, fichier, ...c }));
+  },
+
+  trial(L, module, fichier, avant, apres, sortie) {
+    const bloc = 'projet';
+    const emettre = (c) => sortie({ bloc, fichier, ...c });
+    const roles = (p) => enumerer(p.roles ?? []);
+    if (!avant.personas && apres.personas && !Object.keys(apres.personas).length && !apres.data && !apres.clock) {
+      emettre({ nature: 'ajout', chemin: '', resume: 'Création du jeu d\'essai, encore sans persona.' });
+      return;
+    }
+    if (!egal(avant.clock, apres.clock)) {
+      emettre({ nature: avant.clock === undefined ? 'ajout' : 'modification', chemin: '/clock', resume: `Horloge du jeu d'essai : ${avant.clock ?? 'non fixée'} → ${apres.clock ?? 'non fixée'}.` });
+    }
+    parCle(avant.personas, apres.personas, {
+      ajout: (id, p) => emettre({ nature: 'ajout', chemin: pointeur('personas', id), resume: `Ajout du persona ${guillemets(p.label ?? id)}${p.login ? ` (connexion ${guillemets(p.login)})` : ''}, rôles ${roles(p) || 'aucun'}.` }),
+      suppression: (id, p) => emettre({ nature: 'suppression', chemin: pointeur('personas', id), resume: `Suppression du persona ${guillemets(p.label ?? id)}.` }),
+      modification: (id, a, b) => emettre({ nature: 'modification', chemin: pointeur('personas', id),
+        resume: `Modification du persona ${guillemets(b.label ?? id)}${deuxPoints(phrasesProprietes({ ...COMMUNES, login: ['connexion', 'f'], roles: ['rôles', 'mp'] }, a, b))}.`, technique: technique(a, b, 'personas', id) }),
+    });
+    // Données propres du jeu d'essai, par entité.
+    const parEntite = (d) => Object.fromEntries((d.data ?? []).map((j, i) => [j.entity, { ...j, i }]));
+    parCle(parEntite(avant), parEntite(apres), {
+      ajout: (e, j) => emettre({ nature: 'ajout', chemin: pointeur('data', j.i), resume: `Données propres du jeu d'essai : ${pluriel(j.rows.length, 'ligne ajoutée', 'lignes ajoutées')} pour ${guillemets(L.entite(null, e))}.` }),
+      suppression: (e, j) => emettre({ nature: 'suppression', chemin: pointeur('data', j.i), resume: `Données propres du jeu d'essai : plus aucune ligne pour ${guillemets(L.entite(null, e))}.` }),
+      modification: (e, a, b) => decrireLignes(L, null, e, a.rows, b.rows, ['data', b.i, 'rows'], `des données propres du jeu d'essai (${guillemets(L.entite(null, e))})`, emettre),
+    });
+  },
+
   scenarios(L, module, fichier, avant, apres, sortie) {
     const bloc = 'scenarios';
     parCle(parId(avant.scenarios), parId(apres.scenarios), {
@@ -460,12 +524,29 @@ const COMPARATEURS = {
   },
 };
 
+/** Lignes d'un jeu de données ajoutées, retirées ou modifiées (alignées par nom, clé métier ou contenu). */
+function decrireLignes(L, module, entite, avant = [], apres = [], base, deQuoi, emettre) {
+  const cle = (x) => (x?._ref !== undefined ? `@${x._ref}` : JSON.stringify(x));
+  const designer = (l) => {
+    if (l?._ref) return guillemets(l._ref);
+    const valeurs = Object.entries(l ?? {}).filter(([k, v]) => k !== '_ref' && ['string', 'number'].includes(typeof v)).slice(0, 2).map(([, v]) => String(v));
+    return valeurs.length ? guillemets(valeurs.join(', ')) : 'sans nom';
+  };
+  for (const o of aligner(avant, apres, cle, (x, y) => x?._ref !== undefined && x._ref === y?._ref)) {
+    const [a, b] = [avant[o.i], apres[o.j]];
+    if (o.op === 'egal') continue;
+    if (o.op === 'ajout') emettre({ nature: 'ajout', chemin: pointeur(...base, o.j), resume: `Ligne ${designer(b)} ajoutée ${deQuoi}.` });
+    else if (o.op === 'suppression') emettre({ nature: 'suppression', chemin: pointeur(...base, o.i), resume: `Ligne ${designer(a)} retirée ${deQuoi}.` });
+    else emettre({ nature: 'modification', chemin: pointeur(...base, o.j), resume: `Ligne ${designer(b)} modifiée ${deQuoi}${deuxPoints(phrasesProprietes({}, a, b))}.`, technique: technique(a, b, ...base, o.j) });
+  }
+}
+
 // ---- Écrans ---------------------------------------------------------------------------------------
 
 /** Changements d'un écran : propriétés de l'écran, puis composants ajoutés, retirés ou modifiés. */
-function comparerEcran(L, module, fichier, avant, apres, sortie) {
+function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
   const bloc = 'ecrans';
-  const titre = guillemets(apres.title ?? avant.title ?? fichier.split('/').at(-1));
+  const titre = titreEcran(apres.title ? apres : avant, fichier, ctx);
   const lisibleEcran = (k, v) => (k === 'entity' ? L.entite(module, v) : k === 'roles' && Array.isArray(v) ? v.map((r) => L.role(module, r)) : v);
   const proprietes = phrasesProprietes(PROPRIETES_ECRAN, avant, apres, { ignorer: ['content'], lisible: lisibleEcran });
   if (proprietes.length) {
@@ -765,15 +846,37 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
 
 // ---- Autres fichiers -------------------------------------------------------------------------------
 
+/** Titre d'un écran entre guillemets, suivi de son identifiant quand un autre écran du module a le même titre. */
+function titreEcran(doc, fichier, ctx = {}) {
+  const id = fichier.split('/').at(-1).replace(/\.json$/, '');
+  return `${guillemets(doc?.title ?? id)}${ctx.titresEnDouble?.has(fichier) ? ` (${id})` : ''}`;
+}
+
+/** Écrans dont le titre est porté par un autre écran du même module, avant ou après le changement. */
+function titresEnDouble(...espaces) {
+  const doubles = new Set();
+  for (const espace of espaces) {
+    const parTitre = new Map();
+    for (const [f, doc] of espace.fichiers) {
+      const m = /^modules\/([^/]+)\/features\/[^/]+\/screens\/[^/]+\.json$/.exec(f);
+      if (!m || typeof doc?.title !== 'string') continue;
+      const cle = `${m[1]}|${doc.title}`;
+      parTitre.set(cle, [...(parTitre.get(cle) ?? []), f]);
+    }
+    for (const fichiers of parTitre.values()) if (fichiers.length > 1) fichiers.forEach((f) => doubles.add(f));
+  }
+  return doubles;
+}
+
 /** Comparaison des fichiers sans comparateur dédié (écran, élément typé, manifeste, descripteur…). */
-function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie) {
+function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, ctx = {}) {
   const blocs = { screen: 'ecrans', element: 'elements', app: 'projet', module: 'module', trial: 'projet', data: 'donnees', notifications: 'notifications' };
   const bloc = blocs[sorte] ?? 'autre';
   const doc = apres ?? avant;
   const nomFichier = guillemets(fichier.split('/').slice(-2).join('/'));
   // « du » ou « de l' » selon le nom qui suit.
   const deNom = {
-    screen: () => `de l'écran ${guillemets(doc.title ?? nomFichier)}`,
+    screen: () => `de l'écran ${doc.title ? titreEcran(doc, fichier, ctx) : nomFichier}`,
     element: () => (doc.type === 'workflow' ? `du workflow ${guillemets(doc.label ?? nomFichier)}` : `de l'élément ${doc.type} ${guillemets(doc.label ?? nomFichier)}`),
     app: () => 'du manifeste du projet',
     trial: () => "du jeu d'essai",
@@ -784,7 +887,7 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie) {
   }[sorte]?.() ?? `du fichier ${guillemets(fichier)}`;
   if (avant === undefined) { sortie({ nature: 'ajout', bloc, fichier, chemin: '', resume: `Ajout ${deNom}.` }); return; }
   if (apres === undefined) { sortie({ nature: 'suppression', bloc, fichier, chemin: '', resume: `Suppression ${deNom}.` }); return; }
-  if (sorte === 'screen') { comparerEcran(L, module, fichier, avant, apres, sortie); return; }
+  if (sorte === 'screen') { comparerEcran(L, module, fichier, avant, apres, sortie, ctx); return; }
   if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie); return; }
   const diff = technique(avant, apres);
   const objets = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -824,6 +927,7 @@ export function comparer(avant, apres, { journal = [] } = {}) {
     }
   }
   const L = libelles(lecteurEspace(apres));
+  const ctx = { titresEnDouble: titresEnDouble(reference, apres) };
   const fichiers = [...new Set([...reference.fichiers.keys(), ...apres.fichiers.keys()])].sort();
   for (const fichier of fichiers) {
     const a = reference.fichiers.get(fichier);
@@ -833,7 +937,11 @@ export function comparer(avant, apres, { journal = [] } = {}) {
     const comparateur = COMPARATEURS[sorte];
     const avantFichier = changements.length;
     if (comparateur) comparateur(L, module, fichier, a ?? {}, b ?? {}, sortie);
-    else comparaisonGenerique(L, sorte, module, fichier, a, b, sortie);
+    else comparaisonGenerique(L, sorte, module, fichier, a, b, sortie, ctx);
+    // Un fichier créé sans contenu (domaine ou rôles d'un nouveau module) : une création, pas une modification de forme.
+    if (changements.length === avantFichier && a === undefined) {
+      sortie({ nature: 'ajout', bloc: 'autre', fichier, chemin: '', resume: `${decrireLieu(fichier, '', lecteurEspace(apres))} : fichier créé, encore vide.`, technique: ['/ ajouté'] });
+    }
     // Le fichier a changé mais aucun comparateur n'a su le dire : on le signale quand même.
     if (changements.length === avantFichier) {
       sortie({ nature: 'modification', bloc: 'autre', fichier, chemin: '',

@@ -138,7 +138,10 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/covers/*', 'element'),
     ref('/scenarios/*', 'scenario'),
   ],
-  trial: [],
+  trial: [
+    ref('/data/*/entity', 'entite'),
+    ref('/data/{j}/rows/*', 'valeurs', { entite: '@/data/{j}/entity' }),
+  ],
   requirements: [
     ref('/requirements/*/realizedBy/*', 'element-qualifie'),
     ref('/assumptions/*/realizedBy/*', 'element-qualifie'),
@@ -293,6 +296,15 @@ function nomsDesDonnees(espace) {
   const noms = new Map();
   for (const [fichier, document] of espace.fichiers) {
     const { sorte, module } = sorteDeFichier(fichier);
+    if (sorte === 'trial') {
+      // Données propres du jeu d'essai : entité qualifiée (« module:Entité »).
+      for (const jeu of document?.data ?? []) {
+        if (typeof jeu?.entity !== 'string') continue;
+        const { module: m, nom } = resoudre(jeu.entity, null);
+        for (const ligne of jeu.rows ?? []) if (ligne?._ref) noms.set(ligne._ref, { module: m, nom });
+      }
+      continue;
+    }
     if (sorte !== 'data' || typeof document?.entity !== 'string') continue;
     for (const ligne of document.rows ?? []) if (ligne?._ref) noms.set(ligne._ref, { module, nom: document.entity });
   }

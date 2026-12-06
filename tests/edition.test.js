@@ -375,7 +375,7 @@ describe('comparaison', () => {
       "Modification de l'attribut « participants » de « Réservation » : devient obligatoire.",
       'Modification de la liste « Statut d\'une réservation » : valeur « Reportée » ajoutée.',
       'Le rôle « Directeur » a désormais accès à « Réserver une salle ».',
-      'Droits du rôle « Directeur » sur « Salle » : lecture → modification.',
+      'Droits du rôle « Directeur » sur « Salle » : lecture → lecture et écriture (création, modification et suppression).',
     ]);
   });
 

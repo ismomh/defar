@@ -70,6 +70,20 @@ Format `defar-bon/1`. Le fichier JSON fait foi ; le Markdown en est la forme lis
       "verdict": "vérifiée"
     }
   ],
+  "exigences": [
+    {
+      "id": "E5", "texte": "Le solde de congé annuel de l'agent ne peut pas devenir négatif.",
+      "elements": ["conges:rules.soldeSuffisant", "conges:entities.SoldeConge"],
+      "scenarios": [{ "id": "conges:solde-insuffisant", "ok": true }, { "id": "conges:tenir-les-soldes", "ok": true }],
+      "verdict": "couverte"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H6", "texte": "La DRH peut refuser une demande à toute étape.", "origine": "assistant", "statut": "à confirmer",
+      "exigences": ["E6"], "scenarios": [{ "id": "conges:refus-motive", "ok": true }]
+    }
+  ],
   "reserves": ["…"],
   "horsChamp": ["…"],
   "verdict": "conforme avec réserves"
@@ -78,9 +92,12 @@ Format `defar-bon/1`. Le fichier JSON fait foi ; le Markdown en est la forme lis
 
 - `statut` d'un rang : `réussi`, `échoué` ou `non exécuté`. Un rang échoué porte `echecs` (une ligne par échec) ; le rang 4 porte le décompte par famille dans `details.familles`.
 - `verdict` d'une partie à implémenter : `vérifiée`, `fournie par la plateforme`, `sans scénario tenu à l'écart`, `sans scénario`, `échouée`, `absente`.
+- `exigences` et `hypotheses` n'existent que pour un projet qui décrit son besoin (`requirements.json`, voir [`metamodele.md`](metamodele.md)). `verdict` d'une exigence : `couverte` (au moins un scénario qui la vérifie réussit sur la cible, aucun n'échoue), `en échec`, `non couverte`. Un seul scénario rouge suffit à mettre l'exigence `en échec`, même à côté de scénarios verts. Le résultat d'un scénario est celui du rang 3 ; si l'application n'a pas joué les scénarios, celui du rang 1, et `tracabilite.rang` vaut alors 1 (3 sinon), ce que le Markdown et les réserves disent ; `ok: null` s'il n'a pas été joué. `statut` d'une hypothèse : `à confirmer` ou `confirmée` ; `origine` : `assistant` ou `analyste`.
 - `verdict` du bon : **non conforme** (un rang a échoué), **incomplet** (des rangs n'ont pas été exécutés), **conforme avec réserves**, **conforme**.
 
-Les **réserves** sont ce qui n'empêche pas de livrer mais doit être su de qui signe : avertissements du validateur, fonctionnalité sans scénario, partie à implémenter sans scénario (ou sans scénario tenu à l'écart), implémentation modifiée depuis ce que dit sa provenance, cible « reference » (aucune application de production n'a été fabriquée). Un module du catalogue se vérifie à sa publication, par ses propres scénarios : le bon le rappelle en une ligne par module, sans le revérifier.
+Les **réserves** sont ce qui n'empêche pas de livrer mais doit être su de qui signe : avertissements du validateur, fonctionnalité sans scénario, exigence du besoin qu'aucun scénario vert ne vérifie ou dont un scénario échoue, hypothèse du cadrage non confirmée (avec le scénario qui la tient, ou « aucun scénario ne la tient »), partie à implémenter sans scénario (ou sans scénario tenu à l'écart), implémentation modifiée depuis ce que dit sa provenance, cible « reference » (aucune application de production n'a été fabriquée). Un module du catalogue se vérifie à sa publication, par ses propres scénarios : le bon le rappelle en une ligne par module, sans le revérifier.
+
+Le Markdown présente le besoin en deux sections, avant les réserves : « Exigences du besoin » (chaque exigence, les éléments qui la réalisent, ses scénarios ✔/✘, « couverte par N scénario(s) vert(s) » ou « non couverte ») et « Hypothèses à confirmer » (chaque hypothèse, qui l'a prise, les exigences qu'elle précise, son statut et le scénario qui la tient). Des scénarios verts ne prouvent que ce qu'ils testent : la section des exigences dit ce que le besoin demandait et si un scénario le montre, phrase par phrase.
 
 « Hors du champ » liste ce que la chaîne ne vérifie pas du tout (performances, infrastructure, envoi réel des courriels, reprise de données…). Cette liste est fixe et figure sur chaque bon : un contrôle absent ne doit jamais passer pour un contrôle réussi.
 
@@ -96,6 +113,7 @@ export default {
   contratIlot(usage) { /* texte remis à qui écrit une partie à implémenter de cet usage */ },
   fichierIlot({ element, usage }) { /* nom du fichier attendu (facultatif) */ },
   ilotsIntegres: ['business-lifecycle:rules.awaitingDecision'], // parties fournies par le socle (facultatif)
+  async verifierIlot({ fichier, element, usage }) { return { ok, sortie }; }, // construire un îlot seul (facultatif)
   async assembler({ dossierProjet, catalogue, sortie, essai }) { return { dossier }; },
   async construire({ dossier }) { return { artefact }; },
   async demarrer({ dossier, dossierProjet, catalogue, port, essai }) { return { url, arreter }; },
@@ -103,6 +121,8 @@ export default {
 ```
 
 - `reference` est fournie par la fabrique : c'est le moteur de référence servi en HTTP, sans rien à construire. Elle vérifie le modèle et son aperçu, pas une application de production.
+- `verifierIlot` construit un fichier d'implémentation seul, vite (`spring-react` : `javac` contre le socle, quelques secondes) : c'est le premier contrôle de l'atelier, et la commande donnée à l'agent.
+- Une cible se désigne par son nom (`cibles/<nom>/cible.js`) ou par le chemin de son module (`--cible ./ma-cible.mjs`, pour une cible en cours d'écriture ou la cible d'essai des tests).
 - Les autres cibles vivent dans `cibles/<nom>/cible.js`. Ajouter une cible (une autre pile, une application mobile) ne change ni le métamodèle ni la chaîne : elle doit servir le [contrat d'API](contrat-api.md), mode essai compris, et passer les mêmes rangs.
 
 ## Implémenter : l'atelier des parties à implémenter
@@ -114,15 +134,18 @@ npm run implementer -- <projet> [--catalogue <dossier>] [--cible <nom>] [--eleme
                                 --agent "<commande>" [--essais 2] [--delai 900] [--atelier <dossier>] [--json]
 ```
 
+Les parties sont d'abord **ordonnées selon leurs dépendances** : une partie dont la description (ou les paramètres, le message) cite le nom d'une autre partie à écrire passe après elle (`joursPris`, « somme des jours ouvrés (joursOuvres) », après `joursOuvres`). Sans dépendance citée, l'ordre du modèle est gardé ; un cycle aussi.
+
 Pour chaque partie sans implémentation sur la cible :
 
-1. **Copie de travail.** Le projet et le catalogue sont copiés dans un atelier, **sans les scénarios tenus à l'écart** (`"holdout": true`). Une `CONSIGNE.md` y est écrite : la description de l'analyste, le contrat de la cible, l'entité ou l'événement concerné, les scénarios visibles qui couvrent la partie et la commande pour les rejouer.
+1. **Copie de travail.** Le projet et le catalogue sont copiés dans un atelier, **sans les scénarios tenus à l'écart** (`"holdout": true`) ni leur nom dans `requirements.json`. Une `CONSIGNE.md` y est écrite : la description de l'analyste, le contrat de la cible, l'entité ou l'événement concerné, les scénarios visibles qui couvrent la partie et les commandes pour vérifier son travail **sur la cible visée** : `npm run scenarios -- projet --cible <nom> [--seulement <id>]` (l'application est assemblée avec le fichier, construite, démarrée et jouée par son API) et, si la cible sait le faire, `--ilot <fichier>` pour construire le fichier seul. Pour une autre cible que `reference`, la consigne rappelle que le moteur de référence (sans `--cible`) n'exécute pas le fichier écrit.
 2. **Agent.** La commande `--agent` est lancée dans l'atelier ; elle reçoit la consigne sur son entrée standard, et les variables `DEFAR_ELEMENT`, `DEFAR_FICHIER` (le fichier à écrire) et `DEFAR_CONSIGNE`. N'importe quel outil convient : le moteur est remplaçable.
-3. **Contrôles de l'atelier.** Rien d'autre que le fichier demandé n'a changé (toute autre modification est annulée et fait rejeter l'essai) ; le fichier existe ; les scénarios visibles passent — ceux qui couvrent la partie, et tous ceux qui réussissaient avant. Un scénario qui échouait déjà pour une autre raison (une autre partie reste à écrire) n'est pas imputé à l'agent, et la consigne le lui dit. En cas d'échec, l'agent est relancé avec le compte rendu, dans la limite de `--essais`.
-4. **Entrée dans le projet.** Le fichier est copié dans le vrai projet, et sa provenance consignée dans `provenance.json` à côté de lui : auteur, commande, date, nombre d'essais, empreinte.
-5. **Scénarios tenus à l'écart.** Ils sont joués sur le vrai projet, hors de la vue de l'agent. Un échec donne le statut `à revoir` ; rien n'en est dit à l'agent, pour qu'ils gardent leur valeur.
+3. **Contrôles de l'atelier.** Rien d'autre que le fichier demandé n'a changé (toute autre modification est annulée et fait rejeter l'essai) ; le fichier existe ; il se construit seul sur la cible (`verifierIlot`, quand la cible le fournit) ; les scénarios visibles passent sur la cible — ceux qui couvrent la partie, et tous ceux qui réussissaient avant. Un scénario qui échouait déjà pour une autre raison (une autre partie reste à écrire) n'est pas imputé à l'agent, et la consigne le lui dit. En cas d'échec, l'agent est relancé avec le compte rendu (sortie de la construction, scénarios en échec), dans la limite de `--essais`.
+4. **Entrée dans le projet.** Le fichier est copié dans le vrai projet, et sa provenance consignée dans `provenance.json` à côté de lui : auteur, commande, date, nombre d'essais et **toutes les tentatives** (tour, essai, date, issue, motif d'un refus), tours abandonnés compris, empreinte.
 
-Une partie peut dépendre d'une autre (un calcul qui somme un autre calcul) : une partie `abandonnée` est reprise après le tour, tant qu'au moins une autre partie y a été écrite. L'ordre de `toImplement` n'a donc pas à suivre les dépendances.
+Une partie peut dépendre d'une autre sans que sa description le dise : une partie `abandonnée` est reprise après le tour, tant qu'au moins une autre partie y a été écrite.
+
+5. **Scénarios tenus à l'écart, en fin d'atelier.** Une fois tous les tours faits, ils sont joués sur le vrai projet, pour toutes les parties écrites à la fois, hors de la vue de l'agent. Une partie n'est donc pas jugée sur un état où une autre manquait encore (un scénario tenu à l'écart de `soldeSuffisant` lit `joursPris`). Un échec donne le statut `à revoir` ; rien n'en est dit à l'agent, pour qu'ils gardent leur valeur.
 
 Statuts : `écrite`, `à revoir` (les scénarios tenus à l'écart échouent : la chaîne refusera l'application), `abandonnée` (aucun essai n'a passé les contrôles de l'atelier ; rien n'entre dans le projet).
 
@@ -132,6 +155,8 @@ Exemple avec Claude Code en agent :
 npm run implementer -- examples/gestion-salles --catalogue examples/catalogue \
   --agent "claude -p --permission-mode acceptEdits --allowedTools 'Read,Write,Edit,Glob,Grep,Bash(node:*)'"
 ```
+
+Sur `spring-react`, l'agent doit pouvoir lancer `node` (les commandes de la consigne passent par `bin/scenarios.js`, qui appelle `javac` et Maven) : `--cible spring-react` et `Bash(node:*)` suffisent.
 
 ### Ce que l'isolement garantit, et ce qu'il ne garantit pas
 
@@ -145,7 +170,11 @@ L'isolement est **logique** : l'agent travaille sur une copie d'où les scénari
 {
   "reservations:rules.pasDeChevauchement": {
     "auteur": "agent de code", "commande": "claude", "date": "2026-12-04T17:29:16.164Z",
-    "essais": 1, "empreinte": "<sha256 du fichier écrit>",
+    "essais": 2, "empreinte": "<sha256 du fichier écrit>",
+    "tentatives": [
+      { "tour": 1, "essai": 1, "date": "…", "issue": "refusé", "motif": "1 scénario(s) visible(s) en échec" },
+      { "tour": 2, "essai": 1, "date": "…", "issue": "accepté" }
+    ],
     "relecture": { "par": "Prénom Nom", "date": "2026-12-05" }
   }
 }

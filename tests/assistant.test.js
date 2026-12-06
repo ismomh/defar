@@ -140,6 +140,14 @@ describe('serveur MCP', () => {
       assert.equal(p.lignes[0].operation, undefined, 'la réponse ne répète pas les opérations');
       const a = JSON.parse((await appeler('tools/call', { name: 'accepter', arguments: { id: 'p1' } })).result.content[0].text);
       assert.equal(a.acceptees, 2);
+      const jeu = JSON.parse((await appeler('tools/call', { name: 'scenarios_jouer', arguments: { fonctionnalite: 'reserver-salle' } })).result.content[0].text);
+      assert.equal(jeu.valide, true);
+      assert.deepEqual(jeu.echecs, []);
+      assert.equal(jeu.tenusAEcart, 2);
+      const lus = JSON.parse((await appeler('tools/call', { name: 'projet_lire', arguments: { fichier: 'modules/reservations/features/reserver-salle/scenarios.json' } })).result.content[0].text);
+      assert.ok(lus.scenarios.every((x) => !x.holdout), 'les scénarios tenus à l\'écart ne sont pas montrés');
+      const generique = await appeler('tools/call', { name: 'proposer', arguments: { demande: 'x', perimetre: [], operations: [{ op: 'remplacer', fichier: 'modules/reservations/features/reserver-salle/scenarios.json', chemin: '/scenarios', valeur: [], pourquoi: 'x' }] } });
+      assert.equal(generique.result.isError, true);
       const erreur = await appeler('tools/call', { name: 'projet_lire', arguments: { fichier: 'absent.json' } });
       assert.equal(erreur.result.isError, true);
       assert.equal((await appeler('inconnue', {})).error.code, -32601);
@@ -199,5 +207,87 @@ describe('création depuis rien', () => {
     const app = JSON.parse(readFileSync(join(dossier, 'app.json'), 'utf8'));
     assert.deepEqual(app.modules, { local: ['noyau'], catalog: [{ name: 'rh-socle', version: '^1.4' }] });
     assert.equal(session.propositions()[0].statut, 'acceptée');
+  });
+});
+
+// Scénarios joués par l'assistant (outil scenarios_jouer) : moteur de référence, scénarios tenus à
+// l'écart cachés, état proposé joué avant acceptation.
+describe('scénarios joués par l\'assistant', () => {
+  const copieConges = (nom) => { const d = join(temporaire, nom); cpSync(join(racine, 'examples/conges'), d, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) }); return d; };
+
+  test('tous les scénarios ordinaires, ceux d\'une fonctionnalité ou un seul ; les tenus à l\'écart ne sont ni joués ni nommés', async () => {
+    const session = ouvrirSession(copieConges('jouer'), { catalogue: CATALOGUE });
+    const tous = await session.jouerScenarios();
+    assert.equal(tous.valide, true);
+    assert.equal(tous.joues, 17);
+    assert.equal(tous.tenusAEcart, 3);
+    assert.deepEqual(tous.echecs, []);
+    assert.match(tous.bilan, /17 scénario\(s\) joué\(s\) sur le moteur de référence : 17 réussi\(s\), 0 en échec/);
+    const holdouts = (await import('../src/execution/demarrage.js')).demarrer;
+    const { essai } = await holdouts(join(racine, 'examples/conges'), { catalogue: CATALOGUE });
+    for (const s of essai.scenarios.filter((x) => x.holdout)) {
+      assert.ok(!tous.reussis.includes(s.id), `${s.id} ne doit pas être joué`);
+      await assert.rejects(session.jouerScenarios({ scenario: s.id }), /scénario inconnu/);
+    }
+    assert.deepEqual((await session.jouerScenarios({ fonctionnalite: 'gerer-soldes' })).reussis, ['conges:tenir-les-soldes', 'conges:jours-feries']);
+    assert.deepEqual((await session.jouerScenarios({ scenario: 'demande-nominale' })).reussis, ['conges:demande-nominale']);
+    await assert.rejects(session.jouerScenarios({ fonctionnalite: 'inconnue' }), /aucun scénario/);
+  });
+
+  test('un échec donne le scénario, l\'étape et l\'écart ; une proposition en attente se joue avant acceptation', async () => {
+    const session = ouvrirSession(copieConges('jouer-proposition'), { catalogue: CATALOGUE });
+    const p = await session.proposer({
+      demande: 'Vérifier qu\'un agent ne voit pas les soldes des autres', perimetre: [{ module: 'conges', fonctionnalite: 'gerer-soldes' }],
+      operations: [{ op: 'ajouterScenario', module: 'conges', fonctionnalite: 'gerer-soldes', pourquoi: 'sonde',
+        scenario: { id: 'sonde-solde', label: 'Awa modifie les droits de son solde', steps: [{ as: 'awa', update: 'solde-awa', with: { droits: 99 }, expect: { values: { droits: 99 } } }] } }],
+    });
+    assert.deepEqual(p.lignes[0].signalements, []);
+    const bilan = await session.jouerScenarios({ proposition: p.id, scenario: 'sonde-solde' });
+    assert.equal(bilan.proposition, p.id);
+    assert.equal(bilan.joues, 1);
+    assert.equal(bilan.echecs.length, 1);
+    const [echec] = bilan.echecs;
+    assert.equal(echec.scenario, 'conges:sonde-solde');
+    assert.ok(echec.erreur || echec.etape, JSON.stringify(echec));
+    assert.match(bilan.bilan, /✘ conges:sonde-solde/);
+    // Rien n'a été écrit : le scénario n'existe pas dans le projet.
+    await assert.rejects(session.jouerScenarios({ scenario: 'sonde-solde' }), /scénario inconnu/);
+    await session.refuser(p.id);
+    await assert.rejects(session.jouerScenarios({ proposition: p.id }), /est refusée/);
+  });
+
+  test('projet invalide : pas de jeu, les erreurs sont rendues', async () => {
+    const session = ouvrirSession(copieConges('jouer-invalide'), { catalogue: CATALOGUE });
+    const p = await session.proposer({ demande: 'x', perimetre: [{ module: 'conges' }], operations: [{ op: 'modifierAttribut', module: 'conges', entite: 'DemandeConge', attribut: 'statut', changements: { enum: 'Inconnue' }, pourquoi: 'x' }] });
+    const bilan = await session.jouerScenarios({ proposition: p.id });
+    assert.equal(bilan.valide, false);
+    assert.ok(bilan.erreurs.length > 0 && bilan.erreurs[0].lieu);
+  });
+
+  test('masquage des tenus à l\'écart et refus des opérations génériques sur les scénarios', async () => {
+    const { masquerTenusAEcart, verifierPourAssistant } = await import('../src/assistant/scenarios.js');
+    const fichier = 'modules/conges/features/saisir-demandes/scenarios.json';
+    const contenu = JSON.parse(readFileSync(join(racine, 'examples/conges', fichier), 'utf8'));
+    const vu = masquerTenusAEcart(fichier, contenu);
+    assert.ok(vu.scenarios.every((s) => !s.holdout));
+    assert.ok(vu.scenarios.length < contenu.scenarios.length);
+    assert.match(vu._tenusAEcart, /masqué/);
+    assert.equal(masquerTenusAEcart('modules/conges/domain.json', contenu), contenu);
+    assert.throws(() => verifierPourAssistant({ operations: [{ op: 'remplacer', fichier, chemin: '', valeur: {} }] }), /ajouterScenario/);
+    verifierPourAssistant({ operations: [{ op: 'ajouter', fichier: 'modules/conges/notifications.json', chemin: '/notifications/x', valeur: {} }] });
+  });
+});
+
+describe('périmètre des nouvelles opérations', () => {
+  const espace = (() => { const d = copie('perimetre'); return ouvrirSession(d, { catalogue: CATALOGUE }).espace; })();
+  test('un écran, une règle ou un scénario désigné par son nom est rattaché à sa fonctionnalité', () => {
+    assert.deepEqual(cibleDe({ op: 'ajouterComposant', module: 'reservations', ecran: 'salle-list' }, espace), { module: 'reservations', fonctionnalite: 'gerer-salles' });
+    assert.deepEqual(cibleDe({ op: 'modifierRegle', module: 'reservations', regle: 'capaciteMax' }, espace), { module: 'reservations', regle: 'capaciteMax', fonctionnalite: 'reserver-salle' });
+    assert.deepEqual(cibleDe({ op: 'ajouterPersona', persona: 'x' }), { module: null, fichier: 'trial.json' });
+    assert.deepEqual(cibleDe({ op: 'ajouterGroupeMenu', groupe: 'x' }), { module: null, fichier: 'app.json' });
+    assert.deepEqual(cibleDe({ op: 'modifierDroits', module: 'reservations', role: 'directeur', entite: 'Salle' }), { module: 'reservations', entite: 'Salle', role: 'directeur' });
+    assert.ok(dansPerimetre({ op: 'retirerComposant', module: 'reservations', ecran: 'salle-list', composant: '/content/0' }, [{ module: 'reservations', fonctionnalite: 'gerer-salles' }], espace));
+    assert.ok(!dansPerimetre({ op: 'retirerComposant', module: 'reservations', ecran: 'salle-list', composant: '/content/0' }, [{ module: 'reservations', fonctionnalite: 'reserver-salle' }], espace));
+    assert.ok(!dansPerimetre({ op: 'modifierDroits', module: 'reservations', role: 'directeur', entite: 'Salle' }, [{ module: 'reservations', entite: 'Salle' }]), 'les droits demandent le rôle dans le périmètre');
   });
 });

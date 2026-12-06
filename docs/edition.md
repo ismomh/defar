@@ -44,7 +44,31 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterRole` | `module`, `role`, `label`, `description`, `fonctionnalites`, `entites` (droits, forme de `roles.json`) |
 | `exporter` | `module`, `genre` (`entite`, `role`, `regle`, `evenement`), `element`, `acces` (entité : `read` ou `write`) |
 | `ajouterRoleApplication` | `role`, `label`, `description`, `inclut` (`module:rôle`) — rôle applicatif du manifeste |
-| `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour ce qui n'a pas encore d'opération typée (écrans, workflows…) |
+| `modifierDroits` | `module`, `role` (existant), `entite`, `acces` (`read`, `write`, `none`), `attributs` (`{ membre: accès }`, `null` retire l'exception), `filtre` (`{ rule, … }`, `null` le retire), `creation`, `modification`, `suppression` (`false` retire ce droit à un accès `write`, `null` le rétablit) — droits d'un rôle existant ; forme courte (`"read"`) quand il ne reste que l'accès |
+| `retirerDroits` | `module`, `role`, `entite` |
+| `ajouterEcran` | `module`, `fonctionnalite`, `ecran` (identifiant, nom du fichier), `titre`, `gabarit` (`form`), `entite`, `description`, `contenu` (composants wf) |
+| `modifierEcran` | `module`, `ecran`, `changements` (`title`, `description`, `template`, `entity`) |
+| `ajouterComposant` | `module`, `ecran`, `parent` (pointeur JSON du composant parent dans l'écran ; vide = racine), `slot` (emplacement nommé du parent), `position` (défaut : à la fin), `composant` (objet à une clé) |
+| `retirerComposant` | `module`, `ecran`, `composant` (pointeur JSON, ex. `/content/1/card/content/0`) |
+| `deplacerComposant` | `module`, `ecran`, `composant`, `parent`, `slot`, `position` (rang dans la liste de destination, le composant une fois retiré) |
+| `modifierComposant` | `module`, `ecran`, `composant`, `changements` (`null` retire un attribut ; les enfants se modifient un par un), `type` (nouveau type) |
+| `ajouterWorkflow` | `module`, `fonctionnalite`, `entite`, `attributEtat` (énumération), `initial`, `label`, `final`, `modifiables`, `fichier` (`workflow.json`) |
+| `ajouterEtat` | `module`, `fonctionnalite`, `code`, `label`, `final`, `modifiable` — ajoute la valeur à l'énumération de l'attribut d'état |
+| `ajouterTransition` | `module`, `fonctionnalite`, `transition` (forme du workflow), `position` — états connus exigés |
+| `modifierTransition` | `module`, `fonctionnalite`, `transition` (identifiant), `changements` (`null` retire) |
+| `ajouterEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `etape` (`approver` exigé), `position`, `nouveauCircuit` (pour créer le circuit) |
+| `ajouterRegle` | `module`, `fonctionnalite`, `regle`, `definition` (forme de `rules.json`) — crée `rules.json` au besoin ; nom unique dans le module |
+| `modifierRegle` | `module`, `regle`, `changements` — la règle est cherchée dans toutes les fonctionnalités |
+| `ajouterScenario` | `module`, `fonctionnalite`, `scenario` (au moins une étape), `position` — crée `scenarios.json` au besoin ; identifiant unique dans le module |
+| `ajouterEtape` | `module`, `scenario`, `etape`, `position` |
+| `ajouterEnregistrement` | `module`, `jeu` (fichier `data/<jeu>.json`), `entite` (pour créer le jeu), `sorte` (`sample` par défaut, ou `seed`), `valeurs` ; sans `module`, une ligne des données propres du jeu d'essai (`trial.json`, `data`), `entite` qualifiée (`rh-socle:Agent`) |
+| `ajouterPersona`, `modifierPersona` | `persona`, `label`, `login`, `roles` (rôles applicatifs connus) ; `changements` pour la modification |
+| `definirHorloge` | `horloge` (`2027-01-04T08:00`) — horloge du jeu d'essai |
+| `ajouterNotification` | `module`, `notification`, `definition` (forme de `notifications.json`) |
+| `ajouterEntreeMenu` | `module`, `fonctionnalite`, `entree` (`id`, `label`, `icon`, `category`, `screen` existant), `position` |
+| `ajouterGroupeMenu` | `groupe`, `icone`, `depuis` (module) ou `entrees` (`module:entrée`), `position` — complète un groupe existant |
+| `definirAuthentification` | `fournisseur`, `entite` (qualifiée), `login`, `email`, `parametres` — `auth` de `app.json` |
+| `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour les rares cas sans opération typée. L'assistant ne peut pas s'en servir sur un fichier de scénarios (il ne voit pas les scénarios tenus à l'écart) |
 
 Une opération générique ne vise qu'un fichier `.json` du projet : chemin relatif, sans `..` ni dossier caché (`cheminDeProjetValide`, `src/espace.js`, vérifié aussi par `ecrireEspace`). L'espace ignore les dossiers cachés (`.defar/`, `.git`).
 
@@ -83,6 +107,7 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 | `regle`, `cle-regle` | Règle du module, ou `module:règle` |
 | `element`, `cle-element` | Chemin d'élément (`entities.Salle.attributes`, `entities.Salle.attributes.nom`, `rules.capaciteMax`, `roles.responsable.DemandeAchat`) |
 | `cle-element-qualifie` | Clé `module:chemin d'élément` (`reservations:rules.pasDeChevauchement`, dans `provenance.json`) |
+| `element-qualifie` | Valeur `module:chemin d'élément` (`conges:rules.soldeSuffisant`, dans `realizedBy` de `requirements.json`) |
 | `tri` | Chemins précédés ou non de `-` |
 | `modele` | Texte à `{{chemins}}` (objet et corps d'une notification) |
 | `appel-regle`, `parametres-regle` | Appel `{ rule, …paramètres }` : les paramètres déclarés `field` par la règle nomment un membre |
@@ -94,7 +119,7 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 
 Les chemins sont suivis relation par relation, et à travers les attributs de type `reference`. Renommer `capacite` dans `Salle` met aussi à jour `{ "var": "salle.capacite" }` dans une règle sur `Reservation` ; renommer `plafond` dans `CategorieAchat` met à jour `categorie.plafond` dans une règle sur `DemandeAchat`, où `categorie` est un attribut `reference`.
 
-**Blocs de l'exécution.** Les références des jeux de données (entité, membres des lignes, lignes des compositions), des modèles de notification (entité, `{{chemins}}`), des scénarios (entités de `given` et des étapes, membres de `given`, `with`, `expect.values` et `expect.hidden`, règle `filter`, `covers`) et des registres `provenance.json` (`<module>/implementations/<cible>/provenance.json`) sont dans `REFERENCES_NOYAU`. `trial.json` ne cite que des rôles applicatifs et des logins, qu'aucun renommage ne touche encore.
+**Blocs de l'exécution.** Les références des jeux de données (entité, membres des lignes, lignes des compositions), des modèles de notification (entité, `{{chemins}}`), des scénarios (entités de `given` et des étapes, membres de `given`, `with`, `expect.values` et `expect.hidden`, règle `filter`, `covers`) des registres `provenance.json` (`<module>/implementations/<cible>/provenance.json`) et du besoin (`requirements.json` : `realizedBy` des exigences et des hypothèses) sont dans `REFERENCES_NOYAU`. Les scénarios cités par `verifiedBy` ne se renomment pas (aucune opération ne renomme un scénario). `trial.json` ne cite que des rôles applicatifs et des logins, qu'aucun renommage ne touche encore.
 
 **Types d'éléments.** Un module qui fournit un type déclare ses références dans `elementTypes.<type>.references`, dans le même format : `business-lifecycle` le fait pour `workflow` (rôles des transitions, variables des conditions, règles d'approbateur…). Le noyau renomme ainsi dans un workflow sans en connaître la structure.
 
@@ -125,7 +150,7 @@ Champs :
 
 Un renommage du journal compte pour un seul changement : il est rejoué sur l'état d'origine avant la comparaison du reste.
 
-Comparaison dédiée : domaine (entités, attributs, relations, listes), rôles (accès, droits), règles, événements, abonnements, notifications, scénarios, fonctionnalités (menus, API), écrans (un changement par composant ajouté, retiré ou modifié, situé par le composant englobant qui porte un titre ; les listes sont alignées, de sorte qu'une insertion au milieu ne se lit pas comme une cascade de modifications ; un composant n'est apparié à sa nouvelle version que par son identité (attribut relié, transition, opération, libellé), jamais un champ avec un champ relié à un autre attribut ; un composant retiré ici et ajouté tel quel ailleurs est « déplacé » ; un composant retiré ou ajouté nomme son contenu ; un composant modifié est nommé par son ancien libellé), workflows (un changement par fait : champ exigé, rôle, état de départ ou d'arrivée, condition, circuit, actions de fin, ordre des transitions, étapes des circuits, renommage d'une étape). Une liste de valeurs simples (colonnes, rôles, états) se résume par ce qui entre et ce qui sort ; deux valeurs différentes au libellé identique ne s'affichent pas « X → X ». Un fichier modifié dont aucun comparateur ne sait rien dire donne quand même un changement (« modification de forme (ordre ou écriture), voir le détail technique »). Les autres fichiers (manifeste, descripteur de module, éléments d'autres types, jeux de données) sont résumés propriété par propriété (« Modification du manifeste du projet : description « … » ajoutée. »).
+Comparaison dédiée : domaine (entités, attributs, relations, listes), rôles (accès, droits : « lecture et écriture (création et modification, sans suppression), sauf Capacité : lecture »), jeux de données (« Ajout des données d'essai « soldes » sur « Solde de congé », 5 lignes. », une ligne ajoutée, retirée ou modifiée, données d'essai et de référence distinguées), jeu d'essai (horloge, personas, données propres par entité), règles, événements, abonnements, notifications, scénarios, fonctionnalités (menus, API), écrans (un changement par composant ajouté, retiré ou modifié, situé par le composant englobant qui porte un titre ; les listes sont alignées, de sorte qu'une insertion au milieu ne se lit pas comme une cascade de modifications ; un composant n'est apparié à sa nouvelle version que par son identité (attribut relié, transition, opération, libellé), jamais un champ avec un champ relié à un autre attribut ; un composant retiré ici et ajouté tel quel ailleurs est « déplacé » ; un composant retiré ou ajouté nomme son contenu ; un composant modifié est nommé par son ancien libellé), workflows (un changement par fait : champ exigé, rôle, état de départ ou d'arrivée, condition, circuit, actions de fin, ordre des transitions, étapes des circuits, renommage d'une étape). Une liste de valeurs simples (colonnes, rôles, états) se résume par ce qui entre et ce qui sort ; deux valeurs différentes au libellé identique ne s'affichent pas « X → X ». Deux écrans de même titre dans un module sont distingués par leur identifiant (« « Salles » (salle-archives) »). Un fichier créé vide (domaine et rôles d'un nouveau module) est une création (« fichier créé, encore vide »). Un fichier modifié dont aucun comparateur ne sait rien dire donne quand même un changement (« modification de forme (ordre ou écriture), voir le détail technique »). Les autres fichiers (manifeste, descripteur de module, éléments d'autres types, jeux de données) sont résumés propriété par propriété (« Modification du manifeste du projet : description « … » ajoutée. »).
 
 ## Lieux lisibles
 
@@ -137,7 +162,7 @@ Usages : `avecLieux` (`src/anomalies.js`) ajoute un champ `lieu` aux anomalies i
 
 - Renommage limité aux entités, membres, rôles et règles ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs.
 - Les fichiers des parties à implémenter (`<module>/implementations/<cible>/rules.capaciteMax.js`…) ne sont pas dans l'espace (seuls les fichiers JSON le sont) : un renommage met à jour leur clé dans `provenance.json`, mais ni le nom du fichier ni son contenu. Il faut les renommer à part.
-- Pas encore d'opérations typées pour les écrans et les workflows (opérations génériques par pointeur) ; leurs changements sont toutefois résumés en termes du modèle. Les autres types d'éléments que `workflow` sont résumés propriété par propriété.
+- Opérations typées pour les écrans, workflows, règles, scénarios, données, personas, droits, notifications, menus et authentification ; restent génériques : abonnements, événements, API d'une fonctionnalité, contraintes d'entité, suppression d'un écran, d'une règle ou d'un scénario. Les autres types d'éléments que `workflow` sont résumés propriété par propriété.
 - Les résumés ne disent pas encore si un changement sort du périmètre d'une demande ni s'il a été ajouté par hypothèse : il faudra comparer les changements au périmètre annoncé par l'assistant.
 - La validation des éléments d'un type fourni par un module local reste lue sur le disque pour son validateur JavaScript.
 - La mise en forme manuelle des fichiers réécrits est perdue.

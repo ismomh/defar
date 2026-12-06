@@ -1,0 +1,1 @@
+{ "requirements": [ { "id": "E1", "text": "Une exigence.", "realizedBy": ["reservations:rules.pasDeChevauchement", "reservations:rules.pasDeChevauchement"] } ] }

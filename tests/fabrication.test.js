@@ -4,6 +4,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../src/projet.js';
@@ -15,7 +16,7 @@ import { transportLocal } from '../src/execution/scenarios.js';
 import { fabriquer, RANGS } from '../src/fabrication/chaine.js';
 import { bonEnMarkdown } from '../src/fabrication/bon.js';
 import { jouerControles, rapportControles } from '../src/fabrication/controles.js';
-import { implementer } from '../src/fabrication/implementer.js';
+import { implementer, ordonnerParDependances } from '../src/fabrication/implementer.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const PROJET = join(racine, 'examples/gestion-salles');
@@ -23,6 +24,16 @@ const CATALOGUE = join(racine, 'examples/catalogue');
 const ILOT = 'modules/reservations/implementations/reference/rules.pasDeChevauchement.js';
 const SCENARIOS = 'modules/reservations/features/reserver-salle/scenarios.json';
 const agentDe = (nom) => `node ${join(racine, 'tests/fabrication/agents', `${nom}.mjs`)}`;
+const CIBLE_ESSAI = join(racine, 'tests/fabrication/cible-essai.mjs');
+
+/** Copie de travail de examples/conges (et du catalogue). */
+function copieConges(nom) {
+  const dossier = join(temporaire, nom);
+  const projet = join(dossier, 'projet');
+  cpSync(join(racine, 'examples/conges'), projet, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
+  cpSync(CATALOGUE, join(dossier, 'catalogue'), { recursive: true });
+  return { projet, catalogue: join(dossier, 'catalogue'), sortie: join(dossier, 'sortie'), atelier: join(dossier, 'atelier') };
+}
 
 let temporaire;
 before(() => { temporaire = mkdtempSync(join(tmpdir(), 'defar-test-fabrication-')); });
@@ -58,6 +69,8 @@ describe('chaîne de fabrication', () => {
     assert.ok(bon.reserves.some((r) => r.includes('liberer-salles-agent-parti') && r.includes('tenu à l\'écart')));
     assert.ok(bon.reserves.some((r) => r.includes('Module du catalogue « rh-socle »') && r.includes('rh-socle:rules.managerOf')));
     assert.ok(bon.reserves.some((r) => r.includes('Cible « reference »')));
+    // Sans requirements.json, le bon ne parle ni d'exigences ni d'hypothèses.
+    assert.ok(!('exigences' in bon) && !('hypotheses' in bon));
 
     // Le bon est écrit, lisible, et l'application assemblée garde le modèle exécuté.
     const ecrit = JSON.parse(readFileSync(join(c.sortie, 'bon-de-livraison.json'), 'utf8'));
@@ -67,6 +80,7 @@ describe('chaîne de fabrication', () => {
     for (const attendu of ['# Bon de livraison — Gestion des salles 0.1.0', '**Conforme avec réserves**', '## Ce qui a été vérifié', '## Parties à implémenter', '## Réserves', '## Hors du champ de cette vérification', '## Signatures']) {
       assert.ok(markdown.includes(attendu), attendu);
     }
+    assert.ok(!markdown.includes('## Exigences du besoin') && !markdown.includes('## Hypothèses à confirmer'));
     assert.equal(JSON.parse(readFileSync(join(c.sortie, 'application/modele.json'), 'utf8')).format, 'defar-modele/1');
   });
 
@@ -110,6 +124,76 @@ describe('chaîne de fabrication', () => {
     const bon = await fabriquer({ dossierProjet: PROJET, catalogue: CATALOGUE, cible: 'inconnue' });
     assert.equal(bon.rangs[2].statut, 'échoué');
     assert.match(bon.rangs[2].resume, /cible inconnue : inconnue/);
+  });
+});
+
+describe('bon de livraison : exigences et hypothèses (requirements.json)', () => {
+  test('conges : chaque exigence avec ses scénarios verts, chaque hypothèse avec son statut et son scénario', async () => {
+    const c = copieConges('bon-besoin');
+    const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue, sortie: c.sortie });
+    assert.deepEqual(statuts(bon), RANGS.map(() => 'réussi'));
+    assert.equal(bon.verdict, 'conforme avec réserves');
+    assert.equal(bon.exigences.length, 14);
+    assert.ok(bon.exigences.every((e) => e.verdict === 'couverte' && e.scenarios.every((s) => s.ok === true)), JSON.stringify(bon.exigences));
+    const e5 = bon.exigences.find((e) => e.id === 'E5');
+    assert.ok(e5.elements.includes('conges:rules.soldeSuffisant'));
+    assert.deepEqual(e5.scenarios.map((s) => s.id).sort(), ['conges:solde-cas-limites', 'conges:solde-insuffisant', 'conges:solde-revu-a-la-validation', 'conges:tenir-les-soldes']);
+    assert.ok(!bon.reserves.some((r) => r.startsWith('Exigence ')));
+    assert.deepEqual(bon.tracabilite, { rang: 3 });
+    // Toutes les hypothèses de l'IA sont à confirmer : chacune est une réserve, avec le scénario qui la tient.
+    assert.ok(bon.hypotheses.length >= 15);
+    assert.ok(bon.hypotheses.every((h) => h.statut === 'à confirmer' && h.origine === 'assistant'));
+    const h6 = bon.hypotheses.find((h) => /refuser une demande à toute étape/.test(h.texte));
+    assert.deepEqual(h6.scenarios, [{ id: 'conges:refus-motive', ok: true }]);
+    assert.ok(bon.reserves.some((r) => r.startsWith(`Hypothèse ${h6.id} à confirmer par l'analyste (prise par l'assistant ; tenue par conges:refus-motive)`)));
+    assert.ok(bon.reserves.some((r) => /^Hypothèse H\d+ à confirmer .*aucun scénario ne la tient/.test(r)));
+    assert.equal(bon.reserves.filter((r) => r.startsWith('Hypothèse ')).length, bon.hypotheses.length);
+    const markdown = readFileSync(join(c.sortie, 'bon-de-livraison.md'), 'utf8');
+    assert.ok(markdown.includes('## Exigences du besoin'));
+    assert.ok(markdown.includes('14 exigence(s) couverte(s) sur 14'));
+    assert.ok(markdown.includes('couverte par 4 scénario(s) vert(s)'));
+    assert.ok(markdown.includes('## Hypothèses à confirmer'));
+    assert.ok(markdown.indexOf('## Hypothèses à confirmer') < markdown.indexOf('## Réserves'));
+  });
+
+  test('une exigence sans scénario vert et une hypothèse non confirmée sont des réserves ; une hypothèse confirmée ne l\'est pas', async () => {
+    const c = copieConges('bon-besoin-reserves');
+    const chemin = join(c.projet, 'requirements.json');
+    const besoin = JSON.parse(readFileSync(chemin, 'utf8'));
+    delete besoin.requirements[11].verifiedBy; // E12 : la DRH voit toutes les demandes
+    for (const h of besoin.assumptions) h.status = 'confirmed';
+    besoin.assumptions[3].status = 'toConfirm'; // H4, qu'aucun scénario ne tient
+    writeFileSync(chemin, JSON.stringify(besoin, null, 2));
+    const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue });
+    assert.equal(bon.verdict, 'conforme avec réserves');
+    assert.equal(bon.exigences.find((e) => e.id === 'E12').verdict, 'non couverte');
+    assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Exigence ')), ['Exigence E12 non couverte : aucun scénario vert ne la vérifie — « La DRH voit toutes les demandes. »']);
+    // L'avertissement du validateur n'est pas compté deux fois.
+    assert.ok(!bon.reserves.some((r) => r.includes('exigence-sans-scenario')));
+    assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Hypothèse ')).map((r) => r.slice(0, 13)), ['Hypothèse H4 ']);
+    assert.match(bonEnMarkdown(bon), /1 hypothèse\(s\) à confirmer sur 19/);
+  });
+
+  test('une exigence dont un scénario échoue est en échec, et le bon non conforme', async () => {
+    const c = copieConges('bon-besoin-echec');
+    const scenarios = join(c.projet, 'modules/conges/features/gerer-soldes/scenarios.json');
+    const document = JSON.parse(readFileSync(scenarios, 'utf8'));
+    const tenir = document.scenarios.find((s) => s.id === 'tenir-les-soldes');
+    tenir.steps.find((e) => e.expect?.values)?.expect.values && Object.assign(tenir.steps.find((e) => e.expect?.values).expect.values, { annee: 1999 });
+    writeFileSync(scenarios, JSON.stringify(document, null, 2));
+    const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue });
+    assert.equal(bon.verdict, 'non conforme');
+    assert.equal(bon.exigences.find((e) => e.id === 'E13').verdict, 'en échec');
+    // Les scénarios n'ont pas été joués sur l'application : le bon prend ceux du rang 1 et le dit.
+    assert.deepEqual(bon.tracabilite, { rang: 1 });
+    const source = ' sur le moteur de référence (rang 1), l\'application n\'ayant pas joué les scénarios';
+    assert.ok(bon.reserves.includes(`Exigence E13 en échec : conges:tenir-les-soldes échoue(nt)${source} — « La DRH tient les soldes. »`), bon.reserves.join('\n'));
+    // Un scénario rouge suffit, même à côté de scénarios verts : E5 n'est pas couverte.
+    const e5 = bon.exigences.find((e) => e.id === 'E5');
+    assert.equal(e5.verdict, 'en échec');
+    assert.ok(e5.scenarios.some((s) => s.ok === true));
+    assert.ok(bon.reserves.includes(`Exigence E5 en échec : conges:tenir-les-soldes échoue(nt) (3 autre(s) scénario(s) vert(s) ne suffisent pas)${source} — « Le solde de congé annuel de l'agent ne peut pas devenir négatif. »`), bon.reserves.join('\n'));
+    assert.match(bonEnMarkdown(bon), /résultats ci-dessous sont ceux du moteur de référence \(rang 1\)/);
   });
 });
 
@@ -231,6 +315,8 @@ describe('atelier des parties à implémenter', () => {
     assert.equal(provenance[ELEMENT].auteur, 'agent de code');
     assert.equal(provenance[ELEMENT].commande, 'node');
     assert.equal(provenance[ELEMENT].date, '2027-01-04T08:00:00.000Z');
+    assert.equal(provenance[ELEMENT].essais, 1);
+    assert.deepEqual(provenance[ELEMENT].tentatives, [{ tour: 1, essai: 1, date: '2027-01-04T08:00:00.000Z', issue: 'accepté' }]);
 
     // L'agent n'a vu aucun scénario tenu à l'écart, et a bien reçu sa consigne.
     const journal = readFileSync(join(c.atelier, '1', 'agent-essai-1.txt'), 'utf8');
@@ -277,20 +363,112 @@ describe('atelier des parties à implémenter', () => {
     assert.deepEqual(statuts(bon), RANGS.map(() => 'réussi'));
   });
 
-  test("une partie qui dépend d'une autre est reprise une fois l'autre écrite (conges : joursPris somme les joursOuvres)", async () => {
-    const dossier = join(temporaire, 'agent-dependances');
-    const projet = join(dossier, 'projet');
-    cpSync(join(racine, 'examples/conges'), projet, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
-    cpSync(CATALOGUE, join(dossier, 'catalogue'), { recursive: true });
-    const ilots = join(projet, 'modules/conges/implementations/reference');
+  test('ordre des parties : une partie qui en cite une autre passe après elle ; sinon, l\'ordre du modèle', () => {
+    const p = (element, description) => ({ element, description });
+    const { ordre, dependances } = ordonnerParDependances([
+      p('m:entities.Solde.attributes.joursPris', 'Somme des jours ouvrés (joursOuvres) des demandes validées.'),
+      p('m:entities.Demande.attributes.joursOuvres', 'Jours du lundi au vendredi hors jours fériés.'),
+      p('m:rules.soldeSuffisant', 'Les joursOuvres de la demande ne dépassent pas les droits moins joursPris.'),
+      p('m:rules.absences', 'Les demandes validées du mois (joursOuvresMax ne compte pas : ce n\'est pas le même nom).'),
+    ]);
+    assert.deepEqual(ordre.map((x) => x.element.split('.').at(-1)), ['joursOuvres', 'joursPris', 'soldeSuffisant', 'absences']);
+    assert.deepEqual(dependances.get('m:rules.soldeSuffisant'), ['m:entities.Solde.attributes.joursPris', 'm:entities.Demande.attributes.joursOuvres']);
+    assert.deepEqual(dependances.get('m:rules.absences'), []);
+    // Un cycle à trois, plus une partie qui en dépend et une partie libre : chaque partie est prise une
+    // fois, la partie libre d'abord, puis le cycle est rompu à sa première partie dans l'ordre du modèle.
+    const trois = ordonnerParDependances([
+      p('m:rules.a', 'voir c'), p('m:rules.d', 'après a'), p('m:rules.b', 'voir a'), p('m:rules.c', 'voir b'), p('m:rules.e', 'libre'),
+    ]);
+    assert.deepEqual(trois.ordre.map((x) => x.element.slice(8)), ['e', 'a', 'd', 'b', 'c']);
+    // Un cycle garde l'ordre du modèle.
+    const cycle = ordonnerParDependances([p('m:rules.a', 'voir b'), p('m:rules.b', 'voir a')]);
+    assert.deepEqual(cycle.ordre.map((x) => x.element), ['m:rules.a', 'm:rules.b']);
+  });
+
+  test("conges : joursPris, qui somme les joursOuvres, est écrite après joursOuvres, sans tour perdu", async () => {
+    const c = copieConges('agent-dependances');
+    const ilots = join(c.projet, 'modules/conges/implementations/reference');
     const JOURS_PRIS = 'conges:entities.SoldeConge.attributes.joursPris';
     const JOURS_OUVRES = 'conges:entities.DemandeConge.attributes.joursOuvres';
     for (const element of [JOURS_PRIS, JOURS_OUVRES]) rmSync(join(ilots, `${element.slice('conges:'.length)}.js`));
     const suivis = [];
-    const bilan = await implementer({ dossierProjet: projet, catalogue: join(dossier, 'catalogue'), agent: agentDe('conges'), essais: 1, atelier: join(dossier, 'atelier'), suivre: (r) => r.statut !== 'en cours' && suivis.push([r.element, r.statut]) });
-    assert.deepEqual(suivis, [[JOURS_PRIS, 'abandonnée'], [JOURS_OUVRES, 'écrite'], [JOURS_PRIS, 'écrite']]);
+    const bilan = await implementer({ dossierProjet: c.projet, catalogue: c.catalogue, agent: agentDe('conges'), essais: 1, atelier: c.atelier, suivre: (r) => r.statut !== 'en cours' && !r.juge && suivis.push([r.element, r.statut]) });
+    assert.deepEqual(suivis, [[JOURS_OUVRES, 'écrite'], [JOURS_PRIS, 'écrite']]);
     assert.equal(bilan.ok, true, JSON.stringify(bilan.resultats));
-    assert.deepEqual(bilan.resultats.map((r) => [r.element, r.statut]), [[JOURS_PRIS, 'écrite'], [JOURS_OUVRES, 'écrite']]);
+    assert.deepEqual(bilan.resultats.map((r) => [r.element, r.essais]), [[JOURS_OUVRES, 1], [JOURS_PRIS, 1]]);
+  });
+
+  test("une dépendance que la description ne dit pas : reprise après le tour, provenance complète, scénarios tenus à l'écart rejoués en fin d'atelier", async () => {
+    const c = copieConges('agent-reprise');
+    // La description de joursPris ne cite plus joursOuvres : l'atelier ne peut pas deviner l'ordre.
+    const domaine = join(c.projet, 'modules/conges/domain.json');
+    const document = JSON.parse(readFileSync(domaine, 'utf8'));
+    const computed = document.entities.SoldeConge.attributes.joursPris.computed;
+    computed.description = computed.description.replace(' (joursOuvres)', '');
+    writeFileSync(domaine, JSON.stringify(document, null, 2));
+    const ilots = join(c.projet, 'modules/conges/implementations/reference');
+    const JOURS_PRIS = 'conges:entities.SoldeConge.attributes.joursPris';
+    const JOURS_OUVRES = 'conges:entities.DemandeConge.attributes.joursOuvres';
+    const SOLDE = 'conges:rules.soldeSuffisant';
+    for (const element of [JOURS_PRIS, JOURS_OUVRES, SOLDE]) rmSync(join(ilots, `${element.slice('conges:'.length)}.js`));
+    const suivis = [];
+    const bilan = await implementer({ dossierProjet: c.projet, catalogue: c.catalogue, agent: agentDe('conges'), essais: 1, atelier: c.atelier, maintenant: () => new Date('2027-01-04T08:00:00Z'), suivre: (r) => r.statut !== 'en cours' && suivis.push([r.element, r.statut, Boolean(r.juge)]) });
+    assert.equal(bilan.ok, true, JSON.stringify(bilan.resultats));
+    // Premier tour : joursPris et soldeSuffisant abandonnées (leurs scénarios visibles lisent des jours ouvrés
+    // que personne ne calcule encore), joursOuvres écrite ; second tour : les deux reprises. Les scénarios
+    // tenus à l'écart ne sont joués qu'à la fin, pour toutes les parties à la fois (solde-cas-limites couvre
+    // soldeSuffisant et joursPris : jugé plus tôt, il aurait mis soldeSuffisant « à revoir »).
+    assert.deepEqual(suivis, [
+      [JOURS_PRIS, 'abandonnée', false], [JOURS_OUVRES, 'écrite', false], [SOLDE, 'abandonnée', false], [JOURS_PRIS, 'écrite', false], [SOLDE, 'écrite', false],
+      [JOURS_PRIS, 'écrite', true], [JOURS_OUVRES, 'écrite', true], [SOLDE, 'écrite', true],
+    ]);
+    const parElement = Object.fromEntries(bilan.resultats.map((r) => [r.element, r]));
+    assert.deepEqual(parElement[SOLDE].scenariosEcartes, { total: 1, reussis: 1 });
+    assert.deepEqual(parElement[JOURS_PRIS].scenariosEcartes, { total: 1, reussis: 1 });
+    // La provenance de joursPris compte les deux tentatives, celle du tour abandonné comprise.
+    const provenance = JSON.parse(readFileSync(join(ilots, 'provenance.json'), 'utf8'));
+    assert.equal(provenance[JOURS_PRIS].essais, 2);
+    assert.deepEqual(provenance[JOURS_PRIS].tentatives.map((t) => [t.tour, t.essai, t.issue]), [[1, 1, 'refusé'], [2, 1, 'accepté']]);
+    assert.match(provenance[JOURS_PRIS].tentatives[0].motif, /scénario\(s\) visible\(s\) en échec/);
+    assert.equal(parElement[JOURS_PRIS].essais, 2);
+    assert.deepEqual(provenance[SOLDE].tentatives.map((t) => [t.tour, t.issue]), [[1, 'refusé'], [2, 'accepté']]);
+    assert.equal(provenance[JOURS_OUVRES].essais, 1);
+    // Le besoin de la copie de travail ne cite plus les scénarios tenus à l'écart : l'agent n'en voit pas le nom.
+    const besoinVu = readFileSync(join(c.atelier, '1', 'atelier', 'projet', 'requirements.json'), 'utf8');
+    assert.ok(!besoinVu.includes('solde-cas-limites') && !besoinVu.includes('jours-ouvres-cas-limites'));
+    assert.ok(besoinVu.includes('conges:solde-insuffisant'));
+  });
+
+  test("sur une cible qui sait construire un îlot seul : la construction est le premier contrôle, et la consigne dit comment jouer la cible", async () => {
+    const c = copie('agent-construction');
+    rmSync(join(c.projet, ILOT));
+    const bilan = await implementer({ dossierProjet: c.projet, catalogue: c.catalogue, cible: CIBLE_ESSAI, agent: agentDe('construit-mal'), atelier: c.atelier, maintenant: () => new Date('2027-01-04T08:00:00Z') });
+    assert.equal(bilan.ok, true, JSON.stringify(bilan.resultats));
+    assert.deepEqual(bilan.resultats.map((r) => [r.element, r.statut, r.essais]), [[ELEMENT, 'écrite', 2]]);
+    assert.deepEqual(bilan.resultats[0].scenariosEcartes, { total: 2, reussis: 2 });
+    assert.match(readFileSync(join(c.atelier, '1', 'construction-essai-1.txt'), 'utf8'), /erreur : symbole introuvable/);
+    const provenance = JSON.parse(readFileSync(join(c.projet, 'modules/reservations/implementations/reference/provenance.json'), 'utf8'));
+    assert.deepEqual(provenance[ELEMENT].tentatives.map((t) => [t.essai, t.issue, t.motif ?? null]), [[1, 'refusé', 'le fichier ne se construit pas sur la cible essai'], [2, 'accepté', null]]);
+    const consigne = readFileSync(join(c.atelier, '1', 'atelier', 'CONSIGNE.md'), 'utf8');
+    assert.ok(consigne.includes('Ton travail est jugé sur la cible **essai**'));
+    assert.ok(consigne.includes(`--cible ${CIBLE_ESSAI} --ilot projet/modules/reservations/implementations/reference/rules.pasDeChevauchement.js`));
+    assert.ok(consigne.includes(`--cible ${CIBLE_ESSAI} --seulement reservations:double-reservation-refusee`));
+    assert.ok(consigne.includes('elle n\'exécute pas ton fichier'));
+  });
+
+  test('la commande des scénarios joue une cible (--cible) et construit un îlot seul (--ilot)', () => {
+    const lancer = (...args) => spawnSync('node', [join(racine, 'bin/scenarios.js'), PROJET, '-c', CATALOGUE, '--cible', CIBLE_ESSAI, ...args], { encoding: 'utf8' });
+    const scenarios = lancer('--seulement', 'double-reservation-refusee');
+    assert.equal(scenarios.status, 0, scenarios.stdout + scenarios.stderr);
+    assert.match(scenarios.stdout, /1 scénario\(s\) : 1 réussi\(s\), 0 en échec/);
+    const bon = lancer('--ilot', join(PROJET, ILOT));
+    assert.equal(bon.status, 0, bon.stdout + bon.stderr);
+    assert.match(bon.stdout, /se construit sur la cible essai/);
+    const fautif = join(temporaire, 'ilot-fautif.js');
+    writeFileSync(fautif, '// NE SE CONSTRUIT PAS\n');
+    const mauvais = lancer('--ilot', fautif);
+    assert.equal(mauvais.status, 1);
+    assert.match(mauvais.stdout, /ilot-fautif\.js:1: erreur : symbole introuvable[^]*ne se construit pas sur la cible essai/);
   });
 
   test('un agent complaisant est refusé par les scénarios visibles, et rien n\'entre dans le projet', async () => {

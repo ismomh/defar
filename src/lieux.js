@@ -234,6 +234,10 @@ export function decrireLieu(fichier, chemin = '', lire = () => undefined) {
   if (fichier === 'trial.json') {
     ajouter('Jeu d\'essai');
     if (s[0] === 'personas' && s[1]) ajouter(`persona ${guillemets(doc?.personas?.[s[1]]?.label ?? s[1])}`);
+    else if (s[0] === 'data' && s[1] !== undefined) {
+      ajouter(`données propres ${guillemets(doc?.data?.[s[1]]?.entity ?? Number(s[1]) + 1)}`);
+      if (s[2] === 'rows' && s[3] !== undefined) ajouter(`ligne n° ${Number(s[3]) + 1}`);
+    }
     return parties.join(', ');
   }
   const m = /^modules\/([^/]+)\/(.+)$/.exec(fichier);
@@ -274,7 +278,8 @@ export function decrireLieu(fichier, chemin = '', lire = () => undefined) {
   } else if (reste === 'notifications.json') {
     ajouter(s[0] === 'notifications' && s[1] ? `Notification ${guillemets(doc?.notifications?.[s[1]]?.label ?? s[1])}` : `Notifications du module ${guillemets(L.module(module))}`);
   } else if (/^data\/[^/]+\.json$/.test(reste)) {
-    ajouter(`Données de référence ${guillemets(derniere(reste).replace(/\.json$/, ''))}`);
+    ajouter(`${doc?.kind === 'sample' ? 'Données d\'essai' : 'Données de référence'} ${guillemets(derniere(reste).replace(/\.json$/, ''))}`);
+    if (s[0] === 'rows' && s[1] !== undefined) ajouter(`ligne n° ${Number(s[1]) + 1}`);
   } else if (/^implementations\//.test(reste)) {
     ajouter('Provenance des parties à implémenter');
   } else if (f) {

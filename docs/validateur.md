@@ -121,6 +121,10 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `cible-manquante` | scenarios.json | Une étape `transition` désigne son instance (`on`) |
 | `a-implementer-sans-scenario` ⚠ | domain.json, roles.json, rules.json, subscriptions.json | Chaque partie à implémenter d'un module local est citée par le `covers` d'un scénario (quand le module a des scénarios) |
 | `role-inatteignable` ⚠ | roles.json | Chaque rôle d'un module local est inclus dans un rôle applicatif |
+| `reference-inconnue` | requirements.json | Chaque élément de `realizedBy` existe dans son module (module du projet, élément de la bonne catégorie) |
+| `scenario-inconnu` | requirements.json | Chaque scénario de `verifiedBy` existe dans son module |
+| `id-en-double`, `exigence-inconnue` | requirements.json | Numéros d'exigence et d'hypothèse uniques ; une hypothèse ne cite que des exigences du fichier |
+| `exigence-sans-scenario` ⚠, `exigence-non-realisee` ⚠ | requirements.json | Chaque exigence est vérifiée par au moins un scénario et réalisée par au moins un élément |
 
 Corrections apportées le 5 décembre 2026 en écrivant ces tests :
 
@@ -146,6 +150,7 @@ Une variable qui traverse des relations (`salle.capacite`) est vérifiée à cha
 
 - sources des règles (simple libellé `source`, sans schéma) ;
 - les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent ;
+- `requirements.json` (besoin et traçabilité) est vérifié par `src/validateur-besoin.js`, après les modules ; tests par mutation de `examples/conges` dans `tests/besoin.test.js`.
 - `provenance.json` et les fichiers des parties à implémenter n'ont pas de schéma : la chaîne de fabrication les lit (voir [`fabrication.md`](fabrication.md)), le validateur ne les contrôle pas.
 
 ## Visibilité des entités

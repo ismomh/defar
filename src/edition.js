@@ -3,8 +3,9 @@
 // et l'assistant IA (sous forme d'appels d'outils). Elles ne s'appliquent qu'aux modules locaux.
 import { cheminDeProjetValide, clonerEspace, validerEspace } from './espace.js';
 import { renommerDansEspace } from './references.js';
-import { segments, ajouter, remplacer, supprimer } from './pointeurs.js';
+import { segments, lire as lirePointeur, ajouter, remplacer, supprimer } from './pointeurs.js';
 import { comparer } from './comparaison.js';
+import { estNoeud, proprietesNoeud } from './lieux.js';
 
 /** Erreur levée quand une opération ne peut pas s'appliquer ; le message est destiné à l'analyste. */
 export class ErreurEdition extends Error {
@@ -62,6 +63,139 @@ function manifeste(espace) {
 /** Nom de projet, de module ou de fonctionnalité : minuscules, chiffres et tirets (kebab-case). */
 function verifierNom(nom, quoi) {
   if (typeof nom !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(nom)) echec(`le nom de ${quoi} « ${nom} » doit être en minuscules, chiffres et tirets (ex. gestion-conges)`);
+}
+
+
+// ---------------------------------------------------------------- fonctionnalités, écrans, éléments
+
+const SCHEMAS = {
+  screen: 'https://fabrique.local/schemas/screen/v1.json',
+  rules: 'https://fabrique.local/schemas/rules/v1.json',
+  scenarios: 'https://fabrique.local/schemas/scenarios/v1.json',
+  data: 'https://fabrique.local/schemas/data/v1.json',
+  notifications: 'https://fabrique.local/schemas/notifications/v1.json',
+  trial: 'https://fabrique.local/schemas/trial/v1.json',
+  workflow: 'https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json',
+};
+
+/** Vérifie qu'une fonctionnalité existe dans un module local ; rend le chemin de son dossier. */
+function dossierFonctionnalite(espace, module, fonctionnalite) {
+  const desc = espace.fichiers.get(fichierModule(espace, module, 'module.json'));
+  if (!(desc.features ?? []).includes(fonctionnalite)) echec(`la fonctionnalité « ${fonctionnalite} » n'existe pas dans le module « ${module} »`);
+  return `modules/${module}/features/${fonctionnalite}`;
+}
+
+/** Fichiers d'un module dont le chemin, sous features/<f>/, vérifie un motif : [chemin, fonctionnalité, document]. */
+function fichiersDesFonctionnalites(espace, module, motif) {
+  fichierModule(espace, module, 'module.json');
+  const prefixe = `modules/${module}/features/`;
+  return [...espace.fichiers].flatMap(([f, doc]) => {
+    if (!f.startsWith(prefixe)) return [];
+    const [fct, ...reste] = f.slice(prefixe.length).split('/');
+    return motif.test(reste.join('/')) ? [[f, fct, doc]] : [];
+  });
+}
+
+/** Écran d'un module, cherché par son identifiant dans toutes ses fonctionnalités. */
+function ecranDe(espace, module, ecran) {
+  const trouves = fichiersDesFonctionnalites(espace, module, new RegExp(`^screens/${ecran.replace(/[^a-z0-9-]/g, '')}\\.json$`));
+  if (!trouves.length) echec(`l'écran « ${ecran} » n'existe pas dans le module « ${module} »`);
+  return trouves[0][2];
+}
+
+/** Composant d'un écran désigné par un pointeur JSON (« /content/1/card/content/0 ») : [liste qui le contient, indice]. */
+function composantDe(doc, pointeurComposant, ecran) {
+  const s = segmentsSurs(pointeurComposant);
+  if (!s.length) echec('le chemin d\'un composant ne peut pas être vide (c\'est l\'écran lui-même)');
+  const liste = lirePointeur(doc, s.slice(0, -1));
+  const i = Number(s.at(-1));
+  if (!Array.isArray(liste) || !Number.isInteger(i) || !estNoeud(liste[i])) echec(`aucun composant en « ${pointeurComposant} » dans l'écran « ${ecran} »`);
+  return [liste, i];
+}
+
+/** Liste d'enfants où insérer : le contenu de l'écran (parent vide), ou le contenu ou un emplacement (slot) d'un composant. */
+function enfantsDe(doc, parent, slot, ecran) {
+  if (!parent) {
+    if (slot) echec('un emplacement (slot) appartient à un composant : donnez aussi le composant parent');
+    return (doc.content ??= []);
+  }
+  const s = segmentsSurs(parent);
+  const noeud = lirePointeur(doc, s);
+  if (!estNoeud(noeud)) echec(`aucun composant en « ${parent} » dans l'écran « ${ecran} »`);
+  const p = proprietesNoeud(noeud);
+  if (slot) return ((p.slots ??= {})[slot] ??= []);
+  if (p.content !== undefined && !Array.isArray(p.content)) echec(`le composant en « ${parent} » a un texte pour contenu : il ne reçoit pas de composant`);
+  return (p.content ??= []);
+}
+
+function segmentsSurs(pointeur) {
+  try {
+    return segments(pointeur ?? '');
+  } catch (e) {
+    return echec(e.message);
+  }
+}
+
+function inserer(liste, element, position) {
+  const i = position === undefined || position === null ? liste.length : position;
+  if (!Number.isInteger(i) || i < 0 || i > liste.length) echec(`position ${position} hors de la liste (0 à ${liste.length})`);
+  liste.splice(i, 0, element);
+}
+
+function verifierNoeud(composant) {
+  if (!estNoeud(composant)) echec('un composant s\'écrit comme un objet à une seule clé, son type, dont la valeur est l\'objet de ses attributs (ex. { "field": { "bind": "nom" } })');
+}
+
+/** Workflow d'une fonctionnalité (élément typé « workflow ») : [chemin, document]. */
+function workflowDe(espace, module, fonctionnalite) {
+  const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
+  const trouves = [...espace.fichiers].filter(([f, doc]) => f.startsWith(`${dossier}/`) && !f.slice(dossier.length + 1).includes('/') && doc?.type === 'workflow');
+  if (!trouves.length) echec(`la fonctionnalité « ${fonctionnalite} » n'a pas de workflow (ajouterWorkflow)`);
+  return trouves[0];
+}
+
+function transitionDe(w, id, fonctionnalite) {
+  const t = (w.transitions ?? []).find((x) => x.id === id);
+  if (!t) echec(`le workflow de « ${fonctionnalite} » n'a pas de transition « ${id} » (${(w.transitions ?? []).map((x) => x.id).join(', ') || 'aucune'})`);
+  return t;
+}
+
+/** Énumération qui porte les états d'un workflow (type enum de son attribut d'état). */
+function etatsDe(espace, module, w) {
+  const d = domaine(espace, module);
+  const nomEntite = w.entity;
+  const e = d.entities[nomEntite];
+  if (!e) echec(`l'entité « ${nomEntite} » du workflow n'est pas une entité du module « ${module} »`);
+  const a = e.attributes?.[w.stateField];
+  if (a?.type !== 'enum' || !d.enums?.[a.enum]) echec(`l'attribut d'état « ${w.stateField} » de « ${nomEntite} » n'est pas une énumération du module`);
+  return { nom: a.enum, def: d.enums[a.enum] };
+}
+const codesEnum = (def) => (Array.isArray(def) ? def : def.values.map((v) => v.code));
+
+/** Règle d'un module, cherchée dans les rules.json de ses fonctionnalités : [chemin, document]. */
+function regleDe(espace, module, regle) {
+  const trouve = fichiersDesFonctionnalites(espace, module, /^rules\.json$/).find(([, , doc]) => Object.hasOwn(doc.rules ?? {}, regle));
+  if (!trouve) echec(`la règle « ${regle} » n'existe pas dans le module « ${module} »`);
+  return trouve;
+}
+
+/** Scénario d'un module, cherché dans les scenarios.json de ses fonctionnalités. */
+function scenarioDe(espace, module, id) {
+  for (const [, , doc] of fichiersDesFonctionnalites(espace, module, /^scenarios\.json$/)) {
+    const s = (doc.scenarios ?? []).find((x) => x.id === id);
+    if (s) return s;
+  }
+  return echec(`le scénario « ${id} » n'existe pas dans le module « ${module} »`);
+}
+
+function verifierObjet(valeur, quoi) {
+  if (!valeur || typeof valeur !== 'object' || Array.isArray(valeur)) echec(`${quoi} doit être un objet`);
+}
+
+/** Jeu d'essai (trial.json), créé au besoin. */
+function essai(espace) {
+  if (!espace.fichiers.has('trial.json')) espace.fichiers.set('trial.json', { $schema: SCHEMAS.trial, personas: {} });
+  return espace.fichiers.get('trial.json');
 }
 
 /** Applique une opération en place ; renvoie les détails à garder dans le journal. */
@@ -237,7 +371,292 @@ const OPERATIONS = {
     if (!Array.isArray(inclut) || !inclut.length) echec(`le rôle applicatif « ${role} » doit inclure au moins un rôle de module (module:rôle)`);
     (app.roles ??= {})[role] = { label, ...(description ? { description } : {}), includes: [...inclut] };
   },
-  // Opérations génériques, pour ce qui n'a pas encore d'opération typée (écrans, workflows…).
+
+  // ---- Droits d'un rôle existant sur une entité : accès, exceptions par attribut, filtre, création…
+  modifierDroits(espace, { module, role, entite: nomEntite, acces, attributs, filtre, creation, modification, suppression }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`);
+    const e = entite(espace, module, nomEntite);
+    const NIVEAUX = ['read', 'write', 'none'];
+    if (acces !== undefined && !NIVEAUX.includes(acces)) echec('l\'accès vaut read (consultation), write (consultation, création, modification, suppression) ou none');
+    const existant = r.entities?.[nomEntite];
+    const d = typeof existant === 'string' ? { access: existant } : structuredClone(existant ?? {});
+    if (acces !== undefined) d.access = acces;
+    if (!d.access) echec(`le rôle « ${role} » n'a pas encore de droits sur « ${nomEntite} » : précisez l'accès (read, write ou none)`);
+    if (attributs !== undefined) {
+      verifierObjet(attributs, 'attributs');
+      for (const [nom, niveau] of Object.entries(attributs)) {
+        if (!estMembre(e, nom)) echec(`« ${nomEntite} » n'a pas d'attribut ni de relation « ${nom} »`);
+        if (niveau === null) { if (d.attributes) delete d.attributes[nom]; continue; }
+        if (!NIVEAUX.includes(niveau)) echec(`le droit sur « ${nom} » vaut read, write ou none`);
+        (d.attributes ??= {})[nom] = niveau;
+      }
+      if (d.attributes && !Object.keys(d.attributes).length) delete d.attributes;
+    }
+    if (filtre !== undefined) {
+      if (filtre === null) delete d.filter;
+      else { verifierObjet(filtre, 'le filtre'); if (typeof filtre.rule !== 'string') echec('un filtre appelle une règle : { "rule": … }'); d.filter = structuredClone(filtre); }
+    }
+    for (const [cle, valeur] of [['create', creation], ['update', modification], ['delete', suppression]]) {
+      if (valeur === undefined) continue;
+      if (valeur === null || valeur === true) delete d[cle];
+      else if (valeur === false) { if (d.access !== 'write') echec(`retirer ${{ create: 'la création', update: 'la modification', delete: 'la suppression' }[cle]} n'a de sens qu'avec l'accès write`); d[cle] = false; } else echec(`« ${cle} » vaut true, false ou null`);
+    }
+    if (d.access !== 'write') for (const cle of ['create', 'update', 'delete']) delete d[cle];
+    const court = Object.keys(d).length === 1;
+    (r.entities ??= {})[nomEntite] = court ? d.access : d;
+  },
+  retirerDroits(espace, { module, role, entite: nomEntite }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`);
+    if (!r.entities?.[nomEntite]) echec(`le rôle « ${role} » n'a pas de droits déclarés sur « ${nomEntite} »`);
+    delete r.entities[nomEntite];
+    if (!Object.keys(r.entities).length) delete r.entities;
+  },
+
+  // ---- Écrans
+  ajouterEcran(espace, { module, fonctionnalite, ecran, titre, gabarit = 'form', entite: nomEntite, description, contenu = [] }) {
+    const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
+    verifierNom(ecran, 'l\'écran');
+    const existant = fichiersDesFonctionnalites(espace, module, new RegExp(`^screens/${ecran}\\.json$`));
+    if (existant.length) echec(`l'écran « ${ecran} » existe déjà dans le module « ${module} » (fonctionnalité « ${existant[0][1]} »)`);
+    if (!Array.isArray(contenu)) echec('le contenu d\'un écran est une liste de composants');
+    contenu.forEach((c) => { if (typeof c !== 'string') verifierNoeud(c); });
+    if (nomEntite !== undefined) entite(espace, module, nomEntite);
+    espace.fichiers.set(`${dossier}/screens/${ecran}.json`, {
+      $schema: SCHEMAS.screen, id: ecran, title: titre, ...(description ? { description } : {}), template: gabarit,
+      ...(nomEntite ? { entity: nomEntite } : {}), content: structuredClone(contenu),
+    });
+  },
+  modifierEcran(espace, { module, ecran, changements }) {
+    const doc = ecranDe(espace, module, ecran);
+    verifierObjet(changements, 'changements');
+    for (const cle of Object.keys(changements)) {
+      if (!['title', 'description', 'template', 'entity'].includes(cle)) echec(`« ${cle} » ne se change pas ainsi : seuls title, description, template et entity (le contenu se modifie composant par composant)`);
+    }
+    if (changements.entity) entite(espace, module, changements.entity);
+    if (changements.title === null || changements.template === null) echec('le titre et le gabarit d\'un écran sont obligatoires');
+    fusionner(doc, structuredClone(changements));
+  },
+  ajouterComposant(espace, { module, ecran, parent = '', slot, position, composant }) {
+    const doc = ecranDe(espace, module, ecran);
+    if (typeof composant !== 'string') verifierNoeud(composant);
+    inserer(enfantsDe(doc, parent, slot, ecran), structuredClone(composant), position);
+  },
+  retirerComposant(espace, { module, ecran, composant }) {
+    const doc = ecranDe(espace, module, ecran);
+    const [liste, i] = composantDe(doc, composant, ecran);
+    liste.splice(i, 1);
+  },
+  deplacerComposant(espace, { module, ecran, composant, parent = '', slot, position }) {
+    const doc = ecranDe(espace, module, ecran);
+    const [liste, i] = composantDe(doc, composant, ecran);
+    const noeud = liste[i];
+    // On repère la destination avant de retirer le composant : un pointeur ne doit pas désigner le composant lui-même ni l'un de ses descendants.
+    if (parent === composant || parent.startsWith(`${composant}/`)) echec('un composant ne se déplace pas à l\'intérieur de lui-même');
+    const destination = enfantsDe(doc, parent, slot, ecran);
+    liste.splice(i, 1);
+    inserer(destination, noeud, position === undefined || position === null ? undefined : Math.min(position, destination.length));
+  },
+  modifierComposant(espace, { module, ecran, composant, changements, type }) {
+    const doc = ecranDe(espace, module, ecran);
+    const [liste, i] = composantDe(doc, composant, ecran);
+    verifierObjet(changements ?? {}, 'changements');
+    if (Object.hasOwn(changements ?? {}, 'content') && Array.isArray(changements.content)) echec('les composants enfants s\'ajoutent, se retirent et se déplacent un par un (ajouterComposant, retirerComposant, deplacerComposant)');
+    const ancien = Object.keys(liste[i])[0];
+    const proprietes = liste[i][ancien];
+    fusionner(proprietes, structuredClone(changements ?? {}));
+    if (type !== undefined && type !== ancien) liste[i] = { [type]: proprietes };
+  },
+
+  // ---- Workflow
+  ajouterWorkflow(espace, { module, fonctionnalite, entite: nomEntite, attributEtat, initial, label, final = [], modifiables, fichier = 'workflow.json' }) {
+    const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
+    if (!/^[a-z][a-z0-9-]*\.json$/.test(fichier) || ['feature.json', 'rules.json', 'scenarios.json', 'subscriptions.json'].includes(fichier)) echec(`« ${fichier} » ne peut pas nommer un workflow`);
+    if ([...espace.fichiers].some(([f, doc]) => f.startsWith(`${dossier}/`) && doc?.type === 'workflow')) echec(`la fonctionnalité « ${fonctionnalite} » a déjà un workflow`);
+    const w = { $schema: SCHEMAS.workflow, type: 'workflow', ...(label ? { label } : {}), entity: nomEntite, stateField: attributEtat, initial, ...(final.length ? { final: [...final] } : {}),
+      ...(modifiables ? { editableStates: [...modifiables] } : {}), transitions: [] };
+    const { def } = etatsDe(espace, module, w);
+    const codes = codesEnum(def);
+    for (const etat of [initial, ...final, ...(modifiables ?? [])]) if (!codes.includes(etat)) echec(`« ${etat} » n'est pas un état (valeur de l'énumération : ${codes.join(', ')})`);
+    espace.fichiers.set(`${dossier}/${fichier}`, w);
+  },
+  ajouterEtat(espace, { module, fonctionnalite, code, label, final = false, modifiable = false }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const { def, nom } = etatsDe(espace, module, w);
+    if (codesEnum(def).includes(code)) echec(`l'état « ${code} » existe déjà (énumération « ${nom} »)`);
+    if (Array.isArray(def)) def.push(code);
+    else def.values.push({ code, label: label ?? code });
+    if (final) (w.final ??= []).push(code);
+    if (modifiable) (w.editableStates ??= []).push(code);
+  },
+  ajouterTransition(espace, { module, fonctionnalite, transition, position }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    verifierObjet(transition, 'la transition');
+    if (typeof transition.id !== 'string') echec('une transition a un identifiant (id)');
+    if ((w.transitions ?? []).some((t) => t.id === transition.id)) echec(`le workflow a déjà une transition « ${transition.id} »`);
+    const codes = codesEnum(etatsDe(espace, module, w).def);
+    for (const etat of [transition.to, ...[transition.from].flat()]) if (etat !== undefined && !codes.includes(etat)) echec(`« ${etat} » n'est pas un état du workflow (${codes.join(', ')}) : ajoutez-le d'abord (ajouterEtat)`);
+    inserer((w.transitions ??= []), structuredClone(transition), position);
+  },
+  modifierTransition(espace, { module, fonctionnalite, transition, changements }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const t = transitionDe(w, transition, fonctionnalite);
+    verifierObjet(changements, 'changements');
+    if (Object.hasOwn(changements, 'id')) echec('l\'identifiant d\'une transition ne se change pas ainsi');
+    const codes = codesEnum(etatsDe(espace, module, w).def);
+    for (const etat of [changements.to, ...[changements.from].flat()]) if (etat !== undefined && etat !== null && !codes.includes(etat)) echec(`« ${etat} » n'est pas un état du workflow (${codes.join(', ')})`);
+    fusionner(t, structuredClone(changements));
+  },
+  ajouterEtapeApprobation(espace, { module, fonctionnalite, circuit, etape, position, nouveauCircuit }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    verifierObjet(etape, 'l\'étape');
+    if (!etape.approver) echec('une étape d\'approbation désigne son approbateur (approver : { role } ou { rule })');
+    let c = w.approvals?.[circuit];
+    if (!c) {
+      if (!nouveauCircuit) echec(`le circuit d'approbation « ${circuit} » n'existe pas (${Object.keys(w.approvals ?? {}).join(', ') || 'aucun'}) : décrivez-le par nouveauCircuit pour le créer`);
+      verifierObjet(nouveauCircuit, 'nouveauCircuit');
+      c = { ...structuredClone(nouveauCircuit), steps: [] };
+      (w.approvals ??= {})[circuit] = c;
+    } else if (nouveauCircuit) echec(`le circuit d'approbation « ${circuit} » existe déjà`);
+    inserer((c.steps ??= []), structuredClone(etape), position);
+  },
+
+  // ---- Règles
+  ajouterRegle(espace, { module, fonctionnalite, regle, definition }) {
+    const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
+    if (!/^[a-z][A-Za-z0-9]*$/.test(regle ?? '')) echec(`le nom de la règle « ${regle} » doit être en camelCase (ex. soldeSuffisant)`);
+    const existante = fichiersDesFonctionnalites(espace, module, /^rules\.json$/).find(([, , doc]) => Object.hasOwn(doc.rules ?? {}, regle));
+    if (existante) echec(`la règle « ${regle} » existe déjà dans le module « ${module} » (fonctionnalité « ${existante[1]} »)`);
+    verifierObjet(definition, 'la définition de la règle');
+    const chemin = `${dossier}/rules.json`;
+    if (!espace.fichiers.has(chemin)) espace.fichiers.set(chemin, { $schema: SCHEMAS.rules, rules: {} });
+    (espace.fichiers.get(chemin).rules ??= {})[regle] = structuredClone(definition);
+  },
+  modifierRegle(espace, { module, regle, changements }) {
+    const [, , doc] = regleDe(espace, module, regle);
+    verifierObjet(changements, 'changements');
+    fusionner(doc.rules[regle], structuredClone(changements));
+  },
+
+  // ---- Scénarios
+  ajouterScenario(espace, { module, fonctionnalite, scenario, position }) {
+    const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
+    verifierObjet(scenario, 'le scénario');
+    verifierNom(scenario.id, 'scénario');
+    if (!Array.isArray(scenario.steps) || !scenario.steps.length) echec('un scénario a au moins une étape (steps)');
+    if (fichiersDesFonctionnalites(espace, module, /^scenarios\.json$/).some(([, , doc]) => (doc.scenarios ?? []).some((x) => x.id === scenario.id))) {
+      echec(`le scénario « ${scenario.id} » existe déjà dans le module « ${module} »`);
+    }
+    const chemin = `${dossier}/scenarios.json`;
+    if (!espace.fichiers.has(chemin)) espace.fichiers.set(chemin, { $schema: SCHEMAS.scenarios, scenarios: [] });
+    inserer((espace.fichiers.get(chemin).scenarios ??= []), structuredClone(scenario), position);
+  },
+  ajouterEtape(espace, { module, scenario, etape, position }) {
+    const s = scenarioDe(espace, module, scenario);
+    verifierObjet(etape, 'l\'étape');
+    inserer((s.steps ??= []), structuredClone(etape), position);
+  },
+
+  // ---- Données d'essai et de référence, personas
+  ajouterEnregistrement(espace, { module, jeu, entite: nomEntite, sorte, valeurs }) {
+    verifierObjet(valeurs, 'les valeurs');
+    if (!module) {
+      // Annuaire et données propres au jeu d'essai (trial.json) : entité qualifiée, de n'importe quel module du projet.
+      if (!/^[a-z][a-z0-9-]*:[A-Z][A-Za-z0-9]*$/.test(nomEntite ?? '')) echec('sans module, l\'enregistrement va dans le jeu d\'essai : l\'entité est qualifiée par son module (ex. rh-socle:Agent)');
+      if (sorte && sorte !== 'sample') echec('le jeu d\'essai ne reçoit que des données d\'essai');
+      const t = essai(espace);
+      const existant = (t.data ??= []).find((j) => j.entity === nomEntite);
+      if (existant) existant.rows.push(structuredClone(valeurs));
+      else t.data.push({ entity: nomEntite, rows: [structuredClone(valeurs)] });
+      return;
+    }
+    fichierModule(espace, module, 'module.json');
+    verifierNom(jeu, 'jeu de données');
+    const chemin = `modules/${module}/data/${jeu}.json`;
+    const doc = espace.fichiers.get(chemin);
+    if (!doc) {
+      if (!nomEntite) echec(`le jeu de données « ${jeu} » n'existe pas : précisez l'entité pour le créer`);
+      entite(espace, module, nomEntite);
+      if (sorte !== undefined && !['sample', 'seed'].includes(sorte)) echec('la sorte d\'un jeu de données vaut sample (données d\'essai) ou seed (données de référence livrées)');
+      espace.fichiers.set(chemin, { $schema: SCHEMAS.data, entity: nomEntite, kind: sorte ?? 'sample', rows: [structuredClone(valeurs)] });
+      return;
+    }
+    if (nomEntite && nomEntite !== doc.entity) echec(`le jeu de données « ${jeu} » porte sur « ${doc.entity} », pas sur « ${nomEntite} »`);
+    if (sorte && sorte !== doc.kind) echec(`le jeu de données « ${jeu} » est de sorte « ${doc.kind} »`);
+    (doc.rows ??= []).push(structuredClone(valeurs));
+  },
+  ajouterPersona(espace, { persona, label, login, roles: rolesApp = [] }) {
+    verifierNom(persona, 'persona');
+    const t = essai(espace);
+    if (t.personas?.[persona]) echec(`le persona « ${persona} » existe déjà`);
+    if (!Array.isArray(rolesApp)) echec('les rôles d\'un persona sont une liste de rôles applicatifs');
+    const connus = Object.keys(espace.fichiers.get('app.json')?.roles ?? {});
+    const inconnu = rolesApp.find((r) => !connus.includes(r));
+    if (inconnu) echec(`« ${inconnu} » n'est pas un rôle applicatif du manifeste (${connus.join(', ') || 'aucun'})`);
+    (t.personas ??= {})[persona] = { label, ...(login !== undefined ? { login } : {}), roles: [...rolesApp] };
+  },
+  modifierPersona(espace, { persona, changements }) {
+    const p = espace.fichiers.get('trial.json')?.personas?.[persona];
+    if (!p) echec(`le persona « ${persona} » n'existe pas`);
+    verifierObjet(changements, 'changements');
+    for (const cle of Object.keys(changements)) if (!['label', 'login', 'roles'].includes(cle)) echec(`« ${cle} » n'est pas une propriété d'un persona (label, login, roles)`);
+    if (changements.label === null || changements.roles === null) echec('le libellé et les rôles d\'un persona sont obligatoires');
+    if (changements.roles) {
+      const connus = Object.keys(espace.fichiers.get('app.json')?.roles ?? {});
+      const inconnu = changements.roles.find((r) => !connus.includes(r));
+      if (inconnu) echec(`« ${inconnu} » n'est pas un rôle applicatif du manifeste (${connus.join(', ') || 'aucun'})`);
+    }
+    fusionner(p, structuredClone(changements));
+  },
+  definirHorloge(espace, { horloge }) {
+    if (typeof horloge !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(horloge)) echec('l\'horloge du jeu d\'essai s\'écrit 2027-01-04T08:00');
+    essai(espace).clock = horloge;
+  },
+
+  // ---- Notifications, menus, authentification
+  ajouterNotification(espace, { module, notification, definition }) {
+    const chemin = fichierModule(espace, module, 'notifications.json');
+    verifierObjet(definition, 'la définition de la notification');
+    if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(notification ?? '')) echec(`le nom de la notification « ${notification} » doit être en minuscules et tirets`);
+    if (!espace.fichiers.has(chemin)) espace.fichiers.set(chemin, { $schema: SCHEMAS.notifications, notifications: {} });
+    const doc = espace.fichiers.get(chemin);
+    if (doc.notifications?.[notification]) echec(`la notification « ${notification} » existe déjà dans le module « ${module} »`);
+    if (definition.entity) entite(espace, module, definition.entity);
+    (doc.notifications ??= {})[notification] = structuredClone(definition);
+  },
+  ajouterEntreeMenu(espace, { module, fonctionnalite, entree, position }) {
+    const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
+    verifierObjet(entree, 'l\'entrée de menu');
+    verifierNom(entree.id, 'l\'entrée de menu');
+    const prises = fichiersDesFonctionnalites(espace, module, /^feature\.json$/).flatMap(([, , doc]) => (doc.menu ?? []).map((m) => m.id));
+    if (prises.includes(entree.id)) echec(`l'entrée de menu « ${entree.id} » existe déjà dans le module « ${module} »`);
+    if (entree.screen) ecranDe(espace, module, entree.screen);
+    inserer((espace.fichiers.get(`${dossier}/feature.json`).menu ??= []), structuredClone(entree), position);
+  },
+  ajouterGroupeMenu(espace, { groupe, icone, depuis, entrees, position }) {
+    const app = manifeste(espace);
+    if (!groupe) echec('un groupe du menu a un nom');
+    const existant = (app.menu ?? []).find((g) => g.group === groupe);
+    if (existant) {
+      // Groupe existant : on y ajoute des entrées.
+      if (depuis || !Array.isArray(entrees) || !entrees.length) echec(`le groupe « ${groupe} » existe déjà : seules des entrées (module:entrée) s'y ajoutent`);
+      if (!existant.items) echec(`le groupe « ${groupe} » reprend tout un module : il ne reçoit pas d'entrées choisies`);
+      for (const e of entrees) if (!existant.items.includes(e)) existant.items.push(e);
+      return;
+    }
+    if (Boolean(depuis) === Boolean(entrees?.length)) echec('un groupe du menu reprend soit un module entier (depuis), soit des entrées choisies (entrees)');
+    inserer((app.menu ??= []), { group: groupe, ...(icone ? { icon: icone } : {}), ...(depuis ? { from: depuis } : { items: [...entrees] }) }, position);
+  },
+  definirAuthentification(espace, { fournisseur, entite: entiteUtilisateurs, login, email, parametres }) {
+    const app = manifeste(espace);
+    if (!['keycloak', 'oidc', 'ldap', 'database'].includes(fournisseur)) echec('le fournisseur d\'identité vaut keycloak, oidc, ldap ou database');
+    if (entiteUtilisateurs && !/^[a-z][a-z0-9-]*:[A-Z][A-Za-z0-9]*$/.test(entiteUtilisateurs)) echec('l\'entité des utilisateurs est qualifiée par son module (ex. rh-socle:Agent)');
+    if (entiteUtilisateurs && !login) echec('précisez l\'attribut de connexion (login) de l\'entité des utilisateurs');
+    app.auth = { provider: fournisseur, ...(parametres ? { params: structuredClone(parametres) } : {}), ...(entiteUtilisateurs ? { user: { entity: entiteUtilisateurs, login, ...(email ? { email } : {}) } } : {}) };
+  },
+
+  // Opérations génériques, pour ce qui n'a pas d'opération typée (cas rares : préférer les opérations typées).
   ajouter(espace, { fichier, chemin, valeur }) {
     if (!cheminDeProjetValide(fichier)) echec(`« ${fichier} » n'est pas un fichier de métadonnées du projet (chemin relatif, sans « .. » ni dossier caché, extension .json)`);
     if (!espace.fichiers.has(fichier)) {

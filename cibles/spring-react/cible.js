@@ -6,13 +6,14 @@
 //   assembler({ dossierProjet, catalogue, sortie, essai, packaging, migrations }) → { dossier, migration }
 //   construire({ dossier }) → { artefact }
 //   demarrer({ dossier, port, essai, environnement }) → { url, arreter() }
+//   verifierIlot({ fichier }) → { ok, sortie }   compile un îlot Java seul contre le socle (atelier)
 //
 // Le gabarit du projet est dans gabarit/ ; les migrations sont écrites par le socle lui-même
 // (defar.socle.migrations.OutilMigrations), pour que le schéma n'ait qu'une définition.
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../../src/projet.js';
@@ -165,6 +166,29 @@ const cible = {
   ilotsIntegres: ['business-lifecycle:rules.awaitingDecision'],
   /** Le fichier d'un îlot porte le nom de sa classe publique. */
   fichierIlot: ({ element }) => `${classeDeLIlot(element)}.java`,
+
+  /**
+   * Compile un îlot Java seul contre le socle (javac, en quelques secondes) : c'est le premier contrôle
+   * de l'atelier, et la commande donnée à l'agent (npm run scenarios -- … --cible spring-react --ilot <fichier>),
+   * avant l'assemblage, la construction Maven et le démarrage de l'application.
+   * @param {{ fichier: string }} options
+   * @returns {Promise<{ ok: boolean, sortie: string }>}
+   */
+  async verifierIlot({ fichier }) {
+    if (!existsSync(fichier)) return { ok: false, sortie: `${fichier} n'existe pas` };
+    const source = readFileSync(fichier, 'utf8');
+    if (!/^\s*package\s+defar\.ilots(\.[\w.]+)?\s*;/m.test(source)) return { ok: false, sortie: `${fichier} : un îlot vit dans le paquetage defar.ilots (ou un sous-paquetage)` };
+    const chemin = preparerSocle();
+    const classes = mkdtempSync(join(tmpdir(), 'defar-ilot-'));
+    try {
+      execFileSync('javac', ['-proc:none', '-encoding', 'UTF-8', '--release', '21', '-cp', chemin, '-d', classes, fichier], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+      return { ok: true, sortie: '' };
+    } catch (e) {
+      return { ok: false, sortie: `${e.stdout ?? ''}${e.stderr ?? ''}`.split('\n').filter((l) => !/^Picked up /.test(l)).join('\n').trim() || e.message };
+    } finally {
+      rmSync(classes, { recursive: true, force: true });
+    }
+  },
 
   /**
    * Écrit le projet Maven de l'application dans `sortie` : tout y est réécrit sauf `migrations/`

@@ -84,6 +84,8 @@
   "scenarios/notification-sans-modele.json": { "chemin": "/scenarios/0/steps/0/expect/notified/0", "motCle": "required" },
   "scenarios/sans-etape.json": { "chemin": "/scenarios/0/steps", "motCle": "minItems" },
   "trial/aucun-persona.json": { "chemin": "/personas", "motCle": "minProperties" },
+  "trial/donnees-entite-sans-module.json": { "chemin": "/data/0/entity", "motCle": "pattern" },
+  "trial/donnees-sans-ligne.json": { "chemin": "/data/0/rows", "motCle": "minItems" },
   "trial/horloge-sans-heure.json": { "chemin": "/clock", "motCle": "pattern" },
   "trial/nom-de-persona-mal-forme.json": { "chemin": "/personas", "motCle": "propertyNames" },
   "trial/persona-sans-roles.json": { "chemin": "/personas/awa", "motCle": "required" },
@@ -94,5 +96,7 @@
   "requirements/scenario-sans-module.json": { "chemin": "/requirements/0/verifiedBy/0", "motCle": "pattern" },
   "requirements/hypothese-sans-statut.json": { "chemin": "/assumptions/0", "motCle": "required" },
   "requirements/origine-inconnue.json": { "chemin": "/assumptions/0/origin", "motCle": "enum" },
-  "requirements/numero-mal-forme.json": { "chemin": "/requirements/0/id", "motCle": "pattern" }
+  "requirements/numero-mal-forme.json": { "chemin": "/requirements/0/id", "motCle": "pattern" },
+  "requirements/cle-inconnue.json": { "chemin": "/requirements/0", "motCle": "additionalProperties" },
+  "requirements/element-en-double.json": { "chemin": "/requirements/0/realizedBy", "motCle": "uniqueItems" }
 }

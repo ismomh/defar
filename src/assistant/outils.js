@@ -45,6 +45,31 @@ const PARAMETRES = {
   ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
   exporter: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'role', 'regle', 'evenement'] }, element: texte('Nom de l\'élément exporté'), acces: { type: 'string', enum: ['read', 'write'], description: 'Pour une entité : accès accordé aux autres modules (défaut read)' } },
   ajouterRoleApplication: { role: texte('Nom du rôle applicatif (kebab-case)'), label: texte('Libellé'), description: texte('Description'), inclut: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Rôles de module inclus (module:rôle)' } },
+  modifierDroits: { module: texte('Module local'), role: texte('Rôle existant du module'), entite: texte('Entité du module'), acces: { type: 'string', enum: ['read', 'write', 'none'], description: 'Accès à l\'entité : read (consultation), write (consultation, création, modification, suppression), none' }, attributs: objet('Exceptions par attribut ou relation : { nom: read | write | none } ; null retire l\'exception'), filtre: { type: ['object', 'null'], description: 'Filtre des données visibles, forme de roles.json ({ rule, … }) ; null le retire' }, creation: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de créer ; null rétablit' }, modification: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de modifier ; null rétablit' }, suppression: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de supprimer ; null rétablit' } },
+  retirerDroits: { module: texte('Module local'), role: texte('Rôle du module'), entite: texte('Entité') },
+  ajouterEcran: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte l\'écran'), ecran: texte('Identifiant de l\'écran (kebab-case, nom du fichier)'), titre: texte('Titre'), gabarit: texte('Gabarit wf (form, list, dashboard…), défaut form'), entite: texte('Entité affichée'), description: texte('Description'), contenu: { type: 'array', description: 'Composants, au format JSON de wf (nœud = objet à une clé), plus field, bind, transition, operation, roles' } },
+  modifierEcran: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), changements: objet('title, description, template ou entity ; null retire') },
+  ajouterComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), parent: texte('Pointeur JSON du composant parent dans l\'écran (ex. /content/2/tabs/content/0) ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent (ex. footer), sinon son contenu'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les enfants (défaut : à la fin)' }, composant: { description: 'Le composant, objet à une clé : { "field": { "bind": "motif" } }' } },
+  retirerComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant (ex. /content/3)') },
+  deplacerComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant à déplacer'), parent: texte('Pointeur JSON du nouveau parent ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent'), position: { type: 'integer', minimum: 0, description: 'Rang dans la liste de destination, le composant une fois retiré (défaut : à la fin)' } },
+  modifierComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant'), changements: objet('Attributs à changer ; null retire l\'attribut'), type: texte('Nouveau type de composant (facultatif)') },
+  ajouterWorkflow: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entite: texte('Entité du module'), attributEtat: texte('Attribut d\'état (énumération)'), initial: texte('État initial'), label: texte('Libellé'), final: { type: 'array', items: { type: 'string' }, description: 'États finaux' }, modifiables: { type: 'array', items: { type: 'string' }, description: 'États où l\'enregistrement reste modifiable' }, fichier: texte('Nom du fichier (défaut workflow.json)') },
+  ajouterEtat: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), code: texte('Code de l\'état (MAJUSCULES), ajouté à l\'énumération de l\'attribut d\'état'), label: texte('Libellé'), final: { type: 'boolean', description: 'État final' }, modifiable: { type: 'boolean', description: 'L\'enregistrement reste modifiable dans cet état' } },
+  ajouterTransition: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), transition: objet('Transition, forme du workflow (id, label, from, to, roles, when, requires, approval, onComplete…)'), position: { type: 'integer', minimum: 0 } },
+  modifierTransition: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), transition: texte('Identifiant de la transition'), changements: objet('Propriétés à changer (label, from, to, roles, when, requires, approval, onComplete…) ; null retire') },
+  ajouterEtapeApprobation: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), circuit: texte('Nom du circuit d\'approbation (approvals)'), etape: objet('Étape : label, approver ({ role } ou { rule }), when, timeout…'), position: { type: 'integer', minimum: 0 }, nouveauCircuit: objet('Pour créer le circuit : label, mode, onReject, onNoApprover…') },
+  ajouterRegle: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), regle: texte('Nom de la règle (camelCase)'), definition: objet('Définition, forme de rules.json (usage, entity, expr | toImplement, message, params…)') },
+  modifierRegle: { module: texte('Module local'), regle: texte('Nom de la règle'), changements: objet('Propriétés à changer ; null retire') },
+  ajouterScenario: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), scenario: objet('Scénario, forme de scenarios.json (id, label, covers, given, steps)'), position: { type: 'integer', minimum: 0 } },
+  ajouterEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), etape: objet('Étape, forme de scenarios.json (as, create | update | transition | read | list…, expect)'), position: { type: 'integer', minimum: 0 } },
+  ajouterEnregistrement: { module: texte('Module local du jeu de données ; absent : données propres du jeu d\'essai (trial.json)'), jeu: texte('Nom du jeu de données (fichier data/<jeu>.json)'), entite: texte('Entité (obligatoire pour créer le jeu ; qualifiée, ex. rh-socle:Agent, sans module)'), sorte: { type: 'string', enum: ['sample', 'seed'], description: 'sample : données d\'essai (défaut) ; seed : données de référence livrées' }, valeurs: objet('Valeurs de la ligne (relations par clé métier ou { ref }, _ref pour la nommer)') },
+  ajouterPersona: { persona: texte('Identifiant du persona (kebab-case)'), label: texte('Qui est cette personne'), login: texte('Identifiant de connexion (clé de l\'entité des utilisateurs)'), roles: { type: 'array', items: { type: 'string' }, description: 'Rôles applicatifs' } },
+  modifierPersona: { persona: texte('Identifiant du persona'), changements: objet('label, login ou roles') },
+  definirHorloge: { horloge: texte('Date et heure du jeu d\'essai (ex. 2027-01-04T08:00)') },
+  ajouterNotification: { module: texte('Module local'), notification: texte('Nom du modèle (kebab-case)'), definition: objet('Forme de notifications.json (label, entity, channels, subject, body, screen)') },
+  ajouterEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: objet('Entrée : id, label, icon, category, screen'), position: { type: 'integer', minimum: 0 } },
+  ajouterGroupeMenu: { groupe: texte('Nom du groupe du menu de l\'application (ajoute des entrées s\'il existe)'), icone: texte('Icône wf'), depuis: texte('Module dont reprendre toutes les entrées'), entrees: { type: 'array', items: { type: 'string' }, description: 'Entrées choisies (module:entrée)' }, position: { type: 'integer', minimum: 0 } },
+  definirAuthentification: { fournisseur: { type: 'string', enum: ['keycloak', 'oidc', 'ldap', 'database'] }, entite: texte('Entité des utilisateurs, qualifiée (ex. rh-socle:Agent)'), login: texte('Attribut de connexion'), email: texte('Attribut d\'adresse e-mail'), parametres: objet('Paramètres du fournisseur') },
   ajouter: { fichier: texte('Fichier du projet (chemin relatif)'), chemin: texte('Pointeur JSON ; « - » = fin d\'une liste ; vide = fichier entier'), valeur: { description: 'Valeur à ajouter' } },
   remplacer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON'), valeur: { description: 'Nouvelle valeur' } },
   supprimer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON ; vide = fichier entier') },
@@ -58,6 +83,18 @@ const OBLIGATOIRES = {
   renommer: ['module', 'genre', 'ancien', 'nouveau'],
   creerApplication: ['nom', 'label'], ajouterModule: ['module', 'label'], ajouterDependance: ['module', 'dependance'],
   ajouterFonctionnalite: ['module', 'fonctionnalite', 'label'], ajouterRole: ['module', 'role', 'label'], ajouterRoleApplication: ['role', 'label', 'inclut'], exporter: ['module', 'genre', 'element'],
+  modifierDroits: ['module', 'role', 'entite'], retirerDroits: ['module', 'role', 'entite'],
+  ajouterEcran: ['module', 'fonctionnalite', 'ecran', 'titre'], modifierEcran: ['module', 'ecran', 'changements'],
+  ajouterComposant: ['module', 'ecran', 'composant'], retirerComposant: ['module', 'ecran', 'composant'],
+  deplacerComposant: ['module', 'ecran', 'composant'], modifierComposant: ['module', 'ecran', 'composant'],
+  ajouterWorkflow: ['module', 'fonctionnalite', 'entite', 'attributEtat', 'initial'], ajouterEtat: ['module', 'fonctionnalite', 'code'],
+  ajouterTransition: ['module', 'fonctionnalite', 'transition'], modifierTransition: ['module', 'fonctionnalite', 'transition', 'changements'],
+  ajouterEtapeApprobation: ['module', 'fonctionnalite', 'circuit', 'etape'],
+  ajouterRegle: ['module', 'fonctionnalite', 'regle', 'definition'], modifierRegle: ['module', 'regle', 'changements'],
+  ajouterScenario: ['module', 'fonctionnalite', 'scenario'], ajouterEtape: ['module', 'scenario', 'etape'],
+  ajouterEnregistrement: ['valeurs'], ajouterPersona: ['persona', 'label', 'roles'], modifierPersona: ['persona', 'changements'], definirHorloge: ['horloge'],
+  ajouterNotification: ['module', 'notification', 'definition'], ajouterEntreeMenu: ['module', 'fonctionnalite', 'entree'],
+  ajouterGroupeMenu: ['groupe'], definirAuthentification: ['fournisseur'],
   ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
 };
 for (const nom of NOMS_OPERATIONS) if (!PARAMETRES[nom]) throw new Error(`opération sans schéma d'outil : ${nom}`);
@@ -73,8 +110,36 @@ export const SCHEMA_OPERATION = {
 
 const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json']);
 
-/** Ce que touche une opération : module et, selon le cas, entité, fonctionnalité, rôle ou règle. */
-export function cibleDe(op) {
+const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'definirHorloge']);
+const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'ajouterGroupeMenu', 'definirAuthentification']);
+const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant']);
+
+/** Fonctionnalité d'un module dont un fichier vérifie un prédicat (écran, règle, scénario), d'après l'espace. */
+function fonctionnaliteOu(espace, module, predicat) {
+  if (!espace) return undefined;
+  const prefixe = `modules/${module}/features/`;
+  for (const [f, doc] of espace.fichiers) {
+    if (!f.startsWith(prefixe)) continue;
+    const [fct, ...reste] = f.slice(prefixe.length).split('/');
+    if (predicat(reste.join('/'), doc)) return fct;
+  }
+  return undefined;
+}
+
+/**
+ * Ce que touche une opération : module et, selon le cas, entité, fonctionnalité, rôle ou règle. Avec
+ * l'espace, une opération qui désigne un écran, une règle ou un scénario par son nom est rattachée à
+ * sa fonctionnalité.
+ */
+export function cibleDe(op, espace = null) {
+  if (OPERATIONS_JEU_D_ESSAI.has(op.op) || (op.op === 'ajouterEnregistrement' && !op.module)) return { module: null, fichier: 'trial.json' };
+  if (OPERATIONS_MANIFESTE.has(op.op)) return { module: null, fichier: 'app.json' };
+  if (OPERATIONS_ECRAN.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f) => f === `screens/${op.ecran}.json`) };
+  if (op.op === 'modifierRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
+  if (op.op === 'ajouterEtape') return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'scenarios.json' && (doc?.scenarios ?? []).some((x) => x.id === op.scenario)) };
+  if (op.op === 'ajouterNotification') return { module: op.module, fichier: 'notifications.json' };
+  if (op.op === 'ajouterEnregistrement' && !op.entite) return { module: op.module, entite: espace?.fichiers.get(`modules/${op.module}/data/${op.jeu}.json`)?.entity };
+  if (op.op === 'ajouterRegle') return { module: op.module, fonctionnalite: op.fonctionnalite, regle: op.regle };
   if (op.fichier) {
     const m = /^modules\/([^/]+)\/(.*)$/.exec(op.fichier);
     if (!m) return { module: null, fichier: op.fichier };
@@ -87,7 +152,6 @@ export function cibleDe(op) {
     if (reste === 'domain.json' && seg[0] === 'enums' && seg[1]) return { module, enumeration: seg[1] };
     return { module, fichier: reste };
   }
-  if (op.op === 'creerApplication' || op.op === 'ajouterRoleApplication') return { module: null, fichier: 'app.json' };
   const c = { module: op.module };
   if (op.op === 'ajouterFonctionnalite') return { module: op.module, fonctionnalite: op.fonctionnalite };
   if (op.op === 'exporter') return { module: op.module, ...({ entite: { entite: op.element }, role: { role: op.element }, regle: { regle: op.element } }[op.genre] ?? {}) };
@@ -109,8 +173,8 @@ export function cibleDe(op) {
  * { module } couvre tout le module. Accorder une fonctionnalité à un rôle n'est couvert que si le rôle
  * est déclaré : toucher aux droits est toujours un changement à part.
  */
-export function dansPerimetre(op, perimetre) {
-  const c = cibleDe(op);
+export function dansPerimetre(op, perimetre, espace = null) {
+  const c = cibleDe(op, espace);
   // Les fichiers de la racine (manifeste app.json, jeu d'essai trial.json) n'appartiennent à aucun module :
   // ils sont couverts par { application: true }.
   if (c.module === null) return FICHIERS_APPLICATION.has(c.fichier) && perimetre.some((p) => p.application === true);
@@ -125,7 +189,7 @@ export function dansPerimetre(op, perimetre) {
   });
 }
 
-const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'supprimer']);
+const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer']);
 
 /**
  * Prépare une proposition : opérations appliquées une à une sur une copie, changements calculés pour
@@ -144,7 +208,7 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
       throw e;
     }
     const signalements = [];
-    if (!dansPerimetre(operation, perimetre)) signalements.push('hors périmètre');
+    if (!dansPerimetre(operation, perimetre, courant)) signalements.push('hors périmètre');
     if (operation.hypothese) signalements.push('ajouté par hypothèse');
     if (SUPPRESSIONS.has(operation.op)) signalements.push('suppression');
     lignes.push({ indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(courant, suivant, { journal }), signalements });

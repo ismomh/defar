@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fait écrire les parties à implémenter par un agent de code : npm run implementer -- <dossier>
-//   [--catalogue <dossier>] [--cible reference] [--element <module:catégorie.nom>]… --agent "<commande>"
+//   [--catalogue <dossier>] [--cible reference|<nom>|<chemin de cible.js>] [--element <module:catégorie.nom>]… --agent "<commande>"
 //   [--essais 2] [--delai <secondes>] [--atelier <dossier>]
 // La commande de l'agent (ou la variable DEFAR_AGENT) est lancée dans une copie de travail du projet,
 // sans les scénarios tenus à l'écart, la consigne sur son entrée standard. Voir docs/fabrication.md.
@@ -38,9 +38,11 @@ const bilan = await implementer({
   suivre: (e) => {
     if (values.json) return;
     if (e.statut === 'en cours') process.stderr.write(`… ${e.element}\n`);
-    else {
-      const ecartes = e.scenariosEcartes ? ` ; scénarios tenus à l'écart : ${e.scenariosEcartes.reussis}/${e.scenariosEcartes.total}` : '';
-      console.log(`${marques[e.statut]} ${e.element} — ${e.statut} en ${e.essais} essai(s)${e.fichier ? ` : ${e.fichier}` : ''}${ecartes}${e.motif ? `\n    ${e.motif}` : ''}`);
+    else if (e.juge) {
+      // Fin d'atelier : les scénarios tenus à l'écart, joués sur toutes les parties écrites à la fois.
+      console.log(`${marques[e.statut]} ${e.element} — scénarios tenus à l'écart : ${e.scenariosEcartes.reussis}/${e.scenariosEcartes.total}${e.statut === 'à revoir' ? ` (à revoir)\n    ${e.motif}` : ''}`);
+    } else {
+      console.log(`${marques[e.statut]} ${e.element} — ${e.statut} en ${e.essais} essai(s)${e.fichier ? ` : ${e.fichier}` : ''}${e.motif ? `\n    ${e.motif}` : ''}`);
     }
   },
 });

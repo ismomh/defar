@@ -501,7 +501,7 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
   });
 }
 
-/** Jeu d'essai : horloge, personas, données d'essai et scénarios, références qualifiées. */
+/** Jeu d'essai : horloge, personas, données d'essai (des modules, puis propres au projet) et scénarios, références qualifiées. */
 function jeuDEssai(projet, modele, { qualifierRegle }) {
   const essai = {
     clock: projet.trial?.document?.clock ?? null,
@@ -544,6 +544,8 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
       }
     }
   }
+  // Annuaire et données propres au projet (trial.json), après ceux des modules : ils peuvent les citer.
+  for (const jeu of projet.trial?.document?.data ?? []) essai.data.push({ entity: jeu.entity, rows: jeu.rows });
   return essai;
 }
 

@@ -1,0 +1,4 @@
+{
+  "personas": { "awa": { "label": "Awa", "roles": ["agent"] } },
+  "data": [{ "entity": "rh-socle:Agent", "rows": [] }]
+}

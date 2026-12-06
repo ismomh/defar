@@ -217,7 +217,28 @@ describe('jeu d\'essai (trial.json)', () => {
       'login-en-double', ESSAI, '/personas/mariama/login'],
     ['rôle applicatif qu\'aucun persona n\'a', (p) => { personas(p).ibrahima.roles = ['agent']; },
       'role-sans-persona', ESSAI, '/personas', 'avertissement'],
+    ['données propres : module inconnu', (p) => { p.trial.document.data = [{ entity: 'paie:Agent', rows: [{ matricule: 'A010' }] }]; },
+      'reference-inconnue', ESSAI, '/data/0/entity'],
+    ['données propres : entité inconnue', (p) => { p.trial.document.data = [{ entity: 'rh-socle:Poste', rows: [{ code: 'P1' }] }]; },
+      'reference-inconnue', ESSAI, '/data/0/entity'],
+    ['données propres : membre obligatoire manquant', (p) => { p.trial.document.data = [{ entity: 'rh-socle:Agent', rows: [{ matricule: 'A010', structure: 'ETU' }] }]; },
+      'valeur-manquante', ESSAI, '/data/0/rows/0'],
+    ['données propres : clé déjà prise par le catalogue', (p) => { p.trial.document.data = [{ entity: 'rh-socle:Agent', rows: [{ matricule: 'A001', nomComplet: 'Awa bis', structure: 'ETU' }] }]; },
+      'cle-en-double', ESSAI, '/data/0/rows/0'],
+    ['données propres : structure inconnue', (p) => { p.trial.document.data = [{ entity: 'rh-socle:Agent', rows: [{ matricule: 'A010', nomComplet: 'Khady Sarr', structure: 'RH' }] }]; },
+      'instance-inconnue', ESSAI, '/data/0/rows/0/structure'],
   ]);
+
+  test('une persona propre au projet s\'appuie sur un agent et une structure du jeu d\'essai', () => {
+    const r = verifier((p) => {
+      p.trial.document.data = [
+        { entity: 'rh-socle:Structure', rows: [{ code: 'RH', libelle: 'Service des ressources humaines', parent: 'DG', responsable: 'A010' }] },
+        { entity: 'rh-socle:Agent', rows: [{ matricule: 'A010', nomComplet: 'Khady Sarr', structure: 'RH' }] },
+      ];
+      personas(p).khady = { label: 'Khady Sarr, DRH', login: 'A010', roles: ['agent'] };
+    });
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+  });
 
   test('sans entité des utilisateurs, le login n\'est pas exigé', () => {
     const r = verifier((p) => {

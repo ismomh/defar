@@ -17,6 +17,7 @@ Schémas dans [`schemas/`](../schemas/) (draft 2020-12), validés par `npm test`
 | `data.schema.json` | `https://fabrique.local/schemas/data/v1.json` | Jeux de données `data/<nom>.json` (données de référence `seed`, jeu d'essai `sample`) |
 | `trial.schema.json` | `https://fabrique.local/schemas/trial/v1.json` | Jeu d'essai du projet `trial.json` (horloge, personas) |
 | `scenarios.schema.json` | `https://fabrique.local/schemas/scenarios/v1.json` | Scénarios d'acceptation `features/<nom>/scenarios.json` |
+| `requirements.schema.json` | `https://fabrique.local/schemas/requirements/v1.json` | Besoin et traçabilité du projet `requirements.json` (exigences reliées aux éléments et aux scénarios, hypothèses), facultatif |
 
 Les schémas ne vérifient que la forme de chaque fichier. Les références entre fichiers (un `bind` vers un attribut existant, un `display` qui nomme un attribut de l'entité, une entité `rh-socle:Agent` réellement exportée, le persona d'une étape de scénario, etc.) relèvent du [validateur global](validateur.md).
 

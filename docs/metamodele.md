@@ -394,6 +394,40 @@ gestion-salles/
 
 Les modules du catalogue n'apparaissent pas dans `modules/` : ils sont seulement référencés dans le manifeste.
 
+À la racine, à côté de `app.json`, deux fichiers facultatifs, trouvés par leur nom (le manifeste ne les cite pas) : `trial.json` (jeu d'essai : horloge, personas) et `requirements.json` (besoin et traçabilité, ci-dessous).
+
+### Besoin et traçabilité (`requirements.json`)
+
+Des scénarios verts prouvent que le modèle tient ce qu'il dit, pas qu'il dit tout ce que le besoin demande (voir [`pilote-conges.md`](pilote-conges.md), « Relecture critique »). `requirements.json` garde le besoin tel que le métier l'a écrit, découpé en **exigences** numérotées, chacune reliée aux éléments du modèle qui la réalisent et aux scénarios qui la vérifient, et les **hypothèses** prises pendant le cadrage.
+
+```json
+{
+  "statement": "Une direction veut gérer les demandes de congés de ses agents. …",
+  "requirements": [
+    {
+      "id": "E5",
+      "text": "Le solde de congé annuel de l'agent ne peut pas devenir négatif.",
+      "realizedBy": ["conges:rules.soldeSuffisant", "conges:entities.SoldeConge"],
+      "verifiedBy": ["conges:solde-insuffisant", "conges:tenir-les-soldes"],
+      "note": "Deux opérations peuvent casser l'invariant : une demande, et une baisse des droits par la DRH."
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "H6", "text": "La DRH peut refuser une demande à toute étape.",
+      "origin": "assistant", "status": "toConfirm",
+      "requirements": ["E6"], "verifiedBy": ["conges:refus-motive"]
+    }
+  ]
+}
+```
+
+- `realizedBy` : éléments au format des `covers` d'un scénario, précédés du nom du module (`conges:entities.DemandeConge.attributes.joursOuvres`, `conges:features.tableau-de-bord`, `rh-socle:rules.sameStructureAs`). Catégories : `entities`, `enums`, `rules`, `roles`, `screens`, `events`, `features`, `subscriptions`, `api`.
+- `verifiedBy` : scénarios désignés par `module:identifiant`.
+- `origin` : `assistant` ou `analyst` ; `status` : `toConfirm` ou `confirmed`.
+- Le validateur relève une référence morte (`reference-inconnue`), un scénario cité qui n'existe pas (`scenario-inconnu`), un numéro en double, et signale une exigence sans scénario ou sans élément. Le renommage d'un élément met à jour `realizedBy`.
+- Le bon de livraison reprend chaque exigence (couverte par N scénarios verts, ou non couverte) et chaque hypothèse (statut, scénario qui la tient) ; une exigence sans scénario vert ou une hypothèse non confirmée y est une réserve ([`fabrication.md`](fabrication.md)).
+
 ### Manifeste du projet (`app.json`)
 
 Contenu :

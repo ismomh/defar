@@ -76,7 +76,7 @@ export function bonEnMarkdown(bon) {
     l.push('## Exigences du besoin');
     l.push('');
     const couvertes = bon.exigences.filter((e) => e.verdict === 'couverte').length;
-    l.push(`${couvertes} exigence(s) couverte(s) sur ${bon.exigences.length}. Une exigence est couverte quand au moins un scénario qui la vérifie réussit sur la cible, et qu'aucun n'échoue ; des scénarios verts ne prouvent que ce qu'ils testent.`);
+    l.push(`${couvertes} exigence(s) couverte(s) sur ${bon.exigences.length}. Une exigence est couverte quand au moins un scénario qui la vérifie réussit sur la cible, et qu'aucun n'échoue ; des scénarios verts ne prouvent que ce qu'ils testent.${bon.tracabilite?.rang === 1 ? ' **L\'application n\'a pas joué les scénarios : les résultats ci-dessous sont ceux du moteur de référence (rang 1).**' : ''}`);
     l.push('');
     l.push('| Exigence | Réalisée par | Scénarios | Verdict |');
     l.push('|---|---|---|---|');

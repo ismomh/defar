@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rapportTexte } from '../execution/scenarios.js';
 import { chargerCible, cibleDeReference, fichiersDeLIlot } from './cibles.js';
@@ -32,22 +32,39 @@ function releve(dossier) {
   return fichiers;
 }
 
-/** Retire d'une copie de projet les scénarios tenus à l'écart. Rend leur nombre. */
-function retirerLesScenariosEcartes(dossier) {
-  let retires = 0;
+/** Retire d'un dossier (copie de projet ou de catalogue) les scénarios tenus à l'écart. Rend leurs identifiants. */
+function retirerDuDossier(dossier) {
+  const retires = new Set();
   const visiter = (d) => {
     for (const f of readdirSync(d, { withFileTypes: true })) {
       const chemin = join(d, f.name);
       if (f.isDirectory()) visiter(chemin);
       else if (f.name === 'scenarios.json') {
         const document = JSON.parse(readFileSync(chemin, 'utf8'));
-        const gardes = (document.scenarios ?? []).filter((s) => !s.holdout);
-        retires += (document.scenarios ?? []).length - gardes.length;
-        writeFileSync(chemin, `${JSON.stringify({ ...document, scenarios: gardes }, null, 2)}\n`);
+        for (const s of document.scenarios ?? []) if (s.holdout) retires.add(s.id);
+        writeFileSync(chemin, `${JSON.stringify({ ...document, scenarios: (document.scenarios ?? []).filter((s) => !s.holdout) }, null, 2)}\n`);
       }
     }
   };
   visiter(dossier);
+  return retires;
+}
+
+/**
+ * Retire d'une copie de travail les scénarios tenus à l'écart, et ce qui les cite dans le besoin
+ * (requirements.json) : l'agent n'en voit ni le contenu ni le nom, et la copie reste valide. Rend leurs
+ * identifiants ; `deja` : ceux d'un premier retrait (une copie remise en état après un essai refusé).
+ */
+function retirerLesScenariosEcartes(dossiers, deja = []) {
+  const retires = new Set([...deja, ...retirerDuDossier(dossiers.projet), ...(dossiers.catalogue ? retirerDuDossier(dossiers.catalogue) : [])]);
+  const besoin = join(dossiers.projet, 'requirements.json');
+  if (retires.size && existsSync(besoin)) {
+    const document = JSON.parse(readFileSync(besoin, 'utf8'));
+    for (const entree of [...(document.requirements ?? []), ...(document.assumptions ?? [])]) {
+      if (entree.verifiedBy) entree.verifiedBy = entree.verifiedBy.filter((ref) => !retires.has(ref.slice(ref.indexOf(':') + 1)));
+    }
+    writeFileSync(besoin, `${JSON.stringify(document, null, 2)}\n`);
+  }
   return retires;
 }
 
@@ -149,15 +166,39 @@ function redigerConsigne({ partie, modele, cible, fichier, dossiers, scenarios, 
   return l.join('\n');
 }
 
+/** Nom court d'une partie, tel qu'une autre partie le citerait : attribut, règle, abonnement, API. */
+const nomCourt = (element) => element.split(':').at(-1).split('.').at(-1);
+
+/**
+ * Ordonne les parties selon leurs dépendances : une partie dont la description (ou les paramètres, le
+ * message) cite le nom d'une autre partie à écrire passe après elle — joursPris, qui somme les
+ * joursOuvres, après joursOuvres. Sinon l'ordre du modèle est gardé ; un cycle aussi.
+ */
+export function ordonnerParDependances(parties) {
+  const cite = (texte, nom) => new RegExp(`(^|[^A-Za-z0-9_-])${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_-])`).test(texte);
+  const dependances = new Map(parties.map((p) => {
+    const texte = [p.description, p.message, p.params ? JSON.stringify(p.params) : ''].filter(Boolean).join('\n');
+    return [p.element, parties.filter((q) => q !== p && cite(texte, nomCourt(q.element))).map((q) => q.element)];
+  }));
+  const ordre = [];
+  const restantes = [...parties];
+  while (restantes.length) {
+    const faits = new Set(ordre.map((p) => p.element));
+    const prete = restantes.findIndex((p) => dependances.get(p.element).every((d) => faits.has(d)));
+    ordre.push(...restantes.splice(prete >= 0 ? prete : 0, 1)); // un cycle : on garde l'ordre du modèle
+  }
+  return { ordre, dependances };
+}
+
 /**
  * Fait écrire par un agent les parties à implémenter qui n'ont pas d'implémentation pour la cible.
  * @param {object} options
  * @param {string} options.dossierProjet
  * @param {string} [options.catalogue]
- * @param {string} [options.cible] « reference » par défaut
+ * @param {string|object} [options.cible] nom de la cible (« reference » par défaut), chemin de son module, ou la cible elle-même
  * @param {string[]} [options.elements] parties à (ré)écrire ; par défaut, celles qui manquent
  * @param {string} options.agent commande de l'agent de code
- * @param {number} [options.essais] nombre d'essais par partie (2 par défaut)
+ * @param {number} [options.essais] nombre d'essais par partie et par tour (2 par défaut)
  * @param {number} [options.delai] délai d'un essai en millisecondes (15 minutes par défaut)
  * @param {string} [options.atelier] dossier de travail (un dossier temporaire par défaut, supprimé à la fin)
  * @param {(e: object) => void} [options.suivre]
@@ -167,21 +208,25 @@ function redigerConsigne({ partie, modele, cible, fichier, dossiers, scenarios, 
 export async function implementer({ dossierProjet, catalogue = null, cible: nomCible = cibleDeReference.nom, elements = null, agent, essais = 2, delai = 15 * 60_000, atelier = null, suivre = () => {}, maintenant = () => new Date() }) {
   if (!agent) throw new Error('aucune commande d\'agent n\'est donnée (--agent ou variable DEFAR_AGENT)');
   const cible = await chargerCible(nomCible);
+  // Ce que l'agent passe à --cible pour jouer sur la même cible : son nom, ou le chemin de son module.
+  const source = typeof nomCible === 'string' && /\.m?js$/.test(nomCible) ? resolve(nomCible) : cible.nom;
   const { projet, modele } = await preparer(dossierProjet, catalogue);
   const defar = fileURLToPath(new URL('../..', import.meta.url));
-  const aFaire = modele.toImplement.filter((p) => {
+  for (const e of elements ?? []) if (!modele.toImplement.some((p) => p.element === e)) throw new Error(`« ${e} » n'est pas une partie à implémenter du projet`);
+  const manquantes = modele.toImplement.filter((p) => {
     if (elements) return elements.includes(p.element);
     const { integree, fichiers } = fichiersDeLIlot(projet, p.element, cible);
     return !integree && !fichiers.length;
   });
-  for (const e of elements ?? []) if (!modele.toImplement.some((p) => p.element === e)) throw new Error(`« ${e} » n'est pas une partie à implémenter du projet`);
+  const aFaire = ordonnerParDependances(manquantes).ordre;
 
   const base = atelier ?? mkdtempSync(join(tmpdir(), 'defar-atelier-'));
   const resultats = [];
+  // Toutes les tentatives de chaque partie, tours abandonnés compris : la provenance les garde toutes.
+  const tentatives = new Map(aFaire.map((p) => [p.element, []]));
   try {
-    // Une partie peut dépendre d'une autre (un calcul qui en somme un autre) : celles abandonnées sont
-    // reprises après un tour où une autre partie a été écrite, tant que cela fait avancer.
     let numero = 0;
+    let tour = 0;
     const traiter = async (partie) => {
       const rang = numero;
       numero += 1;
@@ -194,7 +239,7 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
       const dossiers = { projet: join(racine, 'projet'), catalogue: catalogue ? join(racine, 'catalogue') : null };
       cpSync(dossierProjet, dossiers.projet, { recursive: true });
       if (catalogue) cpSync(catalogue, dossiers.catalogue, { recursive: true });
-      const ecartes = retirerLesScenariosEcartes(dossiers.projet) + (catalogue ? retirerLesScenariosEcartes(dossiers.catalogue) : 0);
+      const ecartes = retirerLesScenariosEcartes(dossiers);
 
       // Où l'agent écrit : le dossier du module dans la copie de travail.
       const copie = await preparer(dossiers.projet, dossiers.catalogue);
@@ -212,19 +257,20 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
       const siens = new Set(visibles.map((s) => s.id));
       let toleres = new Set();
       try {
-        const depart = await jouerSur({ cible, dossierProjet: dossiers.projet, catalogue: dossiers.catalogue, sortie: join(coulisses, 'application-depart'), garder: () => true });
+        const depart = await jouerSur({ cible, dossierProjet: dossiers.projet, catalogue: dossiers.catalogue, sortie: join(coulisses, 'application-depart') });
         toleres = new Set(depart.resultats.filter((r) => !r.ok && !siens.has(r.id)).map((r) => r.id));
       } catch {
         // Sans état de départ (l'application ne se construit pas sans la partie), tout devra réussir.
       }
-      const consigne = redigerConsigne({ partie, modele: copie.modele, cible, fichier: relative(racine, fichier), dossiers: { projet: 'projet', catalogue: catalogue ? 'catalogue' : null }, scenarios: visibles, dejaEnEchec: [...toleres], defar });
+      const consigne = redigerConsigne({ partie, modele: copie.modele, cible: { ...cible, source }, fichier: relative(racine, fichier), dossiers: { projet: 'projet', catalogue: catalogue ? 'catalogue' : null }, scenarios: visibles, dejaEnEchec: [...toleres], defar });
       writeFileSync(join(racine, 'CONSIGNE.md'), consigne);
       const avant = releve(racine);
 
-      const resultat = { element: partie.element, usage: partie.usage, statut: 'abandonnée', essais: 0, fichier: null, scenariosEcartes: null, motif: null };
+      const historique = tentatives.get(partie.element);
+      const resultat = { element: partie.element, usage: partie.usage, statut: 'abandonnée', essais: 0, fichier: null, scenariosEcartes: null, motif: null, tentatives: historique };
+      const refuser = (motif, essai) => { resultat.motif = motif; historique.push({ tour, essai, date: maintenant().toISOString(), issue: 'refusé', motif }); };
       let retour = '';
       for (let essai = 1; essai <= essais; essai += 1) {
-        resultat.essais = essai;
         const { code, sortie } = await lancerAgent({
           commande: agent,
           cwd: racine,
@@ -246,64 +292,78 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
             if (origine && existsSync(join(origine, dans))) cpSync(join(origine, dans), join(racine, f));
           }
           if (touches.includes('CONSIGNE.md')) writeFileSync(join(racine, 'CONSIGNE.md'), consigne);
-          retirerLesScenariosEcartes(dossiers.projet);
-          if (catalogue) retirerLesScenariosEcartes(dossiers.catalogue);
+          retirerLesScenariosEcartes(dossiers, ecartes);
           retour = `Tu as modifié autre chose que le fichier demandé : ${touches.slice(0, 10).join(', ')}. Ces modifications ont été annulées. N'écris que \`${relative(racine, fichier)}\`.`;
-          resultat.motif = `l'agent a modifié autre chose que son fichier (${touches.slice(0, 5).join(', ')})`;
+          refuser(`l'agent a modifié autre chose que son fichier (${touches.slice(0, 5).join(', ')})`, essai);
           continue;
         }
         if (!existsSync(fichier) || !statSync(fichier).size) {
           retour = `Le fichier \`${relative(racine, fichier)}\` n'a pas été écrit${code === 0 ? '' : ` (la commande s'est terminée avec le code ${code})`}.`;
           const dernier = sortie.trim().split('\n').filter(Boolean).at(-1);
-          resultat.motif = `le fichier demandé n'a pas été écrit${dernier ? ` — l'agent a répondu : ${dernier.slice(0, 200)}` : ''}`;
+          refuser(`le fichier demandé n'a pas été écrit${dernier ? ` — l'agent a répondu : ${dernier.slice(0, 200)}` : ''}`, essai);
           continue;
         }
 
-        // 2. Les scénarios visibles réussissent, sauf ceux qui échouaient déjà pour une autre raison.
+        // 2. Le fichier se construit seul sur la cible (une compilation), quand la cible sait le faire.
+        if (cible.verifierIlot) {
+          let construction;
+          try {
+            construction = await cible.verifierIlot({ fichier, element: partie.element, usage: partie.usage });
+          } catch (e) {
+            construction = { ok: false, sortie: e.message };
+          }
+          writeFileSync(join(coulisses, `construction-essai-${essai}.txt`), construction.sortie ?? '');
+          if (!construction.ok) {
+            retour = `Ton fichier ne se construit pas sur la cible ${cible.nom} :\n\n${String(construction.sortie ?? '').slice(-4000)}`;
+            refuser(`le fichier ne se construit pas sur la cible ${cible.nom}`, essai);
+            continue;
+          }
+        }
+
+        // 3. Les scénarios visibles réussissent sur la cible, sauf ceux qui échouaient déjà pour une autre raison.
         let bilan;
         try {
-          bilan = await jouerSur({ cible, dossierProjet: dossiers.projet, catalogue: dossiers.catalogue, sortie: join(coulisses, 'application'), garder: () => true });
+          bilan = await jouerSur({ cible, dossierProjet: dossiers.projet, catalogue: dossiers.catalogue, sortie: join(coulisses, 'application') });
         } catch (e) {
           retour = `L'implémentation ne se charge pas : ${e.message}`;
-          resultat.motif = retour;
+          refuser(retour, essai);
           continue;
         }
         const enEchec = bilan.resultats.filter((r) => !r.ok && !toleres.has(r.id));
         if (enEchec.length) {
           retour = `Des scénarios échouent :\n\n${rapportTexte({ ...bilan, ok: false, total: enEchec.length, reussis: 0, resultats: enEchec })}`;
-          resultat.motif = `${enEchec.length} scénario(s) visible(s) en échec`;
+          refuser(`${enEchec.length} scénario(s) visible(s) en échec`, essai);
           continue;
         }
 
-        // 3. Le fichier rejoint le projet, avec sa provenance.
+        // 4. Le fichier rejoint le projet, avec sa provenance : toutes les tentatives, tours abandonnés compris.
+        historique.push({ tour, essai, date: maintenant().toISOString(), issue: 'accepté' });
         const destination = join(projet.modules.get(module).dossier, 'implementations', cible.ilots?.dossier ?? cible.nom, nomFichier);
         mkdirSync(dirname(destination), { recursive: true });
         for (const ancien of fichiersDeLIlot(projet, partie.element, cible).fichiers) rmSync(ancien);
         cpSync(fichier, destination);
         const registre = join(dirname(destination), 'provenance.json');
         const provenance = existsSync(registre) ? JSON.parse(readFileSync(registre, 'utf8')) : {};
-        provenance[partie.element] = { auteur: 'agent de code', commande: agent.trim().split(/\s+/)[0], date: maintenant().toISOString(), essais: essai, empreinte: empreinte(readFileSync(destination)), relecture: null };
+        provenance[partie.element] = {
+          auteur: 'agent de code', commande: agent.trim().split(/\s+/)[0], date: maintenant().toISOString(),
+          essais: historique.length, tentatives: historique, empreinte: empreinte(readFileSync(destination)), relecture: null,
+        };
         writeFileSync(registre, `${JSON.stringify(provenance, null, 2)}\n`);
         resultat.fichier = relative(dossierProjet, destination);
         resultat.statut = 'écrite';
         resultat.motif = null;
-
-        // 4. Hors de la vue de l'agent : les scénarios tenus à l'écart qui couvrent cette partie.
-        if (ecartes) {
-          const juge = await jouerSur({ cible, dossierProjet, catalogue, sortie: join(coulisses, 'application-juge'), garder: (s) => s.holdout && (s.covers ?? []).includes(partie.element) });
-          resultat.scenariosEcartes = { total: juge.total, reussis: juge.reussis };
-          if (!juge.ok) {
-            resultat.statut = 'à revoir';
-            resultat.motif = `${juge.total - juge.reussis} scénario(s) tenu(s) à l'écart en échec : l'implémentation passe les cas montrés mais pas la spécification`;
-          }
-        }
         break;
       }
+      resultat.essais = historique.length;
       suivre(resultat);
       return resultat;
     };
+
+    // Une partie peut dépendre d'une autre sans que sa description le dise : celles abandonnées sont
+    // reprises après un tour où une autre partie a été écrite, tant que cela fait avancer.
     let file = aFaire;
     while (file.length) {
+      tour += 1;
       const abandonnees = [];
       let ecrites = 0;
       for (const partie of file) {
@@ -313,6 +373,25 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
         if (resultat.statut === 'abandonnée') abandonnees.push(partie); else ecrites += 1;
       }
       file = ecrites && abandonnees.length < file.length ? abandonnees : [];
+    }
+
+    // Hors de la vue de l'agent, en fin d'atelier : les scénarios tenus à l'écart, pour toutes les parties
+    // écrites à la fois, sur le vrai projet. Une partie n'est pas jugée sur un état où une autre manquait encore.
+    const ecrites = resultats.filter((r) => r.statut === 'écrite');
+    if (ecrites.length) {
+      const couvre = (s) => s.holdout && ecrites.some((r) => (s.covers ?? []).includes(r.element));
+      const juge = await jouerSur({ cible, dossierProjet, catalogue, sortie: join(base, 'application-juge'), garder: couvre });
+      for (const r of ecrites) {
+        const siens = juge.resultats.filter((x) => x.covers.includes(r.element));
+        if (!siens.length) continue;
+        const reussis = siens.filter((x) => x.ok).length;
+        r.scenariosEcartes = { total: siens.length, reussis };
+        if (reussis < siens.length) {
+          r.statut = 'à revoir';
+          r.motif = `${siens.length - reussis} scénario(s) tenu(s) à l'écart en échec : l'implémentation passe les cas montrés mais pas la spécification`;
+        }
+        suivre({ ...r, juge: true });
+      }
     }
   } finally {
     if (!atelier) rmSync(base, { recursive: true, force: true });

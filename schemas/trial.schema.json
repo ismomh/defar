@@ -2,10 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fabrique.local/schemas/trial/v1.json",
   "title": "Jeu d'essai du projet",
-  "description": "Horloge de référence et personas du jeu d'essai (fichier trial.json, à la racine du projet). Sert à l'aperçu, aux maquettes et aux scénarios ; rien de ce fichier n'est chargé en production.",
+  "description": "Horloge de référence, personas et données propres du jeu d'essai (fichier trial.json, à la racine du projet). Sert à l'aperçu, aux maquettes et aux scénarios ; rien de ce fichier n'est chargé en production.",
   "type": "object",
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": {
+      "type": "string"
+    },
     "clock": {
       "description": "Date et heure auxquelles le jeu d'essai est cohérent : l'aperçu et les scénarios démarrent à cet instant (fuseau de l'application si aucun décalage n'est donné).",
       "type": "string",
@@ -14,28 +16,77 @@
     "personas": {
       "description": "Utilisateurs fictifs, avec leurs rôles applicatifs.",
       "type": "object",
-      "propertyNames": { "$ref": "../module/v1.json#/$defs/kebabName" },
-      "additionalProperties": { "$ref": "#/$defs/persona" },
+      "propertyNames": {
+        "$ref": "../module/v1.json#/$defs/kebabName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/persona"
+      },
       "minProperties": 1
+    },
+    "data": {
+      "description": "Annuaire et données d'essai propres au projet, chargés après ceux des modules (catalogue compris) : par exemple une structure et un agent de DRH absents du jeu d'essai de rh-socle. Toute entité d'un module du projet, désignée par son nom qualifié (« rh-socle:Agent »). Les personas peuvent s'y appuyer (login).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/dataSet"
+      }
     }
   },
-  "required": ["personas"],
+  "required": [
+    "personas"
+  ],
   "additionalProperties": false,
-
   "$defs": {
     "persona": {
       "type": "object",
       "properties": {
-        "label": { "description": "Qui est cette personne (ex. « Awa Diop, agent du service Études »).", "type": "string", "minLength": 1 },
-        "login": { "description": "Identifiant de connexion : valeur de l'attribut désigné par auth.user.login dans l'entité des utilisateurs.", "type": "string", "minLength": 1 },
+        "label": {
+          "description": "Qui est cette personne (ex. « Awa Diop, agent du service Études »).",
+          "type": "string",
+          "minLength": 1
+        },
+        "login": {
+          "description": "Identifiant de connexion : valeur de l'attribut désigné par auth.user.login dans l'entité des utilisateurs.",
+          "type": "string",
+          "minLength": 1
+        },
         "roles": {
           "description": "Rôles applicatifs du manifeste.",
           "type": "array",
-          "items": { "$ref": "../module/v1.json#/$defs/kebabName" },
+          "items": {
+            "$ref": "../module/v1.json#/$defs/kebabName"
+          },
           "uniqueItems": true
         }
       },
-      "required": ["label", "roles"],
+      "required": [
+        "label",
+        "roles"
+      ],
+      "additionalProperties": false
+    },
+    "dataSet": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "entity": {
+          "description": "Entité, préfixée par son module (ex. « rh-socle:Agent », « conges:SoldeConge »).",
+          "$ref": "../app/v1.json#/$defs/qualifiedName"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "../data/v1.json#/$defs/row"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "entity",
+        "rows"
+      ],
       "additionalProperties": false
     }
   }

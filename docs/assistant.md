@@ -21,10 +21,11 @@ Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json
 | Outil | Rôle |
 |---|---|
 | `projet_resume` | Modules, entités (attributs, relations), énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités |
-| `projet_fichiers`, `projet_lire` | Liste et contenu des fichiers de métadonnées |
+| `projet_fichiers`, `projet_lire` | Liste et contenu des fichiers de métadonnées (sans les scénarios tenus à l'écart) |
 | `catalogue_resume`, `catalogue_lire` | Modules du catalogue (version, exports, types d'éléments, points d'extension, fichiers) et contenu d'un de leurs fichiers |
 | `reference_lire` | Documentation de la plateforme en lecture seule : spécification (`docs/`), schémas (`schemas/`), applications d'exemple (`gestion-salles`, `suivi-achats`) |
 | `projet_valider` | Anomalies du projet tel qu'il est |
+| `scenarios_jouer` | `fonctionnalite`, `scenario` ou rien (tous), `proposition` (facultatif) → joue les scénarios ordinaires sur le moteur de référence, en mémoire : réussis, échecs avec l'étape et les écarts, parties à implémenter absentes (comportement par défaut du mode essai), nombre de scénarios tenus à l'écart non joués. Avec `proposition`, joue sur le projet tel que cette proposition en attente le laisserait, avant acceptation. Les scénarios tenus à l'écart (`holdout`) ne sont ni joués, ni montrés, ni nommés ; l'assistant ne peut pas non plus écrire un fichier de scénarios par une opération générique (il en écraserait sans le savoir) : il passe par `ajouterScenario` et `ajouterEtape` (`src/assistant/scenarios.js`) |
 | `proposer` | `demande` (les mots de l'analyste), `perimetre`, `operations` → proposition (rien n'est écrit) |
 | `accepter` | `id` d'une proposition, `indices` des lignes acceptées → écrit seulement celles-là |
 | `refuser` | `id` d'une proposition en attente (remplacée par une autre, par exemple) → rien n'est écrit, elle reste visible, refusée, dans le studio |

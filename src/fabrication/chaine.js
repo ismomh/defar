@@ -261,7 +261,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       ].filter(Boolean).join(' ; ');
       bon.reserves.push(`Module du catalogue « ${module} » : il se vérifie à sa publication dans le catalogue, pas ici — ${quoi}.`);
     }
-    tracerLeBesoin(bon, projet, bilanCible ?? bilanReference);
+    tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }
 
@@ -287,17 +287,23 @@ const STATUTS = { toConfirm: 'à confirmer', confirmed: 'confirmée' };
  * vérifie, ou une hypothèse non confirmée, devient une réserve. Rien n'est ajouté au bon d'un projet
  * qui ne décrit pas son besoin.
  */
-function tracerLeBesoin(bon, projet, bilan) {
+function tracerLeBesoin(bon, projet, bilan, rang) {
   const besoin = projet.requirements?.document;
   if (!besoin) return;
+  // Les résultats viennent de la cible (rang 3) ; à défaut, du moteur de référence (rang 1), et le bon le dit.
+  bon.tracabilite = { rang: bilan ? rang : null };
+  const source = bilan && rang !== 3 ? ' sur le moteur de référence (rang 1), l\'application n\'ayant pas joué les scénarios' : '';
   const resultats = new Map((bilan?.resultats ?? []).map((r) => [r.id, r.ok]));
   const scenarios = (refs) => (refs ?? []).map((id) => ({ id, ok: resultats.has(id) ? resultats.get(id) : null }));
   bon.exigences = (besoin.requirements ?? []).map((e) => {
     const liste = scenarios(e.verifiedBy);
     const verts = liste.filter((s) => s.ok === true).length;
-    const verdict = liste.some((s) => s.ok === false) ? 'en échec' : verts ? 'couverte' : 'non couverte';
-    if (!verts) {
-      bon.reserves.push(`Exigence ${e.id} non couverte : aucun scénario vert ne la vérifie${liste.length ? ` (${liste.map((s) => s.id).join(', ')} : ${liste.some((s) => s.ok === false) ? 'en échec' : 'non joués'})` : ''} — « ${e.text} »`);
+    const rouges = liste.filter((s) => s.ok === false).map((s) => s.id);
+    const verdict = rouges.length ? 'en échec' : verts ? 'couverte' : 'non couverte';
+    if (rouges.length) {
+      bon.reserves.push(`Exigence ${e.id} en échec : ${rouges.join(', ')} échoue(nt)${verts ? ` (${verts} autre(s) scénario(s) vert(s) ne suffisent pas)` : ''}${source} — « ${e.text} »`);
+    } else if (!verts) {
+      bon.reserves.push(`Exigence ${e.id} non couverte : aucun scénario vert ne la vérifie${liste.length ? ` (${liste.map((s) => s.id).join(', ')} : non joués)` : ''} — « ${e.text} »`);
     }
     return { id: e.id, texte: e.text, elements: e.realizedBy ?? [], scenarios: liste, verdict, ...(e.note ? { note: e.note } : {}) };
   });
