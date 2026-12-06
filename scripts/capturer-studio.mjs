@@ -3,7 +3,8 @@
 // Sur des copies temporaires de examples/gestion-salles et examples/conges, studio photographié
 // (deviceScaleFactor 2) : tableau de bord, revue de la proposition d'exemple (tests/studio-exemple.js),
 // après acceptation ; conversation avec l'assistant (moteur simulé, même proposition), vues métier,
-// brouillon ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et wf.
+// brouillon, étapes du brouillon après un retour en arrière ; page « Besoin » de conges avec ses scénarios
+// joués. Demande Playwright et wf.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -76,6 +77,16 @@ try {
   await page.getByText('Le brouillon est valide').waitFor();
   await attendre();
   await page.screenshot({ path: join(sortie, '6-brouillon.png'), fullPage: true });
+
+  // Étapes du brouillon : une seconde proposition acceptée (étape 2), puis retour à l'étape 1.
+  const poster = async (chemin, corps) => (await fetch(studio2.base + chemin, { method: 'POST', headers: { 'x-defar-jeton': studio2.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) })).json();
+  const p2 = await poster('/api/propositions', { demande: 'Le demandeur consulte aussi les salles', perimetre: [{ module: 'reservations', role: 'demandeur' }], operations: [OPERATIONS[5]] });
+  await poster(`/api/propositions/${p2.id}/accepter`, {});
+  await page.reload();
+  await page.locator('[data-etapes] wf-button[data-action="brouillon-revenir"][data-etape="1"]').click();
+  await page.getByText('revenu à l\'étape 1').waitFor();
+  await attendre();
+  await page.locator('[data-etapes]').screenshot({ path: join(sortie, '9-brouillon-etapes.png') });
 
   // Page « Besoin » de conges, scénarios joués.
   const studio3 = await demarrerStudio(copie('conges'), { catalogue, wf, moteur: 'simule' });

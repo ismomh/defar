@@ -1,6 +1,6 @@
 // Studio dans un navigateur (Playwright et un clone de wf, sinon ignoré) : conversation avec le moteur
-// simulé, vues métier de la proposition, acceptation dans un brouillon, publication ; page « Besoin »
-// (scénarios joués, hypothèse confirmée).
+// simulé, vues métier de la proposition, acceptation dans un brouillon, publication ; étapes du brouillon
+// et retour en arrière ; page « Besoin » (scénarios joués, hypothèse confirmée).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { demarrerStudio } from '../src/studio/serveur.js';
-import { DEMANDE, SCRIPT_ASSISTANT } from './studio-exemple.js';
+import { DEMANDE, OPERATIONS, PERIMETRE, SCRIPT_ASSISTANT } from './studio-exemple.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -22,8 +22,8 @@ const raison = avecNavigateur ? false : `wf (${WF}) ou Playwright absent`;
 let temporaire;
 before(() => { temporaire = mkdtempSync(join(tmpdir(), 'defar-test-pages-')); });
 after(() => { rmSync(temporaire, { recursive: true, force: true }); });
-const copie = (exemple) => {
-  const d = join(temporaire, exemple);
+const copie = (exemple, nom = exemple) => {
+  const d = join(temporaire, nom);
   cpSync(join(racine, 'examples', exemple), d, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
   return d;
 };
@@ -75,6 +75,51 @@ test('conversation, vues métier, brouillon et publication', { skip: raison }, a
     await page.getByText('Brouillon b1 publié dans le projet').waitFor();
     assert.ok(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8').includes('MotifRejet'));
     assert.equal(await page.getByText('Aucun brouillon ouvert').count(), 1);
+    assert.deepEqual(problemes, []);
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('brouillon : étapes et retour en arrière', { skip: raison }, async (t) => {
+  const dossier = copie('gestion-salles', 'gestion-salles-etapes');
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
+  const appeler = async (chemin, corps) => (await fetch(studio.base + chemin, { method: 'POST', headers: { 'x-defar-jeton': studio.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) })).json();
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    // Deux étapes : la liste des motifs, puis l'aide du commentaire.
+    const p1 = await appeler('/api/propositions', { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) });
+    await appeler(`/api/propositions/${p1.id}/accepter`, { brouillon: true });
+    const p2 = await appeler('/api/propositions', { demande: 'Préciser le commentaire', perimetre: [{ module: 'reservations', entite: 'Reservation' }], operations: [OPERATIONS[4]] });
+    await appeler(`/api/propositions/${p2.id}/accepter`, {});
+    const domaine = join(dossier, '.defar/brouillon/projet/modules/reservations/domain.json');
+    assert.match(readFileSync(domaine, 'utf8'), /Obligatoire si le motif/);
+
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = surveiller(page);
+    await page.goto(`${studio.adresse}#/brouillon`);
+    const etapes = page.locator('[data-etapes]');
+    await etapes.waitFor();
+    assert.match(await etapes.getAttribute('title'), /2 actives/);
+    await etapes.locator('wf-timeline').getByText('Étape 2 · proposition').waitFor();
+    assert.equal(await etapes.getByText('Préciser le commentaire', { exact: false }).count(), 1);
+    assert.equal(await etapes.locator('li.is-current').getByText('Étape 2').count(), 1, 'l\'étape 2 est l\'état actuel');
+    await etapes.locator('wf-button[data-action="brouillon-revenir"][data-etape="1"]').click();
+    await page.getByText('Brouillon b1 revenu à l\'étape 1').waitFor();
+    await page.getByText(`${p2.id} (en attente)`, { exact: false }).first().waitFor();
+    assert.doesNotMatch(readFileSync(domaine, 'utf8'), /Obligatoire si le motif/, 'le brouillon a repris l\'état de l\'étape 1');
+    assert.match(readFileSync(domaine, 'utf8'), /MotifRejet/);
+    await page.locator('[data-etapes] wf-badge', { hasText: 'annulée le' }).waitFor();
+    assert.equal(await page.locator('[data-etapes] li.is-current').getByText('Étape 1').count(), 1);
+    assert.ok(await page.locator('[data-etapes]').getByText('Retour à l\'étape 1').count() >= 1);
+
+    // La proposition annulée garde sa trace et peut être acceptée de nouveau.
+    await page.goto(`${studio.adresse}#/propositions/${p2.id}`);
+    await page.getByText('Acceptée puis annulée').waitFor();
+    assert.equal(await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').count() >= 1, true);
+    assert.equal(await page.locator('.wf-broken').count(), 0);
     assert.deepEqual(problemes, []);
   } finally {
     await nav.close();

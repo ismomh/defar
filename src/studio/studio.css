@@ -22,3 +22,7 @@ body { margin: 0; }
 wf-table .studio-technique { margin-top: 0; }
 .studio-reponse { white-space: pre-wrap; margin-top: 4px; }
 .studio-vues > * + * { margin-top: 16px; }
+.studio-annulee { color: var(--wf-muted, #888); text-decoration: line-through; }
+.studio-resumes-etape { margin: 4px 0; }
+.studio-resumes-etape > div::before { content: '• '; }
+.studio-resumes-etape > div + div { margin-top: 2px; }

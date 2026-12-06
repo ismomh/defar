@@ -16,7 +16,7 @@ import { ouvrirSession, resumerProjet } from '../assistant/outils.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { validerEspace } from '../espace.js';
 import { empreinteEspace } from '../assistant/propositions.js';
-import { changementsDuBrouillon, historiqueBrouillons } from '../assistant/brouillon.js';
+import { changementsDuBrouillon, etapeCourante, historiqueBrouillons } from '../assistant/brouillon.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
@@ -228,10 +228,19 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const validation = fiche ? await validerEspace(session.actualiser()) : null;
       return {
         ouvert: fiche,
+        etapes: fiche?.etapes ?? [],
+        etape: fiche ? etapeCourante(fiche) : null,
         changements: fiche ? changementsDuBrouillon(session.dossier, { catalogue }).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) : [],
         validation: validation ? { valide: validation.valide, erreurs: validation.anomalies.filter((a) => a.gravite === 'erreur').length, avertissements: validation.anomalies.filter((a) => a.gravite !== 'erreur').length } : null,
         historique: historiqueBrouillons(session.dossier),
       };
+    }
+    if (methode === 'POST' && chemin === '/api/brouillon/revenir') {
+      const corps = await lireCorps(req);
+      // L'assistant travaille sur le brouillon pendant une conversation : le changer sous lui fausserait ses
+      // propositions (préparées sur un état qui disparaît). On attend la fin de la conversation.
+      if (conversations.enCours()) throw new ErreurHttp(409, 'une conversation de l\'assistant est en cours sur le brouillon : attendez sa fin ou arrêtez-la avant de revenir en arrière');
+      return session.revenirBrouillon(corps.etape);
     }
     m = /^\/api\/brouillon\/(ouvrir|publier|abandonner)$/.exec(chemin);
     if (methode === 'POST' && m) {

@@ -11,7 +11,7 @@ import { comparer } from '../comparaison.js';
 import Ajv from 'ajv/dist/2020.js';
 import { empreinteEspace, ouvrirRegistre } from './propositions.js';
 import { jouerScenariosEspace } from './scenarios.js';
-import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, noterProposition, ouvrirBrouillon, publierBrouillon } from './brouillon.js';
+import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
 import { lecteurEspace } from '../lieux.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -353,6 +353,7 @@ function abreger(p) {
     id: p.id, date: p.date ?? null, statut: p.statut, source: p.source ?? null, demande: p.demande, lignes: p.lignes.length,
     horsPerimetre: compter('hors périmètre'), hypotheses: compter('ajouté par hypothèse'), suppressions: compter('suppression'),
     valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null, preparee: p.preparee ?? null,
+    annulations: p.annulations?.length ?? 0,
   };
 }
 
@@ -424,6 +425,31 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       for (const id of r.fiche.propositions) completerDecision(id, { publication: { brouillon: r.fiche.id, statut: 'publié', date: r.fiche.ferme } });
       actualiser();
       return r;
+    }),
+    /**
+     * Revient à l'étape `numero` du brouillon (0 : son ouverture) : la copie de travail reprend exactement
+     * l'état après cette étape, les étapes suivantes sont annulées et leurs propositions repassent « en
+     * attente » (« périmée » si elles ne s'appliquent plus à l'état rétabli) ; leur décision annulée est
+     * gardée dans `annulations`. Le brouillon est revalidé. Rend { fiche, etape, annulees, validation }.
+     */
+    revenirBrouillon: (numero) => enFile(async () => {
+      if (!registre) throw new ErreurEdition('les brouillons demandent une session avec registre');
+      const r = revenirAEtape(racine, numero, { catalogue });
+      for (const e of r.annulees) {
+        const p = trouver(e.proposition);
+        if (!p || p.statut !== 'acceptée') continue;
+        const annulation = { date: r.date, brouillon: r.fiche.id, etape: e.numero, retour: r.etape, decision: p.decision ?? null };
+        marquer(e.proposition, { statut: 'en attente', decision: undefined, vues: undefined, annulations: [...(p.annulations ?? []), annulation] });
+      }
+      actualiser();
+      const empreinte = empreinteEspace(espace);
+      const { valide, anomalies } = await validerEspace(espace);
+      return {
+        fiche: r.fiche,
+        etape: r.etape,
+        annulees: r.annulees.map((e) => ({ numero: e.numero, proposition: e.proposition, statut: trouver(e.proposition) ? statutCourant(trouver(e.proposition), empreinte) : null })),
+        validation: { valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur').length, avertissements: anomalies.filter((a) => a.gravite !== 'erreur').length },
+      };
     }),
     /** Abandonne le brouillon : rien n'est écrit dans le projet. */
     abandonnerBrouillon: (motif) => enFile(() => {
@@ -517,8 +543,8 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       espace = nouveau;
       const ecrits = ecrireEspace(clonerEspace(espace));
       const ou = cible();
-      const fiche = ou === 'brouillon' ? noterProposition(racine, id) : null;
-      const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(fiche ? { brouillon: fiche.id } : {}) };
+      const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue }) : null;
+      const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(etape ? { brouillon: etape.fiche.id, etape: etape.etape.numero } : {}) };
       if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
       else enMemoire.clear();
       return resultat;

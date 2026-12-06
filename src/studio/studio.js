@@ -261,11 +261,15 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     let decision = '';
     if (p.statut === 'acceptée') {
       const d = p.decision ?? {};
-      decision = `<wf-alert variant="success" title="Acceptée le ${echapper(date(d.date))}${d.cible === 'brouillon' ? ` dans le brouillon ${echapper(d.brouillon ?? '')}` : ''}">${pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, ${pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}${d.ecrits?.length ? ` · fichiers écrits : ${echapper(d.ecrits.join(', '))}` : ''}${d.supprimes?.length ? ` · fichiers supprimés : ${echapper(d.supprimes.join(', '))}` : ''}${d.valide === false ? ' · le projet a des erreurs après acceptation' : ''}.
+      decision = `<wf-alert variant="success" title="Acceptée le ${echapper(date(d.date))}${d.cible === 'brouillon' ? ` dans le brouillon ${echapper(d.brouillon ?? '')}${d.etape ? ` (étape ${echapper(d.etape)})` : ''}` : ''}">${pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, ${pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}${d.ecrits?.length ? ` · fichiers écrits : ${echapper(d.ecrits.join(', '))}` : ''}${d.supprimes?.length ? ` · fichiers supprimés : ${echapper(d.supprimes.join(', '))}` : ''}${d.valide === false ? ' · le projet a des erreurs après acceptation' : ''}.
   <div class="studio-actions"><wf-button icon="play" data-action="essayer">Essayer l'application</wf-button><wf-button ghost icon="image" data-action="maquettes">Voir les maquettes</wf-button></div></wf-alert>`;
     } else if (p.statut === 'refusée') decision = `<wf-alert variant="info" title="Refusée le ${echapper(date(p.decision?.date))}">Rien n'a été écrit dans le projet.</wf-alert>`;
     else if (p.statut === 'périmée') decision = '<wf-alert variant="warning" title="Proposition périmée">Le projet a changé depuis cette proposition : elle ne peut plus être acceptée. Demandez-en une nouvelle à l\'assistant.</wf-alert>';
 
+    // Acceptations annulées par un retour en arrière dans un brouillon : la trace reste visible.
+    if (p.annulations?.length) {
+      decision += `\n<wf-alert variant="info" title="${echapper(p.annulations.length > 1 ? `Acceptée puis annulée ${p.annulations.length} fois` : 'Acceptée puis annulée')}">${p.annulations.map((a) => `Acceptée le ${echapper(date(a.decision?.date))} (étape ${echapper(a.etape)} du brouillon ${echapper(a.brouillon)}), annulée le ${echapper(date(a.date))} par un retour à l'étape ${echapper(a.retour)}.`).join('<br>')}${p.statut === 'en attente' ? ' Elle s\'applique à l\'état rétabli : vous pouvez l\'accepter de nouveau ou la refuser.' : ''}</wf-alert>`;
+    }
     const actions = modifiable ? `<div class="studio-actions" data-actions-revue>${boutonsRevue()}</div>` : '';
     return `<wf-heading title="Proposition ${echapper(p.id)}" subtitle="${echapper(p.demande ? `Demande : ${p.demande}` : 'Demande non précisée')}">${badgeStatut(p.statut)}</wf-heading>
 <p class="studio-petit">Origine : ${echapper(p.source ?? '—')} · ${echapper(date(p.date))} · Périmètre déclaré : ${echapper(perimetreTexte(p.perimetre))}</p>
@@ -444,6 +448,41 @@ ${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » 
 
   // ---- Brouillon ----------------------------------------------------------------------------------
 
+  /** Texte d'une ligne de wf-timeline (« Date | Titre | Détail ») : HTML échappé, « | » protégé, sur une ligne. */
+  const texteEtape = (v) => echapper(String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim()).replace(/\|/g, '\\|');
+
+  /** Étapes du brouillon, avec les retours en arrière, dans l'ordre chronologique. */
+  function carteEtapes(b) {
+    const f = b.ouvert;
+    const courante = b.etape ?? 0;
+    const occupe = etat.conversation?.statut === 'en cours';
+    const bouton = (n) => ` <wf-button ghost icon="arrow-left" data-action="brouillon-revenir" data-etape="${n}"${occupe ? ' disabled' : ''}>Revenir à l'étape ${n}</wf-button>`;
+    const evenements = [{ date: f.ouvert, ligne: `${courante === 0 ? '*' : ''}${texteEtape(date(f.ouvert))} | Étape 0 · ouverture${courante === 0 ? ' <wf-badge variant="info">état actuel</wf-badge>' : ''} | Le brouillon tel qu'à son ouverture : une copie du projet.${courante !== 0 ? bouton(0) : ''}` }];
+    for (const e of b.etapes) {
+      const annulee = e.statut === 'annulée';
+      const actuelle = !annulee && e.numero === courante;
+      const marque = annulee
+        ? ` <wf-badge variant="neutral">annulée le ${texteEtape(date(e.annulee?.date))} (retour à l'étape ${texteEtape(e.annulee?.retour)})</wf-badge>`
+        : actuelle ? ' <wf-badge variant="info">état actuel</wf-badge>' : '';
+      const depuis = e.precedente !== undefined && e.precedente !== e.numero - 1 ? `, depuis l'étape ${texteEtape(e.precedente)}` : '';
+      const titre = `<span class="${annulee ? 'studio-annulee' : ''}">Étape ${texteEtape(e.numero)} · proposition <a href="#/propositions/${texteEtape(e.proposition)}">${texteEtape(e.proposition)}</a>${e.source ? ` (${texteEtape(e.source)})` : ''}${depuis}</span>${marque}`;
+      const resumes = e.changements?.length ? `<div class="studio-resumes-etape">${e.changements.map((c) => `<div>${texteEtape(c)}</div>`).join('')}</div>` : '<span class="studio-petit">Aucun changement des métadonnées.</span>';
+      const detail = `<div class="${annulee ? 'studio-annulee' : ''}">${e.demande ? `« ${texteEtape(e.demande)} »` : ''}${resumes}</div>${!annulee && !actuelle ? bouton(e.numero) : ''}`;
+      evenements.push({ date: e.date, ligne: `${actuelle ? '*' : ''}${texteEtape(date(e.date))} | ${titre} | ${detail}` });
+    }
+    for (const r of f.retours ?? []) {
+      evenements.push({ date: r.date, ligne: `${texteEtape(date(r.date))} | Retour à l'étape ${texteEtape(r.etape)} | ${r.annulees.length ? `${r.annulees.length > 1 ? 'Étapes annulées' : 'Étape annulée'} : ${r.annulees.map(texteEtape).join(', ')}` : 'Aucune étape annulée'}` });
+    }
+    evenements.sort((x, y) => String(x.date).localeCompare(String(y.date)));
+    const actives = b.etapes.filter((e) => e.statut !== 'annulée').length;
+    return `<wf-card title="${echapper(`Étapes du brouillon (${pluriel(actives, 'active')}${b.etapes.length > actives ? `, ${b.etapes.length - actives} annulée${b.etapes.length - actives > 1 ? 's' : ''}` : ''})`)}" subtitle="Chaque proposition acceptée dans le brouillon en est une étape. Revenir à une étape remet le brouillon exactement dans son état d'alors ; les étapes suivantes sont annulées et leurs propositions repassent en attente." data-etapes>
+<wf-timeline>
+${evenements.map((x) => `  ${x.ligne}`).join('\n')}
+</wf-timeline>
+${occupe ? '<p class="studio-petit">Une conversation de l\'assistant est en cours : attendez sa fin pour revenir en arrière.</p>' : ''}
+</wf-card>`;
+  }
+
   function vueBrouillon() {
     const b = etat.brouillon;
     if (!b) return '<wf-empty title="Chargement…" icon="clock"></wf-empty>';
@@ -477,6 +516,7 @@ ${validation}
 <wf-card title="${echapper(`Changements par rapport au projet (${b.changements.length})`)}" subtitle="${echapper(f.propositions.length ? `Propositions acceptées dans ce brouillon : ${f.propositions.join(', ')}` : 'Aucune proposition acceptée pour l\'instant')}">
   ${changements}
 </wf-card>
+${carteEtapes(b)}
 <wf-card title="Décider">
   <wf-input data-motif="brouillon" label="Motif (en cas d'abandon, facultatif)" value="${echapper(etat.motifs.brouillon ?? '')}"></wf-input>
   <div class="studio-actions">
@@ -614,6 +654,17 @@ ${jeu}
         await charger({ garderMessage: true });
         return;
       }
+      if (action === 'brouillon-revenir') {
+        const r = await appeler('POST', '/api/brouillon/revenir', { etape: Number(element.dataset.etape) });
+        const propositions = r.annulees.map((a) => `${a.proposition} (${a.statut})`).join(', ');
+        etat.message = {
+          variant: r.validation.erreurs ? 'warning' : 'success',
+          titre: `Brouillon ${r.fiche.id} revenu à l'étape ${r.etape}`,
+          texte: `${pluriel(r.annulees.length, 'étape annulée', 'étapes annulées')}${propositions ? ` ; propositions : ${propositions}` : ''}. ${r.validation.valide ? 'Le brouillon est valide.' : `Le brouillon a ${pluriel(r.validation.erreurs, 'erreur')} : voyez les anomalies.`}`,
+        };
+        await charger({ garderMessage: true });
+        return;
+      }
       if (action === 'brouillon-publier') {
         const r = await appeler('POST', '/api/brouillon/publier', {});
         etat.message = { variant: 'success', titre: `Brouillon ${r.fiche.id} publié dans le projet`, texte: `${pluriel(r.fiche.changements.length, 'changement')} ; fichiers écrits : ${r.ecrits.join(', ') || 'aucun'}${r.supprimes.length ? ` ; supprimés : ${r.supprimes.join(', ')}` : ''}.` };
@@ -700,7 +751,7 @@ ${jeu}
     } catch (e) {
       etat.message = { variant: 'error', titre: 'Action impossible', texte: `${e.message}${e.indice !== undefined && e.indice !== null ? ` (opération ${e.indice + 1})` : ''}` };
       // Une décision refusée (proposition périmée, déjà décidée ailleurs) : on montre l'état réel.
-      if (['accepter', 'accepter-brouillon', 'refuser', 'brouillon-publier', 'brouillon-abandonner', 'hypothese-confirmer', 'hypothese-rejeter'].includes(action)) await charger({ garderMessage: true }).catch(() => dessiner());
+      if (['accepter', 'accepter-brouillon', 'refuser', 'brouillon-revenir', 'brouillon-publier', 'brouillon-abandonner', 'hypothese-confirmer', 'hypothese-rejeter'].includes(action)) await charger({ garderMessage: true }).catch(() => dessiner());
       else dessiner();
     } finally {
       etat.occupe = false;

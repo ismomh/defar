@@ -43,6 +43,8 @@ export function creerConversations({ session, catalogue, moteur, limites = {} })
       if (!disponibilite || rafraichir) disponibilite = await moteur.disponibilite();
       return disponibilite;
     },
+    /** Une conversation est-elle en cours ? */
+    enCours: () => Boolean(courante),
     /** Conversation en cours, sinon la dernière tracée, ou null. */
     courante: () => (courante ? courante.fiche : derniere()),
     /** Conversations tracées, la plus récente d'abord, sans leurs événements. */
