@@ -10,7 +10,7 @@ node bin/maquettes.js examples/gestion-salles --catalogue examples/catalogue --s
 | Option | Rôle |
 |---|---|
 | `--persona` | personas du jeu d'essai à garder (tous par défaut) |
-| `--wf` | dossier de wf (son `lib/` est copié dans `lib/` de la sortie : pages consultables hors ligne) ou adresse de `wf.js`/`wf.css` ; par défaut le CDN jsDelivr à la version de `src/wf-registre.json` (0.8.0) |
+| `--wf` | dossier de wf (son `lib/` est copié dans `lib/` de la sortie : pages consultables hors ligne) ou adresse de `wf.js`/`wf.css` ; par défaut le CDN jsDelivr à la version de `src/wf-registre.json` (0.9.0) |
 | `--theme` | thème wf des pages (`sketch` par défaut) |
 | `--scenario` | joue les `n` premières étapes d'un scénario avant de lire les données (ex. une réservation en attente du gestionnaire) |
 

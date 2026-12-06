@@ -521,7 +521,7 @@ Scénarios à ajouter à `conges` (`features/tableau-de-bord/scenarios.json`) : 
 
 ### 7.4 Évolution de wf : `wf-chart`
 
-wf 0.8.0 n'a pas de graphique. Proposition pour wf 0.9.0, à transmettre au dépôt `ismomh/wf` comme les propositions de [`propositions-wf.md`](propositions-wf.md) :
+wf 0.8.0 n'avait pas de graphique. **Fait dans wf 0.9.0** (`wf-chart`, registre importé dans `src/wf-registre.json`) ; la proposition d'origine :
 
 ```html
 <wf-chart kind="bar" label="Jours ouvrés d'absence par service" values>
