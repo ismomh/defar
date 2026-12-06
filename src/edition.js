@@ -192,6 +192,16 @@ function verifierObjet(valeur, quoi) {
   if (!valeur || typeof valeur !== 'object' || Array.isArray(valeur)) echec(`${quoi} doit être un objet`);
 }
 
+/** Hypothèse du besoin (requirements.json) : [liste des hypothèses, hypothèse]. */
+function hypotheseDe(espace, id) {
+  const besoin = espace.fichiers.get('requirements.json');
+  if (!besoin) echec('le projet ne décrit pas son besoin (requirements.json absent)');
+  const liste = besoin.assumptions ?? [];
+  const h = liste.find((x) => x.id === id);
+  if (!h) echec(`l'hypothèse « ${id} » n'existe pas (${liste.map((x) => x.id).join(', ') || 'aucune'})`);
+  return [liste, h];
+}
+
 /** Jeu d'essai (trial.json), créé au besoin. */
 function essai(espace) {
   if (!espace.fichiers.has('trial.json')) espace.fichiers.set('trial.json', { $schema: SCHEMAS.trial, personas: {} });
@@ -654,6 +664,20 @@ const OPERATIONS = {
     if (entiteUtilisateurs && !/^[a-z][a-z0-9-]*:[A-Z][A-Za-z0-9]*$/.test(entiteUtilisateurs)) echec('l\'entité des utilisateurs est qualifiée par son module (ex. rh-socle:Agent)');
     if (entiteUtilisateurs && !login) echec('précisez l\'attribut de connexion (login) de l\'entité des utilisateurs');
     app.auth = { provider: fournisseur, ...(parametres ? { params: structuredClone(parametres) } : {}), ...(entiteUtilisateurs ? { user: { entity: entiteUtilisateurs, login, ...(email ? { email } : {}) } } : {}) };
+  },
+
+  // ---- Besoin et traçabilité (requirements.json) : décisions de l'analyste sur les hypothèses du cadrage
+  confirmerHypothese(espace, { identifiant }) {
+    const [, h] = hypotheseDe(espace, identifiant);
+    if (h.status === 'confirmed') echec(`l'hypothèse ${identifiant} est déjà confirmée`);
+    h.status = 'confirmed';
+  },
+  rejeterHypothese(espace, { identifiant }) {
+    // Le format (requirements.json) ne connaît que « à confirmer » et « confirmée » : une hypothèse rejetée
+    // est retirée du besoin ; son texte et le motif du rejet restent dans le registre des propositions.
+    const [liste, h] = hypotheseDe(espace, identifiant);
+    if (h.status === 'confirmed') echec(`l'hypothèse ${identifiant} est confirmée : elle ne se rejette plus (modifiez le modèle par une proposition)`);
+    liste.splice(liste.indexOf(h), 1);
   },
 
   // Opérations génériques, pour ce qui n'a pas d'opération typée (cas rares : préférer les opérations typées).

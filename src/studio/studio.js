@@ -1,6 +1,6 @@
 // Studio defar : vues dessinées avec les composants wf à partir de l'API du studio (src/studio/serveur.js).
-// JavaScript sans dépendance ni construction. Navigation par l'ancre (#/, #/anomalies, #/propositions,
-// #/propositions/p3, #/nouvelle). Tout texte venu du projet passe par echapper() (contenu HTML) ou
+// JavaScript sans dépendance ni construction. Navigation par l'ancre (#/, #/anomalies, #/besoin,
+// #/assistant, #/brouillon, #/propositions, #/propositions/p3, #/nouvelle). Tout texte venu du projet passe par echapper() (contenu HTML) ou
 // cellule() (cellule d'un wf-table, dont « | », « @ » et « * » structurent la syntaxe).
 (() => {
   'use strict';
@@ -23,6 +23,10 @@
     supprimerRelation: 'Supprimer une relation', ajouterEnumeration: 'Ajouter une liste de valeurs', ajouterValeurEnumeration: 'Ajouter une valeur à une liste',
     accorderFonctionnalite: 'Donner accès à une fonctionnalité', retirerFonctionnalite: 'Retirer l\'accès à une fonctionnalité', renommer: 'Renommer',
     ajouter: 'Ajout dans un fichier', remplacer: 'Remplacement dans un fichier', supprimer: 'Suppression dans un fichier',
+    confirmerHypothese: 'Confirmer une hypothèse', rejeterHypothese: 'Rejeter une hypothèse', ajouterEcran: 'Ajouter un écran',
+    ajouterComposant: 'Ajouter un composant d\'écran', modifierComposant: 'Modifier un composant d\'écran', ajouterTransition: 'Ajouter une transition',
+    modifierTransition: 'Modifier une transition', ajouterEtat: 'Ajouter un état', ajouterRegle: 'Ajouter une règle', modifierRegle: 'Modifier une règle',
+    ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierDroits: 'Modifier des droits',
   };
   const SIGNALEMENTS = {
     'hors périmètre': { variant: 'warning', texte: 'Hors périmètre', aide: 'touche autre chose que ce que la demande vise' },
@@ -41,6 +45,14 @@
     message: null, // { variant, titre, texte, liens: [{ libelle, href }] }
     occupe: false,
     formulaire: { demande: '', perimetre: '', operations: '' },
+    conversation: null, // conversation en cours ou dernière (GET /api/conversation)
+    moteur: null, // moteur d'IA et sa disponibilité
+    conv: { demande: '', suite: false },
+    brouillon: null, // GET /api/brouillon
+    besoin: null, // GET /api/besoin
+    vues: null, // vues métier de la proposition affichée
+    motifs: {}, // motif saisi par hypothèse
+    ongletBesoin: null, // onglet de la page « Besoin » à rouvrir après une décision
   };
 
   async function appeler(methode, chemin, corps) {
@@ -62,7 +74,7 @@
     const h = location.hash.replace(/^#/, '') || '/';
     const m = /^\/propositions\/(p\d+)$/.exec(h);
     if (m) return { vue: 'revue', id: m[1] };
-    return { vue: { '/': 'accueil', '/anomalies': 'anomalies', '/propositions': 'propositions', '/nouvelle': 'nouvelle' }[h] ?? 'accueil' };
+    return { vue: { '/': 'accueil', '/anomalies': 'anomalies', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/besoin': 'besoin' }[h] ?? 'accueil' };
   };
 
   // ---- Gabarit ------------------------------------------------------------------------------------
@@ -70,17 +82,20 @@
   function gabarit(r, contenu) {
     const p = etat.projet;
     const enAttente = etat.propositions.filter((x) => x.statut === 'en attente');
-    const actif = r.vue === 'revue' ? `Proposition ${r.id}` : { accueil: 'Tableau de bord', anomalies: 'Anomalies', propositions: 'Toutes les propositions', nouvelle: 'Saisir une proposition' }[r.vue];
+    const actif = r.vue === 'revue' ? `Proposition ${r.id}` : { accueil: 'Tableau de bord', anomalies: 'Anomalies', propositions: 'Toutes les propositions', nouvelle: 'Saisir une proposition', assistant: 'Conversation', brouillon: 'Brouillon', besoin: 'Besoin et hypothèses' }[r.vue];
     const items = [
-      '# Projet', '[home]Tableau de bord@#/', `[warning]Anomalies@#/anomalies`,
-      '# Propositions', '[inbox]Toutes les propositions@#/propositions', '[plus]Saisir une proposition@#/nouvelle',
+      '# Projet', '[home]Tableau de bord@#/', `[warning]Anomalies@#/anomalies`, '[check]Besoin et hypothèses@#/besoin',
+      '# Assistant', '[mail]Conversation@#/assistant',
+      '# Propositions', '[inbox]Toutes les propositions@#/propositions', '[plus]Saisir une proposition@#/nouvelle', '[copy]Brouillon@#/brouillon',
       ...(enAttente.length ? ['# En attente', ...enAttente.map((x) => `[edit]Proposition ${x.id}@#/propositions/${x.id}`)] : []),
       ...(r.vue === 'revue' && !enAttente.some((x) => x.id === r.id) ? ['# Consultée', `[eye]Proposition ${r.id}@#/propositions/${r.id}`] : []),
     ].map((x) => x.replace(/\|/g, '\\|'));
     const erreurs = p?.validation.erreurs ?? 0;
     return `<wf-layout full-header height="760">
   <wf-nav slot="header" brand="defar · ${echapper(p?.app.label ?? 'studio')}" icon="folder">
-    <wf-badge variant="${erreurs ? 'error' : 'success'}">${erreurs ? pluriel(erreurs, 'erreur') : 'Projet valide'}</wf-badge>
+    ${p?.brouillon ? `<wf-badge variant="info">Brouillon ${echapper(p.brouillon.id)} : ${echapper(p.brouillon.nom.length > 40 ? `${p.brouillon.nom.slice(0, 38)}…` : p.brouillon.nom)}</wf-badge>` : ''}
+    ${etat.conversation?.statut === 'en cours' ? '<wf-badge variant="warning">Assistant au travail…</wf-badge>' : ''}
+    <wf-badge variant="${erreurs ? 'error' : 'success'}">${erreurs ? pluriel(erreurs, 'erreur') : (p?.brouillon ? 'Brouillon valide' : 'Projet valide')}</wf-badge>
     <wf-button ghost icon="image" data-action="maquettes">Maquettes</wf-button>
     <wf-button icon="play" data-action="essayer">Essayer</wf-button>
   </wf-nav>
@@ -92,7 +107,7 @@
   function message() {
     const m = etat.message;
     if (!m) return '';
-    const liens = (m.liens ?? []).map((l) => `<wf-button ghost icon="arrow-right" href="${echapper(l.href)}" target="_blank">${echapper(l.libelle)}</wf-button>`).join(' ');
+    const liens = (m.liens ?? []).map((l) => `<wf-button ghost icon="arrow-right" href="${echapper(l.href)}"${l.interne ? '' : ' target="_blank"'}>${echapper(l.libelle)}</wf-button>`).join(' ');
     return `<wf-alert variant="${m.variant}" title="${echapper(m.titre)}">${echapper(m.texte ?? '')}${liens ? `<div class="studio-actions">${liens}</div>` : ''}</wf-alert>`;
   }
 
@@ -208,7 +223,14 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
 
   function boutonsRevue() {
     const n = etat.selection.size;
-    return `<wf-button primary icon="check" data-action="accepter"${n ? '' : ' disabled'}>Accepter la sélection (${n}/${etat.proposition.lignes.length})</wf-button>
+    const dis = n ? '' : ' disabled';
+    const compte = `(${n}/${etat.proposition.lignes.length})`;
+    // Brouillon ouvert : toute acceptation y va. Sinon, deux choix : un brouillon (pour essayer d'abord) ou le projet.
+    const accepter = etat.projet.brouillon
+      ? `<wf-button primary icon="check" data-action="accepter"${dis}>Accepter dans le brouillon ${echapper(etat.projet.brouillon.id)} ${compte}</wf-button>`
+      : `<wf-button primary icon="copy" data-action="accepter-brouillon"${dis}>Accepter dans un brouillon ${compte}</wf-button>
+  <wf-button secondary icon="check" data-action="accepter"${dis}>Accepter dans le projet</wf-button>`;
+    return `${accepter}
   <wf-button danger icon="x" data-action="refuser">Refuser</wf-button>
   <wf-button ghost data-action="tout">Tout cocher</wf-button>
   <wf-button ghost data-action="rien">Tout décocher</wf-button>`;
@@ -239,7 +261,7 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     let decision = '';
     if (p.statut === 'acceptée') {
       const d = p.decision ?? {};
-      decision = `<wf-alert variant="success" title="Acceptée le ${echapper(date(d.date))}">${pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, ${pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}${d.ecrits?.length ? ` · fichiers écrits : ${echapper(d.ecrits.join(', '))}` : ''}${d.supprimes?.length ? ` · fichiers supprimés : ${echapper(d.supprimes.join(', '))}` : ''}${d.valide === false ? ' · le projet a des erreurs après acceptation' : ''}.
+      decision = `<wf-alert variant="success" title="Acceptée le ${echapper(date(d.date))}${d.cible === 'brouillon' ? ` dans le brouillon ${echapper(d.brouillon ?? '')}` : ''}">${pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, ${pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}${d.ecrits?.length ? ` · fichiers écrits : ${echapper(d.ecrits.join(', '))}` : ''}${d.supprimes?.length ? ` · fichiers supprimés : ${echapper(d.supprimes.join(', '))}` : ''}${d.valide === false ? ' · le projet a des erreurs après acceptation' : ''}.
   <div class="studio-actions"><wf-button icon="play" data-action="essayer">Essayer l'application</wf-button><wf-button ghost icon="image" data-action="maquettes">Voir les maquettes</wf-button></div></wf-alert>`;
     } else if (p.statut === 'refusée') decision = `<wf-alert variant="info" title="Refusée le ${echapper(date(p.decision?.date))}">Rien n'a été écrit dans le projet.</wf-alert>`;
     else if (p.statut === 'périmée') decision = '<wf-alert variant="warning" title="Proposition périmée">Le projet a changé depuis cette proposition : elle ne peut plus être acceptée. Demandez-en une nouvelle à l\'assistant.</wf-alert>';
@@ -250,6 +272,8 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
 ${decision}
 ${modifiable ? alertes.join('\n') : ''}
 ${actions}
+${sectionVuesMetier()}
+${p.lignes.length ? '<wf-heading level="2" title="Lignes de la proposition"></wf-heading>' : ''}
 ${p.lignes.map((l) => ligneHtml(l, modifiable, p.statut === 'acceptée' && p.decision?.indices ? new Set(p.decision.indices) : null)).join('\n')}
 ${actions}
 <wf-note author="Studio">Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant.</wf-note>`;
@@ -285,12 +309,253 @@ ${actions}
     };
   }
 
+  // ---- Vues métier d'une proposition --------------------------------------------------------------
+
+  const MARQUES = {
+    ajout: { variant: 'success', texte: 'Ajouté' },
+    modification: { variant: 'warning', texte: 'Modifié' },
+    suppression: { variant: 'error', texte: 'Supprimé' },
+  };
+  const badgeMarque = (m) => (m ? `<wf-badge variant="${MARQUES[m].variant}">${MARQUES[m].texte}</wf-badge>` : '');
+  /** Texte d'un wf-flow : les lignes calculées par le serveur, échappées pour le HTML. */
+  const flux = (texte, hauteur) => `<wf-flow height="${hauteur}">\n${echapper(texte || '')}\n</wf-flow>`;
+
+  function ficheEntite(e) {
+    const membres = [...e.attributs.map((a) => ({ ...a, sorte: 'attribut' })), ...e.relations.map((a) => ({ ...a, sorte: 'relation' }))];
+    const titre = `${e.label} (${e.module}:${e.entite})`;
+    const nature = e.nature && e.nature !== 'modification' ? ` ${badgeMarque(e.nature)}` : '';
+    const lignes = membres.map((a) => `    ${cellule(a.label ?? a.nom)} <span class="studio-petit">${cellule(a.nom)}</span> | ${cellule(a.type)} | ${a.obligatoire ? 'oui' : '—'} | ${badgeMarque(a.marque) || '—'}${a.details?.length ? ` <span class="studio-petit">${cellule(a.details.join(' ; '))}</span>` : ''}`);
+    return `<wf-card title="${echapper(titre)}" subtitle="${echapper([e.referenceList && 'liste de référence', typeof e.affichage === 'string' && `affichage : ${e.affichage}`].filter(Boolean).join(' · '))}">
+  ${nature ? `<div slot="actions">${nature}</div>` : ''}
+  <wf-table columns="Champ|Type|Obligatoire|Changement" empty="Aucun champ">
+${lignes.join('\n')}
+  </wf-table>
+  ${e.proprietes?.length ? `<p class="studio-petit">Entité : ${echapper(e.proprietes.join(' ; '))}</p>` : ''}
+</wf-card>`;
+  }
+
+  function diagrammeWorkflow(w) {
+    const hauteur = Math.min(320, 130 + 22 * Math.max(w.transitions.length, 2));
+    const changees = w.transitions.filter((t) => t.marque);
+    return `<wf-card title="${echapper(`Cycle de vie : ${w.label}`)}" subtitle="${echapper(`${w.module} · ${w.fonctionnalite}`)}">
+  <wf-heading level="3" title="Après le changement"></wf-heading>
+  ${w.apres ? flux(w.apres, hauteur) : '<p class="studio-petit">Cycle de vie retiré.</p>'}
+  <wf-heading level="3" title="Avant"></wf-heading>
+  ${w.avant ? flux(w.avant, hauteur) : '<p class="studio-petit">Pas de cycle de vie avant ce changement.</p>'}
+  ${changees.length ? `<ul class="studio-resumes">${changees.map((t) => `<li>${badgeMarque(t.marque)} ${echapper(t.label ?? t.id)} : ${echapper(`${(t.deLibelles ?? [].concat(t.de)).join(', ')} → ${t.versLibelle ?? t.vers}`)}${t.details?.length ? ` <span class="studio-petit">(${echapper(t.details.join(' ; '))})</span>` : ''}</li>`).join('')}</ul>` : ''}
+  ${w.etatsAjoutes?.length ? `<p class="studio-petit">États ajoutés : ${echapper(w.etatsAjoutes.join(', '))}</p>` : ''}
+  ${w.etatsRetires?.length ? `<p class="studio-petit">États retirés : ${echapper(w.etatsRetires.join(', '))}</p>` : ''}
+  ${w.autres?.length ? `<p class="studio-petit">${echapper(w.autres.join(' ; '))}</p>` : ''}
+</wf-card>`;
+  }
+
+  function sectionVuesMetier() {
+    const v = etat.vues;
+    if (!v) return '';
+    if (v.indisponible) return `<wf-alert variant="info" title="Vues métier indisponibles">${echapper(v.indisponible)}</wf-alert>`;
+    if (!v.entites.length && !v.workflows.length) return '';
+    return `<div class="studio-vues" data-vues-metier>
+<wf-heading level="2" title="Ce que le changement donne" subtitle="Fiches des entités touchées et cycles de vie, avant et après${v.sur ? ' (recalculés sur l\'état courant)' : ''}"></wf-heading>
+${v.entites.map(ficheEntite).join('\n')}
+${v.workflows.map(diagrammeWorkflow).join('\n')}
+${v.workflows.length ? '<p class="studio-petit">Légende des diagrammes : <strong>+État</strong> nouveau, <strong>!État</strong> final, flèche épaisse = transition modifiée, flèche pointillée = transition ajoutée ; les états touchés sont mis en évidence.</p>' : ''}
+</div>`;
+  }
+
+  // ---- Conversation avec l'assistant --------------------------------------------------------------
+
+  const OUTILS = {
+    projet_resume: 'Lit le résumé du projet', projet_fichiers: 'Liste les fichiers', projet_lire: 'Lit un fichier',
+    catalogue_resume: 'Consulte le catalogue', catalogue_lire: 'Lit un module du catalogue', reference_lire: 'Lit la référence du métamodèle',
+    projet_valider: 'Valide le projet', scenarios_jouer: 'Joue des scénarios', proposer: 'Prépare une proposition',
+    refuser: 'Retire une proposition', questions_poser: 'Pose des questions',
+  };
+  const STATUTS_CONVERSATION = { 'en cours': 'warning', terminée: 'success', arrêtée: 'neutral', échouée: 'error' };
+  const texteLigne = (v) => echapper(String(v ?? '').replace(/\*\*/g, '').replace(/[\r\n\t]+/g, ' ').replace(/\|/g, '¦').trim());
+  /** Réponse de l'IA : texte échappé, seuls le gras (**…**) et le code (`…`) du Markdown sont rendus ; les retours à la ligne sont gardés (CSS). */
+  const texteRiche = (v) => echapper(v).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  const secondes = (ms) => `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
+  const dollars = (c) => (typeof c === 'number' ? `${c.toFixed(c < 1 ? 3 : 2)} USD` : '—');
+
+  /** Événements du moteur en lignes de wf-timeline : chaque outil appelé avec son résultat. */
+  function chronologie(c) {
+    const ev = c.evenements ?? [];
+    const lignes = [];
+    for (let i = 0; i < ev.length; i += 1) {
+      const e = ev[i];
+      if (e.type === 'outil') {
+        const j = ev.findIndex((x, k) => k > i && x.type === 'resultat' && x.outil === e.outil);
+        const r = j >= 0 ? ev[j] : null;
+        const enCours = !r && c.statut === 'en cours';
+        const detail = [e.entree, r ? `→ ${r.erreur ? 'refus : ' : ''}${r.resume ?? ''}` : (enCours ? '→ en cours…' : '')].filter(Boolean).join(' ');
+        lignes.push(`${enCours ? '*' : ''}${secondes(e.t)} | ${texteLigne(OUTILS[e.outil] ?? e.outil)}${r?.erreur ? ' (refusé)' : ''} | ${texteLigne(detail)}`);
+      } else if (e.type === 'texte' && c.reponse?.trim() === e.texte.trim()) continue; // la réponse finale est montrée à part
+      else if (e.type === 'texte') lignes.push(`${secondes(e.t)} | L'assistant écrit | ${texteLigne(e.texte.length > 300 ? `${e.texte.slice(0, 298)}…` : e.texte)}`);
+      else if (e.type === 'info') lignes.push(`${secondes(e.t)} | Démarrage | ${texteLigne(e.texte)}`);
+    }
+    return lignes;
+  }
+
+  function zoneConversation() {
+    const c = etat.conversation;
+    if (!c) return '<wf-empty title="Aucune conversation" icon="mail">Écrivez une demande : l\'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n\'est écrit avant votre décision.</wf-empty>';
+    const lignes = chronologie(c);
+    const meta = [`moteur ${c.moteur}`, c.duree !== null && c.duree !== undefined ? `${c.duree} s` : null, `coût ${dollars(c.cout)}`, c.tours ? pluriel(c.tours, 'tour') : null, `sur le ${c.cible === 'brouillon' ? `brouillon ${c.brouillon}` : 'projet'}`].filter(Boolean).join(' · ');
+    const propositions = c.propositions?.length
+      ? `<wf-list icon="inbox" chevron>\n${c.propositions.map((id) => `  ${cellule(`Proposition ${id}`)}@#/propositions/${id} | ${cellule(etat.propositions.find((p) => p.id === id)?.demande ?? '')} | ${badgeStatut(etat.propositions.find((p) => p.id === id)?.statut ?? 'en attente')}`).join('\n')}\n</wf-list>`
+      : `<p class="studio-petit">${c.statut === 'en cours' ? 'Pas encore de proposition.' : 'Aucune proposition préparée.'}</p>`;
+    const questions = c.questions?.length
+      ? `<wf-alert variant="info" title="L'assistant vous pose ${pluriel(c.questions.length, 'question')}"><ol class="studio-resumes">${c.questions.map((q) => `<li>${echapper(q.question)}${q.exemple ? ` <span class="studio-petit">(par exemple : ${echapper(q.exemple)})</span>` : ''}</li>`).join('')}</ol>${c.statut !== 'en cours' ? '<p class="studio-petit">Répondez dans une nouvelle demande en cochant « Suite de la conversation précédente ».</p>' : ''}</wf-alert>`
+      : '';
+    return `<wf-card title="${echapper(`Conversation ${c.id}`)}" subtitle="${echapper(c.demande)}">
+  <div slot="actions"><wf-badge variant="${STATUTS_CONVERSATION[c.statut] ?? 'neutral'}">${echapper(c.statut)}</wf-badge></div>
+  <p class="studio-petit">${echapper(meta)}${c.suite ? ` · suite de ${echapper(c.suite)}` : ''}</p>
+  ${c.statut === 'en cours' && c.limites ? `<wf-progress value="${Math.min(100, Math.round((((Date.now() - Date.parse(c.debut)) / 1000) / c.limites.dureeMax) * 100))}" max="100" label="Temps écoulé sur ${c.limites.dureeMax} s"></wf-progress>` : ''}
+  ${c.erreur ? `<wf-alert variant="${c.statut === 'arrêtée' ? 'warning' : 'error'}" title="${c.statut === 'arrêtée' ? 'Conversation arrêtée' : 'Le moteur a échoué'}">${echapper(c.erreur)}</wf-alert>` : ''}
+  ${lignes.length ? `<wf-timeline>\n${lignes.join('\n')}\n</wf-timeline>` : '<p class="studio-petit">Le moteur démarre…</p>'}
+  ${questions}
+  ${c.reponse ? `<wf-alert variant="success" title="Réponse de l'assistant"><div class="studio-reponse">${texteRiche(c.reponse)}</div></wf-alert>` : ''}
+  <wf-heading level="3" title="Propositions de cette conversation"></wf-heading>
+  ${propositions}
+</wf-card>`;
+  }
+
+  function vueAssistant() {
+    const m = etat.moteur;
+    const c = etat.conversation;
+    const enCours = c?.statut === 'en cours';
+    const indispo = m && !m.disponible;
+    const cible = etat.projet.brouillon
+      ? `Les propositions se préparent sur le brouillon ${etat.projet.brouillon.id} (« ${etat.projet.brouillon.nom} »).`
+      : 'Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet.';
+    return `<wf-heading title="Conversation avec l'assistant" subtitle="${echapper(m ? `Moteur : ${m.libelle ?? m.nom}${m.detail ? ` · ${m.detail}` : ''}` : 'Moteur : …')}"></wf-heading>
+${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » indisponible">${echapper(m.raison ?? '')}. Relancez le studio avec --moteur (claude-code, api ou simule).</wf-alert>` : ''}
+<wf-card title="Votre demande" subtitle="${echapper(cible)}">
+  <wf-input data-conv="demande" label="Ce que vous voulez changer, en langage métier" rows="4" value="${echapper(etat.conv.demande)}" placeholder="Quand on rejette une réservation, on doit choisir un motif dans une liste…"></wf-input>
+  ${c ? `<wf-checkbox data-conv="suite" label="Suite de la conversation précédente (réponse à ses questions, précision)"${etat.conv.suite ? ' checked' : ''}></wf-checkbox>` : ''}
+  <div class="studio-actions">
+    <wf-button primary icon="arrow-right" data-action="conv-envoyer"${enCours || indispo ? ' disabled' : ''}>Envoyer à l'assistant</wf-button>
+    ${enCours ? '<wf-button danger icon="x" data-action="conv-arreter">Arrêter</wf-button>' : ''}
+  </div>
+  <p class="studio-petit">${m ? `Limites : ${m.limites.dureeMax} s et ${m.limites.coutMax} USD par conversation, une conversation à la fois. ` : ''}L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez.</p>
+</wf-card>
+<div data-zone-conversation>${zoneConversation()}</div>`;
+  }
+
+  // ---- Brouillon ----------------------------------------------------------------------------------
+
+  function vueBrouillon() {
+    const b = etat.brouillon;
+    if (!b) return '<wf-empty title="Chargement…" icon="clock"></wf-empty>';
+    const historique = b.historique.length
+      ? `<wf-card title="Brouillons précédents"><wf-table columns="Brouillon|Nom|Statut|Fermé le|Changements" empty="—">
+${b.historique.map((h) => `  ${cellule(h.id)} | ${cellule(h.nom)} | <wf-badge variant="${h.statut === 'publié' ? 'success' : 'neutral'}">${echapper(h.statut)}</wf-badge> | ${cellule(date(h.ferme))} | ${cellule(`${h.changements?.length ?? 0}${h.motif ? ` · motif : ${h.motif}` : ''}`)}`).join('\n')}
+</wf-table></wf-card>`
+      : '';
+    if (!b.ouvert) {
+      return `<wf-heading title="Brouillon" subtitle="Une copie de travail du projet, pour essayer des changements avant de les publier"></wf-heading>
+<wf-empty title="Aucun brouillon ouvert" icon="copy">Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner.<wf-button slot="actions" icon="plus" data-action="brouillon-ouvrir">Ouvrir un brouillon vide</wf-button></wf-empty>
+${historique}`;
+    }
+    const f = b.ouvert;
+    const v = b.validation;
+    const validation = v.erreurs
+      ? `<wf-alert variant="error" title="Le brouillon a ${pluriel(v.erreurs, 'erreur')}">Il ne peut pas être publié tant qu'elles restent. <a href="#/anomalies">Voir les anomalies</a></wf-alert>`
+      : `<wf-alert variant="success" title="Le brouillon est valide">${v.avertissements ? `${pluriel(v.avertissements, 'point')} d'attention. ` : ''}Il peut être publié.</wf-alert>`;
+    const changements = b.changements.length
+      ? `<ul class="studio-resumes">${b.changements.map((c) => `<li>${echapper(c.resume)}</li>`).join('')}</ul>`
+      : '<p class="studio-petit">Aucun changement par rapport au projet.</p>';
+    return `<wf-heading title="${echapper(`Brouillon ${f.id}`)}" subtitle="${echapper(f.nom)}"><wf-badge variant="info">ouvert le ${echapper(date(f.ouvert))}</wf-badge></wf-heading>
+${validation}
+<wf-card title="Essayer le brouillon" subtitle="L'aperçu, les maquettes et les scénarios portent sur le brouillon tant qu'il est ouvert.">
+  <div class="studio-actions">
+    <wf-button icon="play" data-action="essayer">Essayer l'application</wf-button>
+    <wf-button ghost icon="image" data-action="maquettes">Voir les maquettes</wf-button>
+    <wf-button ghost icon="check" href="#/besoin">Jouer les scénarios</wf-button>
+  </div>
+</wf-card>
+<wf-card title="${echapper(`Changements par rapport au projet (${b.changements.length})`)}" subtitle="${echapper(f.propositions.length ? `Propositions acceptées dans ce brouillon : ${f.propositions.join(', ')}` : 'Aucune proposition acceptée pour l\'instant')}">
+  ${changements}
+</wf-card>
+<wf-card title="Décider">
+  <wf-input data-motif="brouillon" label="Motif (en cas d'abandon, facultatif)" value="${echapper(etat.motifs.brouillon ?? '')}"></wf-input>
+  <div class="studio-actions">
+    <wf-button primary icon="upload" data-action="brouillon-publier"${v.erreurs ? ' disabled' : ''}>Publier dans le projet</wf-button>
+    <wf-button danger icon="trash" data-action="brouillon-abandonner">Abandonner le brouillon</wf-button>
+  </div>
+  <p class="studio-petit">Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique ci-dessous.</p>
+</wf-card>
+${historique}`;
+  }
+
+  // ---- Besoin et hypothèses -----------------------------------------------------------------------
+
+  const VERDICTS = { couverte: 'success', 'en échec': 'error', 'non couverte': 'warning', 'non jouée': 'neutral' };
+  const pastilleScenario = (s) => {
+    const variante = !s.existe && s.existe !== undefined ? 'warning' : s.ok === true ? 'success' : s.ok === false ? 'error' : 'neutral';
+    const etatTexte = s.existe === false ? 'introuvable' : s.ok === true ? 'vert' : s.ok === false ? 'rouge' : 'non joué';
+    return `<wf-badge variant="${variante}">${echapper(s.label)}${s.holdout ? ' · tenu à l\'écart' : ''} : ${etatTexte}</wf-badge>`;
+  };
+
+  function vueBesoin() {
+    const b = etat.besoin;
+    if (!b) return '<wf-empty title="Chargement…" icon="clock"></wf-empty>';
+    const j = b.joue;
+    const actions = `<wf-button primary icon="play" data-action="scenarios-jouer">${j ? 'Rejouer' : 'Jouer'} tous les scénarios</wf-button>`;
+    const jeu = j
+      ? (j.valide && !j.erreurs.length
+        ? `<wf-alert variant="${b.scenarios.some((s) => s.ok === false) ? 'warning' : 'success'}" title="Scénarios joués le ${echapper(date(j.date))}">${b.scenarios.filter((s) => s.ok === true).length} verts, ${b.scenarios.filter((s) => s.ok === false).length} rouges${b.scenarios.some((s) => s.ok === null) ? `, ${b.scenarios.filter((s) => s.ok === null).length} non joués` : ''}, sur le moteur de référence${etat.projet.brouillon ? ` (brouillon ${echapper(etat.projet.brouillon.id)})` : ''}.</wf-alert>`
+        : `<wf-alert variant="error" title="Les scénarios n'ont pas pu être joués">${echapper(j.erreurs.join(' ; '))}</wf-alert>`)
+      : '<wf-alert variant="info" title="Scénarios non joués">Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas.</wf-alert>';
+    const scenarios = `<wf-card title="${echapper(`Scénarios (${b.scenarios.length})`)}" subtitle="Y compris ceux tenus à l'écart de l'assistant">
+  <wf-table columns="Scénario|Fonctionnalité|Résultat|Action" empty="Aucun scénario">
+${b.scenarios.map((s) => `    ${cellule(s.label)} <span class="studio-petit">${cellule(s.id)}${s.holdout ? ' · tenu à l\'écart' : ''}</span> | ${cellule(s.fonctionnalite)} | ${s.ok === true ? '<wf-badge variant="success">vert</wf-badge>' : s.ok === false ? `<wf-badge variant="error">rouge</wf-badge> <span class="studio-petit">${cellule([s.etape !== undefined ? `étape ${s.etape + 1}` : '', s.erreur ?? '', ...(s.ecarts ?? [])].filter(Boolean).join(' ; '))}</span>` : '—'} | <wf-button ghost icon="play" data-action="scenario-jouer" data-scenario="${echapper(s.id)}">Jouer</wf-button>`).join('\n')}
+  </wf-table>
+</wf-card>`;
+    if (!b.present) {
+      return `<wf-heading title="Besoin et hypothèses" subtitle="Ce projet ne décrit pas encore son besoin (requirements.json)">${actions}</wf-heading>
+<wf-alert variant="info" title="Pas de besoin décrit">L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer.</wf-alert>
+${jeu}
+${scenarios}`;
+    }
+    const k = b.compteurs;
+    const exigences = b.exigences.map((e) => `<wf-card title="${echapper(`${e.id} · ${e.texte}`)}">
+  <div slot="actions"><wf-badge variant="${VERDICTS[e.verdict] ?? 'neutral'}">${echapper(e.verdict)}</wf-badge></div>
+  ${e.note ? `<p class="studio-petit">${echapper(e.note)}</p>` : ''}
+  ${e.elements.length ? `<p class="studio-petit">Réalisée par : ${echapper(e.elements.map((x) => x.libelle).join(' · '))}</p>` : ''}
+  <div class="studio-badges">${e.scenarios.length ? e.scenarios.map(pastilleScenario).join(' ') : '<wf-badge variant="warning">aucun scénario ne la vérifie</wf-badge>'}</div>
+</wf-card>`).join('\n');
+    const hypotheses = b.hypotheses.length ? b.hypotheses.map((h) => `<wf-card title="${echapper(`${h.id} · ${h.texte}`)}" subtitle="${echapper([h.origine && `origine : ${h.origine}`, h.exigences.length && `exigences : ${h.exigences.join(', ')}`].filter(Boolean).join(' · '))}">
+  <div slot="actions"><wf-badge variant="${h.confirmee ? 'success' : 'warning'}">${echapper(h.statut)}</wf-badge></div>
+  ${h.scenarios.length ? `<div class="studio-badges">${h.scenarios.map(pastilleScenario).join(' ')}</div>` : ''}
+  ${h.confirmee ? '' : `<wf-input data-motif="${echapper(h.id)}" label="Motif ou précision (facultatif)" value="${echapper(etat.motifs[h.id] ?? '')}"></wf-input>
+  <div class="studio-actions">
+    <wf-button primary icon="check" data-action="hypothese-confirmer" data-hypothese="${echapper(h.id)}">Confirmer</wf-button>
+    <wf-button danger icon="x" data-action="hypothese-rejeter" data-hypothese="${echapper(h.id)}">Rejeter</wf-button>
+  </div>`}
+</wf-card>`).join('\n') : '<p class="studio-petit">Aucune hypothèse.</p>';
+    return `<wf-heading title="Besoin et hypothèses" subtitle="Ce que l'application doit faire, ce qui le vérifie, ce qui reste supposé">${actions}</wf-heading>
+<wf-card title="Énoncé du besoin"><p>${echapper(b.enonce ?? '')}</p></wf-card>
+<div class="studio-grille">
+  <wf-kpi icon="check" label="Exigences couvertes" value="${k.couvertes}/${k.exigences}"></wf-kpi>
+  <wf-kpi icon="warning" label="En échec" value="${k.enEchec}"></wf-kpi>
+  <wf-kpi icon="info" label="Non couvertes" value="${k.nonCouvertes}"></wf-kpi>
+  <wf-kpi icon="star" label="Hypothèses à confirmer" value="${k.aConfirmer}/${k.hypotheses}"></wf-kpi>
+</div>
+${jeu}
+<wf-tabs>
+  <wf-tab label="${echapper(`Exigences (${k.exigences})`)}"${etat.ongletBesoin === 'hypotheses' ? '' : ' active'}>${exigences}</wf-tab>
+  <wf-tab label="${echapper(`Hypothèses (${k.hypotheses})`)}"${etat.ongletBesoin === 'hypotheses' ? ' active' : ''}>${hypotheses}<wf-note author="Studio">Confirmer ou rejeter une hypothèse est une décision de l'analyste, tracée comme une proposition d'origine « analyste ». Une hypothèse rejetée est retirée du besoin ; modifiez ensuite le modèle si besoin (demande à l'assistant).</wf-note></wf-tab>
+  <wf-tab label="${echapper(`Scénarios (${b.scenarios.length})`)}">${scenarios}</wf-tab>
+</wf-tabs>`;
+  }
+
   // ---- Dessin et actions --------------------------------------------------------------------------
 
   function dessiner() {
     if (!etat.projet) return;
     const r = route();
-    const vue = { accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle }[r.vue];
+    const vue = { accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, besoin: vueBesoin }[r.vue];
     racine.innerHTML = gabarit(r, vue());
     document.title = `Studio defar · ${etat.projet.app.label ?? ''}`;
   }
@@ -300,34 +565,96 @@ ${actions}
 
   async function charger({ garderMessage = false } = {}) {
     const r = route();
-    const [projet, propositions] = await Promise.all([appeler('GET', '/api/projet'), appeler('GET', '/api/propositions')]);
+    const [projet, propositions, conversation] = await Promise.all([appeler('GET', '/api/projet'), appeler('GET', '/api/propositions'), appeler('GET', '/api/conversation')]);
     etat.projet = projet;
     etat.propositions = propositions;
+    etat.conversation = conversation.conversation;
     if (r.vue === 'revue') {
       const avant = etat.proposition?.id;
       try { etat.proposition = await appeler('GET', `/api/propositions/${r.id}`); } catch { etat.proposition = null; }
       if (etat.proposition && avant !== etat.proposition.id) etat.selection = selectionParDefaut(etat.proposition);
-    } else etat.proposition = null;
+      etat.vues = etat.proposition ? await appeler('GET', `/api/propositions/${r.id}/vues`).catch(() => null) : null;
+    } else { etat.proposition = null; etat.vues = null; }
+    if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await appeler('GET', '/api/moteur').catch(() => null);
+    if (r.vue === 'brouillon') etat.brouillon = await appeler('GET', '/api/brouillon');
+    if (r.vue === 'besoin') etat.besoin = await appeler('GET', '/api/besoin');
+    suivreConversation();
     if (!garderMessage) etat.message = null;
     dessiner();
   }
 
-  async function agir(action) {
+  async function agir(action, element) {
     if (etat.occupe) return;
     etat.occupe = true;
     try {
       const p = etat.proposition;
+      if (action === 'conv-envoyer') {
+        const demande = etat.conv.demande.trim();
+        if (!demande) throw new Error('écrivez d\'abord votre demande');
+        const r = await appeler('POST', '/api/conversation', { demande, suite: etat.conv.suite });
+        etat.conversation = r.conversation;
+        etat.conv = { demande: '', suite: false };
+        etat.message = null;
+        dessiner();
+        suivreConversation();
+        return;
+      }
+      if (action === 'conv-arreter') {
+        const r = await appeler('POST', '/api/conversation/arreter', {});
+        etat.conversation = r.conversation;
+        dessiner();
+        return;
+      }
+      if (action === 'brouillon-ouvrir') {
+        const f = await appeler('POST', '/api/brouillon/ouvrir', { nom: 'Brouillon ouvert depuis le studio' });
+        etat.message = { variant: 'info', titre: `Brouillon ${f.id} ouvert`, texte: 'Les propositions acceptées et celles de l\'assistant porteront sur lui jusqu\'à sa publication ou son abandon.' };
+        await charger({ garderMessage: true });
+        return;
+      }
+      if (action === 'brouillon-publier') {
+        const r = await appeler('POST', '/api/brouillon/publier', {});
+        etat.message = { variant: 'success', titre: `Brouillon ${r.fiche.id} publié dans le projet`, texte: `${pluriel(r.fiche.changements.length, 'changement')} ; fichiers écrits : ${r.ecrits.join(', ') || 'aucun'}${r.supprimes.length ? ` ; supprimés : ${r.supprimes.join(', ')}` : ''}.` };
+        await charger({ garderMessage: true });
+        return;
+      }
+      if (action === 'brouillon-abandonner') {
+        const r = await appeler('POST', '/api/brouillon/abandonner', { motif: etat.motifs.brouillon ?? '' });
+        etat.motifs.brouillon = '';
+        etat.message = { variant: 'info', titre: `Brouillon ${r.id} abandonné`, texte: 'Rien n\'a été écrit dans le projet.' };
+        await charger({ garderMessage: true });
+        return;
+      }
+      if (action === 'scenarios-jouer' || action === 'scenario-jouer') {
+        etat.message = { variant: 'info', titre: 'Scénarios en cours…', texte: 'Sur le moteur de référence, données du jeu d\'essai.' };
+        dessiner();
+        etat.besoin = await appeler('POST', '/api/scenarios/jouer', action === 'scenario-jouer' ? { scenario: element.dataset.scenario } : {});
+        etat.message = null;
+        dessiner();
+        return;
+      }
+      if (action === 'hypothese-confirmer' || action === 'hypothese-rejeter') {
+        const id = element.dataset.hypothese;
+        const verbe = action === 'hypothese-confirmer' ? 'confirmer' : 'rejeter';
+        const r = await appeler('POST', `/api/hypotheses/${encodeURIComponent(id)}/${verbe}`, { motif: etat.motifs[id] ?? '' });
+        delete etat.motifs[id];
+        etat.ongletBesoin = 'hypotheses'; // la page se redessine sur l'onglet où l'analyste décidait
+        etat.message = { variant: 'success', titre: `Hypothèse ${id} ${verbe === 'confirmer' ? 'confirmée' : 'rejetée'}`, texte: `Décision tracée (proposition ${r.proposition}, origine analyste).${verbe === 'rejeter' ? ' Elle est retirée du besoin.' : ''}`, liens: [{ libelle: `Voir la proposition ${r.proposition}`, href: `#/propositions/${r.proposition}`, interne: true }] };
+        await charger({ garderMessage: true });
+        return;
+      }
       if (action === 'tout') { etat.selection = new Set(p.lignes.map((l) => l.indice)); dessiner(); return; }
       if (action === 'rien') { etat.selection = new Set(); dessiner(); return; }
       if (action === 'exemple') { exemple(); dessiner(); return; }
-      if (action === 'accepter') {
+      if (action === 'accepter' || action === 'accepter-brouillon') {
         const indices = [...etat.selection].sort((a, b) => a - b);
-        const r = await appeler('POST', `/api/propositions/${p.id}/accepter`, { indices });
+        const r = await appeler('POST', `/api/propositions/${p.id}/accepter`, { indices, brouillon: action === 'accepter-brouillon' });
         etat.proposition = r.proposition;
+        const ou = r.cible === 'brouillon' ? `le brouillon ${r.brouillon}` : 'le projet';
         etat.message = {
           variant: r.valide ? 'success' : 'warning',
-          titre: `${pluriel(r.acceptees, 'ligne écrite', 'lignes écrites')} dans le projet`,
-          texte: `${pluriel(r.rejetees, 'ligne rejetée', 'lignes rejetées')}. ${r.valide ? 'Le projet est valide.' : `Le projet a ${pluriel(r.erreurs.length, 'erreur')} : voyez les anomalies.`}`,
+          titre: `${pluriel(r.acceptees, 'ligne écrite', 'lignes écrites')} dans ${ou}`,
+          texte: `${pluriel(r.rejetees, 'ligne rejetée', 'lignes rejetées')}. ${r.valide ? `${r.cible === 'brouillon' ? 'Le brouillon' : 'Le projet'} est valide.` : `${r.cible === 'brouillon' ? 'Le brouillon' : 'Le projet'} a ${pluriel(r.erreurs.length, 'erreur')} : voyez les anomalies.`}${r.cible === 'brouillon' ? ' Essayez-le, puis publiez-le ou abandonnez-le.' : ''}`,
+          ...(r.cible === 'brouillon' ? { liens: [{ libelle: 'Voir le brouillon', href: '#/brouillon', interne: true }] } : {}),
         };
         await charger({ garderMessage: true });
         return;
@@ -364,13 +691,13 @@ ${actions}
         etat.message = { variant: 'info', titre: 'Démarrage de l\'aperçu…' };
         dessiner();
         const r = await appeler('POST', '/api/essayer', {});
-        etat.message = { variant: 'success', titre: `Aperçu de « ${r.application} » démarré`, texte: `${r.interface ? '' : 'API seule (aucune interface construite dans clients/web/dist). '}En dehors du studio : ${r.commande}`, liens: [{ libelle: 'Ouvrir l\'aperçu', href: r.url }] };
+        etat.message = { variant: 'success', titre: `Aperçu de « ${r.application} » démarré${r.brouillon ? ` sur le brouillon ${r.brouillon}` : ''}`, texte: `${r.interface ? '' : 'API seule (aucune interface construite dans clients/web/dist). '}En dehors du studio : ${r.commande}`, liens: [{ libelle: 'Ouvrir l\'aperçu', href: r.url }] };
         dessiner();
       }
     } catch (e) {
       etat.message = { variant: 'error', titre: 'Action impossible', texte: `${e.message}${e.indice !== undefined && e.indice !== null ? ` (opération ${e.indice + 1})` : ''}` };
       // Une décision refusée (proposition périmée, déjà décidée ailleurs) : on montre l'état réel.
-      if (action === 'accepter' || action === 'refuser') await charger({ garderMessage: true }).catch(() => dessiner());
+      if (['accepter', 'accepter-brouillon', 'refuser', 'brouillon-publier', 'brouillon-abandonner', 'hypothese-confirmer', 'hypothese-rejeter'].includes(action)) await charger({ garderMessage: true }).catch(() => dessiner());
       else dessiner();
     } finally {
       etat.occupe = false;
@@ -381,9 +708,11 @@ ${actions}
     const cible = ev.target.closest('[data-action]');
     if (!cible || cible.hasAttribute('disabled')) return;
     ev.preventDefault();
-    agir(cible.dataset.action);
+    agir(cible.dataset.action, cible);
   });
   document.addEventListener('change', (ev) => {
+    const conv = ev.target.closest('wf-checkbox[data-conv]');
+    if (conv) { etat.conv.suite = Boolean(ev.target.checked); return; }
     const hote = ev.target.closest('wf-checkbox[data-indice]');
     if (!hote) return;
     const i = Number(hote.dataset.indice);
@@ -393,12 +722,37 @@ ${actions}
   document.addEventListener('input', (ev) => {
     const hote = ev.target.closest('[data-champ]');
     if (hote) etat.formulaire[hote.dataset.champ] = ev.target.value;
+    const conv = ev.target.closest('wf-input[data-conv]');
+    if (conv) etat.conv[conv.dataset.conv] = ev.target.value;
+    const motif = ev.target.closest('[data-motif]');
+    if (motif) etat.motifs[motif.dataset.motif] = ev.target.value;
   });
   window.addEventListener('hashchange', () => {
     const garderMessage = etat.garderMessage;
     etat.garderMessage = false;
     charger({ garderMessage }).catch(afficherErreur);
   });
+
+  // Suivi de la conversation en cours : la zone de la conversation est mise à jour chaque seconde, sans
+  // redessiner la page (la saisie en cours est gardée) ; à la fin, la page entière est rechargée.
+  let suivi = null;
+  function suivreConversation() {
+    if (suivi || etat.conversation?.statut !== 'en cours') return;
+    suivi = setInterval(async () => {
+      try {
+        const { conversation } = await appeler('GET', '/api/conversation');
+        etat.conversation = conversation;
+        if (conversation?.statut !== 'en cours') {
+          clearInterval(suivi);
+          suivi = null;
+          await charger({ garderMessage: true });
+          return;
+        }
+        const zone = document.querySelector('[data-zone-conversation]');
+        if (zone) zone.innerHTML = zoneConversation();
+      } catch { /* le prochain tour réessaie */ }
+    }, 1000);
+  }
 
   function afficherErreur(e) {
     racine.innerHTML = `<wf-alert variant="error" title="Studio indisponible">${echapper(e.message)}</wf-alert>`;

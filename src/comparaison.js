@@ -20,7 +20,7 @@ import {
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const premiereMajuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const TYPES = {
+export const TYPES = {
   text: 'texte', integer: 'nombre entier', decimal: 'nombre décimal', amount: 'montant', date: 'date',
   datetime: 'date et heure', time: 'heure', boolean: 'oui/non', email: 'adresse e-mail', phone: 'téléphone',
   url: 'adresse web', file: 'fichier', image: 'image',
@@ -262,6 +262,35 @@ const nomFonctionnalite = (fichier) => /\/features\/([^/]+)\//.exec(fichier)?.[1
 
 /** Comparateurs par sorte de fichier. */
 const COMPARATEURS = {
+  // Besoin et traçabilité : exigences et hypothèses, comparées par identifiant.
+  requirements(L, module, fichier, avant, apres, sortie) {
+    const bloc = 'besoin';
+    const court = (t) => guillemets(t && t.length > 90 ? `${t.slice(0, 88)}…` : t);
+    if (!egal(avant.statement, apres.statement)) sortie({ bloc, fichier, nature: avant.statement === undefined ? 'ajout' : 'modification', chemin: '/statement', resume: 'Texte du besoin modifié.' });
+    const ex = (liste) => Object.fromEntries((liste ?? []).map((x) => [x.id, x]));
+    parCle(ex(avant.requirements), ex(apres.requirements), {
+      ajout: (id, e) => sortie({ bloc, fichier, nature: 'ajout', chemin: `/requirements/${indiceDe(apres.requirements, id)}`, resume: `Ajout de l'exigence ${id} : ${court(e.text)}.` }),
+      suppression: (id, e) => sortie({ bloc, fichier, nature: 'suppression', chemin: `/requirements/${indiceDe(avant.requirements, id)}`, resume: `Suppression de l'exigence ${id} : ${court(e.text)}.` }),
+      modification: (id, a, b) => {
+        const quoi = [];
+        if (!egal(a.text, b.text)) quoi.push('texte');
+        if (!egal(a.realizedBy, b.realizedBy)) quoi.push('éléments qui la réalisent');
+        if (!egal(a.verifiedBy, b.verifiedBy)) quoi.push('scénarios qui la vérifient');
+        if (!egal(a.note, b.note)) quoi.push('note');
+        sortie({ bloc, fichier, nature: 'modification', chemin: `/requirements/${indiceDe(apres.requirements, id)}`, resume: `Exigence ${id} modifiée (${enumerer(quoi)}).`, technique: technique(a, b, 'requirements', id) });
+      },
+    });
+    parCle(ex(avant.assumptions), ex(apres.assumptions), {
+      ajout: (id, h) => sortie({ bloc, fichier, nature: 'ajout', chemin: `/assumptions/${indiceDe(apres.assumptions, id)}`, resume: `Ajout de l'hypothèse ${id}, ${h.status === 'confirmed' ? 'confirmée' : 'à confirmer'} : ${court(h.text)}.` }),
+      suppression: (id, h) => sortie({ bloc, fichier, nature: 'suppression', chemin: `/assumptions/${indiceDe(avant.assumptions, id)}`, resume: `Hypothèse ${id} retirée du besoin : ${court(h.text)}.` }),
+      modification: (id, a, b) => {
+        const chemin = `/assumptions/${indiceDe(apres.assumptions, id)}`;
+        if (a.status !== b.status && egal({ ...a, status: null }, { ...b, status: null })) {
+          sortie({ bloc, fichier, nature: 'modification', chemin, resume: `Hypothèse ${id} ${b.status === 'confirmed' ? 'confirmée' : 'de nouveau à confirmer'} : ${court(b.text)}.`, technique: [`${chemin}/status : ${a.status} → ${b.status}`] });
+        } else sortie({ bloc, fichier, nature: 'modification', chemin, resume: `Hypothèse ${id} modifiée : ${court(b.text)}.`, technique: technique(a, b, 'assumptions', id) });
+      },
+    });
+  },
   domain(L, module, fichier, avant, apres, sortie) {
     const bloc = 'domaine';
     const emettre = (c) => sortie({ bloc, fichier, ...c });

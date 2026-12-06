@@ -13,8 +13,14 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ouvrirSession, resumerProjet } from '../assistant/outils.js';
-import { ErreurEdition } from '../edition.js';
+import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { validerEspace } from '../espace.js';
+import { empreinteEspace } from '../assistant/propositions.js';
+import { changementsDuBrouillon, historiqueBrouillons } from '../assistant/brouillon.js';
+import { creerMoteurIA } from '../assistant/moteurs/index.js';
+import { ConversationEnCours, creerConversations } from './conversation.js';
+import { vuesMetier } from './vues.js';
+import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { pageStudio } from './page.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
@@ -22,6 +28,12 @@ import { decrireLieu, lecteurEspace } from '../lieux.js';
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const TAILLE_MAX = 2 * 1024 * 1024;
+
+/**
+ * Empreinte qui décide si les scénarios joués valent encore : le modèle sans le besoin (requirements.json),
+ * qui ne change pas le comportement (confirmer une hypothèse ne rend pas les résultats caducs).
+ */
+const empreinteDuJeu = (espace) => empreinteEspace({ fichiers: new Map([...espace.fichiers].filter(([f]) => f !== 'requirements.json')) });
 
 const fermerServeur = (s) => {
   const ferme = new Promise((ok) => s.close(ok));
@@ -52,7 +64,7 @@ function fichierSous(racine, relatif) {
 }
 
 /** Résumé du projet pour la page : modules, fonctionnalités, entités, rôles, et état de validation. */
-async function resumerPourLaPage(espace) {
+async function resumerPourLaPage(espace, session) {
   const r = resumerProjet(espace);
   const app = espace.fichiers.get('app.json') ?? {};
   const modules = Object.entries(r.modules).map(([nom, m]) => ({
@@ -66,7 +78,11 @@ async function resumerPourLaPage(espace) {
     roles: Object.entries(m.roles).map(([ro, d]) => ({ nom: ro, label: d.label, fonctionnalites: d.fonctionnalites })),
   }));
   const { valide, anomalies } = await validerEspace(espace);
+  const brouillon = session.brouillon();
   return {
+    cible: session.cible(),
+    brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom, ouvert: brouillon.ouvert, propositions: brouillon.propositions } : null,
+    besoin: espace.fichiers.has('requirements.json'),
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
     modules,
     validation: {
@@ -81,10 +97,13 @@ async function resumerPourLaPage(espace) {
 /**
  * Crée le studio d'un projet. Rend { serveur (non démarré), jeton, fermer }.
  * Options : catalogue, wf (dossier d'une copie locale de wf ; sinon le CDN à la version du registre),
- * jeton (imposé, pour les tests), essai (false : pas de lancement de l'aperçu depuis le studio).
+ * jeton (imposé, pour les tests), moteur (nom du moteur d'IA : claude-code, api, simule, ou un objet
+ * moteur ; défaut DEFAR_MOTEUR, sinon claude-code), optionsMoteur, limites ({ dureeMax (s), coutMax (USD) }).
  */
-export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes(18).toString('base64url') } = {}) {
+export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes(18).toString('base64url'), moteur = null, optionsMoteur = {}, limites = {} } = {}) {
   const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'studio' });
+  const conversations = creerConversations({ session, catalogue, moteur: creerMoteurIA(moteur, optionsMoteur), limites });
+  let jeu = null; // derniers scénarios joués : { empreinte, date, resultats, … }
   const libLocale = libWfLocale(wf);
   if (wf && !libLocale) throw new Error(`wf.js et wf.css introuvables dans ${resolve(wf)} (ni dans son dossier lib/)`);
   const baseWf = libLocale ? '/wf/' : CDN_WF;
@@ -132,11 +151,39 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (essai) await fermerServeur(essai.serveur);
     const { serveur, adresse } = await ecouter(creerServeur(api, { statique }), { port: 0, hote: '127.0.0.1' });
     essai = { serveur, adresse };
-    return { url: adresse, interface: Boolean(statique), application: modele.app.label, commande: `npm run essayer -- ${dossier}${catalogue ? ` --catalogue ${catalogue}` : ''}` };
+    // La commande vise ce qui est essayé : le brouillon ouvert (sa copie de travail), sinon le projet.
+    const brouillon = session.brouillon();
+    return { url: adresse, interface: Boolean(statique), application: modele.app.label, ...(brouillon ? { brouillon: brouillon.id } : {}), commande: `npm run essayer -- ${session.espace.dossier}${catalogue ? ` --catalogue ${catalogue}` : ''}` };
+  }
+
+  /** Vues métier d'une proposition : enregistrées à sa décision, sinon calculées sur l'espace courant. */
+  function vuesDe(id, indices = null) {
+    const p = session.proposition(id);
+    if (p.vues && indices === null) return p.vues;
+    const ops = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
+    const espace = session.actualiser();
+    try {
+      const { espace: apres } = appliquerOperations(espace, ops);
+      return { ...vuesMetier(espace, apres), ...(p.statut !== 'en attente' ? { sur: 'état courant' } : {}) };
+    } catch (e) {
+      return { entites: [], workflows: [], indisponible: `les opérations ne s'appliquent plus à l'état courant (${e.message})` };
+    }
+  }
+
+  /** Décision de l'analyste sur une hypothèse : une proposition de source « analyste », acceptée aussitôt. */
+  async function deciderHypothese(identifiant, action, motif) {
+    const h = (session.actualiser().fichiers.get('requirements.json')?.assumptions ?? []).find((x) => x.id === identifiant);
+    if (!h) throw new ErreurEdition(`l'hypothèse « ${identifiant} » n'existe pas`);
+    const op = action === 'confirmer'
+      ? { op: 'confirmerHypothese', identifiant, pourquoi: motif || 'confirmée par l\'analyste' }
+      : { op: 'rejeterHypothese', identifiant, ...(motif ? { motif } : {}), pourquoi: motif || 'rejetée par l\'analyste' };
+    const p = await session.proposer({ demande: `${action === 'confirmer' ? 'Confirmer' : 'Rejeter'} l'hypothèse ${identifiant} : « ${h.text} »`, perimetre: [{ application: true }], operations: [op] }, { source: 'analyste' });
+    const r = await session.accepter(p.id, null);
+    return { proposition: p.id, ...r };
   }
 
   async function api(methode, chemin, req) {
-    if (methode === 'GET' && chemin === '/api/projet') return resumerPourLaPage(session.actualiser());
+    if (methode === 'GET' && chemin === '/api/projet') return resumerPourLaPage(session.actualiser(), session);
     if (methode === 'GET' && chemin === '/api/propositions') return session.propositions();
     if (methode === 'POST' && chemin === '/api/propositions') {
       const entree = await lireCorps(req);
@@ -145,12 +192,86 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
     let m = /^\/api\/propositions\/(p\d+)$/.exec(chemin);
     if (methode === 'GET' && m) return session.proposition(m[1]);
+    m = /^\/api\/propositions\/(p\d+)\/vues$/.exec(chemin);
+    if (methode === 'GET' && m) return vuesDe(m[1]);
     m = /^\/api\/propositions\/(p\d+)\/(accepter|refuser)$/.exec(chemin);
     if (methode === 'POST' && m) {
       const corps = await lireCorps(req);
       if (m[2] === 'refuser') return session.refuser(m[1]);
-      const resultat = await session.accepter(m[1], corps.indices ?? null);
+      // Les vues métier sont figées avant l'écriture : après, l'état « avant » n'existe plus.
+      const indices = corps.indices ?? null;
+      const vues = session.proposition(m[1]).statut === 'en attente' && (indices === null || Array.isArray(indices)) ? vuesDe(m[1], indices) : null;
+      const resultat = await session.accepter(m[1], indices, { brouillon: corps.brouillon === true });
+      if (vues && !vues.indisponible) session.noter(m[1], { vues });
       return { ...resultat, proposition: session.proposition(m[1]) };
+    }
+    // ---- Conversation avec l'assistant (moteur d'IA)
+    if (methode === 'GET' && chemin === '/api/moteur') return { ...conversations.moteur, limites: conversations.limites, ...(await conversations.disponibilite()) };
+    if (methode === 'GET' && chemin === '/api/conversation') return { conversation: conversations.courante() };
+    if (methode === 'GET' && chemin === '/api/conversations') return conversations.lister();
+    if (methode === 'POST' && chemin === '/api/conversation') {
+      const corps = await lireCorps(req);
+      try {
+        return { status: 202, corps: { conversation: await conversations.demarrer({ demande: corps.demande, suite: corps.suite === true }) } };
+      } catch (e) {
+        if (e instanceof ConversationEnCours) throw new ErreurHttp(409, e.message);
+        throw new ErreurHttp(e instanceof TypeError ? 400 : 503, e.message);
+      }
+    }
+    if (methode === 'POST' && chemin === '/api/conversation/arreter') {
+      await lireCorps(req);
+      return { conversation: conversations.arreter() ?? conversations.courante() };
+    }
+    // ---- Brouillon
+    if (methode === 'GET' && chemin === '/api/brouillon') {
+      const fiche = session.brouillon();
+      const validation = fiche ? await validerEspace(session.actualiser()) : null;
+      return {
+        ouvert: fiche,
+        changements: fiche ? changementsDuBrouillon(session.dossier, { catalogue }).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) : [],
+        validation: validation ? { valide: validation.valide, erreurs: validation.anomalies.filter((a) => a.gravite === 'erreur').length, avertissements: validation.anomalies.filter((a) => a.gravite !== 'erreur').length } : null,
+        historique: historiqueBrouillons(session.dossier),
+      };
+    }
+    m = /^\/api\/brouillon\/(ouvrir|publier|abandonner)$/.exec(chemin);
+    if (methode === 'POST' && m) {
+      const corps = await lireCorps(req);
+      if (m[1] === 'ouvrir') return session.ouvrirBrouillon(typeof corps.nom === 'string' ? corps.nom : undefined);
+      // L'aperçu lancé sur le brouillon ne suit plus rien une fois celui-ci publié ou abandonné : il est arrêté.
+      const arreterEssai = async () => { if (essai) { await fermerServeur(essai.serveur); essai = null; } };
+      if (m[1] === 'publier') {
+        try {
+          const r = await session.publierBrouillon();
+          await arreterEssai();
+          return r;
+        } catch (e) {
+          if (e.anomalies) throw Object.assign(new ErreurHttp(409, e.message), { anomalies: e.anomalies });
+          throw e;
+        }
+      }
+      const fiche = await session.abandonnerBrouillon(typeof corps.motif === 'string' ? corps.motif : undefined);
+      await arreterEssai();
+      return fiche;
+    }
+    // ---- Besoin, hypothèses, scénarios
+    if (methode === 'GET' && chemin === '/api/besoin') {
+      const espace = session.actualiser();
+      return etatDuBesoin(espace, jeu && jeu.empreinte === empreinteDuJeu(espace) ? jeu : null);
+    }
+    if (methode === 'POST' && chemin === '/api/scenarios/jouer') {
+      const corps = await lireCorps(req);
+      const espace = session.actualiser();
+      const empreinte = empreinteDuJeu(espace);
+      const r = await jouerLesScenarios(espace, { scenario: typeof corps.scenario === 'string' ? corps.scenario : undefined });
+      // Un seul scénario rejoué complète les résultats précédents du même état du modèle.
+      const resultats = corps.scenario && jeu?.empreinte === empreinte ? new Map([...jeu.resultats, ...r.resultats]) : r.resultats;
+      jeu = { ...r, resultats, empreinte, date: new Date().toISOString() };
+      return etatDuBesoin(espace, jeu);
+    }
+    m = /^\/api\/hypotheses\/([A-Za-z][A-Za-z0-9-]*)\/(confirmer|rejeter)$/.exec(chemin);
+    if (methode === 'POST' && m) {
+      const corps = await lireCorps(req);
+      return deciderHypothese(m[1], m[2], typeof corps.motif === 'string' && corps.motif.trim() ? corps.motif.trim() : null);
     }
     if (methode === 'POST' && chemin === '/api/maquettes') return genererMaquettes();
     if (methode === 'POST' && chemin === '/api/essayer') return lancerEssai();
@@ -190,7 +311,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       }
       throw new ErreurHttp(404, 'introuvable');
     } catch (e) {
-      if (e instanceof ErreurHttp) return envoyer(res, e.status, { erreur: e.message });
+      if (e instanceof ErreurHttp) return envoyer(res, e.status, { erreur: e.message, ...(e.anomalies ? { anomalies: e.anomalies } : {}) });
       if (e instanceof ErreurEdition) return envoyer(res, 400, { erreur: e.message, indice: e.indice ?? null });
       if (e?.name === 'ProjetInvalide') return envoyer(res, 409, { erreur: e.message, anomalies: e.anomalies });
       return envoyer(res, 500, { erreur: e.message });
@@ -201,7 +322,10 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     serveur,
     jeton,
     session,
+    conversations,
     async fermer() {
+      conversations.arreter();
+      await conversations.attendre().catch(() => {});
       if (essai) await fermerServeur(essai.serveur);
       await fermerServeur(serveur);
       for (const d of temporaires) rmSync(d, { recursive: true, force: true });

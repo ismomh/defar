@@ -2,6 +2,7 @@
 // l'utilisateur courant, dont on a retiré ce à quoi il n'a pas droit. Une interface générique affiche
 // l'application à partir de ce seul document.
 import { estObjet, sansVide } from './commun.js';
+import { calculable } from './agregats.js';
 
 /** Réglages d'apparence de l'application, absents des métadonnées s'ils sont vides (comme sur toute cible). */
 const apparence = (app) => (app.designSystem && Object.keys(app.designSystem).length ? app.designSystem : undefined);
@@ -39,8 +40,11 @@ export function metaSession(moteur, session) {
   };
 }
 
-/** Contenu d'un écran sans les composants réservés à des rôles que l'utilisateur n'a pas. */
-function filtrerContenu(contenu, roles) {
+/**
+ * Contenu d'un écran sans les composants réservés à des rôles que l'utilisateur n'a pas, ni les
+ * composants agrégés qu'il ne pourrait pas calculer (entité sans accès, attribut cité non lisible partout).
+ */
+function filtrerContenu(contenu, roles, agregeable = () => true) {
   const noeud = (n) => {
     if (!estObjet(n)) return n;
     const [nom] = Object.keys(n);
@@ -48,6 +52,7 @@ function filtrerContenu(contenu, roles) {
     if (Array.isArray(corps)) return { [nom]: liste(corps) };
     if (!estObjet(corps)) return n;
     if (Array.isArray(corps.roles) && !corps.roles.some((r) => roles.has(r))) return null;
+    if (corps.measure !== undefined && !agregeable(corps)) return null;
     const copie = { ...corps };
     if (copie.content !== undefined) copie.content = Array.isArray(copie.content) ? liste(copie.content) : noeud(copie.content);
     if (copie.slots) copie.slots = Object.fromEntries(Object.entries(copie.slots).map(([s, c]) => [s, Array.isArray(c) ? liste(c) : noeud(c)]));
@@ -146,7 +151,7 @@ export function metaApplication(moteur, session) {
   const ecrans = {};
   for (const [ref, s] of Object.entries(modele.screens)) {
     if (!fonctionnalites.has(s.feature)) continue;
-    ecrans[ref] = { ...s, content: filtrerContenu(s.content, roles) };
+    ecrans[ref] = { ...s, content: filtrerContenu(s.content, roles, (corps) => calculable(moteur, session, corps.entity ?? s.entity, corps)) };
   }
 
   const menu = [];

@@ -1,0 +1,121 @@
+// Conversation de l'analyste avec l'assistant, dans le studio (docs/studio.md, « Panneau de l'assistant ») :
+// la demande est transmise au moteur configuré (src/assistant/moteurs/), qui travaille par les outils de
+// l'assistant et enregistre ses propositions dans le registre du projet. Le studio suit l'avancement
+// (outils appelés, textes, questions, coût), applique les limites (durée, coût maximal, une conversation
+// à la fois) et permet l'arrêt.
+//
+// Chaque conversation est tracée dans <projet>/.defar/conversations/<id>.json (format defar-conversation/1).
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const FORMAT_CONVERSATION = 'defar-conversation/1';
+const EVENEMENTS_MAX = 400;
+
+export class ConversationEnCours extends Error {
+  constructor() { super('une conversation est déjà en cours : attendez sa fin ou arrêtez-la'); this.name = 'ConversationEnCours'; }
+}
+
+/**
+ * Gestionnaire des conversations d'un studio. `session` : session de l'assistant (ouvrirSession) du studio ;
+ * `moteur` : un moteur (creerMoteurIA) ; `limites` : { dureeMax (s), coutMax (USD) }.
+ */
+export function creerConversations({ session, catalogue, moteur, limites = {} }) {
+  const dossier = join(session.dossier, '.defar', 'conversations');
+  const bornes = { dureeMax: limites.dureeMax ?? 900, coutMax: limites.coutMax ?? 3 };
+  let courante = null; // { fiche, controleur, promesse }
+  let disponibilite = null;
+
+  const chemin = (id) => join(dossier, `${id}.json`);
+  const ids = () => (existsSync(dossier) ? readdirSync(dossier).filter((f) => /^c\d+\.json$/.test(f)).map((f) => f.slice(0, -5)) : []);
+  const numero = (id) => Number(id.slice(1));
+  const lire = (id) => (existsSync(chemin(id)) ? JSON.parse(readFileSync(chemin(id), 'utf8')) : null);
+  const ecrire = (fiche) => { mkdirSync(dossier, { recursive: true }); writeFileSync(chemin(fiche.id), `${JSON.stringify(fiche, null, 2)}\n`); };
+  const derniere = () => {
+    const tous = ids().sort((a, b) => numero(b) - numero(a));
+    return tous.length ? lire(tous[0]) : null;
+  };
+
+  return {
+    moteur: { nom: moteur.nom, libelle: moteur.libelle },
+    limites: bornes,
+    /** Disponibilité du moteur (mise en cache ; `rafraichir` pour la recalculer). */
+    async disponibilite({ rafraichir = false } = {}) {
+      if (!disponibilite || rafraichir) disponibilite = await moteur.disponibilite();
+      return disponibilite;
+    },
+    /** Conversation en cours, sinon la dernière tracée, ou null. */
+    courante: () => (courante ? courante.fiche : derniere()),
+    /** Conversations tracées, la plus récente d'abord, sans leurs événements. */
+    lister: () => ids().sort((a, b) => numero(b) - numero(a)).map(lire).map(({ evenements, ...f }) => ({ ...f, evenements: evenements.length })),
+    lire,
+    /** Promesse de la conversation en cours (pour attendre sa fin), ou une promesse résolue. */
+    attendre: () => (courante ? courante.promesse : Promise.resolve(derniere())),
+    /**
+     * Démarre une conversation ; rend sa fiche aussitôt (le moteur travaille en arrière-plan). Avec
+     * `suite`, la conversation précédente (demande, réponse, questions) est rappelée au moteur : c'est ainsi
+     * que l'analyste répond aux questions de l'IA.
+     */
+    async demarrer({ demande, suite = false }) {
+      if (courante) throw new ConversationEnCours();
+      if (typeof demande !== 'string' || !demande.trim()) throw new TypeError('la demande est vide');
+      const dispo = await this.disponibilite({ rafraichir: true });
+      if (!dispo.disponible) throw new Error(`moteur « ${moteur.nom} » indisponible : ${dispo.raison}`);
+      const precedente = suite ? derniere() : null;
+      const avant = new Set(session.propositions().map((p) => p.id));
+      const brouillon = session.brouillon();
+      const id = `c${Math.max(0, ...ids().map(numero)) + 1}`;
+      const debut = Date.now();
+      const fiche = {
+        format: FORMAT_CONVERSATION, id, moteur: moteur.nom, demande: demande.trim(), suite: precedente?.id ?? null,
+        statut: 'en cours', debut: new Date(debut).toISOString(), fin: null, duree: null,
+        cible: brouillon ? 'brouillon' : 'projet', ...(brouillon ? { brouillon: brouillon.id } : {}),
+        limites: bornes, evenements: [], reponse: null, questions: [], cout: null, tours: null, propositions: [], erreur: null,
+      };
+      const controleur = new AbortController();
+      let raisonArret = null;
+      const arreterPour = (raison) => { if (!controleur.signal.aborted) { raisonArret = raison; controleur.abort(new Error(raison)); } };
+      const nouvelles = () => session.propositions().filter((p) => !avant.has(p.id) && p.source === 'assistant').map((p) => p.id).reverse();
+      const evenement = (e) => {
+        fiche.evenements.push({ t: Date.now() - debut, ...e });
+        if (fiche.evenements.length > EVENEMENTS_MAX) fiche.evenements.splice(0, fiche.evenements.length - EVENEMENTS_MAX);
+        if (e.type === 'questions') fiche.questions.push(...(e.questions ?? []));
+        if (e.type === 'cout' && typeof e.cout === 'number') {
+          fiche.cout = e.cout;
+          if (bornes.coutMax && e.cout > bornes.coutMax) arreterPour(`coût maximal atteint (${e.cout.toFixed(2)} USD sur ${bornes.coutMax})`);
+        }
+        if (e.type === 'resultat' && e.outil === 'proposer') fiche.propositions = nouvelles();
+        ecrire(fiche);
+      };
+      const minuterie = setTimeout(() => arreterPour(`durée maximale atteinte (${bornes.dureeMax} s)`), bornes.dureeMax * 1000);
+      ecrire(fiche);
+      const promesse = (async () => {
+        try {
+          const r = await moteur.lancer({
+            demande: fiche.demande, suite: precedente, brouillon, dossier: session.dossier, catalogue,
+            signal: controleur.signal, evenement, limites: bornes,
+          });
+          Object.assign(fiche, { statut: 'terminée', reponse: r.reponse ?? '', cout: r.cout ?? fiche.cout, tours: r.tours ?? null, ...(r.avertissement ? { avertissement: r.avertissement } : {}) });
+        } catch (e) {
+          const arretee = controleur.signal.aborted;
+          Object.assign(fiche, { statut: arretee ? 'arrêtée' : 'échouée', erreur: arretee ? raisonArret : e.message, cout: e.cout ?? fiche.cout });
+        } finally {
+          clearTimeout(minuterie);
+          fiche.fin = new Date().toISOString();
+          fiche.duree = Math.round((Date.now() - debut) / 100) / 10;
+          fiche.propositions = nouvelles();
+          ecrire(fiche);
+          courante = null;
+        }
+        return fiche;
+      })();
+      courante = { fiche, controleur, promesse, arreter: arreterPour };
+      return fiche;
+    },
+    /** Arrête la conversation en cours (rien n'est écrit dans le projet : les propositions déjà faites restent en attente). */
+    arreter() {
+      if (!courante) return null;
+      courante.arreter('arrêtée par l\'analyste');
+      return courante.fiche;
+    },
+  };
+}

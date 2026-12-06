@@ -109,7 +109,10 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
     /** La valeur observée est-elle celle qu'on attend ? Une relation se compare par sa clé métier ou { ref }. */
     const conforme = (attendu, observe) => {
       if (estRef(attendu)) return estObjet(observe) && observe.id === noms.get(attendu.ref)?.id;
-      if (estObjet(observe) && Object.hasOwn(observe, 'key') && Object.hasOwn(observe, 'id')) return attendu !== null && (observe.key ?? observe.id) === attendu;
+      if (estObjet(observe) && Object.hasOwn(observe, 'key') && Object.hasOwn(observe, 'id')) {
+        // Clé métier comparée sous sa forme écrite (5 et « 5 » désignent la même ligne d'une clé entière)
+        return attendu !== null && attendu !== undefined && !estObjet(attendu) && String(observe.key ?? observe.id) === String(attendu);
+      }
       if (Array.isArray(attendu)) return Array.isArray(observe) && attendu.length === observe.length && attendu.every((a, i) => conforme(a, observe[i]));
       if (typeof attendu === 'string' && typeof observe === 'string' && attendu !== observe) {
         const instants = [lireInstant(attendu, fuseau), lireInstant(observe, fuseau)];

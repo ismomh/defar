@@ -14,11 +14,12 @@ import {
   indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude,
 } from './validateur-execution.js';
 import { verifierBesoin } from './validateur-besoin.js';
+import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
 // Icônes connues de wf (registre importé de wf, depuis la 0.8.0) ; registre sans liste : pas de contrôle.
 const ICONES_WF = new Set(REGISTRE_WF.icones ?? []);
-export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when']);
+export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit']);
 /** Attributs du composant field, propre à la plateforme (le reste se déduit du domaine). */
 export const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
 /** Composants dont bind peut être une liste (une colonne par chemin). */
@@ -1075,6 +1076,7 @@ class Verification {
           if (!entite) this.erreur('reference-inconnue', fichier, '/entity', `l'entité « ${ecran.entity} » n'existe pas dans le module « ${m.nom} »`);
         }
         const contexte = { m, fichier, feature: nomFeature, entite, nomEntite: ecran.entity, ecranSansEntite: !ecran.entity };
+        verifierIdsComposants(this, ecran.content, fichier);
         this.parcourirContenu(ecran.content, ['content'], contexte);
       }
     }
@@ -1140,7 +1142,8 @@ class Verification {
         chemins.forEach((b, i) => this.verifierBind(local, b, pointeur(...chemin, 'bind', ...(liste ? [i] : []))));
       }
     }
-    this.verifierAjoutsEcran(corps, chemin, ctx, local);
+    const triVerifie = nom !== 'field' && verifierAgregat(this, nom, nomWf, corps, chemin, ctx, local);
+    this.verifierAjoutsEcran(corps, chemin, ctx, local, triVerifie);
 
     if (corps.transition && ctx.entite) this.verifierTransition(ctx.m, ctx.nomEntite, corps.transition, fichier, pointeur(...chemin, 'transition'));
 
@@ -1187,7 +1190,7 @@ class Verification {
   }
 
   /** Ajouts de la plateforme qui précisent l'exécution : navigation, requête d'un tableau, condition d'affichage. */
-  verifierAjoutsEcran(corps, chemin, ctx, local) {
+  verifierAjoutsEcran(corps, chemin, ctx, local, triVerifie = false) {
     const { m, fichier } = ctx;
     if (corps.screen !== undefined) {
       const ecrans = this.ecrans(m);
@@ -1201,6 +1204,7 @@ class Verification {
     // Sans entité, une seule anomalie par composant (celle du bind s'il y en a un).
     let sansEntiteSignale = corps.bind !== undefined && Boolean(local.sansEntite);
     for (const attribut of ['sort', 'search', 'filters']) {
+      if (attribut === 'sort' && triVerifie) continue;
       (corps[attribut] ?? []).forEach((valeur, i) => {
         const ptr = pointeur(...chemin, attribut, i);
         if (local.sansEntite) {

@@ -5,10 +5,12 @@
 import { evaluer, estVrai, ErreurEvaluation, operateursNonTraduisibles } from '../evaluation.js';
 import { lireDate, lireHeure, lireInstant, dateDansFuseau } from '../operateurs.js';
 import { Magasin, identifiantDe } from './magasin.js';
+import { cleCanonique } from '../cles.js';
 import { Probleme, refuser, interdit, introuvable, invalide, mauvaiseRequete } from './probleme.js';
 import { ENTITE, estObjet, vide, isoDe } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
+import { agreger as calculerAgregat } from './agregats.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const A_UN = new Set(['manyToOne', 'oneToOne']);
@@ -271,6 +273,20 @@ export class Moteur {
     }
     if (estObjet(valeur) || Array.isArray(valeur)) valeur = null;
     return valeur === null || valeur === undefined ? `${e.label.singular} ${enr.id.slice(-6)}` : String(valeur);
+  }
+
+  /** Forme canonique d'une valeur de clé métier de l'entité (src/cles.js), ou null. */
+  cleDe(ref, valeur) {
+    const e = this.modele.entities[ref];
+    return e?.key ? cleCanonique(e.members[e.key]?.type, valeur) : null;
+  }
+
+  /** Enregistrement non supprimé dont la clé métier vaut cette valeur (comparée sous sa forme canonique), ou null. */
+  parCle(ref, valeur) {
+    const e = this.modele.entities[ref];
+    const voulue = this.cleDe(ref, valeur);
+    if (!e?.key || voulue === null) return null;
+    return this.magasin.tous(ref).find((x) => !x._deleted && this.cleDe(ref, x[e.key]) === voulue) ?? null;
   }
 
   calculer(ref, membre, vue, session) {
@@ -1016,6 +1032,11 @@ export class Moteur {
     };
   }
 
+  /** Agrégat vu par la session (src/execution/agregats.js) : { entity, columns, rows, total, truncated }. */
+  agreger(session, ref, params = {}) {
+    return calculerAgregat(this, session, ref, params);
+  }
+
   /** Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. */
   tableauDe(session, refEcran, ref) {
     const ecran = this.modele.screens[refEcran];
@@ -1124,7 +1145,7 @@ export class Moteur {
     const idDe = (entity, ligne) => {
       const cle = this.modele.entities[entity].key;
       if (ligne._ref) return identifiantDe(`${entity}/ref:${ligne._ref}`);
-      if (cle && ligne[cle] !== undefined) return identifiantDe(`${entity}/cle:${ligne[cle]}`);
+      if (cle && ligne[cle] !== undefined) return identifiantDe(`${entity}/cle:${this.cleDe(entity, ligne[cle]) ?? ligne[cle]}`);
       const rang = rangs.get(entity) ?? this.magasin.tous(entity).length;
       rangs.set(entity, rang + 1);
       return identifiantDe(`${entity}/rang:${rang}`);
@@ -1140,9 +1161,11 @@ export class Moteur {
     }
     const parCle = (entity, cle) => {
       const e = this.modele.entities[entity];
-      const prevu = attente.find((a) => a.entity === entity && e.key && a.ligne[e.key] === cle);
+      const voulue = this.cleDe(entity, cle);
+      if (!e.key || voulue === null) return null;
+      const prevu = attente.find((a) => a.entity === entity && this.cleDe(entity, a.ligne[e.key]) === voulue);
       if (prevu) return prevu.id;
-      return this.magasin.tous(entity).find((x) => !x._deleted && e.key && x[e.key] === cle)?.id ?? null;
+      return this.parCle(entity, cle)?.id ?? null;
     };
     const resoudre = (m, valeur) => {
       if (valeur === null) return null;

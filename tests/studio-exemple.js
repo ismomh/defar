@@ -1,6 +1,6 @@
 // Proposition d'exemple du studio (demande de docs/studio.md, parcours « Faire évoluer ») : six lignes,
-// dont une ajoutée par hypothèse et une hors périmètre. Partagée par tests/studio.test.js et
-// scripts/capturer-studio.mjs.
+// dont une ajoutée par hypothèse et une hors périmètre. Partagée par les tests du studio et
+// scripts/capturer-studio.mjs, avec le script du moteur simulé qui la prépare comme le ferait l'assistant.
 export const DEMANDE = 'Quand on rejette une réservation, on doit choisir un motif : salle indisponible, capacité insuffisante ou autre.';
 export const PERIMETRE = [
   { module: 'reservations', entite: 'MotifRejet' }, { module: 'reservations', entite: 'Reservation' },
@@ -18,3 +18,14 @@ export const OPERATIONS = [
   { op: 'accorderFonctionnalite', module: 'reservations', role: 'demandeur', fonctionnalite: 'gerer-salles', pourquoi: 'pour que le demandeur puisse consulter les motifs' },
 ];
 
+
+/** Script du moteur simulé : la demande d'exemple en une proposition (cinq premières lignes), plus une question. */
+export const SCRIPT_ASSISTANT = [
+  { outil: 'projet_resume', entree: {} },
+  { texte: 'Je prépare la liste des motifs et le champ du valideur.' },
+  { cout: 0.02 },
+  { outil: 'proposer', entree: { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 5) } },
+  { outil: 'scenarios_jouer', entree: (r) => ({ proposition: r.proposer.id }) },
+  { questions: [{ question: 'Donnez un exemple de rejet avec le motif « autre » : que saisit le valideur ?', exemple: 'salle en travaux' }] },
+  { reponse: 'Proposition préparée : liste des motifs, relation, transition et écran ; la ligne sur le commentaire est une hypothèse.' },
+];

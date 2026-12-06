@@ -15,7 +15,8 @@
 // relations, ex. salle.nom), expression (JSON Logic : variables et appels de règles),
 // expression-regles (appels de règles seulement), role, cle-role, role-qualifie (module:rôle),
 // regle, cle-regle, element (ex. entities.Salle.attributes), cle-element, tri (chemins précédés ou
-// non de « - »), modele (texte à {{chemins}}), scenario (valeurs et attentes des étapes d'un scénario,
+// non de « - », et colonnes d'agrégat), colonne (colonne d'agrégat : « sum:joursOuvres », « month:dateDebut »,
+// chemin récrit après la fonction), modele (texte à {{chemins}}), scenario (valeurs et attentes des étapes d'un scénario,
 // rattachées à l'entité de l'instance que l'étape désigne), appel-regle (objet { rule, …paramètres })
 // et parametres-regle (objet des paramètres d'un appel, la règle appelée étant donnée par « regle ») :
 // les paramètres déclarés « field » par la règle appelée nomment un membre de l'entité ; valeurs
@@ -96,6 +97,8 @@ export const REFERENCES_NOYAU = {
     ref('/content/**/sort', 'tri', { entite: '~composant' }),
     ref('/content/**/search', 'chemin', { entite: '~composant' }),
     ref('/content/**/filters', 'chemin', { entite: '~composant' }),
+    ref('/content/**/group', 'colonne', { entite: '~composant' }),
+    ref('/content/**/measure', 'colonne', { entite: '~composant' }),
   ],
   rules: [
     ref('/rules/*', 'cle-regle'),
@@ -135,6 +138,11 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/steps/*/expect/contains/*/entity', 'entite'),
     ref('/scenarios/*/steps/*/expect/excludes/*/entity', 'entite'),
     ref('/scenarios/*/steps/*/filter', 'regle'),
+    ref('/scenarios/*/steps/*/aggregate/entity', 'entite'),
+    ref('/scenarios/*/steps/*/aggregate/filter', 'regle'),
+    ref('/scenarios/{s}/steps/{e}/aggregate/group', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
+    ref('/scenarios/{s}/steps/{e}/aggregate/measure', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
+    ref('/scenarios/{s}/steps/{e}/aggregate/sort', 'tri', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
     ref('/scenarios/*/covers/*', 'element'),
     ref('/scenarios/*', 'scenario'),
   ],
@@ -401,6 +409,18 @@ export function renommerDansEspace(espace, cible) {
     }
   };
 
+  /**
+   * Colonne d'agrégat ou de tri (« -sum:joursOuvres », « month:dateDebut », « agent.structure ») : le
+   * chemin après le signe et la fonction est récrit, préfixes conservés ; null si rien ne change.
+   */
+  const reecrireColonne = (texte, depart) => {
+    if (typeof texte !== 'string') return null;
+    const m = /^(-?)((?:countDistinct|sum|avg|min|max|day|month|year):)?(.*)$/.exec(texte);
+    if (!m[2] && m[3] === 'count') return null;
+    const nouveau = reecrireChemin(m[3], depart);
+    return nouveau ? `${m[1]}${m[2] ?? ''}${nouveau}` : null;
+  };
+
   /** Entité du composant d'écran qui porte l'attribut trouvé : son entity, la cible de sa relation, sinon celle de l'écran. */
   const entiteDuComposant = (document, correspondance, moduleFichier) => {
     const corps = lire(document, correspondance.chemin.slice(0, -1));
@@ -408,6 +428,30 @@ export function renommerDansEspace(espace, cible) {
     const ecran = typeof document.entity === 'string' ? resoudre(document.entity, moduleFichier) : null;
     if (typeof corps?.relation === 'string') return ecran ? cibleDe(ecran, corps.relation) : null;
     return ecran;
+  };
+
+  /** Entité d'un composant agrégé désigné par un scénario ({ screen, component }) : écran du module, composant d'id donné. */
+  const entiteDuComposantCite = (moduleFichier, { screen, component }) => {
+    if (typeof screen !== 'string' || typeof component !== 'string') return null;
+    for (const [f, doc] of espace.fichiers) {
+      const { sorte, module: mod } = sorteDeFichier(f);
+      if (sorte !== 'screen' || mod !== moduleFichier || doc?.id !== screen) continue;
+      let trouve = null;
+      const visiter = (n) => {
+        if (trouve || n === null || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(visiter); return; }
+        const corps = Object.values(n)[0];
+        if (Array.isArray(corps)) { visiter(corps); return; }
+        if (corps === null || typeof corps !== 'object') return;
+        if (corps.id === component) { trouve = corps; return; }
+        visiter(corps.content);
+        Object.values(corps.slots ?? {}).forEach(visiter);
+      };
+      visiter(doc.content);
+      const nom = trouve?.entity ?? doc.entity;
+      return typeof nom === 'string' ? resoudre(nom, moduleFichier) : null;
+    }
+    return null;
   };
 
   const modifications = []; // { fichier, chemin, avant, apres, cle? }
@@ -483,10 +527,17 @@ export function renommerDansEspace(espace, cible) {
           case 'tri': {
             if (cible.genre !== 'membre' || !entite || !Array.isArray(v)) break;
             v.forEach((p, i) => {
-              if (typeof p !== 'string') return;
-              const signe = p.startsWith('-') ? '-' : '';
-              const nouveau = reecrireChemin(p.slice(signe.length), entite);
-              if (nouveau) noter(fichier, [...c.chemin, String(i)], p, signe + nouveau);
+              const nouveau = reecrireColonne(p, entite);
+              if (nouveau) noter(fichier, [...c.chemin, String(i)], p, nouveau);
+            });
+            break;
+          }
+          case 'colonne': {
+            if (cible.genre !== 'membre' || !entite) break;
+            const liste = Array.isArray(v) ? v : [v];
+            liste.forEach((p, i) => {
+              const nouveau = reecrireColonne(p, entite);
+              if (nouveau) noter(fichier, Array.isArray(v) ? [...c.chemin, String(i)] : c.chemin, p, nouveau);
             });
             break;
           }
@@ -511,6 +562,19 @@ export function renommerDansEspace(espace, cible) {
             (v.steps ?? []).forEach((etape, i) => {
               const base = [...c.chemin, 'steps', String(i)];
               let visee = null;
+              if (etape.aggregate) {
+                // Constats d'un agrégat : les clés des rangées sont les colonnes (forme libre : entité de l'étape ;
+                // forme écran : entité du composant d'id donné).
+                const entiteAgregat = etape.aggregate.entity ? resoudre(etape.aggregate.entity, moduleFichier) : entiteDuComposantCite(moduleFichier, etape.aggregate);
+                if (!entiteAgregat) return;
+                (etape.expect?.rows ?? []).forEach((rangee, j) => {
+                  for (const colonne of Object.keys(rangee ?? {})) {
+                    const nouveau = reecrireColonne(colonne, entiteAgregat);
+                    if (nouveau) noter(fichier, [...base, 'expect', 'rows', String(j), colonne], colonne, nouveau, true);
+                  }
+                });
+                return;
+              }
               if (etape.create ?? etape.list) visee = resoudre(etape.create ?? etape.list, moduleFichier);
               else visee = entiteDe(etape.update ?? etape.delete ?? etape.read ?? etape.on);
               if (etape.create && etape.name) noms.set(etape.name, visee);

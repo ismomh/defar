@@ -1,7 +1,7 @@
 {
   "$schema": "https://ismomh.github.io/wf/wf-app.schema.json#/$defs/extensions",
   "name": "defar",
-  "description": "Ajouts de la plateforme defar au format JSON de wf (schemas/screen.schema.json) : composant field relié au domaine, liaison des composants (bind), actions (transition, operation, screen), visibilité (roles, when) et alimentation des tableaux, listes et indicateurs (entity, relation, filter, sort, search, filters). Comme dans defar, ces attributs sont acceptés sur tout composant : l'aller-retour avec l'éditeur de wf ne perd rien. Maintenu dans defar (src/wf-extensions.json), repris du fichier type de wf (examples/json/plateforme/defar.extensions.json).",
+  "description": "Ajouts de la plateforme defar au format JSON de wf (schemas/screen.schema.json) : composant field relié au domaine, liaison des composants (bind), actions (transition, operation, screen), visibilité (roles, when) et alimentation des tableaux, listes et indicateurs (entity, relation, filter, sort, search, filters), agrégats (group, measure, limit). Comme dans defar, ces attributs sont acceptés sur tout composant : l'aller-retour avec l'éditeur de wf ne perd rien. Maintenu dans defar (src/wf-extensions.json), repris du fichier type de wf (examples/json/plateforme/defar.extensions.json).",
   "version": "1",
   "$defs": {
     "chemin": {
@@ -13,7 +13,9 @@
     "nom": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
     "membre": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
     "regle": { "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][A-Za-z0-9]*$" },
-    "entite": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" }
+    "entite": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+    "regroupement": { "type": "string", "pattern": "^((day|month|year):)?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
+    "mesure": { "type": "string", "pattern": "^(count|(countDistinct|sum|avg|min|max):[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*)$" }
   },
   "attributes": {
     "*": {
@@ -29,15 +31,24 @@
       "relation": { "description": "Relation vers plusieurs éléments de l'entité de l'écran, dont le tableau affiche les éléments liés", "$ref": "#/$defs/membre" },
       "filter": { "description": "Règle de type filter qui restreint les lignes d'un tableau, d'une liste ou d'un indicateur", "$ref": "#/$defs/regle" },
       "sort": {
-        "description": "Tri initial ; - devant un chemin pour un tri décroissant",
+        "description": "Tri initial ; - devant un chemin pour un tri décroissant ; en mode agrégé, une colonne de group ou de measure",
         "type": "array",
-        "items": { "type": "string", "pattern": "^-?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
+        "items": { "type": "string", "pattern": "^-?(count|((countDistinct|sum|avg|min|max|day|month|year):)?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*)$" },
         "minItems": 1,
         "uniqueItems": true
       },
       "search": { "description": "Attributs de texte dans lesquels la recherche du tableau cherche", "$ref": "#/$defs/chemins" },
       "filters": { "description": "Attributs et relations proposés comme filtres au-dessus du tableau", "$ref": "#/$defs/chemins" },
-      "when": { "description": "Règle de type condition : le composant n'est affiché que si elle est vraie", "$ref": "#/$defs/regle" }
+      "when": { "description": "Règle de type condition : le composant n'est affiché que si elle est vraie", "$ref": "#/$defs/regle" },
+      "group": {
+        "description": "Agrégat : regroupements d'un tableau ou d'un graphique (1 ou 2) ; chemin, ou day:, month:, year: devant une date",
+        "oneOf": [{ "$ref": "#/$defs/regroupement" }, { "type": "array", "items": { "$ref": "#/$defs/regroupement" }, "minItems": 1, "maxItems": 2, "uniqueItems": true }]
+      },
+      "measure": {
+        "description": "Agrégat : mesures calculées par groupe (count, countDistinct:, sum:, avg:, min:, max:) ; le composant passe en mode agrégé",
+        "oneOf": [{ "$ref": "#/$defs/mesure" }, { "type": "array", "items": { "$ref": "#/$defs/mesure" }, "minItems": 1, "maxItems": 8, "uniqueItems": true }]
+      },
+      "limit": { "description": "Agrégat : nombre de groupes rendus, après le tri", "type": "integer", "minimum": 1, "maximum": 500 }
     }
   },
   "components": {

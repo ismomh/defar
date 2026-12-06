@@ -1,0 +1,77 @@
+// Consigne donnée au moteur d'IA par le studio (panneau de conversation) : la même pour tous les moteurs,
+// qui ne diffèrent que par la façon d'appeler le modèle. Le moteur ne travaille que par les outils de
+// l'assistant (src/assistant/outils-mcp.js) ; il propose, l'analyste décide dans le studio.
+
+/** Préfixe des outils du serveur MCP « defar » vus par Claude Code. */
+export const PREFIXE_MCP = 'mcp__defar__';
+
+/** Nom d'outil sans préfixe MCP. */
+export const nomCourt = (nom) => String(nom ?? '').replace(/^mcp__[^_]+__/, '');
+
+/** Consigne système : rôle, méthode, limites. */
+export const CONSIGNE_SYSTEME = `Vous êtes l'assistant de cadrage de defar, une fabrique d'applications de gestion décrites par un modèle. Vous aidez un analyste (pas un développeur) à faire évoluer l'application ouverte dans le studio.
+
+Méthode :
+1. Lisez le projet avec les outils (projet_resume d'abord, puis projet_lire, catalogue_resume, reference_lire au besoin). Vous ne voyez pas les scénarios tenus à l'écart : c'est voulu.
+2. Répondez à la demande par une ou plusieurs propositions (outil proposer) faites d'opérations typées, chacune avec son « pourquoi » ; marquez hypothese: true tout ce que la demande ne dit pas explicitement. Déclarez un périmètre fidèle à la demande.
+3. Si une proposition introduit des anomalies, corrigez-la par une nouvelle proposition complète, puis refusez l'ancienne (outil refuser).
+4. Jouez les scénarios sur la proposition (scenarios_jouer avec « proposition ») quand elle touche un comportement ; ajoutez un scénario (ajouterScenario) si la demande décrit un cas vérifiable.
+5. Quand un point est ambigu, posez la question à l'analyste par l'outil questions_poser, sous forme de cas concret (« Donnez un exemple de… »), et continuez avec l'hypothèse la plus prudente.
+
+Limites : vous n'acceptez jamais une proposition (l'analyste décide ligne par ligne dans le studio) ; vous ne confirmez ni ne rejetez une hypothèse du besoin ; vous n'écrivez aucun fichier autrement que par les propositions.
+
+Terminez par une réponse courte en français, sans JSON : ce que vous avez proposé (identifiants des propositions), les points à examiner (hypothèses, hors périmètre, suppressions) et, s'il y en a, les questions posées.`;
+
+/**
+ * Message de l'analyste : sa demande, précédée au besoin de la conversation précédente (demande, réponse
+ * et questions), pour qu'il puisse répondre aux questions de l'IA par une nouvelle demande.
+ */
+export function messageAnalyste({ demande, suite = null, brouillon = null }) {
+  const parties = [];
+  if (suite) {
+    parties.push(`Conversation précédente :\n- Demande de l'analyste : ${suite.demande}`);
+    if (suite.reponse) parties.push(`- Votre réponse : ${suite.reponse}`);
+    if (suite.questions?.length) parties.push(`- Vos questions : ${suite.questions.map((q) => q.question).join(' / ')}`);
+    if (suite.propositions?.length) parties.push(`- Propositions faites : ${suite.propositions.join(', ')}`);
+    parties.push('');
+  }
+  if (brouillon) parties.push(`Un brouillon est ouvert (« ${brouillon.nom} ») : vos propositions se préparent sur lui.\n`);
+  parties.push(`Demande de l'analyste : ${demande}`);
+  return parties.join('\n');
+}
+
+/** Consigne complète en un seul texte (moteurs qui ne distinguent pas système et utilisateur). */
+export const consigneComplete = (entree) => `${CONSIGNE_SYSTEME}\n\n${messageAnalyste(entree)}`;
+
+/** Abrégé lisible de l'entrée d'un outil, pour suivre l'avancement. */
+export function abregerEntree(nom, entree = {}) {
+  const n = nomCourt(nom);
+  if (n === 'proposer') {
+    const ops = entree.operations ?? [];
+    return `${ops.length} opération(s) : ${[...new Set(ops.map((o) => o?.op))].join(', ')}`;
+  }
+  if (n === 'questions_poser') return (entree.questions ?? []).map((q) => q.question).join(' / ');
+  const parties = Object.entries(entree ?? {}).filter(([, v]) => v !== undefined && v !== null && typeof v !== 'object').map(([k, v]) => `${k} ${String(v).slice(0, 100)}`);
+  return parties.join(', ');
+}
+
+/** Abrégé lisible du résultat d'un outil. */
+export function abregerResultat(nom, texte, erreur) {
+  if (erreur) return String(texte ?? '').slice(0, 200);
+  const n = nomCourt(nom);
+  let r;
+  try { r = JSON.parse(texte); } catch { return `${String(texte ?? '').length} caractères`; }
+  if (n === 'proposer') return `proposition ${r.id} : ${r.lignes?.length ?? 0} ligne(s), ${r.valide ? 'valide' : `${r.introduites?.length ?? 0} anomalie(s) introduite(s)`}`;
+  if (n === 'scenarios_jouer') return r.valide === false ? 'projet invalide' : `${r.joues} joué(s), ${r.reussis?.length ?? 0} réussi(s), ${r.echecs?.length ?? 0} en échec`;
+  if (n === 'projet_valider') return r.valide ? 'projet valide' : `${(r.anomalies ?? []).filter((a) => a.gravite === 'erreur').length} erreur(s)`;
+  if (n === 'refuser') return `${r.id} refusée`;
+  if (n === 'questions_poser') return 'transmises à l\'analyste';
+  if (n === 'projet_resume') {
+    const modules = Object.values(r?.modules ?? {});
+    const entites = modules.reduce((t, m) => t + Object.keys(m?.entites ?? {}).length, 0);
+    return `${modules.length} module(s), ${entites} entité(s)`;
+  }
+  if (n === 'catalogue_resume') return `${Object.keys(r?.modules ?? r ?? {}).length} module(s) du catalogue`;
+  if (Array.isArray(r)) return `${r.length} élément(s)`;
+  return 'lu';
+}

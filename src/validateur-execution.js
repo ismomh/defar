@@ -4,6 +4,9 @@
 // validateur.js) et y ajoute ses anomalies.
 import { NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
 import { pointeur } from './anomalies.js';
+import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
+import { accesProjet, composantParId } from './validateur-agregats.js';
+import { analyserColonne, analyserTri, estAgrege, listeDe, parcourirChemin, problemeMesure, problemeRegroupement } from './agregats.js';
 
 /** Notifications produites par le moteur de workflow lui-même, sans modèle dans le projet. */
 export const NOTIFICATIONS_INTEGREES = new Set(Object.keys(MODELES_INTEGRES));
@@ -121,9 +124,9 @@ export function verifierDomaineExecution(v, m) {
       const cle = entite.attributes?.[entite.key];
       if (!cle) {
         v.erreur('reference-inconnue', fichier, pointeur(...base, 'key'), `« ${entite.key} » n'est pas un attribut de « ${nomEntite} »`);
-      } else if (!(cle.required && cle.unique) || !['text', 'integer'].includes(cle.type)) {
+      } else if (!(cle.required && cle.unique) || !TYPES_CLE.includes(cle.type)) {
         v.erreur('cle-invalide', fichier, pointeur(...base, 'key'),
-          `la clé métier « ${entite.key} » doit être un attribut de type text ou integer, obligatoire et unique`);
+          `la clé métier « ${entite.key} » doit être un attribut obligatoire et unique de type text, integer ou date ; pour désigner autrement les lignes d'un jeu de données (date-heure, plusieurs attributs), donner à chacune un nom _ref`);
       }
     }
     for (const [nom, attribut] of Object.entries(entite.attributes ?? {})) {
@@ -261,7 +264,7 @@ export function indexerDonnees(v) {
       lignes.get(ref).push(ligne);
       const chemin = pointeur(...base, 'rows', i);
       if (entite.key && ligne[entite.key] !== undefined) {
-        const cle = String(ligne[entite.key]);
+        const cle = cleCanonique(entite.attributes?.[entite.key]?.type, ligne[entite.key]) ?? String(ligne[entite.key]);
         if (parCle.get(ref).has(cle)) {
           v.erreur('cle-en-double', fichier, chemin, `une autre ligne de « ${nomEntite} » a déjà la clé « ${cle} » (${parCle.get(ref).get(cle).fichier})`);
         } else {
@@ -349,6 +352,8 @@ export function verifierLigne(v, m, nomEntite, entite, ligne, fichier, base, opt
       else if (FORMATS[attribut.type] && !FORMATS[attribut.type].test(valeur)) {
         const exemples = { date: '2027-01-11', datetime: '2027-01-11T09:00', time: '09:00' };
         v.erreur('valeur-invalide', fichier, chemin, `« ${valeur} » n'est pas une valeur de type ${attribut.type} (ex. ${exemples[attribut.type]})`);
+      } else if ((attribut.type === 'date' || attribut.type === 'datetime') && !estDateDuCalendrier(valeur.slice(0, 10))) {
+        v.erreur('valeur-invalide', fichier, chemin, `« ${valeur} » n'est pas une date du calendrier`);
       }
     }
   }
@@ -398,7 +403,7 @@ function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, do
       v.erreur('cle-absente', fichier, pointeur(...cheminUne), `« ${cible.ref} » n'a pas de clé métier (key) : désigner l'instance par { "ref": nom }`);
       return;
     }
-    const trouvee = donnees?.parCle.get(cible.ref)?.get(String(une));
+    const trouvee = donnees?.parCle.get(cible.ref)?.get(cleCanonique(resolue.entite.attributes?.[resolue.entite.key]?.type, une) ?? String(une));
     if (!trouvee) {
       if (donnees?.complet !== false) v.erreur('instance-inconnue', fichier, pointeur(...cheminUne), `aucune ligne de « ${cible.ref} » n'a la clé « ${une} » dans les jeux de données`);
     } else if (kind === 'seed' && trouvee.kind !== 'seed') {
@@ -506,7 +511,7 @@ function verifierDonneesDEssai(v, essai) {
 
 // ---------------------------------------------------------------- scénarios
 
-const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'wait', 'emit'];
+const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'wait', 'emit'];
 
 /** scenarios.json de chaque fonctionnalité : personas, instances, entités, transitions, attentes. */
 export function verifierScenarios(v, m) {
@@ -567,7 +572,7 @@ export function verifierScenarios(v, m) {
           ref = qualifier(m, cible.entity);
           if (!resolue.entite.key) {
             v.erreur('cle-absente', fichier, chemin, `« ${cible.entity} » n'a pas de clé métier (key)`);
-          } else if (v.donnees?.complet && !v.donnees.parCle.get(ref)?.has(String(cible.key))) {
+          } else if (v.donnees?.complet && !v.donnees.parCle.get(ref)?.has(cleCanonique(resolue.entite.attributes?.[resolue.entite.key]?.type, cible.key) ?? String(cible.key))) {
             v.erreur('instance-inconnue', fichier, chemin, `aucune ligne de « ${cible.entity} » n'a la clé « ${cible.key} » dans les jeux de données`);
           }
         }
@@ -620,6 +625,7 @@ export function verifierScenarios(v, m) {
         }
         if (action !== 'emit') verifierValeurs(etape.with, [...cheminEtape, 'with']);
 
+        if (action === 'aggregate') verifierEtapeAgregat(v, m, etape.aggregate, fichier, [...cheminEtape, 'aggregate']);
         if (etape.screen !== undefined) {
           const ecran = v.ecrans(m)?.get(etape.screen);
           if (v.ecrans(m) && !ecran) {
@@ -743,4 +749,50 @@ export function verifierCompletude(v, m) {
       }
     }
   }
+}
+
+/**
+ * Étape aggregate d'un scénario : forme écran (l'écran et le composant d'id donné existent, le composant
+ * est agrégé : composant-introuvable) ou forme libre (entité, colonnes, tri et règle de filtre).
+ */
+function verifierEtapeAgregat(v, m, agregat, fichier, base) {
+  if (agregat.screen !== undefined) {
+    const ecrans = v.ecrans(m);
+    if (!ecrans) return;
+    const ecran = ecrans.get(agregat.screen);
+    if (!ecran) {
+      v.erreur('composant-introuvable', fichier, pointeur(...base, 'screen'), `l'écran « ${agregat.screen} » n'existe dans aucune fonctionnalité du module`);
+      return;
+    }
+    const trouve = ecran.document ? composantParId(ecran.document.content, agregat.component) : null;
+    if (!trouve) v.erreur('composant-introuvable', fichier, pointeur(...base, 'component'), `l'écran « ${agregat.screen} » n'a pas de composant d'id « ${agregat.component} »`);
+    else if (!estAgrege(trouve.corps)) v.erreur('composant-introuvable', fichier, pointeur(...base, 'component'), `le composant « ${agregat.component} » de l'écran « ${agregat.screen} » n'est pas agrégé (measure)`);
+    return;
+  }
+  const resolue = v.resoudreEntite(m, agregat.entity, fichier, pointeur(...base, 'entity'));
+  if (agregat.filter !== undefined) v.verifierAppelRegle(m, agregat.filter, fichier, pointeur(...base, 'filter'), { usages: new Set(['filter']), entite: resolue?.entite && !agregat.entity.includes(':') ? agregat.entity : null });
+  if (!resolue?.entite) return;
+  const ref = qualifier(m, agregat.entity);
+  const [nomModule] = ref.split(':');
+  const depart = { m: nomModule === m.nom ? m : v.examinable(nomModule), entite: resolue.entite };
+  if (!depart.m) return;
+  const acces = accesProjet(v);
+  const colonnes = new Set();
+  for (const sorte of ['group', 'measure']) {
+    const valeurs = listeDe(agregat[sorte]);
+    valeurs.forEach((texte, i) => {
+      const ptr = pointeur(...base, sorte, ...(Array.isArray(agregat[sorte]) ? [i] : []));
+      colonnes.add(texte);
+      const col = analyserColonne(texte, sorte);
+      if (!col?.chemin) return;
+      const { dernier, probleme } = parcourirChemin(col.chemin, depart, agregat.entity, acces);
+      if (probleme) { v.erreur(probleme.code, fichier, ptr, `${probleme.message} (${sorte} « ${texte} »)`); return; }
+      if (!dernier) return;
+      const p = sorte === 'group' ? problemeRegroupement(col, dernier) : problemeMesure(col, dernier);
+      if (p) v.erreur(sorte === 'group' ? 'regroupement-invalide' : 'mesure-invalide', fichier, ptr, p);
+    });
+  }
+  (agregat.sort ?? []).forEach((t, i) => {
+    if (!colonnes.has(analyserTri(t).cle)) v.erreur('tri-hors-agregat', fichier, pointeur(...base, 'sort', i), `tri « ${t} » : on trie sur une colonne de group ou de measure`);
+  });
 }

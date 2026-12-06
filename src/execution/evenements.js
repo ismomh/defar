@@ -131,7 +131,7 @@ function designerLesLiens(moteur, ref, valeurs) {
     const cible = moteur.modele.entities[m.target];
     const existe = typeof v === 'string' && moteur.magasin.lire(m.target, v);
     if (existe && !existe._deleted) return v;
-    const parCle = cible.key ? moteur.magasin.tous(m.target).find((x) => !x._deleted && x[cible.key] === v) : null;
+    const parCle = cible.key ? moteur.parCle(m.target, v) : null;
     return parCle ? parCle.id : v;
   };
   return Object.fromEntries(Object.entries(valeurs).map(([nom, v]) => {

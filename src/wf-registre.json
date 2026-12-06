@@ -1,6 +1,6 @@
 {
   "$comment": "Généré par scripts/importer-wf.mjs : ne pas modifier à la main.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "source": "https://github.com/ismomh/wf",
   "attributsGlobaux": [
     "id",
@@ -351,6 +351,21 @@
         "variant",
         "circle",
         "show-value"
+      ],
+      "slots": []
+    },
+    "wf-chart": {
+      "description": "Graphique simple dessiné en SVG : barres, courbe ou secteurs. Contenu : une ligne par catégorie, « Libellé | valeur [| valeur…] » (une valeur par série ; \\| pour une barre dans un libellé). Sans contenu : données fictives. Couleurs attribuées dans l'ordre des séries (--wf-chart-1 à --wf-chart-6).",
+      "attributs": [
+        "kind",
+        "label",
+        "series",
+        "height",
+        "horizontal",
+        "stacked",
+        "values",
+        "unit",
+        "empty"
       ],
       "slots": []
     },

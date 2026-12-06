@@ -14,7 +14,7 @@ import { chargerImplementations } from '../execution/implementations.js';
 import { jouerScenarios, transportLocal } from '../execution/scenarios.js';
 import { avecLieux } from '../anomalies.js';
 import { decrireLieu, lecteurEspace, pluriel } from '../lieux.js';
-import { ErreurEdition } from '../edition.js';
+import { appliquerOperations, ErreurEdition } from '../edition.js';
 
 const court = (id) => (typeof id === 'string' ? id.split(':').pop() : id);
 const designe = (voulu, id) => voulu === id || voulu === court(id);
@@ -83,11 +83,41 @@ const estFichierScenarios = (fichier) => typeof fichier === 'string' && /(^|\/)m
  * Contenu d'un fichier tel que l'IA peut le lire : sans les scénarios tenus à l'écart. Ni leur nom, ni
  * leur contenu, ni leur nombre : seulement le fait que le fichier en contient.
  */
-export function masquerTenusAEcart(fichier, document) {
+export function masquerTenusAEcart(fichier, document, espace = null) {
+  if (fichier === 'requirements.json' && espace) return masquerBesoin(document, idsTenusAEcart(espace));
   if (!estFichierScenarios(fichier) || !Array.isArray(document?.scenarios)) return document;
   const ordinaires = document.scenarios.filter((s) => !s.holdout);
   if (ordinaires.length === document.scenarios.length) return document;
   return { ...document, scenarios: ordinaires, _tenusAEcart: 'ce fichier contient aussi des scénarios tenus à l\'écart, masqués' };
+}
+
+/** Identifiants qualifiés (« module:id ») des scénarios tenus à l'écart d'un espace. */
+export function idsTenusAEcart(espace) {
+  const ids = new Set();
+  for (const [fichier, doc] of espace?.fichiers ?? []) {
+    if (!estFichierScenarios(fichier) || !Array.isArray(doc?.scenarios)) continue;
+    const module = fichier.split('/')[1];
+    for (const s of doc.scenarios) if (s?.holdout) ids.add(`${module}:${s.id}`);
+  }
+  return ids;
+}
+
+/**
+ * Besoin (requirements.json) tel que l'IA peut le lire : les références aux scénarios tenus à l'écart
+ * (verifiedBy des exigences et des hypothèses) sont retirées, leur nom aussi est caché.
+ */
+function masquerBesoin(document, tenus) {
+  if (!tenus.size || !document || typeof document !== 'object') return document;
+  let masque = false;
+  const filtrer = (liste) => (liste ?? []).map((x) => {
+    if (!Array.isArray(x?.verifiedBy) || !x.verifiedBy.some((id) => tenus.has(id))) return x;
+    masque = true;
+    return { ...x, verifiedBy: x.verifiedBy.filter((id) => !tenus.has(id)) };
+  });
+  const r = { ...document };
+  if (Array.isArray(document.requirements)) r.requirements = filtrer(document.requirements);
+  if (Array.isArray(document.assumptions)) r.assumptions = filtrer(document.assumptions);
+  return masque ? { ...r, _tenusAEcart: 'des scénarios tenus à l\'écart vérifient aussi certaines exigences : leurs références sont masquées (elles restent dans le fichier)' } : document;
 }
 
 /** Rangs des scénarios tenus à l'écart, par fichier de scénarios d'un espace. */
@@ -180,7 +210,8 @@ export function masquerProposition(p, avant, apres) {
  *   scénarios tenus à l'écart, elle les écraserait ou se tromperait de rang) ; les opérations typées
  *   (ajouterScenario, ajouterEtape) servent à cela ;
  * - une étape ajoutée à un scénario tenu à l'écart : refusée comme pour un scénario inconnu ;
- * - un scénario tenu à l'écart écrit par l'IA : c'est l'analyste qui les tient.
+ * - un scénario tenu à l'écart écrit par l'IA : c'est l'analyste qui les tient ;
+ * - la confirmation ou le rejet d'une hypothèse du besoin : c'est une décision de l'analyste.
  */
 export function verifierPourAssistant(entree, espace = null) {
   const tenus = new Set();
@@ -196,8 +227,49 @@ export function verifierPourAssistant(entree, espace = null) {
     if (operation?.op === 'ajouterEtape' && tenus.has(`${operation.module}|${operation.scenario}`)) {
       throw new ErreurEdition(`le scénario « ${operation.scenario} » n'existe pas dans le module « ${operation.module} »`, { operation, indice });
     }
+    if (['confirmerHypothese', 'rejeterHypothese'].includes(operation?.op)) {
+      throw new ErreurEdition('seul l\'analyste confirme ou rejette une hypothèse (page « Besoin » du studio) : l\'assistant peut seulement la lui signaler', { operation, indice });
+    }
     if (operation?.op === 'ajouterScenario' && operation.scenario?.holdout) {
       throw new ErreurEdition('l\'assistant n\'écrit pas de scénario tenu à l\'écart (holdout) : c\'est l\'analyste qui les tient', { operation, indice });
     }
   });
+  verifierBesoinPourAssistant(entree, espace);
+}
+
+/**
+ * Les opérations génériques peuvent écrire requirements.json (l'assistant y rédige le besoin lors du
+ * cadrage) : elles ne doivent ni confirmer une hypothèse, ni retirer une hypothèse confirmée, ni retirer
+ * la référence d'une exigence à un scénario tenu à l'écart (l'IA ne la voit pas, voir masquerBesoin).
+ */
+function verifierBesoinPourAssistant(entree, espace) {
+  const generiques = (entree?.operations ?? []).map((operation, indice) => ({ operation, indice }))
+    .filter(({ operation }) => ['ajouter', 'remplacer', 'supprimer'].includes(operation?.op) && operation.fichier === 'requirements.json');
+  if (!generiques.length || !espace) return;
+  let apres;
+  try {
+    ({ espace: apres } = appliquerOperations(espace, entree.operations.map(({ pourquoi, hypothese, ...op }) => op)));
+  } catch {
+    return; // l'erreur d'application est rendue par la préparation de la proposition
+  }
+  const { operation, indice } = generiques[0];
+  const avant = espace.fichiers.get('requirements.json') ?? {};
+  const besoin = apres.fichiers.get('requirements.json') ?? {};
+  const statuts = new Map((avant.assumptions ?? []).map((h) => [h?.id, h?.status]));
+  for (const h of besoin.assumptions ?? []) {
+    if (h?.status === 'confirmed' && statuts.get(h.id) !== 'confirmed') {
+      throw new ErreurEdition(`seul l'analyste confirme une hypothèse (page « Besoin » du studio) : l'hypothèse ${h.id} doit rester « toConfirm »`, { operation, indice });
+    }
+  }
+  const restantes = new Set((besoin.assumptions ?? []).map((h) => h?.id));
+  for (const [id, statut] of statuts) {
+    if (statut === 'confirmed' && !restantes.has(id)) throw new ErreurEdition(`l'hypothèse ${id} est confirmée par l'analyste : l'assistant ne la retire pas`, { operation, indice });
+  }
+  const tenus = idsTenusAEcart(espace);
+  if (!tenus.size) return;
+  const references = (doc) => new Set([...(doc.requirements ?? []), ...(doc.assumptions ?? [])].flatMap((x) => (x?.verifiedBy ?? []).filter((r) => tenus.has(r)).map((r) => `${x.id}|${r}`)));
+  const gardees = references(besoin);
+  if ([...references(avant)].some((r) => !gardees.has(r))) {
+    throw new ErreurEdition('cette écriture retirerait de requirements.json des références masquées (scénarios tenus à l\'écart) : modifiez les éléments un par un (ajouter avec « - » à la fin d\'une liste) plutôt que de remplacer une liste entière', { operation, indice });
+  }
 }

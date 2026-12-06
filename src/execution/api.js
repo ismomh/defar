@@ -11,6 +11,20 @@ import { openApiPour } from './openapi.js';
 
 const ok = (corps, status = 200) => ({ status, corps });
 
+/** Paramètres d'un agrégat lus dans la requête (docs/contrat-api.md, « Agrégat »). */
+function parametresDAgregat(requete) {
+  const liste = (v) => (v === undefined || v === '' ? [] : String(v).split(',').map((x) => x.trim()));
+  let filter = null;
+  if (requete.filter !== undefined && requete.filter !== '') {
+    try {
+      filter = JSON.parse(requete.filter);
+    } catch {
+      mauvaiseRequete('filter : expression JSON illisible');
+    }
+  }
+  return { group: liste(requete.group), measure: liste(requete.measure), sort: liste(requete.sort), limit: requete.limit, filter };
+}
+
 /** Paramètres d'une liste lus dans la requête (docs/contrat-api.md, « Paramètres d'une liste »). */
 function parametresDeListe(requete) {
   const liste = (v) => (v === undefined || v === '' ? [] : String(v).split(',').map((x) => x.trim()).filter(Boolean));
@@ -116,6 +130,11 @@ export function creerApi(moteur) {
 
     ['GET', 'data/:module/:entite', ({ p, session, requete }) => ok(moteur.lister(session, entiteDe(p), parametresDeListe(requete)))],
     ['POST', 'data/:module/:entite', ({ p, session, corps }) => ok(moteur.creer(session, entiteDe(p), objet(corps)), 201)],
+    ['GET', 'data/:module/:entite/aggregate', ({ p, session, requete }) => {
+      const ref = entiteDe(p);
+      moteur.exigerDroitSurEntite(session, ref);
+      return ok(moteur.agreger(session, ref, parametresDAgregat(requete)));
+    }],
     ['GET', 'data/:module/:entite/defaults', ({ p, session }) => ok(moteur.defauts(session, entiteDe(p)))],
     ['POST', 'data/:module/:entite/validate', ({ p, session, corps }) => ok(moteur.verifier(session, entiteDe(p), objet(corps)))],
     ['GET', 'data/:module/:entite/:id', ({ p, session }) => ok(moteur.lire(session, entiteDe(p), p.id))],
@@ -162,7 +181,7 @@ export function creerApi(moteur) {
       const { entity, key } = objet(corps);
       const e = modele.entities[entity];
       if (!e) introuvable(`entité inconnue : ${entity}`);
-      const enr = e.key ? moteur.magasin.tous(entity).find((x) => !x._deleted && x[e.key] === key) : null;
+      const enr = moteur.parCle(entity, key);
       if (!enr) introuvable(`aucun enregistrement de ${entity} n'a pour clé ${JSON.stringify(key)}`);
       return ok({ entity, id: enr.id });
     }), { anonyme: true }],

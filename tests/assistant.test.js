@@ -131,7 +131,7 @@ describe('serveur MCP', () => {
       assert.equal(init.result.serverInfo.name, 'defar-assistant');
       serveur.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
       const liste = await appeler('tools/list', {});
-      assert.deepEqual(liste.result.tools.map((t) => t.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'scenarios_jouer', 'proposer', 'accepter', 'refuser']);
+      assert.deepEqual(liste.result.tools.map((t) => t.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'scenarios_jouer', 'proposer', 'accepter', 'refuser', 'questions_poser']);
       const resume = JSON.parse((await appeler('tools/call', { name: 'projet_resume', arguments: {} })).result.content[0].text);
       assert.deepEqual(Object.keys(resume.modules.reservations.entites), ['TypeSalle', 'Salle', 'Reservation']);
       const p = JSON.parse((await appeler('tools/call', { name: 'proposer', arguments: { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) } })).result.content[0].text);
@@ -263,6 +263,22 @@ describe('scénarios joués par l\'assistant', () => {
     const bilan = await session.jouerScenarios({ proposition: p.id });
     assert.equal(bilan.valide, false);
     assert.ok(bilan.erreurs.length > 0 && bilan.erreurs[0].lieu);
+  });
+
+  test('le besoin lu par l\'IA ne nomme pas les tenus à l\'écart, et ses écritures génériques ne décident pas à la place de l\'analyste', async () => {
+    const { creerOutils, executerOutil } = await import('../src/assistant/outils-mcp.js');
+    const session = ouvrirSession(copieConges('besoin-assistant'), { catalogue: CATALOGUE });
+    const outils = creerOutils(session, { decision: false });
+    const lu = await executerOutil(outils, 'projet_lire', { fichier: 'requirements.json' });
+    assert.doesNotMatch(lu.texte, /solde-cas-limites|jours-ouvres-cas-limites/, 'aucun nom de scénario tenu à l\'écart');
+    assert.match(lu.resultat._tenusAEcart, /masquées/);
+    const proposer = (operations) => executerOutil(outils, 'proposer', { demande: 'x', perimetre: [{ application: true }], operations: operations.map((o) => ({ ...o, pourquoi: 'x' })) });
+    let r = await proposer([{ op: 'remplacer', fichier: 'requirements.json', chemin: '/assumptions/0/status', valeur: 'confirmed' }]);
+    assert.ok(r.erreur && /seul l'analyste confirme/.test(r.texte), r.texte);
+    r = await proposer([{ op: 'remplacer', fichier: 'requirements.json', chemin: '/requirements/1', valeur: lu.resultat.requirements[1] }]);
+    assert.ok(r.erreur && /références masquées/.test(r.texte), r.texte);
+    r = await proposer([{ op: 'ajouter', fichier: 'requirements.json', chemin: '/assumptions/-', valeur: { id: 'H99', text: 'Une hypothèse de plus.', origin: 'assistant', status: 'toConfirm' } }]);
+    assert.equal(r.erreur, false, r.texte);
   });
 
   test('masquage des tenus à l\'écart et refus des opérations génériques sur les scénarios', async () => {

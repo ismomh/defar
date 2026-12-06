@@ -1,0 +1,149 @@
+// Outils de l'assistant exposés à un modèle d'IA (docs/assistant.md) : partagés par le serveur MCP
+// (bin/assistant-mcp.js) et par les moteurs du studio qui appellent les outils dans le processus (moteurs
+// « api » et « simulé », src/assistant/moteurs/). Les scénarios tenus à l'écart restent cachés à l'IA.
+import { lireReference, SCHEMA_OPERATION } from './outils.js';
+import { appliquerOperations, ErreurEdition } from '../edition.js';
+import { masquerAnomalies, masquerProposition, masquerTenusAEcart, verifierPourAssistant } from './scenarios.js';
+
+/** Consigne générale donnée au client à l'initialisation du serveur MCP. */
+export const INSTRUCTIONS = 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume), proposez des changements par opérations typées (proposer), jouez les scénarios (scenarios_jouer, au besoin sur la proposition avant acceptation), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter). Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
+
+const PERIMETRE = {
+  type: 'array',
+  description: 'Ce que la demande de l\'analyste touche. Chaque élément : { module } (tout le module), { module, entite | fonctionnalite | role | regle | enumeration }, ou { application: true } pour le manifeste (app.json : application, modules, rôles applicatifs, menu). Tout changement hors de ce périmètre sera signalé à l\'analyste.',
+  items: { type: 'object', properties: { application: { type: 'boolean' }, module: { type: 'string' }, entite: { type: 'string' }, fonctionnalite: { type: 'string' }, role: { type: 'string' }, regle: { type: 'string' }, enumeration: { type: 'string' } } },
+};
+
+/**
+ * Outils d'une session (ouvrirSession) : [{ name, description, inputSchema, executer }]. Avec
+ * `decision: false` (moteurs du studio : c'est l'analyste qui décide dans le studio), l'outil accepter
+ * n'est pas proposé.
+ */
+export function creerOutils(session, { decision = true } = {}) {
+  const outils = [
+    {
+      name: 'projet_resume',
+      description: 'Résumé du projet : modules, entités avec leurs attributs et relations, énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités. À appeler en premier.',
+      inputSchema: { type: 'object', properties: {} },
+      executer: () => session.resumer(),
+    },
+    {
+      name: 'projet_fichiers',
+      description: 'Liste des fichiers de métadonnées du projet (chemins relatifs).',
+      inputSchema: { type: 'object', properties: {} },
+      executer: () => session.fichiers(),
+    },
+    {
+      name: 'projet_lire',
+      description: 'Contenu d\'un fichier de métadonnées du projet (JSON), par exemple modules/reservations/domain.json.',
+      inputSchema: { type: 'object', properties: { fichier: { type: 'string' } }, required: ['fichier'] },
+      // Les scénarios tenus à l'écart (holdout) ne sont pas montrés à l'IA.
+      executer: ({ fichier }) => { const doc = session.lire(fichier); return masquerTenusAEcart(fichier, doc, session.espace); },
+    },
+    {
+      name: 'catalogue_resume',
+      description: 'Modules du catalogue réutilisables par une dépendance : version, éléments exportés (entités, rôles, règles, événements), types d\'éléments fournis (ex. workflow), points d\'extension et fichiers.',
+      inputSchema: { type: 'object', properties: {} },
+      executer: () => session.catalogue(),
+    },
+    {
+      name: 'catalogue_lire',
+      description: 'Contenu d\'un fichier du catalogue (chemin relatif au catalogue, ex. rh-socle/domain.json ou business-lifecycle/schemas/workflow.schema.json).',
+      inputSchema: { type: 'object', properties: { fichier: { type: 'string' } }, required: ['fichier'] },
+      executer: ({ fichier }) => session.lireCatalogue(fichier),
+    },
+    {
+      name: 'reference_lire',
+      description: 'Documentation de la plateforme, en lecture seule : sans argument, la liste des fichiers ; avec « fichier », son contenu. On y trouve la spécification du métamodèle (docs/metamodele.md), les scénarios (docs/scenarios.md), les schémas JSON de chaque bloc (schemas/*.schema.json) et les applications d\'exemple (examples/gestion-salles, examples/suivi-achats), à imiter.',
+      inputSchema: { type: 'object', properties: { fichier: { type: 'string' } } },
+      // Les exemples de référence ont aussi des scénarios tenus à l'écart : masqués de même.
+      executer: ({ fichier }) => masquerTenusAEcart(fichier, lireReference(fichier)),
+    },
+    {
+      name: 'projet_valider',
+      description: 'Anomalies du projet tel qu\'il est (erreurs et points d\'attention du validateur).',
+      inputSchema: { type: 'object', properties: {} },
+      // Les anomalies d'un scénario tenu à l'écart sont masquées (une mention générique).
+      executer: async () => {
+        const v = await session.valider();
+        return { ...v, anomalies: masquerAnomalies(v.anomalies, session.espace) };
+      },
+    },
+    {
+      name: 'scenarios_jouer',
+      description: 'Joue les scénarios du projet sur le moteur de référence (aperçu, données en mémoire, rien n\'est écrit) : tous, ceux d\'une fonctionnalité, ou un seul. Rend les scénarios réussis et, pour chaque échec, l\'étape et les écarts constatés, ainsi que les parties à implémenter encore absentes (leur comportement par défaut a servi). Avec « proposition », joue sur le projet tel que cette proposition en attente le laisserait, avant que l\'analyste ne l\'accepte. Sert aussi à sonder le modèle : un scénario ajouté par une proposition se joue avant acceptation.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          fonctionnalite: { type: 'string', description: 'Fonctionnalité dont jouer les scénarios (ex. saisir-demandes ou conges:saisir-demandes)' },
+          scenario: { type: 'string', description: 'Identifiant d\'un seul scénario (ex. demande-nominale)' },
+          proposition: { type: 'string', description: 'Identifiant d\'une proposition en attente : jouer sur le projet tel qu\'elle le laisserait' },
+        },
+      },
+      executer: (entree) => session.jouerScenarios(entree),
+    },
+    {
+      name: 'proposer',
+      description: 'Propose des changements, sous forme d\'opérations typées, pour répondre à une demande de l\'analyste. Rien n\'est écrit : la plateforme applique les opérations sur une copie, calcule un résumé par changement, signale ce qui sort du périmètre déclaré, ce qui est supposé et ce qui supprime, et valide le résultat. Si des anomalies sont introduites, corrigez-les par une nouvelle proposition complète. Quand un point est ambigu, demandez un exemple concret à l\'analyste plutôt que de supposer.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          demande: { type: 'string', description: 'La demande de l\'analyste, telle qu\'il l\'a formulée.' },
+          perimetre: PERIMETRE,
+          operations: { type: 'array', items: SCHEMA_OPERATION, minItems: 1 },
+        },
+        required: ['demande', 'perimetre', 'operations'],
+      },
+      // La réponse ne répète pas les opérations (l'assistant vient de les écrire) : une grosse proposition
+      // resterait sinon illisible pour le client, qui n'y verrait plus la validité ni les anomalies.
+      executer: async (entree) => {
+        verifierPourAssistant(entree, session.actualiser());
+        const proposee = await session.proposer(entree);
+        // Un renommage met à jour les scénarios tenus à l'écart : ces changements et leurs anomalies sont masqués.
+        const avant = session.espace;
+        const { espace: apres } = appliquerOperations(avant, entree.operations.map(({ pourquoi, hypothese, ...op }) => op));
+        const { lignes, ...p } = masquerProposition(proposee, avant, apres);
+        return { ...p, lignes: lignes.map(({ operation, ...l }) => ({ ...l, op: operation.op })) };
+      },
+    },
+    {
+      name: 'accepter',
+      description: 'Écrit dans le projet une proposition acceptée par l\'analyste, en entier ou seulement certaines de ses lignes (indices). À n\'appeler que sur décision explicite de l\'analyste ; il peut aussi décider dans le studio (npm run studio), où chaque proposition est visible.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, indices: { type: 'array', items: { type: 'integer' } } }, required: ['id'] },
+      executer: async ({ id, indices }) => {
+        const r = await session.accepter(id, indices ?? null);
+        return { ...r, erreurs: masquerAnomalies(r.erreurs, session.espace) };
+      },
+    },
+    {
+      name: 'refuser',
+      description: 'Refuse une proposition en attente (rien n\'est écrit) : par exemple celle qu\'une nouvelle proposition complète remplace après des anomalies. Elle reste visible, refusée, dans le studio.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      executer: ({ id }) => session.refuser(id),
+    },
+    {
+      name: 'questions_poser',
+      description: 'Pose une ou plusieurs questions à l\'analyste quand un point de la demande est ambigu. Demandez un cas concret (« Donnez un exemple de… ») plutôt qu\'une confirmation fermée. Les questions sont montrées à l\'analyste dans le studio ; sa réponse viendra dans une prochaine demande. Ne bloque pas : continuez avec l\'hypothèse la plus prudente, marquée hypothese: true.',
+      inputSchema: {
+        type: 'object',
+        properties: { questions: { type: 'array', minItems: 1, items: { type: 'object', properties: { question: { type: 'string' }, exemple: { type: 'string', description: 'Exemple de réponse attendue (facultatif)' } }, required: ['question'] } } },
+        required: ['questions'],
+      },
+      executer: ({ questions }) => ({ enregistrees: (questions ?? []).length, message: 'Questions transmises à l\'analyste.' }),
+    },
+  ];
+  return decision ? outils : outils.filter((o) => o.name !== 'accepter');
+}
+
+/** Exécute un outil ; rend { texte, erreur } (texte JSON du résultat, ou message d'erreur). */
+export async function executerOutil(outils, nom, entree = {}) {
+  const outil = outils.find((o) => o.name === nom);
+  if (!outil) return { texte: `outil inconnu : ${nom}`, erreur: true };
+  try {
+    const resultat = await outil.executer(entree ?? {});
+    return { texte: JSON.stringify(resultat, null, 2), erreur: false, resultat };
+  } catch (e) {
+    const precision = e instanceof ErreurEdition && e.indice !== undefined ? ` (opération ${e.indice})` : '';
+    return { texte: `${e.message}${precision}`, erreur: true };
+  }
+}

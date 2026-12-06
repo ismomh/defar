@@ -11,6 +11,7 @@ import { comparer } from '../comparaison.js';
 import Ajv from 'ajv/dist/2020.js';
 import { empreinteEspace, ouvrirRegistre } from './propositions.js';
 import { jouerScenariosEspace } from './scenarios.js';
+import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, noterProposition, ouvrirBrouillon, publierBrouillon } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
 import { lecteurEspace } from '../lieux.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -70,6 +71,8 @@ const PARAMETRES = {
   ajouterEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: objet('Entrée : id, label, icon, category, screen'), position: { type: 'integer', minimum: 0 } },
   ajouterGroupeMenu: { groupe: texte('Nom du groupe du menu de l\'application (ajoute des entrées s\'il existe)'), icone: texte('Icône wf'), depuis: texte('Module dont reprendre toutes les entrées'), entrees: { type: 'array', items: { type: 'string' }, description: 'Entrées choisies (module:entrée)' }, position: { type: 'integer', minimum: 0 } },
   definirAuthentification: { fournisseur: { type: 'string', enum: ['keycloak', 'oidc', 'ldap', 'database'] }, entite: texte('Entité des utilisateurs, qualifiée (ex. rh-socle:Agent)'), login: texte('Attribut de connexion'), email: texte('Attribut d\'adresse e-mail'), parametres: objet('Paramètres du fournisseur') },
+  confirmerHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin (requirements.json, ex. H3)') },
+  rejeterHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin'), motif: texte('Pourquoi l\'analyste la rejette') },
   ajouter: { fichier: texte('Fichier du projet (chemin relatif)'), chemin: texte('Pointeur JSON ; « - » = fin d\'une liste ; vide = fichier entier'), valeur: { description: 'Valeur à ajouter' } },
   remplacer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON'), valeur: { description: 'Nouvelle valeur' } },
   supprimer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON ; vide = fichier entier') },
@@ -95,6 +98,7 @@ const OBLIGATOIRES = {
   ajouterEnregistrement: ['valeurs'], ajouterPersona: ['persona', 'label', 'roles'], modifierPersona: ['persona', 'changements'], definirHorloge: ['horloge'],
   ajouterNotification: ['module', 'notification', 'definition'], ajouterEntreeMenu: ['module', 'fonctionnalite', 'entree'],
   ajouterGroupeMenu: ['groupe'], definirAuthentification: ['fournisseur'],
+  confirmerHypothese: ['identifiant'], rejeterHypothese: ['identifiant'],
   ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
 };
 for (const nom of NOMS_OPERATIONS) if (!PARAMETRES[nom]) throw new Error(`opération sans schéma d'outil : ${nom}`);
@@ -108,7 +112,8 @@ export const SCHEMA_OPERATION = {
   })),
 };
 
-const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json']);
+const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json']);
+const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese']);
 
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'definirHorloge']);
 const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'ajouterGroupeMenu', 'definirAuthentification']);
@@ -134,6 +139,7 @@ function fonctionnaliteOu(espace, module, predicat) {
 export function cibleDe(op, espace = null) {
   if (OPERATIONS_JEU_D_ESSAI.has(op.op) || (op.op === 'ajouterEnregistrement' && !op.module)) return { module: null, fichier: 'trial.json' };
   if (OPERATIONS_MANIFESTE.has(op.op)) return { module: null, fichier: 'app.json' };
+  if (OPERATIONS_BESOIN.has(op.op)) return { module: null, fichier: 'requirements.json' };
   if (OPERATIONS_ECRAN.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f) => f === `screens/${op.ecran}.json`) };
   if (op.op === 'modifierRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
   if (op.op === 'ajouterEtape') return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'scenarios.json' && (doc?.scenarios ?? []).some((x) => x.id === op.scenario)) };
@@ -189,7 +195,7 @@ export function dansPerimetre(op, perimetre, espace = null) {
   });
 }
 
-const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer']);
+const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese']);
 
 /**
  * Prépare une proposition : opérations appliquées une à une sur une copie, changements calculés pour
@@ -346,7 +352,7 @@ function abreger(p) {
   return {
     id: p.id, date: p.date ?? null, statut: p.statut, source: p.source ?? null, demande: p.demande, lignes: p.lignes.length,
     horsPerimetre: compter('hors périmètre'), hypotheses: compter('ajouté par hypothèse'), suppressions: compter('suppression'),
-    valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null,
+    valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null, preparee: p.preparee ?? null,
   };
 }
 
@@ -358,16 +364,23 @@ function abreger(p) {
  * partagé entre le serveur MCP de l'assistant et le studio), et la session relit le projet sur le disque
  * avant chaque lecture ou décision : un autre processus a pu l'écrire. Une proposition préparée sur un
  * état du projet qui a changé depuis est périmée et ne peut plus être acceptée.
+ *
+ * Brouillon (session avec registre) : tant qu'un brouillon est ouvert (<projet>/.defar/brouillon/, voir
+ * brouillon.js), l'espace courant est sa copie de travail : les propositions s'y préparent et s'y écrivent.
+ * Accepter « dans un brouillon » en ouvre un s'il n'y en a pas ; publier écrit le brouillon dans le projet.
  */
 export function ouvrirSession(dossier, { catalogue, enregistrer = false, source = 'assistant' } = {}) {
-  let espace = ouvrirEspace(dossier, { catalogue });
-  const registre = enregistrer ? ouvrirRegistre(espace.dossier) : null;
+  const racine = resolve(dossier);
+  const registre = enregistrer ? ouvrirRegistre(racine) : null;
+  const courant = () => (registre && brouillonOuvert(racine) ? dossierBrouillon(racine) : racine);
+  let espace = ouvrirEspace(courant(), { catalogue });
   const enMemoire = new Map();
   let compteur = 0;
   const actualiser = () => {
-    if (registre) espace = ouvrirEspace(dossier, { catalogue });
+    if (registre) espace = ouvrirEspace(courant(), { catalogue });
     return espace;
   };
+  const cible = () => (registre && brouillonOuvert(racine) ? 'brouillon' : 'projet');
   const trouver = (id) => (registre ? registre.lire(id) : enMemoire.get(id)) ?? null;
   const statutCourant = (p, empreinte) => (p.statut === 'en attente' && p.empreinte !== empreinte ? 'périmée' : p.statut);
   // Les décisions d'une même session passent une à une : deux acceptations simultanées (deux clics dans le
@@ -382,10 +395,43 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     if (registre) registre.mettreAJour(id, changements);
     else if (enMemoire.has(id)) Object.assign(enMemoire.get(id), changements);
   };
+  /** Complète la décision d'une proposition déjà décidée (publication ou abandon de son brouillon). */
+  const completerDecision = (id, complement) => {
+    const p = trouver(id);
+    if (p?.decision) marquer(id, { decision: { ...p.decision, ...complement } });
+  };
   return {
     get espace() { return espace; },
+    /** Dossier du projet (absolu), que l'espace courant soit le projet ou son brouillon. */
+    dossier: racine,
     /** Relit le projet sur le disque (session avec registre) ; rend l'espace. */
     actualiser,
+    /** Où s'écrivent les propositions acceptées : « brouillon » (un brouillon est ouvert) ou « projet ». */
+    cible,
+    /** Brouillon ouvert (sa fiche), ou null. */
+    brouillon: () => (registre ? brouillonOuvert(racine) : null),
+    /** Complète une proposition enregistrée (vues calculées à la décision…). */
+    noter: (id, changements) => marquer(id, changements),
+    ouvrirBrouillon: (nom) => enFile(() => {
+      if (!registre) throw new ErreurEdition('les brouillons demandent une session avec registre');
+      const fiche = ouvrirBrouillon(racine, { nom, catalogue });
+      actualiser();
+      return fiche;
+    }),
+    /** Publie le brouillon dans le projet (revalidé ; refusé s'il a des erreurs ou si le projet a changé). */
+    publierBrouillon: () => enFile(async () => {
+      const r = await publierBrouillon(racine, { catalogue });
+      for (const id of r.fiche.propositions) completerDecision(id, { publication: { brouillon: r.fiche.id, statut: 'publié', date: r.fiche.ferme } });
+      actualiser();
+      return r;
+    }),
+    /** Abandonne le brouillon : rien n'est écrit dans le projet. */
+    abandonnerBrouillon: (motif) => enFile(() => {
+      const fiche = abandonnerBrouillon(racine, { motif, catalogue });
+      for (const id of fiche.propositions) completerDecision(id, { publication: { brouillon: fiche.id, statut: 'abandonné', date: fiche.ferme } });
+      actualiser();
+      return fiche;
+    }),
     resumer: () => resumerProjet(actualiser()),
     lire: (fichier) => {
       actualiser();
@@ -419,7 +465,8 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       verifierEntree(entree);
       actualiser();
       const p = await preparerProposition(espace, entree);
-      const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...p, operations: entree.operations, empreinte: empreinteEspace(espace) };
+      const b = cible() === 'brouillon' ? brouillonOuvert(racine) : null;
+      const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...p, operations: entree.operations, empreinte: empreinteEspace(espace), preparee: b ? { sur: 'brouillon', brouillon: b.id } : { sur: 'projet' } };
       let id;
       if (registre) id = registre.creer(contenu);
       else {
@@ -442,8 +489,11 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const { empreinte, ...reste } = p;
       return { ...reste, statut: statutCourant(p, empreinteEspace(actualiser())) };
     },
-    /** Accepte une proposition, ou certaines de ses lignes (indices), et l'écrit sur le disque. */
-    accepter: (id, indices = null) => enFile(async () => {
+    /**
+     * Accepte une proposition, ou certaines de ses lignes (indices), et l'écrit sur le disque : dans le
+     * brouillon ouvert, sinon dans le projet ; avec `brouillon: true`, un brouillon est ouvert au besoin.
+     */
+    accepter: (id, indices = null, { brouillon: versBrouillon = false } = {}) => enFile(async () => {
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
       if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);
@@ -451,10 +501,14 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
         throw new ErreurEdition(`indices invalides : des numéros de ligne entre 0 et ${p.operations.length - 1} sont attendus`);
       }
       if (indices !== null && indices.length === 0) throw new ErreurEdition('aucune ligne choisie : refusez plutôt la proposition');
+      if (versBrouillon && registre && !brouillonOuvert(racine)) {
+        // Le brouillon est une copie du projet : la proposition, préparée sur le projet, y reste applicable.
+        ouvrirBrouillon(racine, { nom: p.demande ? p.demande.slice(0, 80) : `Proposition ${id}`, catalogue });
+      }
       actualiser();
       if (p.empreinte !== empreinteEspace(espace)) {
         marquer(id, { statut: 'périmée' });
-        throw new ErreurEdition('le projet a changé depuis cette proposition : demandez-en une nouvelle');
+        throw new ErreurEdition(`${cible() === 'brouillon' ? 'le brouillon' : 'le projet'} a changé depuis cette proposition : demandez-en une nouvelle`);
       }
       const choisis = p.operations.map((_, i) => i).filter((i) => indices === null || indices.includes(i));
       const gardees = choisis.map((i) => p.operations[i]).map(({ pourquoi, hypothese, ...op }) => op);
@@ -462,7 +516,9 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const { valide, anomalies } = await validerEspace(nouveau);
       espace = nouveau;
       const ecrits = ecrireEspace(clonerEspace(espace));
-      const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits };
+      const ou = cible();
+      const fiche = ou === 'brouillon' ? noterProposition(racine, id) : null;
+      const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(fiche ? { brouillon: fiche.id } : {}) };
       if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
       else enMemoire.clear();
       return resultat;

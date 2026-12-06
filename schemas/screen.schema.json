@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fabrique.local/schemas/screen/v1.json",
   "title": "Écran",
-  "description": "Écran d'une fonctionnalité (fichier features/<nom>/screens/<id>.json). Le contenu reprend le format JSON de la librairie de wireframes wf (nœud = chaîne HTML ou objet à une seule clé, le nom du composant), avec les ajouts de la plateforme : composant field, attributs bind, transition, operation et roles.",
+  "description": "Écran d'une fonctionnalité (fichier features/<nom>/screens/<id>.json). Le contenu reprend le format JSON de la librairie de wireframes wf (nœud = chaîne HTML ou objet à une seule clé, le nom du composant), avec les ajouts de la plateforme : composant field, attributs bind, transition, operation et roles, agrégats (group, measure, limit).",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -115,11 +115,31 @@
           "$ref": "../rules/v1.json#/$defs/ruleRef"
         },
         "sort": {
-          "description": "Ajout de la plateforme : tri initial ; chemins d'attributs, préfixés par - pour un tri décroissant.",
+          "description": "Ajout de la plateforme : tri initial ; chemins d'attributs, préfixés par - pour un tri décroissant. En mode agrégé (measure), colonnes de group ou de measure (month:dateDebut, -sum:joursOuvres).",
           "type": "array",
-          "items": { "type": "string", "pattern": "^-?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
+          "items": { "type": "string", "pattern": "^-?(count|((countDistinct|sum|avg|min|max|day|month|year):)?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*)$" },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "group": {
+          "description": "Ajout de la plateforme (agrégats) : regroupements d'un tableau ou d'un graphique, 1 ou 2, le premier le plus large ; chemin, ou granularité:chemin pour une date (day, month, year).",
+          "oneOf": [
+            { "$ref": "#/$defs/groupColumn" },
+            { "type": "array", "items": { "$ref": "#/$defs/groupColumn" }, "minItems": 1, "maxItems": 2, "uniqueItems": true }
+          ]
+        },
+        "measure": {
+          "description": "Ajout de la plateforme (agrégats) : mesures calculées pour chaque groupe ; count, ou fonction:chemin (countDistinct, sum, avg, min, max). Le composant passe en mode agrégé.",
+          "oneOf": [
+            { "$ref": "#/$defs/measureColumn" },
+            { "type": "array", "items": { "$ref": "#/$defs/measureColumn" }, "minItems": 1, "maxItems": 8, "uniqueItems": true }
+          ]
+        },
+        "limit": {
+          "description": "Ajout de la plateforme (agrégats) : nombre de groupes rendus, après le tri.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
         },
         "search": {
           "description": "Ajout de la plateforme : attributs de texte dans lesquels la zone de recherche du tableau cherche.",
@@ -141,12 +161,24 @@
         }
       },
       "patternProperties": {
-        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|when)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
+        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|when|group|measure|limit)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
       },
       "additionalProperties": false,
       "allOf": [
-        { "not": { "required": ["transition", "operation"] }, "message": "un bouton déclenche soit une transition, soit une opération, pas les deux" }
-      ]
+        { "not": { "required": ["transition", "operation"] }, "message": "un bouton déclenche soit une transition, soit une opération, pas les deux" },
+        { "not": { "required": ["bind", "measure"] }, "message": "un composant affiche soit des enregistrements (bind), soit des agrégats (measure), pas les deux" }
+      ],
+      "dependentRequired": { "group": ["measure"], "limit": ["measure"] }
+    },
+    "groupColumn": {
+      "description": "Colonne de regroupement : chemin, ou granularité:chemin (day, month, year).",
+      "type": "string",
+      "pattern": "^((day|month|year):)?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$"
+    },
+    "measureColumn": {
+      "description": "Colonne de mesure : count, ou fonction:chemin (countDistinct, sum, avg, min, max).",
+      "type": "string",
+      "pattern": "^(count|(countDistinct|sum|avg|min|max):[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*)$"
     },
     "bindPath": {
       "type": "string",

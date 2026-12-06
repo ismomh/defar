@@ -68,6 +68,8 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterEntreeMenu` | `module`, `fonctionnalite`, `entree` (`id`, `label`, `icon`, `category`, `screen` existant), `position` |
 | `ajouterGroupeMenu` | `groupe`, `icone`, `depuis` (module) ou `entrees` (`module:entrée`), `position` — complète un groupe existant |
 | `definirAuthentification` | `fournisseur`, `entite` (qualifiée), `login`, `email`, `parametres` — `auth` de `app.json` |
+| `confirmerHypothese` | `identifiant` (`H1`) — passe l'hypothèse de `requirements.json` à `confirmed` ; refusée si elle l'est déjà |
+| `rejeterHypothese` | `identifiant`, `motif` (gardé dans la proposition) — retire l'hypothèse du besoin (le schéma ne connaît pas de statut « rejetée ») ; refusée pour une hypothèse confirmée. Ces deux opérations sont réservées à l'analyste (page « Besoin » du studio) : l'assistant ne peut pas les proposer |
 | `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour les rares cas sans opération typée. L'assistant ne peut pas s'en servir sur un fichier de scénarios (il ne voit pas les scénarios tenus à l'écart) |
 
 Une opération générique ne vise qu'un fichier `.json` du projet : chemin relatif, sans `..` ni dossier caché (`cheminDeProjetValide`, `src/espace.js`, vérifié aussi par `ecrireEspace`). L'espace ignore les dossiers cachés (`.defar/`, `.git`).

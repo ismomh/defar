@@ -103,6 +103,7 @@
         "transition": { "description": "Déclenche cette transition du workflow sur l'instance désignée par on.", "type": "string", "minLength": 1 },
         "read": { "description": "Consulte l'instance.", "$ref": "#/$defs/target" },
         "list": { "description": "Liste les instances de cette entité visibles par le persona.", "$ref": "#/$defs/entityRef" },
+        "aggregate": { "$ref": "#/$defs/aggregate" },
         "wait": { "description": "Laisse passer du temps (durée ISO 8601, ex. P3D, PT2H, P1W ; un mois vaut 30 jours, une année 365) : relances et échéances se déclenchent.", "type": "string", "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$" },
         "emit": { "description": "Simule l'arrivée de cet événement (du module ou « module:Evenement »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },
         "on": { "description": "Instance concernée par la transition ou l'événement.", "$ref": "#/$defs/target" },
@@ -111,7 +112,27 @@
         "screen": { "description": "Avec list : la liste telle que l'affiche le tableau de cet écran (filtre et tri compris).", "$ref": "../module/v1.json#/$defs/kebabName" },
         "filter": { "description": "Avec list : règle de type filter appliquée.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
         "search": { "description": "Avec list : texte cherché.", "type": "string" },
-        "expect": { "$ref": "#/$defs/expect" }
+        "aggregate": {
+      "description": "Calcule un agrégat comme le voit le persona : soit le composant d'un écran (screen et component, l'id du composant), tel que /api/meta/app le sert au persona ; soit un agrégat libre (entity, group, measure, filter, sort, limit).",
+      "type": "object",
+      "properties": {
+        "screen": { "$ref": "../module/v1.json#/$defs/kebabName" },
+        "component": { "description": "Attribut id du composant agrégé dans l'écran.", "type": "string", "minLength": 1 },
+        "entity": { "$ref": "#/$defs/entityRef" },
+        "group": { "$ref": "../screen/v1.json#/$defs/attributes/properties/group" },
+        "measure": { "$ref": "../screen/v1.json#/$defs/attributes/properties/measure" },
+        "filter": { "description": "Règle de type filter appliquée.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
+        "sort": { "$ref": "../screen/v1.json#/$defs/attributes/properties/sort" },
+        "limit": { "$ref": "../screen/v1.json#/$defs/attributes/properties/limit" }
+      },
+      "oneOf": [
+        { "required": ["screen", "component"], "not": { "anyOf": [{ "required": ["entity"] }, { "required": ["group"] }, { "required": ["measure"] }, { "required": ["filter"] }, { "required": ["sort"] }, { "required": ["limit"] }] } },
+        { "required": ["entity", "measure"], "not": { "anyOf": [{ "required": ["screen"] }, { "required": ["component"] }] } }
+      ],
+      "message": "un agrégat désigne soit le composant d'un écran (screen et component), soit une entité et ses mesures (entity, measure, et group, filter, sort, limit)",
+      "additionalProperties": false
+    },
+    "expect": { "$ref": "#/$defs/expect" }
       },
       "oneOf": [
         { "required": ["create"] },
@@ -120,10 +141,11 @@
         { "required": ["transition"] },
         { "required": ["read"] },
         { "required": ["list"] },
+        { "required": ["aggregate"] },
         { "required": ["wait"] },
         { "required": ["emit"] }
       ],
-      "message": "une étape contient une seule action parmi create, update, delete, transition, read, list, wait, emit",
+      "message": "une étape contient une seule action parmi create, update, delete, transition, read, list, aggregate, wait, emit",
       "additionalProperties": false
     },
     "expect": {
@@ -153,6 +175,13 @@
         "contains": { "description": "Avec list : instances qui doivent y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
         "excludes": { "description": "Avec list : instances qui ne doivent pas y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
         "count": { "description": "Avec list : nombre d'instances.", "type": "integer", "minimum": 0 },
+        "rows": {
+          "description": "Avec aggregate : rangées attendues, dans l'ordre et en même nombre ; chaque rangée ne compare que les colonnes qu'elle cite (clé : la colonne telle qu'écrite, ex. agent.structure, sum:joursOuvres). Une relation s'écrit par sa clé métier ou { \"ref\": nom }.",
+          "type": "array",
+          "items": { "type": "object", "propertyNames": { "pattern": "^(count|((countDistinct|sum|avg|min|max|day|month|year):)?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*)$" } }
+        },
+        "total": { "description": "Avec aggregate : nombre de groupes avant limit.", "type": "integer", "minimum": 0 },
+        "truncated": { "description": "Avec aggregate : la limite a coupé des groupes.", "type": "boolean" },
         "notified": {
           "description": "Notifications produites par l'action.",
           "type": "array",

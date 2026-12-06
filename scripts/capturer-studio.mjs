@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Captures du studio pour la documentation : node scripts/capturer-studio.mjs [--wf <clone de wf>] [--sortie docs/captures/studio]
-// Sur une copie temporaire de examples/gestion-salles : la proposition d'exemple (tests/studio-exemple.js)
-// est enregistrée comme le ferait l'assistant, puis le studio est photographié (deviceScaleFactor 2) :
-// tableau de bord, revue de la proposition, après acceptation d'une sélection. Demande Playwright et wf.
+// Sur des copies temporaires de examples/gestion-salles et examples/conges, studio photographié
+// (deviceScaleFactor 2) : tableau de bord, revue de la proposition d'exemple (tests/studio-exemple.js),
+// après acceptation ; conversation avec l'assistant (moteur simulé, même proposition), vues métier,
+// brouillon ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et wf.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { demarrerStudio } from '../src/studio/serveur.js';
 import { ouvrirSession } from '../src/assistant/outils.js';
-import { DEMANDE, OPERATIONS, PERIMETRE } from '../tests/studio-exemple.js';
+import { DEMANDE, OPERATIONS, PERIMETRE, SCRIPT_ASSISTANT } from '../tests/studio-exemple.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const { values: o } = parseArgs({ options: { wf: { type: 'string' }, sortie: { type: 'string', default: join(racine, 'docs/captures/studio') } } });
@@ -20,11 +21,16 @@ const sortie = resolve(o.sortie);
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const temporaire = mkdtempSync(join(tmpdir(), 'defar-capture-studio-'));
-const dossier = join(temporaire, 'gestion-salles');
-cpSync(join(racine, 'examples/gestion-salles'), dossier, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
+const copie = (exemple, nom = exemple) => {
+  const d = join(temporaire, nom);
+  cpSync(join(racine, 'examples', exemple), d, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
+  return d;
+};
+const dossier = copie('gestion-salles');
 const catalogue = join(racine, 'examples/catalogue');
 const studio = await demarrerStudio(dossier, { catalogue, wf });
 const navigateur = await chromium.launch();
+const ouverts = [studio];
 try {
   const assistant = ouvrirSession(dossier, { catalogue, enregistrer: true });
   const { id } = await assistant.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
@@ -47,9 +53,41 @@ try {
   await page.getByText('lignes écrites dans le projet').waitFor();
   await attendre();
   await page.screenshot({ path: join(sortie, '3-apres-acceptation.png') });
+
+  // Conversation avec l'assistant (moteur simulé qui prépare la même proposition), sur une autre copie.
+  const studio2 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-2'), { catalogue, wf, moteur: 'simule', optionsMoteur: { script: () => SCRIPT_ASSISTANT } });
+  ouverts.push(studio2);
+  await page.goto(`${studio2.adresse}#/assistant`);
+  await page.locator('wf-input[data-conv="demande"] textarea').fill(DEMANDE);
+  await page.locator('wf-button[data-action="conv-envoyer"]').click();
+  await page.getByText('Réponse de l\'assistant').waitFor({ timeout: 15000 });
+  await attendre();
+  await page.screenshot({ path: join(sortie, '4-conversation.png'), fullPage: true });
+
+  await page.goto(`${studio2.adresse}#/propositions/p1`);
+  await page.locator('[data-vues-metier]').waitFor();
+  await page.locator('wf-checkbox[data-indice="4"] input').check();
+  await attendre();
+  await page.locator('[data-vues-metier]').screenshot({ path: join(sortie, '5-vues-metier.png') });
+
+  await page.locator('[data-actions-revue] wf-button[data-action="accepter-brouillon"]').first().click();
+  await page.getByText('écrites dans le brouillon').waitFor();
+  await page.goto(`${studio2.adresse}#/brouillon`);
+  await page.getByText('Le brouillon est valide').waitFor();
+  await attendre();
+  await page.screenshot({ path: join(sortie, '6-brouillon.png'), fullPage: true });
+
+  // Page « Besoin » de conges, scénarios joués.
+  const studio3 = await demarrerStudio(copie('conges'), { catalogue, wf, moteur: 'simule' });
+  ouverts.push(studio3);
+  await page.goto(`${studio3.adresse}#/besoin`);
+  await page.locator('wf-button[data-action="scenarios-jouer"]').click();
+  await page.getByText('Scénarios joués le').waitFor({ timeout: 30000 });
+  await attendre();
+  await page.screenshot({ path: join(sortie, '7-besoin.png'), fullPage: true });
   console.log(`Captures écrites dans ${sortie}`);
 } finally {
   await navigateur.close();
-  await studio.fermer();
+  for (const s of ouverts) await s.fermer();
   rmSync(temporaire, { recursive: true, force: true });
 }
