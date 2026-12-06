@@ -44,7 +44,11 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 | `button` + `operation` | `create`, `save`, `delete`, `cancel`, `export`, `print` ; montré seulement si l'action est permise (droits de l'entité, `_allowed`) |
 | `button` + `transition` | Montré si la transition est dans `_allowed.transitions` ; désactivé, le motif en infobulle, si `_allowed.unavailable` dit que seule sa condition manque (`condition`) ; masqué sinon (état, approbation en cours par d'autres, droit manquant). Fenêtre de saisie pour les attributs exigés (`requires`), confirmation pour une action définitive |
 | `button` + `screen` / `opens` | Navigation vers un écran ; ouverture d'un `modal` ou d'un `drawer` |
-| `kpi`, `badge` + `entity` / `filter` | Nombre d'enregistrements ; avec `bind`, valeur de l'enregistrement |
+| `kpi`, `badge` + `entity` / `filter` | Nombre d'enregistrements (lu par `GET …?size=1`, champ `total`) ; avec `bind`, valeur de l'enregistrement |
+| `table` + `measure` (agrégé) | `GET …/aggregate` (`rendu/Agregat.tsx`, TanStack Query, clé `[application, 'donnees', 'agregat', entité, paramètres]`, invalidée avec les données) ; le `filter` envoyé combine la règle du composant et les filtres choisis par l'utilisateur (`filters`, même rangée qu'au-dessus d'une liste). Une colonne par entrée de `columns` de la réponse, en-têtes de l'attribut `columns` s'il en donne autant ; valeurs mises en forme selon le type servi (libellé d'énumération, `_display`, « février 2027 », nombres à la française, alignés à droite) ; groupe vide « Non renseigné », mesure vide « — » ; avec deux regroupements, la première colonne fusionnée sur ses rangées ; réponse tronquée : « N premiers groupes sur T » |
+| `kpi` + `measure` | La valeur de l'unique rangée, mise en forme selon son type ; refus : « indisponible », le motif en infobulle |
+| `chart` + `measure` | `Graphique` (`rendu/Graphique.tsx`, géométrie pure dans `rendu/graphique.ts`) : SVG dessiné en React, sans bibliothèque, même géométrie que `wf-chart` (barres, barres empilées, courbe, anneau). Premier regroupement en catégories, second en séries (dans l'ordre de déclaration d'une énumération) ; couleurs `--df-graphique-1` à `6` attribuées dans l'ordre des séries, hachures au-delà ; axe à partir de zéro ; infobulle (`<title>`) par marque ; légende dès deux séries et pour les secteurs ; `role="img"` et nom accessible « titre — résumé des valeurs ». À petite largeur, des barres verticales dont les libellés ne tiennent pas passent à l'horizontale |
+| `chart` sans `measure` | Le même graphique, rangées écrites dans le contenu (« Libellé \| valeur [\| valeur…] »), comme `wf-chart` |
 | `stepper` | Suit l'état de l'enregistrement quand ses étapes reprennent les libellés des états du workflow |
 | `avatar`, `progress` + `bind` | Initiales de la personne liée ; valeur de l'attribut |
 
@@ -106,12 +110,13 @@ rechargement d'une page profonde, 401, 500, serveur injoignable, liste vide ou t
 de minuit, changement de persona en pleine saisie, fenêtre de 390 px.
 
 Servir le client construit : `node bin/essayer.js examples/gestion-salles -c examples/catalogue --interface clients/web/dist`.
-Les parcours Playwright lancent eux-mêmes deux serveurs de référence (gestion-salles sur 18101,
-suivi-achats sur 18103) et exigent une console du navigateur sans erreur ni avertissement.
+Les parcours Playwright lancent eux-mêmes trois serveurs de référence (gestion-salles sur 18101,
+suivi-achats sur 18103, conges sur 18105) et exigent une console du navigateur sans erreur ni avertissement.
 
 Captures (deviceScaleFactor 2) dans [`captures/client-web/`](captures/client-web/) : choix du persona, liste,
 erreurs de saisie, tâches, circuit d'approbation, barre d'essai, téléphone (gestion-salles) ; pilotage,
-demande et ses lignes, circuit à plusieurs étapes, fenêtre de commande (suivi-achats).
+demande et ses lignes, circuit à plusieurs étapes, fenêtre de commande (suivi-achats) ; tableau de bord
+agrégé à 1280 et 390 px (conges).
 
 ## Limites
 
@@ -119,7 +124,8 @@ demande et ses lignes, circuit à plusieurs étapes, fenêtre de commande (suivi
   nombreuses font défiler le tableau horizontalement.
 - wf `list` dont les rangées sont écrites dans une chaîne (`rows: "A|B"`) : affichée vide.
 - Modèles d'écran `calendar` et `wizard` : dessinés comme un écran ordinaire (pas de vue calendrier, pas d'étapes guidées).
-- `placeholder` de type graphique : zone réservée, aucun graphique n'est tracé.
+- `placeholder` de type graphique : zone réservée (les graphiques s'écrivent avec `chart`). Un indicateur compté sans `measure` lit encore la liste (`size=1`) au lieu de `…/aggregate?measure=count` : même nombre, requête un peu plus lourde.
+- Le joueur de scénarios ne joue pas encore l'action `aggregate` à l'écran : les scénarios de `conges` ne sont pas rejoués par Playwright ; le tableau de bord est couvert par des parcours écrits à la main (`e2e/conges.spec.ts`).
 - Interface en français seulement ; nombres et dates suivent la langue du modèle.
 - OIDC : testé par tests unitaires (réglages, demande PKCE, reprise, renouvellement, déconnexion), pas contre un fournisseur d'identité réel.
 - Notifications et compteur de tâches : rafraîchis par interrogation périodique, pas de poussée du serveur.

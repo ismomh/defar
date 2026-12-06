@@ -105,7 +105,7 @@
           "$ref": "#/$defs/memberName"
         },
         "key": {
-          "description": "Clé métier : attribut unique et obligatoire qui désigne une instance dans les jeux de données, les scénarios et les échanges (ex. le code d'un type de salle).",
+          "description": "Clé métier : attribut unique et obligatoire de type text, integer ou date, qui désigne une instance dans les jeux de données, les scénarios et les échanges (ex. le code d'un type de salle, la date d'un jour férié).",
           "$ref": "#/$defs/memberName"
         },
         "referenceList": {

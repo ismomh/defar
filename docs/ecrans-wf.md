@@ -38,9 +38,9 @@ Pour chaque module local (les modules du catalogue ne se modifient que par leurs
 
 Repris du fichier type de wf (`examples/json/plateforme/defar.extensions.json`) et adapté :
 
-- les douze ajouts de la plateforme (`bind`, `transition`, `operation`, `roles`, `screen`, `entity`, `relation`, `filter`, `sort`, `search`, `filters`, `when`) sont déclarés sur **tout composant** (`"*"`), avec les mêmes contraintes que `schemas/screen.schema.json`, parce que defar les accepte partout : un écran valide dans defar est toujours une application wf valide, et rien ne se perd. Un test vérifie que cette liste reste celle du validateur (`ATTRIBUTS_PLATEFORME`, `ATTRIBUTS_FIELD`) ;
+- les quinze ajouts de la plateforme (`bind`, `transition`, `operation`, `roles`, `screen`, `entity`, `relation`, `filter`, `sort`, `search`, `filters`, `when`, et pour les agrégats `group`, `measure`, `limit`, avec le motif élargi de `sort`) sont déclarés sur **tout composant** (`"*"`), avec les mêmes contraintes que `schemas/screen.schema.json`, parce que defar les accepte partout : un écran valide dans defar est toujours une application wf valide, et rien ne se perd. Un test vérifie que cette liste reste celle du validateur (`ATTRIBUTS_PLATEFORME`, `ATTRIBUTS_FIELD`) ;
 - composant `field` (`bind` obligatoire, `label`, `hint`, `placeholder`, `rows`, `disabled`), rendu par un composant de wf choisi par le lookup (`{bind.as}`, sinon `input`), avec `readonly` (lecture seule de wf) pour un attribut non modifiable ;
-- replis des composants de wf : en-têtes d'un tableau depuis ses `bind`, libellé et options d'un `select`, `radio`, `input`…, `href` d'un bouton ou des rangées d'un tableau depuis `screen` (`<écran>.html`).
+- replis des composants de wf : en-têtes d'un tableau depuis ses `bind` (ou, agrégé, depuis ses `group`), titre d'un `chart` depuis sa mesure à défaut de `label`, libellé et options d'un `select`, `radio`, `input`…, `href` d'un bouton ou des rangées d'un tableau depuis `screen` (`<écran>.html`).
 
 ### Lookup
 
@@ -56,6 +56,8 @@ Chaque écran porte son propre `lookup` (rubrique `lookup` d'un écran wf), calc
 | `options` | libellés de l'énumération, échappés pour une liste de wf (`\|`, `\@`, `\*`) |
 | `rows` | 3 pour un texte multiligne |
 | `hint` | description du membre |
+
+Les colonnes d'agrégat ont leur propre entrée : `lookup.group["agent.structure"].label` (« Structure »), `lookup.measure["sum:joursOuvres"].label` (« Jours ouvrés (total) »), libellés neutres calculés comme ceux de l'API (`src/agregats.js`, `libelleColonne`), relatifs à l'entité du composant.
 
 Le lookup n'est qu'une aide au rendu dans wf : il ne fait pas partie de l'écran et n'est pas réimporté.
 
@@ -84,4 +86,5 @@ Ce qui ne vient pas de wf n'est jamais touché : `id`, `template`, `entity`, `de
 - Pas de création, de suppression ni de déplacement d'écran depuis wf ; pas de modification du menu.
 - Un composant de projet (`app-…`) d'un écran n'a pas de définition dans l'application wf : le générateur de wf le signale.
 - Les libellés insérés par un gabarit (`{bind|label}`) ne sont pas échappés : un libellé du modèle contenant `|` couperait l'en-tête d'un tableau en deux.
+- Le gabarit de wf ne sait pas concaténer deux listes : sans `columns` explicite, un tableau agrégé ne montre dans l'éditeur que les en-têtes de ses regroupements, pas ceux de ses mesures.
 - Le schéma composé de l'application (complétion dans l'éditeur de code) n'est pas produit : `wf generate app.json --schema app.schema.json` dans le dossier du module l'écrit.

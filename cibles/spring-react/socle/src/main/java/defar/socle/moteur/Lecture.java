@@ -156,6 +156,10 @@ public final class Lecture {
             if (segments.length < 2 || !(sortie.get(segments[0]) instanceof Map<?, ?>)) {
                 continue;
             }
+            Moteur.RefusDeChemin refus = moteur.suiteIllisible(session, ref, chemin, false);
+            if (refus != null && !refus.inconnu()) {
+                continue; // membre illisible au-delà de la relation : omis, comme un membre illisible de l'enregistrement
+            }
             Object v = vue.get(segments[0]);
             for (int i = 1; i < segments.length; i++) {
                 v = v instanceof Map<?, ?> objet ? objet.get(segments[i]) : null;
@@ -289,6 +293,10 @@ public final class Lecture {
                 }
                 if (!lisibilite.lisible(premier)) {
                     throw Probleme.interdit("tri sur un attribut que vous ne pouvez pas lire : " + premier);
+                }
+                Moteur.RefusDeChemin refus = moteur.suiteIllisible(session, ref, cle.replaceFirst("^-", ""), false);
+                if (refus != null && !refus.inconnu()) {
+                    throw Probleme.interdit("tri sur un attribut que vous ne pouvez pas lire : " + refus.chemin());
                 }
             }
             if (!triEnMemoire) {
@@ -450,6 +458,15 @@ public final class Lecture {
         for (String nom : cites) {
             if (!lisibilite.lisible(nom)) {
                 throw Probleme.interdit("filtre sur un attribut que vous ne pouvez pas lire : " + nom);
+            }
+        }
+        for (String chemin : Validation.cheminsDe(filtre)) {
+            Moteur.RefusDeChemin refus = moteur.suiteIllisible(lisibilite.session, e.ref(), chemin, false);
+            if (refus != null && refus.inconnu()) {
+                throw Probleme.mauvaiseRequete("filtre : « " + refus.membre() + " » n'est pas un attribut de « " + refus.entite() + " »");
+            }
+            if (refus != null) {
+                throw Probleme.interdit("filtre sur un attribut que vous ne pouvez pas lire : " + refus.chemin());
             }
         }
         List<SousEnsembleTraduisible.Hors> hors = SousEnsembleTraduisible.operateursNonTraduisibles(filtre);

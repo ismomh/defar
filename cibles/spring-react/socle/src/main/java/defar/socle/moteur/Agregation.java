@@ -125,10 +125,23 @@ public final class Agregation {
         if (illisible != null) {
             throw Probleme.interdit("agrégat sur un attribut que vous ne pouvez pas lire partout : " + illisible);
         }
+        String suite = suiteIllisible(session, ref, analyse.colonnes());
+        if (suite != null) {
+            throw Probleme.interdit("agrégat sur un attribut que vous ne pouvez pas lire partout : " + suite);
+        }
         if (filtre != null) {
             for (String nom : citesFiltre) {
                 if (e.membre(nom) == null || e.membre(nom).cache()) {
                     throw Probleme.mauvaiseRequete("filtre : « " + nom + " » n'est pas un attribut de « " + e.nom() + " »");
+                }
+            }
+            for (String chemin : Validation.cheminsDe(filtre)) {
+                Moteur.RefusDeChemin refus = moteur.suiteIllisible(session, ref, chemin, true);
+                if (refus != null && refus.inconnu()) {
+                    throw Probleme.mauvaiseRequete("filtre : « " + refus.membre() + " » n'est pas un attribut de « " + refus.entite() + " »");
+                }
+                if (refus != null) {
+                    throw Probleme.interdit("agrégat sur un attribut que vous ne pouvez pas lire partout : " + refus.chemin());
                 }
             }
             List<SousEnsembleTraduisible.Hors> hors = SousEnsembleTraduisible.operateursNonTraduisibles(filtre);
@@ -156,7 +169,7 @@ public final class Agregation {
             Object limite = corps.get("limit");
             Analyse analyse = analyser(e, liste(corps.get("group")), liste(corps.get("measure")), liste(corps.get("sort")),
                     limite == null ? null : Moteur.texte(limite));
-            return premierIllisible(session, ref, premiersMembres(analyse.colonnes())) == null;
+            return premierIllisible(session, ref, premiersMembres(analyse.colonnes())) == null && suiteIllisible(session, ref, analyse.colonnes()) == null;
         } catch (Probleme refus) {
             return false;
         }
@@ -359,6 +372,20 @@ public final class Agregation {
         Set<String> membres = new LinkedHashSet<>();
         colonnes.stream().filter(c -> c.chemin() != null).forEach(c -> membres.add(c.chemin().split("\\.", -1)[0]));
         return new ArrayList<>(membres);
+    }
+
+    /** Suite des chemins des colonnes au-delà du premier membre ({@link Moteur#suiteIllisible}, « lisible partout ») : le premier chemin refusé, ou null. */
+    private String suiteIllisible(Session session, String ref, List<Colonne> colonnes) {
+        for (Colonne c : colonnes) {
+            if (c.chemin() == null) {
+                continue;
+            }
+            Moteur.RefusDeChemin refus = moteur.suiteIllisible(session, ref, c.chemin(), true);
+            if (refus != null) {
+                return refus.chemin();
+            }
+        }
+        return null;
     }
 
     /** « Lisible partout » : chaque rôle de la session qui donne accès à l'entité lit le membre. Rend le premier fautif, ou null. */

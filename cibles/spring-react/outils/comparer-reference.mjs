@@ -280,6 +280,22 @@ async function comparerLesLectures(paire, persona, meta, tous) {
     }
     const relations = membres.filter(([, m]) => m.kind === 'relation' && m.relation === 'manyToOne').map(([n]) => n);
     if (relations.length) await agreger('deux regroupements', { group: relations.slice(0, 2).join(','), measure: 'count', filter: JSON.stringify({ '!=': [{ var: relations[0] }, null] }) });
+    // Chemins au-delà d'une relation : affichage de la cible, autre attribut, membre inconnu (agrégats et listes).
+    for (const nom of relations) {
+      const cible = meta.toutes[e.members[nom].target];
+      if (!cible) continue;
+      const attributs = Object.entries(cible.members).filter(([, m]) => !m.hidden && m.kind === 'attribute').map(([n]) => n);
+      for (const a of [...new Set([cible.display, attributs.find((n) => n !== cible.display)].filter(Boolean))]) {
+        const c = `${nom}.${a}`;
+        await agreger('à travers une relation', { group: c, measure: 'count' });
+        await agreger('filtre à travers une relation', { measure: 'count', filter: JSON.stringify({ '!=': [{ var: c }, null] }) });
+        await lister('tri à travers une relation', { sort: c });
+        await lister('filtre à travers une relation', { filter: JSON.stringify({ '!=': [{ var: c }, null] }) });
+        await lister('fields à travers une relation', { fields: `${nom},${c}` });
+      }
+      await agreger('membre inconnu à travers une relation', { measure: 'count', filter: JSON.stringify({ '==': [{ var: `${nom}.inconnu` }, 1] }) });
+      await lister('membre inconnu à travers une relation', { filter: JSON.stringify({ '==': [{ var: `${nom}.inconnu` }, 1] }) });
+    }
     for (const requete of [{}, { measure: 'total' }, { measure: 'count', limit: '0' }, { measure: 'count', group: 'inconnu' }, { measure: 'count', sort: 'inconnu' }, { measure: 'count', filter: '{ illisible' }]) {
       await agreger('refusé', requete);
     }

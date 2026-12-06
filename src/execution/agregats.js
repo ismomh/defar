@@ -5,7 +5,7 @@
 import { estVrai, ErreurEvaluation, operateursNonTraduisibles } from '../evaluation.js';
 import { lireInstant, dateDansFuseau } from '../operateurs.js';
 import { interdit, mauvaiseRequete } from './probleme.js';
-import { estObjet } from './commun.js';
+import { estObjet, cheminsDe } from './commun.js';
 import {
   analyserColonne, analyserTri, colonneDeReponse, echelleDe, parcourirChemin, problemeMesure, problemeRegroupement,
   LIMITE_MAX, MAX_MESURES, MAX_REGROUPEMENTS,
@@ -142,6 +142,19 @@ export function premierIllisible(moteur, session, ref, membres) {
   return null;
 }
 
+/**
+ * Suite des chemins des colonnes au-delà du premier membre (moteur.suiteIllisible, « lisible partout » sur
+ * chaque entité traversée) : rend le premier chemin refusé (« fournisseur.evaluation »), ou null.
+ */
+export function suiteIllisibleDesColonnes(moteur, session, ref, colonnes) {
+  for (const col of colonnes) {
+    if (!col.chemin) continue;
+    const refus = moteur.suiteIllisible(session, ref, col.chemin, { partout: true });
+    if (refus) return refus.chemin;
+  }
+  return null;
+}
+
 /** Premiers membres cités par les colonnes (regroupements puis mesures), sans doublon. */
 const premiersMembres = (colonnes) => [...new Set(colonnes.filter((c) => c.chemin).map((c) => c.chemin.split('.')[0]))];
 
@@ -152,7 +165,8 @@ export function calculable(moteur, session, ref, corps) {
   const liste = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
   try {
     const requete = analyserRequete(moteur.modele, ref, { group: liste(corps.group), measure: liste(corps.measure), sort: corps.sort, limit: corps.limit });
-    return premierIllisible(moteur, session, ref, premiersMembres([...requete.groupes, ...requete.mesures])) === null;
+    const colonnes = [...requete.groupes, ...requete.mesures];
+    return premierIllisible(moteur, session, ref, premiersMembres(colonnes)) === null && suiteIllisibleDesColonnes(moteur, session, ref, colonnes) === null;
   } catch {
     return false;
   }
@@ -185,8 +199,15 @@ export function agreger(moteur, session, ref, params = {}) {
   const connus = citesFiltre.filter((nom) => e.members[nom] && !e.members[nom].hidden);
   const illisible = premierIllisible(moteur, session, ref, [...premiersMembres([...groupes, ...mesures]), ...connus]);
   if (illisible) interdit(`agrégat sur un attribut que vous ne pouvez pas lire partout : ${illisible}`);
+  const suite = suiteIllisibleDesColonnes(moteur, session, ref, [...groupes, ...mesures]);
+  if (suite) interdit(`agrégat sur un attribut que vous ne pouvez pas lire partout : ${suite}`);
   if (filtre !== null) {
     for (const nom of citesFiltre) if (!e.members[nom] || e.members[nom].hidden) mauvaiseRequete(`filtre : « ${nom} » n'est pas un attribut de « ${e.name} »`);
+    for (const chemin of cheminsDe(filtre)) {
+      const refus = moteur.suiteIllisible(session, ref, chemin, { partout: true });
+      if (refus?.inconnu) mauvaiseRequete(`filtre : « ${refus.membre} » n'est pas un attribut de « ${refus.entite} »`);
+      if (refus) interdit(`agrégat sur un attribut que vous ne pouvez pas lire partout : ${refus.chemin}`);
+    }
     const hors = operateursNonTraduisibles(filtre);
     if (hors.length) mauvaiseRequete(`filtre : « ${hors[0].op} » ne peut pas servir dans le filtre d'un agrégat (docs/expressions.md)`);
   }

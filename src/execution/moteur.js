@@ -7,7 +7,7 @@ import { lireDate, lireHeure, lireInstant, dateDansFuseau } from '../operateurs.
 import { Magasin, identifiantDe } from './magasin.js';
 import { cleCanonique } from '../cles.js';
 import { Probleme, refuser, interdit, introuvable, invalide, mauvaiseRequete } from './probleme.js';
-import { ENTITE, estObjet, vide, isoDe } from './commun.js';
+import { ENTITE, estObjet, vide, isoDe, cheminsDe } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import { agreger as calculerAgregat } from './agregats.js';
@@ -480,6 +480,36 @@ export class Moteur {
     return ['none', 'read', 'write'][n];
   }
 
+  /**
+   * Suite d'un chemin au-delà de son premier membre (« fournisseur.evaluation »), contrôlée sur chaque
+   * entité traversée par une relation vers un enregistrement (le premier membre est contrôlé par
+   * l'appelant). Si la session a des rôles sur l'entité traversée, le membre doit y être lisible : par au
+   * moins un de ces rôles, ou par chacun avec { partout: true } (agrégats). Sans rôle sur elle, seuls une
+   * relation et l'attribut d'affichage sont admis : ce que montre déjà le _display d'une relation.
+   * Rend null, ou { chemin, membre, entite, inconnu } : le chemin jusqu'au membre refusé, ce membre, le
+   * nom court de son entité, et inconnu si le membre n'existe pas (id est toujours admis).
+   */
+  suiteIllisible(session, ref, chemin, { partout = false } = {}) {
+    const segments = String(chemin).split('.');
+    let m = this.modele.entities[ref]?.members[segments[0]];
+    for (let i = 1; i < segments.length; i++) {
+      if (!m || m.kind !== 'relation' || !A_UN.has(m.relation)) return null;
+      const cible = m.target;
+      const e = this.modele.entities[cible];
+      const nom = segments[i];
+      if (!e || nom === 'id') return null;
+      m = e.members[nom];
+      const refus = { chemin: segments.slice(0, i + 1).join('.'), membre: nom, entite: e.name };
+      if (!m || m.hidden) return { ...refus, inconnu: true };
+      if (session.systeme) continue;
+      const roles = this.rolesSur(session, cible);
+      const lit = ({ droits }) => NIVEAUX[droits.attributes?.[nom] ?? droits.access] > 0;
+      const lisible = roles.length ? (partout ? roles.every(lit) : roles.some(lit)) : m.kind === 'relation' || e.display === nom;
+      if (!lisible) return { ...refus, inconnu: false };
+    }
+    return null;
+  }
+
   fonctionnalitesDe(session) {
     const acces = new Set();
     for (const role of session.roles ?? []) for (const f of this.modele.moduleRoles[role]?.features ?? []) acces.add(f);
@@ -935,6 +965,8 @@ export class Moteur {
     for (const chemin of champs ?? []) {
       const [relation, ...suite] = chemin.split('.');
       if (!suite.length || !estObjet(sortie[relation])) continue;
+      const refus = this.suiteIllisible(session, ref, chemin);
+      if (refus && !refus.inconnu) continue; // membre illisible au-delà de la relation : omis, comme un membre illisible de l'enregistrement
       let v = vue[relation];
       for (const s of suite) v = v?.[s] ?? null;
       sortie[relation][suite.join('.')] = estObjet(v) && v.id ? { id: v.id, _display: v._display } : v;
@@ -997,6 +1029,11 @@ export class Moteur {
       const cites = [...variablesDe(params.filter)].filter((nom) => nom !== TOUT && nom !== 'id');
       for (const nom of cites) if (!e.members[nom] || e.members[nom].hidden) mauvaiseRequete(`filtre : « ${nom} » n'est pas un attribut de « ${e.name} »`);
       for (const nom of cites) if (!lisible(nom)) interdit(`filtre sur un attribut que vous ne pouvez pas lire : ${nom}`);
+      for (const chemin of cheminsDe(params.filter)) {
+        const refus = this.suiteIllisible(session, ref, chemin);
+        if (refus?.inconnu) mauvaiseRequete(`filtre : « ${refus.membre} » n'est pas un attribut de « ${refus.entite} »`);
+        if (refus) interdit(`filtre sur un attribut que vous ne pouvez pas lire : ${refus.chemin}`);
+      }
       const hors = operateursNonTraduisibles(params.filter);
       if (hors.length) mauvaiseRequete(`filtre : « ${hors[0].op} » ne peut pas servir dans le filtre d'une liste (docs/expressions.md)`);
       try {
@@ -1016,6 +1053,8 @@ export class Moteur {
       const premier = t.replace(/^-/, '').split('.')[0];
       if (!e.members[premier]) mauvaiseRequete(`tri : « ${premier} » n'est pas un attribut de « ${e.name} »`);
       if (!lisible(t)) interdit(`tri sur un attribut que vous ne pouvez pas lire : ${premier}`);
+      const refus = this.suiteIllisible(session, ref, t.replace(/^-/, ''));
+      if (refus && !refus.inconnu) interdit(`tri sur un attribut que vous ne pouvez pas lire : ${refus.chemin}`);
     }
     if (sort.length) {
       const ordre = new Map(this.trier(lignes.map((l) => l.vue), sort).map((v, i) => [v.id, i]));

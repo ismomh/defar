@@ -89,7 +89,7 @@ Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sor
 ### Désigner une instance
 
 - par un **nom** : `_ref` d'une ligne du jeu d'essai ou de `given`, ou `name` donné par une étape `create` précédente (`"on": "reunion"`) ;
-- par son **entité et sa clé métier** : `{ "entity": "Salle", "key": "Baobab" }` (entité du module, ou `module:Entité`).
+- par son **entité et sa clé métier** : `{ "entity": "Salle", "key": "Baobab" }` (entité du module, ou `module:Entité`) ; une clé de type date s'écrit `AAAA-MM-JJ` (`{ "entity": "JourFerie", "key": "2027-04-04" }`), une clé entière en nombre ou en chaîne (forme canonique, `src/cles.js`).
 
 ### Valeurs (`with`, `expect.values`)
 
@@ -107,11 +107,20 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `transition: <id>` | `on`, `with` (attributs exigés) | `POST /api/data/…/{id}/transitions/{id}` corps `{ "values": with }` | l'instance de `on` |
 | `read: <instance>` | — | `GET /api/data/…/{id}` | l'instance |
 | `list: <Entité>` | `screen`, `filter` (règle `filter`), `search` | `GET /api/data/{module}/{Entité}` avec `size=200`, `screen`, `q`, `filter={"rule":…}` | aucune |
+| `aggregate: { screen, component }` ou `aggregate: { entity, group, measure, filter, sort, limit }` | — | `GET /api/data/{module}/{Entité}/aggregate` (voir ci-dessous) | aucune |
 | `wait: <durée>` | — | `POST /api/essai/horloge` `{ "avancer": durée }` (anonyme) | aucune |
 | `emit: <Événement>` | `with` (charge utile), `on` | `POST /api/essai/evenement` `{ event, payload: with, record }` (anonyme) | aucune |
 
 - `as` : les appels sont faits au nom de ce persona (en HTTP : authentification Basic `persona:persona`). Sans `as`, l'appel est anonyme (à réserver à `wait` et `emit`).
 - Les valeurs de `with` sont traduites pour l'API : chaque relation désignée par clé métier ou `{ ref }` devient l'identifiant de l'enregistrement (`POST /api/essai/resoudre` pour une clé métier). La charge utile d'un `emit` est transmise **telle quelle** (un enregistrement y figure par sa clé métier, comme dans un vrai événement).
+- `aggregate`, **forme écran** : l'exécuteur lit `/api/meta/app` au nom du persona, y cherche l'écran puis le composant d'`id` donné ; s'il est absent (pas d'accès à la fonctionnalité, composant retiré par `roles` ou parce qu'il n'est pas calculable pour ce persona), l'action est refusée avec le code `forbidden`. Sinon la requête reprend le composant servi (`entity`, règle `filter`, `group`, `measure`, `sort`, `limit`) : c'est ce que voit l'utilisateur. **Forme libre** : les mêmes propriétés écrites dans l'étape (`filter` est un nom de règle, comme pour `list`).
+
+  ```json
+  { "as": "khady", "aggregate": { "screen": "tableau-absences", "component": "absences-par-service" },
+    "expect": { "rows": [ { "agent.structure": "ETU", "count": 1, "sum:joursOuvres": 2 },
+                          { "agent.structure": "LOG", "count": 2, "sum:joursOuvres": 9 } ], "total": 2 } }
+  ```
+
 - `wait` : durée ISO 8601 (`P3D`, `PT2H`, `P1W`, `PT30S` ; années, mois, semaines, jours, heures, minutes, secondes, comme les délais des circuits ; les durées sont fixes : un mois vaut 30 jours, une année 365) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
 
 ## Constats (`expect`)
@@ -125,6 +134,8 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `hidden` | attributs **absents** de la réponse (illisibles pour le persona) |
 | `count` | avec `list` : `total` de la liste |
 | `contains`, `excludes` | avec `list` : instances présentes (absentes) dans la page rendue (taille 200) |
+| `rows` | avec `aggregate` : rangées attendues, **dans l'ordre**, en même nombre ; chaque rangée ne compare que les colonnes qu'elle cite (par leur clé, `sum:joursOuvres`) ; une valeur de relation s'écrit par la clé métier de la cible ou `{ "ref": nom }` et se compare par identifiant |
+| `total`, `truncated` | avec `aggregate` : nombre de groupes avant `limit`, et si la réponse est tronquée |
 | `notified` | notifications produites par l'action : ensemble exact de `{ to: persona, template }`, ordre indifférent ; `[]` : aucune |
 | `emitted` | événements émis par l'action : ensemble exact (avec répétitions), ordre indifférent ; `[]` : aucun |
 
@@ -134,7 +145,7 @@ Règles communes :
 - **Toute réaction en échec** consignée pendant l'étape (`/api/essai/echecs`) fait échouer l'étape, qu'un constat la concerne ou non.
 - `notified` et `emitted` ne sont contrôlés que s'ils sont présents. Ils portent sur ce qui est apparu dans les journaux d'essai **pendant l'étape** (actions, réactions aux événements, échéances). Pour une étape `emit`, l'événement simulé lui-même n'est pas compté parmi les événements émis.
 - `notified.to` est un persona : le login du destinataire est ramené au persona qui le porte. `template` est qualifié par le module du scénario, sauf les modèles intégrés `approval-requested` et `approval-reminder`.
-- `values`, `awaiting` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste.
+- `values`, `awaiting` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat.
 
 ### Comparaison des valeurs
 
@@ -169,7 +180,7 @@ Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état 
 
 - `id` → `module:id` ; ajout de `module` et `feature` (qualifiée) ; `covers` → `module:catégorie.nom` ;
 - `given[].entity`, `create`, `list`, `emit` → qualifiés ; les instances `{ entity, key }` de `update`, `delete`, `read`, `on`, `contains`, `excludes` → entité qualifiée (un nom reste un nom) ;
-- `screen` → `module:écran` ; `filter` → règle qualifiée ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés.
+- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés.
 
 ```json
 { "id": "reservations:agent-parti", "module": "reservations", "feature": "reservations:reserver-salle",
@@ -207,6 +218,7 @@ L'exécuteur n'utilise que ces points d'entrée ; une cible les sert en mode ess
 | Usage par l'exécuteur | Point d'entrée |
 |---|---|
 | Actions des personas | `/api/data/…` (création, lecture, modification, suppression, transitions, listes avec `size`, `screen`, `q`, `filter`), authentification Basic par persona |
+| `aggregate` | `GET /api/meta/app` (forme écran) puis `GET /api/data/…/aggregate` |
 | Mise en place | `POST /api/essai/reinitialiser` (`clock`, `given`) → `refs` |
 | Clé métier → identifiant | `POST /api/essai/resoudre` |
 | `wait` | `POST /api/essai/horloge` `{ "avancer" }`, échéances traitées avant la réponse |

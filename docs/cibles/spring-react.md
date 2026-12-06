@@ -127,6 +127,47 @@ s'exécute dans la base : `TraducteurFiltres` le traduit en condition SQL, pour 
   chargée, le filtre et le tri sont appliqués par l'évaluateur, puis la page est découpée. Ce repli est borné
   à 10 000 enregistrements candidats ; au-delà, la liste est refusée (`400`) et invite à filtrer davantage.
 
+## Agrégats
+
+`GET …/aggregate` ([contrat, « Agrégat »](../contrat-api.md#agrégat)) est servi par `moteur/Agregation`,
+portage de `src/execution/agregats.js` : même analyse des colonnes, mêmes messages, même ordre des refus
+(`403` sans rôle sur l'entité avant toute lecture des paramètres, puis `400`, « lisible partout » `403`,
+filtre `400`). Les chemins au-delà du premier membre sont contrôlés entité par entité par
+`Moteur.suiteIllisible` (portage de `suiteIllisible` du moteur de référence), pour les agrégats comme pour
+les filtres, tris et `fields` des listes (contrat, « Chemins à travers les relations »). Deux chemins de
+calcul, au même résultat :
+
+- **En SQL** quand ni les colonnes, ni le filtre, ni le tri ne lisent d'attribut calculé : une requête
+  `GROUP BY` paramétrée (`Magasin.grouper`), construite depuis le modèle sur la condition de visibilité et
+  le filtre traduit d'une liste (`Lecture.candidats`). Regroupement **par position** (`GROUP BY 1, 2`) ; une
+  relation se groupe par `CAST(id AS text)`, son lien `{ id, _display }` est relu ensuite (le texte
+  d'affichage peut être calculé) ; une granularité d'une date est `to_char(col, 'YYYY-MM')` (ou `'YYYY'`,
+  `'YYYY-MM-DD'`), celle d'une date-heure `to_char(col AT TIME ZONE CAST(? AS text), …)` avec le fuseau de
+  l'application en paramètre. Mesures : `COUNT(*)`, `COUNT(DISTINCT …)`, `COALESCE(SUM(…), 0)`,
+  `ROUND(AVG(…), s + 2)`, `MIN`, `MAX`.
+- **En mémoire** dès qu'un attribut calculé est cité (`sum:joursOuvres` de `conges`) : les vues des
+  candidats retenus par la partie traduisible sont chargées (au plus 10 000, comme pour une liste, sinon
+  `400`), puis regroupées et mesurées en `BigDecimal` (moyenne arrondie `HALF_UP`).
+
+Dans les deux cas, le **tri et la limite** s'appliquent ensuite aux groupes, en Java, avec le comparateur
+de la référence (collateur français au niveau primaire puis code, énumérations dans l'ordre de leur
+déclaration, relations par `_display` puis identifiant, vides à la fin). C'est un écart assumé avec la
+conception (`ORDER BY` et `LIMIT` en SQL) : les groupes sont peu nombreux, et le même comparateur garantit
+le même ordre que la référence quelle que soit la collation de la base. `Meta` retire les composants
+agrégés non calculables (`Agregation.calculable`), `OpenApi` décrit `…/aggregate` (`agreger.<n>`, schémas
+`Agregat` et `ColonneDAgregat`). Tests : `VecteursAgregatsTest` rejoue `tests/vecteurs/agregats.json`
+deux fois (SQL et mémoire forcée) sur PostgreSQL ; `AgregatsTest` couvre l'ordre des refus, « lisible
+partout », la cohérence avec le total d'une liste, le repli en mémoire, le retrait de `/api/meta/app` et
+OpenAPI.
+
+## Clés métier
+
+`moteur/Cles` porte `src/cles.js` : une clé est `text`, `integer` ou `date`, comparée sous sa forme
+canonique (`5`, `5.0` et `"5"` pour un entier ; `AAAA-MM-JJ` d'une date du calendrier). Elle sert à
+l'identifiant déterministe des lignes chargées (`Chargement`), à la recherche par clé du chargement, à
+`POST /api/essai/resoudre` et aux relations des charges utiles d'événements (`Evenements`) : la même
+écriture désigne la même ligne que dans la référence.
+
 ## Parties « à implémenter »
 
 Une partie « à implémenter » est une classe Java de l'application, derrière une interface du socle propre
@@ -357,7 +398,7 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 
 ## Limites connues
 
-- Repli en mémoire des listes sur attribut calculé borné à 10 000 candidats.
+- Repli en mémoire des listes et des agrégats sur attribut calculé borné à 10 000 candidats.
 - Annuaire : `roleMembers` et les destinataires par rôle ne connaissent que les utilisateurs déjà vus
   (inscrits à leur premier appel authentifié, en mémoire, non persistés) ou déclarés par la configuration.
 - Non éprouvés ici : un vrai Keycloak (seulement des jetons signés par une clé de test et un JWKS local),
@@ -374,7 +415,7 @@ cibles/spring-react/outils/postgres-local.sh arreter
 
 Les tests rejouent les vecteurs de conformité du dépôt (`tests/vecteurs/`, lus sur place) : toutes les
 expressions en mémoire, et tous les filtres deux fois — en mémoire, puis traduits et exécutés sur
-PostgreSQL. Sans `DEFAR_TEST_JDBC_URL`, les tests qui demandent une base sont ignorés et le signalent.
+PostgreSQL ; les vecteurs d'agrégats deux fois aussi, en SQL et en mémoire. Sans `DEFAR_TEST_JDBC_URL`, les tests qui demandent une base sont ignorés et le signalent.
 
 Application d'essai et comparaison avec le moteur de référence :
 
@@ -387,3 +428,7 @@ cibles/spring-react/outils/essai-conges.sh                    # http://127.0.0.1
 npm run scenarios -- examples/conges --catalogue examples/catalogue --url http://127.0.0.1:18203
 cibles/spring-react/outils/comparer-avec-reference.sh         # mêmes requêtes aux deux serveurs, écarts classés
 ```
+
+La comparaison différentielle couvre aussi les agrégats : pour chaque entité et chaque persona, comptes
+simples, par relation, par période, par valeur avec `limit`, mesures numériques et bornes, deux
+regroupements, et des refus (colonne mal formée, type incompatible).

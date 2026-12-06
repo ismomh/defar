@@ -42,6 +42,7 @@ Tous les liens mènent à une page générée. Les valeurs sont formatées en fr
 | `bind` sur un autre composant | valeur posée sur son attribut (`value`, `options`, `checked`, `name`) ou dans son contenu |
 | `search`, `filters` | rangée au-dessus du tableau : `wf-input type="search"` et un `wf-select` par filtre |
 | `entity`, `filter` sur `kpi` | `value` = nombre d'enregistrements vus par le persona avec ce filtre |
+| `group`, `measure` sur `table`, `kpi`, `chart` (agrégat) | rempli par `GET …/aggregate` au nom du persona, comme le client web : `table` → `wf-table` (en-têtes de `columns`, sinon libellés servis ; une rangée par groupe), `kpi` → `value`, `chart` → `wf-chart` dont le contenu porte les rangées (`Service des études \| 2`), le second regroupement donnant les séries (`series`). Groupe vide « (vide) », mois « 02/2027 ». Annotation (`wf-specs`) : regroupements, mesures, filtre, périmètre du persona, tri, nombre de groupes. Composant non calculable pour le persona (entité illisible, attribut non lisible partout) : absent et annoté |
 | `transition`, `operation` | `wf-button` présent seulement si `_allowed` le permet (création : droit `create` ; enregistrer : `update` ; supprimer : `delete`) ; `create` et `cancel` deviennent des liens ; une transition dont une modale fermée porte le bouton reçoit `opens` |
 | `screen` | `href` vers la page de l'écran (même enregistrement, ou page « nouveau ») |
 | `roles` | composant retiré par le serveur pour les autres personas ; annotation « réservé » |
@@ -77,6 +78,8 @@ Annotations : `wf-marker` (pastilles numérotées sur les tableaux et les compos
 `docs/captures/maquettes/` (1440 px, deviceScaleFactor 2) : accueil, « Mes réservations » d'Awa, réservation en approbation ouverte par Moussa depuis ses tâches, écran de validation de Fatou (après `--scenario grande-reunion@3`), cycle de vie d'une réservation, demande d'achat soumise vue par Mariama, tableau de bord du budget d'Ibrahima.
 
 ## Évolutions souhaitables de wf
+
+Faite dans wf 0.9.0 (PR `claude/wf-chart` de `ismomh/wf`, registre réimporté) : `wf-chart`, graphique SVG en barres, courbe ou secteurs, qui dessine les agrégats.
 
 Faites dans wf 0.8.0 et utilisées ici : vocabulaire d'extension (aller-retour des écrans avec l'éditeur, [ecrans-wf.md](ecrans-wf.md)), `readonly` distinct de `disabled`, types `datetime-local` et `file`, lien de rangée et rangée sélectionnée de `wf-table`, échappement `\|` `\@` `\*`, états finaux de `wf-flow` et étiquettes de flèches sans chevauchement, liste des icônes (`$defs.icons`, copiée dans `src/wf-registre.json`). Restent :
 

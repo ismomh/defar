@@ -43,7 +43,7 @@ Une table en mémoire par entité, plus des tables du système : `_approvals` (c
 
 Chaque opération est **tout ou rien** : le magasin tient un journal d'annulation, et toute erreur annule tout ce que l'opération a écrit (transactions imbriquées absorbées par la plus externe). Une cible obtient la même chose avec une transaction de base de données.
 
-Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution reçoivent `00000000-0000-4000-8000-<compteur>` ; ceux des jeux de données un identifiant **déterministe** (forme v5, dérivé de l'entité et du `_ref`, sinon de la clé métier, sinon du rang). **Seul le caractère opaque des identifiants est garanti** ; les scénarios ne dépendent jamais de leur valeur.
+Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution reçoivent `00000000-0000-4000-8000-<compteur>` ; ceux des jeux de données un identifiant **déterministe** (forme v5, dérivé de l'entité et du `_ref`, sinon de la clé métier sous sa forme canonique, sinon du rang). **Seul le caractère opaque des identifiants est garanti** ; les scénarios ne dépendent jamais de leur valeur.
 
 ### Comportements
 
@@ -57,7 +57,7 @@ Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution 
 `charger(jeux)` charge des jeux `[{ entity, rows }]` (données de référence `seed`, jeu d'essai, `given` d'un scénario) :
 
 - **sans contrôle** : ni droits, ni validation, ni événement ; les membres en lecture seule et l'état du workflow se renseignent librement ; les valeurs par défaut s'appliquent aux membres absents ;
-- en deux passes, si bien qu'une ligne peut désigner une ligne chargée après elle : une relation se renseigne par la **clé métier** de la cible ou par `{ "ref": nom }` (le `_ref` d'une ligne) ; une composition par la liste de ses lignes ; une valeur qui ne désigne rien fait échouer le chargement (`400`) ;
+- en deux passes, si bien qu'une ligne peut désigner une ligne chargée après elle : une relation se renseigne par la **clé métier** de la cible (comparée sous sa forme canonique, `src/cles.js` : `5` et `"5"` désignent la même ligne pour une clé entière, une date s'écrit `AAAA-MM-JJ`) ou par `{ "ref": nom }` (le `_ref` d'une ligne) ; une composition par la liste de ses lignes ; une valeur qui ne désigne rien fait échouer le chargement (`400`) ;
 - une ligne dont l'identifiant existe déjà (même clé métier, même `_ref`) **met à jour** l'enregistrement : c'est ainsi que se rechargent les données de référence ;
 - après chargement, les enregistrements qui se trouvent dans l'état de départ d'une transition soumise à approbation **ouvrent leur circuit**, sans notification et sans auteur (personne n'est écarté des approbateurs).
 
@@ -107,6 +107,20 @@ Ordre des traitements de `GET /api/data/{module}/{Entité}` :
 8. Pagination : `size` entre 1 et 200 (20 par défaut), `page` à partir de 1. `total` compte toutes les lignes retenues.
 
 `fields` réduit les membres servis (premier segment) ; `id`, `_display` et les propriétés techniques restent.
+
+### Agrégats — `GET …/aggregate`
+
+Contrat et comportement garanti : [`contrat-api.md`, « Agrégat »](contrat-api.md#agrégat). Mise en œuvre (`src/execution/agregats.js`, appelé par `moteur.agreger`) :
+
+1. Accès à l'entité (`403`), avant toute lecture des paramètres.
+2. Analyse des colonnes (`analyserRequete`, grammaire et contrôles de types partagés avec le validateur dans `src/agregats.js`) : `400` avec un message qui nomme la colonne.
+3. « Lisible partout » (`premierIllisible`) sur les premiers membres des regroupements, des mesures et des attributs connus du filtre de l'appelant, puis au-delà du premier membre des colonnes (`suiteIllisibleDesColonnes`, qui appelle `moteur.suiteIllisible` avec `partout`) (`403`) ; puis attributs inconnus du filtre (`400`), chemins du filtre au-delà du premier membre (`cheminsDe`, `moteur.suiteIllisible` : inconnu `400`, illisible `403`) et filtre non traduisible (`400`). Les listes appliquent `moteur.suiteIllisible` (sans `partout`) à leurs filtres et tris (`403`) et à `fields` (chemin omis).
+4. Enregistrements non supprimés et visibles (même accès que les listes, approbateurs compris), lus par leur vue, puis filtre de l'appelant (avec ses règles).
+5. Regroupement en un passage dans une `Map` indexée par les clés de groupe (identifiant pour une relation, chaîne de période pour une granularité, date d'une date-heure dans le fuseau de l'application).
+6. Mesures : `sum` et `avg` en décimal exact, sur des entiers `BigInt` mis à l'échelle `s + 3`, pour que l'arrondi de la moyenne (`s + 2` décimales, à égale distance loin de zéro) ne dépende pas des nombres binaires de JavaScript.
+7. Tri (textes par `localeCompare` en `fr`, sensibilité `base`, puis par code ; énumérations dans l'ordre de déclaration ; relations par `_display` puis identifiant ; vides à la fin), limite, colonnes et libellés (`colonneDeReponse`, `libelleColonne`).
+
+`calculable(session, ref, corps)` dit si un composant agrégé est calculable pour une session ; `meta.js` retire de `/api/meta/app` ceux qui ne le sont pas, `openapi.js` décrit `…/aggregate` pour chaque entité servie.
 
 ## Écriture
 
@@ -355,6 +369,7 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 | Authentification, mode essai | Utilisateurs et sessions | `moteur.js` (`session`, `inscrire`), `serveur.js` |
 | Enregistrement | Lecture | `moteur.js` (`presenter`) |
 | Données, paramètres d'une liste | Lecture, Listes | `moteur.js` (`lister`, `lire`, `tableauDe`) |
+| Agrégat | Agrégats | `agregats.js` (`agreger`, `calculable`), `moteur.js` (`agreger`) |
 | Ordre des contrôles en écriture | Écriture, Validation | `moteur.js` (`creer`, `modifier`, `supprimer`, `valider`) |
 | Workflow, tâches | Workflow | `workflow.js` |
 | Notifications et fichiers | Notifications, Fichiers | `evenements.js`, `moteur.js` (`deposerFichier`, `lireFichier`) |

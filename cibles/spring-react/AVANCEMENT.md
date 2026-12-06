@@ -428,3 +428,39 @@ Mêmes décisions que le moteur de référence (`docs/execution.md`, fin) :
 
 - `Moteur.affichage` sert un `display` qui désigne un attribut calculé (calcul sans filtre de droits, repli sur « libellé + fin de l'identifiant » en cas d'échec ou de calcul qui se cite lui-même), comme le moteur de référence ; une relation ou un fichier retombe sur le texte par défaut. Le tri sur une relation dont la cible a un affichage calculé passe en mémoire (`Lecture.calcule`). Test : `api.AffichageCalculeTest` (gestion-salles retouché). La recherche simple par défaut ignore toujours un affichage calculé (pas de colonne) alors que le moteur de référence le parcourt : écart connu, non traité.
 - Les données propres de `trial.json` (`data`) arrivent par `essai.json` (résolution) : aucun code du socle n'a changé. Vérifié par `npm run fabriquer -- examples/conges --catalogue examples/catalogue --cible spring-react` (rang 3 : 20 scénarios sur 20, dont ceux de la DRH Khady Sarr déclarée dans le jeu d'essai du projet).
+
+## Agrégats et clé métier de type date (6 décembre 2026)
+
+Conception : `docs/conception-agregats.md` ; référence : `docs/cibles/spring-react.md`, « Agrégats » et « Clés métier ».
+
+- `GET /api/data/{module}/{Entité}/aggregate` : `moteur.Agregation` (analyse, refus dans l'ordre de la
+  référence, « lisible partout », calcul SQL ou en mémoire, tri et limite, colonnes et libellés),
+  `donnees.Magasin.grouper` (`GROUP BY` paramétré par position), `moteur.Lecture.candidats` / `vues`
+  (visibilité, filtre traduit et repli en mémoire partagés avec les listes), route dans `api.Routeur`
+  (`exigerAcces` avant la lecture des paramètres, pour rendre `403` avant un `400` comme la référence).
+- `api.Meta` retire les composants agrégés non calculables ; `api.OpenApi` décrit `…/aggregate`
+  (`EcartsDuContratTest` inchangé et vert).
+- `moteur.Cles` : forme canonique des clés (`text`, `integer`, `date`), utilisée par `Chargement`
+  (identifiant déterministe, recherche par clé), `processus.Evenements` et `POST /api/essai/resoudre`.
+- Tests : `moteur.VecteursAgregatsTest` (25 vecteurs × SQL et mémoire forcée, un schéma par vecteur ;
+  modèle produit par `outils/modeles-de-test.sh` depuis `tests/vecteurs/modele-agregats.js`),
+  `api.AgregatsTest` (7). Modèle de test `conges` ajouté (`Modeles.conges()`).
+- Écart assumé avec la conception : tri et limite des groupes **en Java** après le `GROUP BY` (même
+  comparateur que la référence, indépendant de la collation de la base), au lieu d'`ORDER BY` et `LIMIT`
+  en SQL avec `COUNT(*) OVER ()`.
+- Pièges : les cartes lues par `Json` sont immuables (les tests substituent le fuseau dans le texte) ; une
+  ligne insérée par un test doit porter `_version` ; un 403 « aucun accès » doit précéder l'analyse.
+- Vérifié : `mvn -B -q install` (853 tests, 0 échec) ; `npm run fabriquer` des trois applications, rangs 0 à 5
+  verts (conges : famille `agregats` 66/66) ; `outils/comparer-avec-reference.sh` (4557 requêtes, agrégats
+  compris, aucun écart non expliqué).
+
+### Relecture de sécurité des agrégats (6 décembre 2026)
+
+Trou corrigé : un chemin à travers une relation (`fournisseur.evaluation`) n'était contrôlé que sur son
+premier membre ; Mariama (`suivi-achats`) lisait l'évaluation interne des fournisseurs par
+`group=fournisseur&measure=max:fournisseur.evaluation`, et par `fields=` dans une liste, sur les deux socles.
+`Moteur.suiteIllisible` (portage de `suiteIllisible` de la référence) contrôle chaque entité traversée, pour
+les agrégats (partout) et pour les filtres, tris et `fields` des listes. Vérifié : `mvn -B -q install` avec la
+base, 854 tests, 0 échec (dont `AgregatsTest.cheminsATraversLesRelations`) ; `comparer-avec-reference.sh`,
+4917 requêtes (chemins à travers les relations ajoutés), aucun écart ; `fabriquer` conges en spring-react,
+rangs 0 à 5 verts.

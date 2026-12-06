@@ -158,7 +158,7 @@ Une énumération écrite en forme courte (tableau de codes) devient `{ label: l
 }
 ```
 
-- `display` (attribut qui donne `_display`) et `key` (clé métier) valent `null` s'ils ne sont pas déclarés. `referenceList` est un booléen.
+- `display` (attribut qui donne `_display`) et `key` (clé métier : attribut `text`, `integer` ou `date`, comparé sous sa forme canonique) valent `null` s'ils ne sont pas déclarés. `referenceList` est un booléen.
 - `behaviors` : `audit`, `softDelete`, `optimisticLock` **vrais par défaut**, `history` faux par défaut ; ce que déclare l'entité l'emporte.
 - `constraints` : recopiées, `expr` et `when` réécrites comme toute expression.
 - `validations` (**ajout de la résolution**) : les règles de `usage: "validation"` dont l'`entity` est cette entité, quel que soit le module qui les déclare. Elles s'appliquent d'office à chaque écriture.
@@ -295,7 +295,7 @@ Règles des modules : `module`, `name`, `feature`, `usage`, `entity` (qualifiée
 }
 ```
 
-Le contenu garde le format wf (nœud = objet à une clé), descendu par `content` et `slots`. Seules sont réécrites, dans le corps d'un nœud, les clés `screen` et `entity` (qualifiées par le module), `roles` (rôles de module qualifiés) et `filter`, `when` (règles qualifiées). `bind`, `transition`, `operation`, `sort`, `search` restent des noms courts relatifs à l'entité de l'écran (ou du nœud).
+Le contenu garde le format wf (nœud = objet à une clé), descendu par `content` et `slots`. Seules sont réécrites, dans le corps d'un nœud, les clés `screen` et `entity` (qualifiées par le module), `roles` (rôles de module qualifiés) et `filter`, `when` (règles qualifiées). `bind`, `transition`, `operation`, `sort`, `search`, ainsi que les colonnes d'agrégat `group` et `measure` (`agent.structure`, `sum:joursOuvres`) et `limit`, restent tels qu'écrits, relatifs à l'entité de l'écran (ou du nœud). L'`id` d'un composant est recopié : c'est par lui qu'une étape `aggregate` de scénario le désigne.
 
 ### `workflows`
 

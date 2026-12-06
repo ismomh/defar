@@ -90,6 +90,7 @@ En écriture, on envoie les seuls attributs à créer ou modifier ; une relation
 | `PATCH /api/data/{module}/{Entité}/{id}` | Modification partielle → l'enregistrement |
 | `DELETE /api/data/{module}/{Entité}/{id}` | Suppression (logique si l'entité a `softDelete`) → `204` |
 | `GET /api/data/{module}/{Entité}/{id}/{relation}` | Liste des enregistrements liés (`oneToMany`, `manyToMany`), mêmes paramètres qu'une liste |
+| `GET /api/data/{module}/{Entité}/aggregate` | Agrégat : groupes et mesures calculés sur les enregistrements visibles (voir « Agrégat ») |
 | `GET /api/data/{module}/{Entité}/defaults` | Valeurs par défaut d'un nouvel enregistrement, pour un formulaire de création (sans `id`) |
 | `POST /api/data/{module}/{Entité}/validate` | Valide un enregistrement sans l'enregistrer (avec `id` : une modification) → `200` `{ "errors": [...] }` |
 
@@ -109,6 +110,58 @@ Réponse : `{ "items": [ … ], "page": 1, "size": 20, "total": 134 }`. Sans `so
 Les pages sont numérotées **à partir de 1** : `page=1` est la première, `page=2` commence au rang `size`. Pour `page`, une valeur absente, nulle, négative ou illisible vaut 1 ; une valeur décimale est tronquée. Pour `size`, une valeur absente, nulle ou illisible (ou inférieure à 1 une fois tronquée) vaut 20, une valeur négative 1, une valeur au-delà de 200 vaut 200. Une page au-delà de la dernière rend `items` vide (avec le `total`). Il en va de même pour `/api/tasks` et `/api/notifications`.
 
 Le filtre de l'appelant se **combine par ET** avec les filtres de droits : il ne peut jamais élargir ce que l'utilisateur voit. Un filtre ou un tri sur un attribut inconnu est refusé (`400`), sur un attribut illisible pour l'utilisateur aussi (`403`).
+
+**Chemins à travers les relations.** Au-delà de son premier membre, un chemin (`fournisseur.evaluation`) est contrôlé sur chaque entité traversée par une relation vers un enregistrement. Si l'utilisateur a des rôles sur cette entité, le membre doit y être lisible par au moins un d'entre eux (par chacun pour un agrégat) ; s'il n'en a aucun, seuls une relation et l'attribut d'affichage de l'entité sont admis, ce que montre déjà le `_display` d'une relation (un chef de service sans rôle sur `rh-socle:Agent` lit `agent.nomComplet` et `agent.structure.libelle`, pas `agent.matricule`). Sinon : filtre ou tri refusé (`403`, le message nomme le chemin), chemin de `fields` omis de la réponse comme un attribut illisible. Un membre inconnu au-delà d'une relation, dans un filtre, est refusé (`400`, « « inconnu » n'est pas un attribut de « Fournisseur » »). Le contrôle se fait par entité, pas par enregistrement : un attribut lisible sur l'entité cible se lit à travers la relation même sur un enregistrement cible que les filtres de rôle cacheraient (limite connue, `docs/conception-agregats.md`, section 10).
+
+### Agrégat
+
+`GET /api/data/{module}/{Entité}/aggregate` regroupe les enregistrements que l'utilisateur voit et calcule des mesures par groupe. C'est ce qu'appellent les tableaux, indicateurs et graphiques agrégés des écrans (`docs/metamodele.md`, « Agrégats ») ; conception : `docs/conception-agregats.md`.
+
+| Paramètre | Rôle |
+|---|---|
+| `group` | Colonnes de regroupement, séparées par des virgules (0 à 2) : un chemin (`agent.structure`), ou `day:`, `month:`, `year:` devant le chemin d'une date ou d'une date-heure |
+| `measure` | Colonnes de mesure, séparées par des virgules (1 à 8) : `count`, ou `countDistinct:`, `sum:`, `avg:`, `min:`, `max:` devant un chemin |
+| `filter` | Expression JSON Logic encodée dans l'URL, sous-ensemble traduisible, comme pour une liste ; une règle `filter` s'y appelle par `{"rule":"module:nom"}`. Combinée par ET avec les droits |
+| `sort` | Colonnes de tri, séparées par des virgules, `-` devant pour décroissant ; chacune figure dans `group` ou `measure`. Par défaut : les regroupements, croissants |
+| `limit` | Nombre de groupes rendus, de 1 à 500 (défaut : 500) |
+
+Il n'y a pas de paramètre `screen` : l'agrégat tient tout entier dans ses paramètres, et quiconque lit l'entité peut agréger ce qu'il voit.
+
+Réponse :
+
+```json
+{
+  "entity": "conges:DemandeConge",
+  "columns": [
+    { "key": "agent.structure", "kind": "group", "path": "agent.structure", "label": "Structure", "type": "relation", "target": "rh-socle:Structure" },
+    { "key": "count", "kind": "measure", "function": "count", "label": "Nombre", "type": "integer" },
+    { "key": "sum:joursOuvres", "kind": "measure", "function": "sum", "path": "joursOuvres", "label": "Jours ouvrés (total)", "type": "integer" }
+  ],
+  "rows": [
+    { "agent.structure": { "id": "5b0c…", "_display": "Service des études" }, "count": 1, "sum:joursOuvres": 2 },
+    { "agent.structure": { "id": "8e41…", "_display": "Service logistique" }, "count": 2, "sum:joursOuvres": 9 }
+  ],
+  "total": 2,
+  "truncated": false
+}
+```
+
+- `columns` : les regroupements puis les mesures, dans l'ordre demandé. `key` est la colonne telle qu'écrite ; `kind` `group` ou `measure` ; `function` (mesure), `granularity` (regroupement avec granularité), `path` ; `label`, dans la langue de l'application (libellé du dernier membre ; « (mois) », « (jour) », « (année) » après une granularité ; `count` « Nombre » ; « (valeurs distinctes) », « (total) », « (moyenne) », « (minimum) », « (maximum) » après le libellé du membre mesuré) ; `type` du résultat (types du domaine, ou `relation` avec `target`) et selon lui `enum` (référence qualifiée), `currency`, `scale`.
+- `rows` : un objet par groupe, indexé par `key`. Valeurs comme dans un enregistrement (code d'énumération, `{ id, _display }` pour une relation, date `AAAA-MM-JJ`) ; une granularité est une chaîne (`2027`, `2027-02`, `2027-02-03`) ; un groupe vide vaut `null`.
+- `total` : nombre de groupes avant `limit` ; `truncated` : `total` dépasse le nombre de rangées rendues.
+- Sans regroupement, `rows` contient exactement une rangée, même sans aucun enregistrement (`{ "count": 0, "sum:joursOuvres": 0 }`), et `total` vaut 1.
+
+**Comportement garanti** (toute cible ; vecteurs `tests/vecteurs/agregats.json`) :
+
+1. Enregistrements : exactement ceux d'une liste de l'entité sans paramètre (non supprimés, visibles par un rôle ou par un circuit d'approbation dont l'utilisateur est approbateur), puis le filtre de l'appelant. Chaque enregistrement est lu par sa vue, attributs calculés compris.
+2. Clé de groupe : la valeur du chemin (`null` si une étape est vide) ; une relation se groupe par identifiant ; une granularité d'une date-heure se calcule sur la date de l'instant **dans le fuseau de l'application**.
+3. Mesures : les valeurs vides sont ignorées, sauf par `count`. `sum` d'aucune valeur vaut `0` ; `avg`, `min`, `max` valent `null` ; `countDistinct` compte les valeurs non vides distinctes. `sum` garde le type (et la devise) de l'attribut. `avg` est le quotient exact arrondi au plus proche à `s + 2` décimales (`s` : échelle de l'attribut, `0` pour un entier, `2` pour un montant sans échelle), à égale distance loin de zéro.
+4. Tri : colonne par colonne ; valeurs vides **toujours à la fin**, quel que soit le sens ; textes à la française (insensibles à la casse et aux accents, puis par code de caractère) ; relation par son `_display` avec la même comparaison, puis par identifiant ; énumération dans l'**ordre de déclaration** de ses codes (différence voulue avec les listes : un graphique « par état » suit le workflow) ; booléen `false` avant `true` ; nombres, dates, instants et granularités dans leur ordre naturel. À égalité, les groupes restent rangés par leurs clés de regroupement croissantes.
+5. Limite : les `limit` premiers groupes après le tri.
+
+**Droits, « lisible partout ».** Un chemin cité par un regroupement, une mesure ou le filtre de l'appelant n'est permis que si son premier membre a un niveau autre que `none` pour **chacun** des rôles de l'utilisateur qui donnent accès à l'entité ; sinon `403`. C'est plus strict que pour une liste (un seul rôle suffit) : une somme combine des valeurs de nombreux enregistrements sans dire d'où elles viennent. Au-delà du premier membre, chaque entité traversée est contrôlée comme pour une liste (« Chemins à travers les relations », ci-dessus), mais « partout » : `group=fournisseur&measure=max:fournisseur.evaluation` est refusé (`403`) à qui ne lit pas `evaluation` par chacun de ses rôles sur `Fournisseur`. Le filtre d'une règle appelée n'est pas contrôlé (les règles voient tout), comme pour une liste.
+
+**Contrôles, dans l'ordre** : entité inconnue (`404`) ; aucun rôle sur l'entité (`403`, avant toute lecture des paramètres) ; paramètres mal formés : colonne hors grammaire, plus de 2 regroupements, aucune mesure, plus de 8 mesures, colonne en double, `limit` hors de 1 à 500 (`400`) ; chemin inconnu ou qui traverse une relation vers plusieurs, type incompatible avec la fonction ou la granularité, tri sur une colonne absente de `group` et `measure` (`400`) ; attribut non lisible partout : premiers membres des colonnes et du filtre, puis colonnes au-delà du premier membre (`403`) ; attribut inconnu au premier membre du filtre (`400`) ; puis, chemin par chemin du filtre au-delà du premier membre, membre inconnu (`400`) ou non lisible partout (`403`) ; filtre non traduisible (`400`). Une cible de production qui calcule en mémoire (attribut calculé cité) refuse au-delà de 10 000 enregistrements candidats (`400`), comme pour une liste. Les messages nomment la colonne en cause.
 
 ### Ordre des contrôles en écriture
 
@@ -181,7 +234,7 @@ Dans `/api/meta/session` :
 - `label` : le nom à afficher pour l'utilisateur, le même que dans `_audit` et les approbateurs : le texte d'affichage (`_display`) de son enregistrement dans l'entité des utilisateurs (`userEntity`) ; **sans fiche** (`record` vaut `null`, ou l'application n'a pas d'entité des utilisateurs), le libellé de l'annuaire, c'est-à-dire le `label` du persona à l'essai ou la revendication `name` du jeton en production, et à défaut l'identifiant de connexion ;
 - `description` : le libellé de l'annuaire, tel quel (`label` du persona, revendication `name` du jeton, à défaut l'identifiant de connexion) ; à l'essai il décrit le persona (« Awa Diop, agent du service des études ») et peut servir d'infobulle.
 
-`/api/meta/app` est ce qui permet à une interface générique d'afficher l'application sans code propre à celle-ci : le serveur y retire les fonctionnalités, écrans, composants (`roles`), entités et attributs auxquels l'utilisateur n'a pas droit. Forme : celle du modèle résolu (`docs/modele-resolu.md`), réduite, avec :
+`/api/meta/app` est ce qui permet à une interface générique d'afficher l'application sans code propre à celle-ci : le serveur y retire les fonctionnalités, écrans, composants (`roles`), entités et attributs auxquels l'utilisateur n'a pas droit, ainsi que les composants agrégés qu'il ne pourrait pas calculer (entité sans accès, attribut cité qui n'est pas lisible partout : l'interface ne montre pas un composant qui répondrait `403`). Forme : celle du modèle résolu (`docs/modele-resolu.md`), réduite, avec :
 
 - pour chaque entité : `access` (`read` ou `write`), `create`, `update`, `delete` (booléens : ce que ses rôles permettent, avant tout filtre) ;
 - l'entité des lignes d'une composition est servie avec son parent, au niveau d'accès de la composition, même si aucun rôle ne la cite ; elle porte alors `compositionOf` (`module:Parent.composition`), et le lien vers le parent n'y figure pas (les lignes ne se lisent et ne s'écrivent qu'à travers le parent) ;
@@ -216,7 +269,7 @@ Elles partagent droits, règles et workflow avec les écrans ; l'appelant doit a
 
 ## Document OpenAPI
 
-`GET /api/openapi.json` (authentifié, comme `/api/meta/app`) rend un document OpenAPI 3.1 produit depuis le modèle, **pour l'utilisateur courant** : il se déduit de ce que lui sert `/api/meta/app` et des API déclarées des fonctionnalités qui lui sont ouvertes, et ne décrit donc rien qu'il ne puisse déjà lire. On y trouve les chemins communs (métadonnées, tâches, notifications, fichiers, conditions d'affichage), pour chaque entité servie (hors lignes de composition) les chemins des données que ses droits permettent (liste, lecture, et selon `create`, `update`, `delete` : création, valeurs par défaut, validation, modification, suppression), les listes liées, les transitions et leur validation à blanc, puis les API déclarées (`x-defar-fields` : leurs attributs que l'utilisateur voit) ; dans `components.schemas`, deux schémas par entité, `module.Entité` (enregistrement lu ; un attribut en lecture seule pour l'utilisateur y porte `readOnly`) et `module.Entité.ecriture` (ce qu'il peut écrire ; un fichier s'y désigne par son identifiant, et un attribut non modifiable n'y figure pas, même si le serveur tolère qu'on le renvoie inchangé), et les objets communs (`Probleme`, `Lien`, `Fichier`, `Permissions`, `Approbation`, `Tache`…). L'authentification déclarée est HTTP Basic en mode essai, le jeton porteur sinon. Un client s'en sert pour se générer des types ou documenter l'API ; `/api/meta/app` reste la source d'une interface générique.
+`GET /api/openapi.json` (authentifié, comme `/api/meta/app`) rend un document OpenAPI 3.1 produit depuis le modèle, **pour l'utilisateur courant** : il se déduit de ce que lui sert `/api/meta/app` et des API déclarées des fonctionnalités qui lui sont ouvertes, et ne décrit donc rien qu'il ne puisse déjà lire. On y trouve les chemins communs (métadonnées, tâches, notifications, fichiers, conditions d'affichage), pour chaque entité servie (hors lignes de composition) les chemins des données que ses droits permettent (liste, lecture, et selon `create`, `update`, `delete` : création, valeurs par défaut, validation, modification, suppression), les listes liées, l'agrégat (`…/aggregate`, opération `agreger.<n>`, colonnes admises pour cette entité et cet utilisateur énumérées dans la description des paramètres), les transitions et leur validation à blanc, puis les API déclarées (`x-defar-fields` : leurs attributs que l'utilisateur voit) ; dans `components.schemas`, deux schémas par entité, `module.Entité` (enregistrement lu ; un attribut en lecture seule pour l'utilisateur y porte `readOnly`) et `module.Entité.ecriture` (ce qu'il peut écrire ; un fichier s'y désigne par son identifiant, et un attribut non modifiable n'y figure pas, même si le serveur tolère qu'on le renvoie inchangé), et les objets communs (`Probleme`, `Lien`, `Fichier`, `Permissions`, `Approbation`, `Tache`, `Agregat`, `ColonneDAgregat`…). L'authentification déclarée est HTTP Basic en mode essai, le jeton porteur sinon. Un client s'en sert pour se générer des types ou documenter l'API ; `/api/meta/app` reste la source d'une interface générique.
 
 ## Erreurs
 
@@ -257,7 +310,7 @@ Un profil d'exécution réservé aux essais et à la vérification (**jamais act
 |---|---|
 | `GET /api/essai/personas` | `{ "personas": { "awa": { "label", "login", "roles": [rôles applicatifs] } } }` |
 | `POST /api/essai/reinitialiser` `{ "clock"?, "given"? }` | Vide les données, fige l'horloge (`clock`, sinon celle du jeu d'essai), recharge les données de référence, le jeu d'essai, puis les jeux `given` (`[{ "entity", "rows" }]`, forme des jeux de données, voir `docs/scenarios.md`). → `{ "instant", "refs": { nom: { "entity", "id" } } }` : les enregistrements nommés (`_ref`) |
-| `POST /api/essai/resoudre` `{ "entity", "key" }` | Identifiant de l'enregistrement qui a cette clé métier → `{ "entity", "id" }` (`404` sinon) |
+| `POST /api/essai/resoudre` `{ "entity", "key" }` | Identifiant de l'enregistrement qui a cette clé métier → `{ "entity", "id" }` (`404` sinon). La clé est comparée sous sa forme canonique (`5` et `"5"` pour un entier, `AAAA-MM-JJ` pour une date) |
 | `GET /api/essai/horloge` | Lit l'horloge sans la changer → `{ "instant", "frozen" }` (`frozen` : figée ; sinon elle suit l'heure réelle) |
 | `POST /api/essai/horloge` `{ "instant" }` ou `{ "avancer": "P1D" }` | Fige l'horloge à un instant (`null` : la libère) ou l'avance d'une durée, puis traite les échéances (relances, escalades) → `{ "instant", "frozen" }` |
 | `POST /api/essai/evenement` `{ "event", "payload", "record"? }` | Émet un événement comme le ferait un tiers, et le livre → `202` `{ "id" }` |

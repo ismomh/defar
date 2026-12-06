@@ -118,7 +118,9 @@ export function TableauAgrege({ c }: { c: Composant }) {
         rowKey="_rang"
         pagination={false}
         loading={lecture.chargement}
-        scroll={{ x: 'max-content' }}
+        // Jusqu'à quatre colonnes, le tableau tient dans sa carte (en-têtes sur deux lignes au besoin) :
+        // pas de défilement horizontal qui cacherait la dernière mesure dans une demi-largeur d'écran.
+        scroll={colonnes.length > 4 ? { x: 'max-content' } : undefined}
         dataSource={rangees.map((r, i) => ({ ...r, _rang: i }))}
         locale={{ emptyText: lecture.chargement ? ' ' : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={vide} /> }}
         columns={colonnes.map((col, k) => ({

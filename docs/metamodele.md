@@ -106,6 +106,7 @@ Chaque entité comporte :
 
 - **Identité** : nom technique, libellé (singulier et pluriel), description, attribut d'affichage (ex. le nom d'une salle). L'attribut d'affichage peut être calculé (ex. « agent et période » d'une demande) ; une relation ou un fichier ne peut pas servir (avertissement `affichage-non-servi`), et l'enregistrement est alors désigné par son libellé suivi de la fin de son identifiant.
 - **Attributs** : liste typée (voir ci-dessous).
+- **Clé métier** (`key`, facultative) : un attribut **obligatoire et unique** de type `text`, `integer` ou `date`, qui désigne un enregistrement dans les jeux de données, le jeu d'essai, les scénarios et les charges utiles d'événements (`"key": "date"` sur les jours fériés de `conges`). Une clé se compare sous sa **forme canonique** (`src/cles.js`, `cleCanonique`) : un entier par son écriture décimale (`5`, `5.0` et `"5"` désignent la même ligne), une date par `AAAA-MM-JJ` d'une date du calendrier (`2027-02-30` est refusée). Une date-heure, un nombre décimal, un booléen, une énumération ou une relation ne peuvent pas être clé (`cle-invalide`) : pour désigner autrement les lignes d'un jeu de données, on leur donne un nom `_ref`. Des données de référence (`seed`) exigent une clé.
 - **Relations** vers d'autres entités du module ou vers les entités publiques d'un module dépendant.
 - **Contraintes** portant sur plusieurs attributs.
 - **Comportements** transverses.
@@ -233,6 +234,8 @@ Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un *
   - `bind` : lien d'un champ, d'une colonne ou d'un composant vers un attribut de l'entité, éventuellement à travers des relations (`salle.nom`) ; une liste pour les colonnes d'un tableau ou d'une liste ;
   - `transition` ou `operation` (`create`, `save`, `delete`, `cancel`, `export`, `print`) sur un bouton ;
   - `roles` : rôles **du module** qui voient le composant.
+  - `group`, `measure`, `limit` sur `table`, `kpi` et `chart` : **agrégats** (ci-dessous) ;
+  - `id` (attribut global de wf) : nom d'un composant, unique dans l'écran, par lequel un scénario désigne un agrégat.
 - L'icône et le groupe de menu ne figurent pas dans l'écran : ils appartiennent à l'entrée de menu de `feature.json`.
 - `wf` devra accepter ces ajouts (ses composants refusent aujourd'hui les attributs inconnus) ; en attendant, defar vérifie les composants contre une copie de son registre.
 - Le générateur Jmix fait la correspondance composant générique → composant Vaadin/Jmix.
@@ -261,6 +264,53 @@ Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un *
   ]
 }
 ```
+
+### Agrégats
+
+Un tableau (`table`), un indicateur (`kpi`) ou un graphique (`chart`, composant `wf-chart` de wf 0.9.0) passe en **mode agrégé** dès qu'il porte `measure` : il affiche des valeurs calculées par groupe d'enregistrements au lieu des enregistrements. Conception et justifications : [`conception-agregats.md`](conception-agregats.md).
+
+| Attribut | Valeur | Rôle |
+|---|---|---|
+| `entity` | entité du module | Entité agrégée, quand ce n'est pas celle de l'écran |
+| `filter` | nom d'une règle `filter` de cette entité | Enregistrements retenus avant le regroupement |
+| `group` | colonne de regroupement, ou liste de 1 ou 2 | Regroupements, le premier le plus large |
+| `measure` | colonne de mesure, ou liste | Valeurs calculées pour chaque groupe |
+| `sort` | liste de colonnes de `group` ou `measure`, `-` devant pour décroissant | Ordre des groupes (par défaut : les regroupements, croissants) |
+| `limit` | entier de 1 à 500 | Nombre de groupes rendus, après le tri |
+| `filters` | liste de chemins | Filtres proposés à l'utilisateur au-dessus du composant |
+
+Grammaire des colonnes (la chaîne entière est la **clé** de la colonne, reprise dans le tri, la réponse de l'API et les scénarios) :
+
+```
+regroupement := chemin | ("day" | "month" | "year") ":" chemin
+mesure       := "count" | ("countDistinct" | "sum" | "avg" | "min" | "max") ":" chemin
+chemin       := membre ("." membre)*
+```
+
+- **Mesures.** `count` compte les enregistrements du groupe ; `countDistinct` les valeurs distinctes non vides (tout attribut sauf fichier, image et texte multiligne ; relation vers un enregistrement) ; `sum` et `avg` portent sur un `integer`, `decimal` ou `amount` ; `min` et `max` sur un nombre, une date, une date-heure ou une heure (pas sur un texte). Les valeurs vides sont ignorées, sauf par `count`.
+- **Regroupements.** Un chemin qui ne traverse que des relations vers un enregistrement, et finit sur un texte non multiligne, un e-mail, une énumération, un booléen, un entier, une date, une date-heure ou une relation vers un enregistrement (groupée par identifiant, affichée par `_display`). `day`, `month`, `year` ne s'appliquent qu'à une date ou une date-heure ; une date-heure exige une granularité, prise dans le fuseau de l'application. Refusés : décimal, montant, heure, fichier, image, texte multiligne, relation vers plusieurs.
+- **Composants.** `table` : 0 à 2 regroupements, 1 à 8 mesures ; ses colonnes sont les regroupements puis les mesures, `columns` en remplace les en-têtes (autant de libellés que de colonnes). `kpi` : aucun regroupement, une mesure ; `label` en est le libellé (`value` est ignoré). Un `kpi` avec `entity` sans `measure` garde son sens : le nombre d'enregistrements. `chart` : 1 ou 2 regroupements, une mesure ; avec deux regroupements, le second donne les séries (`kind="pie"` : un seul regroupement ; `limit` interdit). `bind`, `search`, `relation` et `screen` sont refusés en mode agrégé.
+- **Droits.** Un agrégat porte sur les enregistrements qu'une liste montrerait à l'utilisateur. Un attribut cité (regroupement, mesure, filtre) doit être lisible par **chacun** des rôles de l'utilisateur qui donnent accès à l'entité (« lisible partout »), et de même sur chaque entité traversée par un chemin (sans rôle sur elle : seulement une relation ou son attribut d'affichage) ; sinon le serveur retire le composant de `/api/meta/app` et refuse le calcul (`403`). Le validateur le signale (`agregat-illisible`).
+
+```json
+{ "table": {
+    "id": "absences-par-service",
+    "entity": "DemandeConge",
+    "filter": "absencesDuMois",
+    "group": "agent.structure",
+    "measure": ["count", "countDistinct:agent", "sum:joursOuvres"],
+    "columns": ["Service", "Demandes", "Agents absents", "Jours ouvrés"],
+    "filters": ["type"]
+} }
+```
+
+```json
+{ "chart": { "id": "jours-par-annee", "kind": "bar", "stacked": true, "label": "Jours pris par année",
+             "entity": "DemandeConge", "filter": "demandesValidees",
+             "group": ["year:dateDebut", "type"], "measure": "sum:joursOuvres" } }
+```
+
+Le tableau de bord complet est celui de `conges` (`features/tableau-de-bord/screens/tableau-absences.json`) ; le comportement garanti (tri, groupes vides, moyennes, fuseau) est décrit dans [`contrat-api.md`](contrat-api.md#agrégat).
 
 ### Règles de gestion
 

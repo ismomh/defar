@@ -89,6 +89,31 @@ class AgregatsTest {
     }
 
     @Test
+    void cheminsATraversLesRelations() {
+        // La DRH lit rh-socle:Agent par rh-socle:lecteur, qui ferme « email » : pas d'accès par un chemin non plus.
+        for (Map<String, String> requete : List.of(Map.of("measure", "count", "group", "agent.email"), Map.of("measure", "countDistinct:agent.email"),
+                Map.of("measure", "count", "filter", "{\"==\":[{\"var\":\"agent.email\"},\"x\"]}"))) {
+            refus(agreger(socle, DEMANDES, "khady", requete), 403, "forbidden", "agrégat sur un attribut que vous ne pouvez pas lire partout : agent.email");
+        }
+        // Un chef de service sans rôle sur rh-socle:Agent : relations et attribut d'affichage, rien d'autre.
+        assertEquals(200, agreger(socle, DEMANDES, "moussa", Map.of("measure", "count", "group", "agent.structure")).statut());
+        assertEquals(200, agreger(socle, DEMANDES, "moussa", Map.of("measure", "count", "group", "agent.structure.libelle")).statut());
+        assertEquals(200, agreger(socle, DEMANDES, "moussa", Map.of("measure", "count", "group", "agent.nomComplet")).statut());
+        refus(agreger(socle, DEMANDES, "moussa", Map.of("measure", "count", "group", "agent.matricule")), 403, "forbidden",
+                "agrégat sur un attribut que vous ne pouvez pas lire partout : agent.matricule");
+        refus(agreger(socle, DEMANDES, "khady", Map.of("measure", "count", "filter", "{\"==\":[{\"var\":\"agent.inconnu\"},1]}")), 400, "bad-request",
+                "filtre : « inconnu » n'est pas un attribut de « Agent »");
+        // Les listes suivent la même règle (au moins un rôle qui lit) : filtre et tri refusés, champ omis.
+        String liste = "/api/data/conges/DemandeConge";
+        refus(socle.lire(liste, "moussa", Map.of("filter", "{\"==\":[{\"var\":\"agent.matricule\"},\"x\"]}")), 403, "forbidden",
+                "filtre sur un attribut que vous ne pouvez pas lire : agent.matricule");
+        refus(socle.lire(liste, "moussa", Map.of("sort", "agent.matricule")), 403, "forbidden", "tri sur un attribut que vous ne pouvez pas lire : agent.matricule");
+        Reponse r = socle.lire(liste, "moussa", Map.of("fields", "agent,agent.matricule,agent.nomComplet", "size", "1"));
+        assertNotNull(valeur(r, "items.0.agent.nomComplet"));
+        assertTrue(!((Map<?, ?>) valeur(r, "items.0.agent")).containsKey("matricule"));
+    }
+
+    @Test
     void lesComptesDUnRegroupementFontLeTotalDeLaListe() {
         for (String persona : List.of("khady", "moussa", "fatou", "awa")) {
             for (String filtre : new String[] {null, "{\"rule\":\"conges:demandesValidees\"}", "{\"==\":[{\"var\":\"type\"},\"ANNUEL\"]}"}) {

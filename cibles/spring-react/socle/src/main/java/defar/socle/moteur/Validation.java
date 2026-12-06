@@ -50,6 +50,30 @@ final class Validation {
         return vues;
     }
 
+    /** Chemins complets lus par une expression ({@code fournisseur.evaluation}), sans doublon ; les appels de règle ne comptent pas. */
+    static Set<String> cheminsDe(Object expr) {
+        Set<String> vus = new LinkedHashSet<>();
+        cheminsDe(expr, vus);
+        return vus;
+    }
+
+    private static void cheminsDe(Object expr, Set<String> vus) {
+        if (expr instanceof List<?> liste) {
+            liste.forEach(element -> cheminsDe(element, vus));
+        } else if (expr instanceof Map<?, ?> objet) {
+            objet.forEach((op, args) -> {
+                if ("var".equals(op)) {
+                    Object nom = args instanceof List<?> liste ? (liste.isEmpty() ? null : liste.get(0)) : args;
+                    if (nom instanceof String texte && !texte.isEmpty()) {
+                        vus.add(texte);
+                    }
+                } else {
+                    cheminsDe(args, vus);
+                }
+            });
+        }
+    }
+
     private static void variablesDe(Object expr, Set<String> vues) {
         if (expr instanceof List<?> liste) {
             liste.forEach(element -> variablesDe(element, vues));

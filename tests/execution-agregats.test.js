@@ -104,6 +104,36 @@ describe('route aggregate sur conges', async () => {
     assert.equal(creerApi(moteur).traiter({ methode: 'GET', chemin: '/api/data/rh-socle/Agent', requete: { fields: 'email' }, identifiant: 'A010' }).status, 200, 'la liste, elle, sert l\'attribut');
   });
 
+  test('chemins à travers les relations : chaque entité traversée est contrôlée', () => {
+    // La DRH lit rh-socle:Agent par rh-socle:lecteur, qui ferme « email » : pas d'accès par un chemin non plus.
+    for (const requete of [
+      { measure: 'count', group: 'agent.email' },
+      { measure: 'countDistinct:agent.email' },
+      { measure: 'count', filter: JSON.stringify({ '==': [{ var: 'agent.email' }, 'x'] }) },
+    ]) {
+      const [status, , detail] = refus('A010', DEMANDES, requete);
+      assert.equal(status, 403, JSON.stringify(requete));
+      assert.match(detail, /agent\.email/);
+    }
+    // Un chef de service sans rôle sur rh-socle:Agent : relations et attribut d'affichage, rien d'autre.
+    assert.equal(appel('A002', DEMANDES, { measure: 'count', group: 'agent.structure' }).status, 200);
+    assert.equal(appel('A002', DEMANDES, { measure: 'count', group: 'agent.structure.libelle' }).status, 200);
+    assert.equal(appel('A002', DEMANDES, { measure: 'count', group: 'agent.nomComplet' }).status, 200);
+    assert.equal(refus('A002', DEMANDES, { measure: 'count', group: 'agent.matricule' })[0], 403);
+    assert.equal(refus('A002', DEMANDES, { measure: 'count', filter: JSON.stringify({ '==': [{ var: 'agent.matricule' }, 'x'] }) })[0], 403);
+    // Membre inconnu au-delà d'une relation, dans le filtre : 400, comme au premier niveau.
+    const [s, , d] = refus('A010', DEMANDES, { measure: 'count', filter: JSON.stringify({ '==': [{ var: 'agent.inconnu' }, 1] }) });
+    assert.equal(s, 400);
+    assert.match(d, /« inconnu » n'est pas un attribut de « Agent »/);
+    // Les listes suivent la même règle (au moins un rôle qui lit) : filtre et tri refusés, champ omis.
+    const LISTE = '/api/data/conges/DemandeConge';
+    assert.equal(refus('A002', LISTE, { filter: JSON.stringify({ '==': [{ var: 'agent.matricule' }, 'x'] }) })[0], 403);
+    assert.equal(refus('A002', LISTE, { sort: 'agent.matricule' })[0], 403);
+    const item = appel('A002', LISTE, { fields: 'agent,agent.matricule,agent.nomComplet', size: 1 }).corps.items[0];
+    assert.ok(item.agent.nomComplet);
+    assert.equal('matricule' in item.agent, false);
+  });
+
   test('cloisonnement : chaque chef de service agrège les demandes qu\'il voit', () => {
     const parService = (persona) => appel(persona, DEMANDES, { measure: 'count', group: 'agent.structure' }).corps.rows.map((r) => [r['agent.structure']._display, r.count]);
     assert.deepEqual(parService('A010'), [['Service des études', 4], ['Service logistique', 3]]);

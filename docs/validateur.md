@@ -64,6 +64,15 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `icone-inconnue` ⚠ | feature.json, app.json, screens/*.json | Icône d'une entrée de menu (`menu[].icon` d'une fonctionnalité ou d'un groupe du manifeste), d'un composant (`icon`) ou d'un composant `icon` (`name`) absente de la liste des icônes de wf (`icones` de `src/wf-registre.json`, importée de `$defs.icons`) : elle s'afficherait comme un carré en pointillés |
 | `bind-sans-entite`, `bind-multiple` | screens/*.json | Un `bind` suppose une entité d'écran ; une liste de `bind` est réservée aux tableaux et listes |
 | `role-sans-acces` ⚠ | screens/*.json | Le rôle d'un composant a accès à la fonctionnalité de l'écran |
+| `agregat-composant` | screens/*.json | `group`, `measure`, `limit` seulement sur `table`, `kpi`, `chart` ; nombre de regroupements et de mesures selon le composant (tableau 0–2 et 1–8, indicateur 0 et 1, graphique 1–2 et 1) ; `kind="pie"` à un regroupement ; pas de `limit` sur un graphique à deux regroupements ; `search`, `relation`, `screen` refusés en mode agrégé |
+| `agregat-sans-entite` | screens/*.json | Un composant agrégé a une entité (la sienne ou celle de l'écran) |
+| `reference-inconnue`, `chemin-vers-plusieurs` | screens/*.json | Chaque membre des chemins de `group` et `measure` existe ; un chemin ne traverse que des relations vers un enregistrement |
+| `regroupement-invalide` | screens/*.json | Type du dernier membre admis pour un regroupement ; granularité seulement sur une date ou une date-heure ; date-heure sans granularité refusée |
+| `mesure-invalide` | screens/*.json | Fonction compatible avec le type mesuré (`sum`, `avg` sur un nombre ; `min`, `max` sur un nombre, une date ou une heure ; `countDistinct` hors fichier, image, texte multiligne) |
+| `tri-hors-agregat` | screens/*.json | En mode agrégé, chaque colonne de `sort` figure dans `group` ou `measure` ; hors mode agrégé, aucune colonne préfixée (`sum:…`) |
+| `id-composant-en-double` | screens/*.json | Les `id` des composants d'un écran sont uniques |
+| `valeur-ignoree` ⚠ | screens/*.json | `value` sur un indicateur agrégé ; `columns` d'un tableau agrégé qui n'a pas autant de libellés que de colonnes |
+| `agregat-illisible` ⚠ | screens/*.json | Pour un rôle applicatif qui a accès à l'écran, un attribut cité n'est pas lisible par chacun de ses rôles sur l'entité : le composant lui sera retiré (« lisible partout ») |
 | `type-element-invalide` | module.json (fournisseur) | Le schéma et le validateur déclarés dans `elementTypes` existent et sont utilisables |
 | `type-element-manquant`, `type-element-inconnu`, `type-element-ambigu` | élément (workflow.json…) | L'élément déclare un type fourni par une seule dépendance du module |
 | `validateur-en-echec` | élément | Le validateur du type s'exécute sans exception |
@@ -87,6 +96,8 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 
 ⚠ : avertissement.
 
+Les agrégats sont vérifiés par `src/validateur-agregats.js` (grammaire et types partagés avec le moteur de référence dans `src/agregats.js`) ; tests par mutation de `conges` dans `tests/validateur-agregats.test.js`, une mutation par code. Le renommage d'un membre récrit aussi les colonnes d'agrégat en gardant leur préfixe (`sum:joursOuvres` → `sum:nbJours`, sorte `colonne` de `REFERENCES_NOYAU`).
+
 ## Blocs de l'exécution
 
 `src/validateur-execution.js` vérifie les blocs qui rendent le modèle exécutable : identité des utilisateurs (`auth.user`), clés métier et valeurs par défaut du domaine, modèles de notification, jeux de données (`data/*.json`), jeu d'essai (`trial.json`), scénarios (`scenarios.json`) et complétude. Ses fonctions sont appelées par `verifierProjet`, dans la même passe que les vérifications ci-dessus. Les tests par mutation sont dans `tests/validateur-execution.test.js` (au moins une mutation par code).
@@ -96,7 +107,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `reference-inconnue` | app.json, domain.json, notifications.json, data/*.json, scenarios.json | Entité et attributs de `auth.user` ; clé métier `key` et champs d'une contrainte `unique` ; rôle de `hasRole` ; entité et `{{chemins}}` d'un modèle de notification (champs de la charge utile pour un modèle d'événement) ; entité et membres des lignes d'un jeu de données ; `covers`, membres de `given`, `with`, `expect.values` et `expect.hidden` d'un scénario ; champs de la charge utile d'une étape `emit` |
 | `identifiant-non-unique` | app.json | L'attribut `auth.user.login` est obligatoire et unique |
 | `utilisateur-non-defini` | partout | `currentUser` suppose une entité des utilisateurs (`auth.user`) |
-| `cle-invalide` | domain.json | Une clé métier est un attribut `text` ou `integer`, obligatoire et unique |
+| `cle-invalide` | domain.json | Une clé métier est un attribut `text`, `integer` ou `date`, obligatoire et unique ; le message propose `_ref` pour désigner autrement les lignes d'un jeu de données |
 | `nom-reserve` | domain.json | Aucun attribut ne s'appelle `id` |
 | `calcule-incoherent` | domain.json | Un attribut calculé n'est ni obligatoire, ni unique, ni doté d'une valeur par défaut |
 | `defaut-invalide` | domain.json | Seule une relation vers un seul élément a une valeur par défaut |
@@ -106,8 +117,8 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `notification-incompatible` | élément, subscriptions.json | Le modèle porte sur l'entité ou l'événement de l'appelant |
 | `notification-inutilisee` ⚠ | notifications.json | Chaque modèle est cité par un workflow ou un abonnement |
 | `ecran-introuvable` | notifications.json, scenarios.json | L'écran d'un modèle ou d'une étape existe dans le module |
-| `cle-en-double`, `nom-en-double` | data/*.json, scenarios.json | Clé métier unique par entité ; nom (`_ref`, `name`) unique parmi les instances connues |
-| `valeur-invalide` | data/*.json, scenarios.json | Valeur conforme au type (énumération, nombre, entier, booléen, texte, format de date et d'heure) ; relation renseignée par une clé, `{ "ref": nom }` ou une liste selon sa cardinalité, vers une instance de la bonne entité |
+| `cle-en-double`, `nom-en-double` | data/*.json, scenarios.json | Clé métier unique par entité, comparée sous sa forme canonique (`src/cles.js` : `5` et `"5"` pour un entier) ; nom (`_ref`, `name`) unique parmi les instances connues |
+| `valeur-invalide` | data/*.json, scenarios.json | Valeur conforme au type (énumération, nombre, entier, booléen, texte, format de date et d'heure ; une date est une date du calendrier, `2027-02-30` est refusée) ; relation renseignée par une clé, `{ "ref": nom }` ou une liste selon sa cardinalité, vers une instance de la bonne entité |
 | `valeur-manquante` | data/*.json | Une ligne renseigne les membres obligatoires (hors valeur par défaut, attribut calculé et attribut d'état) |
 | `instance-inconnue` | data/*.json, scenarios.json | La clé métier ou le nom désigne une instance des jeux de données, de `given` ou d'une étape `create` précédente |
 | `cle-absente` | data/*.json, scenarios.json | Une instance désignée par sa clé appartient à une entité qui a une clé métier ; des données de référence (`seed`) portent sur une telle entité |
@@ -120,6 +131,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `scenario-en-double` | scenarios.json | Identifiant de scénario unique dans le module |
 | `persona-inconnu`, `persona-manquant` | scenarios.json | Chaque étape (hors `wait` et `emit`) dit quel persona agit ; personas de `as`, `awaiting` et `notified` connus |
 | `cible-manquante` | scenarios.json | Une étape `transition` désigne son instance (`on`) |
+| `composant-introuvable` | scenarios.json | L'écran et le composant d'une étape `aggregate` (forme écran) existent, et le composant est agrégé (`measure`) |
 | `a-implementer-sans-scenario` ⚠ | domain.json, roles.json, rules.json, subscriptions.json | Chaque partie à implémenter d'un module local est citée par le `covers` d'un scénario (quand le module a des scénarios) |
 | `role-inatteignable` ⚠ | roles.json | Chaque rôle d'un module local est inclus dans un rôle applicatif |
 | `reference-inconnue` | requirements.json | Chaque élément de `realizedBy` existe dans son module (module du projet, élément de la bonne catégorie) |

@@ -9,6 +9,12 @@ const cellules = async (bloc: Locator): Promise<string[][]> => bloc.locator('tbo
   rangees.map((r) => [...r.querySelectorAll('td')].map((td) => (td.textContent ?? '').replace(/[\s  ]+/g, ' ').trim())));
 const indicateur = async (page: Page, id: string): Promise<string> => ((await composant(page, id).locator('.ant-statistic-content').innerText()) ?? '').replace(/[\s  ]+/g, ' ').trim();
 
+/** La dernière colonne d'un tableau agrégé tient dans sa carte : pas de mesure cachée derrière un défilement. */
+async function laDerniereColonneEstVisible(bloc: Locator): Promise<void> {
+  const [carte, colonne] = await Promise.all([bloc.boundingBox(), bloc.locator('thead th').last().boundingBox()]);
+  expect(colonne!.x + colonne!.width).toBeLessThanOrEqual(carte!.x + carte!.width + 1);
+}
+
 async function ouvrirLeTableauDeBord(page: Page, persona: string): Promise<void> {
   await connecter(page, persona);
   await menu(page, 'Absences du mois').click();
@@ -25,6 +31,7 @@ test('la DRH voit les absences du mois de tous les services', async ({ page }) =
     ['Service logistique', '2', '2', '9'],
   ]);
   await expect(composant(page, 'absences-par-service').locator('thead th')).toHaveText(['Service', 'Demandes', 'Agents absents', 'Jours ouvrés']);
+  await laDerniereColonneEstVisible(composant(page, 'absences-par-service'));
 
   // Graphiques : une barre par groupe, l'infobulle porte le libellé et la valeur.
   const jours = composant(page, 'jours-par-service');
@@ -62,18 +69,20 @@ test('un chef de service ne voit que les absences de son service', async ({ page
   expect(await cellules(composant(page, 'jours-par-type'))).toEqual([['2027', 'Congé annuel', '5'], ['Congé exceptionnel', '2']]);
 });
 
-test('à 390 px, le tableau de bord se lit sans débordement et les barres passent à l\'horizontale', async ({ page }) => {
+test('à 390 px, le tableau de bord se lit sans débordement ni libellé tronqué', async ({ page }) => {
   // Le menu se replie à cette largeur : on ouvre le tableau de bord puis on rétrécit la fenêtre (le dessin suit sa largeur).
   await ouvrirLeTableauDeBord(page, 'khady');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(composant(page, 'absences-par-service').locator('tbody tr.ant-table-row').first()).toBeVisible();
   const jours = composant(page, 'jours-par-service');
-  await expect(jours.locator('.df-graphique')).toHaveClass(/df-graphique-horizontal/);
   await expect(jours.locator('.df-graphique-marque')).toHaveCount(2);
+  // Les libellés tiennent en entier (sinon les barres passeraient à l'horizontale), sans être tronqués.
+  await expect(jours.locator('.df-graphique-categorie')).toHaveText(['Service des études', 'Service logistique']);
   // Aucun graphique ne dépasse la largeur de la page.
   const largeurs = await page.locator('.df-graphique').evaluateAll((figures) => figures.map((f) => f.getBoundingClientRect().right));
   for (const droite of largeurs) expect(droite).toBeLessThanOrEqual(390);
+  await laDerniereColonneEstVisible(composant(page, 'absences-par-service'));
   const defilement = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(defilement).toBeLessThanOrEqual(0);
 });

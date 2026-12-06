@@ -75,6 +75,29 @@ const premiersMembres = (corps) => [...new Set([...[].concat(corps.group ?? []),
   .filter((c) => c !== 'count')
   .map((c) => c.split('.')[0]))];
 
+/**
+ * Premier chemin d'un composant agrégé refusé au-delà de son premier membre, déduit du modèle : sur chaque
+ * entité traversée, un membre lisible par chacun des rôles du persona qui y donnent accès, ou, sans rôle
+ * sur elle, une relation ou l'attribut d'affichage (docs/contrat-api.md, « Agrégat », droits).
+ */
+function suiteIllisible(modele, roles, ref, corps) {
+  const chemins = [...[].concat(corps.group ?? []), ...[].concat(corps.measure)]
+    .map((c) => c.replace(/^(day|month|year|countDistinct|sum|avg|min|max):/, '')).filter((c) => c.includes('.'));
+  for (const chemin of chemins) {
+    const segments = chemin.split('.');
+    let m = modele.entities[ref]?.members[segments[0]];
+    for (let i = 1; i < segments.length && m?.kind === 'relation'; i++) {
+      const e = modele.entities[m.target];
+      const droits = droitsSur(modele, roles, m.target);
+      m = e?.members[segments[i]];
+      if (!m) break;
+      const lisible = droits.length ? droits.every((d) => (d.attributes?.[segments[i]] ?? d.access) !== 'none') : m.kind === 'relation' || e.display === segments[i];
+      if (!lisible) return segments.slice(0, i + 1).join('.');
+    }
+  }
+  return null;
+}
+
 /** Requête GET …/aggregate d'un composant servi. */
 const requeteAgregat = (corps) => ({
   group: joindre(corps.group), measure: joindre(corps.measure), sort: joindre(corps.sort), limit: corps.limit,
@@ -371,7 +394,7 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
           const nomComposant = `${ref} › ${corps.id ?? `${nom} n° ${i + 1}`}`;
           const droits = droitsSur(modele, persona.module, entite);
           const parRoles = !Array.isArray(corps.roles) || corps.roles.some((r) => persona.module.includes(r));
-          const illisible = premiersMembres(corps).find((m) => droits.some((d) => (d.attributes?.[m] ?? d.access) === 'none'));
+          const illisible = premiersMembres(corps).find((m) => droits.some((d) => (d.attributes?.[m] ?? d.access) === 'none')) ?? suiteIllisible(modele, persona.module, entite, corps);
           const attendu = parRoles && droits.length > 0 && !illisible;
           const present = servis.some((x) => x.nom === nom && JSON.stringify(x.corps.measure) === JSON.stringify(corps.measure) && JSON.stringify(x.corps.group ?? null) === JSON.stringify(corps.group ?? null) && (x.corps.id ?? null) === (corps.id ?? null));
           noter('agregats', `${persona.id} : ${nomComposant} est ${attendu ? 'servi' : 'retiré'} dans /api/meta/app${illisible ? ` (« ${illisible} » illisible pour un de ses rôles)` : ''}`, attendu === present);

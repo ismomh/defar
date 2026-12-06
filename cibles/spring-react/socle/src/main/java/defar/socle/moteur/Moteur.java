@@ -732,6 +732,60 @@ public final class Moteur {
         return niveauEntite(session, ref, membre, droits -> true);
     }
 
+    /**
+     * Refus d'un chemin au-delà de son premier membre.
+     *
+     * @param chemin  le chemin jusqu'au membre refusé ({@code fournisseur.evaluation})
+     * @param membre  le membre refusé
+     * @param entite  le nom court de son entité
+     * @param inconnu le membre n'existe pas (sinon : il n'est pas lisible)
+     */
+    public record RefusDeChemin(String chemin, String membre, String entite, boolean inconnu) {
+    }
+
+    /**
+     * Suite d'un chemin au-delà de son premier membre ({@code fournisseur.evaluation}), contrôlée sur chaque
+     * entité traversée par une relation vers un enregistrement (le premier membre est contrôlé par
+     * l'appelant). Si la session a des rôles sur l'entité traversée, le membre doit y être lisible : par au
+     * moins un de ces rôles, ou par chacun avec {@code partout} (agrégats). Sans rôle sur elle, seuls une
+     * relation et l'attribut d'affichage sont admis : ce que montre déjà le {@code _display} d'une relation.
+     * Portage de {@code suiteIllisible} du moteur de référence.
+     *
+     * @return le refus, ou {@code null} ({@code id} est toujours admis)
+     */
+    public RefusDeChemin suiteIllisible(Session session, String ref, String chemin, boolean partout) {
+        String[] segments = chemin.split("\\.", -1);
+        Entite depart = modele.entites().get(ref);
+        Membre m = depart == null ? null : depart.membre(segments[0]);
+        for (int i = 1; i < segments.length; i++) {
+            if (m == null || !m.versUn()) {
+                return null;
+            }
+            String cible = m.cible();
+            Entite e = modele.entites().get(cible);
+            String nom = segments[i];
+            if (e == null || nom.equals(Magasin.ID)) {
+                return null;
+            }
+            m = e.membre(nom);
+            String jusque = String.join(".", java.util.Arrays.copyOfRange(segments, 0, i + 1));
+            if (m == null || m.cache()) {
+                return new RefusDeChemin(jusque, nom, e.nom(), true);
+            }
+            if (session.systeme()) {
+                continue;
+            }
+            List<RoleSur> roles = rolesSur(session, cible);
+            Predicate<RoleSur> lit = r -> Acces.niveauDe(r.droits(), nom) != NiveauAcces.NONE;
+            boolean lisible = roles.isEmpty() ? m.estRelation() || nom.equals(e.affichage())
+                    : partout ? roles.stream().allMatch(lit) : roles.stream().anyMatch(lit);
+            if (!lisible) {
+                return new RefusDeChemin(jusque, nom, e.nom(), false);
+            }
+        }
+        return null;
+    }
+
     /** Fonctionnalités ouvertes à la session par ses rôles. */
     public Set<String> fonctionnalitesDe(Session session) {
         Set<String> ouvertes = new LinkedHashSet<>();

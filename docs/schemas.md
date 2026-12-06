@@ -82,6 +82,8 @@ Autres choix :
 - **Registre wf** : `src/wf-registre.json`, copie des composants, attributs et slots de wf, produite par `node scripts/importer-wf.mjs <wf-app.schema.json> <version>`. Le schéma `screen` ne vérifie que la structure ; le validateur vérifie les noms de composants (erreur) et les attributs ou slots inconnus (avertissement, car wf évolue). Un composant préfixé hors `wf-` (ex. `app-planning`) est accepté avec un avertissement.
 - **Messages d'erreur** : les erreurs de schéma sont simplifiées (voir `simplifierErreurs` dans `src/schemas.js`) et certains sous-schémas portent un `message` métier en français.
 - **À faire côté wf** : accepter `field`, `bind`, `transition`, `operation` et `roles`, pour que l'éditeur et le générateur de wf ouvrent directement les écrans de defar.
+- **Agrégats** (décidés le 6 décembre 2026, [`conception-agregats.md`](conception-agregats.md)) : trois attributs de la plateforme, `group` (colonne de regroupement ou liste de 1 à 2, sans doublon, motif `^((day|month|year):)?chemin$`), `measure` (colonne de mesure ou liste de 1 à 8, sans doublon, motif `^(count|(countDistinct|sum|avg|min|max):chemin)$`) et `limit` (entier de 1 à 500). Le motif de `sort` admet les mêmes préfixes. `group` et `limit` exigent `measure` (`dependentRequired`) ; `bind` et `measure` s'excluent (`not`, « un composant affiche soit des enregistrements (bind), soit des agrégats (measure), pas les deux »). Des valeurs restent des chaînes ou des listes de chaînes, pour que l'aller-retour avec l'éditeur de wf ne perde rien. Le schéma ne connaît ni le composant ni le domaine : nombre de regroupements et de mesures par composant, chemins et types sont contrôlés par le validateur (`agregat-composant`, `regroupement-invalide`, `mesure-invalide`…). Cas : `tests/valides/screen/tableau-de-bord-agrege.json` ; `tests/invalides/screen/` `group-sans-measure`, `bind-et-measure`, `trois-regroupements`, `mesure-hors-grammaire`, `limite-zero`, `limite-trop-grande`.
+- **Graphique** : composant `chart` (`wf-chart`, wf 0.9.0 : barres, courbe ou secteurs), registre réimporté.
 
 ## Workflow (type fourni par business-lifecycle)
 
@@ -120,6 +122,10 @@ Décidé le 1er décembre 2026 : les événements sont des fichiers du **noyau**
 
 - **Désignation par le nom** : pas d'identifiant technique caché dans les fichiers. Le renommage est une opération de l'outillage (mise à jour de toutes les références, trace dans l'historique, rejouée à l'intégration) ; voir la section 3 de la spec.
 - **Contraintes du domaine sans `toImplement`** : `constraints` n'accepte plus que les contraintes prédéfinies et `expr`. Une validation non exprimable devient une règle `validation` de `rules.json` portant sur l'entité, **appliquée d'office** à chaque création ou modification. Les autres règles ne s'appliquent que si on les appelle ; une règle du module que rien n'applique (ni appel, ni export, ni point d'extension) déclenche l'avertissement `regle-jamais-appliquee`. Les attributs calculés gardent `toImplement`.
+
+## Clé métier de type date (6 décembre 2026)
+
+Une clé métier (`key` d'une entité) peut être un attribut `text`, `integer` **ou `date`**, obligatoire et unique. Le schéma `domain` ne voit pas le type de l'attribut désigné : sa description le dit, le validateur le contrôle (`cle-invalide`). Une date-heure reste refusée : un même instant a plusieurs écritures, et un instant n'identifie presque jamais seul une chose métier (il faudrait une clé composée).
 
 ## Blocs de l'exécution : cas de test
 

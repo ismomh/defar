@@ -2,6 +2,23 @@
 
 export const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/**
+ * Chemins complets lus par une expression (« fournisseur.evaluation »), sans doublon ; les appels de règle
+ * ne comptent pas (les règles voient tout, par construction).
+ */
+export function cheminsDe(expr, vus = new Set()) {
+  if (Array.isArray(expr)) expr.forEach((e) => cheminsDe(e, vus));
+  else if (estObjet(expr)) {
+    for (const [op, args] of Object.entries(expr)) {
+      if (op === 'var') {
+        const nom = Array.isArray(args) ? args[0] : args;
+        if (typeof nom === 'string' && nom !== '') vus.add(nom);
+      } else cheminsDe(args, vus);
+    }
+  }
+  return vus;
+}
+
 /** Valeur vide : absente, chaîne vide ou liste vide. */
 export const vide = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
