@@ -1,6 +1,7 @@
 // Studio dans un navigateur (Playwright et un clone de wf, sinon ignoré) : conversation avec le moteur
 // simulé, vues métier de la proposition, acceptation dans un brouillon, publication ; étapes du brouillon
-// et retour en arrière ; page « Besoin » (scénarios joués, hypothèse confirmée).
+// et retour en arrière ; vues « écran » et « droits » d'une proposition ; page « Besoin » (scénarios joués,
+// hypothèse confirmée).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -9,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { demarrerStudio } from '../src/studio/serveur.js';
-import { DEMANDE, OPERATIONS, PERIMETRE, SCRIPT_ASSISTANT } from './studio-exemple.js';
+import { DEMANDE, DEMANDE_ECRAN_DROITS, OPERATIONS, OPERATIONS_ECRAN_DROITS, PERIMETRE, SCRIPT_ASSISTANT } from './studio-exemple.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -120,6 +121,50 @@ test('brouillon : étapes et retour en arrière', { skip: raison }, async (t) =>
     await page.getByText('Acceptée puis annulée').waitFor();
     assert.equal(await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').count() >= 1, true);
     assert.equal(await page.locator('.wf-broken').count(), 0);
+    assert.deepEqual(problemes, []);
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('revue : vues « écran » et « droits »', { skip: raison }, async (t) => {
+  const dossier = copie('gestion-salles', 'gestion-salles-vues');
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
+  const appeler = async (chemin, corps) => (await fetch(studio.base + chemin, { method: 'POST', headers: { 'x-defar-jeton': studio.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) })).json();
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const p1 = await appeler('/api/propositions', { demande: DEMANDE_ECRAN_DROITS, perimetre: [{ module: 'reservations', fonctionnalite: 'valider-reservation' }], operations: OPERATIONS_ECRAN_DROITS });
+    const p2 = await appeler('/api/propositions', { demande: 'Préciser le commentaire', perimetre: [{ module: 'reservations', entite: 'Reservation' }], operations: [OPERATIONS[4]] });
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = surveiller(page);
+    await page.goto(`${studio.adresse}#/propositions/${p1.id}`);
+    const ecran = page.locator('[data-vue-ecran="reservation-validation"]');
+    await ecran.waitFor();
+    // Version « après » affichée : le champ ajouté et le bouton renommé, dans un cadre wf-device.
+    assert.equal(await ecran.locator('wf-device').count(), 2, 'avant et après');
+    const apres = ecran.locator('wf-state[label="Après le changement"]');
+    assert.ok(await apres.locator('wf-marker.studio-marque-ajout wf-select').isVisible());
+    assert.ok(await apres.locator('wf-marker.studio-marque-modification wf-button', { hasText: 'Confirmer' }).isVisible());
+    assert.equal(await ecran.locator('wf-specs li').count(), 3);
+    // Version « avant » : le champ retiré, marqué.
+    await ecran.locator('[data-versions-ecran] .wf-states-btns button', { hasText: 'Avant' }).click();
+    const avant = ecran.locator('wf-state[label="Avant"]');
+    assert.ok(await avant.locator('wf-marker.studio-marque-suppression', { hasText: 'Participants' }).isVisible());
+    // Droits : la case accordée de la matrice, les cases changées des droits sur Réservation.
+    const droits = page.locator('[data-vue-droits="reservations"]');
+    assert.equal(await droits.locator('[data-matrice-fonctionnalites] .studio-case-changee').count(), 1);
+    assert.equal(await droits.locator('[data-matrice-fonctionnalites] .studio-case-changee', { hasText: 'accordé' }).count(), 1);
+    assert.equal(await droits.locator('[data-droits-entite="Reservation"] .studio-case-changee').count(), 2);
+    assert.equal(await droits.getByText('avant : création, modification, suppression').count(), 1);
+    assert.equal(await page.locator('.wf-broken').count(), 0);
+
+    // Une proposition qui ne touche ni écran ni droit : aucune de ces vues.
+    await page.goto(`${studio.adresse}#/propositions/${p2.id}`);
+    await page.locator('[data-vue-ecran]').waitFor({ state: 'detached' });
+    await page.locator('[data-vues-metier] wf-card', { hasText: 'Réservation' }).first().waitFor();
+    assert.equal(await page.locator('[data-vue-ecran], [data-vue-droits]').count(), 0);
     assert.deepEqual(problemes, []);
   } finally {
     await nav.close();

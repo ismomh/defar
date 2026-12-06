@@ -353,16 +353,88 @@ ${lignes.join('\n')}
 </wf-card>`;
   }
 
+  // Écrans : le rendu wf (HTML) est calculé et échappé par la plateforme (src/studio/vues-ecrans.js).
+  const MARQUES_ECRAN = {
+    ajout: { variant: 'success', texte: 'Ajouté' }, modification: { variant: 'warning', texte: 'Modifié' },
+    suppression: { variant: 'error', texte: 'Retiré' }, deplacement: { variant: 'info', texte: 'Déplacé' },
+  };
+  /** Texte d'une ligne de wf-specs (« Titre | Détail ») : HTML échappé, « | » protégé, sur une ligne. */
+  const texteSpec = (v) => echapper(String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim()).replace(/\|/g, '\\|');
+  /** Élément d'une liste d'attribut wf (columns="A|B") : « | » et « @ » protégés, sans HTML (l'attribut est échappé à part). */
+  const elementListe = (v) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().replace(/[|@]/g, (c) => `\\${c}`);
+
+  function carteEcran(e) {
+    const versions = e.avant && e.apres
+      ? `<wf-states label="Version" data-versions-ecran>
+    <wf-state label="Après le changement" active>${e.apres}</wf-state>
+    <wf-state label="Avant">${e.avant}</wf-state>
+  </wf-states>`
+      : `<p class="studio-petit">${e.nature === 'ajout' ? 'Nouvel écran :' : 'Écran retiré ; tel qu\'il était :'}</p>${e.apres ?? e.avant ?? ''}`;
+    const specs = e.composants.length
+      ? `<wf-specs title="Ce qui change dans l'écran">\n${e.composants.map((c) => `<wf-badge variant="${MARQUES_ECRAN[c.nature]?.variant ?? 'neutral'}">${texteSpec(MARQUES_ECRAN[c.nature]?.texte ?? c.nature)}</wf-badge> | ${texteSpec(c.resume)}`).join('\n')}\n</wf-specs>`
+      : '';
+    return `<wf-card title="${echapper(`Écran : ${e.titre}`)}" subtitle="${echapper(`${e.module} · ${e.fonctionnaliteLabel ?? e.fonctionnalite}`)}" data-vue-ecran="${echapper(e.ecran)}">
+  ${e.nature !== 'modification' ? `<div slot="actions">${badgeMarque(e.nature)}</div>` : ''}
+  ${versions}
+  ${specs}
+  ${e.proprietes?.length ? `<p class="studio-petit">${echapper(e.proprietes.join(' ; '))}</p>` : ''}
+</wf-card>`;
+  }
+
+  // Droits : matrice rôles × fonctionnalités et rôles × entité, cases changées marquées (src/studio/vues-droits.js).
+  const BADGES_ROLE = { ajout: 'Rôle ajouté', suppression: 'Rôle retiré', modification: 'Rôle renommé' };
+  /** Rôle d'une ligne ; badge pour un rôle ajouté ou retiré (et renommé dans la matrice). */
+  const caseRole = (l, { renomme = false } = {}) => {
+    const m = l.marque === 'modification' && !renomme ? null : l.marque;
+    return `${cellule(l.label)}${m ? ` <wf-badge variant="${MARQUES[m].variant}">${BADGES_ROLE[m]}</wf-badge>` : ''}`;
+  };
+  const COLONNES_DROITS = [['acces', 'Accès'], ['operations', 'Opérations'], ['filtre', 'Données visibles'], ['masques', 'Attributs masqués'], ['exceptions', 'Autres exceptions']];
+
+  function matriceFonctionnalites(m) {
+    const colonnes = ['Rôle', ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)];
+    const lignes = m.lignes.map((l) => `    ${caseRole(l, { renomme: true })} | ${l.cases.map((c) => (c.marque
+      ? `<span class="studio-case-changee"><strong>${c.apres ? 'Oui' : 'Non'}</strong> <wf-badge variant="${c.marque === 'accorde' ? 'success' : 'error'}">${c.marque === 'accorde' ? 'accordé' : 'retiré'}</wf-badge></span>`
+      : (c.apres ? 'Oui' : '—'))).join(' | ')}`);
+    return `<wf-heading level="3" title="Rôles et fonctionnalités" subtitle="Qui accède à quoi (roles.json)"></wf-heading>
+  <wf-table columns="${echapper(colonnes.map(elementListe).join('|'))}" data-matrice-fonctionnalites>
+${lignes.join('\n')}
+  </wf-table>`;
+  }
+
+  function tableDroitsEntite(e) {
+    const lignes = e.lignes.map((l) => `    ${caseRole(l)} | ${COLONNES_DROITS.map(([k]) => {
+      if (!l.apres) return `<span class="studio-annulee">${cellule(l.avant?.[k])}</span>`;
+      if (!l.changees.includes(k)) return cellule(l.apres[k]);
+      return `<span class="studio-case-changee"><strong>${cellule(l.apres[k])}</strong> <wf-badge variant="warning">modifié</wf-badge> <span class="studio-petit">avant : ${cellule(l.avant?.[k] ?? 'aucun droit')}</span></span>`;
+    }).join(' | ')}`);
+    return `<wf-heading level="3" title="${echapper(`Droits sur ${e.label}`)}" subtitle="${echapper(`${e.module}:${e.entite} · par rôle, après le changement ; l'état d'avant est rappelé dans les cases changées`)}"></wf-heading>
+  <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)].join('|'))}" data-droits-entite="${echapper(e.entite)}">
+${lignes.join('\n')}
+  </wf-table>`;
+  }
+
+  function carteDroits(d) {
+    return `<wf-card title="${echapper(`Droits : ${d.label}`)}" subtitle="${echapper(`module ${d.module}`)}" data-vue-droits="${echapper(d.module)}">
+  ${d.fonctionnalites ? matriceFonctionnalites(d.fonctionnalites) : ''}
+  ${d.entites.map(tableDroitsEntite).join('\n')}
+</wf-card>`;
+  }
+
   function sectionVuesMetier() {
     const v = etat.vues;
     if (!v) return '';
     if (v.indisponible) return `<wf-alert variant="info" title="Vues métier indisponibles">${echapper(v.indisponible)}</wf-alert>`;
-    if (!v.entites.length && !v.workflows.length) return '';
+    const ecrans = v.ecrans ?? [];
+    const droits = v.droits ?? [];
+    if (!v.entites.length && !v.workflows.length && !ecrans.length && !droits.length) return '';
     return `<div class="studio-vues" data-vues-metier>
-<wf-heading level="2" title="Ce que le changement donne" subtitle="Fiches des entités touchées et cycles de vie, avant et après${v.sur ? ' (recalculés sur l\'état courant)' : ''}"></wf-heading>
+<wf-heading level="2" title="Ce que le changement donne" subtitle="Entités, cycles de vie, écrans et droits touchés, avant et après${v.sur ? ' (recalculés sur l\'état courant)' : ''}"></wf-heading>
 ${v.entites.map(ficheEntite).join('\n')}
 ${v.workflows.map(diagrammeWorkflow).join('\n')}
 ${v.workflows.length ? '<p class="studio-petit">Légende des diagrammes : <strong>+État</strong> nouveau, <strong>!État</strong> final, flèche épaisse = transition modifiée, flèche pointillée = transition ajoutée ; les états touchés sont mis en évidence.</p>' : ''}
+${ecrans.map(carteEcran).join('\n')}
+${ecrans.some((e) => e.composants.length) ? '<p class="studio-petit">Légende des écrans : rendus tels qu\'écrits, sans données (rangées fictives) ; pastilles numérotées <span class="studio-legende studio-marque-ajout">ajouté</span> <span class="studio-legende studio-marque-modification">modifié</span> <span class="studio-legende studio-marque-deplacement">déplacé</span> <span class="studio-legende studio-marque-suppression">retiré (version « Avant »)</span>.</p>' : ''}
+${droits.map(carteDroits).join('\n')}
 </div>`;
   }
 

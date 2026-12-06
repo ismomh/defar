@@ -133,6 +133,8 @@ Corrigé le 5 décembre 2026 : les `uses` d'une dépendance (`dependsOn`) cherch
 
 `comparer(avant, apres, { journal })` renvoie la liste des changements : `{ nature, bloc, fichier, chemin, resume, details?, technique? }`, avec `nature` parmi `ajout`, `suppression`, `modification`, `renommage`. Les résumés sont calculés à partir des métadonnées et de leurs libellés, de façon déterministe, jamais rédigés par l'IA. Ils parlent du modèle (libellés des entités, attributs, rôles, états, composants), jamais de pointeurs JSON, avec de vrais pluriels :
 
+`marquesEcran(apres, fichier, docAvant, docApres)` rend, pour un écran modifié, les composants concernés par chaque changement (`{ nature: ajout | suppression | modification | deplacement, avant, apres, resume }`, `avant` et `apres` étant les nœuds eux-mêmes dans chaque version), avec le même appariement que les résumés : c'est ce qui place les pastilles de la vue « écran » du studio ([`studio.md`](studio.md)).
+
 - « Ajout de l'entité « Motif de rejet », liste de référence, 2 attributs. »
 - « Ajout de l'attribut « motif de rejet » à « Réservation » : liste de référence « Motif de rejet ». »
 - « Modification de l'attribut « objet » de « Réservation » : longueur maximale : 200 → 250 ; devient unique. »

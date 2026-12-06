@@ -576,6 +576,9 @@ function decrireLignes(L, module, entite, avant = [], apres = [], base, deQuoi, 
 /** Changements d'un écran : propriétés de l'écran, puis composants ajoutés, retirés ou modifiés. */
 function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
   const bloc = 'ecrans';
+  // ctx.marquer(nature, noeudAvant, noeudApres, resume) : composants concernés par chaque changement, pour
+  // les mettre en évidence dans le rendu de l'écran (vue métier « écran » du studio).
+  const marquer = ctx.marquer ?? (() => {});
   const titre = titreEcran(apres.title ? apres : avant, fichier, ctx);
   const lisibleEcran = (k, v) => (k === 'entity' ? L.entite(module, v) : k === 'roles' && Array.isArray(v) ? v.map((r) => L.role(module, r)) : v);
   const proprietes = phrasesProprietes(PROPRIETES_ECRAN, avant, apres, { ignorer: ['content'], lisible: lisibleEcran });
@@ -670,7 +673,9 @@ function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
   function comparerNoeud(x, y, ancetresA, ancetresB, chemin) {
     const type = typeNoeud(y);
     if (!estNoeud(x) || !estNoeud(y)) {
-      evenements.push({ op: 'direct', changement: { nature: 'modification', bloc, fichier, chemin, resume: `Contenu modifié ${lieu(apres, ancetresB)}.`, technique: technique(x, y, ...chemin.slice(1).split('/')) } });
+      const resume = `Contenu modifié ${lieu(apres, ancetresB)}.`;
+      evenements.push({ op: 'direct', changement: { nature: 'modification', bloc, fichier, chemin, resume, technique: technique(x, y, ...chemin.slice(1).split('/')) } });
+      if (ancetresA.length && ancetresB.length) marquer('modification', ancetresA.at(-1), ancetresB.at(-1), resume);
       return;
     }
     const [px, py] = [proprietesNoeud(x), proprietesNoeud(y)];
@@ -679,9 +684,10 @@ function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
     if (phrases.length) {
       const [, genre] = nomComposant(type);
       const sansEnfants = (n) => ({ ...proprietesNoeud(n), content: Array.isArray(proprietesNoeud(n).content) ? undefined : proprietesNoeud(n).content, slots: undefined });
-      evenements.push({ op: 'direct', changement: { nature: 'modification', bloc, fichier, chemin,
-        resume: `${premiereMajuscule(decrireComposant(L, module, avant, x, ancetresA))} ${accord('modifié', genre)} ${lieu(apres, ancetresB)} (${phrases.join(' ; ')}).`,
+      const resume = `${premiereMajuscule(decrireComposant(L, module, avant, x, ancetresA))} ${accord('modifié', genre)} ${lieu(apres, ancetresB)} (${phrases.join(' ; ')}).`;
+      evenements.push({ op: 'direct', changement: { nature: 'modification', bloc, fichier, chemin, resume,
         technique: technique(sansEnfants(x), sansEnfants(y), ...chemin.slice(1).split('/'), type) } });
+      marquer('modification', x, y, resume);
     }
     const [sx, sy] = [sousListes(x), sousListes(y)];
     for (const cle of new Set([...Object.keys(sx), ...Object.keys(sy)])) {
@@ -710,14 +716,15 @@ function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
       const ou = dansA === dansB
         ? `au sein ${deA ? `${deA} ` : ''}de l'écran ${titre}`
         : `${deA ?? 'du corps'} ${dansB ? dansB.replace(/^dans /, 'vers ') : 'vers le corps'} de l'écran ${titre}`;
-      sortie({ nature: 'modification', bloc, fichier, chemin: a.chemin, resume: `${quoi} ${accord('déplacé', genre)} ${ou}.`,
-        technique: [`${e.chemin} retiré`, `${a.chemin} ajouté`] });
+      const resume = `${quoi} ${accord('déplacé', genre)} ${ou}.`;
+      sortie({ nature: 'modification', bloc, fichier, chemin: a.chemin, resume, technique: [`${e.chemin} retiré`, `${a.chemin} ajouté`] });
+      marquer('deplacement', e.noeud, a.noeud, resume);
       continue;
     }
     const ajout = e.op === 'ajout';
-    sortie({ nature: e.op, bloc, fichier, chemin: e.chemin,
-      resume: `${quoi} ${accord(ajout ? 'ajouté' : 'retiré', genre)} ${lieu(e.ecran, e.ancetres, ajout ? 'dans' : 'de')}${contenu(e.ecran, e.noeud, e.ancetres)}.`,
-      technique: [`${e.chemin} ${ajout ? 'ajouté' : 'retiré'}`] });
+    const resume = `${quoi} ${accord(ajout ? 'ajouté' : 'retiré', genre)} ${lieu(e.ecran, e.ancetres, ajout ? 'dans' : 'de')}${contenu(e.ecran, e.noeud, e.ancetres)}.`;
+    sortie({ nature: e.op, bloc, fichier, chemin: e.chemin, resume, technique: [`${e.chemin} ${ajout ? 'ajouté' : 'retiré'}`] });
+    marquer(e.op, ajout ? null : e.noeud, ajout ? e.noeud : null, resume);
   }
 }
 
@@ -957,6 +964,20 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
     ? [...(sorte === 'app' ? phrasesManifeste(avant, apres) : []), ...phrasesProprietes(PROPRIETES_DIVERSES, avant, apres, { ignorer })]
     : [pluriel(diff.length, 'changement')];
   sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom}${deuxPoints(phrases)}.`, technique: diff });
+}
+
+/**
+ * Composants d'un écran concernés par le changement entre deux versions du fichier (même appariement que
+ * les résumés) : [{ nature: 'ajout' | 'suppression' | 'modification' | 'deplacement', avant, apres, resume }],
+ * avant et apres étant les nœuds eux-mêmes (identité d'objet) dans chaque version, ou null.
+ * Les libellés viennent de l'espace « après ».
+ */
+export function marquesEcran(apres, fichier, docAvant, docApres) {
+  const marques = [];
+  const { module } = sorteDeFichier(fichier);
+  const L = libelles(lecteurEspace(apres));
+  comparerEcran(L, module, fichier, docAvant, docApres, () => {}, { marquer: (nature, a, b, resume) => marques.push({ nature, avant: a, apres: b, resume }) });
+  return marques;
 }
 
 /**

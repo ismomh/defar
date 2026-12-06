@@ -26,3 +26,13 @@ wf-table .studio-technique { margin-top: 0; }
 .studio-resumes-etape { margin: 4px 0; }
 .studio-resumes-etape > div::before { content: '• '; }
 .studio-resumes-etape > div + div { margin-top: 2px; }
+/* Vue « écran » : composants marqués (wf-marker) selon la nature du changement ; la pastille garde la couleur de wf-specs. */
+.studio-marque > .wf-marker-wrap { outline: 2px solid var(--studio-marque); outline-offset: 4px; border-radius: 4px; }
+.studio-marque-ajout { --studio-marque: var(--wf-success, #2e7d32); }
+.studio-marque-modification { --studio-marque: var(--wf-warning, #c77700); }
+.studio-marque-deplacement { --studio-marque: var(--wf-info, #1f5fbf); }
+.studio-marque-suppression { --studio-marque: var(--wf-error, #b91c1c); }
+.studio-marque-suppression > .wf-marker-wrap { outline-style: dashed; opacity: 0.75; }
+.studio-legende { border-bottom: 3px solid var(--studio-marque); padding: 0 2px; }
+.studio-case-changee strong { color: var(--wf-text, inherit); }
+[data-vue-ecran] wf-device { display: block; margin: 8px 0; }

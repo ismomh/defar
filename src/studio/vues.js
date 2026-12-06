@@ -3,9 +3,13 @@
 // diagramme d'états de chaque workflow touché, avant et après, au format de wf-flow (wf 0.8.0) :
 //   boîtes : « +Nom » nouvel état, « *Nom » état concerné par un changement, « !Nom » état final ;
 //   flèches : « ~> » transition ajoutée, « => » transition modifiée (après) ou modifiée/retirée (avant).
+// S'y ajoutent les écrans touchés (rendu wf avant et après, composants marqués) et les droits touchés
+// (matrice rôles × fonctionnalités, rôles × entité).
 // Tout est calculé par la plateforme à partir des deux états du modèle, jamais par l'IA.
 import { comparer, TYPES } from '../comparaison.js';
 import { lecteurEspace, libelles } from '../lieux.js';
+import { rendusEcrans } from './vues-ecrans.js';
+import { vuesDroits } from './vues-droits.js';
 
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plusieurs', manyToMany: 'plusieurs vers plusieurs', oneToOne: 'une vers une' };
@@ -162,8 +166,17 @@ export function diagrammesWorkflows(avant, apres, changements = comparer(avant, 
   return resultats;
 }
 
-/** Vues métier d'un changement entre deux espaces. */
+/**
+ * Vues métier d'un changement entre deux espaces : fiches d'entité, cycles de vie, écrans (rendu wf avant et
+ * après, src/studio/vues-ecrans.js) et droits (src/studio/vues-droits.js). Seuls les fichiers des modules
+ * (domaine, workflows, écrans, rôles, descripteurs) sont lus : jamais le jeu d'essai ni ses scénarios.
+ */
 export function vuesMetier(avant, apres) {
   const changements = comparer(avant, apres);
-  return { entites: fichesEntites(avant, apres, changements), workflows: diagrammesWorkflows(avant, apres, changements) };
+  return {
+    entites: fichesEntites(avant, apres, changements),
+    workflows: diagrammesWorkflows(avant, apres, changements),
+    ecrans: rendusEcrans(avant, apres, changements),
+    droits: vuesDroits(avant, apres),
+  };
 }

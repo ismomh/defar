@@ -223,7 +223,9 @@ test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélec
     assert.equal(await page.getByText('Hors périmètre', { exact: true }).count(), 1);
     assert.equal(await page.getByText('Ajouté par hypothèse', { exact: true }).count(), 1);
     // Résumés en termes du modèle ; les pointeurs JSON ne sont que dans le détail technique, replié.
-    assert.equal(await page.getByText('Champ « Motif de rejet » ajouté dans la carte « Détail » de l\'écran « Réservations à valider ».', { exact: true }).count(), 1);
+    // (la vue « écran » le reprend dans sa liste des changements : on compte dans les lignes)
+    assert.equal(await page.locator('[data-ligne]').getByText('Champ « Motif de rejet » ajouté dans la carte « Détail » de l\'écran « Réservations à valider ».', { exact: true }).count(), 1);
+    assert.equal(await page.locator('[data-vue-ecran] wf-specs').getByText('Champ « Motif de rejet » ajouté', { exact: false }).count(), 1);
     assert.equal(await page.getByText('La transition « Rejeter » exige désormais « Motif de rejet ».', { exact: true }).count(), 1);
     assert.equal(await page.locator('details.studio-technique').count(), 6);
     assert.equal(await page.locator('details.studio-technique[open]').count(), 0);

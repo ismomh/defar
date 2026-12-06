@@ -3,8 +3,8 @@
 // Sur des copies temporaires de examples/gestion-salles et examples/conges, studio photographié
 // (deviceScaleFactor 2) : tableau de bord, revue de la proposition d'exemple (tests/studio-exemple.js),
 // après acceptation ; conversation avec l'assistant (moteur simulé, même proposition), vues métier,
-// brouillon, étapes du brouillon après un retour en arrière ; page « Besoin » de conges avec ses scénarios
-// joués. Demande Playwright et wf.
+// brouillon, étapes du brouillon après un retour en arrière ; vues « écran » et « droits » d'une proposition ;
+// page « Besoin » de conges avec ses scénarios joués. Demande Playwright et wf.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { demarrerStudio } from '../src/studio/serveur.js';
 import { ouvrirSession } from '../src/assistant/outils.js';
-import { DEMANDE, OPERATIONS, PERIMETRE, SCRIPT_ASSISTANT } from '../tests/studio-exemple.js';
+import { DEMANDE, DEMANDE_ECRAN_DROITS, OPERATIONS, OPERATIONS_ECRAN_DROITS, PERIMETRE, SCRIPT_ASSISTANT } from '../tests/studio-exemple.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const { values: o } = parseArgs({ options: { wf: { type: 'string' }, sortie: { type: 'string', default: join(racine, 'docs/captures/studio') } } });
@@ -87,6 +87,16 @@ try {
   await page.getByText('revenu à l\'étape 1').waitFor();
   await attendre();
   await page.locator('[data-etapes]').screenshot({ path: join(sortie, '9-brouillon-etapes.png') });
+
+  // Vues « écran » et « droits » d'une proposition qui touche l'écran de validation et les rôles.
+  const studio4 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-vues'), { catalogue, wf, moteur: 'simule' });
+  ouverts.push(studio4);
+  const p4 = await (await fetch(`${studio4.base}/api/propositions`, { method: 'POST', headers: { 'x-defar-jeton': studio4.jeton, 'content-type': 'application/json' },
+    body: JSON.stringify({ demande: DEMANDE_ECRAN_DROITS, perimetre: [{ module: 'reservations', fonctionnalite: 'valider-reservation' }], operations: OPERATIONS_ECRAN_DROITS }) })).json();
+  await page.goto(`${studio4.adresse}#/propositions/${p4.id}`);
+  await page.locator('[data-vue-ecran]').waitFor();
+  await attendre();
+  await page.locator('[data-vues-metier]').screenshot({ path: join(sortie, '10-vues-ecran-droits.png') });
 
   // Page « Besoin » de conges, scénarios joués.
   const studio3 = await demarrerStudio(copie('conges'), { catalogue, wf, moteur: 'simule' });

@@ -29,3 +29,19 @@ export const SCRIPT_ASSISTANT = [
   { questions: [{ question: 'Donnez un exemple de rejet avec le motif « autre » : que saisit le valideur ?', exemple: 'salle en travaux' }] },
   { reponse: 'Proposition préparée : liste des motifs, relation, transition et écran ; la ligne sur le commentaire est une hypothèse.' },
 ];
+
+/**
+ * Proposition qui touche un écran et des droits (vues métier « écran » et « droits ») : sur l'écran
+ * « Réservations à valider », un champ ajouté, un champ retiré et un bouton renommé ; le demandeur
+ * accède à « Gérer les salles », le directeur ne voit plus le commentaire et le demandeur ne supprime plus.
+ */
+const ECRAN_VALIDATION = 'modules/reservations/features/valider-reservation/screens/reservation-validation.json';
+export const DEMANDE_ECRAN_DROITS = 'Le valideur choisit la salle dans le détail et confirme ; le directeur ne voit plus le commentaire.';
+export const OPERATIONS_ECRAN_DROITS = [
+  { op: 'ajouter', fichier: ECRAN_VALIDATION, chemin: '/content/1/columns/content/1/card/content/-', valeur: { field: { bind: 'salle' } }, pourquoi: 'le valideur peut changer de salle' },
+  { op: 'supprimer', fichier: ECRAN_VALIDATION, chemin: '/content/1/columns/content/1/card/content/2', pourquoi: 'le nombre de participants ne sert pas à valider' },
+  { op: 'remplacer', fichier: ECRAN_VALIDATION, chemin: '/content/1/columns/content/1/card/slots/footer/1/button/content', valeur: 'Confirmer', pourquoi: 'vocabulaire du service' },
+  { op: 'accorderFonctionnalite', module: 'reservations', role: 'demandeur', fonctionnalite: 'gerer-salles', pourquoi: 'consulter les salles' },
+  { op: 'modifierDroits', module: 'reservations', role: 'directeur', entite: 'Reservation', attributs: { commentaire: 'none' }, pourquoi: 'le commentaire reste entre le demandeur et le gestionnaire' },
+  { op: 'modifierDroits', module: 'reservations', role: 'demandeur', entite: 'Reservation', suppression: false, pourquoi: 'une réservation ne se supprime plus, elle s\'annule' },
+];

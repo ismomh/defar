@@ -107,6 +107,9 @@ describe('conversation dans le studio', () => {
       assert.equal(vues.entites[0].relations.find((r) => r.nom === 'motifRejet').marque, 'ajout');
       assert.equal(vues.workflows[0].transitions.find((t) => t.id === 'rejeter').marque, 'modification');
       assert.match(vues.workflows[0].apres, /\*Soumise => \*!Rejetée : Rejeter/);
+      assert.deepEqual(vues.ecrans.map((e) => [e.ecran, e.composants.map((c) => c.nature)]), [['reservation-validation', ['ajout']]]);
+      assert.match(vues.ecrans[0].apres, /<wf-select label="Motif de rejet"><\/wf-select>/);
+      assert.deepEqual(vues.droits, [], 'la proposition ne touche aucun droit');
 
       // Acceptation dans un brouillon : le projet n'est pas touché.
       const domaineAvant = readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8');

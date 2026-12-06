@@ -166,7 +166,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const { espace: apres } = appliquerOperations(espace, ops);
       return { ...vuesMetier(espace, apres), ...(p.statut !== 'en attente' ? { sur: 'état courant' } : {}) };
     } catch (e) {
-      return { entites: [], workflows: [], indisponible: `les opérations ne s'appliquent plus à l'état courant (${e.message})` };
+      return { entites: [], workflows: [], ecrans: [], droits: [], indisponible: `les opérations ne s'appliquent plus à l'état courant (${e.message})` };
     }
   }
 
