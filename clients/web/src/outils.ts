@@ -56,3 +56,10 @@ export function telecharger(contenu: Blob, nom: string): void {
   lien.remove();
   window.setTimeout(() => URL.revokeObjectURL(adresse), 1000);
 }
+
+/** Initiales d'un nom, pour un avatar (coquille, connexion et écrans). */
+export function initiales(nom: string): string {
+  const mots = nom.trim().split(/\s+/).filter(Boolean);
+  if (mots.length === 0) return '?';
+  return (mots.length === 1 ? mots[0]!.slice(0, 2) : `${mots[0]![0]}${mots[mots.length - 1]![0]}`).toUpperCase();
+}

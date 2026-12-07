@@ -176,7 +176,7 @@ export function Champ({ c }: { c: Composant }) {
         extra={dejaSaisi === null ? champ.aide ?? undefined : undefined}
       >
         {corps}
-        {dejaSaisi !== null ? <LienModifier etape={dejaSaisi} libelle={champ.libelle} /> : null}
+        {dejaSaisi !== null && !champ.lectureSeule ? <LienModifier etape={dejaSaisi} libelle={champ.libelle} /> : null}
       </Form.Item>
     </div>
   );

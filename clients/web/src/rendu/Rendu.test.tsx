@@ -97,6 +97,15 @@ describe('composants statiques', () => {
     expect((container.querySelector('.ant-picker input') as HTMLInputElement).placeholder).toBe('jj/mm/aaaa');
   });
 
+  it('dessine une liste écrite dans l’écran : contenu, ou rows écrites dans une chaîne ou une liste', () => {
+    const ecrites = (n: unknown) => [...dessiner([n]).container.querySelectorAll('.df-liste-titre')].map((e) => e.textContent);
+    expect(ecrites({ list: 'Awa | Comité\nKoffi | Revue' })).toEqual(['Awa', 'Koffi']);
+    expect(ecrites({ list: { rows: 'Simple|Liste' } })).toEqual(['Simple', 'Liste']);
+    expect(ecrites({ list: { rows: ['Awa | Comité', 'Koffi'] } })).toEqual(['Awa', 'Koffi']);
+    // rows numérique : lignes fictives de la maquette, rien à montrer dans une application.
+    expect(ecrites({ list: { rows: 3 } })).toEqual([]);
+  });
+
   it('dessine un tableau écrit dans l’écran et des onglets', () => {
     const { container } = dessiner([
       { table: { columns: 'Salle|Capacité', content: [['Baobab', 12], 'Fromager | 8'] } },
@@ -260,9 +269,10 @@ describe('ajouts de la plateforme', () => {
 
   it("compte les enregistrements d'un indicateur lié à une règle de filtre", async () => {
     const { container, appels } = dessiner([{ kpi: { label: 'En cours', entity: 'atelier:Commande', filter: 'atelier:enCours' } }], {
-      entite: null, reponses: { 'GET /api/data/atelier/Commande': { items: [], page: 1, size: 1, total: 7 } },
+      entite: null, reponses: { 'GET /api/data/atelier/Commande/aggregate': { entity: 'atelier:Commande', columns: [{ key: 'count', kind: 'measure', function: 'count', type: 'integer' }], rows: [{ count: 7 }], total: 1, truncated: false } },
     });
     await waitFor(() => expect(container.querySelector('.df-indicateur')?.textContent).toContain('7'));
-    expect(appels.some((a) => a.includes('filter={"rule":"atelier:enCours"}'))).toBe(true);
+    // Compté par le serveur, sans lire de ligne.
+    expect(appels.some((a) => a.includes('/aggregate') && a.includes('measure=count') && a.includes('filter={"rule":"atelier:enCours"}'))).toBe(true);
   });
 });

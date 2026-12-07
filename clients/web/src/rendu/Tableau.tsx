@@ -7,13 +7,13 @@ import { Alert, App, Avatar, Button, DatePicker, Empty, Input, Pagination, Selec
 import { RightOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { estErreurApi } from '../api/client';
-import type { Enregistrement, Lien, Membre, MetaApplication, ParametresDeListe, Reference } from '../api/types';
+import type { Enregistrement, Lien, Membre, MetaApplication, ParametresDAgregat, ParametresDeListe, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
 import { colonnesLiees, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
-import { cles, telecharger, useDiffere } from '../outils';
+import { cles, initiales, telecharger, useDiffere } from '../outils';
 import { etapeDejaSaisie, LienModifier, TableauDeComposition, ValeurLue } from './Champ';
 import { useAssistant, useEcran } from './contexte';
 import { icone } from './icones';
@@ -478,24 +478,32 @@ export function ListeDeDonnees({ c }: { c: Composant }) {
   );
 }
 
-/** Initiales d'un nom, pour un avatar. */
-export function initiales(nom: string): string {
-  const mots = nom.trim().split(/\s+/).filter(Boolean);
-  if (mots.length === 0) return '?';
-  return (mots.length === 1 ? mots[0]!.slice(0, 2) : `${mots[0]![0]}${mots[mots.length - 1]![0]}`).toUpperCase();
-}
+export { initiales };
 
-/** Nombre d'enregistrements d'une entité, restreint par une règle de filtre : la valeur d'un indicateur. */
+/**
+ * Nombre d'enregistrements d'une entité, restreint par une règle de filtre : la valeur d'un indicateur
+ * compté sans measure. Calculé par le serveur (GET …/aggregate?measure=count), sans lire de ligne.
+ */
 export function useDecompte(entite: Reference | null, regle: string | undefined): { total: number | null; chargement: boolean; erreur: boolean } {
   const { api } = useSocle();
   const { cle, meta } = useApplication();
-  const parametres = useMemo<ParametresDeListe>(() => ({ size: 1, filter: regle ? { rule: regle } : undefined }), [regle]);
+  const parametres = useMemo<ParametresDAgregat>(() => ({ measure: ['count'], filter: regle ? { rule: regle } : undefined }), [regle]);
   const lisible = entite !== null && meta.entities[entite] !== undefined;
   const lecture = useQuery({
-    queryKey: cles.liste(cle, entite ?? '', parametres),
-    queryFn: ({ signal }) => api.lister(entite!, parametres, signal),
+    queryKey: cles.agregat(cle, entite ?? '', parametres),
+    queryFn: async ({ signal }) => {
+      try {
+        const valeur = (await api.agreger(entite!, parametres, signal)).rows[0]?.count;
+        return typeof valeur === 'number' ? valeur : 0;
+      } catch (e) {
+        // Un filtre que l'agrégat ne sait pas traduire en requête (400, docs/contrat-api.md, « Agrégat ») :
+        // la liste, qui accepte toute règle, donne le même nombre.
+        if (!estErreurApi(e) || e.status !== 400) throw e;
+        return (await api.lister(entite!, { size: 1, filter: parametres.filter }, signal)).total;
+      }
+    },
     enabled: lisible,
     retry: false,
   });
-  return { total: lecture.data?.total ?? null, chargement: lisible && lecture.isPending, erreur: !lisible || lecture.isError };
+  return { total: lecture.data ?? null, chargement: lisible && lecture.isPending, erreur: !lisible || lecture.isError };
 }

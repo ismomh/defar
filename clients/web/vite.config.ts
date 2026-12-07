@@ -13,7 +13,19 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
-    chunkSizeWarningLimit: 2000,
+    // Découpage (docs/client-web.md, « Découpage du paquet ») : les pages et les composants lourds sont
+    // chargés à la demande (import() dans App.tsx et rendu/index.ts) ; React, le routeur et TanStack
+    // Query, chargés par toutes les pages et rarement mis à jour, forment un morceau à part que le
+    // navigateur garde en cache d'une version du client à l'autre. Ant Design n'est pas regroupé : un
+    // groupe le chargerait en entier dès la page de connexion, tableaux et calendriers compris.
+    chunkSizeWarningLimit: 1200,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|@tanstack)[\\/]/ }],
+        },
+      },
+    },
   },
   server: {
     host: '127.0.0.1',

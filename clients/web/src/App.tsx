@@ -1,9 +1,9 @@
 // Démarrage du client : métadonnées publiques, session, puis l'application telle que la voit
 // l'utilisateur connecté. Le thème, la langue et les formats viennent du serveur.
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
-import { Alert, App as Antd, Button, ConfigProvider, Empty, Spin } from 'antd';
+import { Alert, App as Antd, Button, ConfigProvider, Empty, Skeleton, Spin } from 'antd';
 import frFR from 'antd/locale/fr_FR';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
@@ -14,9 +14,7 @@ import { adresses, ContexteApplication, ContexteSocle, useApplication, useSocle,
 import { Connexion } from './coquille/Connexion';
 import { Coquille, premiereEntree } from './coquille/Coquille';
 import { PageNotifications } from './coquille/Notifications';
-import { PageTaches } from './coquille/Taches';
 import { ErreurDeRoute, PageDErreur } from './ecrans/Erreurs';
-import { PageEcran } from './ecrans/PageEcran';
 import { deviseValide } from './formats/nombres';
 import { fuseauValide } from './formats/dates';
 import type { Regionalisation } from './modele/valeurs';
@@ -25,6 +23,12 @@ import { perteDeSession, type FournisseurDeSession } from './session/fournisseur
 import { creerGestionnaireOidc, SessionOidc } from './session/oidc';
 
 dayjs.locale('fr');
+
+// Pages chargées à la demande (docs/client-web.md, « Découpage du paquet ») : la page de connexion et la
+// coquille n'en paient pas le poids ; le morceau d'une page est téléchargé à la première visite.
+const PageEcran = lazy(() => import('./ecrans/PageEcran').then((m) => ({ default: m.PageEcran })));
+const PageTaches = lazy(() => import('./coquille/Taches').then((m) => ({ default: m.PageTaches })));
+const differee = (page: ReactNode) => <Suspense fallback={<Skeleton active paragraph={{ rows: 8 }} className="df-attente-de-page" />}>{page}</Suspense>;
 
 /** Langue, fuseau et devise de l'application, avec des replis sûrs. */
 export function regionalisation(publique: Pick<MetaPublique, 'locale'>): Regionalisation {
@@ -151,10 +155,10 @@ function ApplicationDe({ cle }: { cle: string }) {
       errorElement: <ErreurDeRoute />,
       children: [
         { index: true, element: <Accueil /> },
-        { path: 'e/:module/:ecran', element: <PageEcran /> },
-        { path: 'e/:module/:ecran/nouveau', element: <PageEcran creation /> },
-        { path: 'e/:module/:ecran/:id', element: <PageEcran /> },
-        { path: 'taches', element: <PageTaches /> },
+        { path: 'e/:module/:ecran', element: differee(<PageEcran />) },
+        { path: 'e/:module/:ecran/nouveau', element: differee(<PageEcran creation />) },
+        { path: 'e/:module/:ecran/:id', element: differee(<PageEcran />) },
+        { path: 'taches', element: differee(<PageTaches />) },
         { path: 'notifications', element: <PageNotifications /> },
         { path: '*', element: <PageDErreur sorte="introuvable" /> },
       ],

@@ -1,18 +1,19 @@
 // Coquille de l'application : barre du haut, menu latéral par groupes, fil d'Ariane, contenu.
 // Tout vient des métadonnées : nom, menu, utilisateur ; rien n'est propre à une application.
-import { useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu } from 'antd';
 import { CarryOutOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import type { EntreeDeMenu, GroupeDeMenu, MetaApplication, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
-import { cles } from '../outils';
+import { cles, initiales } from '../outils';
 import { icone } from '../rendu/icones';
 import { normaliserEcran, parcourir } from '../rendu/noeuds';
-import { initiales } from '../rendu/Tableau';
-import { BarreDEssai } from '../essai/BarreDEssai';
 import { Cloche } from './Notifications';
+
+// La barre du mode essai n'est téléchargée que par une application à l'essai.
+const BarreDEssai = lazy(() => import('../essai/BarreDEssai').then((m) => ({ default: m.BarreDEssai })));
 
 const RAFRAICHISSEMENT = 30_000;
 
@@ -106,7 +107,7 @@ export function Coquille() {
   const nom = meta.app.label ?? meta.app.name;
   return (
     <div className="df-application">
-      {publique.trial ? <BarreDEssai /> : null}
+      {publique.trial ? <Suspense fallback={null}><BarreDEssai /></Suspense> : null}
       <a className="df-evitement" href="#df-contenu">Aller au contenu</a>
       <Layout className="df-coquille">
         <Layout.Header className="df-entete">

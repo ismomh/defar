@@ -44,7 +44,8 @@ a.df-cal-element:hover { color: #1c2530; background: color-mix(in srgb, var(--df
 /* Liste : les jours non vides, puis leurs éléments. */
 .df-cal-liste { list-style: none; margin: 0; padding: 0; }
 .df-cal-liste > li + li { margin-top: 12px; }
-.df-cal-liste h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; text-transform: capitalize; }
+.df-cal-liste h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.df-cal-liste h3::first-letter { text-transform: uppercase; }
 .df-cal-liste h3.df-cal-aujourdhui { color: var(--df-primaire); }
 .df-cal-semaine .df-cal-element, .df-cal-planning-semaine .df-cal-element { white-space: normal; }
 .df-cal-liste .df-cal-element { white-space: normal; font-size: 13px; padding: 6px 8px; }

@@ -44,19 +44,41 @@ Passage de témoin : ce fichier dit où en est le travail. Il est tenu à jour a
 - Vérifié : `npm run build` sans erreur ; Vitest 16 fichiers, 189 tests verts (`graphique.test.ts`, `agregats.test.ts`, `Agregat.test.tsx` ajoutés) ; Playwright 101 tests verts en 8,0 min, dont 3 parcours du tableau de bord de `conges` (`e2e/conges.spec.ts`, serveur de référence sur 18105 : DRH, chef de service, 390 px sans débordement ni libellé tronqué).
 - Captures : `docs/captures/client-web/conges-01-tableau-de-bord.png` (1280 px) et `conges-02-tableau-de-bord-telephone.png` (390 px).
 
+## Calendrier, assistant et découpage du paquet (7 décembre 2026)
+
+- Modèle d'écran `calendar` : `rendu/Calendrier.tsx` (vues Mois, Semaine, Liste ; planning par `lane` ; légende des couleurs ; bandeau au-delà de 200 ; vue et date dans l'adresse ; vue Liste forcée sous 576 px), logique pure `modele/calendrier.ts` (port de `src/calendrier.js`, 49 tests dont les vecteurs `tests/vecteurs/calendrier.json`).
+- Modèle d'écran `wizard` : `rendu/Assistant.tsx` et `ecrans/assistant.ts` (étape dans l'adresse, `POST /api/screens/…/validate?step=n` à « Suivant », focus sur le premier champ en erreur ou sur le titre de l'étape, étapes masquées par `when` barrées et sautées, récapitulatif en lecture avec « Modifier », boutons qui écrivent à la dernière étape seulement, en-tête compact et pied collé à 390 px).
+- Transition dès la création (`_allowed` de `…/defaults`, `POST …?transition=t`) sur un formulaire comme dans un assistant ; conditions d'affichage calculées avec les compositions ; rang des écrans aligné sur le serveur (`wizard` 2).
+- Joueur de scénarios : actions `calendar`, `validate`, `aggregate`, et `create` avec `transition` (par l'assistant, étape par étape) ; scénarios de `conges` rejoués (`e2e/scenarios-conges.spec.ts`). Défaut du joueur corrigé : une liste lue à l'écran prenait le premier tableau de la page, agrégé compris.
+- Indicateur compté sans `measure` : `GET …/aggregate?measure=count` (repli sur la liste si l'agrégat refuse le filtre, `400`). wf `list` : `rows` écrites dans une chaîne (« Simple|Liste ») ou une liste de lignes.
+- Défauts trouvés en regardant les captures et corrigés : mois en majuscule dans la vue Liste (« Mardi 5 Janvier », `text-transform: capitalize`) ; lien « Modifier » offert sur un attribut calculé du récapitulatif ; vue Liste ouverte depuis une adresse `?vue=mois` qui montrait la semaine.
+- Choix : en-tête d'étapes fait maison (`<nav aria-label="Étapes"><ol>`, boutons `aria-current="step"`) plutôt que `Steps` d'Ant Design prévu par la conception : `Steps` dessine des `div` sans liste ni bouton atteignable au clavier.
+
+### Découpage du paquet
+
+Pages et composants lourds chargés à la demande (`import()`) : page d'écran et registre des composants, « Mes tâches », barre du mode essai, bibliothèque OIDC, agrégats et graphiques, calendrier, assistant ; React, routeur et TanStack Query dans un morceau `react` stable. Ant Design n'est pas regroupé (un groupe le chargerait en entier dès la connexion). Mesure par `vite build` puis fermeture des imports statiques de chaque point d'entrée (gzip niveau 9) :
+
+| JavaScript chargé | Avant (un seul paquet) | Après |
+| --- | --- | --- |
+| Page de connexion | 1 755 Ko (gzip 546 Ko), 1 fichier | 1 128 Ko (gzip 360 Ko), 13 fichiers : −36 % |
+| Première page d'écran (sans agrégat, calendrier ni assistant) | 1 755 Ko (gzip 546 Ko) | 1 680 Ko (gzip 538 Ko) : −4 % |
+| Application OIDC (hors essai) | bibliothèque OIDC et barre d'essai comprises | sans elles : −72 Ko |
+| Total construit | 1 778 Ko | 1 795 Ko en 24 fichiers |
+
+Le gain d'une page d'écran reste faible : Ant Design (formulaires, tableaux, sélecteurs de date) et le registre des composants lui sont nécessaires. Le cache y gagne : une nouvelle version du client ne fait plus retélécharger React (351 Ko).
+
 ## En cours
 
 - Rien.
 
 ## Reste à faire
 
-- Joueur de scénarios : jouer l'action `aggregate` à l'écran (les 24 scénarios de `conges` ne sont pas encore rejoués par Playwright).
-- Indicateur compté sans `measure` : passer de `GET …?size=1` à `GET …/aggregate?measure=count`.
+- Afficher les attributs calculés pendant une création (total d'un assistant) : demande que le serveur rende les valeurs calculées à la validation.
+- Calendrier : vue jour, glisser-déposer ; plus de 200 éléments sur une période.
+- Joueur : lire les rangées d'un agrégat sur le tableau ou le graphique dessiné (aujourd'hui par l'API).
 - Lignes d'une composition : la colonne Quantité s'aligne à gauche dans la saisie alors que son titre est à droite. Les colonnes larges obligent à faire défiler le tableau horizontalement dès 1280 px.
-- wf `list` avec `rows: "Simple|Liste"` (rangées écrites dans la chaîne) : la liste affiche « Aucun élément ».
-- Vue calendrier et étapes guidées pour les modèles d'écran `calendar` et `wizard`.
 - OIDC contre un fournisseur d'identité réel.
-- Découpage du paquet JavaScript par page (1,7 Mo, 543 Ko compressé).
+- Rejouer les parcours Playwright du calendrier et de l'assistant contre le serveur Java (`spring-react` sert désormais `validate?step` et `?transition`, voir son `AVANCEMENT.md`) : non fait ici, faute de moyen simple de servir le `dist/` du moment par le socle Java sans le refabriquer.
 
 ## Choix
 

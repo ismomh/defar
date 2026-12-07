@@ -11,6 +11,7 @@ import { membresDeFormulaire } from '../modele/champs';
 import { estFormulaire, membresLies, reglesDAffichage } from '../modele/modele';
 import { versEcriture } from '../modele/valeurs';
 import { cles, saisieEnCours, useDiffere } from '../outils';
+// Le registre des composants (../rendu) s'enregistre avec cette page, chargée à la demande.
 import { Contenu } from '../rendu';
 import { ContexteEcran, type ContexteDEcran, type ListeExportable } from '../rendu/contexte';
 import { normaliserContenu, normaliserEcran, type Noeud } from '../rendu/noeuds';

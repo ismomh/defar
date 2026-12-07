@@ -1,7 +1,7 @@
 // Session OIDC : parcours « code d'autorisation avec PKCE » (bibliothèque oidc-client-ts), avec
 // l'émetteur, le client et la portée servis par /api/meta/public. Le jeton d'accès est envoyé en
 // porteur sur chaque appel ; il est renouvelé en silence quand il a expiré.
-import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
+import type { UserManager } from 'oidc-client-ts';
 import { Abonnes, type DemandeDeConnexion, type FournisseurDeSession } from './fournisseur';
 
 /** Chemin de retour du fournisseur d'identité (à déclarer comme adresse de redirection du client). */
@@ -48,12 +48,25 @@ export function reglagesOidc(parametres: ParametresOidc, origine: string) {
   };
 }
 
-/** Gestionnaire réel : la session y est gardée dans sessionStorage, comme en mode essai. */
+/**
+ * Gestionnaire réel : la session y est gardée dans sessionStorage, comme en mode essai. La bibliothèque
+ * (≈ 67 Ko) n'est chargée qu'au premier appel : une application en mode essai ne la télécharge jamais.
+ */
 export function creerGestionnaireOidc(parametres: ParametresOidc, origine: string = window.location.origin): GestionnaireOidc {
-  return new UserManager({
-    ...reglagesOidc(parametres, origine),
+  const reglages = reglagesOidc(parametres, origine);
+  let gestionnaire: Promise<UserManager> | null = null;
+  const charger = () => (gestionnaire ??= import('oidc-client-ts').then(({ UserManager, WebStorageStateStore }) => new UserManager({
+    ...reglages,
     userStore: new WebStorageStateStore({ store: window.sessionStorage }),
-  });
+  })));
+  return {
+    getUser: async () => (await charger()).getUser(),
+    signinRedirect: async (args) => (await charger()).signinRedirect(args),
+    signinCallback: async (url) => (await charger()).signinCallback(url),
+    signinSilent: async () => (await charger()).signinSilent(),
+    signoutRedirect: async () => (await charger()).signoutRedirect(),
+    removeUser: async () => (await charger()).removeUser(),
+  };
 }
 
 /** Adresse interne sûre : un chemin de l'application, jamais une adresse externe. */

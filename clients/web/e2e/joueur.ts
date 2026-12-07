@@ -1342,7 +1342,7 @@ export class Joueur {
       return;
     }
     await this.page.goto(adresseDe(ecran[0]));
-    const tableau = this.racine().locator('.df-tableau').first();
+    const tableau = this.racine().locator('.df-tableau:not(.df-agregat)').first();
     await expect(tableau).toBeVisible();
     if (etape.search) {
       await tableau.getByRole('searchbox', { name: 'Rechercher dans la liste' }).or(tableau.locator('.df-recherche input')).first().fill(etape.search);

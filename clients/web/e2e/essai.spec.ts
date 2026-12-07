@@ -94,9 +94,9 @@ test('tablette : le menu se replie, les écrans restent lisibles sans défilemen
   await page.setViewportSize({ width: 820, height: 1100 });
   await connecter(page, 'fatou');
   const navigation = page.getByRole('navigation', { name: 'Menu principal' });
-  await expect(navigation.getByRole('link', { name: 'Salles' })).not.toBeInViewport();
+  await expect(navigation.getByRole('link', { name: 'Salles', exact: true })).not.toBeInViewport();
   await page.getByRole('button', { name: 'Afficher le menu' }).click();
-  await navigation.getByRole('link', { name: 'Salles' }).click();
+  await navigation.getByRole('link', { name: 'Salles', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Salles', level: 1 })).toBeVisible();
   await lignes(page).filter({ hasText: 'Baobab' }).getByRole('link').click();
   await expect(champ(page, 'nom').locator('input')).toHaveValue('Baobab');

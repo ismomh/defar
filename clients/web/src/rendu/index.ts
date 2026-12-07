@@ -2,31 +2,45 @@
 // ajouts de la plateforme (field, tableaux et listes liés, boutons d'opération et de transition).
 import { createElement, lazy, Suspense } from 'react';
 import { Skeleton } from 'antd';
-import { estAgrege, GraphiqueAgrege, IndicateurAgrege, TableauAgrege } from './Agregat';
 import { Bouton } from './Bouton';
 import { Champ } from './Champ';
 import { colonnesLiees } from '../modele/modele';
 import type { Composant } from './noeuds';
 import { enregistrer } from './Rendu';
 import * as s from './statiques';
-import { GraphiqueStatique } from './Graphique';
 import { ListeDeDonnees, TableauDeDonnees } from './Tableau';
 
+// Composants lourds ou propres à un modèle d'écran : chargés à la demande, la première fois qu'un écran
+// en contient un (le reste du client n'en paie pas le poids). Agrégats et graphiques (dessin SVG) forment
+// un morceau, le calendrier et l'assistant chacun le leur.
+type Dessin = (p: { c: Composant }) => ReturnType<typeof createElement>;
+const agregats = () => import('./Agregat');
+const TableauAgrege = lazy(() => agregats().then((m) => ({ default: m.TableauAgrege as Dessin })));
+const IndicateurAgrege = lazy(() => agregats().then((m) => ({ default: m.IndicateurAgrege as Dessin })));
+const GraphiqueAgrege = lazy(() => agregats().then((m) => ({ default: m.GraphiqueAgrege as Dessin })));
+const GraphiqueStatique = lazy(() => import('./Graphique').then((m) => ({ default: m.GraphiqueStatique as Dessin })));
+const CalendrierDiffere = lazy(() => import('./Calendrier'));
+const AssistantDiffere = lazy(() => import('./Assistant'));
+const attente = (lignes: number) => createElement(Skeleton, { active: true, paragraph: { rows: lignes } });
+const differe = (D: ReturnType<typeof lazy<Dessin>> | typeof CalendrierDiffere, lignes = 6) => ({ c }: { c: Composant }) =>
+  createElement(Suspense, { fallback: attente(lignes) }, createElement(D, { c }));
+
+/** Un composant agrégé porte une mesure (measure) : il est calculé par GET …/aggregate. */
+const estAgrege = (c: Composant): boolean => Object.hasOwn(c.attributs, 'measure');
+
 /** Tableau : agrégé (measure), lié aux données (bind) ou écrit dans l'écran. */
-const Tableau = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? TableauAgrege : colonnesLiees(c) ? TableauDeDonnees : s.TableauStatique, { c });
-const Indicateur = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? IndicateurAgrege : s.Indicateur, { c });
-const GraphiqueDEcran = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? GraphiqueAgrege : GraphiqueStatique, { c });
+const TableauAgregeDiffere = differe(TableauAgrege);
+const IndicateurAgregeDiffere = differe(IndicateurAgrege, 1);
+const GraphiqueAgregeDiffere = differe(GraphiqueAgrege);
+const GraphiqueStatiqueDiffere = differe(GraphiqueStatique);
+const Tableau = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? TableauAgregeDiffere : colonnesLiees(c) ? TableauDeDonnees : s.TableauStatique, { c });
+const Indicateur = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? IndicateurAgregeDiffere : s.Indicateur, { c });
+const GraphiqueDEcran = ({ c }: { c: Composant }) => createElement(estAgrege(c) ? GraphiqueAgregeDiffere : GraphiqueStatiqueDiffere, { c });
 /** Composant de saisie wf : relié à un attribut par bind, il devient un champ du modèle. */
 const saisie = (Libre: (p: { c: Composant }) => ReturnType<typeof createElement>) => ({ c }: { c: Composant }) =>
   createElement(typeof c.attributs.bind === 'string' && c.attributs.bind !== '' ? Champ : Libre, { c });
 const Liste = ({ c }: { c: Composant }) => createElement(colonnesLiees(c) ? ListeDeDonnees : s.ListeStatique, { c });
 
-// Composants lourds et propres à un modèle d'écran : chargés à la demande, la première fois qu'un écran
-// en contient un (le reste du client n'en paie pas le poids).
-const CalendrierDiffere = lazy(() => import('./Calendrier'));
-const AssistantDiffere = lazy(() => import('./Assistant'));
-const differe = (Dessin: typeof CalendrierDiffere) => ({ c }: { c: Composant }) =>
-  createElement(Suspense, { fallback: createElement(Skeleton, { active: true, paragraph: { rows: 6 } }) }, createElement(Dessin, { c }));
 
 enregistrer({
   // ajouts de la plateforme

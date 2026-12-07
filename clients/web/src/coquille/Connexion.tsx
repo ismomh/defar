@@ -6,9 +6,8 @@ import { Alert, Button, Card, Spin, Tag } from 'antd';
 import { LoginOutlined, RightOutlined } from '@ant-design/icons';
 import { estErreurApi } from '../api/client';
 import { useSocle } from '../contexte';
-import { cles } from '../outils';
+import { cles, initiales } from '../outils';
 import { perteDeSession } from '../session/fournisseur';
-import { initiales } from '../rendu/Tableau';
 
 export function Connexion() {
   const { api, fournisseur, publique } = useSocle();

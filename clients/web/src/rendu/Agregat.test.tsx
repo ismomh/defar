@@ -80,9 +80,10 @@ describe('composants agrégés', () => {
     expect(screen.getByRole('img', { name: /Commandes par client — Teranga Conseil : 1, 2, 0/ })).toBeTruthy();
   });
 
-  it('graphique écrit dans l’écran (sans measure) : contenu « Libellé | valeur »', () => {
+  it('graphique écrit dans l’écran (sans measure) : contenu « Libellé | valeur »', async () => {
     const { container } = dessiner([{ chart: { kind: 'bar', horizontal: true, values: true, label: 'Demandes', content: ['Brouillon | 1', 'Validée | 4'] } }]);
-    expect(container.querySelectorAll('.df-graphique-marque')).toHaveLength(2);
+    // Le dessin des graphiques est chargé à la demande (rendu/index.ts).
+    await waitFor(() => expect(container.querySelectorAll('.df-graphique-marque')).toHaveLength(2));
     expect([...container.querySelectorAll('.df-graphique-valeur')].map((e) => e.textContent)).toEqual(['1', '4']);
     expect(container.querySelector('.df-graphique-legende')).toBeNull();
   });

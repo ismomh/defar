@@ -44,11 +44,13 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 | `button` + `operation` | `create`, `save`, `delete`, `cancel`, `export`, `print` ; montré seulement si l'action est permise (droits de l'entité, `_allowed`) |
 | `button` + `transition` | Montré si la transition est dans `_allowed.transitions` ; désactivé, le motif en infobulle, si `_allowed.unavailable` dit que seule sa condition manque (`condition`) ; masqué sinon (état, approbation en cours par d'autres, droit manquant). Fenêtre de saisie pour les attributs exigés (`requires`), confirmation pour une action définitive |
 | `button` + `screen` / `opens` | Navigation vers un écran ; ouverture d'un `modal` ou d'un `drawer` |
-| `kpi`, `badge` + `entity` / `filter` | Nombre d'enregistrements (lu par `GET …?size=1`, champ `total`) ; avec `bind`, valeur de l'enregistrement |
+| `kpi`, `badge` + `entity` / `filter` | Nombre d'enregistrements, compté par le serveur (`GET …/aggregate?measure=count`, avec la règle en `filter`) ; si l'agrégat refuse le filtre (`400`, règle non traduisible en requête), repli sur la liste (`GET …?size=1`, champ `total`) ; avec `bind`, valeur de l'enregistrement |
 | `table` + `measure` (agrégé) | `GET …/aggregate` (`rendu/Agregat.tsx`, TanStack Query, clé `[application, 'donnees', 'agregat', entité, paramètres]`, invalidée avec les données) ; le `filter` envoyé combine la règle du composant et les filtres choisis par l'utilisateur (`filters`, même rangée qu'au-dessus d'une liste). Une colonne par entrée de `columns` de la réponse, en-têtes de l'attribut `columns` s'il en donne autant ; valeurs mises en forme selon le type servi (libellé d'énumération, `_display`, « février 2027 », nombres à la française, alignés à droite) ; groupe vide « Non renseigné », mesure vide « — » ; avec deux regroupements, la première colonne fusionnée sur ses rangées ; réponse tronquée : « N premiers groupes sur T » |
 | `kpi` + `measure` | La valeur de l'unique rangée, mise en forme selon son type ; refus : « indisponible », le motif en infobulle |
 | `chart` + `measure` | `Graphique` (`rendu/Graphique.tsx`, géométrie pure dans `rendu/graphique.ts`) : SVG dessiné en React, sans bibliothèque, même géométrie que `wf-chart` (barres, barres empilées, courbe, anneau). Premier regroupement en catégories, second en séries (dans l'ordre de déclaration d'une énumération) ; couleurs `--df-graphique-1` à `6` attribuées dans l'ordre des séries, hachures au-delà ; axe à partir de zéro ; infobulle (`<title>`) par marque ; légende dès deux séries et pour les secteurs ; `role="img"` et nom accessible « titre — résumé des valeurs ». À petite largeur, des barres verticales dont les libellés ne tiennent pas passent à l'horizontale |
 | `chart` sans `measure` | Le même graphique, rangées écrites dans le contenu (« Libellé \| valeur [\| valeur…] »), comme `wf-chart` |
+| `calendar` | `rendu/Calendrier.tsx`, logique pure dans `modele/calendrier.ts` (port de `src/calendrier.js`, mêmes vecteurs `tests/vecteurs/calendrier.json`). Aucun appel propre : la liste de l'entité (`size=200`, `sort=<from>`, `fields`, filtre = règle du composant ET filtres choisis ET fenêtre). Vues Mois (grille, trois éléments par jour puis « + n autres »), Semaine, Liste (jours non vides) ; avec `lane`, planning : une ligne par valeur (ordre des groupes d'un agrégat, « Non renseigné » en dernier), sous-lignes quand des éléments se chevauchent, barre continue pour un attribut `date`, pastille par jour pour une `datetime`. Couleur par rang de déclaration de l'énumération `color` (6 couleurs du thème) et légende. Date du jour : horloge d'essai, sinon maintenant, dans le fuseau de l'application. Vue et date dans l'adresse (`?vue=semaine&date=2027-01-04`) pour le calendrier principal d'un écran `calendar` ; la vue Liste montre la fenêtre de la dernière vue mois ou semaine, y compris venue de l'adresse. Au-delà de 200 : bandeau « 200 éléments affichés sur N : choisissez la semaine ou filtrez ». Un élément est un lien (écran `screen` s'il est servi, sinon le premier écran de l'entité) nommé en entier (« Comité de direction, Teranga, mercredi 6 janvier 2027, 09:00 à 12:00, Validée »). Sous 576 px : vue Liste forcée, fenêtre gardée, choix de la vue replié |
+| `wizard` / `step` | `rendu/Assistant.tsx`, logique pure dans `ecrans/assistant.ts`. Une étape à la fois, dans l'adresse (`?etape=2`, une entrée d'historique par étape). Membres d'une étape : premier segment des `bind` et relation des tableaux, à la première étape qui les lie. Étape visible : `when` vrai (conditions calculées avec les compositions) et contenu non vide ; une étape masquée reste dans l'en-tête, barrée « (non nécessaire) », et est sautée. « Suivant » appelle `POST /api/screens/{m}/{écran}/validate?step=n` : erreurs sur leurs champs (celles des étapes masquées ou sans champ en alerte de tête), retour à la plus petite étape en erreur, focus sur le premier champ en erreur ; sinon étape visible suivante, focus sur son titre `h2`, `document.title` « Étape 2 sur 4 — Lignes — … ». En création, on n'avance qu'étape par étape (retour libre) ; en modification, librement. Membre saisi à une étape précédente : en lecture, avec « Modifier » (retour à son étape). Les boutons du slot `actions` qui écrivent (`save`, `transition`) n'apparaissent qu'à la dernière étape visible et commencent par `validate?step=N` ; les autres (`cancel`) toujours. Après une création : l'écran du bouton, sinon le premier écran non assistant de l'entité. Sous 576 px : en-tête compact « Étape 2 sur 4 : Lignes » avec une barre de progression, pied de page collé en bas, boutons pleine largeur |
 | `stepper` | Suit l'état de l'enregistrement quand ses étapes reprennent les libellés des états du workflow |
 | `avatar`, `progress` + `bind` | Initiales de la personne liée ; valeur de l'attribut |
 
@@ -60,7 +62,7 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 | `row`, `columns`, `col`, `card`, `tabs`/`tab`, `accordion` | Mise en page ; un onglet qui contient un champ en erreur est signalé |
 | `modal`, `drawer` | Fenêtre et panneau, fermés tant qu'un bouton `opens` ne les ouvre pas |
 | `input`, `select`, `checkbox`, `radio`, `switch` sans `bind` | Saisie de maquette, sans effet sur les données |
-| `table`, `list` sans `bind` | Rangées écrites dans l'écran |
+| `table`, `list` sans `bind` | Rangées écrites dans l'écran ; pour `list`, à défaut de contenu, `rows` écrites dans une chaîne (« Simple\|Liste » : un élément par segment) ou une liste de lignes ; un `rows` numérique (lignes fictives de la maquette) ne dessine rien |
 | `badge`, `alert`, `toast`, `note`, `kpi`, `empty`, `stepper`, `progress`, `timeline`, `dropdown`, `avatar`, `icon` | Équivalent Ant Design |
 | `placeholder` | Zone réservée (graphique, image, carte) avec son libellé |
 | `layout`, `device`, `marker`, `states`/`state` | Contenu seul : la coquille tient lieu de squelette |
@@ -75,6 +77,15 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 - Un enregistrement en cours d'approbation montre son circuit (`_approval`) ; « Mes tâches » et son
   compteur mènent aux décisions attendues ; les états sont des pastilles colorées d'après le workflow.
 - Sans écran de formulaire pour une entité, un formulaire est généré depuis ses membres.
+- Transition dès la création : `GET …/defaults` sert `_allowed` (`create`, `transitions`) ; un bouton de
+  transition qui part de l'état initial s'affiche donc sur un formulaire neuf (ou à la dernière étape d'un
+  assistant). Son clic valide (`POST …/validate`, sauf si l'assistant vient de valider sa dernière étape),
+  puis `POST …/validate?transition=t` (un refus de garde, `409`, s'affiche en alerte de tête avec son
+  motif), puis crée et déclenche en une seule écriture (`POST …?transition=t`) : rien n'est créé si la
+  transition est refusée.
+- Écran d'un enregistrement (lien d'une liste, d'une tâche, d'un calendrier) : rang `form`/`detail` 0,
+  `masterDetail` 1, `wizard` 2, `list` 3, les autres 4, comme le serveur ; un assistant ou un calendrier
+  n'est donc choisi qu'à défaut de formulaire.
 - Une transition est d'abord validée à blanc (`POST …/transitions/{t}/validate`) : ses erreurs s'affichent sans réponse 422. Une transition qui exige des attributs ouvre une fenêtre ; ses erreurs s'y affichent, champ par champ. Les erreurs qui ne portent pas sur un champ de la fenêtre (règle générale, champ du formulaire) s'affichent en tête de la fenêtre, avec « Fermer et corriger » quand un champ du formulaire est en cause ; elles restent signalées sur le formulaire.
 - 403, 404, serveur injoignable : pages d'erreur en français, jamais une page blanche. Ouvrir `…/nouveau`
   sans le droit de créer affiche « Accès refusé » sans interroger le serveur.
@@ -101,10 +112,21 @@ npm test         # tests unitaires (Vitest)
 DEFAR_CHROMIUM=<chemin de chromium> npm run e2e   # parcours Playwright (construire d'abord)
 ```
 
-Les scénarios du modèle (`scenarios.json`) sont rejoués à l'écran par `e2e/joueur.ts` : une étape se fait
-par l'interface (formulaire, bouton de transition, liste, recherche, tâches, barre d'essai) et chaque
-constat est classé `ecran`, `indirect` ou `api` (ce qu'aucun écran ne montre : événements, notifications,
-liste filtrée qu'aucun écran ne reprend). `DEFAR_COUVERTURE=<dossier>` écrit un fichier de couverture par
+Les scénarios du modèle (`scenarios.json`) sont rejoués à l'écran par `e2e/joueur.ts` (`scenarios-salles`,
+`scenarios-achats` et `scenarios-conges.spec.ts`) : une étape se fait par l'interface (formulaire, bouton de
+transition, liste, recherche, tâches, barre d'essai) et chaque constat est classé `ecran`, `indirect` ou
+`api` (ce qu'aucun écran ne montre : événements, notifications, liste filtrée qu'aucun écran ne reprend).
+Actions du calendrier et de l'assistant : `calendar` ouvre le calendrier sur la période quand c'est une
+semaine ou un mois civil du calendrier principal de l'écran (`?vue=…&date=…`) et lit `data-total`, les
+lignes du planning (`data-ligne`) et les éléments de la vue Liste (`data-enregistrement`) ; une autre
+période est lue par la liste filtrée, comme le client la demande ; un calendrier non servi se constate à
+l'écran (`forbidden`). `validate` parcourt l'assistant jusqu'à l'étape (saisies de chaque étape, puis
+« Suivant ») et compare l'ensemble exact des erreurs de `validate?step=n` à celles attendues (la dernière
+étape par son bouton de fin, seulement si des erreurs sont attendues : rien ne s'écrit alors) ; il passe
+par l'API quand les valeurs portent sur des étapes ultérieures. `create` avec `transition` passe par
+l'assistant de l'entité s'il porte le bouton, étape par étape, sinon par le formulaire. `aggregate` compare
+les rangées par l'API (le rendu des agrégats est couvert par `e2e/conges.spec.ts`) et constate à l'écran
+un composant non servi. `DEFAR_COUVERTURE=<dossier>` écrit un fichier de couverture par
 scénario. `e2e/robustesse.spec.ts` couvre ce qui casse d'habitude : double clic, retour arrière,
 rechargement d'une page profonde, 401, 500, serveur injoignable, liste vide ou très longue, dates autour
 de minuit, changement de persona en pleine saisie, fenêtre de 390 px.
@@ -116,17 +138,28 @@ suivi-achats sur 18103, conges sur 18105) et exigent une console du navigateur s
 Captures (deviceScaleFactor 2) dans [`captures/client-web/`](captures/client-web/) : choix du persona, liste,
 erreurs de saisie, tâches, circuit d'approbation, barre d'essai, téléphone (gestion-salles) ; pilotage,
 demande et ses lignes, circuit à plusieurs étapes, fenêtre de commande (suivi-achats) ; tableau de bord
-agrégé à 1280 et 390 px (conges).
+agrégé à 1280 et 390 px (conges) ; planning des salles (semaine, vue Liste à 390 px), calendrier des
+absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 390 px).
 
 ## Limites
 
 - Lignes d'une composition : saisissables (entité enfant servie avec `compositionOf`). Les colonnes
   nombreuses font défiler le tableau horizontalement.
 - wf `list` dont les rangées sont écrites dans une chaîne (`rows: "A|B"`) : affichée vide.
-- Modèles d'écran `calendar` et `wizard` : dessinés comme un écran ordinaire (pas de vue calendrier, pas d'étapes guidées).
-- `placeholder` de type graphique : zone réservée (les graphiques s'écrivent avec `chart`). Un indicateur compté sans `measure` lit encore la liste (`size=1`) au lieu de `…/aggregate?measure=count` : même nombre, requête un peu plus lourde.
-- Le joueur de scénarios ne joue pas encore l'action `aggregate` à l'écran : les scénarios de `conges` ne sont pas rejoués par Playwright ; le tableau de bord est couvert par des parcours écrits à la main (`e2e/conges.spec.ts`).
+- Calendrier : pas de vue jour ni de glisser-déposer ; plus de 200 éléments sur la période ne sont pas tous dessinés (bandeau). Assistant : pas de brouillon automatique entre deux visites (« Enregistrer en brouillon » enregistre, comme un formulaire) ; un attribut calculé (total, jours ouvrés) reste « — » jusqu'à l'enregistrement, comme sur un formulaire neuf (la validation d'une étape ne rend pas les valeurs calculées).
+- `placeholder` de type graphique : zone réservée (les graphiques s'écrivent avec `chart`).
+- Le joueur de scénarios compare les rangées d'un agrégat par l'API, pas sur le tableau ou le graphique dessiné.
 - Interface en français seulement ; nombres et dates suivent la langue du modèle.
 - OIDC : testé par tests unitaires (réglages, demande PKCE, reprise, renouvellement, déconnexion), pas contre un fournisseur d'identité réel.
 - Notifications et compteur de tâches : rafraîchis par interrogation périodique, pas de poussée du serveur.
-- Export CSV limité aux 5 000 premières lignes. Un seul paquet JavaScript (pas de découpage par page).
+- Export CSV limité aux 5 000 premières lignes.
+
+## Découpage du paquet
+
+Les pages et les composants lourds sont chargés à la demande (`import()`), avec un squelette pendant le
+chargement : la page d'écran et son registre de composants (`App.tsx`, `rendu/index.ts` enregistré par
+`PageEcran`), « Mes tâches », la barre du mode essai (seulement pour une application à l'essai), la
+bibliothèque OIDC (seulement au premier appel du fournisseur d'identité), les agrégats et graphiques, le
+calendrier, l'assistant. React, le routeur et TanStack Query forment un morceau à part (`react`), stable
+d'une version du client à l'autre. Ant Design n'est pas regroupé : un groupe le chargerait en entier dès la
+page de connexion. Mesures dans `clients/web/AVANCEMENT.md`.

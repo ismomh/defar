@@ -15,7 +15,7 @@ import { ValeurLue } from './Champ';
 import { ContexteEmplacement, useEcran } from './contexte';
 import { Html, texteBrut } from './html';
 import { icone } from './icones';
-import { booleen, entree, lignes, liste, nombre, texte, type Composant, type Noeud } from './noeuds';
+import { booleen, decouperCellules, entree, lignes, liste, nombre, texte, type Composant, type Noeud } from './noeuds';
 import { Contenu, RenduDeNoeud, texteDeContenu } from './Rendu';
 import { initiales, useDecompte } from './Tableau';
 
@@ -178,9 +178,23 @@ export function TableauStatique({ c }: { c: Composant }) {
 }
 
 /** Liste sans bind : « Titre | Sous-titre | À droite », Titre@lien pour un lien. */
+/**
+ * Rangées d'une liste écrite dans l'écran : son contenu (« Titre | Sous-titre | À droite », une ligne par
+ * élément) ; à défaut, rows écrites dans une chaîne (« Simple|Liste » : un élément par segment) ou une liste
+ * de lignes. Un rows numérique (lignes fictives de la maquette wf) ne dessine rien.
+ */
+export function rangeesDeListe(c: Composant): string[][] {
+  const rangees = lignes(c.contenu);
+  if (rangees.length) return rangees;
+  const rows = c.attributs.rows;
+  if (typeof rows === 'string' && rows.trim() !== '' && !/^\s*\d+\s*$/.test(rows)) return rows.split('|').map((r) => r.trim()).filter(Boolean).map((r) => [r]);
+  if (Array.isArray(rows)) return rows.filter((r): r is string => typeof r === 'string' && r.trim() !== '').map((r) => decouperCellules(r.trim()));
+  return [];
+}
+
 export function ListeStatique({ c }: { c: Composant }) {
   const lienDe = useLien();
-  const rangees = lignes(c.contenu);
+  const rangees = rangeesDeListe(c);
   const nomDIcone = texte(c, 'icon');
   if (rangees.length === 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={texte(c, 'empty') ?? 'Aucun élément'} />;
   return (

@@ -86,3 +86,39 @@ test('à 390 px, le tableau de bord se lit sans débordement ni libellé tronqu�
   const defilement = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(defilement).toBeLessThanOrEqual(0);
 });
+
+// Calendrier des absences (modèle d'écran calendar) : planning du mois, une ligne par agent, lu par la liste
+// filtrée sur la fenêtre ; chacun ne voit que ce que ses droits lui ouvrent.
+const calendrier = (page: Page): Locator => page.locator('.df-calendrier');
+
+test('le calendrier des absences : la DRH voit toute la direction, un chef de service le sien', async ({ page }) => {
+  await connecter(page, 'khady');
+  await menu(page, 'Calendrier des absences').click();
+  await expect(page.getByRole('heading', { name: 'Calendrier des absences', level: 1 })).toBeVisible();
+  await expect(calendrier(page).getByRole('heading', { level: 2 })).toHaveText('Janvier 2027');
+  await expect(calendrier(page)).toHaveAttribute('data-total', '4');
+  await expect(calendrier(page).locator('tbody th[scope="row"]')).toHaveText(['Awa Diop', 'Fatou Ndiaye', 'Mariama Ba', 'Moussa Fall']);
+  // Une absence qui déborde sur février se prolonge : la barre est marquée « continue ».
+  await expect(calendrier(page).locator('.df-cal-element')).toHaveCount(4);
+  await expect(calendrier(page).locator('.df-cal-element').first()).toHaveAttribute('aria-label', /^.+, (Awa Diop|Fatou Ndiaye|Mariama Ba|Moussa Fall), /);
+
+  // Février : le congé de Moussa continue, un autre commence.
+  await calendrier(page).getByRole('button', { name: 'Mois suivant' }).click();
+  await expect(calendrier(page).getByRole('heading', { level: 2 })).toHaveText('Février 2027');
+  await expect(calendrier(page)).toHaveAttribute('data-total', '2');
+
+  await connecter(page, 'moussa');
+  await menu(page, 'Calendrier des absences').click();
+  await expect(calendrier(page)).toHaveAttribute('data-total', '2');
+  await expect(calendrier(page).locator('tbody th[scope="row"]')).toHaveCount(2);
+});
+
+test('à 390 px, le calendrier des absences se lit en liste, sans débordement', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await connecter(page, 'khady');
+  await page.goto('/e/conges/calendrier-absences');
+  await expect(calendrier(page).locator('.df-cal-liste')).toBeVisible();
+  await expect(calendrier(page).getByRole('heading', { level: 2 })).toHaveText('Janvier 2027');
+  const defilement = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(defilement).toBeLessThanOrEqual(0);
+});
