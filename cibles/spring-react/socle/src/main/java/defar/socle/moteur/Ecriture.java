@@ -470,7 +470,9 @@ public final class Ecriture {
             if (m.etat() || m.lectureSeule() || m.estCalcule() || acces.niveau(nom) != NiveauAcces.WRITE) {
                 throw Probleme.nonModifiable("« " + m.libelle() + " » ne se modifie pas");
             }
-            if (m.estRelation() && !moteur.modele.porteLaRelation(e, m)) {
+            // Une composition mal formée (« lignes »: "x") n'est pas le côté non porteur d'une relation : son
+            // erreur format est rendue à la validation (422), comme à la création (docs/execution.md, « Compositions »).
+            if (m.estRelation() && !m.composition() && !moteur.modele.porteLaRelation(e, m)) {
                 throw Probleme.mauvaiseRequete("« " + nom + " » se renseigne depuis " + m.cible());
             }
         }

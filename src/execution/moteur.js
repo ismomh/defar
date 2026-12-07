@@ -407,16 +407,18 @@ export class Moteur {
    */
   controlerReglesDuFiltre(filtre) {
     const vues = new Set();
-    const regle = (ref, profondeur) => {
-      if (typeof ref !== 'string' || vues.has(ref) || profondeur > 20) return;
-      vues.add(ref);
+    const regle = (ref, profondeur, params) => {
+      if (typeof ref !== 'string' || profondeur > 20) return;
       const r = this.modele.rules[ref];
       if (!r) mauvaiseRequete(`filtre : la règle « ${ref} » a échoué : règle inconnue : ${ref}`);
+      if (ref === 'currentUser' && typeof params?.field !== 'string') mauvaiseRequete('filtre : la règle « currentUser » attend le nom d\'un attribut dans son paramètre « field »');
+      if (vues.has(ref)) return;
+      vues.add(ref);
       if (r.kind === 'toImplement' && r.usage !== 'filter') {
         mauvaiseRequete(`filtre : la règle « ${ref} » est à implémenter et n'est pas un filtre : elle ne peut pas servir dans le filtre d'une liste`);
       }
       if (r.kind === 'expr') visiter(r.expr, profondeur + 1);
-      if (r.kind === 'call') regle(r.rule, profondeur + 1);
+      if (r.kind === 'call') regle(r.rule, profondeur + 1, r.with);
     };
     const visiter = (e, profondeur) => {
       if (Array.isArray(e)) { e.forEach((x) => visiter(x, profondeur)); return; }
@@ -424,7 +426,7 @@ export class Moteur {
       for (const [op, args] of Object.entries(e)) {
         if (op === 'rule') {
           const [ref, params] = Array.isArray(args) ? args : [args];
-          regle(ref, profondeur);
+          regle(ref, profondeur, params);
           if (estObjet(params)) Object.values(params).forEach((v) => visiter(v, profondeur));
         } else if (op !== 'var') visiter(args, profondeur);
       }

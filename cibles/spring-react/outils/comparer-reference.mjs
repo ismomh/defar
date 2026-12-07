@@ -541,6 +541,15 @@ async function comparerGestionSalles(paire, meta, personas) {
   const S = '/api/data/reservations/Salle';
   const T = '/api/data/reservations/TypeSalle';
 
+  // Règles appelées par le filtre d'une liste ou d'un agrégat (c'est ainsi que le calendrier appelle la sienne,
+  // docs/expressions.md) : inconnue, à implémenter sans être un filtre (directe ou par un appel), currentUser sans
+  // attribut → 400 ; filtre, condition, currentUser avec field → admis. Relecture adverse de décembre 2026.
+  for (const regle of ['reservations:inconnue', 'aTraiter', 'reservations:pasDeChevauchement', 'reservations:chefDuDemandeur', 'rh-socle:managerOf', 'currentUser', ['currentUser', { field: 'demandeur' }], 'reservations:capaciteMax', 'reservations:reservationsPlanifiees']) {
+    const filtre = JSON.stringify({ and: [{ '==': [1, 1] }, { rule: regle }] });
+    await paire.comparer(`règle ${JSON.stringify(regle)} dans le filtre d'une liste`, 'GET', R, { persona: 'fatou', requete: { size: 200, filter: filtre } });
+    await paire.comparer(`règle ${JSON.stringify(regle)} dans le filtre d'un agrégat`, 'GET', `${R}/aggregate`, { persona: 'fatou', requete: { measure: 'count', filter: filtre } });
+  }
+
   const creee = await paire.comparer('réservation valide', 'POST', R, { persona: 'awa', corps: { objet: 'Point d\'équipe', debut: '2027-01-11T09:00', fin: '2027-01-11T10:00', participants: 6, salle: baobab } });
   const id = creee.reference.corps?.id;
   await paire.comparer('réservation lue', 'GET', `${R}/${id}`, { persona: 'awa' });

@@ -32,6 +32,13 @@ describe('règles dans le filtre d\'une liste ou d\'un agrégat', () => {
     assert.equal(r.corps.detail, 'filtre : la règle « reservations:inconnue » a échoué : règle inconnue : reservations:inconnue');
   });
 
+  test('currentUser sans attribut (field) : 400 qui le dit, comme spring-react', () => {
+    const r = filtrer({ rule: 'currentUser' });
+    assert.equal(r.status, 400);
+    assert.equal(r.corps.detail, 'filtre : la règle « currentUser » attend le nom d\'un attribut dans son paramètre « field »');
+    assert.equal(filtrer({ rule: ['currentUser', { field: 'demandeur' }] }).status, 200);
+  });
+
   test('les règles de filtre et de condition restent admises', () => {
     assert.equal(filtrer({ rule: 'reservations:reservationsPlanifiees' }).status, 200);
     assert.equal(filtrer({ rule: 'reservations:aTraiter' }).status, 200);

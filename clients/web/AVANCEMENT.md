@@ -70,6 +70,36 @@ Pages et composants lourds chargés à la demande (`import()`) : page d'écran e
 
 Le gain d'une page d'écran reste faible : Ant Design (formulaires, tableaux, sélecteurs de date) et le registre des composants lui sont nécessaires. Le cache y gagne : une nouvelle version du client ne fait plus retélécharger React (351 Ko).
 
+## Relecture adverse du calendrier et de l'assistant (7 décembre 2026)
+
+Défauts prouvés par un test qui échouait (`src/rendu/EcransModeles.test.tsx`, 3 tests ; le banc accepte
+désormais `template`, `adresse` et `delai`), puis corrigés :
+
+- **Date impossible dans l'adresse** (`?vue=semaine&date=2027-02-31`, `0000-01-01`, `2027-02-29`,
+  `9999-12-31`) : la fenêtre du calendrier se calculait sur une date illisible et l'écran cassait. La date
+  n'est retenue que si `lireDate` la lit et que l'année est entre 1000 et 9998 ; sinon le calendrier s'ouvre
+  sur aujourd'hui (`Calendrier.tsx`).
+- **Double clic sur le bouton de fin d'un assistant** : deux `validate?step=N` puis deux enregistrements
+  (deux créations en création). La vérification de la dernière étape est gardée par un verrou
+  (`Assistant.tsx`) et le contexte d'assistant expose `occupe`, qui désactive les boutons du slot `actions`
+  pendant la vérification (`Bouton.tsx`, `contexte.ts`).
+
+Relu sans défaut : libellés et titres du calendrier (échappés par React, nom accessible compris), couleur
+et ligne d'un élément tirées seulement des attributs servis (`placable` de `/api/meta/app`), fenêtre
+toujours bornée (`size=200`), rendu à 390 px (vue Liste forcée, pied d'assistant collé : parcours Playwright `planning`, `conges` et
+`assistant-achats`, verts).
+
+Vérifié : `npx tsc` et `npm run build` sans erreur ; Vitest 18 fichiers, 242 tests, 0 échec ; Playwright
+contre le serveur d'essai de référence : 141 réussis, 2 échecs intermittents sans lien avec le calendrier ni
+l'assistant (rejoués avec `--repeat-each 3` : « suppression » 3/3, « achats:commande-controlee » 2/3, la liste
+« Fournisseur retenu » de la fenêtre « Commander » restant vide).
+
+Points ouverts :
+
+- Les conditions d'affichage sont recalculées 350 ms après la dernière saisie : « Suivant » peut partir sur
+  des conditions d'avant la frappe ; la validation finale du serveur reste la garde.
+- `achats:commande-controlee` instable dans Playwright (voir plus haut) : à stabiliser dans le joueur.
+
 ## En cours
 
 - Rien.

@@ -515,3 +515,31 @@ d'une transition », « Valeurs par défaut », « Validation d'une étape », �
   gestion-salles 22/22, suivi-achats 45/45, conges 26/26 ; `outils/comparer-avec-reference.sh`, 4973 requêtes,
   aucun écart ; `npm run fabriquer` des trois applications, rangs 0 à 5 verts (familles calendriers et
   assistants comprises).
+
+### Relecture adverse du calendrier et de l'assistant (7 décembre 2026)
+
+Sondes en boîte noire envoyées aux deux moteurs (référence et serveur Java d'essai) : 79 sur l'assistant et
+ses conditions (étapes 1 à 4 × corps hostiles, `step` répété, en chiffres arabes-indiens, énorme, à blancs ;
+`id` vide, `0`, `false` ; lignes mal formées), 72 sur le planning (fenêtres des cinq personas, bornes d'instant
+sous douze formes) et 13 règles appelées par le filtre d'une liste. Écarts trouvés, prouvés par un test qui
+échouait, corrigés (`api.RelectureCalendrierTest`, 4 tests) :
+
+- **Règle inconnue dans le filtre d'une liste ou d'un agrégat** (`{"rule":"reservations:inconnue"}`, adresse
+  forgée du calendrier) : `500` avec la pile Java dans la réponse ; désormais `400` comme la référence
+  (`TraducteurFiltres`).
+- **Composition mal formée à la modification** (`PATCH … {"lignes":"x"}`, le corps d'un assistant ouvert sur
+  un enregistrement existant) : `400` « se renseigne depuis » (traitée comme le côté non porteur d'une
+  relation) au lieu de `422` `format` (`Ecriture.modifier`). Cette sonde de `comparerLAssistantDesAchats`
+  n'avait jamais tourné contre Java : `comparer-avec-reference.sh` ne lance que gestion-salles.
+- Côté référence (même relecture) : une règle à implémenter qui n'est pas un filtre (validation,
+  approbateurs) était acceptée dans un filtre de liste, évaluée par son comportement d'essai ; elle est
+  refusée (`400`) comme ici. `currentUser` sans `field` : même message que le socle.
+- `outils/comparer-reference.mjs` : 18 sondes de règles dans le filtre d'une liste et d'un agrégat
+  (gestion-salles). dotnet-react y verra des écarts tant qu'il n'a pas fait le même contrôle.
+- Vérifié : `mvn -o package` avec la base, 901 tests (ceux du chantier OIDC mené en parallèle compris), 0 échec ;
+  scénarios contre le serveur Java : gestion-salles
+  22/22, suivi-achats 45/45, conges 26/26 ; comparaison avec la référence sur gestion-salles : 4991 requêtes,
+  aucun écart non expliqué.
+- Reste : la comparaison sur suivi-achats n'est pas outillée (les identifiants des lignes de composition,
+  aléatoires ici, ne sont pas appariés : environ 400 écarts de bruit) ; hors ce bruit, un seul écart, corrigé
+  ci-dessus.
