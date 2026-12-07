@@ -195,6 +195,8 @@ export function creerApi(moteur) {
       if (avancer !== undefined) {
         const ms = dureeEnMs(avancer);
         if (ms === null) mauvaiseRequete(`durée illisible : ${avancer}`);
+        // Au-delà de l'an 9999, l'instant ne s'écrit plus (Date invalide) : refus, et non erreur interne.
+        if (!(moteur.maintenant() + ms <= Date.UTC(9999, 11, 31, 23, 59, 59, 999))) mauvaiseRequete(`durée hors de portée : ${avancer}`);
         moteur.avancerHorloge(ms);
       } else {
         moteur.figerHorloge(instant ?? null);

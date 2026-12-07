@@ -305,3 +305,15 @@ describe('relecture de la cible dotnet-react : relation à plusieurs-plusieurs',
     assert.deepEqual(r.corps.categories.map((c) => c.id), [a, b]);
   });
 });
+
+describe('relecture de la cible dotnet-react (fin de l\'étape 3)', () => {
+  test('horloge d\'essai : une durée qui la porterait au-delà de l\'an 9999 est refusée (400), l\'horloge ne bouge pas', () => {
+    const avant = appel('GET', '/api/essai/horloge').corps.instant;
+    for (const avancer of ['PT99999999999999999999H', 'PT9223372036854775807S', 'P999999999999D', 'P3000000D']) {
+      const r = appel('POST', '/api/essai/horloge', null, { avancer });
+      assert.equal(r.status, 400, `${avancer} : ${JSON.stringify(r.corps)}`);
+    }
+    assert.equal(appel('GET', '/api/essai/horloge').corps.instant, avant);
+    assert.equal(appel('POST', '/api/essai/horloge', null, { avancer: 'P1D' }).status, 200);
+  });
+});
