@@ -646,7 +646,7 @@ ${lignes.join('\n')}
 <p class="studio-petit">Entités, cycles de vie, écrans et droits touchés, avant et après${v.sur ? ' (recalculés sur l\'état courant)' : ''}. Calculés par le studio à partir du modèle ; seul le « pourquoi » de chaque ligne vient de l'assistant.</p>
 ${v.entites.map(ficheEntite).join('\n')}
 ${v.workflows.map(diagrammeWorkflow).join('\n')}
-${v.workflows.length ? '<p class="studio-petit">Légende des diagrammes : <strong>+État</strong> nouveau, <strong>!État</strong> final, flèche épaisse = transition modifiée, flèche pointillée = transition ajoutée ; les états touchés sont mis en évidence.</p>' : ''}
+${v.workflows.length ? `<p class="studio-petit" data-legende-diagrammes>${LEGENDE_DIAGRAMMES_CHANGEMENT}</p>` : ''}
 ${ecrans.map(carteEcran).join('\n')}
 ${ecrans.some((e) => e.composants.length) ? '<p class="studio-petit">Légende des écrans : rendus tels qu\'écrits, sans données (rangées fictives) ; pastilles numérotées <span class="studio-legende studio-marque-ajout">ajouté</span> <span class="studio-legende studio-marque-modification">modifié</span> <span class="studio-legende studio-marque-deplacement">déplacé</span> <span class="studio-legende studio-marque-suppression">retiré (version « Avant »)</span>.</p>' : ''}
 ${droits.map(carteDroits).join('\n')}
@@ -664,6 +664,10 @@ ${droits.map(carteDroits).join('\n')}
     return b ? `Modèle actuel : brouillon ${b.id} (« ${b.nom} »)` : 'Modèle actuel : le projet publié';
   };
   const nomFichier = (f) => String(f ?? '').split('/').at(-1).replace(/\.json$/, '');
+  // Légendes des diagrammes de cycle de vie : ce que l'analyste voit dans le rendu de wf-flow (wf.css), pas la
+  // syntaxe qui le produit (« +État », « !État », « => », « ~> »).
+  const LEGENDE_DIAGRAMMES_MODELE = 'Légende des diagrammes : double contour = état final.';
+  const LEGENDE_DIAGRAMMES_CHANGEMENT = 'Légende des diagrammes : contour pointillé = état nouveau, contour épais sur fond teinté = état touché par le changement, double contour = état final ; flèche épaisse = transition modifiée, flèche pointillée = transition ajoutée.';
   const MODELES_ECRAN = { list: 'Liste', form: 'Fiche', masterDetail: 'Maître-détail', calendar: 'Calendrier', wizard: 'Assistant de saisie', dashboard: 'Tableau de bord' };
   const libelleEntite = (module, nom) => etat.modele?.entites.find((e) => e.module === module && e.entite === nom)?.label ?? nom;
   function ecranDuModele(x) {
@@ -742,7 +746,7 @@ ${lignes.join('\n')}
     const groupes = parModule(v.workflows);
     const sections = [...groupes].map(([m, ws]) => sectionModule(libelleModule(m), groupes.size > 1, `<div class="studio-vues">${ws.map(carte).join('\n')}</div>`));
     return page(`${enteteModele('Cycles de vie', pluriel(v.workflows.length, 'cycle de vie', 'cycles de vie'))}
-${v.workflows.length ? `${sections.join('\n')}<p class="studio-petit">Légende des diagrammes : <strong>!État</strong> final. « Qui » : les rôles de la transition ; sans rôle, tout rôle qui a le droit de modifier l'objet ; avec un circuit, ses approbateurs.</p>` : '<wf-empty title="Aucun cycle de vie" icon="flow">Aucune fonctionnalité ne décrit de cycle de vie.</wf-empty>'}`);
+${v.workflows.length ? `${sections.join('\n')}<p class="studio-petit" data-legende-diagrammes>${LEGENDE_DIAGRAMMES_MODELE} « Qui » : les rôles de la transition ; sans rôle, tout rôle qui a le droit de modifier l'objet ; avec un circuit, ses approbateurs.</p>` : '<wf-empty title="Aucun cycle de vie" icon="flow">Aucune fonctionnalité ne décrit de cycle de vie.</wf-empty>'}`);
   }
 
   /** Écran choisi : celui de l'adresse, sinon le premier du modèle. */

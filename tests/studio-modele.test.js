@@ -268,6 +268,12 @@ test('navigateur : menu « Modèle », quatre vues, aperçu par persona, propose
     await page.locator('[data-modele-cycle]').waitFor();
     assert.equal(await page.locator('[data-transitions] tbody tr').count(), 4);
     assert.ok((await page.locator('[data-transitions]').textContent()).includes('Validation d\'une réservation'));
+    // Légende : ce que montre le rendu (double contour des états finaux), pas la syntaxe de wf-flow.
+    assert.match(await page.locator('[data-legende-diagrammes]').textContent(), /^Légende des diagrammes : double contour = état final\./);
+    assert.doesNotMatch(await page.locator('[data-legende-diagrammes]').textContent(), /!/);
+    const finaux = await page.locator('.wf-flow-node.is-final').allTextContents();
+    assert.ok(finaux.length >= 1 && finaux.every((t) => !t.includes('!')), `états finaux dessinés sans « ! » : ${finaux}`);
+    assert.ok(await page.locator('.wf-flow-node.is-final').first().evaluate((n) => (getComputedStyle(n).boxShadow.match(/rgba?\(/g) ?? []).length >= 2), 'double contour');
 
     await page.goto(`${studio.adresse}#/modele/droits`);
     await page.locator('[data-matrice-modele]').waitFor();
