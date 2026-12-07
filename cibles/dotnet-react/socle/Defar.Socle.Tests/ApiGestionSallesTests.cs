@@ -346,6 +346,29 @@ public class ApiGestionSallesTests : IClassFixture<ApiGestionSalles>
         Assert.True(Appeler("GET", "/api/essai/horloge").Json!["frozen"]!.GetValue<bool>());
     }
 
+    [Theory]
+    // Relecture de la fin de l'étape 3 (écart de spécification 40) : comme la référence, le corps est un objet,
+    // avancer présent (même null) est une durée à chiffres ASCII, instant un texte ou null ; une durée hors de portée
+    // est refusée (avant : 500 pour « P١D », « P999999999999D », « PT9223372036854775807S » ; horloge libérée pour
+    // { "avancer": null }, { "instant": 5 }, un corps vide ou null).
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("""{"avancer":null}""")]
+    [InlineData("""{"avancer":"P١D"}""")]
+    [InlineData("""{"avancer":"P999999999999D"}""")]
+    [InlineData("""{"avancer":"PT9223372036854775807S"}""")]
+    [InlineData("""{"avancer":"P3000000D"}""")]
+    [InlineData("""{"instant":5}""")]
+    [InlineData("""{"instant":"x"}""")]
+    public void L_horloge_d_essai_refuse_un_corps_mal_forme(string corps)
+    {
+        Appeler("POST", "/api/essai/reinitialiser", corps: "{}");
+        Probleme(Appeler("POST", "/api/essai/horloge", corps: corps), 400, "bad-request");
+        var horloge = Appeler("GET", "/api/essai/horloge").Json!;
+        Assert.Equal(("2027-01-04T08:00:00Z", true), (horloge["instant"]!.GetValue<string>(), horloge["frozen"]!.GetValue<bool>()));
+    }
+
     [Fact]
     public void Les_points_d_essai_servent_l_executeur_de_scenarios()
     {

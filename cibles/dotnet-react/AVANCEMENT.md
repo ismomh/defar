@@ -78,7 +78,7 @@ Espaces de noms du socle (homologues des paquetages du socle Java) :
 | `Defar.Socle.Donnees` | `NomsSql`, `SchemaSql` (schéma PostgreSQL déduit du modèle, tables du système comprises), `TraducteurFiltres` + `RequeteSql` (filtres en SQL paramétré, règles développées sur place, filtres de rôle), `Porteur` |
 | `Defar.Socle.Donnees` (suite) | `IdentifiantRecu` (identifiant reçu : forme canonique seule) ; `Magasin` : magasin Npgsql (une transaction par opération, portée par `AsyncLocal` ; actions après validation ; annulation pour la validation à blanc), `EnregistrementStocke`, `ConversionsSql` |
 | `Defar.Socle.Moteur` | `MoteurDonnees` (lecture, listes, écritures, validation, défauts, chargement, agrégats ; fichiers partiels par thème), `Session`/`Annuaire`/`Horloge`, `Droits` (droits cumulés par enregistrement, niveaux d'attribut), `Operation` + `Vue` (contexte d'une opération, vues paresseuses des enregistrements), `Comparaison`/`Cles` (tri, clés canoniques), `ErreurMoteur`/`Probleme` (RFC 9457), `IProcessus` (crochets du workflow et des événements ; `SansProcessus`, qui lève `NonImplemente`, tant qu'aucun processus n'est installé) |
-| `Defar.Socle.Processus` | `MoteurProcessus` (installé par `AddDefar`) : `_allowed`, transitions et validation à blanc, circuits d'approbation (`Circuits.cs`, table `defar_approbation`, étapes en `jsonb`), échéances, relances, escalades ; événements (journal `defar_evenement`, livraison après validation par `FOR UPDATE SKIP LOCKED`, réactions, échecs `defar_echec`), notifications (`defar_notification`, formats fr-FR), tâches ; `ReprisePeriodique` (`BackgroundService`, chaque minute, inactive quand l'horloge est figée) |
+| `Defar.Socle.Processus` | `MoteurProcessus` (installé par `AddDefar`) : `_allowed`, transitions et validation à blanc, circuits d'approbation (`Circuits.cs`, table `defar_approbation`, étapes en `jsonb`), échéances, relances, escalades ; événements (journal `defar_evenement`, livraison après validation sous verrou consultatif, un livreur à la fois, réactions, échecs `defar_echec`), échéances un circuit par transaction, notifications (`defar_notification`, formats fr-FR), tâches ; `ReprisePeriodique` (`BackgroundService`, chaque minute, inactive quand l'horloge est figée) |
 | `Defar.Socle.Api` | `Routeur` (table des routes indépendante d'ASP.NET, ordre `404 → 405 → 401`, erreurs → RFC 9457), `Requete`/`Reponse`/`EcritureJson`, `IAuthentification`/`SansAuthentification`, `ApiDefar` (toutes les routes du contrat hors workflow), `Meta` (`/api/meta/public`, `session`, `app`), `OpenApi` (+ `OpenApiCommun.json` embarqué : chemins et schémas communs relevés sur la référence) |
 | `Defar.Socle.Essai` | `ModeEssai` : authentification Basic par persona (identifiant ou login), points `/api/essai/*` (personas, réinitialiser, resoudre, horloge, evenement, observer, journaux, non-implementes) |
 | `Defar.Socle.Configuration` | `AddDefar()`/`MapDefar()` : `OptionsDefar` (section `Defar`, `ConnectionStrings:Defar` ou `DEFAR_PG`, `DEFAR_CORS_ORIGINES`), lecture de `defar/modele.json` (+ `essai.json`), garde du mode essai, en-têtes de sécurité, CORS, route attrape-tout `/api/{**reste}` et `/sante` vers le `Routeur` |
@@ -208,7 +208,7 @@ Choix de la cible :
 
 ## Étape 3 — Processus (terminée)
 
-Contrôle : `cibles/dotnet-react/outils/tester.sh` → **918 tests, 0 échec, 0 ignoré** (910 à la fin de l'étape 2) ;
+Contrôle : `cibles/dotnet-react/outils/tester.sh` → **918 tests, 0 échec, 0 ignoré** (910 à la fin de l'étape 2 ; 931 après la relecture, voir « Relecture (fin de l'étape 3) ») ;
 `npm test` → **1788 tests, 0 échec**. Tests du processus (`ProcessusTests.cs`, fixtures gestion-salles et
 suivi-achats, îlots des exemples compilés) : circuit séquentiel jusqu'à la validation (notifications, événement,
 tâches), refus motivé et validation à blanc (ordre des contrôles, U+0000), relances par délai écoulé, notifications
@@ -249,7 +249,7 @@ Choix de la cible :
 - Transition et décision : enregistrement relu `FOR UPDATE`, circuits ouverts `FOR UPDATE` : deux visas
   simultanés ne franchissent qu'une fois. Franchissements enchaînés bornés à 20.
 - Événements : insérés dans `defar_evenement` dans la transaction de l'action ; livrés après le `COMMIT`, un par
-  transaction (`SELECT … WHERE NOT livre ORDER BY rang LIMIT 1 FOR UPDATE SKIP LOCKED`), chaque réaction derrière
+  transaction, sous le verrou consultatif des livraisons (relecture, D20) (`SELECT … WHERE NOT livre ORDER BY rang LIMIT 1 FOR UPDATE SKIP LOCKED`), chaque réaction derrière
   un point de reprise (`SAVEPOINT`) : une réaction en échec est consignée dans `defar_echec` sans défaire les
   autres. La livraison est **synchrone** dans l'appel (les scénarios lisent l'effet aussitôt) ; `ReprisePeriodique`
   reprend ce qui n'a pas été livré (arrêt brutal).
@@ -430,6 +430,29 @@ observés en boîte noire avant d'ouvrir le code de la référence ou du socle J
     un attribut bien formé non attendu, puis les attributs exigés. **Correction** : `execution.md`, « Déclencher
     une transition », point 7.
 
+Écarts constatés à la relecture de fin d'étape 3 (sondes en boîte noire, référence `npm run essayer` contre l'hôte
+.NET, sur les trois applications et deux variantes construites pour l'occasion : `gestion-salles` au fuseau
+`Europe/Paris`, `suivi-achats` avec une garde et un attribut exigé sur `approuver`) :
+
+39. **Rendu d'une valeur dans une notification.** `execution.md` disait « date → date courte ; instant → date et
+    heure courtes » sans dire comment on reconnaît une date. La référence juge sur la **nature de la valeur**, quel
+    que soit le type déclaré : un attribut texte `2027-01-05` est rendu `05/01/2027`, un champ `datetime` qui reçoit
+    `2027-01-05` aussi ; la cible suivait le type déclaré (texte rendu tel quel, champ `datetime` non lu), et ne
+    retombait pas sur `id` pour un objet sans `_display` ni `name`. **Correction** : `execution.md`,
+    « Notifications » ; cible alignée (défaut D21).
+40. **Corps de `POST /api/essai/horloge`.** Rien ne disait ce que valent un corps absent ou `null`, `{ "avancer":
+    null }`, un `instant` qui n'est pas un texte, des chiffres non ASCII, une durée hors de portée. La référence :
+    corps objet sinon `400`, `avancer` présent (même `null`) l'emporte et doit être une durée lisible, `instant` texte
+    ou `null` ; la cible libérait l'horloge dans ces cas, et rendait `500` sur `P١D` (chiffres arabes-indiens, que le
+    `\d` de .NET admet) ou une durée hors de la portée de NodaTime. Une durée qui porte l'horloge au-delà de l'an
+    9999 faisait tomber **la référence** (`500`, `RangeError: Invalid time value`) : **défaut de la référence
+    corrigé** (`src/execution/api.js`, `400` ; test dans `tests/execution-ecarts.test.js`). **Correction** :
+    `contrat-api.md`, table du mode essai ; cible alignée (défaut D22).
+41. **Livraison par plusieurs livreurs.** « Dans l'ordre d'émission » ne disait pas ce que doit faire une cible où
+    plusieurs livreurs travaillent à la fois (appels simultanés, instances, reprise) ; la cible les laissait livrer en
+    parallèle, hors d'ordre (défaut D20). **Correction** : `execution.md`, « Événements » : un seul livreur à la
+    fois.
+
 Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs) :
 
 - **Précision d'un instant sous la milliseconde** : la référence calcule en nombres binaires (deux instants à
@@ -555,6 +578,69 @@ sur l'identifiant 15) et **12 requêtes en écart, toutes dues aux évolutions d
 du calendrier et de l'assistant** (non commises au moment de la relecture : `_allowed` des valeurs par défaut,
 `POST …?transition=`, OpenAPI correspondante), à reprendre à l'étape 3.
 
+## Relecture (fin de l'étape 3)
+
+Revue adverse du moteur de processus (commit f6826dd) : droits et gardes des transitions, motifs d'indisponibilité,
+approbations (non-approbateur, deux fois, même approbateur à deux étapes, auto-approbation, escalade, `quorum: any`,
+`onNoApprover: block`), événements (charge utile des tiers, réactions en échec, ordre, concurrence), notifications
+(destinataires, lecture par autrui, rendu des valeurs), horloge d'essai, échéances (bornes exactes du délai, fuseau à
+heure d'été). Sondes différentielles en boîte noire (environ 400 requêtes, référence contre hôte .NET ; outil de
+sonde temporaire, non gardé) et tests de concurrence. Chaque défaut est prouvé (le test échoue sans la correction),
+réglé dans la spécification quand elle se taisait (écarts 39 à 41), puis corrigé :
+
+| | Défaut prouvé | Avant | Après | Test |
+|---|---|---|---|---|
+| D19 | **interblocage** des échéances avec une transaction qui verrouille plusieurs circuits à la suite (réaction qui annule plusieurs réservations, dans un autre ordre que les rangs) | `40P01 deadlock detected`, l'une des deux transactions tuée (les échéances verrouillaient tous les circuits ouverts d'un coup) ; un circuit en échec bloquait toutes les relances | un circuit par transaction, relu `FOR UPDATE` s'il est toujours ouvert : les échéances ne tiennent jamais qu'un verrou ; un circuit en échec n'arrête plus les autres (erreur relevée après eux) | `RelectureEtape3Tests.Echeances_sans_interblocage_…` |
+| D20 | **livraison hors d'ordre** : un second livreur (appel simultané, autre instance, reprise) sautait l'événement en cours de livraison (`FOR UPDATE SKIP LOCKED`) et livrait le suivant avant lui | le second événement livré pendant que le premier attendait | verrou consultatif de transaction par schéma (`pg_advisory_xact_lock`) : un livreur à la fois, celui qui attend reprend au premier événement non livré | `RelectureEtape3Tests.Livraison_dans_l_ordre_…` |
+| D21 | rendu d'un texte qui a la forme d'une date, d'un champ `datetime` qui reçoit une date, d'un objet sans `_display` ni `name` (écart 39) | `2027-01-05`, `2027-01-05T10:00:00Z` tels quels ; `""` | `05/01/2027`, `05/01/2027 10:00` ; son `id` | `RelectureEtape3Tests.Notification_rendue_…` |
+| D22 | `POST /api/essai/horloge` : corps vide ou `null`, `{ "avancer": null }`, `{ "instant": 5 }` ; `P١D`, `P999999999999D`, `PT9223372036854775807S` (écart 40) | horloge libérée (`200`) ; `500` | `400`, horloge inchangée | `ApiGestionSallesTests.L_horloge_d_essai_refuse_un_corps_mal_forme` (10 cas) |
+
+Défaut de la **référence** corrigé : avancer l'horloge au-delà de l'an 9999 la faisait tomber (`500`) et la laissait
+sur une date invalide (`src/execution/api.js`, test « relecture de la cible dotnet-react (fin de l'étape 3) » de
+`tests/execution-ecarts.test.js`).
+
+Vérifié sans défaut (identique à la référence, messages compris) : transition par un non-approbateur, par
+l'auteur, par un approbateur d'une étape pas encore ouverte, deuxième accord du même, refus (`onReject`) après son
+accord, `values` `null`, tableau, mal formées, hors de `requires`, `_version` texte, `null` ou faux ; transition sur
+une autre entité, inconnue, encodée, enregistrement supprimé ou invisible ; même approbateur à deux étapes
+séquentielles (deux accords) ; auto-approbation retirée (`block` : étape `pending` sans approbateur) ; escalade au
+délai exact, relances au délai exact (borne `≥`) et par délai écoulé, `late` au délai exact ; `quorum: any` (le
+second approbateur reçoit `409`) ; circuit complet dès l'ouverture ; garde et `requires` d'une transition à
+approbation (variante) ; notifications d'autrui (`404`), relues, `count` ; journaux d'essai ; charges utiles de tiers
+mal typées (texte, liste, objet, nombre) et réactions en échec consignées ; horloge et instants sans décalage dans un
+trou ou un doublon d'heure d'été (`Europe/Paris`), rendu des instants dans ce fuseau, `{{_since}}`. Concurrence en
+boîte noire : six `soumettre` simultanés → un `200` et cinq `409` ; `valider`, `annuler`, `rejeter`, `valider`
+simultanés → une seule suite cohérente d'états, événements et notifications sans doublon (10 essais).
+
+Contrôle : `cibles/dotnet-react/outils/tester.sh` → **931 tests, 0 échec, 0 ignoré** (918 avant) ; `npm test` →
+**1789 tests, 0 échec** ; scénarios contre les hôtes .NET (tête 6138ab6 et ce commit) : **gestion-salles 22 / 22**,
+**conges 26 / 26** (calendrier compris), **suivi-achats 41 / 45** : les 4 échecs sont les scénarios de l'assistant
+(`assistant-etapes`, `assistant-soumission`, `assistant-limites`, `assistant-doublon-a-la-fin`) ajoutés par le
+chantier du calendrier et de l'assistant, qui demandent `POST …?transition=` et `POST /api/screens/…/validate`
+(étape 5). Comparaison différentielle (`DEFAR_PORT_REFERENCE=18360 DEFAR_ESSAI_PORT=18361
+outils/comparer-avec-reference.sh --sans-construire`) : **4973 requêtes**, expliqués 914 messages (écart 21) et 9 tris
+sur l'identifiant (écart 22) ; **30 requêtes en écart, toutes de l'étape 5** (`_allowed` de `…/defaults`, création
+suivie d'une transition, `validate?transition`, `validate?step`, OpenAPI correspondante, et une liste qui en découle).
+**Non vérifié** sur le socle Java : D19 et D20 (même conception probable : à sonder).
+
+Points ouverts laissés par la relecture :
+
+- **Transition à approbation franchie par un circuit complet dès son ouverture** (toutes ses étapes passées) : ni sa
+  garde `when` ni ses `requires` ne sont contrôlés, par la référence comme par la cible (vérifié sur la variante) ;
+  `execution.md` (« Un circuit complet franchit sa transition ») ne le dit pas expressément. À trancher.
+- **Ordre d'émission** : c'est l'ordre des rangs parmi les événements **validés** au moment de la livraison ; un
+  événement d'une transaction longue validée après une plus récente est livré après elle (inhérent à un journal).
+- **Livraison synchrone et erreur transitoire** : si la livraison, faite après le `COMMIT` de l'action, est tuée
+  (`40P01`, `40001`), l'appel rend `500` alors que l'action est enregistrée ; l'événement reste à livrer (reprise
+  périodique, prochain appel). Nouvelle tentative à prévoir (étape 4). Une livraison longue fait aussi attendre les
+  appels qui livrent après elle (D20).
+- **Approbateurs `{ role }` hors essai** : « les utilisateurs qui ont ce rôle » vient de l'annuaire, qui ne connaît
+  en production que les utilisateurs déjà vus (OIDC, étape 4).
+- **Étape `block` sans approbateur et relances** : ses délais écoulés sont comptés même sans destinataire (pas de
+  rafale de relances à l'arrivée d'un approbateur) ; aucun exemple ne le montre, non comparé à la référence.
+- **Dates avant l'an 1000 dans une notification** : la référence écrit `01/01/1` (`Intl`, et 1901 pour les années 0
+  à 99), la cible `01/01/0001`. Sans portée métier, laissé ainsi.
+
 ## Pièges
 
 - La collation `defar_tri` est ICU et non déterministe : la base doit avoir ICU (c'est le cas de l'image
@@ -626,25 +712,36 @@ du calendrier et de l'assistant** (non commises au moment de la relecture : `_al
   membres) ; ne pas écraser les valeurs déjà portées par le lien (`TryAdd`).
 - Un autre agent travaille dans le même arbre (exemples, schémas, `src/ecrans-wf.js`, calendrier…) : ne commettre
   que ses propres fichiers (`git add` nommé).
+- Échéances : un circuit par transaction (`StockCircuits.IdentifiantsOuverts`, puis `OuvertVerrouille`) ; ne jamais y
+  verrouiller plusieurs circuits à la fois (D19). Livraison : `LivrerUn` prend d'abord le verrou consultatif
+  `pg_advisory_xact_lock(hashtext('defar_evenement'), hashtext(current_schema()))` (D20) ; `Livrer` ne s'appelle
+  jamais dans une transaction ouverte (sinon il la rejoindrait et livrerait avant son `COMMIT`).
+- Notifications : le rendu suit la nature de la valeur (`Temps.NatureDe`), pas le type déclaré (écart 39).
+- Ports : l'autre chantier lance aussi des serveurs de référence (18101 à 18105, 18303, 18305, 18311) ; si un hôte
+  d'essai ne démarre pas (« address already in use » au bas du journal), le lancer avec `DEFAR_ESSAI_PORT`.
+- Un hôte lancé avec `DEFAR_MODELES` (variante) écrit le modèle dans `applications/<app>/defar/` : relancer
+  `outils/essai.sh <app>` sans elle pour revenir aux exemples.
 
 ## Reste à faire
 
-- **Étape 3** : faite (voir plus haut). Relecture de fin d'étape à mener comme celle de l'étape 2 (concurrence
-  des échéances avec une décision, livraison par plusieurs instances, journaux sous charge).
-- **Évolutions du contrat venues du chantier du calendrier et de l'assistant** (étape 5) : `_allowed`
-  (`create`, `transitions`, `unavailable`) dans `GET …/defaults`, création suivie d'une transition
-  (`POST …?transition=t`, `…/validate?transition=t`), validation d'une étape d'assistant (`validate?step`),
-  calendrier dans `/api/meta/app`, conditions avec compositions, écran d'un enregistrement (rang `wizard`), et leur
-  description OpenAPI (`contrat-api.md`, `execution.md` des commits 4fc55d2 et ab9b138). Les scénarios et la
-  fabrication de l'étape 3 ont été joués sur l'arbre de 8769968, **avant** ces commits : non revérifiés à la
-  nouvelle tête (les exemples y gagneront des écrans `calendar`/`wizard`).
-- Points ouverts de la relecture de l'étape 2 à trancher dans la spécification : *write skew* sur
-  `pasDeChevauchement` (l'unicité est tenue par l'index, écart 30), oracle d'existence de `…/validate`,
-  lisibilité du `field` d'une règle dans un filtre, filtre et tri sur un membre lisible par un seul rôle,
-  `accept` par extension ou générique, laxisme de la référence (tri, filtre, fichiers) — voir « Points
-  ouverts ». Somme arrondie à l'échelle (écart 32) à vérifier sur le socle Java.
-- Étape 4 : conditionnement (paquet NuGet du socle au lieu du chemin absolu, gabarit), `verifierIlot` et îlots
-  par l'atelier (dont ceux de `suivi-achats` et `conges`), migrations, OIDC (le `securitySchemes` `bearer` de
-  l'OpenAPI hors essai est à confronter au socle Java), interface web.
+- **Étape 3** : faite et relue (voir « Relecture (fin de l'étape 3) »).
+- **Étape 5 — évolutions du contrat venues du chantier du calendrier et de l'assistant** (`contrat-api.md`,
+  `execution.md` des commits 4fc55d2 et ab9b138), aujourd'hui les seuls écarts de la comparaison et les 4 scénarios
+  en échec de `suivi-achats` : `_allowed` (`create`, `transitions`, `unavailable`) dans `GET …/defaults` ; création
+  suivie d'une transition (`POST …?transition=t`, `…/validate?transition=t`) ; validation d'une étape d'assistant
+  (`POST /api/screens/…/validate?step`) ; calendrier dans `/api/meta/app` ; conditions avec compositions ; écran d'un
+  enregistrement (rang `wizard`) ; leur description OpenAPI. Puis le reste du plan (client mobile, comparaison
+  différentielle étendue à `suivi-achats` et `conges`).
+- **Étape 4** : conditionnement (paquet NuGet du socle au lieu du chemin absolu, gabarit), `verifierIlot` et îlots
+  par l'atelier (tous ceux des exemples sont portés à la main, holdouts visibles), migrations d'une version du modèle
+  à l'autre, OIDC (le `securitySchemes` `bearer` de l'OpenAPI hors essai est à confronter au socle Java ; annuaire
+  des approbateurs `{ role }`), interface web ; nouvelle tentative d'une livraison tuée par une erreur transitoire.
+- Rejouer la fabrication (`npm run fabriquer … --cible ./cibles/dotnet-react/cible.js`) à la nouvelle tête : non
+  rejouée à la relecture (les scénarios et la comparaison l'ont été).
+- Sonder le socle Java sur D19 (échéances) et D20 (ordre de livraison).
+- Points ouverts à trancher dans la spécification : ceux de la relecture de l'étape 2 (*write skew* sur
+  `pasDeChevauchement`, oracle d'existence de `…/validate`, lisibilité du `field` d'une règle dans un filtre, filtre
+  et tri sur un membre lisible par un seul rôle, `accept` par extension ou générique, laxisme de la référence) et de
+  l'étape 3 (garde et `requires` d'une transition franchie par un circuit complet dès l'ouverture). Somme arrondie à
+  l'échelle (écart 32) à vérifier sur le socle Java.
 - Point d'essai laissé : `POST /api/essai/observer` sans `entity` (`404` référence, `400` cible).
-- Étape 5 : voir le plan.

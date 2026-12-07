@@ -110,7 +110,13 @@ public sealed partial class MoteurProcessus
             case Vue v:
                 return v["_display"] as string ?? "";
             case IReadOnlyDictionary<string, object?> o:
-                return o.TryGetValue("_display", out var d) && d is string s ? s : o.TryGetValue("name", out var n) && n is string nom ? nom : "";
+                // Comme la référence : _display, à défaut name, à défaut id ; un texte tel quel, autre chose écrit en JSON.
+                return new[] { "_display", "name", "id" }.Select(c => o.GetValueOrDefault(c)).FirstOrDefault(v => v is not null) switch
+                {
+                    null => "",
+                    string s => s,
+                    var v => Valeurs.Ecrire(v),
+                };
             case IReadOnlyList<object?> liste:
                 return string.Join(", ", liste.Select(x => Texte(op, x)));
             case bool b:
