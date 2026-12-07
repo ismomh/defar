@@ -67,7 +67,7 @@ cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-co
 | `socle/Defar.Ilots.Exemples/` | bibliothèque qui compile tous les îlots des exemples, pour les tests (`IlotsDesExemples.Pour(modele, sauf…)`) |
 | `outils/essai.sh` | lance un hôte à l'essai (18301, 18302, 18303) ; `essai-gestion-salles.sh` en est un raccourci |
 | `cible.js` | contrat de cible : nom, îlots (`<module>/implementations/dotnet-react/*.cs`, casse Pascal), contrat des îlots par usage ; `assembler`, `construire`, `demarrer` **minimaux mais réels** depuis l'étape 2 (référence au projet du socle, pas de gabarit complet, de migrations, d'interface web ni d'OIDC : étape 4) ; pas de `verifierIlot` |
-| `outils/comparer-avec-reference.sh` | comparaison différentielle avec la référence sur gestion-salles (18300 contre 18301) |
+| `outils/comparer-avec-reference.sh` | comparaison différentielle avec la référence sur une application (`gestion-salles` par défaut, `suivi-achats`, `conges` ; 18300 contre 18301) |
 
 Espaces de noms du socle (homologues des paquetages du socle Java) :
 
@@ -78,9 +78,9 @@ Espaces de noms du socle (homologues des paquetages du socle Java) :
 | `Defar.Socle.Expressions` | `Evaluateur` (contrôle d'ensemble puis évaluation), `Operateurs` (bibliothèque fermée, arités), `Temps` (natures et lecture des dates, instants, heures avec NodaTime/tzdb), `ContexteEvaluation`, `RegistreReglesModele` (règles `expr`, `call`, `currentUser` ; `roleMembers` et parties à implémenter par fonctions fournies) |
 | `Defar.Socle.Donnees` | `NomsSql`, `SchemaSql` (schéma PostgreSQL déduit du modèle, tables du système comprises), `TraducteurFiltres` + `RequeteSql` (filtres en SQL paramétré, règles développées sur place, filtres de rôle), `Porteur` |
 | `Defar.Socle.Donnees` (suite) | `IdentifiantRecu` (identifiant reçu : forme canonique seule) ; `Magasin` : magasin Npgsql (une transaction par opération, portée par `AsyncLocal` ; actions après validation ; annulation pour la validation à blanc), `EnregistrementStocke`, `ConversionsSql` |
-| `Defar.Socle.Moteur` | `MoteurDonnees` (lecture, listes, écritures, validation, défauts, chargement, agrégats ; fichiers partiels par thème), `Session`/`Annuaire`/`Horloge`, `Droits` (droits cumulés par enregistrement, niveaux d'attribut), `Operation` + `Vue` (contexte d'une opération, vues paresseuses des enregistrements), `Comparaison`/`Cles` (tri, clés canoniques), `ErreurMoteur`/`Probleme` (RFC 9457), `IProcessus` (crochets du workflow et des événements ; `SansProcessus`, qui lève `NonImplemente`, tant qu'aucun processus n'est installé) |
+| `Defar.Socle.Moteur` | `MoteurDonnees` (lecture, listes, écritures, validation, défauts, chargement, agrégats ; fichiers partiels par thème), `Session`/`Annuaire`/`Horloge`, `Droits` (droits cumulés par enregistrement, niveaux d'attribut), `Operation` + `Vue` (contexte d'une opération, vues paresseuses des enregistrements), `Comparaison`/`Cles` (tri, clés canoniques), `Calendrier` (calculs d'un calendrier, vecteurs `calendrier.json`), assistant (`MoteurDonnees.Assistant.cs` : étapes, validation d'une étape, calendrier servi), `ErreurMoteur`/`Probleme` (RFC 9457), `IProcessus` (crochets du workflow et des événements ; `SansProcessus`, qui lève `NonImplemente`, tant qu'aucun processus n'est installé) |
 | `Defar.Socle.Processus` | `MoteurProcessus` (installé par `AddDefar`) : `_allowed`, transitions et validation à blanc, circuits d'approbation (`Circuits.cs`, table `defar_approbation`, étapes en `jsonb`), échéances, relances, escalades ; événements (journal `defar_evenement`, livraison après validation sous verrou consultatif, un livreur à la fois, réactions, échecs `defar_echec`), échéances un circuit par transaction, notifications (`defar_notification`, formats fr-FR), tâches ; `ReprisePeriodique` (`BackgroundService`, chaque minute, inactive quand l'horloge est figée) |
-| `Defar.Socle.Api` | `Routeur` (table des routes indépendante d'ASP.NET, ordre `404 → 405 → 401`, erreurs → RFC 9457), `Requete`/`Reponse`/`EcritureJson`, `IAuthentification`/`SansAuthentification`, `ApiDefar` (toutes les routes du contrat hors workflow), `Meta` (`/api/meta/public`, `session`, `app`), `OpenApi` (+ `OpenApiCommun.json` embarqué : chemins et schémas communs relevés sur la référence) |
+| `Defar.Socle.Api` | `Routeur` (table des routes indépendante d'ASP.NET, ordre corps illisible `400` → `404 → 405 → 401`, erreurs → RFC 9457), `Requete`/`Reponse`/`EcritureJson`, `IAuthentification`/`SansAuthentification`, `ApiDefar` (toutes les routes du contrat hors workflow), `Meta` (`/api/meta/public`, `session`, `app`), `OpenApi` (+ `OpenApiCommun.json` embarqué : chemins et schémas communs relevés sur la référence) |
 | `Defar.Socle.Essai` | `ModeEssai` : authentification Basic par persona (identifiant ou login), points `/api/essai/*` (personas, réinitialiser, resoudre, horloge, evenement, observer, journaux, non-implementes) |
 | `Defar.Socle.Configuration` | `AddDefar()`/`MapDefar()` : `OptionsDefar` (section `Defar`, `ConnectionStrings:Defar` ou `DEFAR_PG`, `DEFAR_CORS_ORIGINES`), lecture de `defar/modele.json` (+ `essai.json`), garde du mode essai, en-têtes de sécurité, CORS, route attrape-tout `/api/{**reste}` et `/sante` vers le `Routeur` |
 | `Defar.Socle.Ilots` | interfaces des parties à implémenter par usage (`IIlotValidation`, `IIlotCondition`, `IIlotCalcul`, `IIlotFiltre`, `IIlotApprobateur`, `IIlotReaction`, `IIlotApi`, `IDonneesIlot` avec écritures, `ContexteIlot`), attribut `[Ilot("module:chemin")]`, `RegistreIlots` (recensement par réflexion, défaut de l'usage à l'essai et consignation, `ErreurPartieAbsente` → `500 not-implemented` hors essai) |
@@ -257,6 +257,55 @@ Choix de la cible :
 - Notifications : `inApp` seul servi par `/api/notifications`, les plus récentes d'abord ; nombres
   `1 234,5` (espace fine insécable U+202F, virgule, trois décimales au plus), dates `jj/MM/aaaa`, instants
   `jj/MM/aaaa HH:mm` dans le fuseau de l'application.
+
+## Étape 5, partie 1 — Rattrapage du contrat du calendrier et de l'assistant (terminée)
+
+Portage, depuis `contrat-api.md` et `execution.md` (commits 4fc55d2 et ab9b138), dans le socle :
+
+- `GET …/defaults` porte `_allowed` (`create`, `transitions`, `unavailable`) : `IProcessus.PermissionsCreation`
+  (transitions qui partent de l'état initial, sans approbation, permises par les rôles ; gardes non évaluées).
+- `POST …?transition=t` et `…/validate?transition=t` : création puis transition dans la même transaction
+  (`MoteurDonnees.Creer`, `IProcessus.DeclencherALaCreation` : 400 transition inconnue avant le droit de créer, 409
+  hors de l'état initial, 403 approbation puis permission, 409 garde, 422 `requires`) ; réponse
+  l'enregistrement ou `{ id }` ; validation à blanc dans `Executer(annuler: true)`, un `id` existant refusé (400).
+- `POST /api/screens/{module}/{écran}/validate?step=n` (`MoteurDonnees.Assistant.cs`) : étapes du `wizard` servi
+  à la session, membres cités portés par chaque erreur (`ErreurChamp.Cites`, `CitesInconnus` : contraintes,
+  règles à expression, calculés développés ; règle appelée ou partie à implémenter : inconnus), filtre `step ≤ n`
+  (+ `null` à la dernière étape).
+- `/api/meta/app` : `calendar` retiré si `from`/`to` ne sont pas lisibles partout ou `lane` illisible
+  (`CalendrierServi`) ; rang des écrans d'un enregistrement (form 0, masterDetail 1, wizard 2, list 3) déjà en place.
+- Conditions d'affichage avec compositions : brouillon en mémoire (`Brouillon`, lignes reçues avec leurs valeurs par
+  défaut, `Vue.Fixer`), dans une transaction annulée.
+- OpenAPI : paramètre `transition` (création, validation), réponse `EnregistrementOuId`, `PermissionsCreation` des
+  valeurs par défaut, chemin `validerEtape.{module}.{écran}` par assistant servi ; schémas `PermissionsCreation` et
+  `ErreursEtape` dans `OpenApiCommun.json`.
+- `Moteur/Calendrier.cs` : calculs d'un calendrier (fenêtre, filtre, requête, jours, ordre, empilement, lignes,
+  couleurs), rejoués sur `tests/vecteurs/calendrier.json` (`VecteursCalendrierTests`, 45 vecteurs + un test qui
+  vérifie qu'aucun n'est perdu). Le serveur ne s'en sert pas (le calendrier n'a pas d'appel propre).
+- Écarts 42 à 47 (comparaison étendue à `suivi-achats` et `conges`), dont un défaut de la référence (45).
+
+Vérifié (décembre 2026) :
+
+- `cibles/dotnet-react/outils/tester.sh` → **990 tests, 0 échec, 0 ignoré** (931 avant ; nouveaux :
+  `VecteursCalendrierTests` 46, `ContratCalendrierAssistantTests` 13).
+- `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url http://127.0.0.1:<port>` sur les hôtes
+  de `outils/essai.sh` → **gestion-salles 22 / 22, suivi-achats 45 / 45, conges 26 / 26** (référence, même
+  commande sans `--url` : 22, 45, 26).
+- `DEFAR_PORT_REFERENCE=18347 DEFAR_ESSAI_PORT=18348 outils/comparer-avec-reference.sh <app> [--sans-processus]` →
+  **aucun écart non expliqué** sur les six passes :
+
+  | Application | Avec processus | Sans processus |
+  |---|---|---|
+  | gestion-salles | 4973 requêtes (921 messages, 9 tris sur l'identifiant) | 4561 |
+  | suivi-achats | 12803 requêtes (2619 messages, 17 tris) | 12798 |
+  | conges | 6784 requêtes (1230 messages, 6 tris) | 6784 |
+
+  Outil commun (`cibles/spring-react/outils/comparer-reference.mjs`) : lignes de composition appariées par rang
+  (sous les parents appariés, et à la création ou la modification d'un enregistrement), sondes de l'assistant de
+  `suivi-achats` (étapes 1 à 4 pour chaque persona et six corps, contrôles de `step`, modification, conditions
+  avec lignes, composition mal formée, création suivie de « soumettre »). Ces sondes n'ont pas été jouées contre
+  le socle Java.
+- `npm test` → **1792 tests, 0 échec**.
 
 ## Écarts de spécification
 
@@ -757,17 +806,21 @@ Points ouverts laissés par la relecture :
   d'essai ne démarre pas (« address already in use » au bas du journal), le lancer avec `DEFAR_ESSAI_PORT`.
 - Un hôte lancé avec `DEFAR_MODELES` (variante) écrit le modèle dans `applications/<app>/defar/` : relancer
   `outils/essai.sh <app>` sans elle pour revenir aux exemples.
+- `outils/comparer-avec-reference.sh <app>` passe par `outils/essai.sh <app>`, qui recrée le schéma de la base
+  `defar_dotnet_<app>` : ne pas le lancer pendant qu'un hôte d'essai de la même application tourne (même base).
+- `node bin/essayer.js` ne lit pas `DEFAR_ESSAI_PORT` : sans `--port`, il écoute sur 8080.
+- Validation d'une étape : un membre est cité par une erreur via `ErreurChamp.Cites` (posé par la validation) ; une
+  erreur préfixée d'une ligne (`Prefixee`) perd ses citations et retombe sur le premier segment de son chemin. Une
+  nouvelle source d'erreur de validation doit poser `Cites` ou `CitesInconnus`, sinon son étape vient de son chemin.
+- `Requete.Json()` refuse un corps fait de blancs (écart 42) ; `Routeur.Traiter` lit le corps avant la résolution.
 
 ## Reste à faire
 
 - **Étape 3** : faite et relue (voir « Relecture (fin de l'étape 3) »).
-- **Étape 5 — évolutions du contrat venues du chantier du calendrier et de l'assistant** (`contrat-api.md`,
-  `execution.md` des commits 4fc55d2 et ab9b138), aujourd'hui les seuls écarts de la comparaison et les 4 scénarios
-  en échec de `suivi-achats` : `_allowed` (`create`, `transitions`, `unavailable`) dans `GET …/defaults` ; création
-  suivie d'une transition (`POST …?transition=t`, `…/validate?transition=t`) ; validation d'une étape d'assistant
-  (`POST /api/screens/…/validate?step`) ; calendrier dans `/api/meta/app` ; conditions avec compositions ; écran d'un
-  enregistrement (rang `wizard`) ; leur description OpenAPI. Puis le reste du plan (client mobile, comparaison
-  différentielle étendue à `suivi-achats` et `conges`).
+- **Étape 5, partie 1** : faite (voir la section). Reste de l'étape 5 : client mobile ; jouer contre le socle Java
+  les sondes ajoutées à l'outil commun (assistant de `suivi-achats`, composition mal formée à la modification,
+  `step` entouré de blancs, corps blanc avant la résolution, `q` fait de blancs, regroupement sur `phone`/`url`) et
+  y reporter les écarts 42 à 47 s'il en a ; rejouer la fabrication à la nouvelle tête.
 - **Étape 4** : conditionnement (paquet NuGet du socle au lieu du chemin absolu, gabarit), `verifierIlot` et îlots
   par l'atelier (tous ceux des exemples sont portés à la main, holdouts visibles), migrations d'une version du modèle
   à l'autre, OIDC (le `securitySchemes` `bearer` de l'OpenAPI hors essai est à confronter au socle Java ; annuaire
