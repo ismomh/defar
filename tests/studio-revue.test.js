@@ -322,6 +322,38 @@ describe('page de revue : aucune donnée des scénarios tenus à l\'écart, text
       assert.ok(!html.includes(`/scenarios/${rang}/`), 'pointeur vers un scénario tenu à l\'écart');
     } finally { await studio.fermer(); }
   });
+
+  test('suppression d\'un scénario tenu à l\'écart référencé par une exigence : l\'anomalie de requirements.json est masquée', async () => {
+    const dossier = copie('conges');
+    const fichier = 'modules/conges/features/saisir-demandes/scenarios.json';
+    const scenarios = JSON.parse(readFileSync(join(dossier, fichier), 'utf8')).scenarios;
+    const rang = scenarios.findIndex((s) => s.holdout);
+    const tenus = scenarios.filter((s) => s.holdout);
+    const besoin = JSON.parse(readFileSync(join(dossier, 'requirements.json'), 'utf8'));
+    assert.ok(besoin.requirements.some((e) => e.verifiedBy?.includes(`conges:${scenarios[rang].id}`)), 'une exigence vise le scénario supprimé');
+    const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE });
+    try {
+      const h = { 'x-defar-jeton': studio.jeton, 'content-type': 'application/json' };
+      let r = await fetch(`${studio.base}/api/propositions`, {
+        method: 'POST', headers: h, body: JSON.stringify({
+          demande: 'Retirer un scénario',
+          perimetre: [{ module: 'conges', fonctionnalite: 'saisir-demandes' }],
+          operations: [{ op: 'supprimer', fichier, chemin: `/scenarios/${rang}`, pourquoi: 'plus utile' }],
+        }),
+      });
+      assert.equal(r.status, 201);
+      const p = await r.json();
+      r = await fetch(`${studio.base}/api/propositions/${p.id}/revue`, { method: 'POST', headers: h, body: '{}' });
+      assert.equal(r.status, 201);
+      const html = readFileSync(join(dossier, '.defar/revues', (await r.json()).fichier), 'utf8');
+      assertInerte(html);
+      assert.ok(html.includes('un scénario tenu à l&#39;écart ne correspond plus au modèle'), 'mention générique à la place de l\'anomalie');
+      for (const s of tenus) {
+        assert.ok(!html.includes(s.id), s.id);
+        assert.ok(!html.includes(s.label.replace(/'/g, '&#39;')), s.label);
+      }
+    } finally { await studio.fermer(); }
+  });
 });
 
 // ---- Navigateur ------------------------------------------------------------------------------------

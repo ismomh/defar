@@ -139,18 +139,53 @@ const surTenuAEcart = (rangs, fichier, chemin) => {
 
 const ANOMALIE_MASQUEE = 'un scénario tenu à l\'écart ne correspond plus au modèle (détail masqué : l\'analyste le voit dans le studio ou par npm run valider)';
 
+/** Identifiants courts et libellés des scénarios tenus à l'écart d'un ou plusieurs espaces. */
+function marquesTenusAEcart(espaces) {
+  const ids = new Set();
+  const libelles = new Set();
+  for (const espace of espaces) {
+    for (const [fichier, doc] of espace?.fichiers ?? []) {
+      if (!estFichierScenarios(fichier) || !Array.isArray(doc?.scenarios)) continue;
+      for (const s of doc.scenarios) {
+        if (!s?.holdout) continue;
+        if (typeof s.id === 'string' && s.id) ids.add(s.id);
+        if (typeof s.label === 'string' && s.label) libelles.add(s.label);
+      }
+    }
+  }
+  return { ids, libelles };
+}
+
+const echapperMotif = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
- * Anomalies telles que l'IA peut les lire : celles qui portent sur un scénario tenu à l'écart de
- * l'espace sont remplacées par une seule mention générique par gravité (sans nom, contenu ni nombre).
+ * Vrai si l'anomalie cite un scénario tenu à l'écart par son identifiant (mot entier, qualifié ou non) ou
+ * son libellé, où que ce soit (message, lieu, chemin…) : par exemple une exigence de requirements.json dont
+ * le verifiedBy vise un scénario tenu à l'écart supprimé.
  */
-export function masquerAnomalies(anomalies, espace) {
+function citeTenuAEcart(anomalie, { ids, libelles }) {
+  if (!ids.size && !libelles.size) return false;
+  const texte = Object.values(anomalie ?? {}).filter((v) => typeof v === 'string').join('\n');
+  for (const l of libelles) if (texte.includes(l)) return true;
+  for (const id of ids) if (new RegExp(`(^|[^A-Za-z0-9_-])${echapperMotif(id)}($|[^A-Za-z0-9_-])`).test(texte)) return true;
+  return false;
+}
+
+/**
+ * Anomalies telles que l'IA (ou le relecteur d'une page de revue) peut les lire : celles qui portent sur un
+ * scénario tenu à l'écart de `espace` (par leur lieu), ou qui en citent un de `espace` ou de `autres` (par
+ * leur identifiant ou leur libellé : un scénario supprimé n'existe plus dans l'espace d'après), sont
+ * remplacées par une seule mention générique par gravité (sans nom, contenu ni nombre).
+ */
+export function masquerAnomalies(anomalies, espace, autres = []) {
   if (!Array.isArray(anomalies)) return anomalies;
   const rangs = rangsTenusAEcart(espace);
-  if (!rangs.size) return anomalies;
+  const marques = marquesTenusAEcart([espace, ...autres]);
+  if (!rangs.size && !marques.ids.size && !marques.libelles.size) return anomalies;
   const sortie = [];
   const graves = new Set();
   for (const a of anomalies) {
-    if (!surTenuAEcart(rangs, a.fichier, a.chemin)) sortie.push(a);
+    if (!surTenuAEcart(rangs, a.fichier, a.chemin) && !citeTenuAEcart(a, marques)) sortie.push(a);
     else if (!graves.has(a.gravite)) {
       graves.add(a.gravite);
       sortie.push({ gravite: a.gravite, code: 'scenario-tenu-a-ecart', message: ANOMALIE_MASQUEE });
@@ -168,6 +203,7 @@ export function masquerProposition(p, avant, apres) {
   const rangsAvant = rangsTenusAEcart(avant);
   const rangsApres = rangsTenusAEcart(apres);
   if (!rangsAvant.size && !rangsApres.size) return p;
+  // (Les anomalies sont masquées en regardant les deux espaces : voir masquerAnomalies.)
   const surTenu = (fichier, chemin) => surTenuAEcart(rangsAvant, fichier, chemin) || surTenuAEcart(rangsApres, fichier, chemin);
   // « fichier /pointeur … » : une ligne du détail technique.
   const technique = (t) => {
@@ -201,7 +237,7 @@ export function masquerProposition(p, avant, apres) {
     }
     return { ...l, changements };
   });
-  return { ...p, lignes, introduites: masquerAnomalies(p.introduites, apres), corrigees: masquerAnomalies(p.corrigees, avant) };
+  return { ...p, lignes, introduites: masquerAnomalies(p.introduites, apres, [avant]), corrigees: masquerAnomalies(p.corrigees, avant, [apres]) };
 }
 
 /**
