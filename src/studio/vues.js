@@ -10,6 +10,7 @@ import { comparer, TYPES } from '../comparaison.js';
 import { lecteurEspace, libelles } from '../lieux.js';
 import { rendusEcrans } from './vues-ecrans.js';
 import { vuesDroits } from './vues-droits.js';
+import { libelleParDefaut } from '../resolution.js';
 
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plusieurs', manyToMany: 'plusieurs vers plusieurs', oneToOne: 'une vers une' };
@@ -34,7 +35,42 @@ function marque(avant, apres) {
   return egal(avant, apres) ? null : 'modification';
 }
 
-function ficheEntite(module, nom, a, b, L, Lavant, resumes) {
+/**
+ * Liste qu'un attribut propose : liste de référence (entité « referenceList ») ou liste de valeurs
+ * (énumération), avec ses libellés ; null pour un attribut libre.
+ */
+function listeAttribut(lire, Lx, module, d) {
+  if (d?.type === 'reference') return { sorte: 'reference', libelle: Lx.entite(module, d.reference) };
+  if (d?.type !== 'enum' || typeof d.enum !== 'string') return null;
+  const [m, n] = d.enum.includes(':') ? d.enum.split(':') : [module, d.enum];
+  const e = lire(`modules/${m}/domain.json`)?.enums?.[n];
+  const valeurs = Array.isArray(e) ? e : (e?.values ?? []).map((v) => v.label ?? v.code);
+  return { sorte: 'valeurs', libelle: (Array.isArray(e) ? null : e?.label) ?? n, valeurs: valeurs.map(String) };
+}
+
+/**
+ * Ce qui valide une entité : ses contraintes (domaine) et les règles nommées d'usage « validation » qui la
+ * visent (rules.json des fonctionnalités du module), qui s'appliquent d'office.
+ */
+export function reglesDeLEntite(espace, module, nom) {
+  const def = espace.fichiers.get(`modules/${module}/domain.json`)?.entities?.[nom];
+  const contraintes = (Array.isArray(def?.constraints) ? def.constraints : []).map((c) => ({
+    sorte: 'contrainte', regle: String(c.rule ?? ''), texte: typeof c.message === 'string' && c.message ? c.message : String(c.rule ?? ''),
+  }));
+  const regles = [];
+  for (const f of espace.fichiers.get(`modules/${module}/module.json`)?.features ?? []) {
+    for (const [n, r] of Object.entries(espace.fichiers.get(`modules/${module}/features/${f}/rules.json`)?.rules ?? {})) {
+      if (r?.usage !== 'validation' || (r.entity !== nom && r.entity !== `${module}:${nom}`)) continue;
+      regles.push({
+        sorte: 'regle', nom: n, fonctionnalite: f, texte: r.label ?? n, message: typeof r.message === 'string' ? r.message : null,
+        niveau: r.toImplement ? 'à implémenter' : r.rule ? 'prédéfinie' : 'expression',
+      });
+    }
+  }
+  return [...contraintes, ...regles];
+}
+
+function ficheEntite(module, nom, a, b, L, Lavant, resumes, lires = {}) {
   const fichier = `modules/${module}/domain.json`;
   const base = `/entities/${nom}`;
   const def = b ?? a;
@@ -44,7 +80,7 @@ function ficheEntite(module, nom, a, b, L, Lavant, resumes) {
       const x = a?.[cle]?.[n];
       const y = b?.[cle]?.[n];
       const m = b === undefined ? 'suppression' : a === undefined ? 'ajout' : marque(x, y);
-      return { nom: n, label: (y ?? x).label ?? n, ...decrire(y ?? x, y ? L : Lavant), obligatoire: Boolean((y ?? x).required), marque: m, details: m === 'modification' ? resumes(fichier, `${base}/${cle}/${n}`) : [] };
+      return { nom: n, label: (y ?? x).label ?? n, ...decrire(y ?? x, y ? L : Lavant, y ? lires.apres : lires.avant), obligatoire: Boolean((y ?? x).required), marque: m, details: m === 'modification' ? resumes(fichier, `${base}/${cle}/${n}`) : [] };
     });
   };
   return {
@@ -54,18 +90,22 @@ function ficheEntite(module, nom, a, b, L, Lavant, resumes) {
     nature: marque(a, b),
     referenceList: Boolean(def.referenceList),
     affichage: def.display ?? null,
-    attributs: lignes('attributes', (d, Lx) => ({ type: Lx.typeDe(module, d, TYPES) })),
+    attributs: lignes('attributes', (d, Lx, lire) => ({ type: Lx.typeDe(module, d, TYPES), liste: lire ? listeAttribut(lire, Lx, module, d) : null })),
     relations: lignes('relations', (d, Lx) => ({ type: `${CARDINALITES[d.kind] ?? d.kind ?? ''} → ${Lx.entite(module, d.target)}` })),
     // Changements de l'entité elle-même (libellé, affichage, contraintes, comportements…).
     proprietes: a && b ? resumes(fichier, base, { exact: true }) : [],
   };
 }
 
-/** Fiches des entités ajoutées, retirées ou modifiées entre deux espaces. */
-export function fichesEntites(avant, apres, changements = comparer(avant, apres)) {
+/**
+ * Fiches des entités ajoutées, retirées ou modifiées entre deux espaces. Avec `tout` (vues de l'état seul,
+ * avant = après), toutes les entités, avec ce qui les valide (contraintes et règles de validation).
+ */
+export function fichesEntites(avant, apres, changements = comparer(avant, apres), { tout = false } = {}) {
   const resumes = indexChangements(changements);
-  const L = libelles(lecteurEspace(apres));
-  const Lavant = libelles(lecteurEspace(avant));
+  const lires = { avant: lecteurEspace(avant), apres: lecteurEspace(apres) };
+  const L = libelles(lires.apres);
+  const Lavant = libelles(lires.avant);
   const modules = new Map([...domaines(avant).map(([m, d]) => [m, { avant: d }])]);
   for (const [m, d] of domaines(apres)) modules.set(m, { ...modules.get(m), apres: d });
   const fiches = [];
@@ -73,8 +113,10 @@ export function fichesEntites(avant, apres, changements = comparer(avant, apres)
     const ea = da?.entities ?? {};
     const eb = db?.entities ?? {};
     for (const nom of [...Object.keys(eb), ...Object.keys(ea).filter((n) => !Object.hasOwn(eb, n))]) {
-      if (egal(ea[nom], eb[nom])) continue;
-      fiches.push(ficheEntite(module, nom, ea[nom], eb[nom], L, Lavant, resumes));
+      if (!tout && egal(ea[nom], eb[nom])) continue;
+      const fiche = ficheEntite(module, nom, ea[nom], eb[nom], L, Lavant, resumes, lires);
+      if (tout && eb[nom]) fiche.regles = reglesDeLEntite(apres, module, nom);
+      fiches.push(fiche);
     }
   }
   return fiches;
@@ -115,8 +157,47 @@ function flux(espace, fichier, w, { etatsNouveaux = new Set(), etatsEnAvant = ne
   return lignes.join('\n');
 }
 
-/** Diagrammes d'états (avant, après) des workflows touchés, avec la liste des transitions marquées. */
-export function diagrammesWorkflows(avant, apres, changements = comparer(avant, apres)) {
+/** Garde d'une transition ou condition d'une étape : règle nommée (son libellé) ou expression. */
+function texteCondition(L, module, when) {
+  if (when === undefined || when === null) return null;
+  if (when && typeof when === 'object' && !Array.isArray(when) && typeof when.rule === 'string' && Object.keys(when).length === 1) return `règle « ${L.regle(module, when.rule)} »`;
+  return 'expression';
+}
+
+/** Approbateur d'une étape : rôle, règle ou expression. */
+function texteApprobateur(L, module, a) {
+  if (a && typeof a.role === 'string') return `rôle « ${L.role(module, a.role)} »`;
+  if (a && typeof a.rule === 'string') return `règle « ${L.regle(module, a.rule)} »`;
+  return 'expression';
+}
+
+/**
+ * Ce que dit une transition, en termes métier : qui la déclenche (rôles, sinon tout rôle qui modifie
+ * l'entité ; circuit d'approbation), sa garde, les champs exigés et son circuit d'approbation.
+ */
+function detailTransition(espace, fichier, w, t) {
+  const module = fichier.split('/')[1];
+  const L = libelles(lecteurEspace(espace));
+  // Libellé du domaine, sinon celui que l'application affiche (libellé par défaut du nom).
+  const membre = (n) => { const l = L.membre(module, w.entity, n); return l === n ? libelleParDefaut(n) : l; };
+  const a = typeof t.approval === 'string' ? w.approvals?.[t.approval] : null;
+  return {
+    qui: Array.isArray(t.roles) && t.roles.length ? t.roles.map((r) => L.role(module, r)) : [],
+    garde: texteCondition(L, module, t.when),
+    exigences: (Array.isArray(t.requires) ? t.requires : []).map((n) => String(membre(n))),
+    approbation: a ? {
+      label: a.label ?? t.approval,
+      mode: a.mode === 'parallel' ? 'en parallèle' : 'l\'une après l\'autre',
+      etapes: (Array.isArray(a.steps) ? a.steps : []).map((e) => ({ label: e.label ?? null, approbateur: texteApprobateur(L, module, e.approver), condition: texteCondition(L, module, e.when) })),
+    } : null,
+  };
+}
+
+/**
+ * Diagrammes d'états (avant, après) des workflows touchés, avec la liste des transitions marquées. Avec
+ * `tout` (vues de l'état seul), tous les workflows.
+ */
+export function diagrammesWorkflows(avant, apres, changements = comparer(avant, apres), { tout = false } = {}) {
   const resumes = indexChangements(changements);
   const wa = new Map(workflows(avant));
   const wb = new Map(workflows(apres));
@@ -126,7 +207,7 @@ export function diagrammesWorkflows(avant, apres, changements = comparer(avant, 
     const b = wb.get(fichier);
     const ea = a ? etatsDuWorkflow(avant, fichier, a) : { codes: [] };
     const eb = b ? etatsDuWorkflow(apres, fichier, b) : { codes: [] };
-    if (egal(a, b) && egal(ea.codes, eb.codes)) continue;
+    if (!tout && egal(a, b) && egal(ea.codes, eb.codes)) continue;
     const ta = new Map((a?.transitions ?? []).map((t, i) => [t.id, { t, i }]));
     const tb = new Map((b?.transitions ?? []).map((t, i) => [t.id, { t, i }]));
     const transitions = new Map();
@@ -134,12 +215,12 @@ export function diagrammesWorkflows(avant, apres, changements = comparer(avant, 
     for (const [id, { t, i }] of tb) {
       const m = !a ? 'ajout' : marque(ta.get(id)?.t, t);
       if (m) transitions.set(id, m);
-      liste.push({ id, label: t.label ?? id, de: [].concat(t.from ?? []), vers: t.to, deLibelles: [].concat(t.from ?? []).map(eb.label), versLibelle: eb.label(t.to), marque: m, details: m === 'modification' ? resumes(fichier, `/transitions/${i}`) : [] });
+      liste.push({ id, label: t.label ?? id, de: [].concat(t.from ?? []), vers: t.to, deLibelles: [].concat(t.from ?? []).map(eb.label), versLibelle: eb.label(t.to), marque: m, details: m === 'modification' ? resumes(fichier, `/transitions/${i}`) : [], ...detailTransition(apres, fichier, b, t) });
     }
     for (const [id, { t }] of ta) {
       if (tb.has(id)) continue;
       transitions.set(id, 'suppression');
-      liste.push({ id, label: t.label ?? id, de: [].concat(t.from ?? []), vers: t.to, deLibelles: [].concat(t.from ?? []).map(ea.label), versLibelle: ea.label(t.to), marque: 'suppression', details: [] });
+      liste.push({ id, label: t.label ?? id, de: [].concat(t.from ?? []), vers: t.to, deLibelles: [].concat(t.from ?? []).map(ea.label), versLibelle: ea.label(t.to), marque: 'suppression', details: [], ...detailTransition(avant, fichier, a, t) });
     }
     const nouveaux = new Set(eb.codes.filter((c) => !ea.codes.includes(c)));
     const retires = new Set(ea.codes.filter((c) => !eb.codes.includes(c)));
@@ -154,6 +235,8 @@ export function diagrammesWorkflows(avant, apres, changements = comparer(avant, 
       module: fichier.split('/')[1],
       fonctionnalite: fichier.split('/')[3],
       label: (b ?? a).label ?? fichier.split('/').at(-1),
+      entite: (b ?? a).entity ?? null,
+      etats: (b ? eb : ea).codes.map((c) => ({ code: c, label: (b ? eb : ea).label(c), initial: c === (b ?? a).initial })),
       nature: marque(a, b),
       avant: a ? flux(avant, fichier, a, { etatsEnAvant: enAvantAvant, transitions: new Map([...transitions].filter(([, m]) => m !== 'ajout')) }) : null,
       apres: b ? flux(apres, fichier, b, { etatsNouveaux: a ? nouveaux : new Set(eb.codes), etatsEnAvant: enAvantApres, transitions: new Map([...transitions].filter(([, m]) => m !== 'suppression')) }) : null,
@@ -178,5 +261,19 @@ export function vuesMetier(avant, apres) {
     workflows: diagrammesWorkflows(avant, apres, changements),
     ecrans: rendusEcrans(avant, apres, changements),
     droits: vuesDroits(avant, apres),
+  };
+}
+
+/**
+ * Vues de l'état seul d'un espace (groupe « Modèle » du studio) : les mêmes calculs que les vues d'un
+ * changement, l'espace étant à la fois l'avant et l'après, et tous les éléments gardés. Rien n'y est marqué ;
+ * le diagramme « avant » et le rendu « avant » des écrans, identiques, sont retirés.
+ */
+export function vuesEtat(espace) {
+  return {
+    entites: fichesEntites(espace, espace, [], { tout: true }),
+    workflows: diagrammesWorkflows(espace, espace, [], { tout: true }).map(({ avant, ...w }) => w),
+    ecrans: rendusEcrans(espace, espace, [], { tout: true }).map(({ avant, ...e }) => e),
+    droits: vuesDroits(espace, espace, { tout: true }),
   };
 }

@@ -18,8 +18,8 @@ Ce document décrit ce qui est en place. L'état du chantier, étape par étape,
 | `cibles/spring-react/socle/` | le socle (`defar:defar-socle`), bibliothèque Spring Boot auto-configurée, paquetage `defar.socle` |
 | `cibles/spring-react/applications/gestion-salles/`, `applications/suivi-achats/` | applications fabriquées d'essai : socle + modèle résolu de l'exemple + ses implémentations Java |
 | `cibles/spring-react/cible.js`, `fabriquer.js` | contrat de cible (`assembler`, `construire`, `demarrer`) et commande de fabrication |
-| `cibles/spring-react/gabarit/` | gabarit du projet Maven d'une application fabriquée (pom, classe de lancement, configuration, `Dockerfile`, `compose.yaml`, README) |
-| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh`, `essai-suivi-achats.sh` (applications d'essai), `comparer-avec-reference.sh [--projet …]` (comparaison différentielle), `arreter-port.sh`, `keycloak-local.sh`, `royaume-keycloak.mjs`, `parcours-keycloak.mjs` (production contre un vrai Keycloak) |
+| `cibles/spring-react/gabarit/` | gabarit du projet Maven d'une application fabriquée (pom avec Jib pour l'image OCI, classe de lancement, configuration, `Dockerfile`, `compose.yaml`, `integration.env`, README) |
+| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh`, `essai-suivi-achats.sh` (applications d'essai), `comparer-avec-reference.sh [--projet …]` (comparaison différentielle), `arreter-port.sh`, `keycloak-local.sh`, `royaume-keycloak.mjs`, `parcours-keycloak.mjs` (production contre un vrai Keycloak), `inspecter-image.mjs` (contrôle d'une archive d'image OCI) |
 | `<module>/implementations/spring-react/*.java` | implémentations Java des parties « à implémenter » d'un module, à côté de celles de référence (`implementations/reference/*.js`) |
 
 Une application fabriquée range son modèle résolu dans `src/main/resources/defar/modele.json` (et
@@ -241,8 +241,10 @@ s'applique, comme dans le moteur de référence :
 ```sh
 node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue \
      [--sortie build/gestion-salles] [--essai] [--packaging jar|war] [--migrations <dossier>] \
-     [--construire] [--demarrer] [--port <n>]
+     [--construire] [--image] [--image-base <image>] [--image-nom <nom:étiquette>] [--demarrer] [--port <n>]
 ```
+
+`--image` construit aussi l'image OCI de l'application, en archive, sans démon Docker (voir « Déployer »).
 
 `cible.js` exporte le contrat de cible de [`docs/fabrication.md`](../fabrication.md) : `nom`, `ilots`
 (dossier `spring-react`, extension `java`), `contratIlot(usage)`, `assembler`, `construire` (`mvn package`)
@@ -251,7 +253,8 @@ et `demarrer` (rend `{ url, journal, arreter }`). L'assemblage :
 1. valide et résout le projet, installe le socle dans le dépôt Maven local s'il a changé ;
 2. réécrit le dossier de sortie (sauf `migrations/` et `target/`) depuis `gabarit/` : `pom.xml`, classe de
    lancement dans le paquetage `target.options.basePackage` (par défaut `defar.applications.<nom>`),
-   `application.properties`, `application-essai.properties`, `Dockerfile`, `compose.yaml`, `README.md` ;
+   `application.properties`, `application-essai.properties`, `Dockerfile`, `compose.yaml`, `integration.env`,
+   `README.md`, et le royaume Keycloak de l'essai d'intégration (`keycloak/<application>.json`) ;
 3. range `src/main/resources/defar/modele.json` et `essai.json` avec `--essai` seulement (le document
    OpenAPI n'est pas joint : le socle le produit depuis le modèle, `GET /api/openapi.json`) ;
 4. copie les îlots Java des modules (`<module>/implementations/spring-react/*.java`) selon leur paquetage,
@@ -469,8 +472,119 @@ fermée), aucune violation de la politique de contenu.
 - **Fichiers** : en base (`defar_fichier.contenu`, par défaut) ou sur disque (`<dossier>/<2 car.>/<id>`,
   écriture dans un fichier temporaire puis renommage atomique). Au-delà de la taille admise : `413`. La taille
   des requêtes multipart est réglée sur la même limite.
-- **Conteneurs** : `Dockerfile` (JRE 21, utilisateur non privilégié ; Tomcat 11 pour un `war`) et
-  `compose.yaml` (PostgreSQL 16 + l'application, variables obligatoires, volume des fichiers).
+- **Conteneurs** : image OCI produite par Jib sans démon Docker, `compose.yaml` de référence (PostgreSQL 16,
+  l'application, Keycloak en mode dev pour l'essai d'intégration) ; `Dockerfile` pour qui a un démon Docker
+  (JRE 21, même utilisateur ; Tomcat 11 pour un `war`). Voir « Déployer ».
+
+## Déployer
+
+### Image OCI (Jib, sans démon Docker)
+
+```sh
+node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --image \
+     [--image-base eclipse-temurin:21-jre] [--image-nom registre.exemple.org/defar/gestion-salles:0.1.0]
+node cibles/spring-react/outils/inspecter-image.mjs build/gestion-salles/target/gestion-salles-image.tar
+# ou, dans le projet fabriqué : mvn package jib:buildTar [-Ddefar.image.base=…] [-Ddefar.image.nom=…] [-Ddefar.image.format=Docker]
+```
+
+Le pom fabriqué porte `jib-maven-plugin` (conditionnement `jar` seulement : un `war` se dépose dans un
+Tomcat existant, ou passe par son `Dockerfile`). Le but `jib:buildTar` écrit
+`target/<application>-image.tar`, une archive au layout OCI, sans démon ni registre de destination ; seule
+l'image de base est lue dans son registre (puis gardée dans le cache de Jib,
+`~/.cache/google-cloud-tools-java/jib`). L'image :
+
+| | |
+|---|---|
+| Base | `eclipse-temurin:21-jre` (Docker Hub), réglable : `--image-base`, `-Ddefar.image.base` ; `gcr.io/distroless/java21-debian12` convient aussi (sans shell : pas de sonde du compose) |
+| Plateforme | `linux/amd64` |
+| Point d'entrée | `java -XX:MaxRAMPercentage=75 -cp @/app/jib-classpath-file <paquetage>.Application` (forme exec : `java` reçoit `SIGTERM`) |
+| Utilisateur | `10001:0`, numérique (compatible `runAsNonRoot` de Kubernetes et des uid arbitraires d'OpenShift) |
+| Ports | `8080` (application et interface web), `8081` (santé, métriques) ; variables `DEFAR_PORT=8080`, `DEFAR_GESTION_PORT=8081` |
+| Fichiers | volume `/fichiers` (`DEFAR_FICHIERS_DOSSIER=/fichiers`), dossier `0770` du groupe 0 : un volume nommé en hérite et reste inscriptible |
+| Couches | dépendances (dont le socle, couche à part car `SNAPSHOT`), ressources (modèle résolu, migrations, interface web), classes (îlots, classe de lancement) : une nouvelle version du modèle ne change que les couches légères |
+| Reproductible | date de création fixée (1970) : le même projet donne les mêmes couches et la même image |
+| Rien de secret | aucune variable de base ni de fournisseur d'identité n'est figée dans l'image ; une image fabriquée avec `--essai` contient le jeu d'essai (l'inspection le signale) |
+
+Le format par défaut est OCI : `podman load -i`, `skopeo copy oci-archive:<archive> docker://<registre>/<nom>`,
+et `docker load -i` depuis Docker 25 ; `-Ddefar.image.format=Docker` écrit l'archive de `docker save` pour un
+Docker plus ancien. Pour pousser directement vers un registre, `mvn jib:build` (avec les accès au registre)
+reste possible, mais n'est pas proposé par la fabrication.
+
+**Registre de l'image de base injoignable** (réseau fermé, mandataire) : la construction hors ligne n'est
+possible que depuis une copie de la base, à fournir. Trois replis, au choix :
+
+- une base prise dans un registre interne (miroir) : `--image-base registre.interne/eclipse-temurin:21-jre` ;
+- une archive de la base (au format de `docker save`, par exemple produite là où le registre est joignable) :
+  `--image-base tar:///chemin/eclipse-temurin-21-jre.tar` ; aucune connexion n'est alors faite
+  (`mvn -o` accepté) ;
+- le cache de Jib, rempli lors d'une construction précédente : `mvn -o package jib:buildTar`.
+
+Le point d'entrée de Jib remplace celui de l'image Temurin (`/__cacert_entrypoint.sh`) : les certificats
+d'une autorité interne (fournisseur d'identité en HTTPS signé par elle) passent par un magasin de confiance
+monté et `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=…`, ou par une image de base qui les contient.
+
+### `compose.yaml` de référence
+
+Le projet fabriqué contient `compose.yaml`, `integration.env` et `keycloak/<application>.json` :
+
+```sh
+docker load -i target/gestion-salles-image.tar                         # ou podman load
+docker compose up -d                                                   # production : variables ci-dessous (.env)
+docker compose --env-file integration.env --profile integration up -d  # essai d'intégration avec Keycloak
+```
+
+| Service | Rôle |
+|---|---|
+| `base` | `postgres:16` (`DEFAR_IMAGE_POSTGRES`), base `<application>` en UTF-8 / `C.UTF-8` (collation ICU `und-x-icu` fournie par l'image), volume `donnees`, sonde `pg_isready` |
+| `application` | `DEFAR_IMAGE` (défaut `<application>:<version>`, l'image de Jib), ou construite par le `Dockerfile` ; démarre quand la base est prête ; stockage des fichiers sur disque dans le volume `fichiers` ; port public `DEFAR_PORT_PUBLIC` (8080) ; 8081 reste interne |
+| `keycloak` | profil `integration` seulement : `keycloak/keycloak:26.8.2` (`DEFAR_IMAGE_KEYCLOAK`) en mode dev, royaume importé au démarrage (un utilisateur par persona, mot de passe `defar-essai`), port `DEFAR_KEYCLOAK_PORT` (8180) |
+
+Variables du compose : `DEFAR_BASE_MOT_DE_PASSE`, `DEFAR_OIDC_ISSUER` et `DEFAR_OIDC_CLIENT_ID` sont
+obligatoires (compose refuse de démarrer sans elles) ; `DEFAR_OIDC_JWK_SET_URI` quand le conteneur ne joint
+pas l'émetteur à son adresse publique ; `DEFAR_OIDC_AUDIENCES`, `DEFAR_EN_TETES_MANDATAIRE`, `DEFAR_IMAGE`,
+`DEFAR_PORT_PUBLIC`. Les autres réglages (section « Configuration ») s'ajoutent sous `environment`.
+
+Essai d'intégration : l'émetteur doit être le même pour le navigateur et pour l'application. Keycloak est
+lancé avec `--hostname=http://localhost:8180` (l'émetteur écrit dans `iss`, quel que soit l'appelant) et
+`--hostname-backchannel-dynamic=true` ; l'application lit les clés par le réseau de compose
+(`DEFAR_OIDC_JWK_SET_URI=http://keycloak:8080/realms/<application>/…/certs`). Le royaume admet l'interface
+web sur `http://localhost:8080` seulement : changer `DEFAR_PORT_PUBLIC` demande de refabriquer avec une autre
+origine (`outils/royaume-keycloak.mjs --origine`). Jamais sur un serveur réel : mots de passe connus de tous.
+
+### Santé
+
+- `http://<instance>:8081/actuator/health/liveness` : le processus répond ; `…/readiness` : `UP` une fois les
+  migrations appliquées et la base vérifiée ; Spring Boot la passe à `OUT_OF_SERVICE` dès le début de l'arrêt
+  (non mesuré ici). Port à ne pas publier.
+- `GET /sante` sur le port public : sonde simple pour un répartiteur.
+- Compose : sonde `readiness` par le `bash` de l'image (`/dev/tcp`, sans curl). Kubernetes :
+  `livenessProbe`/`readinessProbe` `httpGet` sur le port 8081, `startupProbe` pour couvrir les migrations.
+
+### Migrations au démarrage
+
+Chaque instance applique au démarrage les migrations Flyway qui manquent (`db/migration` dans l'image), puis
+vérifie que la base correspond au modèle et **refuse de démarrer** sinon (sortie 1, écarts listés) : la sonde
+`readiness` ne passe donc jamais sur une base non conforme. Flyway prend un verrou de la base pendant la
+migration : deux instances lancées ensemble sur une base neuve donnent une seule application de `V1`, la
+seconde attend puis trouve le schéma à jour. Les migrations écrites automatiquement n'ajoutent que (tables,
+colonnes, index) ; une version encore en service tolère ces ajouts (avertissement « en trop » à son
+redémarrage), mais une colonne obligatoire ajoutée peut faire échouer ses écritures : en cas de doute, arrêter
+l'ancienne version avant de démarrer la nouvelle plutôt qu'une mise à jour progressive. Les décisions
+« À DÉCIDER » (suppressions, renommages) se prennent à la fabrication, jamais au démarrage.
+
+### Deux instances ou plus
+
+Sans session collante : l'API est sans état (jeton porteur). La reprise périodique ne tourne que sur une
+instance à la fois (verrou consultatif), la livraison des événements prend chaque événement sous verrou,
+l'annuaire est dans la base. Le stockage `disque` demande un volume partagé par les instances (ou
+`DEFAR_FICHIERS_STOCKAGE=base`). Avec compose, `docker compose up -d --scale application=2` demande de
+retirer la publication du port 8080 et de mettre un mandataire inverse devant (`DEFAR_EN_TETES_MANDATAIRE=native`).
+
+### Arrêt propre
+
+`SIGTERM` (forme exec : `java` le reçoit directement, même en PID 1) : les requêtes en cours finissent (`DEFAR_DELAI_ARRET`, 30 s), la reprise périodique s'arrête,
+puis le pool de connexions se ferme. Le délai du moteur doit couvrir cette durée : `stop_grace_period: 40s`
+dans le compose, `terminationGracePeriodSeconds` d'au moins 40 sous Kubernetes.
 
 ## Contrat d'un îlot Java
 
@@ -514,8 +628,10 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
   déclarées par la configuration) ; pas de synchronisation avec le fournisseur d'identité (API
   d'administration de Keycloak, SCIM). Les rôles retirés dans le fournisseur restent dans l'annuaire jusqu'à
   la prochaine connexion de la personne ; une personne désactivée y reste (ligne à supprimer à la main).
-- Non éprouvés ici : l'image Docker et `compose.yaml` (pas de Docker) ; Keycloak en HTTPS derrière un
-  mandataire (seulement le mode dev en HTTP sur 127.0.0.1).
+- Non éprouvés ici (pas de moteur de conteneurs) : `docker load`/`podman load` de l'archive, `docker compose
+  up`, le `Dockerfile`. L'image de Jib a été inspectée et lancée dépliée par `chroot` (voir AVANCEMENT.md,
+  « Conditionnement ») ; le compose a été validé contre le schéma compose-spec. Keycloak en HTTPS derrière un
+  mandataire : seulement le mode dev en HTTP sur 127.0.0.1.
 
 ## Construire et vérifier
 

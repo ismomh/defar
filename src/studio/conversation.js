@@ -65,9 +65,11 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
     /**
      * Démarre une conversation ; rend sa fiche aussitôt (le moteur travaille en arrière-plan). Avec
      * `suite`, la conversation précédente (demande, réponse, questions) est rappelée au moteur : c'est ainsi
-     * que l'analyste répond aux questions de l'IA.
+     * que l'analyste répond aux questions de l'IA. Avec `element` (élément du modèle visé par « Proposer un
+     * changement », déjà retrouvé dans le modèle par decrireElement de src/studio/modele.js), la fiche garde
+     * l'élément et son texte est joint à la demande transmise au moteur.
      */
-    async demarrer({ demande, suite = false }) {
+    async demarrer({ demande, suite = false, element = null }) {
       if (courante || demarrage) throw new ConversationEnCours();
       if (typeof demande !== 'string' || !demande.trim()) throw new TypeError('la demande est vide');
       const reservation = { annule: false };
@@ -86,7 +88,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       const fiche = {
         format: FORMAT_CONVERSATION, id, moteur: moteur.nom, demande: demande.trim(), suite: precedente?.id ?? null,
         statut: 'en cours', debut: new Date(debut).toISOString(), fin: null, duree: null,
-        cible: brouillon ? 'brouillon' : 'projet', ...(brouillon ? { brouillon: brouillon.id } : {}),
+        cible: brouillon ? 'brouillon' : 'projet', ...(brouillon ? { brouillon: brouillon.id } : {}), ...(element ? { element } : {}),
         limites: bornes, evenements: [], reponse: null, questions: [], cout: null, tours: null, propositions: [], erreur: null,
       };
       const controleur = new AbortController();
@@ -117,7 +119,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       const promesse = (async () => {
         try {
           const r = await moteur.lancer({
-            demande: fiche.demande, suite: precedente, brouillon, dossier: session.dossier, catalogue,
+            demande: fiche.demande, suite: precedente, brouillon, element, dossier: session.dossier, catalogue,
             signal: controleur.signal, evenement, limites: bornes,
           });
           Object.assign(fiche, { statut: 'terminée', reponse: r.reponse ?? '', cout: r.cout ?? fiche.cout, tours: r.tours ?? null, ...(r.avertissement ? { avertissement: r.avertissement } : {}) });

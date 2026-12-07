@@ -11,6 +11,7 @@
 // Une entrée d'outil peut être une fonction (résultats précédents) → entrée, pour réutiliser un identifiant.
 import { readFileSync } from 'node:fs';
 import { attendre, boiteAOutils } from './en-processus.js';
+import { messageAnalyste } from './consigne.js';
 
 /**
  * Script par défaut : lit le projet, propose un attribut « observations » sur la première entité qui a des
@@ -57,9 +58,10 @@ export function moteurSimule({ script = null } = {}) {
     nom: 'simule',
     libelle: 'Simulé (réponses scriptées)',
     async disponibilite() { return { disponible: true }; },
-    async lancer({ demande, dossier, catalogue, signal, evenement = () => {} }) {
+    async lancer({ demande, element = null, dossier, catalogue, signal, evenement = () => {} }) {
       const source = chargerScript(script);
-      const etapes = typeof source === 'function' ? source(demande, { dossier }) : source;
+      // Le script voit aussi le message complet que recevrait un vrai moteur (élément visé compris).
+      const etapes = typeof source === 'function' ? source(demande, { dossier, element, message: messageAnalyste({ demande, element }) }) : source;
       const boite = boiteAOutils({ dossier, catalogue, evenement });
       const resultats = {};
       let cout = 0;

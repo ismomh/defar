@@ -1,5 +1,6 @@
 // Studio defar : vues dessinées avec les composants wf à partir de l'API du studio (src/studio/serveur.js).
 // JavaScript sans dépendance ni construction. Navigation par l'ancre (#/, #/anomalies, #/besoin,
+// #/modele/objets, #/modele/cycles, #/modele/ecrans[/<module>/<fonctionnalité>/<écran>], #/modele/droits,
 // #/assistant, #/brouillon, #/propositions, #/propositions/p3, #/nouvelle). Tout texte venu du projet passe par echapper() (contenu HTML) ou
 // cellule() (cellule d'un wf-table, dont « | », « @ » et « * » structurent la syntaxe).
 // Direction visuelle « Atelier » (docs/design/studio-atelier/) : barre du haut, menu latéral à icônes repliable
@@ -66,7 +67,11 @@
     formulaire: { demande: '', perimetre: '', operations: '' },
     conversation: null, // conversation en cours ou dernière (GET /api/conversation)
     moteur: null, // moteur d'IA et sa disponibilité
-    conv: { demande: '', suite: false },
+    conv: { demande: '', suite: false, element: null }, // element : élément du modèle visé (« Proposer un changement »)
+    modele: null, // vues du modèle actuel (GET /api/modele) : groupe « Modèle » du menu
+    modeleApercu: null, // aperçu de l'écran choisi (GET /api/modele/apercu)
+    modeleApercuCle: null,
+    personaModele: null, // persona choisi pour l'aperçu d'un écran du modèle
     brouillon: null, // GET /api/brouillon
     besoin: null, // GET /api/besoin
     vues: null, // vues métier de la proposition affichée (lignes retenues)
@@ -101,12 +106,20 @@
     const h = location.hash.replace(/^#/, '') || '/';
     const m = /^\/propositions\/(p\d+)$/.exec(h);
     if (m) return { vue: 'revue', id: m[1] };
+    const e = /^\/modele\/ecrans\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)$/.exec(h);
+    if (e) return { vue: 'ecrans', ecran: { module: e[1], fonctionnalite: e[2], ecran: e[3] } };
+    const v = /^\/modele\/(objets|cycles|ecrans|droits)$/.exec(h);
+    if (v) return { vue: v[1] };
     return { vue: { '/': 'accueil', '/anomalies': 'anomalies', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/besoin': 'besoin' }[h] ?? 'accueil' };
   };
 
   // ---- Cadre : barre du haut, menu latéral -------------------------------------------------------
 
-  const PAGES = { accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', besoin: 'Besoin' };
+  const PAGES = {
+    accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', besoin: 'Besoin',
+    objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits',
+  };
+  const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits'];
 
   /** Fil d'Ariane (wf-breadcrumb) : l'application, puis la page. */
   function filAriane(r) {
@@ -114,6 +127,10 @@
     if (r.vue === 'accueil') return app;
     if (r.vue === 'revue') return [`${app}@#/`, 'Propositions@#/propositions', elementFil(r.id)].join('|');
     if (r.vue === 'nouvelle') return [`${app}@#/`, 'Propositions@#/propositions', PAGES.nouvelle].join('|');
+    if (r.vue === 'ecrans' && r.ecran) {
+      const e = ecranDuModele(r.ecran);
+      return [`${app}@#/`, `${PAGES.ecrans}@#/modele/ecrans`, elementFil(e?.titre ?? r.ecran.ecran)].join('|');
+    }
     return `${app}@#/|${PAGES[r.vue]}`;
   }
 
@@ -595,6 +612,202 @@ ${droits.map(carteDroits).join('\n')}
 </div>`;
   }
 
+  // ---- Groupe « Modèle » : le modèle actuel (projet, ou brouillon ouvert) -----------------------------
+  // Les vues sont celles d'une proposition, calculées par le serveur sur l'état seul (GET /api/modele) :
+  // objets gérés, cycles de vie, écrans (rendus pour un persona du jeu d'essai), droits. Chaque élément a
+  // « Proposer un changement », qui ouvre l'assistant avec cet élément pour cible.
+
+  /** Le modèle montré : le projet, ou le brouillon ouvert (comme l'état de la barre du haut). */
+  const quelModele = () => {
+    const b = etat.modele?.brouillon ?? etat.projet.brouillon;
+    return b ? `Modèle actuel : brouillon ${b.id} (« ${b.nom} »)` : 'Modèle actuel : le projet publié';
+  };
+  const nomFichier = (f) => String(f ?? '').split('/').at(-1).replace(/\.json$/, '');
+  const MODELES_ECRAN = { list: 'Liste', form: 'Fiche', masterDetail: 'Maître-détail', calendar: 'Calendrier', wizard: 'Assistant de saisie', dashboard: 'Tableau de bord' };
+  const libelleEntite = (module, nom) => etat.modele?.entites.find((e) => e.module === module && e.entite === nom)?.label ?? nom;
+  function ecranDuModele(x) {
+    return etat.modele?.ecrans.find((e) => e.module === x.module && e.fonctionnalite === x.fonctionnalite && e.ecran === x.ecran) ?? null;
+  }
+
+  /**
+   * Bouton « Proposer un changement » d'un élément : l'élément (sorte, module, nom…) et son libellé, tiré du
+   * modèle, voyagent dans l'attribut ; le serveur le retrouve à son tour dans le modèle à l'envoi.
+   */
+  function boutonProposer(element) {
+    return `<button type="button" class="studio-proposer" data-action="proposer" data-element="${echapper(JSON.stringify(element))}" aria-label="${echapper(`Proposer un changement : ${element.libelle}`)}"><wf-icon name="message"></wf-icon><span>Proposer un changement</span></button>`;
+  }
+
+  const enteteModele = (titre, compte) => entete(titre, `${compte} · ${quelModele()}`);
+  const sectionModule = (m, multiples, contenu) => `<section class="studio-section" aria-label="${echapper(`Module ${m}`)}">${multiples ? `<h2>${echapper(`Module ${m}`)}</h2>` : ''}${contenu}</section>`;
+  /** Éléments rangés par module, dans l'ordre où ils viennent. */
+  const parModule = (liste) => {
+    const m = new Map();
+    for (const x of liste) m.set(x.module, [...(m.get(x.module) ?? []), x]);
+    return m;
+  };
+  const libelleModule = (nom) => etat.projet.modules.find((m) => m.nom === nom)?.label ?? nom;
+
+  function vueObjets() {
+    const v = etat.modele;
+    if (!v) return page('<wf-empty title="Chargement…" icon="clock"></wf-empty>');
+    const groupes = parModule(v.entites);
+    const fiche = (e) => {
+      const element = { sorte: 'entite', module: e.module, nom: e.entite, libelle: e.label };
+      // Le nom technique n'est rappelé que s'il diffère du libellé.
+      const nomMembre = (a) => `${cellule(a.label ?? a.nom)}${a.label && a.label !== a.nom ? ` <span class="studio-petit">${cellule(a.nom)}</span>` : ''}`;
+      const attributs = e.attributs.map((a) => `    ${nomMembre(a)} | ${cellule(a.type)} | ${a.obligatoire ? 'oui' : '—'} | ${a.liste ? cellule(a.liste.sorte === 'reference' ? `les éléments de la liste de référence « ${a.liste.libelle} »` : a.liste.valeurs.join(', ')) : '—'}`);
+      const relations = e.relations.map((r) => `    ${nomMembre(r)} | ${cellule(r.type)} | ${r.obligatoire ? 'oui' : '—'}`);
+      const regles = e.regles ?? [];
+      return `<wf-card title="${echapper(e.label)}" subtitle="${echapper([`${e.module}:${e.entite}`, e.referenceList && 'liste de référence', typeof e.affichage === 'string' && `affichage : ${e.affichage}`].filter(Boolean).join(' · '))}" data-modele-entite="${echapper(`${e.module}:${e.entite}`)}">
+  <div slot="actions">${boutonProposer(element)}</div>
+  <wf-table columns="Attribut|Type|Obligatoire|Valeurs possibles" empty="Aucun attribut">
+${attributs.join('\n')}
+  </wf-table>
+  ${relations.length ? `<wf-heading level="3" title="Relations"></wf-heading>
+  <wf-table columns="Relation|Vers|Obligatoire">
+${relations.join('\n')}
+  </wf-table>` : ''}
+  <wf-heading level="3" title="Ce qui la valide" subtitle="Contraintes du domaine et règles de validation, appliquées d'office à chaque création ou modification"></wf-heading>
+  ${regles.length ? `<ul class="studio-regles" data-regles>${regles.map((r) => `<li>${r.sorte === 'contrainte' ? '<span class="studio-etiquette est-neutre">Contrainte</span>' : `<span class="studio-etiquette est-neutre">Règle</span>`} ${echapper(r.texte)}${r.sorte === 'regle' ? ` <span class="studio-petit">${echapper([r.niveau, r.message && `message : ${r.message}`].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('')}</ul>` : '<p class="studio-petit">Aucune contrainte ni règle de validation.</p>'}
+</wf-card>`;
+    };
+    const sections = [...groupes].map(([m, es]) => sectionModule(libelleModule(m), groupes.size > 1, `<div class="studio-vues">${es.map(fiche).join('\n')}</div>`));
+    return page(`${enteteModele('Objets gérés', pluriel(v.entites.length, 'objet géré', 'objets gérés'))}
+${v.entites.length ? sections.join('\n') : '<wf-empty title="Aucun objet géré" icon="box">Le modèle ne décrit encore aucune entité.</wf-empty>'}`);
+  }
+
+  /** Circuit d'approbation d'une transition, en une phrase. */
+  const texteGarde = (g) => (g === 'expression' ? 'condition (expression)' : g);
+  const texteApprobation = (a) => `${a.label} (${a.mode}) : ${a.etapes.map((e, i) => `${i + 1}. ${e.label ? `${e.label}, ` : ''}${e.approbateur}${e.condition ? (e.condition === 'expression' ? ' (sous condition)' : ` (si ${e.condition})`) : ''}`).join(' ; ')}`;
+
+  function vueCycles() {
+    const v = etat.modele;
+    if (!v) return page('<wf-empty title="Chargement…" icon="clock"></wf-empty>');
+    const carte = (w) => {
+      const cycle = nomFichier(w.fichier);
+      const element = { sorte: 'cycle', module: w.module, fonctionnalite: w.fonctionnalite, nom: cycle, libelle: w.label };
+      const hauteur = Math.min(320, 130 + 22 * Math.max(w.transitions.length, 2));
+      const lignes = w.transitions.map((t) => `    ${cellule(t.label ?? t.id)} | ${cellule(`${(t.deLibelles ?? [].concat(t.de)).join(', ')} → ${t.versLibelle ?? t.vers}`)} | ${cellule(t.qui.length ? t.qui.join(', ') : (t.approbation ? 'les approbateurs du circuit' : 'tout rôle qui peut modifier l\'objet'))} | ${cellule(t.garde ? texteGarde(t.garde) : '—')} | ${cellule(t.exigences.length ? t.exigences.join(', ') : '—')} | ${cellule(t.approbation ? texteApprobation(t.approbation) : '—')} | ${boutonProposer({ sorte: 'transition', module: w.module, fonctionnalite: w.fonctionnalite, cycle, nom: t.id, libelle: `${t.label ?? t.id} (${w.label})` }).replace(/\|/g, '\\|')}`);
+      const etats = (w.etats ?? []).map((e) => `${e.label}${e.initial ? ' (initial)' : ''}`).join(', ');
+      return `<wf-card title="${echapper(w.label)}" subtitle="${echapper(`${w.fonctionnalite}${w.entite ? ` · objet ${libelleEntite(w.module, w.entite)}` : ''}`)}" data-modele-cycle="${echapper(`${w.module}:${w.fonctionnalite}:${cycle}`)}">
+  <div slot="actions">${boutonProposer(element)}</div>
+  ${flux(w.apres, hauteur)}
+  <p class="studio-petit">${echapper(`États : ${etats || '—'}`)}</p>
+  <wf-table columns="Transition|De → vers|Qui|Garde|Champs exigés|Approbation|" empty="Aucune transition" data-transitions>
+${lignes.join('\n')}
+  </wf-table>
+</wf-card>`;
+    };
+    const groupes = parModule(v.workflows);
+    const sections = [...groupes].map(([m, ws]) => sectionModule(libelleModule(m), groupes.size > 1, `<div class="studio-vues">${ws.map(carte).join('\n')}</div>`));
+    return page(`${enteteModele('Cycles de vie', pluriel(v.workflows.length, 'cycle de vie', 'cycles de vie'))}
+${v.workflows.length ? `${sections.join('\n')}<p class="studio-petit">Légende des diagrammes : <strong>!État</strong> final. « Qui » : les rôles de la transition ; sans rôle, tout rôle qui a le droit de modifier l'objet ; avec un circuit, ses approbateurs.</p>` : '<wf-empty title="Aucun cycle de vie" icon="flow">Aucune fonctionnalité ne décrit de cycle de vie.</wf-empty>'}`);
+  }
+
+  /** Écran choisi : celui de l'adresse, sinon le premier du modèle. */
+  const ecranChoisi = (r) => (r.ecran ? ecranDuModele(r.ecran) : etat.modele?.ecrans[0] ?? null);
+
+  function vueEcrans() {
+    const v = etat.modele;
+    if (!v) return page('<wf-empty title="Chargement…" icon="clock"></wf-empty>');
+    const r = route();
+    const choisi = ecranChoisi(r);
+    if (!v.ecrans.length) return page(`${enteteModele('Écrans', 'aucun écran')}<wf-empty title="Aucun écran" icon="monitor">Aucune fonctionnalité ne décrit d'écran.</wf-empty>`);
+    const groupes = new Map();
+    for (const e of v.ecrans) {
+      const cle = `${e.module}:${e.fonctionnalite}`;
+      groupes.set(cle, [...(groupes.get(cle) ?? []), e]);
+    }
+    const liste = [...groupes].map(([, es]) => `<div class="studio-sous-titre">${echapper(`${es[0].fonctionnaliteLabel ?? es[0].fonctionnalite}${v.ecrans.some((x) => x.module !== es[0].module) ? ` · ${libelleModule(es[0].module)}` : ''}`)}</div>
+<div class="studio-liste">${es.map((e) => {
+    const actif = choisi && e.fichier === choisi.fichier;
+    return `<a class="studio-lien-ligne${actif ? ' est-actif' : ''}" href="#/modele/ecrans/${echapper(`${e.module}/${e.fonctionnalite}/${e.ecran}`)}"${actif ? ' aria-current="page"' : ''} data-modele-ecran="${echapper(`${e.module}:${e.ecran}`)}"><span class="studio-icone"><wf-icon name="monitor"></wf-icon></span><span><strong>${echapper(e.titre)}</strong><span class="studio-petit">${echapper([MODELES_ECRAN[e.modele] ?? e.modele, e.entite && libelleEntite(e.module, e.entite)].filter(Boolean).join(' · '))}</span></span><wf-icon class="studio-chevron" name="chevron-right"></wf-icon></a>`;
+  }).join('')}</div>`).join('\n');
+    return `<div class="studio-revue studio-modele-ecrans">
+<section class="studio-revue-lignes" aria-label="Écrans du modèle">
+  <div class="studio-revue-entete"><h1>Écrans</h1><p class="studio-petit">${echapper(`${pluriel(v.ecrans.length, 'écran')} · ${quelModele()}`)}</p></div>
+  <div class="studio-revue-corps">${messages()}${liste}</div>
+</section>
+<section class="studio-revue-detail" aria-label="Écran choisi" data-modele-detail>${choisi ? detailEcranModele(choisi) : '<wf-empty title="Écran introuvable" icon="warning">Cet écran n\'existe pas dans le modèle actuel.</wf-empty>'}</section>
+</div>`;
+  }
+
+  /** Détail d'un écran du modèle : en-tête, persona, rendu avec le jeu d'essai (ou, à défaut, rendu sans données). */
+  function detailEcranModele(e) {
+    const element = { sorte: 'ecran', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.ecran, libelle: `Écran ${e.titre}` };
+    return `<div class="studio-detail-modele-tete"><div><h2>${echapper(`Écran « ${e.titre} »`)}</h2><p class="studio-petit">${echapper([e.fonctionnaliteLabel ?? e.fonctionnalite, MODELES_ECRAN[e.modele] ?? e.modele, e.entite && `objet ${libelleEntite(e.module, e.entite)}`].filter(Boolean).join(' · '))}</p></div>${boutonProposer(element)}</div>
+<div data-modele-apercu aria-live="polite">${zoneApercuModele(e)}</div>`;
+  }
+
+  function zoneApercuModele(e) {
+    // Un aperçu calculé pour un autre écran (on vient d'en changer) ne vaut rien ici.
+    const a = etat.modeleApercu?.pour === e.fichier ? etat.modeleApercu : null;
+    const sansDonnees = `<p class="studio-petit">Rendu sans données, tel qu'écrit (rangées fictives) :</p><div class="studio-fenetre">${e.apres ?? ''}</div>`;
+    if (!a) return '<p class="studio-petit" data-apercu-chargement>Calcul de l\'aperçu : le modèle est exécuté avec le jeu d\'essai…</p>';
+    if (a.erreur) return `<wf-alert variant="error" title="Aperçu impossible">${echapper(a.erreur)}</wf-alert>${sansDonnees}`;
+    if (a.indisponible) return `<wf-alert variant="info" title="Aperçu avec le jeu d'essai indisponible">${echapper(a.indisponible)}.</wf-alert>${sansDonnees}`;
+    const persona = a.personas.find((x) => x.id === a.persona);
+    const options = a.personas.map((x) => `${x.id === a.persona ? '*' : ''}${elementFil(`${x.label} (${x.visibles ? 'voit cet écran' : 'ne voit pas cet écran'})`)}`).join('|');
+    const rendu = a.ecrans[0];
+    return `<div class="studio-vu-par"><wf-select data-persona-modele label="Vu par" options="${echapper(options)}"></wf-select>${a.horloge ? `<span class="studio-petit">${echapper(`Jeu d'essai au ${String(a.horloge).replace('T', ' ')}`)}</span>` : ''}</div>
+${rendu ? `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(rendu.ref)}">
+  <p class="studio-petit">${echapper(`${rendu.page} · tel que le voit ${persona?.label ?? a.persona}`)}</p>
+  <div class="studio-fenetre">${rendu.html}</div>
+  ${rendu.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${persona?.label ?? a.persona}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche n'apparaît pas ici. Essayez un autre persona.`)}</p>` : ''}
+</section>` : `<wf-empty title="${echapper(`${persona?.label ?? a.persona} ne voit pas cet écran`)}" icon="shield">Ses rôles n'ouvrent pas la fonctionnalité de cet écran. Choisissez un autre persona.</wf-empty>`}
+<p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, liens désactivés.</p>`;
+  }
+
+  /** Aperçu de l'écran choisi pour le persona choisi : calculé à part, après le dessin. */
+  async function chargerApercuModele() {
+    const r = route();
+    if (r.vue !== 'ecrans' || !etat.modele) return;
+    const e = ecranChoisi(r);
+    if (!e) return;
+    const cle = JSON.stringify([e.fichier, etat.personaModele, etat.signatureProjet]);
+    if (cle === etat.modeleApercuCle && etat.modeleApercu) return;
+    etat.modeleApercuCle = cle;
+    etat.modeleApercu = null;
+    const attente = document.querySelector('[data-modele-apercu]');
+    if (attente) attente.innerHTML = zoneApercuModele(e);
+    let a;
+    try {
+      a = await appeler('GET', `/api/modele/apercu?module=${encodeURIComponent(e.module)}&fonctionnalite=${encodeURIComponent(e.fonctionnalite)}&ecran=${encodeURIComponent(e.ecran)}${etat.personaModele ? `&persona=${encodeURIComponent(etat.personaModele)}` : ''}`);
+    } catch (x) { a = { erreur: x.message }; }
+    if (etat.modeleApercuCle !== cle) return;
+    etat.modeleApercu = { ...a, pour: e.fichier };
+    if (a.persona) etat.personaModele = a.persona;
+    const zone = document.querySelector('[data-modele-apercu]');
+    if (zone) zone.innerHTML = zoneApercuModele(e);
+  }
+
+  function vueDroits() {
+    const v = etat.modele;
+    if (!v) return page('<wf-empty title="Chargement…" icon="clock"></wf-empty>');
+    const roles = v.droits.reduce((n, d) => n + (d.fonctionnalites?.lignes.length ?? 0), 0);
+    const carte = (d) => {
+      const m = d.fonctionnalites;
+      const colonnes = ['Rôle', ...m.colonnes.map((c) => c.label), ''];
+      const matrice = m.lignes.map((l) => `    ${cellule(l.label)} | ${l.cases.map((c) => (c.apres ? 'Oui' : '—')).join(' | ')} | ${boutonProposer({ sorte: 'role', module: d.module, nom: l.role, libelle: `Rôle ${l.label}` }).replace(/\|/g, '\\|')}`);
+      const entites = d.entites.map((e) => `<div class="studio-droits-entite" data-modele-droits-entite="${echapper(`${d.module}:${e.entite}`)}">
+  <div class="studio-detail-modele-tete"><wf-heading level="3" title="${echapper(`Accès à ${e.label}`)}" subtitle="${echapper(`${d.module}:${e.entite} · par rôle`)}"></wf-heading>${boutonProposer({ sorte: 'droits', module: d.module, nom: e.entite, libelle: `Droits sur ${e.label}` })}</div>
+  <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)].join('|'))}">
+${e.lignes.map((l) => `    ${cellule(l.label)} | ${COLONNES_DROITS.map(([k]) => cellule(l.apres?.[k] ?? '—')).join(' | ')}`).join('\n')}
+  </wf-table>
+</div>`).join('\n');
+      return `<wf-card title="${echapper(`Droits : ${d.label}`)}" subtitle="${echapper(`module ${d.module} · roles.json`)}" data-modele-droits="${echapper(d.module)}">
+  <wf-heading level="3" title="Rôles et fonctionnalités" subtitle="Qui accède à quoi"></wf-heading>
+  <wf-table columns="${echapper(colonnes.map(elementListe).join('|'))}" data-matrice-modele>
+${matrice.join('\n')}
+  </wf-table>
+  <wf-heading level="3" title="Niveaux d'accès aux objets" subtitle="Accès, opérations permises, données visibles et attributs masqués, pour chaque rôle"></wf-heading>
+  ${entites || '<p class="studio-petit">Aucun objet dans ce module.</p>'}
+</wf-card>`;
+    };
+    return page(`${enteteModele('Droits', pluriel(roles, 'rôle'))}
+${v.droits.length ? `<div class="studio-vues">${v.droits.map(carte).join('\n')}</div>` : '<wf-empty title="Aucun rôle" icon="shield">Le modèle ne déclare encore aucun rôle.</wf-empty>'}`);
+  }
+
   // ---- Conversation avec l'assistant --------------------------------------------------------------
 
   const OUTILS = {
@@ -650,6 +863,7 @@ ${droits.map(carteDroits).join('\n')}
       : '';
     const propositions = c.propositions?.length ? c.propositions.map(carteProposition).join('') : `<p class="studio-petit">${enCours ? 'Pas encore de proposition.' : 'Aucune proposition préparée.'}</p>`;
     return `<div class="studio-bulle-analyste">${echapper(c.demande)}</div>
+${c.element ? `<span class="studio-puce-cible est-envoyee" data-cible-envoyee>${echapper(`Ciblé sur ${c.element.libelle}`)}</span>` : ''}
 <div class="studio-reponse-assistant">
   <div class="studio-actions"><wf-badge variant="${STATUTS_CONVERSATION[c.statut] ?? 'neutral'}">${echapper(c.statut)}</wf-badge><span class="studio-petit">${echapper(meta)}</span></div>
   ${enCours && c.limites ? `<wf-progress value="${Math.min(100, Math.round((((Date.now() - Date.parse(c.debut)) / 1000) / c.limites.dureeMax) * 100))}" max="100" label="Temps écoulé sur ${c.limites.dureeMax} s"></wf-progress>` : ''}
@@ -667,7 +881,7 @@ ${droits.map(carteDroits).join('\n')}
     const enCours = c?.statut === 'en cours';
     const indispo = m && !m.disponible;
     const brouillon = etat.projet.brouillon;
-    const mode = c ? `<wf-segmented data-conv-mode label="Type de message" items="${etat.conv.suite ? '' : '*'}Nouvelle demande|${etat.conv.suite ? '*' : ''}Suite de la conversation"></wf-segmented>` : '';
+    const mode = c && !etat.conv.element ? `<wf-segmented data-conv-mode label="Type de message" items="${etat.conv.suite ? '' : '*'}Nouvelle demande|${etat.conv.suite ? '*' : ''}Suite de la conversation"></wf-segmented>` : '';
     return page(`${entete('Assistant', m ? `Moteur : ${m.libelle ?? m.nom}${m.detail ? ` · ${m.detail}` : ''}` : 'Moteur : …')}
 ${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » indisponible">${echapper(m.raison ?? '')}. Relancez le studio avec --moteur (claude-code, api ou simule).</wf-alert>` : ''}
 <div class="studio-fil-conversation" data-zone-conversation>${zoneConversation()}</div>
@@ -676,6 +890,7 @@ ${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » 
   <div class="studio-compositeur-pied">
     ${mode}
     <span class="studio-cible">${echapper(brouillon ? `Sur le brouillon ${brouillon.id}` : 'Sur le projet')}</span>
+    ${etat.conv.element ? `<span class="studio-puce-cible" data-cible>${echapper(`Ciblé sur ${etat.conv.element.libelle}`)}<button type="button" data-action="cible-retirer" aria-label="Retirer la cible"><wf-icon name="x"></wf-icon></button></span>` : ''}
     <div class="studio-envoyer">
       ${enCours ? '<wf-button danger icon="x" data-action="conv-arreter">Arrêter</wf-button>' : ''}
       <wf-button primary icon="arrow-right" data-action="conv-envoyer"${enCours || indispo ? ' disabled' : ''}>Envoyer</wf-button>
@@ -863,13 +1078,21 @@ ${jeu}
   function dessiner() {
     if (!etat.projet) return;
     const r = route();
-    const vue = { accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, besoin: vueBesoin }[r.vue];
+    const vue = {
+      accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, besoin: vueBesoin,
+      objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits,
+    }[r.vue];
     etat.aRedessiner = false;
     racine.innerHTML = gabarit(r, vue());
     document.title = `${PAGES[r.vue] ?? `Proposition ${r.id}`} · Studio defar · ${etat.projet.app.label ?? ''}`;
     nommerReperes();
     requestAnimationFrame(nommerReperes);
     demarrerHorloge();
+    // Arrivée par « Proposer un changement » : le focus va dans la demande, la cible est déjà posée.
+    if (etat.focusDemande && r.vue === 'assistant') {
+      etat.focusDemande = false;
+      document.querySelector('wf-input[data-conv="demande"] textarea')?.focus();
+    }
   }
 
   // ---- Revue : vues et aperçu des lignes retenues -------------------------------------------------
@@ -960,17 +1183,19 @@ ${jeu}
     if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await appeler('GET', '/api/moteur').catch(() => null);
     const brouillon = r.vue === 'brouillon' ? await appeler('GET', '/api/brouillon') : etat.brouillon;
     const besoin = r.vue === 'besoin' ? await appeler('GET', '/api/besoin') : etat.besoin;
+    const modele = VUES_MODELE.includes(r.vue) ? await appeler('GET', '/api/modele') : etat.modele;
     const c = conversation.conversation;
-    const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin]);
+    const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, VUES_MODELE.includes(r.vue) ? modele : null]);
     const signatureProjet = JSON.stringify(projet);
-    if (signatureProjet !== etat.signatureProjet) etat.apercu = null;
-    Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, signatureProjet });
+    if (signatureProjet !== etat.signatureProjet) { etat.apercu = null; etat.modeleApercu = null; }
+    Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, modele, signatureProjet });
     if (siChange && signature === etat.signature) { majConversation(); return; }
     etat.signature = signature;
     if (!garderMessage) etat.message = null;
     if (siChange && saisieEnCours()) { etat.aRedessiner = true; return; }
     dessiner();
     chargerApercu();
+    chargerApercuModele();
   }
 
   async function agir(action, element) {
@@ -978,12 +1203,30 @@ ${jeu}
     etat.occupe = true;
     try {
       const p = etat.proposition;
+      if (action === 'proposer') {
+        // « Proposer un changement » depuis une vue du modèle : l'assistant s'ouvre sur une nouvelle demande
+        // (il prépare des propositions), avec l'élément pour cible ; ce qui était déjà saisi est gardé.
+        let vise;
+        try { vise = JSON.parse(element.dataset.element); } catch { return; }
+        etat.conv = { demande: etat.conv.demande, suite: false, element: vise };
+        etat.focusDemande = true;
+        if (location.hash === '#/assistant') dessiner(); else location.hash = '#/assistant';
+        return;
+      }
+      if (action === 'cible-retirer') {
+        etat.conv.element = null;
+        dessiner();
+        document.querySelector('wf-input[data-conv="demande"] textarea')?.focus();
+        return;
+      }
       if (action === 'conv-envoyer') {
         const demande = etat.conv.demande.trim();
         if (!demande) throw new Error('écrivez d\'abord votre demande');
-        const r = await appeler('POST', '/api/conversation', { demande, suite: etat.conv.suite });
+        const el = etat.conv.element;
+        const element = el ? Object.fromEntries(['sorte', 'module', 'fonctionnalite', 'cycle', 'nom'].filter((k) => el[k] !== undefined).map((k) => [k, el[k]])) : undefined;
+        const r = await appeler('POST', '/api/conversation', { demande, suite: el ? false : etat.conv.suite, ...(element ? { element } : {}) });
         etat.conversation = r.conversation;
-        etat.conv = { demande: '', suite: false };
+        etat.conv = { demande: '', suite: false, element: null };
         etat.message = null;
         dessiner();
         return;
@@ -1177,6 +1420,15 @@ ${jeu}
   }, true);
   etroit?.addEventListener?.('change', () => { etat.menuEtroitDeplie = false; if (etat.projet && !saisieEnCours()) dessiner(); });
   document.addEventListener('change', (ev) => {
+    const personaModele = ev.target.closest('wf-select[data-persona-modele]');
+    if (personaModele) {
+      const choisi = etat.modeleApercu?.personas?.[ev.target.selectedIndex];
+      if (choisi && choisi.id !== etat.personaModele) {
+        etat.personaModele = choisi.id;
+        chargerApercuModele();
+      }
+      return;
+    }
     const persona = ev.target.closest('wf-select[data-persona]');
     if (persona) {
       const choisi = etat.apercu?.personas?.[ev.target.selectedIndex];

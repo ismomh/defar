@@ -50,12 +50,12 @@ export function moteurApi({
       if (!cle) return { disponible: false, raison: 'aucune clé : définissez ANTHROPIC_API_KEY' };
       return { disponible: true, modele };
     },
-    async lancer({ demande, suite, brouillon, dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
+    async lancer({ demande, suite, brouillon, element = null, dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
       if (!cle) throw new Error('moteur « api » indisponible : définissez ANTHROPIC_API_KEY');
       const boite = boiteAOutils({ dossier, catalogue, evenement });
       // Liste d'outils stable d'un appel à l'autre, et consigne fixe : le préfixe se met en cache.
       const tools = boite.outils.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema }));
-      const messages = [{ role: 'user', content: messageAnalyste({ demande, suite, brouillon }) }];
+      const messages = [{ role: 'user', content: messageAnalyste({ demande, suite, brouillon, element }) }];
       let cout = 0;
       let coutConnu = true;
       for (let tour = 1; tour <= toursMax; tour += 1) {

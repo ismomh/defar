@@ -261,17 +261,19 @@ const proprietesEcran = (changements, fichier) => changements.filter((c) => c.fi
 
 /**
  * Écrans touchés entre deux espaces : pour chacun, le rendu wf avant et après (HTML sûr), les composants
- * concernés numérotés comme leurs pastilles, et les changements de l'écran lui-même.
+ * concernés numérotés comme leurs pastilles, et les changements de l'écran lui-même. Avec `tout` (vues de
+ * l'état seul), tous les écrans, sans marque ; chacun dit aussi son entité et son modèle d'écran.
  */
-export function rendusEcrans(avant, apres, changements = []) {
+export function rendusEcrans(avant, apres, changements = [], { tout = false } = {}) {
   const fichiers = [...new Set([...avant.fichiers.keys(), ...apres.fichiers.keys()])].filter((f) => RE_ECRAN.test(f)).sort();
   const resultats = [];
   for (const fichier of fichiers) {
     const a = avant.fichiers.get(fichier);
     const b = apres.fichiers.get(fichier);
-    if (egal(a, b)) continue;
+    const identiques = egal(a, b);
+    if (identiques && !tout) continue;
     const [, module, fonctionnalite, ecran] = RE_ECRAN.exec(fichier);
-    const nature = a === undefined ? 'ajout' : b === undefined ? 'suppression' : 'modification';
+    const nature = identiques ? null : a === undefined ? 'ajout' : b === undefined ? 'suppression' : 'modification';
     const marquesAvant = new Map();
     const marquesApres = new Map();
     const composants = [];
@@ -284,7 +286,7 @@ export function rendusEcrans(avant, apres, changements = []) {
         if (m.apres && !marquesApres.has(m.apres)) marquesApres.set(m.apres, { n, nature: m.nature, titre });
       }
     }
-    const ra = estObjet(a) ? rendreEcran(avant, fichier, a, marquesAvant) : null;
+    const ra = estObjet(a) && !identiques ? rendreEcran(avant, fichier, a, marquesAvant) : null;
     const rb = estObjet(b) ? rendreEcran(apres, fichier, b, marquesApres) : null;
     const L = libelles(lecteurEspace(b ? apres : avant));
     resultats.push({
@@ -294,6 +296,7 @@ export function rendusEcrans(avant, apres, changements = []) {
       fonctionnaliteLabel: L.fonctionnalite(module, fonctionnalite),
       ecran,
       titre: (b ?? a)?.title ?? ecran,
+      ...(tout ? { entite: typeof (b ?? a)?.entity === 'string' ? (b ?? a).entity : null, modele: typeof (b ?? a)?.template === 'string' ? (b ?? a).template : null } : {}),
       nature,
       avant: ra?.html ?? null,
       apres: rb?.html ?? null,

@@ -7,6 +7,8 @@
 // montrent une entité modifiée (un attribut devenu obligatoire, une aide changée…), signalés comme touchés
 // indirectement. Rien n'est écrit ; rien n'est fourni par l'IA.
 //
+// Le même rendu sert au groupe « Modèle » (apercuEcran) : un écran du modèle tel qu'il est, vu par un persona.
+//
 // Sûreté : le HTML est produit par le sérialiseur des maquettes (chaînes échappées, composants et attributs du
 // registre wf seulement) et tous les liens sont retirés : l'aperçu se regarde, il ne navigue pas.
 import { chargerProjet } from '../projet.js';
@@ -102,15 +104,37 @@ function pageDeLEcran(pages, ref) {
  *   premier qui voit un écran touché, de préférence un écran modifié directement)
  * @returns {Promise<{ personas, persona, ecrans, horloge, avertissements } | { indisponible }>}
  */
-export async function apercuUtilisateur(espace, vues, { catalogue, persona: voulu = null } = {}) {
+export function apercuUtilisateur(espace, vues, options = {}) {
+  return executer(espace, (modele) => ecransTouches(modele, vues), { ...options, quoi: 'le modèle, après les lignes retenues,' });
+}
+
+/**
+ * Aperçu d'un écran du modèle tel qu'il est (groupe « Modèle » du studio), pour un persona du jeu d'essai :
+ * même rendu que « Ce que verra l'utilisateur ». `ecran` : { module, fonctionnalite, ecran } (fichier
+ * modules/<module>/features/<fonctionnalite>/screens/<ecran>.json).
+ * @returns {Promise<{ personas, persona, ecrans, horloge, avertissements } | { indisponible }>}
+ */
+export async function apercuEcran(espace, { module, fonctionnalite, ecran }, options = {}) {
+  let trouve = true;
+  const r = await executer(espace, (modele) => {
+    // Identifiant d'écran unique dans le module (« module:écran ») ; sa fonctionnalité est qualifiée par le module.
+    const ref = `${module}:${ecran}`;
+    const s = modele.screens[ref];
+    trouve = Boolean(s) && (s.feature === `${module}:${fonctionnalite}` || s.feature === fonctionnalite);
+    return trouve ? [{ ref, direct: true, nature: 'modele' }] : [];
+  }, { ...options, quoi: 'le modèle' });
+  return trouve ? r : { indisponible: `l'écran « ${ecran} » n'existe pas dans le modèle résolu` };
+}
+
+async function executer(espace, choisir, { catalogue, persona: voulu = null, quoi }) {
   const projet = await chargerProjet(espace.dossier, { catalogue: catalogue ?? espace.catalogue ?? undefined, fs: systemeDeFichiers(espace) });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) {
     const n = anomalies.filter((a) => a.gravite === 'erreur').length;
-    return { indisponible: `le modèle, après les lignes retenues, a ${n} erreur${n > 1 ? 's' : ''} : il ne peut pas être exécuté` };
+    return { indisponible: `${quoi} a ${n} erreur${n > 1 ? 's' : ''} : il ne peut pas être exécuté` };
   }
   const { modele, essai } = resoudreProjet(projet);
-  const touches = ecransTouches(modele, vues);
+  const touches = choisir(modele);
   if (!touches.length) return { personas: [], persona: null, ecrans: [], touches: 0, horloge: essai?.clock ?? null, avertissements: [] };
   const personasEssai = Object.entries(essai?.personas ?? {});
   if (!personasEssai.length) return { indisponible: 'le jeu d\'essai (trial.json) ne déclare aucun persona : rien à montrer « vu par » un utilisateur' };

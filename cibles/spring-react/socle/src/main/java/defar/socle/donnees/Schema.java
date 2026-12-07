@@ -80,10 +80,12 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * <ul>
      * <li>1 : {@code defar_fichier}, {@code defar_evenement}, {@code defar_approbation},
      * {@code defar_notification}, {@code defar_echec} ;</li>
-     * <li>2 : plus {@code defar_utilisateur}, l'annuaire de la production (7 décembre 2026).</li>
+     * <li>2 : plus {@code defar_utilisateur}, l'annuaire de la production (7 décembre 2026) ;</li>
+     * <li>3 : plus {@code defar_donnee_initiale}, les lignes des données de référence déjà installées en
+     * production (7 décembre 2026).</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 2;
+    public static final int VERSION_SYSTEME = 3;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -248,6 +250,14 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         requis("login", "text"), facultatif("libelle", "text"), requis("roles", "jsonb"),
                         requis("premiere_connexion", "timestamptz"), requis("derniere_connexion", "timestamptz")),
                         List.of("login"), List.of(), List.of()));
+            }
+            if (version >= 3) {
+                // Données de référence installées : une ligne par enregistrement d'un jeu « seed » pris en compte (créé, ou
+                // trouvé déjà là), pour ne l'installer qu'une fois, même s'il est ensuite modifié ou supprimé.
+                ajouter(new Table(Nommage.TABLE_DONNEES_INITIALES, List.of(
+                        requis("entite", "text"), requis("enregistrement", "uuid"), requis("version", "text"),
+                        requis("installee_le", "timestamptz"), requis("creee", "boolean")),
+                        List.of("entite", "enregistrement"), List.of(), List.of()));
             }
         }
 

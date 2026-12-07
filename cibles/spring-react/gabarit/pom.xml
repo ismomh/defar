@@ -30,6 +30,9 @@
          (la base peut aussi être une archive locale : tar:///chemin/base.tar). -->
     <defar.image.base>{{imageBase}}</defar.image.base>
     <defar.image.nom>{{imageNom}}</defar.image.nom>
+    <!-- OCI (layout OCI en archive : podman load, skopeo, docker load depuis Docker 25) ; Docker : archive de
+         « docker save », pour un Docker plus ancien. -->
+    <defar.image.format>OCI</defar.image.format>
 {{/war}}
   </properties>
 
@@ -79,7 +82,7 @@
             <image>${defar.image.nom}</image>
           </to>
           <container>
-            <format>OCI</format>
+            <format>${defar.image.format}</format>
             <mainClass>{{paquetage}}.Application</mainClass>
             <jvmFlags>
               <jvmFlag>-XX:MaxRAMPercentage=75</jvmFlag>
@@ -102,6 +105,7 @@
               <org.opencontainers.image.title>{{nom}}</org.opencontainers.image.title>
               <org.opencontainers.image.description>{{libelle}} : le socle defar {{versionSocle}} et son modèle résolu</org.opencontainers.image.description>
               <org.opencontainers.image.version>{{version}}</org.opencontainers.image.version>
+              <org.opencontainers.image.created>1970-01-01T00:00:00Z</org.opencontainers.image.created>
               <org.opencontainers.image.base.name>${defar.image.base}</org.opencontainers.image.base.name>
             </labels>
           </container>

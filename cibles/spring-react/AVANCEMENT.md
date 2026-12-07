@@ -20,6 +20,8 @@ cibles/spring-react/outils/comparer-avec-reference.sh --projet conges   # idem s
 node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --essai --construire --demarrer --port 18201
 cibles/spring-react/outils/keycloak-local.sh demarrer          # Keycloak 26 en mode dev sur 127.0.0.1:18280 (sans Docker)
 node cibles/spring-react/outils/parcours-keycloak.mjs          # gestion-salles en production contre ce Keycloak
+node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --image   # + image OCI (Jib, sans Docker)
+node cibles/spring-react/outils/inspecter-image.mjs build/gestion-salles/target/gestion-salles-image.tar
 ```
 
 Sans `DEFAR_TEST_JDBC_URL`, les tests qui demandent une base sont **ignorés** et le disent sur la sortie
@@ -395,8 +397,9 @@ et pour suivi-achats `achats:api.solder-demande`, `achats:entities.DemandeAchat.
 
 - ~~Pas d'`openapi.json`~~ : produit par le socle depuis le modèle (`api.OpenApi`, voir « Écarts du contrat tranchés »).
 - ~~Annuaire non persistant~~ : rangé dans `defar_utilisateur` (voir « Annuaire persistant », 7 décembre 2026).
-- Non éprouvés : ~~vrai Keycloak~~, image Docker et `compose.yaml` (pas de Docker ici), ~~CSP dans un navigateur
-  avec le client web~~ (voir « OIDC contre un vrai Keycloak »).
+- Non éprouvés : ~~vrai Keycloak~~, ~~image~~ (image OCI par Jib, voir « Conditionnement », 7 décembre 2026 ;
+  `docker load` et `docker compose up` restent non éprouvés, pas de moteur de conteneurs ici), ~~CSP dans un
+  navigateur avec le client web~~ (voir « OIDC contre un vrai Keycloak »).
 
 ## Compléments du contrat demandés par le client web (5 décembre 2026)
 
@@ -895,3 +898,117 @@ chaque enregistrement que voit la persona, un membre présenté donc lisible don
   relations n'est pas possible ; une colonne générée ne peut pas lire une autre table.
 - Pas de job de CI ajouté (consigne) : `outils/comparer-avec-reference.sh --projet conges` (Java 21,
   PostgreSQL, Node ; ~1 min 10) couvrirait la recherche sur un affichage calculé.
+
+## Conditionnement : image OCI et compose (7 décembre 2026)
+
+Production d'une image OCI **sans démon Docker** par Jib (`jib-maven-plugin` 3.5.2, but `jib:buildTar`), portée
+par le pom fabriqué (conditionnement `jar`), et `compose.yaml` de référence (PostgreSQL 16, l'application,
+Keycloak en mode dev sous le profil `integration`). Référence : `docs/cibles/spring-react.md`, « Déployer ».
+Pas de moteur de conteneurs ici : l'image n'a **pas** été lancée par Docker ni par podman. Elle a été inspectée
+(tar), puis dépliée et lancée par `chroot` (espaces de noms de montage et de processus, utilisateur, dossier de
+travail, variables et point d'entrée de sa configuration ; réseau de l'hôte, pas de cgroups ni de seccomp).
+
+Registres joignables d'ici par le mandataire : Docker Hub (`registry-1.docker.io`, blobs sur
+`production.cloudfront.docker.com`) et `gcr.io` (images tirées pour de vrai) ; `ghcr.io`, `public.ecr.aws`,
+`mcr.microsoft.com` répondent sur `/v2/` (non tirés). **`quay.io` est refusé** (`CONNECT tunnel failed, response
+403`) : le Keycloak du compose est donc pris sur Docker Hub (`keycloak/keycloak:26.8.2`, étiquette vérifiée), image
+réglable par `DEFAR_IMAGE_KEYCLOAK`.
+
+### Fait et vérifié
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Image OCI, première fois | `node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --sortie build/image-gs --image` | assemblage 4,3 s, construction et image 22,9 s (base de 115,5 Mo tirée de Docker Hub) ; `target/gestion-salles-image.tar`, 144 460 288 octets, layout OCI (`oci-layout`, `index.json`, `blobs/`) |
+| Image OCI, ensuite | même commande | 10,5 s en tout (cache de Jib) |
+| Inspection de l'archive | `node cibles/spring-react/outils/inspecter-image.mjs build/image-gs/target/gestion-salles-image.tar` | « image conforme » : 12 couches (6 de base, 6 de Jib : dépendances, `defar-socle-0.1.0-SNAPSHOT.jar` seul, ressources, classes, fichiers d'arguments, `/fichiers`), point d'entrée `["java","-XX:MaxRAMPercentage=75","-cp","@/app/jib-classpath-file","org.exemple.salles.Application"]`, utilisateur `10001:0`, `/app`, ports 8080/8081, volume `/fichiers` (`drwxrwx--- 0/0`), `DEFAR_PORT=8080`, `DEFAR_GESTION_PORT=8081`, `DEFAR_FICHIERS_DOSSIER=/fichiers`, `linux/amd64`, créée `1970-01-01T00:00:00Z` ; chaque entrée du chemin de classes présente |
+| Contre-épreuve de l'inspection | même outil sur l'image de base seule | sortie 1, 11 écarts (utilisateur root, point d'entrée, ports, variables, volume, modèle, migration) |
+| Repli hors ligne | base extraite en archive `docker save`, puis `mvn -q -o -f build/image-gs/pom.xml package jib:buildTar -Ddefar.image.base=tar://…/base-temurin.tar -Djib.baseImageCache=<dossier vide>` | 5,0 s, Maven hors ligne, aucun accès au registre ; **mêmes 12 couches** (mêmes empreintes) qu'en tirant la base du registre : image reproductible |
+| Autre base, autre nom | `fabriquer.js … --image --image-base gcr.io/distroless/java21-debian12 --image-nom registre.exemple.org/defar/gestion-salles:essai` | 11 s ; conforme ; `ref.name` = le nom donné ; Java 21.0.10 dans distroless (21.0.13 dans Temurin) |
+| Format Docker | `mvn -q -f build/image-gs/pom.xml jib:buildTar -Ddefar.image.format=Docker` | archive de `docker save` (`manifest.json`, `config.json`, `RepoTags: ["gestion-salles:0.1.0"]`) |
+| Refus | `--packaging war --image` ; `--image-base` sans `--image` | « image OCI : conditionnement jar seulement… » (sortie 1) ; « --image-base et --image-nom vont avec --image » (sortie 2) |
+| Image lancée dépliée (chroot), production | base neuve `defar_gs_image`, Keycloak 26.8.2 lancé comme dans le compose (`--hostname=http://localhost:18290 --hostname-backchannel-dynamic=true`), `DEFAR_OIDC_JWK_SET_URI` par 127.0.0.1, `DEFAR_FICHIERS_STOCKAGE=disque` | démarrage 3,7 s, processus `java` en PID 1 sous l'uid 10001 ; `V1` appliquée, « Base conforme » ; `/sante` 200, `readiness` UP ; sans jeton `401` ; jeton pris par 127.0.0.1 : `iss` = `http://localhost:18290/realms/gestion-salles` ; Fatou crée un `TypeSalle` (`201`, `_audit` A003), Moussa le lit (`200`) et ne peut en créer (`403`) ; `POST /api/files` `201`, fichier écrit dans `/fichiers/73/…` par `10001:0` |
+| Sonde du compose | la chaîne `healthcheck.test` lue dans le compose interpolé, jouée par le `bash` de l'image dépliée | sortie 1 tant que l'application démarre (7 échecs), sortie 0 après 3,7 s ; sortie 1 sur un chemin faux |
+| Deux instances | seconde instance (18082/18083) sur la même base ; puis deux instances lancées ensemble sur une base neuve `defar_gs_concurrence` | la seconde voit les données de la première ; démarrage simultané : une seule application de `V1` (`flyway_schema_history` : `1\|t`), l'autre trouve le schéma à jour, les deux « Base conforme » et UP |
+| Arrêt propre | `kill -TERM` des deux `java` | « Graceful shutdown complete », pool fermé, arrêt en 0,3 s |
+| Image d'essai, scénarios | `fabriquer.js … --essai --image --image-nom gestion-salles:essai`, image dépliée lancée avec `--spring.profiles.active=essai`, puis `npm run scenarios -- examples/gestion-salles -c examples/catalogue --url http://127.0.0.1:18221` | **22/22** en 4,0 s (la disposition éclatée de Jib, sans jar Spring Boot, sert l'interface, le modèle et Flyway) ; l'inspection signale « jeu d'essai joint » |
+| `compose.yaml` | rendu pour gestion-salles, lu par PyYAML, interpolé avec `integration.env` puis sans variables, validé par Ajv (2020-12) contre le schéma officiel `compose-spec.json` | conforme brut et interpolé ; sans variables, manquent exactement `DEFAR_BASE_MOT_DE_PASSE`, `DEFAR_OIDC_ISSUER`, `DEFAR_OIDC_CLIENT_ID` ; le schéma attrape une clé mal écrite (`healtcheck`) et un port mal formé |
+| Tests de la cible (Node) | `node --test tests/cible-spring-react.test.js` | 5/5 (3 nouveaux : pom jar avec Jib et war sans ; compose, `integration.env` et royaume qui se répondent ; `inspecter-image` sur une image synthétique conforme, root, `10001:10001`, sans `/fichiers`) |
+| `npm test` | `npm test` | 1883 tests, 1882 réussis, 0 échec, 1 ignoré (navigateur du studio, `DEFAR_NAVIGATEUR` non demandé : préexistant) |
+| Socle, base comprise | `DEFAR_TEST_JDBC_URL='jdbc:postgresql://127.0.0.1:55432/postgres?user=defar' mvn -q -f cibles/spring-react/pom.xml verify` | sortie 0 en 44,8 s ; **919 tests, 0 échec, 0 erreur, 0 ignoré** (socle non modifié) |
+| Trois applications par la fabrication | `fabriquer.js examples/<app> -c examples/catalogue --essai --construire --demarrer --port 1823x` puis `npm run scenarios -- … --url …` | gestion-salles **22/22**, suivi-achats **45/45**, conges **26/26** |
+| `war` | `fabriquer.js … --packaging war --construire` | `gestion-salles.war` construit, pas de Jib ni de `src/main/jib` |
+| Parcours Keycloak | `outils/keycloak-local.sh demarrer` puis `node cibles/spring-react/outils/parcours-keycloak.mjs` | **53 contrôles, 0 écart**, 22,5 s (l'assemblage importe désormais `royaume-keycloak.mjs`) |
+
+### Ce qui a été ajouté ou changé
+
+- `gabarit/pom.xml` (jar seulement) : `jib-maven-plugin` 3.5.2 ; propriétés `defar.image.base`
+  (`eclipse-temurin:21-jre`), `defar.image.nom` (`<application>:<version>`), `defar.image.format` (`OCI`) ;
+  classe de lancement explicite, `-XX:MaxRAMPercentage=75`, utilisateur `10001:0`, `/app`, ports, variables,
+  volume `/fichiers` (dossier vide `src/main/jib/fichiers` créé par l'assemblage, mode `770`), étiquettes OCI
+  (titre, description, version, base, `created` fixée), archive `target/<application>-image.tar`.
+- `cible.js` : `valeursDuGabarit(resolu, options)` exportée (valeurs des gabarits sans Maven ni Java),
+  `royaumeDIntegration(resolu)` (royaume de `royaume-keycloak.mjs`, origine `http://localhost:8080`, écrit dans
+  `keycloak/<application>.json`), `integration.env` écrit, `fabrication.json` reçoit `image: { nom, base }` ;
+  `construire({ dossier, image })` ajoute `jib:buildTar` et rend `{ artefact, image, imageNom, imageBase }`.
+- `fabriquer.js` : `--image`, `--image-base <image>`, `--image-nom <nom:étiquette>` (`--image` implique la
+  construction).
+- `gabarit/compose.yaml` réécrit : variables documentées en tête ; `application` par `DEFAR_IMAGE` (image de
+  Jib) ou `build: .` ; sonde `readiness` par `bash` et `/dev/tcp` ; `restart: unless-stopped` ; service
+  `keycloak` (profil `integration`) avec émetteur fixé et clés par le réseau de compose.
+- `gabarit/integration.env` (nouveau) : valeurs de l'essai d'intégration (émetteur, clés, client, audience).
+- `gabarit/Dockerfile` : même utilisateur `10001:0` et même `/fichiers` que l'image de Jib ; mention de Jib.
+- `gabarit/README.md` : construire l'image, la charger, la pousser ; essai d'intégration.
+- `outils/inspecter-image.mjs` (nouveau) : lecteur tar/OCI sans dépendance, résumé et vérification (sortie 1 au
+  premier écart) ; `lireImage`, `verifierImage` exportées.
+- `tests/cible-spring-react.test.js` : 3 tests. Docs : `docs/cibles/spring-react.md`, section « Déployer »
+  (image, replis, compose, santé, migrations au démarrage, deux instances, arrêt propre), Organisation,
+  Fabriquer, Exploitation, Limites.
+
+### Choix
+
+- **Jib plutôt que le `Dockerfile`** comme voie de production : ni démon ni privilège, couches séparées (le
+  modèle résolu change sans retoucher les 28 Mo de dépendances), image reproductible. Le `Dockerfile` reste
+  pour qui a un démon Docker et pour le `war`.
+- Disposition **éclatée** de Jib (`/app/libs`, `/app/resources`, `/app/classes`, `-cp @/app/jib-classpath-file`)
+  plutôt que le jar Spring Boot : vérifiée par les 22 scénarios contre l'image.
+- `war` exclu de l'image : il se dépose dans un Tomcat existant (son `Dockerfile` Tomcat reste fourni).
+- Utilisateur **numérique** `10001:0` et `/fichiers` en `0770` du groupe 0 : un volume nommé hérite des droits
+  du dossier de l'image ; convention des uid arbitraires d'OpenShift.
+- Format **OCI** par défaut (demande du chantier) ; `Docker` en option pour un vieux `docker load`.
+- Sonde du compose par **`bash`** et `/dev/tcp` : ne dépend pas de curl (présent aujourd'hui dans Temurin, sur
+  Ubuntu 26.04, mais pas garanti) ; une base sans shell (distroless) demande de retirer la sonde.
+- Essai d'intégration : un **seul émetteur** pour le navigateur et l'application (`--hostname` fixé,
+  `--hostname-backchannel-dynamic`), les clés lues par le nom de service (`DEFAR_OIDC_JWK_SET_URI`) ; vérifié avec
+  la distribution de Keycloak lancée avec les mêmes options (127.0.0.1 tenant le rôle de `keycloak`).
+- Mot de passe d'administration de Keycloak **par défaut** (`admin`) et non obligatoire : compose interpole
+  aussi les services d'un profil inactif, une variable obligatoire y bloquerait la production.
+- Jib 3.5.2 (juillet 2026) plutôt que 3.5.3, publiée le 2 décembre.
+
+### Pièges
+
+- Une base **`tar://`** doit être une archive de `docker save` (`manifest.json`) : un layout OCI est refusé
+  (« /tmp/…/manifest.json »).
+- Jib remplace le point d'entrée de l'image Temurin (`/__cacert_entrypoint.sh`, qui importe des certificats
+  d'autorité) : documenté (magasin de confiance monté et `JAVA_TOOL_OPTIONS`).
+- L'étiquette `org.opencontainers.image.created` de la base (23 novembre) est héritée : fixée à 1970 comme la
+  date de la configuration.
+- `--` interdit dans un commentaire XML : le pom ne nomme pas l'option `--image` (un test le contrôle).
+- Un volume nommé monté sur un dossier absent de l'image est créé `root` en `0755` : d'où `/fichiers` dans
+  l'image.
+- `eclipse-temurin:21-jre` est désormais sur Ubuntu 26.04 (curl et wget inclus).
+
+### Non fait
+
+- `docker load`, `podman load`, `docker compose up` (dont le service `keycloak/keycloak`) et `docker build` :
+  aucun moteur de conteneurs ici. Le lancement par `chroot` n'éprouve ni l'isolement réseau, ni les limites de
+  mémoire (`MaxRAMPercentage`), ni seccomp.
+- Seulement `linux/amd64` : une image multi-architecture (`arm64`) demande de pousser vers un registre
+  (`jib:build`), pas une archive.
+- Pas de poussée vers un registre, de signature (cosign) ni de SBOM ; pas de `.dockerignore` (le contexte de
+  `docker build` emporte `target/`, archive d'image comprise).
+- Pas de job de CI ajouté (consigne). Proposition : un job « image » (Java 21, Node, PostgreSQL) qui lance
+  `node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --image` puis
+  `node cibles/spring-react/outils/inspecter-image.mjs build/gestion-salles/target/gestion-salles-image.tar` ; sur
+  un exécuteur GitHub, qui a Docker, ajouter `docker load -i …`, puis `docker compose --env-file integration.env
+  --profile integration up -d --wait` dans `build/gestion-salles` et un `curl -f http://localhost:8080/sante` :
+  ce serait la première exécution réelle du compose.

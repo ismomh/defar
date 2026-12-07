@@ -343,6 +343,35 @@ p.studio-retrait { margin: 0; }
 .studio-activite summary { cursor: pointer; color: var(--atelier-ink-tertiary); width: fit-content; }
 .studio-activite wf-timeline { margin: 10px 0 0; }
 
+/* Cible de la conversation (composant Saisie du système de design) : « Ciblé sur Réservation », retirable. */
+.studio-puce-cible { display: inline-flex; align-items: center; gap: 6px; height: 26px; box-sizing: border-box; padding: 0 var(--atelier-space-1) 0 10px; border-radius: 13px; background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); }
+.studio-puce-cible.est-envoyee { align-self: flex-end; padding-right: 10px; }
+.studio-puce-cible button { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--atelier-radius-pill); background: transparent; color: var(--atelier-ink-secondary); cursor: pointer; }
+.studio-puce-cible button:hover { background: var(--atelier-surface-active); color: var(--atelier-ink); }
+.studio-puce-cible .wf-ico { width: 12px; height: 12px; }
+
+/* ---- Modèle (objets gérés, cycles de vie, écrans, droits) ----------------------------------------------- */
+.studio-proposer { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.studio-proposer:hover { background: var(--atelier-surface-control); color: var(--atelier-ink); }
+.studio-proposer .wf-ico { width: 14px; height: 14px; }
+wf-table .studio-proposer > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* dans un tableau : icône seule, nom dans l'aria-label */
+wf-table .studio-proposer { padding: 0 6px; }
+.studio-regles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.studio-etiquette.est-neutre { color: var(--atelier-ink-secondary); margin-right: var(--atelier-space-1); }
+.studio-detail-modele-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--atelier-space-3); flex-wrap: wrap; margin-bottom: var(--atelier-space-4); }
+.studio-detail-modele-tete h2 { margin: 0; font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
+.studio-detail-modele-tete p { margin: 2px 0 0; }
+.studio-detail-modele-tete wf-heading { margin: 0; }
+.studio-droits-entite + .studio-droits-entite { margin-top: var(--atelier-space-5); }
+.studio-droits-entite .studio-detail-modele-tete { margin-bottom: var(--atelier-space-2); }
+.studio-modele-ecrans .studio-revue-corps { padding: var(--atelier-space-2) var(--atelier-space-4) var(--atelier-space-5); gap: 0; }
+.studio-modele-ecrans .studio-revue-entete p { margin: 0; }
+.studio-modele-ecrans .studio-liste + .studio-sous-titre { margin-top: var(--atelier-space-2); }
+.studio-lien-ligne.est-actif { background: var(--atelier-surface-active); }
+/* Diagrammes et tableaux larges (matrice des droits, transitions) : ils défilent dans leur carte, pas la page. */
+.studio-vues > wf-card, .studio-droits-entite { display: block; min-width: 0; }
+.studio-vues wf-flow, .studio-droits-entite wf-table, [data-matrice-modele], [data-transitions] { display: block; max-width: 100%; overflow-x: auto; }
+
 /* ---- Brouillon ----------------------------------------------------------------------------------------- */
 .studio-confirmation { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: var(--atelier-space-3) 0 var(--atelier-space-4); padding: var(--atelier-space-3) 14px; border-radius: 10px; background: var(--atelier-changed-soft); color: var(--atelier-changed-ink); }
 .studio-confirmation > span { flex: 1 1 260px; }

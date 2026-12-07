@@ -24,8 +24,17 @@ Le socle (`defar:defar-socle:{{versionSocle}}`) doit être dans le dépôt Maven
 
 ```sh
 mvn package                     # target/{{artifactId}}.{{packaging}}
-docker build -t {{artifactId}}:{{version}} .
+{{^war}}mvn package jib:buildTar        # + target/{{artifactId}}-image.tar : image OCI, sans démon Docker
+{{/war}}docker build -t {{artifactId}}:{{version}} .   # ou image par le Dockerfile, avec un démon Docker
 ```
+{{^war}}
+
+Image OCI (Jib) : base `{{imageBase}}` (`-Ddefar.image.base=…` ; une archive locale : `tar:///chemin/base.tar`),
+nom `{{imageNom}}` (`-Ddefar.image.nom=…`), format OCI (`-Ddefar.image.format=Docker` pour l'archive de
+`docker save`). Utilisateur `10001:0`, ports 8080 et 8081, volume `/fichiers`. Charger : `docker load -i
+target/{{artifactId}}-image.tar` (Docker 25 et suivants) ou `podman load -i …` ; pousser :
+`skopeo copy oci-archive:target/{{artifactId}}-image.tar docker://<registre>/{{artifactId}}:{{version}}`.
+{{/war}}
 
 ## Démarrer
 
@@ -37,7 +46,13 @@ export DEFAR_OIDC_ISSUER=https://identite.exemple.org/realms/defar DEFAR_OIDC_CL
 java -jar target/{{artifactId}}.{{packaging}}
 ```
 
-Ou, avec la base fournie : `DEFAR_BASE_MOT_DE_PASSE=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=… docker compose up --build`.
+Ou, avec la base fournie (`compose.yaml`, variables documentées en tête du fichier) :
+`DEFAR_BASE_MOT_DE_PASSE=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=… docker compose up -d`.
+
+Essai d'intégration avec Keycloak en mode dev (royaume `keycloak/{{nom}}.json` : un utilisateur par persona,
+mot de passe `defar-essai` ; **jamais sur un serveur réel**) :
+`docker compose --env-file integration.env --profile integration up -d`, puis
+http://localhost:{{portIntegration}} (application) et http://localhost:{{portKeycloakIntegration}} (Keycloak).
 
 {{#essai}}Essai (personas du jeu d'essai sans mot de passe, horloge figée, données rechargées à chaque démarrage ;
 **jamais sur un serveur réel**) :

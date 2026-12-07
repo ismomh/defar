@@ -182,6 +182,56 @@ function nomJava(texte) {
   return texte.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
+/**
+ * Valeurs des gabarits (gabarit/) pour un modèle résolu : noms Maven, paquetage, base, image OCI, essai
+ * d'intégration du compose.yaml. Sans effet de bord (ni Maven ni Java) : les tests la rendent directement.
+ * @param {{ modele: object }} resolu
+ * @param {{ essai?: boolean, packaging?: 'jar'|'war' }} [options]
+ */
+export function valeursDuGabarit(resolu, { essai = false, packaging } = {}) {
+  const app = resolu.modele.app;
+  const options = app.target?.options ?? {};
+  const conditionnement = packaging ?? options.packaging ?? 'jar';
+  if (!['jar', 'war'].includes(conditionnement)) throw new Error(`conditionnement inconnu : ${conditionnement} (jar ou war)`);
+  const paquetage = options.basePackage ?? `defar.applications.${nomJava(app.name)}`;
+  const nomBase = app.name.replace(/[^a-z0-9]+/g, '_');
+  const auth = app.auth ?? {};
+  return {
+    nom: app.name,
+    libelle: app.label ?? app.name,
+    version: app.version ?? '0.0.0',
+    groupId: options.groupId ?? paquetage,
+    artifactId: app.name,
+    packaging: conditionnement,
+    war: conditionnement === 'war',
+    essai,
+    paquetage,
+    cheminPaquetage: paquetage.replaceAll('.', '/'),
+    versionSocle: VERSION_SOCLE,
+    versionSpringBoot: VERSION_SPRING_BOOT,
+    nomBase,
+    baseEssai: `defar_${nomBase}`,
+    revendicationLogin: `\`${auth.user?.claim ?? 'preferred_username'}\``,
+    revendicationRoles: auth.rolesClaim ? `\`${auth.rolesClaim}\`` : '`roles` (à défaut `realm_access.roles`, Keycloak)',
+    rolesApplicatifs: Object.keys(resolu.modele.roles ?? {}).map((r) => `\`${r}\``).join(', ') || 'aucun',
+    versionJib: VERSION_JIB,
+    imageBase: IMAGE_BASE_PAR_DEFAUT,
+    imageNom: `${app.name}:${app.version ?? '0.0.0'}`,
+    imageKeycloak: IMAGE_KEYCLOAK,
+    portIntegration: PORT_INTEGRATION,
+    portKeycloakIntegration: PORT_KEYCLOAK_INTEGRATION,
+    issuerIntegration: `http://localhost:${PORT_KEYCLOAK_INTEGRATION}/realms/${app.name}`,
+  };
+}
+
+/**
+ * Royaume Keycloak de l'essai d'intégration du compose.yaml (keycloak/<application>.json, importé au démarrage
+ * de Keycloak) : celui de outils/royaume-keycloak.mjs, l'interface web servie sur http://localhost:<port>.
+ */
+export function royaumeDIntegration(resolu) {
+  return royaume({ modele: resolu.modele, essai: resolu.essai ?? {} }, { origines: [`http://localhost:${PORT_INTEGRATION}`] });
+}
+
 const cible = {
   nom: 'spring-react',
   description: 'Spring Boot 4.2, Java 21, PostgreSQL 16 : le socle defar exécute le modèle résolu ; interface web générique',
@@ -227,39 +277,9 @@ const cible = {
     const { valide } = verifierProjet(projet);
     if (!valide) throw new Error('le projet est invalide : rien à assembler (npm run valider)');
     const resolu = resoudreProjet(projet);
+    const valeurs = valeursDuGabarit(resolu, { essai, packaging });
+    const { paquetage, packaging: conditionnement } = valeurs;
     const app = resolu.modele.app;
-    const options = app.target?.options ?? {};
-    const conditionnement = packaging ?? options.packaging ?? 'jar';
-    if (!['jar', 'war'].includes(conditionnement)) throw new Error(`conditionnement inconnu : ${conditionnement} (jar ou war)`);
-    const paquetage = options.basePackage ?? `defar.applications.${nomJava(app.name)}`;
-    const nomBase = app.name.replace(/[^a-z0-9]+/g, '_');
-    const auth = app.auth ?? {};
-    const valeurs = {
-      nom: app.name,
-      libelle: app.label ?? app.name,
-      version: app.version ?? '0.0.0',
-      groupId: options.groupId ?? paquetage,
-      artifactId: app.name,
-      packaging: conditionnement,
-      war: conditionnement === 'war',
-      essai,
-      paquetage,
-      cheminPaquetage: paquetage.replaceAll('.', '/'),
-      versionSocle: VERSION_SOCLE,
-      versionSpringBoot: VERSION_SPRING_BOOT,
-      nomBase,
-      baseEssai: `defar_${nomBase}`,
-      revendicationLogin: `\`${auth.user?.claim ?? 'preferred_username'}\``,
-      revendicationRoles: auth.rolesClaim ? `\`${auth.rolesClaim}\`` : '`roles` (à défaut `realm_access.roles`, Keycloak)',
-      rolesApplicatifs: Object.keys(resolu.modele.roles ?? {}).map((r) => `\`${r}\``).join(', ') || 'aucun',
-      versionJib: VERSION_JIB,
-      imageBase: IMAGE_BASE_PAR_DEFAUT,
-      imageNom: `${app.name}:${app.version ?? '0.0.0'}`,
-      imageKeycloak: IMAGE_KEYCLOAK,
-      portIntegration: PORT_INTEGRATION,
-      portKeycloakIntegration: PORT_KEYCLOAK_INTEGRATION,
-      issuerIntegration: `http://localhost:${PORT_KEYCLOAK_INTEGRATION}/realms/${app.name}`,
-    };
 
     mkdirSync(sortie, { recursive: true });
     for (const entree of readdirSync(sortie)) {
@@ -281,8 +301,7 @@ const cible = {
     if (conditionnement === 'jar') mkdirSync(join(sortie, 'src', 'main', 'jib', 'fichiers'), { recursive: true });
     // Royaume Keycloak de l'essai d'intégration du compose.yaml (profil « integration ») : rôles, clients et
     // un utilisateur par persona du jeu d'essai, l'application servie sur http://localhost:<port>.
-    const royaumeEssai = royaume({ modele: resolu.modele, essai: resolu.essai ?? {} }, { origines: [`http://localhost:${PORT_INTEGRATION}`] });
-    ecrire(join('keycloak', `${app.name}.json`), `${JSON.stringify(royaumeEssai, null, 2)}\n`);
+    ecrire(join('keycloak', `${app.name}.json`), `${JSON.stringify(royaumeDIntegration(resolu), null, 2)}\n`);
 
     // Modèle résolu et jeu d'essai (seulement si demandé). Le document OpenAPI n'est pas joint : le socle
     // le produit depuis le modèle, pour chaque utilisateur (GET /api/openapi.json).

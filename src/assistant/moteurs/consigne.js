@@ -24,9 +24,10 @@ Terminez par une réponse courte en français, sans JSON : ce que vous avez prop
 
 /**
  * Message de l'analyste : sa demande, précédée au besoin de la conversation précédente (demande, réponse
- * et questions), pour qu'il puisse répondre aux questions de l'IA par une nouvelle demande.
+ * et questions), pour qu'il puisse répondre aux questions de l'IA par une nouvelle demande, et suivie de
+ * l'élément du modèle qu'elle vise s'il y en a un.
  */
-export function messageAnalyste({ demande, suite = null, brouillon = null }) {
+export function messageAnalyste({ demande, suite = null, brouillon = null, element = null }) {
   const parties = [];
   if (suite) {
     parties.push(`Conversation précédente :\n- Demande de l'analyste : ${suite.demande}`);
@@ -37,6 +38,8 @@ export function messageAnalyste({ demande, suite = null, brouillon = null }) {
   }
   if (brouillon) parties.push(`Un brouillon est ouvert (« ${brouillon.nom} ») : vos propositions se préparent sur lui.\n`);
   parties.push(`Demande de l'analyste : ${demande}`);
+  // Élément visé depuis une vue du modèle (« Proposer un changement ») : décrit par le studio d'après le modèle.
+  if (element?.texte) parties.push(`Élément visé par l'analyste : ${element.texte}. La demande porte d'abord sur lui.`);
   return parties.join('\n');
 }
 

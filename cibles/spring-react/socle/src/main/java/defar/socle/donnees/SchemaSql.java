@@ -117,7 +117,7 @@ public final class SchemaSql {
     }
 
     /** Littéral de texte : le DDL n'admet pas de paramètre lié ; les codes viennent du modèle validé. */
-    static String litteral(String texte) {
+    public static String litteral(String texte) {
         return "'" + texte.replace("'", "''") + "'";
     }
 }

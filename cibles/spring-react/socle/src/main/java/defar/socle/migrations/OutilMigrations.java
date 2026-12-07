@@ -5,7 +5,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import defar.socle.donnees.Schema;
@@ -19,7 +21,7 @@ import defar.socle.modele.Modele;
  *
  * <pre>
  * initiale &lt;modele.json&gt; &lt;migration.sql&gt;                     schéma complet
- * suivante &lt;ancien-modele.json&gt; &lt;modele.json&gt; &lt;migration.sql&gt; [&lt;version système ancienne&gt;]
+ * suivante &lt;ancien-modele.json&gt; &lt;modele.json&gt; &lt;migration.sql&gt; [&lt;version système ancienne&gt;] [--renommages &lt;fichier&gt;]
  *                                                                ce qui change entre deux versions
  * </pre>
  *
@@ -28,7 +30,11 @@ import defar.socle.modele.Modele;
  * l'historique et la passe à {@code suivante} (1 si l'en-tête ne la dit pas : migration écrite avant
  * l'annuaire persistant), pour que la migration suivante ajoute les tables du système qui manquent.
  *
- * Écrit sur la sortie standard un objet JSON : {@code { "ecrite", "automatiques", "aDecider": [...], "systeme" }}.
+ * Avec {@code --renommages}, la trace des renommages faits par l'outillage depuis l'ancien modèle
+ * ({@link Renommages}) : les tables et colonnes renommées le sont par {@code ALTER … RENAME}, données gardées.
+ *
+ * Écrit sur la sortie standard un objet JSON :
+ * {@code { "ecrite", "automatiques", "aDecider": [...], "renommages": [...], "aSavoir": [...], "systeme" }}.
  * Sans changement, aucun fichier n'est écrit ({@code "ecrite": false}).
  */
 public final class OutilMigrations {
@@ -40,25 +46,33 @@ public final class OutilMigrations {
     }
 
     public static void main(String[] arguments) throws IOException {
+        List<String> args = new ArrayList<>(List.of(arguments));
+        Renommages renommages = Renommages.AUCUN;
+        int option = args.indexOf("--renommages");
+        if (option >= 0 && option + 1 < args.size()) {
+            renommages = Renommages.lire(Path.of(args.get(option + 1)));
+            args.subList(option, option + 2).clear();
+        }
         Migration migration;
         Path sortie;
-        if (arguments.length == 3 && arguments[0].equals("initiale")) {
-            Modele modele = charger(Path.of(arguments[1]));
+        if (args.size() == 3 && args.get(0).equals("initiale")) {
+            Modele modele = charger(Path.of(args.get(1)));
             migration = Migration.initiale(Schema.de(modele), "Migration initiale : application « " + modele.app().nom() + " » version "
                     + modele.app().version() + ".\nÉcrite depuis le modèle résolu par defar ; à relire, pas à modifier.\n" + enteteSysteme());
-            sortie = Path.of(arguments[2]);
-        } else if ((arguments.length == 4 || arguments.length == 5) && arguments[0].equals("suivante")) {
-            Modele ancien = charger(Path.of(arguments[1]));
-            Modele nouveau = charger(Path.of(arguments[2]));
-            int systemeAncien = arguments.length == 5 ? Integer.parseInt(arguments[4]) : Schema.VERSION_SYSTEME;
-            migration = Migration.suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), "Migration : application « " + nouveau.app().nom()
+            sortie = Path.of(args.get(2));
+        } else if ((args.size() == 4 || args.size() == 5) && args.get(0).equals("suivante")) {
+            Modele ancien = charger(Path.of(args.get(1)));
+            Modele nouveau = charger(Path.of(args.get(2)));
+            int systemeAncien = args.size() == 5 ? Integer.parseInt(args.get(4)) : Schema.VERSION_SYSTEME;
+            migration = Migration.suivante(ancien, systemeAncien, nouveau, renommages, "Migration : application « " + nouveau.app().nom()
                     + " », version " + ancien.app().version() + " → " + nouveau.app().version()
                     + ".\nÉcrite par comparaison des deux modèles résolus ; les ajouts sont appliqués, le reste attend une décision.\n"
                     + (systemeAncien == Schema.VERSION_SYSTEME ? "" : "Tables du système mises à jour depuis la version " + systemeAncien + ".\n")
                     + enteteSysteme());
-            sortie = Path.of(arguments[3]);
+            sortie = Path.of(args.get(3));
         } else {
-            System.err.println("Usage : initiale <modele.json> <migration.sql> | suivante <ancien-modele.json> <modele.json> <migration.sql> [<version système ancienne>]");
+            System.err.println("Usage : initiale <modele.json> <migration.sql> | suivante <ancien-modele.json> <modele.json> <migration.sql> "
+                    + "[<version système ancienne>] [--renommages <renommages.json>]");
             System.exit(2);
             return;
         }
@@ -70,6 +84,8 @@ public final class OutilMigrations {
         bilan.put("ecrite", !migration.vide());
         bilan.put("automatiques", migration.automatiques());
         bilan.put("aDecider", migration.aDecider());
+        bilan.put("renommages", migration.renommages());
+        bilan.put("aSavoir", migration.aSavoir());
         bilan.put("systeme", Schema.VERSION_SYSTEME);
         System.out.println(Json.ecrire(bilan));
     }

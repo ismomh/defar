@@ -19,6 +19,7 @@ public final class VerificationAuDemarrage implements SmartInitializingSingleton
 
     private final JdbcTemplate jdbc;
     private final Modele modele;
+    private volatile boolean faite;
 
     public VerificationAuDemarrage(JdbcTemplate jdbc, Modele modele) {
         this.jdbc = jdbc;
@@ -27,6 +28,14 @@ public final class VerificationAuDemarrage implements SmartInitializingSingleton
 
     @Override
     public void afterSingletonsInstantiated() {
+        verifier();
+    }
+
+    /** Vérifie la base, une seule fois (l'installation des données de référence l'appelle d'abord). */
+    public synchronized void verifier() {
+        if (faite) {
+            return;
+        }
         VerificationDeLaBase verification = VerificationDeLaBase.verifier(jdbc, Schema.de(modele));
         verification.avertissements().forEach(avertissement -> JOURNAL.warn("Base : {}", avertissement));
         if (!verification.conforme()) {
@@ -35,6 +44,7 @@ public final class VerificationAuDemarrage implements SmartInitializingSingleton
                     + "(cibles/spring-react/fabriquer.js), ou prenez les décisions « À DÉCIDER » de la dernière.\n  - "
                     + String.join("\n  - ", verification.ecarts()));
         }
+        faite = true;
         JOURNAL.info("Base conforme au modèle « {} » version {} ({} tables)", modele.app().nom(), modele.app().version(), Schema.de(modele).tables().size());
     }
 }

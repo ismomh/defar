@@ -20,7 +20,7 @@
 # Essai d'intégration avec Keycloak en mode dev (royaume keycloak/{{nom}}.json : un utilisateur par persona du
 # jeu d'essai, mot de passe « defar-essai » ; jamais sur un serveur réel) :
 #   docker compose --env-file integration.env --profile integration up -d
-#   puis http://localhost:{{portIntegration}} (application) et http://localhost:{{portKeycloakIntegration}} (Keycloak, admin / DEFAR_KEYCLOAK_ADMIN_MOT_DE_PASSE).
+#   puis http://localhost:{{portIntegration}} (application) et http://localhost:{{portKeycloakIntegration}} (Keycloak : admin / DEFAR_KEYCLOAK_ADMIN_MOT_DE_PASSE, « admin » à défaut).
 
 services:
   base:
@@ -87,7 +87,8 @@ services:
       - --hostname-backchannel-dynamic=true
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${DEFAR_KEYCLOAK_ADMIN_MOT_DE_PASSE:?mot de passe de l'administrateur Keycloak à fournir}
+      # Défaut plutôt qu'obligatoire : compose interpole aussi les services d'un profil inactif.
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${DEFAR_KEYCLOAK_ADMIN_MOT_DE_PASSE:-admin}
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
     ports:

@@ -147,9 +147,10 @@ function droitsEntite(avant, apres, module, entite, La, Lb) {
 
 /**
  * Droits touchés entre deux espaces : un élément par module dont roles.json ou la liste des fonctionnalités
- * change. Rien quand le changement ne touche aucun droit.
+ * change. Rien quand le changement ne touche aucun droit. Avec `tout` (vues de l'état seul), chaque module
+ * qui a des rôles, avec sa matrice entière et une table par entité du domaine (niveaux d'accès de chaque rôle).
  */
-export function vuesDroits(avant, apres) {
+export function vuesDroits(avant, apres, { tout = false } = {}) {
   const La = libelles(lecteurEspace(avant));
   const Lb = libelles(lecteurEspace(apres));
   const resultats = [];
@@ -157,24 +158,26 @@ export function vuesDroits(avant, apres) {
     const fichier = `modules/${module}/roles.json`;
     const rolesChanges = !egal(avant.fichiers.get(fichier), apres.fichiers.get(fichier));
     const fonctionnalitesChangent = !egal(fonctionnalitesDuModule(avant, module), fonctionnalitesDuModule(apres, module));
-    if (!rolesChanges && !fonctionnalitesChangent) continue;
+    if (!tout && !rolesChanges && !fonctionnalitesChangent) continue;
     const ra = roles(avant, module);
     const rb = roles(apres, module);
-    const entitesCitees = union(
+    if (tout && !Object.keys(rb).length) continue;
+    const entitesDuDomaine = tout ? Object.keys(apres.fichiers.get(`modules/${module}/domain.json`)?.entities ?? {}) : [];
+    const entitesCitees = union(entitesDuDomaine, union(
       [...new Set(Object.values(rb).flatMap((r) => Object.keys(r?.entities ?? {})))],
       [...new Set(Object.values(ra).flatMap((r) => Object.keys(r?.entities ?? {})))],
-    );
+    ));
     const entites = entitesCitees
-      .filter((e) => union(Object.keys(rb), Object.keys(ra)).some((r) => !egal(brutDe(ra[r]?.entities?.[e]), brutDe(rb[r]?.entities?.[e]))))
+      .filter((e) => tout || union(Object.keys(rb), Object.keys(ra)).some((r) => !egal(brutDe(ra[r]?.entities?.[e]), brutDe(rb[r]?.entities?.[e]))))
       .map((e) => droitsEntite(avant, apres, module, e, La, Lb));
     const m = matrice(avant, apres, module, La, Lb);
     const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque));
-    if (!matriceChange && !entites.length) continue;
+    if (!tout && !matriceChange && !entites.length) continue;
     resultats.push({
       module,
       label: Lb.module(module),
       fichier,
-      fonctionnalites: matriceChange ? m : null,
+      fonctionnalites: matriceChange || tout ? m : null,
       entites,
     });
   }

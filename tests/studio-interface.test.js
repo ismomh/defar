@@ -46,6 +46,11 @@ describe('menu latéral (wf-sidebar)', () => {
       '[grid]Vue d\'ensemble@#/',
       '[list-check]Besoin@#/besoin{19 à confirmer}',
       '[warning]Anomalies@#/anomalies{2}',
+      '# Modèle',
+      '[box]Objets gérés@#/modele/objets{0}',
+      '[flow]Cycles de vie@#/modele/cycles{0}',
+      '[monitor]Écrans@#/modele/ecrans{0}',
+      '[shield]Droits@#/modele/droits{0}',
       '# Travail',
       '[message]Assistant@#/assistant{en cours}',
       '*[inbox]Propositions@#/propositions{!2}',
@@ -59,12 +64,32 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.equal(vide[1], '*[grid]Vue d\'ensemble@#/');
     assert.equal(vide[2], '[list-check]Besoin@#/besoin');
     assert.equal(vide[3], '[warning]Anomalies@#/anomalies{0}');
-    assert.equal(vide[5], '[message]Assistant@#/assistant');
-    assert.equal(vide[6], '[inbox]Propositions@#/propositions');
-    assert.equal(vide[7], '[git-branch]Brouillon@#/brouillon');
+    assert.equal(vide[10], '[message]Assistant@#/assistant');
+    assert.equal(vide[11], '[inbox]Propositions@#/propositions');
+    assert.equal(vide[12], '[git-branch]Brouillon@#/brouillon');
     const erreurs = json(S.itemsMenu({ projet: { validation: { erreurs: 3, avertissements: 1 } }, vue: 'anomalies' }));
     assert.equal(erreurs[3], '*[warning]Anomalies@#/anomalies{!3}');
-    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[7], '[git-branch]Brouillon@#/brouillon{1 étape}');
+    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[12], '[git-branch]Brouillon@#/brouillon{1 étape}');
+  });
+
+  test('groupe « Modèle » : objets gérés, cycles de vie, écrans et droits, comptés dans le modèle actuel', () => {
+    const modeleActuel = {
+      validation: { erreurs: 0, avertissements: 0 },
+      modules: [
+        { entites: [{}, {}, {}], cycles: [{}], fonctionnalites: [{ ecrans: 3 }, { ecrans: 2 }], roles: [{}, {}] },
+        { entites: [{}], cycles: [], fonctionnalites: [{ ecrans: 4 }], roles: [{}] },
+      ],
+    };
+    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 4, cycles: 1, ecrans: 9, droits: 3 });
+    const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'cycles' }));
+    assert.deepEqual(items.slice(4, 9), [
+      '# Modèle',
+      '[box]Objets gérés@#/modele/objets{4}',
+      '*[flow]Cycles de vie@#/modele/cycles{1}',
+      '[monitor]Écrans@#/modele/ecrans{9}',
+      '[shield]Droits@#/modele/droits{3}',
+    ]);
+    assert.deepEqual(json(S.comptesModele(null)), { objets: 0, cycles: 0, ecrans: 0, droits: 0 });
   });
 
   test('wf 0.11 et plus : registre à jour, chaque icône du menu et des vues du studio existe dans wf', () => {

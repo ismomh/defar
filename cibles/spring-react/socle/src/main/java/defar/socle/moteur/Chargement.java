@@ -40,6 +40,88 @@ public final class Chargement {
         return moteur.transaction(() -> charger(moteur.modele.donneesDeReference(), new LinkedHashMap<>()));
     }
 
+    /** Ligne de données de référence prise en compte par {@link #installerManquantes} : créée, ou trouvée déjà là. */
+    public record LigneInstallee(String entite, String id, boolean creee) {
+    }
+
+    /**
+     * Production : installe, dans la transaction en cours, les lignes des données de référence qui ne l'ont
+     * jamais été ({@code installees} : identités « entité/identifiant » déjà prises en compte). Une ligne est
+     * identifiée comme sur le moteur de référence installé dans une base vide : par sa clé métier, son nom
+     * ({@code _ref}) ou son rang dans le jeu. Une ligne dont l'enregistrement existe déjà (même identifiant,
+     * ou même clé métier : saisi à la main avant cette installation) n'est pas réécrite, seulement prise en
+     * compte. Une ligne qui désigne un enregistrement introuvable est laissée de côté (journal), et retentée
+     * au démarrage suivant. Rend les lignes prises en compte, à consigner par l'appelant.
+     */
+    public List<LigneInstallee> installerManquantes(java.util.Set<String> installees, java.util.function.Consumer<String> journal) {
+        List<EnAttente> toutes = new ArrayList<>();
+        Map<String, Long> rangs = new HashMap<>();
+        for (JeuDeDonnees jeu : moteur.modele.donneesDeReference()) {
+            Entite e = moteur.entite(jeu.entite());
+            for (Map<String, Object> ligne : jeu.lignes()) {
+                String id;
+                if ((ligne.get("_ref") instanceof String nom && !nom.isEmpty()) || (e.cle() != null && ligne.containsKey(e.cle()))) {
+                    id = identifiant(e, ligne, rangs);
+                } else {
+                    // Rang dans le jeu, pas dans la table : une base en service a déjà d'autres enregistrements.
+                    long rang = rangs.merge(e.ref(), 1L, Long::sum) - 1;
+                    id = Identifiants.deTexte(e.ref() + "/rang:" + rang);
+                }
+                toutes.add(new EnAttente(e, ligne, id));
+            }
+        }
+        List<LigneInstallee> prises = new ArrayList<>();
+        List<EnAttente> aCreer = new ArrayList<>();
+        Map<String, Map<String, Object>> noms = new LinkedHashMap<>();
+        for (EnAttente a : toutes) {
+            String reel = existant(a);
+            if (installees.contains(a.entite().ref() + "/" + a.id()) || reel != null) {
+                if (!installees.contains(a.entite().ref() + "/" + a.id())) {
+                    prises.add(new LigneInstallee(a.entite().ref(), a.id(), false));
+                }
+                if (reel != null && a.ligne().get("_ref") instanceof String nom) {
+                    noms.put(nom, Map.of("entity", a.entite().ref(), "id", reel));
+                }
+                continue;
+            }
+            if (a.ligne().get("_ref") instanceof String nom) {
+                noms.put(nom, Map.of("entity", a.entite().ref(), "id", a.id()));
+            }
+            aCreer.add(a);
+        }
+        List<EnAttente> creees = new ArrayList<>();
+        for (EnAttente a : aCreer) {
+            Map<String, Object> valeurs;
+            try {
+                valeurs = valeursDeLigne(a.entite(), a.ligne(), aCreer, noms);
+            } catch (Probleme probleme) {
+                journal.accept("donnée de référence de « " + a.entite().ref() + " » laissée de côté : " + probleme.getMessage());
+                continue;
+            }
+            ecriture.creer(Session.SYSTEME, a.entite(), valeurs, new Options(true, false, true, a.id()));
+            creees.add(a);
+            prises.add(new LigneInstallee(a.entite().ref(), a.id(), true));
+        }
+        for (EnAttente a : creees) {
+            moteur.processus().ouvrirCircuits(a.entite().ref(), a.id(), Session.SYSTEME, true);
+        }
+        return prises;
+    }
+
+    /** Identifiant de l'enregistrement déjà là pour une ligne de référence (même identifiant, ou même clé métier), ou {@code null}. */
+    private String existant(EnAttente a) {
+        if (moteur.magasin.lire(a.entite(), a.id()) != null) {
+            return a.id();
+        }
+        Entite e = a.entite();
+        if (e.cle() == null || !a.ligne().containsKey(e.cle()) || Cles.de(e, a.ligne().get(e.cle())) == null) {
+            return null;
+        }
+        Requete requete = new Requete(moteur.modele, e);
+        Map<String, Object> trouve = moteur.magasin.premier(requete.si(moteur.magasin.vaut(requete, e.membre(e.cle()), Cles.pourRequete(e, a.ligne().get(e.cle())))));
+        return trouve == null ? null : (String) trouve.get(Magasin.ID);
+    }
+
     /**
      * Mode essai : repart de tables vides, fige l'horloge et recharge les données de référence, le jeu
      * d'essai et les données supplémentaires. Rend la table des noms ({@code _ref}) → {@code { entity, id }}.

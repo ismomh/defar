@@ -12,11 +12,29 @@
     .replace(/[|@{]/g, (c) => `\\${c}`).replace(/^([*#[])/, '\\$1');
 
   // Icônes du menu (wf 0.11 et suivantes).
-  const ICONES = { accueil: 'grid', besoin: 'list-check', anomalies: 'warning', assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus' };
+  const ICONES = {
+    accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield',
+    assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
+  };
 
   /**
-   * Entrées du menu latéral (attribut items de wf-sidebar), groupées : Projet, puis Travail. Les compteurs
-   * viennent du projet et des propositions (jamais inventés).
+   * Nombre d'éléments du modèle actuel par vue du groupe « Modèle » (résumé GET /api/projet) : entités,
+   * cycles de vie, écrans, rôles.
+   */
+  function comptesModele(projet) {
+    const modules = projet?.modules ?? [];
+    const somme = (f) => modules.reduce((n, m) => n + f(m), 0);
+    return {
+      objets: somme((m) => (m.entites ?? []).length),
+      cycles: somme((m) => (m.cycles ?? []).length),
+      ecrans: somme((m) => (m.fonctionnalites ?? []).reduce((n, f) => n + (f.ecrans ?? 0), 0)),
+      droits: somme((m) => (m.roles ?? []).length),
+    };
+  }
+
+  /**
+   * Entrées du menu latéral (attribut items de wf-sidebar), groupées : Projet, Modèle, puis Travail. Les
+   * compteurs viennent du projet et des propositions (jamais inventés).
    * @param {{ projet, propositions, conversation, vue }} e
    * @returns {string[]}
    */
@@ -26,12 +44,18 @@
     const b = projet?.besoin;
     const f = projet?.brouillon;
     const actif = vue === 'revue' ? 'propositions' : vue;
+    const k = comptesModele(projet);
     const entree = (cle, libelle, lien, compteur = '') => `${actif === cle ? '*' : ''}[${ICONES[cle]}]${entreeMenu(libelle)}@${lien}${compteur ? `{${String(compteur).replace(/[{}|]/g, '')}}` : ''}`;
     return [
       '# Projet',
       entree('accueil', 'Vue d\'ensemble', '#/'),
       entree('besoin', 'Besoin', '#/besoin', b?.aConfirmer ? `${b.aConfirmer} à confirmer` : ''),
       entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
+      '# Modèle',
+      entree('objets', 'Objets gérés', '#/modele/objets', String(k.objets)),
+      entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles)),
+      entree('ecrans', 'Écrans', '#/modele/ecrans', String(k.ecrans)),
+      entree('droits', 'Droits', '#/modele/droits', String(k.droits)),
       '# Travail',
       entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
       entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
@@ -96,5 +120,5 @@
     return { retirees: n, numeros: retirees.map((e) => e.numero), texte };
   }
 
-  racine.defarStudio = { pluriel, entreeMenu, itemsMenu, aTrancher, selectionInitiale, etatRevue, confirmationRetour };
+  racine.defarStudio = { pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour };
 })(globalThis);

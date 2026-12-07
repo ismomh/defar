@@ -58,6 +58,8 @@ public final class Nommage {
     public static final String TABLE_FICHIERS = "defar_fichier";
     /** Annuaire de la production : les utilisateurs qui se sont présentés avec un jeton valide. */
     public static final String TABLE_UTILISATEURS = "defar_utilisateur";
+    /** Lignes des données de référence déjà installées en production (une seule installation par ligne). */
+    public static final String TABLE_DONNEES_INITIALES = "defar_donnee_initiale";
 
     private static final int LONGUEUR_MAXIMALE = 63;
     private static final int LONGUEUR_EMPREINTE = 8;

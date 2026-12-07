@@ -20,8 +20,9 @@ import { empreinteEspace } from '../assistant/propositions.js';
 import { changementsDuBrouillon, etapeCourante, historiqueBrouillons } from '../assistant/brouillon.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
-import { vuesMetier } from './vues.js';
-import { apercuUtilisateur } from './apercu.js';
+import { vuesEtat, vuesMetier } from './vues.js';
+import { apercuEcran, apercuUtilisateur } from './apercu.js';
+import { decrireElement, ElementInconnu } from './modele.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { pageStudio } from './page.js';
@@ -79,10 +80,12 @@ async function resumerPourLaPage(espace, session) {
       nom: f, label: espace.fichiers.get(`modules/${nom}/features/${f}/feature.json`)?.label ?? f, ecrans: d.fichiers.filter((x) => x.startsWith('screens/')).length,
     })),
     roles: Object.entries(m.roles).map(([ro, d]) => ({ nom: ro, label: d.label, fonctionnalites: d.fonctionnalites })),
-    // Cycles de vie (workflow.json des fonctionnalités) : libellé et nombre d'états, pour la vue d'ensemble.
-    cycles: Object.keys(m.fonctionnalites).map((f) => [f, espace.fichiers.get(`modules/${nom}/features/${f}/workflow.json`)]).filter(([, w]) => w).map(([f, w]) => ({
-      fonctionnalite: f, label: w.label ?? f, etats: new Set([w.initial, ...[].concat(w.final ?? []), ...(w.transitions ?? []).flatMap((t) => [...[].concat(t.from ?? []), t.to])].filter(Boolean)).size,
-    })),
+    // Cycles de vie (fichiers de type « workflow » des fonctionnalités, comme les vues du modèle) : libellé et
+    // nombre d'états, pour la vue d'ensemble et le compteur du menu.
+    cycles: Object.entries(m.fonctionnalites).flatMap(([f, d]) => d.fichiers.filter((x) => /^[^/]+\.json$/.test(x)).map((x) => [f, x, espace.fichiers.get(`modules/${nom}/features/${f}/${x}`)]))
+      .filter(([, , w]) => w?.type === 'workflow').map(([f, x, w]) => ({
+        fonctionnalite: f, nom: x.slice(0, -5), label: w.label ?? f, etats: new Set([w.initial, ...[].concat(w.final ?? []), ...(w.transitions ?? []).flatMap((t) => [...[].concat(t.from ?? []), t.to])].filter(Boolean)).size,
+      })),
   }));
   const exigences = espace.fichiers.get('requirements.json');
   const { valide, anomalies } = await validerEspace(espace);
@@ -217,6 +220,33 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return r;
   }
 
+  /**
+   * Groupe « Modèle » : vues de l'état seul du modèle actuel (projet, ou brouillon ouvert), gardées tant que
+   * l'espace ne change pas ; aperçu d'un écran pour un persona (huit gardés, par empreinte de l'espace).
+   */
+  let modeleCache = null; // { cle, vues }
+  function vuesDuModele() {
+    const espace = session.actualiser();
+    const brouillon = session.brouillon();
+    const cle = JSON.stringify([empreinteEspace(espace), brouillon?.id ?? null]);
+    if (modeleCache?.cle !== cle) modeleCache = { cle, vues: vuesEtat(espace) };
+    return { cible: brouillon ? 'brouillon' : 'projet', brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom } : null, ...modeleCache.vues };
+  }
+  const apercusModele = new Map();
+  async function apercuDuModele(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const ecran = { module: q.get('module'), fonctionnalite: q.get('fonctionnalite'), ecran: q.get('ecran') };
+    if (Object.values(ecran).some((v) => !v || !/^[A-Za-z0-9_-]{1,120}$/.test(v))) throw new ErreurHttp(400, 'écran attendu : module, fonctionnalite et ecran dans l\'adresse');
+    const espace = session.actualiser();
+    const persona = q.get('persona') || null;
+    const cle = JSON.stringify([empreinteEspace(espace), ecran, persona]);
+    if (apercusModele.has(cle)) return apercusModele.get(cle);
+    const r = await apercuEcran(espace, ecran, { catalogue, persona });
+    apercusModele.set(cle, r);
+    if (apercusModele.size > 8) apercusModele.delete(apercusModele.keys().next().value);
+    return r;
+  }
+
   /** Décision de l'analyste sur une hypothèse : une proposition de source « analyste », acceptée aussitôt. */
   async function deciderHypothese(identifiant, action, motif) {
     const h = (session.actualiser().fichiers.get('requirements.json')?.assumptions ?? []).find((x) => x.id === identifiant);
@@ -266,6 +296,9 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       if (vues && !vues.indisponible) session.noter(m[1], { vues });
       return { ...resultat, proposition: session.proposition(m[1]) };
     }
+    // ---- Modèle actuel (groupe « Modèle » du menu)
+    if (methode === 'GET' && chemin === '/api/modele') return vuesDuModele();
+    if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     // ---- Conversation avec l'assistant (moteur d'IA)
     if (methode === 'GET' && chemin === '/api/moteur') return { ...conversations.moteur, limites: conversations.limites, ...(await conversations.disponibilite()) };
     if (methode === 'GET' && chemin === '/api/conversation') return { conversation: conversations.courante() };
@@ -273,8 +306,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'POST' && chemin === '/api/conversation') {
       const corps = await lireCorps(req);
       try {
-        return { status: 202, corps: { conversation: await conversations.demarrer({ demande: corps.demande, suite: corps.suite === true }) } };
+        // Élément visé (« Proposer un changement » depuis une vue du modèle) : retrouvé dans le modèle actuel.
+        const element = corps.element === undefined || corps.element === null ? null : decrireElement(session.actualiser(), corps.element);
+        return { status: 202, corps: { conversation: await conversations.demarrer({ demande: corps.demande, suite: corps.suite === true, element }) } };
       } catch (e) {
+        if (e instanceof ElementInconnu) throw new ErreurHttp(400, e.message);
         if (e instanceof ConversationEnCours) throw new ErreurHttp(409, e.message);
         throw new ErreurHttp(e instanceof TypeError ? 400 : 503, e.message);
       }

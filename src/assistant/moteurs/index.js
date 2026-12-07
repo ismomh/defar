@@ -4,7 +4,7 @@
 //
 //   moteur.nom, moteur.libelle
 //   await moteur.disponibilite()  → { disponible, raison?, … }
-//   await moteur.lancer({ demande, suite, brouillon, dossier, catalogue, signal, evenement, limites })
+//   await moteur.lancer({ demande, suite, brouillon, element, dossier, catalogue, signal, evenement, limites })
 //                                 → { reponse, cout (USD ou null), tours, avertissement? }
 //
 // `evenement(e)` reçoit l'avancement : { type: 'info' | 'texte', texte }, { type: 'outil', outil, entree },

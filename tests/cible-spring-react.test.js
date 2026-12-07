@@ -1,7 +1,12 @@
-// Contrat de la cible spring-react vu de l'atelier : nom du fichier d'un îlot Java.
+// Contrat de la cible spring-react vu de l'atelier : nom du fichier d'un îlot Java ; conditionnement.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import cible, { classeDeLIlot } from '../cibles/spring-react/cible.js';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import cible, { classeDeLIlot, rendre, royaumeDIntegration, valeursDuGabarit } from '../cibles/spring-react/cible.js';
 
 test("le fichier d'un îlot Java porte le nom de sa classe publique", () => {
   const attendus = {
@@ -26,4 +31,122 @@ test('une partie fournie par le socle de la cible n\'est pas à écrire : ni l\'
   const projet = await chargerProjet(new URL('../examples/conges', import.meta.url).pathname, { catalogue: new URL('../examples/catalogue', import.meta.url).pathname });
   assert.deepEqual(fichiersDeLIlot(projet, 'business-lifecycle:rules.awaitingDecision', cible), { integree: true, fichiers: [] });
   assert.equal(fichiersDeLIlot(projet, 'conges:rules.soldeSuffisant', cible).integree, false);
+});
+
+// Conditionnement (docs/cibles/spring-react.md, « Déployer ») : gabarits de l'image OCI (Jib) et du compose,
+// rendus sans Maven ni Java, et vérification d'une archive d'image par outils/inspecter-image.mjs.
+const GABARIT = new URL('../cibles/spring-react/gabarit/', import.meta.url);
+const lireGabarit = (chemin) => readFileSync(new URL(chemin, GABARIT), 'utf8');
+
+async function resoudreGestionSalles() {
+  const { chargerProjet } = await import('../src/projet.js');
+  const { resoudreProjet } = await import('../src/resolution.js');
+  const projet = await chargerProjet(new URL('../examples/gestion-salles', import.meta.url).pathname, { catalogue: new URL('../examples/catalogue', import.meta.url).pathname });
+  return resoudreProjet(projet);
+}
+
+test('le pom d\'un jar porte Jib (image OCI sans démon Docker) ; celui d\'un war ne le porte pas', async () => {
+  const resolu = await resoudreGestionSalles();
+  const jar = rendre(lireGabarit('pom.xml'), valeursDuGabarit(resolu));
+  assert.match(jar, /<artifactId>jib-maven-plugin<\/artifactId>\s*<version>\d+\.\d+\.\d+<\/version>/);
+  assert.match(jar, /<mainClass>org\.exemple\.salles\.Application<\/mainClass>/, 'classe de lancement du paquetage de l\'application');
+  assert.match(jar, /<user>10001:0<\/user>/);
+  assert.match(jar, /<defar\.image\.base>eclipse-temurin:21-jre<\/defar\.image\.base>/);
+  assert.match(jar, /<defar\.image\.nom>gestion-salles:0\.1\.0<\/defar\.image\.nom>/);
+  assert.match(jar, /<tar>\$\{project\.build\.directory\}\/gestion-salles-image\.tar<\/tar>/);
+  assert.doesNotMatch(jar, /<!--(?:(?!-->)[\s\S])*--(?!>)(?:(?!-->)[\s\S])*-->/, 'pas de « -- » dans un commentaire XML');
+  const war = rendre(lireGabarit('pom.xml'), valeursDuGabarit(resolu, { packaging: 'war' }));
+  assert.doesNotMatch(war, /jib/);
+});
+
+test('compose.yaml, integration.env et le royaume d\'intégration se répondent', async () => {
+  const resolu = await resoudreGestionSalles();
+  const valeurs = valeursDuGabarit(resolu);
+  const compose = rendre(lireGabarit('compose.yaml'), valeurs);
+  assert.doesNotMatch(compose, /\{\{|\t/, 'gabarit entièrement rendu, sans tabulation (YAML)');
+  for (const service of ['base', 'application', 'keycloak']) assert.match(compose, new RegExp(`^  ${service}:$`, 'm'));
+  assert.match(compose, /image: \$\{DEFAR_IMAGE:-gestion-salles:0\.1\.0\}/);
+  assert.match(compose, /profiles: \[integration\]/);
+  assert.match(compose, /--hostname=http:\/\/localhost:\$\{DEFAR_KEYCLOAK_PORT:-8180\}/);
+  assert.match(compose, /\/actuator\/health\/readiness/);
+  assert.doesNotMatch(compose.replaceAll('${', ''), /\$(?!\$)/, 'aucun « $ » isolé : compose l\'interpréterait');
+
+  const env = Object.fromEntries(rendre(lireGabarit('integration.env'), valeurs).split('\n')
+    .filter((l) => l && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  assert.equal(env.DEFAR_OIDC_ISSUER, `http://localhost:${env.DEFAR_KEYCLOAK_PORT}/realms/gestion-salles`);
+  assert.equal(env.DEFAR_OIDC_JWK_SET_URI, 'http://keycloak:8080/realms/gestion-salles/protocol/openid-connect/certs');
+  const royaume = royaumeDIntegration(resolu);
+  assert.equal(royaume.realm, 'gestion-salles');
+  const web = royaume.clients.find((c) => c.clientId === env.DEFAR_OIDC_CLIENT_ID);
+  assert.ok(web?.publicClient, 'client public de l\'interface web');
+  assert.deepEqual(web.redirectUris, [`http://localhost:${env.DEFAR_PORT_PUBLIC}/oidc/retour`]);
+  assert.deepEqual(web.webOrigins, [`http://localhost:${env.DEFAR_PORT_PUBLIC}`]);
+  assert.ok(royaume.users.length > 0, 'un utilisateur par persona');
+});
+
+/** Archive tar minimale (ustar) : [{ nom, donnees?, dossier?, mode?, uid?, gid? }]. */
+function tar(entrees) {
+  const blocs = [];
+  for (const { nom, donnees = Buffer.alloc(0), dossier = false, mode = dossier ? 0o755 : 0o644, uid = 0, gid = 0 } of entrees) {
+    const entete = Buffer.alloc(512);
+    entete.write(nom, 0, 100);
+    entete.write(`${mode.toString(8).padStart(7, '0')}\0`, 100);
+    entete.write(`${uid.toString(8).padStart(7, '0')}\0`, 108);
+    entete.write(`${gid.toString(8).padStart(7, '0')}\0`, 116);
+    entete.write(`${donnees.length.toString(8).padStart(11, '0')}\0`, 124);
+    entete.write('00000000000\0', 136);
+    entete.write(dossier ? '5' : '0', 156);
+    entete.write('ustar\x0000', 257);
+    entete.fill(' ', 148, 156);
+    let somme = 0;
+    for (const octet of entete) somme += octet;
+    entete.write(`${somme.toString(8).padStart(6, '0')}\0 `, 148);
+    blocs.push(entete, donnees, Buffer.alloc((512 - (donnees.length % 512)) % 512));
+  }
+  return Buffer.concat([...blocs, Buffer.alloc(1024)]);
+}
+
+function imageOci({ utilisateur = '10001:0', fichiers = true } = {}) {
+  const blob = (contenu) => ({ digest: `sha256:${createHash('sha256').update(contenu).digest('hex')}`, contenu });
+  const couche = blob(gzipSync(tar([
+    { nom: 'app/', dossier: true },
+    { nom: 'app/jib-classpath-file', donnees: Buffer.from('/app/resources:/app/classes:/app/libs/defar-socle.jar\n') },
+    { nom: 'app/resources/defar/modele.json', donnees: Buffer.from('{}') },
+    { nom: 'app/resources/db/migration/V1__initiale.sql', donnees: Buffer.from('') },
+    { nom: 'app/classes/org/exemple/Application.class', donnees: Buffer.from('') },
+    { nom: 'app/libs/defar-socle.jar', donnees: Buffer.from('') },
+    ...(fichiers ? [{ nom: 'fichiers/', dossier: true, mode: 0o770 }] : []),
+  ])));
+  const config = blob(Buffer.from(JSON.stringify({
+    os: 'linux', architecture: 'amd64', created: '1970-01-01T00:00:00Z',
+    config: {
+      User: utilisateur, WorkingDir: '/app',
+      Entrypoint: ['java', '-XX:MaxRAMPercentage=75', '-cp', '@/app/jib-classpath-file', 'org.exemple.Application'],
+      ExposedPorts: { '8080/tcp': {}, '8081/tcp': {} }, Volumes: { '/fichiers': {} },
+      Env: ['DEFAR_PORT=8080', 'DEFAR_GESTION_PORT=8081', 'DEFAR_FICHIERS_DOSSIER=/fichiers'],
+    },
+  })));
+  const manifeste = blob(Buffer.from(JSON.stringify({
+    schemaVersion: 2, mediaType: 'application/vnd.oci.image.manifest.v1+json',
+    config: { mediaType: 'application/vnd.oci.image.config.v1+json', digest: config.digest, size: config.contenu.length },
+    layers: [{ mediaType: 'application/vnd.oci.image.layer.v1.tar+gzip', digest: couche.digest, size: couche.contenu.length }],
+  })));
+  const index = { schemaVersion: 2, manifests: [{ mediaType: 'application/vnd.oci.image.manifest.v1+json', digest: manifeste.digest, size: manifeste.contenu.length, annotations: { 'org.opencontainers.image.ref.name': 'essai:1' } }] };
+  const fichier = join(mkdtempSync(join(tmpdir(), 'defar-image-')), 'image.tar');
+  writeFileSync(fichier, tar([
+    ...[couche, config, manifeste].map((b) => ({ nom: `blobs/${b.digest.replace(':', '/')}`, donnees: b.contenu })),
+    { nom: 'oci-layout', donnees: Buffer.from('{"imageLayoutVersion":"1.0.0"}') },
+    { nom: 'index.json', donnees: Buffer.from(JSON.stringify(index)) },
+  ]));
+  return fichier;
+}
+
+test('inspecter-image : une image conforme passe, un utilisateur root ou un /fichiers absent est signalé', async () => {
+  const { lireImage, verifierImage } = await import('../cibles/spring-react/outils/inspecter-image.mjs');
+  const conforme = lireImage(imageOci());
+  assert.equal(conforme.nom, 'essai:1');
+  assert.deepEqual(verifierImage(conforme), []);
+  assert.deepEqual(verifierImage(lireImage(imageOci({ utilisateur: '0:0' }))), ['utilisateur : root (uid 0)']);
+  assert.deepEqual(verifierImage(lireImage(imageOci({ utilisateur: '10001:10001' }))), ['/fichiers (0:0, 770) non inscriptible par 10001:10001']);
+  assert.deepEqual(verifierImage(lireImage(imageOci({ fichiers: false }))), ['dossier /fichiers absent de l\'image (un volume serait créé root, non inscriptible)']);
 });

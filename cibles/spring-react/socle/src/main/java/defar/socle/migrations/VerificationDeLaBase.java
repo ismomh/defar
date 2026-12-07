@@ -101,8 +101,16 @@ public record VerificationDeLaBase(List<String> ecarts, List<String> avertisseme
                     }
                 }
             }
-            presentes.keySet().stream().filter(c -> table.colonne(c) == null).sorted()
-                    .forEach(c -> avertissements.add("colonne « " + table.nom() + "." + c + " » en trop (absente du modèle)"));
+            for (String enTrop : presentes.keySet().stream().filter(c -> table.colonne(c) == null).sorted().toList()) {
+                if (enTrop.equals(Nommage.SUPPRIME) && "boolean".equals(presentes.get(enTrop)[0]) && Boolean.TRUE.equals(jdbc.queryForObject(
+                        "SELECT EXISTS (SELECT 1 FROM " + Nommage.citer(table.nom()) + " WHERE " + Nommage.citer(Nommage.SUPPRIME) + ")", Boolean.class))) {
+                    // Suppression logique retirée du modèle : les enregistrements supprimés redeviendraient visibles.
+                    ecarts.add("colonne « " + table.nom() + "." + enTrop + " » en trop, avec des enregistrements supprimés logiquement : la suppression logique "
+                            + "a été retirée du modèle et ils redeviendraient visibles ; décidez (DELETE … WHERE \"_supprime\", puis DROP COLUMN, ou DROP COLUMN seul)");
+                    continue;
+                }
+                avertissements.add("colonne « " + table.nom() + "." + enTrop + " » en trop (absente du modèle)");
+            }
             for (Schema.Index attenduIndex : table.index()) {
                 Boolean unique = index.get(attenduIndex.nom());
                 if (unique == null) {
