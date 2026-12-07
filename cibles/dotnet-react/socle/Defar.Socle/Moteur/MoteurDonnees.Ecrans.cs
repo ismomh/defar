@@ -21,8 +21,9 @@ public sealed partial class MoteurDonnees
 
     /// <summary>
     /// <c>POST /api/screens/{module}/{écran}/conditions</c> : écran connu (<c>404</c>) et accessible (<c>403</c>) ;
-    /// chaque règle citée par un <c>when</c> est évaluée sur un brouillon : l'enregistrement existant si le corps
-    /// porte son <c>id</c>, les valeurs reçues posées dessus, une valeur illisible tenue pour vide.
+    /// chaque règle citée par un <c>when</c> est évaluée sur un brouillon (<see cref="Brouillon"/>) : l'enregistrement
+    /// existant si le corps porte son <c>id</c>, les valeurs reçues posées dessus, une valeur illisible tenue pour vide,
+    /// les lignes reçues d'une composition à la place des siennes.
     /// </summary>
     public Objet Conditions(Session session, string reference, JsonObject? corps) => Executer(session, op =>
     {
@@ -45,19 +46,82 @@ public sealed partial class MoteurDonnees
                 existant = id is null ? null : op.Magasin.Lire(e, id);
                 if (existant is null || !Droits.Acces(op, e, id!).Visible) throw ErreurMoteur.Introuvable();
             }
-            var brouillon = existant?.Copie() ?? new EnregistrementStocke { Id = Guid.Empty.ToString("D") };
-            foreach (var (cle, noeud) in corps ?? [])
-            {
-                if (cle == "id" || cle.StartsWith('_') || e.Membre(cle) is not { Hidden: false } membre) continue;
-                if (membre is Attribut { EstCalcule: true } || membre is Relation { Composition: true } || !Porteur.EstStocke(e, membre)) continue;
-                brouillon.Valeurs[cle] = Convertir(op, membre, noeud, out var valeur) is null ? valeur : null;
-            }
-            donnees = op.VueDe(e, brouillon);
+            donnees = Brouillon(op, e, existant, corps ?? []);
         }
         foreach (var regle in regles)
             resultat[regle] = Evaluateur.Verite(op.Evaluer(new JsonObject { ["rule"] = regle }, donnees));
         return new Objet { ["conditions"] = resultat };
     });
+
+    /// <summary>
+    /// Brouillon des conditions d'affichage (docs/execution.md, « Conditions avec compositions ») : l'enregistrement
+    /// existant, ou un enregistrement neuf dont les membres non reçus prennent leur valeur par défaut ; les valeurs
+    /// reçues sont posées dessus sans contrôle (une valeur illisible vaut vide) ; les lignes reçues d'une composition
+    /// <b>remplacent</b> ses lignes (un membre de ligne non reçu prend sa valeur par défaut), et les attributs calculés
+    /// sont évalués sur elles. Rien n'est écrit : les lignes ne vivent que dans la vue.
+    /// </summary>
+    private Vue Brouillon(Operation op, Entite e, EnregistrementStocke? existant, JsonObject corps)
+    {
+        var brouillon = existant?.Copie() ?? new EnregistrementStocke { Id = Guid.Empty.ToString("D") };
+        var recus = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var lignes = new List<(Relation Composition, JsonNode? Noeud)>();
+        foreach (var (cle, noeud) in corps)
+        {
+            if (cle == "id" || cle.StartsWith('_') || e.Membre(cle) is not { Hidden: false } membre) continue;
+            if (membre is Relation { Composition: true } composition)
+            {
+                lignes.Add((composition, noeud));
+                continue;
+            }
+            if (membre is Attribut { EstCalcule: true } || !Porteur.EstStocke(e, membre)) continue;
+            recus[cle] = Convertir(op, membre, noeud, out var valeur) is null ? valeur : null;
+        }
+        Remplir(op, e, brouillon, recus, neuf: existant is null, lien: null);
+        var vue = op.VueDe(e, brouillon);
+        foreach (var (composition, noeud) in lignes)
+        {
+            var cible = Modele.Entite(composition.Target);
+            var enfants = new List<object?>();
+            var elements = noeud switch
+            {
+                JsonArray liste => liste.ToList(),
+                JsonObject objet when composition.VersUn => [objet],
+                _ => [],
+            };
+            foreach (var element in elements.OfType<JsonObject>())
+            {
+                var enfant = new EnregistrementStocke { Id = Guid.NewGuid().ToString("D") };
+                var valeursLigne = new Dictionary<string, object?>(StringComparer.Ordinal);
+                foreach (var (cle, n) in element)
+                {
+                    if (cle == "id" || cle.StartsWith('_') || cle == composition.Inverse || cible.Membre(cle) is not { Hidden: false } m) continue;
+                    if (m is Relation { Composition: true } || m is Attribut { EstCalcule: true } || !Porteur.EstStocke(cible, m)) continue;
+                    valeursLigne[cle] = Convertir(op, m, n, out var v) is null ? v : null;
+                }
+                if (composition.Inverse is { } inverse) enfant.Valeurs[inverse] = brouillon.Id;
+                Remplir(op, cible, enfant, valeursLigne, neuf: true, lien: composition.Inverse);
+                enfants.Add(op.VueDe(cible, enfant));
+            }
+            vue.Fixer(composition.Name, composition.VersUn ? enfants.FirstOrDefault() : enfants);
+        }
+        return vue;
+    }
+
+    /// <summary>Valeurs reçues posées sur un brouillon ; s'il est neuf, les autres membres portés prennent leur valeur par défaut, dans l'ordre des membres.</summary>
+    private void Remplir(Operation op, Entite e, EnregistrementStocke brouillon, Dictionary<string, object?> recus, bool neuf, string? lien)
+    {
+        if (!neuf)
+        {
+            foreach (var (cle, valeur) in recus) brouillon.Valeurs[cle] = valeur;
+            return;
+        }
+        foreach (var membre in e.Membres)
+        {
+            if (membre.Name == lien || membre is Relation { Composition: true } || membre is Attribut { EstCalcule: true }) continue;
+            if (membre is Relation r && (r.Cardinalite == "oneToMany" || !Porteur.PorteLaRelation(e, r))) continue;
+            brouillon.Valeurs[membre.Name] = recus.TryGetValue(membre.Name, out var recu) ? recu : Defaut(op, e, membre, brouillon);
+        }
+    }
 
     /// <summary>
     /// Mode essai, <c>POST /api/essai/observer</c> : valeurs d'un enregistrement <b>sans contrôle de droits</b>,

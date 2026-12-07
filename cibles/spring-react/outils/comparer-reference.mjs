@@ -240,6 +240,8 @@ class Paire {
       corps: appelOptions.corps === undefined ? undefined : versSocle(appelOptions.corps),
     });
     if (reference.status === 201 && socle.status === 201) this.associer(reference.corps?.id, socle.corps?.id);
+    // Lignes de composition créées avec l'enregistrement (ou par une modification) : appariées par rang.
+    if ((reference.status === 201 && socle.status === 201) || (methode === 'PATCH' && reference.status === 200 && socle.status === 200)) this.apparierLesLignes(reference.corps, socle.corps);
     if (chemin === '/api/essai/reinitialiser' && reference.status === 200 && socle.status === 200) this.associerLesRefs(reference.corps, socle.corps);
     if (IDENTIFIANTS_PROPRES.test(chemin)) this.apparier(reference.corps, socle.corps);
     const vu = { status: socle.status, corps: Paire.traduire(socle.corps, this.versReference) };
@@ -264,6 +266,18 @@ class Paire {
         if (UUID.test(racineDe) && UUID.test(racineVers) && !this.versSocle.has(racineDe) && !this.versReference.has(racineVers)) this.associer(racineDe, racineVers);
       }
     });
+  }
+
+  /** Apparie par rang les identifiants encore inconnus des lignes (tableaux d'objets à id) d'un enregistrement écrit. */
+  apparierLesLignes(reference, socle) {
+    if (!estObjet(reference) || !estObjet(socle)) return;
+    for (const [cle, lignes] of Object.entries(reference)) {
+      if (!Array.isArray(lignes) || !Array.isArray(socle[cle]) || lignes.length !== socle[cle].length) continue;
+      lignes.forEach((x, i) => {
+        const [de, vers] = [String(x?.id ?? ''), String(socle[cle][i]?.id ?? '')];
+        if (UUID.test(de) && UUID.test(vers) && !this.versSocle.has(de) && !this.versReference.has(vers)) this.associer(de, vers);
+      });
+    }
   }
 
   async reinitialiser(corps = {}) {
@@ -363,7 +377,28 @@ async function apparierLesDonnees(paire, meta, tous) {
       else orphelins += 1;
     }
   }
+  // Lignes des compositions (sans clé ni `_ref`) : appariées par leur rang sous un parent apparié, lues sans
+  // contrôle de droits des deux côtés (`/api/essai/observer`, enregistrements liés dans l'ordre de création).
+  for (const [ref, ids] of tous) {
+    const compositions = Object.entries(meta.toutes[ref]?.members ?? {})
+      .filter(([, m]) => m.kind === 'relation' && m.composition).map(([nom]) => nom);
+    if (!compositions.length) continue;
+    for (const id of ids) {
+      if (!paire.apparies.has(id)) continue;
+      const idSocle = paire.fixes.versSocle.get(id) ?? id;
+      const lire = (base, ident) => appel(base, 'POST', '/api/essai/observer', { corps: { entity: ref, id: ident, paths: compositions } });
+      const [a, b] = [await lire(options.reference, id), await lire(options.socle, idSocle)];
+      for (const nom of compositions) {
+        const lignes = (r) => [r.corps?.values?.[nom]].flat().filter((x) => estObjet(x));
+        const [la, lb] = [lignes(a), lignes(b)];
+        la.forEach((ligne, rang) => {
+          if (lb[rang] && !paire.apparies.has(ligne.id)) paire.associer(ligne.id, lb[rang].id, { fixe: true });
+        });
+      }
+    }
+  }
   paire.oublier();
+  orphelins = [...tous.values()].flat().filter((id) => !paire.apparies.has(id)).length;
   return orphelins;
 }
 
@@ -591,6 +626,51 @@ async function comparerLaCreationSuivieDUneTransition(paire, { teranga }) {
 }
 
 /**
+ * Assistant de suivi-achats (docs/contrat-api.md, « Validation d'une étape », « Conditions d'affichage ») : étape de
+ * chaque erreur (membres cités, calculés, règle à implémenter), contrôles de step, modification, conditions avec les
+ * lignes en cours de saisie ; création suivie de « soumettre » si le processus est comparé.
+ */
+async function comparerLAssistantDesAchats(paire, meta, personas) {
+  if (!meta.toutes['achats:DemandeAchat']) return;
+  const resoudre = async (entity, key) => (await appel(options.reference, 'POST', '/api/essai/resoudre', { corps: { entity, key } })).corps.id;
+  await paire.reinitialiser();
+  const D = '/api/data/achats/DemandeAchat';
+  const ETAPE = '/api/screens/achats/demande-assistant/validate';
+  const CONDITIONS = '/api/screens/achats/demande-assistant/conditions';
+  const unite = await resoudre('achats:UniteMesure', 'U');
+  const demande = (categorie, lignes, plus = {}) => ({ objet: 'Équipement', categorie, dateBesoin: '2027-02-01', lignes, ...plus });
+  const four = await resoudre('achats:CategorieAchat', 'FOUR');
+  const mob = await resoudre('achats:CategorieAchat', 'MOB');
+  const serveurs = demande(four, [{ designation: 'Serveur', quantite: 4, prixUnitaire: 1000000 }, { designation: 'serveur', quantite: 0, prixUnitaire: 1 }]);
+  const chaises = demande(mob, [{ designation: 'Chaise', quantite: 12, unite, prixUnitaire: 25000 }]);
+  const corps = { 'demande valide': chaises, 'serveurs': serveurs, 'vide': {}, 'objet manquant': { ...chaises, objet: '' }, 'ligne mal formée': demande(mob, [{ designation: 'x', quantite: 'beaucoup' }]), 'lignes pas une liste': demande(mob, 'x') };
+  for (const persona of personas) {
+    for (const [nom, c] of Object.entries(corps)) {
+      for (const step of ['1', '2', '3', '4']) await paire.comparer(`étape ${step}, ${nom} (${persona})`, 'POST', ETAPE, { persona, corps: c, requete: { step } });
+    }
+    await paire.comparer(`conditions, ${persona}`, 'POST', CONDITIONS, { persona, corps: serveurs });
+  }
+  for (const step of [undefined, '', '0', '5', 'deux', '1.5', '-1', '+1', ' 1']) await paire.comparer(`étape ${JSON.stringify(step)}`, 'POST', ETAPE, { persona: 'awa', corps: {}, requete: step === undefined ? {} : { step } });
+  await paire.comparer('étape, corps liste', 'POST', ETAPE, { persona: 'awa', corps: [], requete: { step: '1' } });
+  for (const lignes of [[], [{ designation: 'Serveur', quantite: 1, prixUnitaire: 1000000 }], [{ designation: 'Serveur', quantite: 1, prixUnitaire: 999999 }]]) {
+    await paire.comparer(`conditions, ${lignes.length} ligne(s)`, 'POST', CONDITIONS, { persona: 'awa', corps: demande(mob, lignes) });
+  }
+  const creee = await paire.comparer('demande créée', 'POST', D, { persona: 'awa', corps: chaises });
+  const id = creee.reference.corps?.id;
+  await paire.comparer('étape en modification', 'POST', ETAPE, { persona: 'awa', corps: { id, objet: '' }, requete: { step: '1' } });
+  await paire.comparer('étape en modification, lignes remplacées', 'POST', ETAPE, { persona: 'awa', corps: { id, lignes: serveurs.lignes }, requete: { step: '4' } });
+  await paire.comparer('conditions en modification', 'POST', CONDITIONS, { persona: 'awa', corps: { id, lignes: [{ designation: 'Serveur', quantite: 2, prixUnitaire: 600000 }] } });
+  await paire.comparer('modification, lignes pas une liste', 'PATCH', `${D}/${id}`, { persona: 'awa', corps: { lignes: 'x' } });
+  await paire.comparer('demande après les essais', 'GET', `${D}/${id}`, { persona: 'awa' });
+  if (options['sans-processus']) return;
+  await paire.comparer('création et soumission', 'POST', D, { persona: 'awa', corps: chaises, requete: { transition: 'soumettre' } });
+  await paire.comparer('création et soumission refusée par la garde', 'POST', D, { persona: 'awa', corps: demande(mob, []), requete: { transition: 'soumettre' } });
+  await paire.comparer('création et transition hors de l\'état initial', 'POST', D, { persona: 'awa', corps: chaises, requete: { transition: 'commander' } });
+  await paire.comparer('validation à blanc et soumission', 'POST', `${D}/validate`, { persona: 'awa', corps: { ...chaises, urgence: 'URGENTE' }, requete: { transition: 'soumettre' } });
+  await paire.comparer('demandes après les créations', 'GET', D, { persona: 'awa', requete: { sort: 'objet' } });
+}
+
+/**
  * Processus de l'exemple gestion-salles : transitions permises et refusées, circuits d'approbation
  * (séquence, étape conditionnelle, approbateur par règle à implémenter, auto-approbation interdite),
  * tâches, notifications, échéances, événements, réactions à implémenter et échecs.
@@ -715,6 +795,7 @@ for (const persona of personas) {
   await comparerLesEcrituresRefusees(paire, persona, meta, tous);
 }
 await comparerGestionSalles(paire, meta, personas);
+await comparerLAssistantDesAchats(paire, meta, personas);
 
 console.log(`${paire.comparaisons} requêtes comparées, ${personas.length} personas, ${Object.keys(meta.toutes).length} entités.`);
 const traduits = paire.fixes.versSocle.size;

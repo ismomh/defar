@@ -134,6 +134,41 @@ public sealed partial class MoteurProcessus : IProcessus
     }
 
     /// <summary>
+    /// <c>_allowed</c> d'un enregistrement neuf (contrat d'API, « Valeurs par défaut ») : transitions dont l'état de
+    /// départ contient l'état initial de leur workflow, sans approbation, qu'un des rôles de l'utilisateur sur l'entité
+    /// permet (un rôle de la transition ; sans rôles déclarés, un rôle qui peut modifier l'entité) ; les gardes ne sont
+    /// pas évaluées. Pour les autres, dans l'ordre des workflows puis des transitions : <c>state</c> ou <c>forbidden</c>.
+    /// </summary>
+    public (IReadOnlyList<string> Transitions, Objet Indisponibles) PermissionsCreation(Operation operation, Entite entite, IReadOnlyList<RoleSurEntite> roles)
+    {
+        var permises = new List<string>();
+        var motifs = new Objet();
+        foreach (var workflow in WorkflowsDe(entite))
+        {
+            var litEtat = operation.Session.EstSysteme || Droits.NiveauEntite(roles, workflow.StateField) >= Niveau.Lecture;
+            foreach (var transition in workflow.Transitions)
+            {
+                if (!transition.From.Contains(workflow.Initial))
+                    motifs[transition.Id] = new Objet
+                    {
+                        ["code"] = "state",
+                        ["message"] = litEtat ? $"Impossible dans l'état « {LibelleEtat(entite, workflow, workflow.Initial)} »" : "Impossible dans l'état actuel",
+                    };
+                else if (transition.Approval is null && PermiseALaCreation(operation, transition, roles))
+                    permises.Add(transition.Id);
+                else
+                    motifs[transition.Id] = new Objet { ["code"] = "forbidden", ["message"] = $"Vous ne pouvez pas déclencher « {transition.Label} »" };
+            }
+        }
+        return (permises, motifs);
+    }
+
+    /// <summary>Permission d'une transition sur un enregistrement neuf : un des rôles de la transition, sinon un rôle qui peut modifier l'entité.</summary>
+    private static bool PermiseALaCreation(Operation op, Transition transition, IReadOnlyList<RoleSurEntite> roles) =>
+        op.Session.EstSysteme
+        || (transition.Roles.Count > 0 ? roles.Any(r => transition.Roles.Contains(r.Role)) : roles.Any(r => r.Droit.Update));
+
+    /// <summary>
     /// Motif d'indisponibilité d'une transition (contrat d'API, « Enregistrement », <c>_allowed.unavailable</c>) : le
     /// premier contrôle qui échoue, dans l'ordre de ceux d'une transition ; <c>null</c> si elle est permise.
     /// </summary>
@@ -308,6 +343,49 @@ public sealed partial class MoteurProcessus : IProcessus
             Accorder(op, e, workflow, transition, avant, lues);
         else
             Franchir(op, e, workflow, transition, avant, lues.Recus, auteurDemande: Auteur(op), profondeur: 0);
+    }
+
+    /// <summary>
+    /// Création suivie d'une transition (contrat d'API, « Création suivie d'une transition », point 2), sur
+    /// l'enregistrement tout juste créé dans la même transaction : état de départ (<c>409</c>), transition soumise à
+    /// approbation (<c>403</c> : son circuit ne peut pas s'ouvrir sur un enregistrement qui n'existait pas), permission
+    /// (<c>403</c>), garde (<c>409</c>), attributs exigés lus sur l'enregistrement créé (<c>422</c>), puis franchissement
+    /// (validation dans le nouvel état, <c>set</c>, notifications, <c>emit</c>, circuits de l'état atteint).
+    /// </summary>
+    public void DeclencherALaCreation(Operation op, Entite e, string id, string transitionId)
+    {
+        var (workflow, transition) = WorkflowsDe(e).SelectMany(w => w.Transitions.Select(t => (w, t))).FirstOrDefault(x => x.t.Id == transitionId);
+        if (transition is null) throw ErreurMoteur.Requete($"« {transitionId} » n'est pas une transition de « {e.Name} »");
+        var avant = op.Magasin.Lire(e, id, verrouiller: true) ?? throw ErreurMoteur.Introuvable();
+        var acces = Droits.Acces(op, e, id);
+        var etat = avant.Valeur(workflow.StateField) as string;
+        if (etat is null || !transition.From.Contains(etat))
+        {
+            var ou = op.Session.EstSysteme || acces.NiveauDe(workflow.StateField) >= Niveau.Lecture
+                ? $"dans l'état « {LibelleEtat(e, workflow, etat)} »" : "dans l'état actuel";
+            throw ErreurMoteur.Conflit("transition-not-available", $"« {transition.Label} » n'est pas possible {ou}");
+        }
+        if (transition.Approval is not null)
+            throw ErreurMoteur.Interdit($"« {transition.Label} » demande une approbation : elle ne se déclenche pas à la création", "transition-forbidden");
+        var circuits = StockCircuits.DeLEnregistrement(op, e.Reference, id, ouverts: true, verrouiller: true);
+        if (!PeutDeclencher(op, workflow, transition, acces, circuits))
+            throw ErreurMoteur.Interdit($"vous ne pouvez pas déclencher « {transition.Label} »", "transition-forbidden");
+        var vue = op.Vue(e, id)!;
+        if (GardeFausse(op, transition, vue) is { } refus)
+        {
+            var erreurs = refus.Regle is null ? null : new[] { new ErreurChamp("", "rule", refus.Message, refus.Regle) };
+            throw ErreurMoteur.Conflit("transition-not-available", Majuscule(refus.Message), erreurs);
+        }
+        var invalides = new List<ErreurChamp>();
+        foreach (var exige in transition.Requires)
+        {
+            if (e.Membre(exige) is not { } membre) continue;
+            var valeur = avant.Valeur(exige);
+            if (valeur is null or "" || valeur is IReadOnlyList<object?> { Count: 0 })
+                invalides.Add(new ErreurChamp(exige, "required", $"« {membre.Label} » est obligatoire pour « {transition.Label} »"));
+        }
+        if (invalides.Count > 0) throw ErreurMoteur.Invalide(invalides);
+        Franchir(op, e, workflow, transition, avant, [], auteurDemande: Auteur(op), profondeur: 0);
     }
 
     /// <summary>

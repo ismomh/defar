@@ -46,8 +46,8 @@ public sealed class Requete
         if (Corps is null || Corps.Length == 0) return null;
         try
         {
-            var texte = Encoding.UTF8.GetString(Corps);
-            return string.IsNullOrWhiteSpace(texte) ? null : Valeurs.LireNoeud(texte);
+            // Un corps présent, même blanc, doit être du JSON (comme la référence : seul un corps vide est absent).
+            return Valeurs.LireNoeud(Encoding.UTF8.GetString(Corps));
         }
         catch (JsonException)
         {

@@ -250,7 +250,8 @@ public sealed partial class MoteurDonnees
                 return;
             case Attribut { Type: "text", Options.Multiline: true }:
                 throw ErreurMoteur.Requete($"{refus}, qui ne se regroupe pas");
-            case Attribut { Type: "text" or "email" or "phone" or "url" or "enum" or "boolean" or "integer" }:
+            // Ni téléphone ni adresse web (docs/metamodele.md, « Agrégats ») : ce ne sont pas des catégories.
+            case Attribut { Type: "text" or "email" or "enum" or "boolean" or "integer" }:
                 if (granularite is not null) throw ErreurMoteur.Requete($"{refus}, sans granularité possible");
                 return;
             default:

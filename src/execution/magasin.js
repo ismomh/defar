@@ -37,8 +37,12 @@ export class Magasin {
 
   lire(nom, id) { return this.table(nom).get(id) ?? null; }
 
-  /** Tous les enregistrements d'une table, dans l'ordre d'insertion. */
-  tous(nom) { return [...this.table(nom).values()]; }
+  /**
+   * Tous les enregistrements d'une table, dans l'ordre d'insertion (_seq). L'ordre de la Map ne suffit
+   * pas : une annulation (validation à blanc, transaction refusée) remet un enregistrement retiré à la
+   * fin de la Map, et les lignes d'une composition changeaient alors d'ordre.
+   */
+  tous(nom) { return [...this.table(nom).values()].sort((a, b) => (a._seq ?? 0) - (b._seq ?? 0)); }
 
   inserer(nom, enregistrement) {
     const t = this.table(nom);

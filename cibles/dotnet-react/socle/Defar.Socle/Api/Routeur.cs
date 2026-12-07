@@ -34,8 +34,8 @@ public sealed class SansAuthentification : IAuthentification
 
 /// <summary>
 /// Table des routes de l'API, indépendante d'ASP.NET : motifs à segments (<c>/api/data/{module}/{entite}/{id}</c>),
-/// segment littéral préféré à une variable. Ordre des refus : chemin inconnu (<c>404</c>), méthode non admise
-/// (<c>405</c>), authentification (<c>401</c>), puis le traitement. Toute erreur devient un document RFC 9457.
+/// segment littéral préféré à une variable. Ordre des refus : corps illisible (<c>400</c>), chemin inconnu (<c>404</c>),
+/// méthode non admise (<c>405</c>), authentification (<c>401</c>), puis le traitement. Toute erreur devient un document RFC 9457.
 /// </summary>
 public sealed class Routeur(IAuthentification authentification, bool essai)
 {
@@ -79,6 +79,12 @@ public sealed class Routeur(IAuthentification authentification, bool essai)
     {
         try
         {
+            // Un corps qui n'est pas du JSON (hors envoi multipart d'un fichier) est refusé dès la lecture de la
+            // requête, avant sa résolution et l'authentification (contrat d'API, « Authentification »).
+            if (requete.Chemin.StartsWith("/api/", StringComparison.Ordinal) && requete.Methode is not ("GET" or "HEAD" or "DELETE" or "OPTIONS")
+                && requete.Fichier is null && requete.Corps is { Length: > 0 }
+                && !(requete.TypeContenu ?? "").StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase))
+                requete.Json();
             var segments = Segments(requete.Chemin);
             var candidates = routes
                 .Select(r => (Route: r, Variables: Correspondance(r, segments)))

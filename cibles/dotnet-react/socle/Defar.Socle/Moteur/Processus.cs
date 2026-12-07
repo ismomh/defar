@@ -21,6 +21,15 @@ public interface IProcessus
     /// <summary>Transitions que l'utilisateur peut déclencher et motifs des autres (<c>_allowed.transitions</c>, <c>.unavailable</c>).</summary>
     (IReadOnlyList<string> Transitions, Objet Indisponibles) Permissions(Operation operation, Entite entite, Vue enregistrement, AccesEnregistrement acces);
 
+    /// <summary>
+    /// <c>_allowed</c> d'un enregistrement neuf, à l'état initial (<c>GET …/defaults</c>) : transitions permises dès la
+    /// création (gardes non évaluées) et motifs <c>state</c> ou <c>forbidden</c> des autres.
+    /// </summary>
+    (IReadOnlyList<string> Transitions, Objet Indisponibles) PermissionsCreation(Operation operation, Entite entite, IReadOnlyList<RoleSurEntite> roles);
+
+    /// <summary>Création suivie d'une transition : déclenche la transition sur l'enregistrement tout juste créé, dans l'opération courante ; ne livre rien.</summary>
+    void DeclencherALaCreation(Operation operation, Entite entite, string id, string transition);
+
     /// <summary>Premier circuit ouvert sur l'enregistrement, dans la forme du contrat (<c>_approval</c>), ou <c>null</c>.</summary>
     Objet? Approbation(Operation operation, Entite entite, string id);
 
@@ -95,6 +104,9 @@ public sealed class SansProcessus : IProcessus
     public (IReadOnlyList<string> Transitions, Objet Indisponibles) Permissions(Operation operation, Entite entite, Vue enregistrement, AccesEnregistrement acces) =>
         ([], new Objet());
 
+    public (IReadOnlyList<string> Transitions, Objet Indisponibles) PermissionsCreation(Operation operation, Entite entite, IReadOnlyList<RoleSurEntite> roles) =>
+        ([], new Objet());
+
     public Objet? Approbation(Operation operation, Entite entite, string id) => null;
 
     /// <summary>Sans circuit, rien n'attend de décision : <c>awaitingDecision</c> ne retient rien.</summary>
@@ -121,6 +133,7 @@ public sealed class SansProcessus : IProcessus
     private static ErreurMoteur Absent => ErreurMoteur.NonImplemente("le workflow n'est pas pris en charge sans moteur de processus");
     public void DeclencherDans(Operation operation, Entite entite, string id, string transition, JsonObject? corps) => throw Absent;
     public Objet Declencher(Session session, string entite, string id, string transition, JsonObject? corps) => throw Absent;
+    public void DeclencherALaCreation(Operation operation, Entite entite, string id, string transition) => throw Absent;
     public Objet ValiderTransition(Session session, string entite, string id, string transition, JsonObject? corps) => throw Absent;
     public Objet Taches(Session session, string? page, string? taille) => throw Absent;
     public Objet CompterTaches(Session session) => throw Absent;

@@ -47,6 +47,10 @@ public sealed class ApiDefar
         r.Ajouter("POST", "/api/screens/{module}/{ecran}/conditions", q =>
             Reponse.Json(moteur.Conditions(q.Utilisateur, $"{q.Variable("module")}:{q.Variable("ecran")}", q.Objet())));
 
+        // Validation d'une étape d'assistant : le corps n'est lu qu'après les contrôles de l'écran et de step.
+        r.Ajouter("POST", "/api/screens/{module}/{ecran}/validate", q =>
+            Reponse.Json(moteur.ValiderEtape(q.Utilisateur, $"{q.Variable("module")}:{q.Variable("ecran")}", q.Parametre("step"), q.Json)));
+
         r.Ajouter("POST", "/api/files", Deposer);
         r.Ajouter("GET", "/api/files/{id}", Telecharger);
 
@@ -55,13 +59,13 @@ public sealed class ApiDefar
         r.Ajouter("POST", entite, q =>
         {
             var reference = Ref(q, connue: true);
-            return Reponse.Json(moteur.Creer(q.Utilisateur, reference, CorpsObjet(q)), 201);
+            return Reponse.Json(moteur.Creer(q.Utilisateur, reference, CorpsObjet(q), q.Parametre("transition")), 201);
         });
         r.Ajouter("GET", entite + "/defaults", q => Reponse.Json(moteur.Defauts(q.Utilisateur, Ref(q))));
         r.Ajouter("POST", entite + "/validate", q =>
         {
             var reference = Ref(q, connue: true);
-            return Reponse.Json(moteur.Valider(q.Utilisateur, reference, CorpsObjet(q)));
+            return Reponse.Json(moteur.Valider(q.Utilisateur, reference, CorpsObjet(q), q.Parametre("transition")));
         });
         r.Ajouter("GET", entite + "/aggregate", q => Reponse.Json(moteur.Agreger(q.Utilisateur, Ref(q), ParametresAgregat.Depuis(q.Parametres))));
         // fields est un paramètre de liste : la lecture d'un enregistrement l'ignore (contrat-api.md).

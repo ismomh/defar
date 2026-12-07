@@ -75,7 +75,7 @@ public sealed partial class MoteurDonnees
         foreach (var contrainte in e.Constraints)
         {
             if (!Cite(MembresCites(contrainte))) continue;
-            if (ControlerContrainte(op, e, contrainte, vue, malFormes) is { } erreur) erreurs.Add(erreur);
+            if (ControlerContrainte(op, e, contrainte, vue, malFormes) is { } erreur) erreurs.Add(Citant(erreur, CitesParContrainte(e, contrainte)));
         }
 
         // 3. Règles de validation de l'entité.
@@ -90,9 +90,68 @@ public sealed partial class MoteurDonnees
             }
             var resultat = op.Evaluer(new JsonObject { ["rule"] = new JsonArray(reference, new JsonObject()) }, vue);
             if (!Evaluateur.Verite(resultat))
-                erreurs.Add(new ErreurChamp("", "rule", regle.Message ?? regle.Label ?? $"la règle « {reference} » n'est pas respectée", reference));
+                erreurs.Add(Citant(new ErreurChamp("", "rule", regle.Message ?? regle.Label ?? $"la règle « {reference} » n'est pas respectée", reference),
+                    CitesParRegle(e, regle)));
         }
         return erreurs;
+    }
+
+    // ------------------------------------------------------------------ membres cités par une erreur
+
+    private static ErreurChamp Citant(ErreurChamp erreur, List<string>? cites) =>
+        cites is null ? erreur with { CitesInconnus = true } : erreur with { Cites = cites };
+
+    /// <summary>
+    /// Membres cités par une contrainte du domaine (contrat d'API, « Validation d'une étape ») : <c>field</c>,
+    /// <c>than</c>, <c>fields</c>, les variables de <c>expr</c> et de <c>when</c> ; inconnus (<c>null</c>) si elle
+    /// appelle une règle.
+    /// </summary>
+    internal static List<string>? CitesParContrainte(Entite e, Contrainte c)
+    {
+        if (ContientRegle(c.Expr) || ContientRegle(c.When)) return null;
+        var noms = new List<string>();
+        if (c.Field is not null) noms.Add(c.Field);
+        if (c.Than is not null) noms.Add(c.Than);
+        if (c.Fields is not null) noms.AddRange(c.Fields);
+        Variables(c.Expr, noms);
+        Variables(c.When, noms);
+        return Citer(e, noms);
+    }
+
+    /// <summary>Membres cités par une règle de validation : les variables d'une règle à expression ; inconnus pour une règle appelée ou à implémenter.</summary>
+    internal static List<string>? CitesParRegle(Entite e, Regle regle)
+    {
+        if (regle.Kind != "expr" || ContientRegle(regle.Expr)) return null;
+        var noms = new List<string>();
+        Variables(regle.Expr, noms);
+        return Citer(e, noms);
+    }
+
+    /// <summary>
+    /// Membres enregistrés désignés par des chemins : le premier segment, s'il est un membre de l'entité (les variables
+    /// de <c>map</c> ou <c>reduce</c> sont ignorées) ; un attribut calculé est remplacé par les membres qu'il lit, de
+    /// proche en proche ; un calcul à implémenter ou qui appelle une règle rend les membres inconnus (<c>null</c>).
+    /// </summary>
+    internal static List<string>? Citer(Entite e, IEnumerable<string> chemins)
+    {
+        var cites = new List<string>();
+        var vus = new HashSet<string>(StringComparer.Ordinal);
+        var aVoir = new Queue<string>(chemins.Select(c => c.Split('.')[0]));
+        while (aVoir.Count > 0)
+        {
+            var nom = aVoir.Dequeue();
+            if (!vus.Add(nom) || e.Membre(nom) is not { } membre) continue;
+            if (membre is Attribut { EstCalcule: true } calcule)
+            {
+                if (calcule.Computed!.ToImplement || ContientRegle(calcule.Computed.Expr)) return null;
+                var lus = new List<string>();
+                Variables(calcule.Computed.Expr, lus);
+                foreach (var lu in lus) aVoir.Enqueue(lu.Split('.')[0]);
+                continue;
+            }
+            cites.Add(nom);
+        }
+        return cites;
     }
 
     /// <summary>Membres changés, plus les attributs calculés qui en dépendent de proche en proche (un calcul qui appelle une règle change toujours).</summary>

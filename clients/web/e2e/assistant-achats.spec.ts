@@ -20,7 +20,9 @@ async function saisirDate(page: Page, bind: string, valeur: string): Promise<voi
 
 async function ouvrirLAssistant(page: Page): Promise<void> {
   await connecter(page, 'awa');
-  await menu(page, 'Mes demandes').click();
+  // À 390 px, le menu est replié : la liste s'ouvre par son adresse.
+  if ((page.viewportSize()?.width ?? 1280) < 576) await page.goto('/e/achats/demande-list');
+  else await menu(page, 'Mes demandes').click();
   await page.getByRole('button', { name: 'Nouvelle demande' }).click();
   await expect(page).toHaveURL(/\/e\/achats\/demande-assistant\/nouveau/);
   await expect(titreDEtape(page)).toHaveText('Étape 1 sur 4 : Besoin');
@@ -98,7 +100,7 @@ test('l\'assistant vérifie chaque étape, saute l\'étape inutile, relit les sa
   await expect(page.locator('.df-champ-titre .df-etat')).toHaveText('Soumise');
 });
 
-test('une demande qui n\'est pas soumissible est refusée à la fin : rien n\'est créé', async ({ page }) => {
+test('une demande qui n\'est pas soumissible est refusée à la fin : rien n\'est créé', async ({ page, console: messages }) => {
   await ouvrirLAssistant(page);
   // Trois jours ouvrés avant le besoin, sans urgence : la garde de la soumission refuse.
   await remplirLeBesoin(page, 'Imprimante de secours', '07/01/2027');
@@ -112,6 +114,9 @@ test('une demande qui n\'est pas soumissible est refusée à la fin : rien n\'es
   await expect(page.locator('.ant-alert-error').filter({ hasText: /jours ouvrés|soumi/i }).first()).toBeVisible();
   await expect(page).toHaveURL(/\/demande-assistant\/nouveau/);
   expect(cree).toBe(false);
+  // Le navigateur consigne lui-même le refus de la garde (409) : c'est la seule ligne admise.
+  expect(messages.filter((m) => !m.includes('status of 409'))).toEqual([]);
+  messages.length = 0;
 });
 
 test('à 390 px, l\'assistant tient dans l\'écran : en-tête compact, pied de page pleine largeur', async ({ page }) => {

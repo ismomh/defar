@@ -213,14 +213,34 @@ public sealed partial class MoteurDonnees
 
     // ------------------------------------------------------------------ création
 
-    /// <summary><c>POST /api/data/{module}/{Entité}</c> : rend l'enregistrement créé tel que le voit l'utilisateur.</summary>
-    public Objet Creer(Session session, string entite, JsonObject? corps) => Executer(session, op =>
+    /// <summary>
+    /// <c>POST /api/data/{module}/{Entité}</c> : rend l'enregistrement créé tel que le voit l'utilisateur. Avec
+    /// <paramref name="transition"/> (non vide), création puis transition dans la même transaction (contrat d'API,
+    /// « Création suivie d'une transition ») : l'enregistrement après la transition, ou <c>{ id }</c> s'il n'est plus
+    /// visible ; au moindre refus, rien n'est créé.
+    /// </summary>
+    public Objet Creer(Session session, string entite, JsonObject? corps, string? transition = null) => Executer(session, op =>
     {
         var e = EntiteConnue(entite);
+        if (string.IsNullOrEmpty(transition))
+        {
+            var cree = CreerDans(op, e, corps);
+            op.Magasin.ApresValidation(Processus.Livrer);
+            return PresenterApresEcriture(op, e, cree);
+        }
+        ExigerTransitionDeLEntite(e, transition);
         var id = CreerDans(op, e, corps);
+        Processus.DeclencherALaCreation(op, e, id, transition);
         op.Magasin.ApresValidation(Processus.Livrer);
-        return PresenterApresEcriture(op, e, id);
+        return PresenterOuIdentifiant(op, e, id);
     });
+
+    /// <summary><c>?transition=t</c> : <c>t</c> doit nommer une transition des workflows de l'entité (<c>400</c>), contrôlé avant le droit de créer.</summary>
+    private void ExigerTransitionDeLEntite(Entite e, string transition)
+    {
+        if (!Modele.Workflows.Where(w => e.Workflows.Contains(w.Id)).SelectMany(w => w.Transitions).Any(t => t.Id == transition))
+            throw ErreurMoteur.Requete($"transition : « {transition} » n'est pas une transition de « {e.Name} »");
+    }
 
     private Objet PresenterApresEcriture(Operation op, Entite e, string id)
     {
@@ -519,9 +539,14 @@ public sealed partial class MoteurDonnees
 
     /// <summary>
     /// <c>POST …/validate</c> : la création (ou, avec un <c>id</c> existant, la modification) est jouée puis
-    /// entièrement annulée. Rend <c>{ errors }</c> (vide si tout est valide) ; tout autre refus est levé tel quel.
+    /// entièrement annulée. Rend <c>{ errors }</c> (vide si tout est valide) ; tout autre refus est levé tel quel. Avec
+    /// <paramref name="transition"/>, la création suivie de la transition (un <c>id</c> existant est refusé, <c>400</c>).
     /// </summary>
-    public Objet Valider(Session session, string entite, JsonObject? corps)
+    public Objet Valider(Session session, string entite, JsonObject? corps, string? transition = null) =>
+        new() { ["errors"] = ErreursDeValidation(session, entite, corps, transition).Select(x => (object?)x.VersObjet()).ToList() };
+
+    /// <summary>Erreurs d'une validation à blanc (refus <c>422</c>), avec les membres que chacune cite.</summary>
+    internal IReadOnlyList<ErreurChamp> ErreursDeValidation(Session session, string entite, JsonObject? corps, string? transition)
     {
         try
         {
@@ -529,15 +554,24 @@ public sealed partial class MoteurDonnees
             {
                 var e = EntiteConnue(entite);
                 var id = corps?["id"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
-                if (id is not null && IdentifiantRecu.Lire(id, out _) && op.Magasin.Lire(e, id) is not null) ModifierDans(op, e, id, corps);
+                var existant = id is not null && IdentifiantRecu.Lire(id, out _) && op.Magasin.Lire(e, id) is not null;
+                if (!string.IsNullOrEmpty(transition))
+                {
+                    ExigerTransitionDeLEntite(e, transition);
+                    if (existant)
+                        throw ErreurMoteur.Requete("transition : un enregistrement existant se modifie, puis sa transition se valide à part (…/{id}/transitions/{t}/validate)");
+                    var cree = CreerDans(op, e, corps);
+                    Processus.DeclencherALaCreation(op, e, cree, transition);
+                }
+                else if (existant) ModifierDans(op, e, id!, corps);
                 else CreerDans(op, e, corps);
                 return null;
             }, annuler: true);
-            return new Objet { ["errors"] = new List<object?>() };
+            return [];
         }
         catch (ErreurMoteur erreur) when (erreur.Statut == 422)
         {
-            return new Objet { ["errors"] = erreur.Erreurs.Select(x => (object?)x.VersObjet()).ToList() };
+            return erreur.Erreurs;
         }
     }
 }

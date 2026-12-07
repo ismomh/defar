@@ -90,7 +90,7 @@ Forme d'un enregistrement : [contrat, « Enregistrement »](contrat-api.md#enreg
 - `_display` : valeur de l'attribut `display`, sinon `"<libellé singulier> <6 derniers caractères de l'id>"`.
 - `_allowed.update` / `.delete` : droit cumulé **et** enregistrement dans un état modifiable (`editableStates` de chacun de ses workflows ; toujours, sans workflow). `_allowed.transitions` : transitions dont l'état de départ correspond, que l'utilisateur a le droit de déclencher et dont la garde est vraie. `_allowed.unavailable` : pour chacune des autres, le premier contrôle qui échoue (`state`, `approval`, `forbidden`, `condition`) et son message ; la garde n'est évaluée que pour qui a le droit de déclencher (`docs/contrat-api.md`, « Enregistrement »).
 - `_approval` : le premier circuit ouvert sur l'enregistrement (forme du contrat), ou `null`.
-- Les enfants d'une composition sont servis complets (tous leurs membres sauf le lien caché), sans `_allowed` ni `_approval`.
+- Les enfants d'une composition sont servis complets (tous leurs membres sauf le lien caché), sans `_allowed` ni `_approval`, dans l'ordre de leur création : une validation à blanc ou une écriture refusée (annulée) ne change pas cet ordre.
 - `oneToMany` sans composition, et le côté non porteur d'une `manyToMany`, sont absents ; on les lit par `/api/data/{module}/{Entité}/{id}/{relation}` (même filtrage de droits que la liste de l'entité cible).
 
 ### Listes
@@ -152,7 +152,7 @@ Une modification ne change jamais l'état d'un workflow : elle n'ouvre ni ne fer
 
 ### Compositions
 
-Le tableau reçu **remplace** les enfants : avec un `id` connu, l'enfant est modifié ; sans `id` (ou avec un `id` inconnu), il est créé et rattaché au parent par le lien inverse (le lien reçu est ignoré) ; un enfant existant absent du tableau est supprimé. Les enfants s'écrivent au nom du système (leurs droits sont ceux de la composition). Leurs erreurs de validation remontent avec un chemin préfixé : `lignes.2.quantite` (rang dans le tableau reçu, à partir de 0).
+Le tableau reçu **remplace** les enfants : avec un `id` connu, l'enfant est modifié ; sans `id` (ou avec un `id` inconnu), il est créé et rattaché au parent par le lien inverse (le lien reçu est ignoré) ; un enfant existant absent du tableau est supprimé. Les enfants s'écrivent au nom du système (leurs droits sont ceux de la composition). Leurs erreurs de validation remontent avec un chemin préfixé : `lignes.2.quantite` (rang dans le tableau reçu, à partir de 0). Une composition reçue sous une forme qui n'est pas la sienne (`"lignes": "x"`) est une valeur mal formée : erreur `format` sur la composition, à la création comme à la modification (ce n'est pas le côté non porteur d'une relation, refusé par `400`).
 
 ### Suppression — `DELETE /api/data/{module}/{Entité}/{id}`
 

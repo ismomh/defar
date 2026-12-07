@@ -202,7 +202,8 @@ public sealed class Meta(MoteurDonnees moteur, JsonObject source)
 
     /// <summary>
     /// Contenu d'un écran vu par la session : un nœud qui porte <c>roles</c> sans aucun rôle de module de la
-    /// session est retiré, comme un composant agrégé que la session ne pourrait pas calculer.
+    /// session est retiré, comme un composant agrégé que la session ne pourrait pas calculer et un calendrier dont
+    /// elle ne pourrait pas lire les dates ou les lignes. Un <c>step</c> n'est jamais retiré (il ne porte pas de rôles).
     /// </summary>
     private List<object?> Contenu(Session session, string? entiteEcran, JsonArray contenu)
     {
@@ -224,6 +225,8 @@ public sealed class Meta(MoteurDonnees moteur, JsonObject source)
                 && !roles.Any(r => r?.GetValue<string>() is { } role && session.RolesModule.Contains(role))) continue;
             var entite = corps["entity"]?.GetValue<string>() ?? entiteEcran;
             if (EstAgrege(type, corps) && !Calculable(session, entite, corps)) continue;
+            // Un calendrier que la session ne pourrait pas remplir est retiré (contrat d'API, « Calendrier »).
+            if (type == "calendar" && !moteur.CalendrierServi(session, entite, corps)) continue;
             var copie = new Objet();
             foreach (var (cle, valeur) in corps)
                 copie[cle] = cle is "content" && valeur is JsonArray enfants ? Contenu(session, entite, enfants)

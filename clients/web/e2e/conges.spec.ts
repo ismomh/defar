@@ -2,7 +2,7 @@
 // graphiques calculés par GET …/aggregate, pour la DRH (tous les services) et pour un chef de service
 // (le sien), en grand écran et à 390 px ; filtre choisi au-dessus d'un tableau agrégé.
 import type { Locator, Page } from '@playwright/test';
-import { connecter, expect, menu, test } from './outils';
+import { changerDePersona, connecter, expect, menu, test } from './outils';
 
 const composant = (page: Page, id: string): Locator => page.locator(`[data-id="${id}"]`);
 const cellules = async (bloc: Locator): Promise<string[][]> => bloc.locator('tbody tr.ant-table-row').evaluateAll((rangees) =>
@@ -107,7 +107,7 @@ test('le calendrier des absences : la DRH voit toute la direction, un chef de se
   await expect(calendrier(page).getByRole('heading', { level: 2 })).toHaveText('Février 2027');
   await expect(calendrier(page)).toHaveAttribute('data-total', '2');
 
-  await connecter(page, 'moussa');
+  await changerDePersona(page, 'Moussa Fall');
   await menu(page, 'Calendrier des absences').click();
   await expect(calendrier(page)).toHaveAttribute('data-total', '2');
   await expect(calendrier(page).locator('tbody th[scope="row"]')).toHaveCount(2);

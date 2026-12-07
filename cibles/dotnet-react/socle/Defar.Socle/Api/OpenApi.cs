@@ -86,6 +86,10 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
         foreach (var f in Modele.Fonctionnalites.Values.Where(f => fonctionnalites.Contains(f.Reference)))
             foreach (var api in f.Api) CheminApi(api, parReference, chemins);
 
+        // Validation d'une étape de chaque assistant servi (contrat d'API, « Validation d'une étape »).
+        foreach (var ecran in Modele.Ecrans.Values.Where(x => fonctionnalites.Contains(x.Feature)))
+            CheminAssistant(session, ecran, parReference, chemins);
+
         // Schémas : enregistrement lu et écriture, entités servies puis lignes de composition.
         foreach (var s in servies.Where(s => s.CompositionDe is null).Concat(servies.Where(s => s.CompositionDe is not null)))
         {
@@ -142,11 +146,23 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
                 o["responses"] = Reponses("200", "Liste paginée", Page(Schema(nom)));
             }),
         };
+        // Création suivie d'une transition (contrat d'API, « Création suivie d'une transition ») : paramètre
+        // transition, énumération des transitions des workflows de l'entité, sur la création et sa validation.
+        var transitions = Modele.Workflows.Where(w => w.Entity == e.Reference).SelectMany(w => w.Transitions).Select(t => t.Id).ToList();
+        JsonArray? ParametreTransition() => transitions.Count == 0 ? null : Tableau(new JsonObject
+        {
+            ["name"] = "transition", ["in"] = "query",
+            ["schema"] = new JsonObject { ["type"] = "string", ["enum"] = Textes(transitions) },
+            ["description"] = "Transition déclenchée sur l'enregistrement créé, dans la même transaction (création seulement)",
+        });
         if (s.Creer)
             liste["post"] = With(Operation($"creer.{nom}", $"Création : {pluriel}", tag), o =>
             {
+                if (ParametreTransition() is { } parametres) o["parameters"] = parametres;
                 o["requestBody"] = new JsonObject { ["required"] = true, ["content"] = Contenu(Schema($"{nom}.ecriture")) };
-                o["responses"] = Reponses("201", "Enregistrement créé", Schema(nom));
+                o["responses"] = transitions.Count == 0
+                    ? Reponses("201", "Enregistrement créé", Schema(nom))
+                    : Reponses("201", "Enregistrement créé, ou { id } s'il n'est plus visible après la transition", EnregistrementOuId(nom));
             });
         chemins[racine] = liste;
 
@@ -154,13 +170,18 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
             chemins[$"{racine}/defaults"] = new JsonObject
             {
                 ["get"] = With(Operation($"defauts.{nom}", $"Valeurs par défaut : {pluriel}", tag),
-                    o => o["responses"] = Reponses("200", "Valeurs par défaut (sans id)", new JsonObject { ["type"] = "object" })),
+                    o => o["responses"] = Reponses("200", "Valeurs par défaut (sans id) et permissions d'un enregistrement neuf", new JsonObject
+                    {
+                        ["type"] = "object", ["required"] = Tableau("_allowed"),
+                        ["properties"] = new JsonObject { ["_allowed"] = Schema("PermissionsCreation") },
+                    })),
             };
         if (s.Creer || s.Modifier)
             chemins[$"{racine}/validate"] = new JsonObject
             {
                 ["post"] = With(Operation($"valider.{nom}", $"Validation sans enregistrement : {pluriel}", tag), o =>
                 {
+                    if (ParametreTransition() is { } parametres) o["parameters"] = parametres;
                     o["requestBody"] = new JsonObject { ["required"] = true, ["content"] = Contenu(Schema($"{nom}.ecriture")) };
                     o["responses"] = Reponses("200", "Erreurs de validation", Schema("Erreurs"));
                 }),
@@ -210,14 +231,7 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
                     ["post"] = With(Operation($"transition.{nom}.{t.Id}", $"Transition : {t.Label}", tag), o =>
                     {
                         o["requestBody"] = new JsonObject { ["content"] = Contenu(Schema("CorpsTransition")) };
-                        o["responses"] = Reponses("200", "L'enregistrement, ou { id } s'il n'est plus visible", new JsonObject
-                        {
-                            ["anyOf"] = Tableau(Schema(nom), new JsonObject
-                            {
-                                ["type"] = "object", ["required"] = Tableau("id"),
-                                ["properties"] = new JsonObject { ["id"] = new JsonObject { ["type"] = "string" } },
-                            }),
-                        });
+                        o["responses"] = Reponses("200", "L'enregistrement, ou { id } s'il n'est plus visible", EnregistrementOuId(nom));
                     }),
                 };
                 chemins[$"{racine}/{{id}}/transitions/{t.Id}/validate"] = new JsonObject
@@ -231,6 +245,16 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
                 };
             }
     }
+
+    /// <summary>L'enregistrement lu, ou <c>{ id }</c> s'il n'est plus visible (après une transition).</summary>
+    private static JsonObject EnregistrementOuId(string nom) => new()
+    {
+        ["anyOf"] = Tableau(Schema(nom), new JsonObject
+        {
+            ["type"] = "object", ["required"] = Tableau("id"),
+            ["properties"] = new JsonObject { ["id"] = new JsonObject { ["type"] = "string" } },
+        }),
+    };
 
     /// <summary>
     /// <c>…/aggregate</c> : les colonnes admises pour l'entité et la session sont énumérées dans la description des
@@ -295,6 +319,37 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
                 });
             o["responses"] = Reponses("200", "Groupes et mesures", Schema("Agregat"));
         });
+    }
+
+    // ------------------------------------------------------------------ assistants
+
+    /// <summary>
+    /// <c>POST /api/screens/{module}/{écran}/validate</c> d'un écran qui porte un <c>wizard</c> dans le contenu servi :
+    /// opération <c>validerEtape.&lt;module&gt;.&lt;écran&gt;</c>, paramètre <c>step</c> de 1 au nombre d'étapes, corps
+    /// d'écriture de l'entité de l'écran, réponse <c>ErreursEtape</c>.
+    /// </summary>
+    private void CheminAssistant(Session session, Ecran ecran, IReadOnlyDictionary<string, EntiteServie> servies, JsonObject chemins)
+    {
+        if (ecran.Entity is null || ecran.Template != "wizard" || !servies.ContainsKey(ecran.Entity)) return;
+        if (MoteurDonnees.EtapesDeLAssistant(session, ecran) is not { } etapes) return;
+        var deuxPoints = ecran.Reference.IndexOf(':');
+        var module = ecran.Reference[..deuxPoints];
+        var court = ecran.Reference[(deuxPoints + 1)..];
+        var nom = NomSchema(Modele.Entite(ecran.Entity));
+        chemins[$"/api/screens/{module}/{court}/validate"] = new JsonObject
+        {
+            ["post"] = With(Operation($"validerEtape.{module}.{court}", $"Validation d'une étape : {ecran.Title ?? ecran.Reference}", module), o =>
+            {
+                o["parameters"] = Tableau(new JsonObject
+                {
+                    ["name"] = "step", ["in"] = "query", ["required"] = true,
+                    ["schema"] = new JsonObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = etapes.Nombre },
+                    ["description"] = "Numéro de l'étape, à partir de 1 (étapes masquées comprises)",
+                });
+                o["requestBody"] = new JsonObject { ["required"] = true, ["content"] = Contenu(Schema($"{nom}.ecriture")) };
+                o["responses"] = Reponses("200", "Erreurs jugeables à cette étape, chacune avec son étape", Schema("ErreursEtape"));
+            }),
+        };
     }
 
     // ------------------------------------------------------------------ API déclarées

@@ -879,7 +879,8 @@ export class Moteur {
         const m = e.members[nom];
         if (options.interne) continue;
         if (m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write') interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
-        if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) mauvaiseRequete(`« ${nom} » se renseigne depuis ${m.target}`);
+        // Une composition mal formée n'est pas une relation renseignée du mauvais côté : erreur de format, comme à la création.
+        if (m.kind === 'relation' && !m.composition && !this.porteLaRelation(ref, nom, m)) mauvaiseRequete(`« ${nom} » se renseigne depuis ${m.target}`);
       }
       const apres = { ...avant };
       let calcules = null; // valeurs calculées en cours, lues seulement si le client en renvoie

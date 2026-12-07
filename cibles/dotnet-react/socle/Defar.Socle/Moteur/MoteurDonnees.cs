@@ -323,6 +323,7 @@ public sealed partial class MoteurDonnees
     /// <c>GET …/defaults</c> : pour chaque membre non caché, non calculé, porté par l'entité, sa valeur par défaut
     /// (état initial pour l'attribut d'état ; expressions évaluées pour l'utilisateur, dans l'ordre des membres,
     /// chacune voyant les précédentes) ; une relation servie <c>{ id, _display }</c>. Exige le droit de création.
+    /// Plus <c>_allowed</c> d'un enregistrement neuf : <c>{ create, transitions, unavailable }</c>.
     /// </summary>
     public Objet Defauts(Session session, string entite) => Executer(session, op =>
     {
@@ -348,6 +349,14 @@ public sealed partial class MoteurDonnees
                 _ => valeur,
             };
         }
+        // Permissions d'un enregistrement neuf, à l'état initial (contrat d'API, « Valeurs par défaut »).
+        var (transitions, indisponibles) = Processus.PermissionsCreation(op, e, roles);
+        resultat["_allowed"] = new Objet
+        {
+            ["create"] = true,
+            ["transitions"] = transitions.Cast<object?>().ToList(),
+            ["unavailable"] = indisponibles,
+        };
         return resultat;
     });
 
@@ -446,10 +455,11 @@ public sealed partial class MoteurDonnees
         // Recherche simple.
         var enMemoire = filtresEnMemoire.Count > 0;
         List<string>? cheminsRecherche = null;
-        if (!string.IsNullOrWhiteSpace(p.Q) && p.Q.Contains('\0'))
+        // Une recherche vide vaut l'absence de recherche ; tout autre texte, blancs compris, est cherché tel quel.
+        if (!string.IsNullOrEmpty(p.Q) && p.Q.Contains('\0'))
             // Aucun texte rangé ne contient U+0000 (refusé à l'écriture) : la recherche ne trouve rien.
             conditions.Add("FALSE");
-        else if (!string.IsNullOrWhiteSpace(p.Q))
+        else if (!string.IsNullOrEmpty(p.Q))
         {
             cheminsRecherche = CheminsDeRecherche(e, tableau);
             var recherche = ConditionDeRecherche(op, e, roles, requete, traducteur, cheminsRecherche, p.Q!);

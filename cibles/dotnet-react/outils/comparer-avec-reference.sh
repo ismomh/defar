@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Comparaison différentielle du socle dotnet-react avec le moteur de référence, sur l'exemple gestion-salles :
-# lance le serveur de référence (port 18300) et l'application d'essai .NET (port 18301, outils/essai-gestion-
-# salles.sh), envoie les mêmes requêtes aux deux (cibles/spring-react/outils/comparer-reference.mjs, commun aux
-# cibles), puis les arrête. Demande la grappe PostgreSQL locale (démarrée par essai-gestion-salles.sh).
+# Comparaison différentielle du socle dotnet-react avec le moteur de référence, sur une application d'exemple
+# (gestion-salles par défaut, suivi-achats ou conges) : lance le serveur de référence (port 18300) et l'application
+# d'essai .NET (port 18301, outils/essai.sh), envoie les mêmes requêtes aux deux
+# (cibles/spring-react/outils/comparer-reference.mjs, commun aux cibles), puis les arrête. Demande la grappe
+# PostgreSQL locale (démarrée par essai.sh).
 #
-#   outils/comparer-avec-reference.sh [--sans-construire] [--details] [--sans-processus]
+#   outils/comparer-avec-reference.sh [<application>] [--sans-construire] [--details] [--sans-processus]
 #
+# Ports : DEFAR_PORT_REFERENCE (18300) et DEFAR_ESSAI_PORT (18301).
 # Par défaut, la comparaison passe --messages-libres (les messages par défaut ne sont pas garantis mot pour mot,
 # docs/contrat-api.md, « Erreurs ») et compare aussi le processus (transitions, circuits, tâches, notifications,
 # échéances, événements : étape 3) ; --sans-processus le laisse de côté. --avec-processus, l'ancien réglage, est
@@ -20,8 +22,10 @@ PORT_REFERENCE="${DEFAR_PORT_REFERENCE:-18300}"
 PORT_SOCLE="${DEFAR_ESSAI_PORT:-18301}"
 ESSAI=()
 OPTIONS=(--messages-libres)
+APPLICATION=gestion-salles
 for argument in "$@"; do
   case "$argument" in
+    gestion-salles|suivi-achats|conges) APPLICATION="$argument" ;;
     --sans-construire) ESSAI=(--sans-construire) ;;
     --details) OPTIONS+=(--details) ;;
     --avec-processus) ;;
@@ -45,8 +49,8 @@ arreter() {
 }
 trap arreter EXIT
 
-(cd "$DEPOT" && node bin/essayer.js examples/gestion-salles -c examples/catalogue --port "$PORT_REFERENCE" >"$JOURNAUX/reference.log" 2>&1 &)
-DEFAR_ESSAI_PORT="$PORT_SOCLE" "$CIBLE/outils/essai-gestion-salles.sh" "${ESSAI[@]}" >"$JOURNAUX/socle.log" 2>&1 &
+(cd "$DEPOT" && node bin/essayer.js "examples/$APPLICATION" -c examples/catalogue --port "$PORT_REFERENCE" >"$JOURNAUX/reference.log" 2>&1 &)
+DEFAR_ESSAI_PORT="$PORT_SOCLE" "$CIBLE/outils/essai.sh" "$APPLICATION" "${ESSAI[@]}" >"$JOURNAUX/socle.log" 2>&1 &
 attendre "http://127.0.0.1:$PORT_REFERENCE/sante"
 attendre "http://127.0.0.1:$PORT_SOCLE/sante"
 OPTIONS_NON_VIDES=()

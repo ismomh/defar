@@ -52,6 +52,7 @@ Passage de témoin : ce fichier dit où en est le travail. Il est tenu à jour a
 - Joueur de scénarios : actions `calendar`, `validate`, `aggregate`, et `create` avec `transition` (par l'assistant, étape par étape) ; scénarios de `conges` rejoués (`e2e/scenarios-conges.spec.ts`). Défaut du joueur corrigé : une liste lue à l'écran prenait le premier tableau de la page, agrégé compris.
 - Indicateur compté sans `measure` : `GET …/aggregate?measure=count` (repli sur la liste si l'agrégat refuse le filtre, `400`). wf `list` : `rows` écrites dans une chaîne (« Simple|Liste ») ou une liste de lignes.
 - Défauts trouvés en regardant les captures et corrigés : mois en majuscule dans la vue Liste (« Mardi 5 Janvier », `text-transform: capitalize`) ; lien « Modifier » offert sur un attribut calculé du récapitulatif ; vue Liste ouverte depuis une adresse `?vue=mois` qui montrait la semaine.
+- Défaut du moteur de référence trouvé par `e2e/achats.spec.ts` et corrigé (`src/execution/magasin.js`, règle ajoutée à `docs/execution.md`) : après une validation à blanc ou une écriture refusée, les lignes d'une composition revenaient dans un autre ordre (l'annulation remettait l'enregistrement retiré en fin de `Map`) ; la lecture trie désormais par ordre de création.
 - Choix : en-tête d'étapes fait maison (`<nav aria-label="Étapes"><ol>`, boutons `aria-current="step"`) plutôt que `Steps` d'Ant Design prévu par la conception : `Steps` dessine des `div` sans liste ni bouton atteignable au clavier.
 
 ### Découpage du paquet

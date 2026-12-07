@@ -385,6 +385,9 @@ public sealed class Vue : IReadOnlyDictionary<string, object?>
 
     public object? this[string cle] => TryGetValue(cle, out var v) ? v : null;
 
+    /// <summary>Fixe la valeur d'un membre sans la lire (lignes d'une composition en cours de saisie, conditions d'affichage).</summary>
+    internal void Fixer(string cle, object? valeur) => memo[cle] = valeur;
+
     public bool ContainsKey(string cle) => cle is "id" or "_display" || Entite.Membre(cle) is not null;
 
     public bool TryGetValue(string cle, out object? valeur)

@@ -317,3 +317,13 @@ describe('relecture de la cible dotnet-react (fin de l\'étape 3)', () => {
     assert.equal(appel('POST', '/api/essai/horloge', null, { avancer: 'P1D' }).status, 200);
   });
 });
+
+describe('relecture de la cible dotnet-react (étape 5, rattrapage du contrat)', () => {
+  test('modification : une composition reçue qui n\'est pas une liste est une erreur de format (422), comme à la création', () => {
+    const demande = appelAchats('GET', DEMANDES, 'fatou', null, { size: '200' }).corps.items.find((d) => d.objet === 'Ramettes de papier');
+    assert.ok(demande, 'demande « Ramettes de papier » attendue dans le jeu d\'essai');
+    const r = appelAchats('PATCH', `${DEMANDES}/${demande.id}`, 'fatou', { lignes: 'pas-une-liste' });
+    assert.equal(r.status, 422, JSON.stringify(r.corps));
+    assert.ok(r.corps.errors.some((x) => x.path === 'lignes' && x.code === 'format'), JSON.stringify(r.corps));
+  });
+});

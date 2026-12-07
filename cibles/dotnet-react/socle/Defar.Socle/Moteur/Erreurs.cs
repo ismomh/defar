@@ -5,6 +5,15 @@ namespace Defar.Socle.Moteur;
 /// <summary>Erreur de validation rendue dans <c>errors</c> : chemin, code de la contrainte, message, règle qualifiée (code <c>rule</c>).</summary>
 public sealed record ErreurChamp(string Path, string Code, string Message, string? Rule = null)
 {
+    /// <summary>
+    /// Membres enregistrés que l'erreur cite (contrat d'API, « Validation d'une étape ») : <c>null</c> pour une
+    /// erreur de membre, qui cite le premier segment de son chemin. Jamais servi.
+    /// </summary>
+    public IReadOnlyList<string>? Cites { get; init; }
+
+    /// <summary>Les membres cités sont inconnus (règle appelée, règle ou calcul à implémenter). Jamais servi.</summary>
+    public bool CitesInconnus { get; init; }
+
     public Objet VersObjet()
     {
         var o = new Objet { ["path"] = Path, ["code"] = Code };
@@ -14,7 +23,8 @@ public sealed record ErreurChamp(string Path, string Code, string Message, strin
     }
 
     /// <summary>Même erreur, chemin préfixé (enfant d'une composition : <c>lignes.2.quantite</c>).</summary>
-    public ErreurChamp Prefixee(string prefixe) => this with { Path = Path.Length == 0 ? prefixe : $"{prefixe}.{Path}" };
+    public ErreurChamp Prefixee(string prefixe) =>
+        this with { Path = Path.Length == 0 ? prefixe : $"{prefixe}.{Path}", Cites = null, CitesInconnus = false };
 }
 
 /// <summary>
