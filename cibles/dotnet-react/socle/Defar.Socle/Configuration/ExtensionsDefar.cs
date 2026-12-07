@@ -193,7 +193,8 @@ public static class ExtensionsDefar
     private static async Task<Requete> LireRequete(HttpContext contexte)
     {
         var http = contexte.Request;
-        var parametres = http.Query.ToDictionary(p => p.Key, p => (string?)p.Value.FirstOrDefault(), StringComparer.Ordinal);
+        // Un paramètre répété vaut sa dernière valeur, comme la référence (contrat-api.md, « Paramètres d'une liste »).
+        var parametres = http.Query.ToDictionary(p => p.Key, p => (string?)p.Value.LastOrDefault(), StringComparer.Ordinal);
         FichierRecu? fichier = null;
         var formulaire = new Dictionary<string, string>(StringComparer.Ordinal);
         byte[]? corps = null;

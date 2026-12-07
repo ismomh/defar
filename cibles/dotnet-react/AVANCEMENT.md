@@ -309,6 +309,36 @@ observés en boîte noire avant d'ouvrir le code de la référence ou du socle J
 22. **Tri sur l'identifiant.** `sort=id` (ou `….id`) donne un ordre différent : écart permis (identifiants
     opaques), classé par l'outil (raison `triIdentifiant`).
 
+Écarts constatés à la relecture de fin d'étape 2 (revue adverse en boîte noire, référence `npm run essayer` sur
+18300/18310, hôte .NET sur 18301/18311), réglés d'abord dans `docs/contrat-api.md` et `docs/execution.md` :
+
+23. **Concurrence sur `_version`.** Ni le contrat ni `execution.md` ne disaient comment une cible à base garde
+    l'égalité de `_version` vraie jusqu'à l'écriture. **Correction** : `contrat-api.md`, ordre des écritures,
+    point 3 (lecture de l'enregistrement par `SELECT … FOR UPDATE`) ; cible alignée (défaut D1).
+24. **Clé JSON répétée** (corps, `filter`) : la dernière valeur l'emporte, comme `JSON.parse`. **Correction** :
+    `contrat-api.md`, « Principes » (défaut D2).
+25. **Caractère U+0000 et entier hors de 64 bits.** La référence (en mémoire) les accepte ; PostgreSQL ne peut
+    ranger ni l'un ni l'autre. **Correction** : `contrat-api.md`, « Principes », et `execution.md` (lecture du
+    corps) : `format` à l'écriture, `q` qui le contient ne trouve rien, tout autre texte qui le contient → `400` ;
+    précisé comme propre aux cibles de production (défauts D3, D5).
+26. **Pagination.** Grammaire décimale ; valeurs non finies illisibles (la référence servait `page: null` pour
+    `page=Infinity`) ; paramètre répété : sa dernière valeur ; notations hexadécimale ou binaire et pages
+    au-delà de 2⁵³ non garanties. **Correction** : `contrat-api.md`, « Paramètres d'une liste » ; **défaut de la
+    référence corrigé** (`src/execution/commun.js` `entierLu`, appelé par `moteur.js` et `api.js` ; test dans
+    `tests/execution-ecarts.test.js`) (défaut D4).
+27. **`fields` au-delà d'une relation.** Un chemin vers plusieurs enregistrements est **omis** (sinon la liste
+    citerait des enregistrements invisibles) ; un membre inconnu vaut `null` ; `id` et `_display` restent servis ;
+    `fields` est un paramètre de liste, ignoré par la lecture d'un enregistrement. **Correction** :
+    `contrat-api.md`, « Paramètres d'une liste », `execution.md` ; **défaut de la référence corrigé** :
+    `fields=salle.reservations` faisait tomber le serveur de référence (structure circulaire, puis
+    `ERR_HTTP_HEADERS_SENT`) ; `moteur.js` omet maintenant une suite qui rend une liste (test dans
+    `tests/execution-ecarts.test.js`) (défauts D7, D10).
+28. **`filter=null`** vaut l'absence de filtre (la référence sert tout) ; un filtre qui contient U+0000 → `400`.
+    **Correction** : `contrat-api.md`, « Paramètres d'une liste » (défaut D9).
+29. **Conditions d'affichage d'un enregistrement.** Un `id` non nul doit désigner un enregistrement visible,
+    sinon `404` (comme une lecture) ; un écran sans `when` ne lit rien. **Correction** : `contrat-api.md`
+    (conditions), `execution.md` (défaut D6).
+
 Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs) :
 
 - **Précision d'un instant sous la milliseconde** : la référence calcule en nombres binaires (deux instants à
@@ -321,6 +351,25 @@ Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs
 - **Casse hors de l'ASCII courant** : `in` minuscule par `ToLowerInvariant`, qui laisse `İ` (U+0130) tel
   quel, alors que la référence (`toLowerCase`) en fait `i̇` : `{"in": ["i", "İstanbul"]}` vaut vrai en JS,
   faux ici. Non fixé par la spécification.
+
+- **Référence plus laxiste que la cible** (relevé à la relecture de fin d'étape 2, non tranché, laissé ainsi) :
+  tri au-delà du premier membre sur un membre inconnu, `_display`, un attribut ou un chemin vers plusieurs
+  (référence `200`, cible `400`) ; filtre sur un chemin vers plusieurs ou au-delà d'un attribut (non traduisible
+  selon `expressions.md` ; référence `200`, cible `400`) ; filtre qui appelle une règle d'un autre usage ou d'une
+  autre entité (`managerOf`, `roleMembers`, `montantAuMoins` ; référence `200`, cible `400`) ; `sameStructureAs`
+  avec `field: "email"` (référence `200`, cible `400`) ; dépôt de fichier en base64 invalide (référence `201`,
+  cible `400`) ou avec un `contentType` numérique (référence l'accepte, cible `400`).
+- **Paramètre `field` d'une règle** (`currentUser`, `sameStructureAs`) dans un filtre : sa lisibilité n'est pas
+  contrôlée, ni par la référence ni par la cible.
+- **Filtre et tri d'une API déclarée** peuvent citer des attributs hors de ses `fields` (même comportement des
+  deux côtés).
+- **Oracle d'existence de la validation à blanc** : `…/validate` avec l'`id` d'un enregistrement invisible rend
+  `404`, un `id` inexistant `200` (identique des deux côtés ; atténué par des identifiants v4 imprévisibles).
+- **Corps lu avant l'authentification**, borné à 30 Mo par Kestrel.
+- **Unicité et `pasDeChevauchement` sous concurrence** : deux créations simultanées peuvent passer toutes deux
+  le contrôle en mémoire (*write skew* en `READ COMMITTED`) ; l'index unique protège l'unicité en base, pas le
+  chevauchement. Non reproduit en boîte noire ; à trancher (verrou de prédicat ou `SERIALIZABLE`).
+- Les messages de l'API des fichiers diffèrent (écart 21, non garantis).
 
 ## Relecture (fin de l'étape 1)
 
@@ -339,6 +388,39 @@ script SQL contre `OutilMigrations initiale` (identique sur les trois applicatio
 - **Nombre trop petit** : un nombre non nul que `decimal` lit comme zéro (`1e-40`) lève `depassement` au lieu
   de valoir 0 en silence.
 - Test `ReglesEtNombresTests.Comme_la_reference_hors_vecteurs` pour ces cas.
+
+## Relecture (fin de l'étape 2)
+
+Revue adverse en boîte noire (fuites, injection, paramètres non bornés, mode essai, écarts à la référence sur
+cas limites, concurrence). Chaque défaut est prouvé par une requête, réglé d'abord dans la spécification
+(écarts 23 à 29), puis corrigé et couvert par un test :
+
+| | Défaut prouvé | Avant | Après | Test |
+|---|---|---|---|---|
+| D1 | mise à jour perdue : `PATCH` concurrents avec le même `_version` | 10 requêtes → 3 × `200` (référence : 1) | 1 × `200`, 11 × `409` (`FOR UPDATE` dans `Existant`) | `RelectureEtape2Tests` (12 en parallèle ; modification contre suppression) — échoue sans le verrou (12 × `200`) |
+| D2 | clé JSON répétée dans un corps ou un `filter` | `500` | la dernière l'emporte (`Valeurs.LireNoeud`) | `ApiGestionSallesTests` |
+| D3 | U+0000 dans un texte écrit, `q`, `filter` | `500` | `422 format` ; `q` ne trouve rien ; `400` ; filet `ErreurCaractereNul` du `Magasin` → `400` | `ApiGestionSallesTests` |
+| D4 | pagination : paramètre répété ; `page=Infinity` à la référence | premier ; `page: null` | dernier ; illisible | `HoteEssaiTests`, `tests/execution-ecarts.test.js` |
+| D5 | entier au-delà de `bigint` | rangé `NULL` en silence, même requis (`201`) | `422 format` | `ApiGestionSallesTests` |
+| D6 | **fuite** : conditions d'affichage sur un enregistrement invisible | awa lisait `devisManquant` des demandes de Mariama | `404` comme la référence | `MoteurSuiviAchatsTests` |
+| D7 | **fuite** : `fields=salle.reservations` | listait les réservations invisibles (« Entretien confidentiel RH » vu par awa) ; la référence tombait | omis | `ApiGestionSallesTests`, `tests/execution-ecarts.test.js` |
+| D8 | filtre illisible d'une API déclarée | `500` | `400` | `ApiGestionSallesTests` |
+| D9 | `filter=null` | 0 élément (référence : tous) | pas de filtre | `ApiGestionSallesTests` |
+| D10 | lecture d'un enregistrement avec `fields` | appliqué (référence : ignoré) | ignoré | `ApiGestionSallesTests` |
+| D11 | dépôt de fichier JSON aux champs mal typés | `500` | `400` (nom, contenu, type) ou `404` (entité, attribut) | `ApiGestionSallesTests` |
+
+Vérifié sans défaut : SQL entièrement paramétré (identifiants tirés du modèle et cités, valeurs en paramètres,
+`q` compris) ; hors `Essai`, pas de `/api/essai/`, `Basic` refusé (`401` + défi `Bearer`), refus de démarrer
+l'essai si une configuration OIDC est présente ; `403`/`404` des listes de relation, agrégats, OpenAPI et
+métadonnées alignés sur la référence (comparaison outillée).
+
+Défauts de la **référence** corrigés dans `src/execution/` (avec tests, `tests/execution-ecarts.test.js`,
+« relecture de la cible dotnet-react (fin de l'étape 2) ») : chute du serveur sur `fields` vers plusieurs
+(écart 27), pagination non finie (écart 26).
+
+Contrôle : `cibles/dotnet-react/outils/tester.sh` → **894 tests, 0 échec, 0 ignoré** ; `npm test` → **1700 tests,
+0 échec** ; scénarios `gestion-salles` contre l'hôte .NET : **7 / 20** (inchangé, les 13 échecs relèvent de
+l'étape 3) ; `comparer-avec-reference.sh` : **4552 requêtes, aucun écart non expliqué**.
 
 ## Pièges
 
@@ -386,6 +468,19 @@ script SQL contre `OutilMigrations initiale` (identique sur les trois applicatio
 - Les îlots `PasDeChevauchement` et `SameStructureAs` sont portés à la main depuis la référence, hors atelier,
   holdouts non cachés (consigné dans `provenance.json`) : l'atelier devra les reprendre (étape 4).
 
+- Toute écriture relit l'enregistrement **verrouillé** (`Magasin.Lire(…, verrouiller: true)` dans `Existant`) :
+  sans lui, `_version` ne protège rien sous concurrence (D1). L'étape 3 doit faire de même pour les transitions
+  et décisions.
+- Tout JSON reçu (corps, `filter`, paramètres JSON) se lit par `Valeurs.LireNoeud` : `JsonNode.Parse` lève à la
+  lecture d'un objet à clé répétée (`500`).
+- `Magasin.Commande` lève `ErreurCaractereNul` sur un paramètre texte qui contient U+0000 (PostgreSQL le refuse) ;
+  `MoteurDonnees.Executer` la rend en `400`. C'est un filet : les contrôles explicites (`format`, `q`, `filter`)
+  passent avant.
+- `Presenter`, suites de `fields` : `SuiteIllisible` rend `400` pour `_display` et `id` (ce ne sont pas des
+  membres) ; ne pas écraser les valeurs déjà portées par le lien (`TryAdd`).
+- Un autre agent travaille dans le même arbre (exemples, schémas, `src/ecrans-wf.js`, calendrier…) : ne commettre
+  que ses propres fichiers (`git add` nommé).
+
 ## Reste à faire
 
 - **Étape 3** — workflow, approbations, événements, notifications : implémenter `IProcessus` (crochets déjà
@@ -395,7 +490,14 @@ script SQL contre `OutilMigrations initiale` (identique sur les trois applicatio
   `/api/notifications` (+ `count`, `read`). Contrôle : les 13 scénarios workflow de `gestion-salles` (liste à
   l'étape 2), familles `transitions`, `anonyme` et `reference` à 100 % par `npm run fabriquer`, comparaison
   `comparer-avec-reference.sh --avec-processus` sans écart non expliqué. Îlots de processus à porter :
-  `rh-socle:managerOf`, réaction `liberer-salles`.
+  `rh-socle:managerOf`, réaction `liberer-salles`. Acquis de la relecture de l'étape 2 à reprendre : lire
+  l'enregistrement par `FOR UPDATE` avant une transition ou une décision (contrôle de `_version` et de l'état),
+  lire tout corps par `Valeurs.LireNoeud`, servir `_allowed`/`_approval` et les conditions seulement pour un
+  enregistrement visible (`404` sinon), refuser U+0000 et les entiers hors de 64 bits dans les paramètres de
+  transition, tests de concurrence comme `RelectureEtape2Tests`.
+- Points ouverts de la relecture de l'étape 2 à trancher dans la spécification : *write skew* sur l'unicité et
+  `pasDeChevauchement`, oracle d'existence de `…/validate`, lisibilité du `field` d'une règle dans un filtre,
+  laxisme de la référence (tri, filtre, fichiers) — voir « Points ouverts ».
 - API déclarées : opérations `transition` et `custom` (`500 not-implemented` aujourd'hui) avec l'étape 3.
 - Étape 4 : conditionnement (paquet NuGet du socle au lieu du chemin absolu, gabarit), `verifierIlot` et îlots
   par l'atelier (dont ceux de `suivi-achats` et `conges`), migrations, OIDC (le `securitySchemes` `bearer` de

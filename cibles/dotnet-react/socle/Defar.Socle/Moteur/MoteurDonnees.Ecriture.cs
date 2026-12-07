@@ -117,6 +117,8 @@ public sealed partial class MoteurDonnees
             case "integer":
                 if (brut is not decimal n) return "un nombre est attendu";
                 if (n != decimal.Truncate(n)) return "un nombre entier est attendu";
+                // Colonne bigint : au-delà, la valeur est mal formée (docs/contrat-api.md, « Principes »).
+                if (n < long.MinValue || n > long.MaxValue) return "nombre entier hors de portée";
                 valeur = decimal.Truncate(n);
                 return null;
             case "decimal" or "amount":
@@ -147,6 +149,7 @@ public sealed partial class MoteurDonnees
                 return null;
             default:
                 if (brut is not string texte) return "un texte est attendu";
+                if (texte.Contains('\0')) return "le caractère U+0000 n'est pas admis";
                 valeur = texte;
                 return null;
         }
@@ -378,7 +381,9 @@ public sealed partial class MoteurDonnees
     private (EnregistrementStocke Enregistrement, AccesEnregistrement Acces) Existant(Operation op, Entite e, string id)
     {
         ExigerAcces(op, e);
-        var enregistrement = op.Magasin.Lire(e, id) ?? throw ErreurMoteur.Introuvable();
+        // Verrou jusqu'à la fin de la transaction : deux écritures simultanées avec le même _version ne passent
+        // pas toutes deux (docs/contrat-api.md, « Ordre des contrôles en écriture », 3).
+        var enregistrement = op.Magasin.Lire(e, id, verrouiller: true) ?? throw ErreurMoteur.Introuvable();
         var acces = Droits.Acces(op, e, id);
         if (!acces.Visible) throw ErreurMoteur.Introuvable();
         return (enregistrement, acces);

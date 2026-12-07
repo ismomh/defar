@@ -37,6 +37,37 @@ public static class Valeurs
 
     public static object? Lire(string json) => DepuisJson(JsonNode.Parse(json));
 
+    /// <summary>
+    /// Lit un texte JSON reçu (corps, paramètre <c>filter</c>) : une clé répétée dans un même objet vaut sa
+    /// <b>dernière</b> valeur, à la place de la première occurrence, comme <c>JSON.parse</c> et Jackson
+    /// (docs/contrat-api.md, « Principes »). <see cref="JsonNode.Parse(string, JsonNodeOptions?, JsonDocumentOptions)"/>
+    /// accepte le texte mais lève ensuite une exception à la lecture de l'objet. Texte illisible : <see cref="JsonException"/>.
+    /// </summary>
+    public static JsonNode? LireNoeud(string texte, int profondeurMax = 64)
+    {
+        using var document = JsonDocument.Parse(texte, new JsonDocumentOptions { MaxDepth = profondeurMax });
+        return Noeud(document.RootElement);
+    }
+
+    private static JsonNode? Noeud(JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var objet = new JsonObject();
+                foreach (var propriete in element.EnumerateObject()) objet[propriete.Name] = Noeud(propriete.Value);
+                return objet;
+            case JsonValueKind.Array:
+                var liste = new JsonArray();
+                foreach (var x in element.EnumerateArray()) liste.Add(Noeud(x));
+                return liste;
+            case JsonValueKind.Null:
+                return null;
+            default:
+                return JsonNode.Parse(element.GetRawText());
+        }
+    }
+
     /// <summary>Convertit un nœud JSON en valeur ; un nombre hors de la portée de <c>decimal</c> lève <see cref="ErreurDepassement"/>.</summary>
     public static object? DepuisJson(JsonNode? noeud)
     {

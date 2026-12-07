@@ -36,8 +36,16 @@ public sealed partial class MoteurDonnees
         object? donnees = null;
         if (ecran.Entity is not null && Modele.Entites.TryGetValue(ecran.Entity, out var e))
         {
-            var id = corps?["id"] is JsonValue v && v.TryGetValue<string>(out var s) && Guid.TryParse(s, out _) ? s : null;
-            var brouillon = (id is null ? null : op.Magasin.Lire(e, id))?.Copie() ?? new EnregistrementStocke { Id = Guid.Empty.ToString("D") };
+            // Un id non nul, de quelque type qu'il soit, désigne un enregistrement existant et visible, sinon 404
+            // comme une lecture : les conditions d'un enregistrement caché en diraient le contenu.
+            EnregistrementStocke? existant = null;
+            if (corps?["id"] is { } noeudId)
+            {
+                var id = noeudId is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+                existant = id is null ? null : op.Magasin.Lire(e, id);
+                if (existant is null || !Droits.Acces(op, e, id!).Visible) throw ErreurMoteur.Introuvable();
+            }
+            var brouillon = existant?.Copie() ?? new EnregistrementStocke { Id = Guid.Empty.ToString("D") };
             foreach (var (cle, noeud) in corps ?? [])
             {
                 if (cle == "id" || cle.StartsWith('_') || e.Membre(cle) is not { Hidden: false } membre) continue;

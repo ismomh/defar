@@ -37,6 +37,9 @@ public sealed class EnregistrementStocke
     };
 }
 
+/// <summary>Un texte à lier contient U+0000, que PostgreSQL ne sait ni ranger ni comparer (le moteur en fait un <c>400</c>).</summary>
+public sealed class ErreurCaractereNul() : Exception("le caractère U+0000 n'est pas admis");
+
 /// <summary>Conversions entre les valeurs du socle et les colonnes PostgreSQL.</summary>
 public static class ConversionsSql
 {
@@ -192,7 +195,13 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
     {
         var etat = Actif;
         var commande = new NpgsqlCommand(sql, etat.Connexion, etat.Transaction);
-        foreach (var p in parametres ?? []) commande.Parameters.Add(new NpgsqlParameter(p.Nom, p.Type) { Value = p.Valeur });
+        foreach (var p in parametres ?? [])
+        {
+            // Filet : PostgreSQL refuse U+0000 dans un texte ; on le dit (400) au lieu d'une erreur de la base (500).
+            if (p.Valeur is string s && s.Contains('\0') || p.Valeur is string[] l && l.Any(x => x.Contains('\0')))
+                throw new ErreurCaractereNul();
+            commande.Parameters.Add(new NpgsqlParameter(p.Nom, p.Type) { Value = p.Valeur });
+        }
         return commande;
     }
 
@@ -272,12 +281,16 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
         return enregistrement;
     }
 
-    /// <summary>Un enregistrement par son identifiant (supprimé logiquement compris si <paramref name="supprimesAussi"/>), ou <c>null</c>.</summary>
-    public EnregistrementStocke? Lire(Entite entite, string id, bool supprimesAussi = false)
+    /// <summary>
+    /// Un enregistrement par son identifiant (supprimé logiquement compris si <paramref name="supprimesAussi"/>), ou
+    /// <c>null</c> ; <paramref name="verrouiller"/> : <c>FOR UPDATE</c>, jusqu'à la fin de la transaction.
+    /// </summary>
+    public EnregistrementStocke? Lire(Entite entite, string id, bool supprimesAussi = false, bool verrouiller = false)
     {
         if (!Guid.TryParse(id, out var guid)) return null;
         var vivants = entite.Behaviors.SoftDelete && !supprimesAussi ? " AND NOT \"_supprime\"" : "";
-        var lignes = Lignes($"SELECT {ColonnesLues(entite)} FROM {G(NomsSql.Table(entite))} WHERE \"id\" = @id{vivants}",
+        var verrou = verrouiller ? " FOR UPDATE" : "";
+        var lignes = Lignes($"SELECT {ColonnesLues(entite)} FROM {G(NomsSql.Table(entite))} WHERE \"id\" = @id{vivants}{verrou}",
             [new ParametreSql("id", guid, NpgsqlDbType.Uuid)]);
         if (lignes.Count == 0) return null;
         var enregistrement = Construire(entite, lignes[0]);

@@ -65,7 +65,8 @@ public sealed class ApiDefar
             return Reponse.Json(moteur.Valider(q.Utilisateur, reference, CorpsObjet(q)));
         });
         r.Ajouter("GET", entite + "/aggregate", q => Reponse.Json(moteur.Agreger(q.Utilisateur, Ref(q), ParametresAgregat.Depuis(q.Parametres))));
-        r.Ajouter("GET", entite + "/{id}", q => Reponse.Json(moteur.Lire(q.Utilisateur, Ref(q), q.Variable("id"), q.Parametre("fields"))));
+        // fields est un paramètre de liste : la lecture d'un enregistrement l'ignore (contrat-api.md).
+        r.Ajouter("GET", entite + "/{id}", q => Reponse.Json(moteur.Lire(q.Utilisateur, Ref(q), q.Variable("id"))));
         r.Ajouter("PATCH", entite + "/{id}", q =>
         {
             var reference = Ref(q, connue: true);
@@ -118,8 +119,11 @@ public sealed class ApiDefar
         {
             // Forme JSON du routeur de référence : { name, contentType, content (base64), entity?, attribute? }.
             var corps = (q.TypeContenu ?? "").Contains("json", StringComparison.OrdinalIgnoreCase) ? q.Json() as JsonObject : null;
-            if (corps?["name"]?.GetValue<string>() is not { } n || corps["content"]?.GetValue<string>() is not { } base64)
-                throw ErreurMoteur.Requete("un fichier se dépose avec name, contentType et content (contenu en base64)");
+            var forme = ErreurMoteur.Requete("un fichier se dépose avec name, contentType et content (contenu en base64)");
+            // Une propriété qui n'est pas un texte est refusée (400), jamais une erreur de conversion (500).
+            static string? Texte(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var t) ? t : null;
+            if (Texte(corps?["name"]) is not { } n || Texte(corps!["content"]) is not { } base64) throw forme;
+            if (corps["contentType"] is { } typeRecu && Texte(typeRecu) is null) throw forme;
             try
             {
                 contenu = Convert.FromBase64String(base64);
@@ -128,9 +132,10 @@ public sealed class ApiDefar
             {
                 throw ErreurMoteur.Requete("content : contenu en base64 attendu");
             }
-            (nom, type) = (n, corps["contentType"]?.GetValue<string>() ?? "application/octet-stream");
-            entite = corps["entity"]?.GetValue<string>();
-            attribut = corps["attribute"]?.GetValue<string>();
+            (nom, type) = (n, Texte(corps["contentType"]) ?? "application/octet-stream");
+            // Une entité ou un attribut qui n'est pas un texte se lit comme son JSON : « entité inconnue : 5 » (404).
+            entite = corps["entity"] is { } e ? Texte(e) ?? e.ToJsonString() : null;
+            attribut = corps["attribute"] is { } a ? Texte(a) ?? a.ToJsonString() : null;
         }
         return Reponse.Json(moteur.DeposerFichier(q.Utilisateur, nom, type, contenu, entite, attribut), 201);
     }
@@ -178,8 +183,7 @@ public sealed class ApiDefar
             {
                 var filtres = new List<JsonNode>();
                 if (api.Source["filter"]?.GetValue<string>() is { } regle) filtres.Add(new JsonObject { ["rule"] = regle });
-                if (q.Parametre("filter") is { Length: > 0 } f)
-                    filtres.Add(JsonNode.Parse(f) ?? throw ErreurMoteur.Requete("filter illisible"));
+                if (q.Parametre("filter") is { Length: > 0 } f && MoteurDonnees.LireFiltre(f) is { } filtre) filtres.Add(filtre);
                 var tri = q.Parametre("sort") ?? (api.Source["sort"] is JsonArray s ? string.Join(",", s.Select(x => x!.GetValue<string>())) : null);
                 var p = ParametresListe.Depuis(q.Parametres) with
                 {

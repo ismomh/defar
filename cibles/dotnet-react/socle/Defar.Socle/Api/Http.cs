@@ -47,7 +47,7 @@ public sealed class Requete
         try
         {
             var texte = Encoding.UTF8.GetString(Corps);
-            return string.IsNullOrWhiteSpace(texte) ? null : JsonNode.Parse(texte, documentOptions: new JsonDocumentOptions { MaxDepth = 256 });
+            return string.IsNullOrWhiteSpace(texte) ? null : Valeurs.LireNoeud(texte, 256);
         }
         catch (JsonException)
         {

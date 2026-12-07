@@ -412,4 +412,102 @@ public class ApiGestionSallesTests : IClassFixture<ApiGestionSalles>
         Assert.Equal("format", malFormee.Json["errors"]![0]!["code"]!.GetValue<string>());
         Probleme(Appeler("PATCH", $"/api/data/reservations/Salle/{IdSalle("Baobab")}", "fatou", corps: """{"reservations":[]}"""), 400, "bad-request");
     }
+    // ------------------------------------------------------------------ relecture de la fin de l'étape 2
+
+    private string IdType() =>
+        Appeler("GET", "/api/data/reservations/TypeSalle", "fatou", parametres: new() { ["size"] = "1" }).Json!["items"]![0]!["id"]!.GetValue<string>();
+
+    [Fact]
+    public void Une_cle_repetee_dans_un_corps_ou_un_filtre_vaut_sa_derniere_valeur()
+    {
+        // Avant : 500 (« An item with the same key has already been added »), la référence garde la dernière valeur.
+        var r = Appeler("POST", "/api/data/reservations/Salle", "fatou", $$"""{"nom":"Premier","nom":"Dernier","capacite":3,"type":"{{IdType()}}"}""");
+        Assert.Equal(201, r.Statut);
+        Assert.Equal("Dernier", r.Json!["nom"]!.GetValue<string>());
+        var liste = Appeler("GET", "/api/data/reservations/Salle", "fatou", parametres: new() { ["filter"] = """{"==":[1,1],"==":[1,2]}""" });
+        Assert.Equal(200, liste.Statut);
+        Assert.Equal(0, liste.Json!["total"]!.GetValue<int>());
+        var agregat = Appeler("GET", "/api/data/reservations/Salle/aggregate", "fatou",
+            parametres: new() { ["measure"] = "count", ["filter"] = """{"var":"nom","var":"active"}""" });
+        Assert.Equal(200, agregat.Statut);
+    }
+
+    [Fact]
+    public void Le_caractere_nul_est_refuse_a_l_ecriture_et_dans_un_filtre_et_ne_trouve_rien_en_recherche()
+    {
+        // Avant : 500 (PostgreSQL 22021 : invalid byte sequence for encoding "UTF8": 0x00).
+        var r = Appeler("POST", "/api/data/reservations/Salle", "fatou", $$"""{"nom":"a\u0000b","capacite":3,"type":"{{IdType()}}"}""");
+        Probleme(r, 422, "validation");
+        Assert.Equal("nom", r.Json!["errors"]![0]!["path"]!.GetValue<string>());
+        Assert.Equal("format", r.Json["errors"]![0]!["code"]!.GetValue<string>());
+        var q = Appeler("GET", "/api/data/reservations/Salle", "fatou", parametres: new() { ["q"] = "\0" });
+        Assert.Equal(200, q.Statut);
+        Assert.Equal(0, q.Json!["total"]!.GetValue<int>());
+        Probleme(Appeler("GET", "/api/data/reservations/Salle", "fatou", parametres: new() { ["filter"] = """{"==":[{"var":"nom"},"\u0000"]}""" }), 400, "bad-request");
+        Probleme(Appeler("GET", "/api/data/reservations/Salle", "fatou", parametres: new() { ["filter"] = """{"in":[{"var":"nom"},["a","\u0000"]]}""" }), 400, "bad-request");
+        // Filet du magasin : un texte à lier qui contient U+0000 donne 400, jamais une erreur de la base.
+        Probleme(Appeler("POST", "/api/essai/resoudre", corps: """{"entity":"reservations:Salle","key":"a\u0000"}"""), 400, "bad-request");
+    }
+
+    [Fact]
+    public void Un_entier_hors_de_portee_est_mal_forme_et_non_range_vide()
+    {
+        // Avant : 201, et la capacité (obligatoire) rangée vide en silence.
+        var r = Appeler("POST", "/api/data/reservations/Salle", "fatou", $$"""{"nom":"Immense","capacite":99999999999999999999,"type":"{{IdType()}}"}""");
+        Probleme(r, 422, "validation");
+        Assert.Equal("capacite", r.Json!["errors"]![0]!["path"]!.GetValue<string>());
+        Assert.Equal("format", r.Json["errors"]![0]!["code"]!.GetValue<string>());
+        Assert.Equal(201, Appeler("POST", "/api/data/reservations/Salle", "fatou", $$"""{"nom":"Grande","capacite":9223372036854775807,"type":"{{IdType()}}"}""").Statut);
+    }
+
+    [Fact]
+    public void Fields_omet_un_chemin_vers_plusieurs_enregistrements_et_la_lecture_l_ignore()
+    {
+        // Avant : salle.reservations listait aussi les réservations des autres (invisibles pour awa).
+        var baobab = IdSalle("Baobab");
+        Assert.Equal(201, Appeler("POST", "/api/data/reservations/Reservation", "mariama",
+            $$"""{"objet":"Entretien confidentiel","debut":"2027-01-06T10:00","fin":"2027-01-06T11:00","salle":"{{baobab}}"}""").Statut);
+        var r = Appeler("GET", "/api/data/reservations/Reservation", "awa",
+            parametres: new() { ["fields"] = "objet,salle.reservations,salle.type,salle.inconnu,salle.nom.x,salle._display" });
+        Assert.Equal(200, r.Statut);
+        Assert.DoesNotContain("Entretien confidentiel", r.Json!.ToJsonString());
+        foreach (var item in r.Json!["items"]!.AsArray())
+        {
+            var salle = item!["salle"]!.AsObject();
+            Assert.False(salle.ContainsKey("reservations"));
+            Assert.True(salle.ContainsKey("type"));
+            // Membre inconnu au-delà d'une relation : null, comme la référence.
+            Assert.True(salle.ContainsKey("inconnu") && salle["inconnu"] is null);
+            Assert.True(salle.ContainsKey("nom.x") && salle["nom.x"] is null);
+            // _display et id restent servis (ils ne sont pas des membres, mais le lien les porte).
+            Assert.False(string.IsNullOrEmpty(salle["_display"]?.GetValue<string>()));
+            Assert.False(string.IsNullOrEmpty(salle["id"]?.GetValue<string>()));
+        }
+        // La lecture d'un enregistrement ignore fields (paramètre de liste).
+        var id = r.Json!["items"]![0]!["id"]!.GetValue<string>();
+        var lu = Appeler("GET", $"/api/data/reservations/Reservation/{id}", "awa", parametres: new() { ["fields"] = "objet" });
+        Assert.True(lu.Json!.AsObject().ContainsKey("debut"));
+    }
+
+    [Fact]
+    public void Filter_null_vaut_l_absence_de_filtre_et_un_filtre_d_api_declaree_illisible_rend_400()
+    {
+        var tout = Appeler("GET", "/api/data/reservations/Salle", "fatou").Json!["total"]!.GetValue<int>();
+        Assert.Equal(tout, Appeler("GET", "/api/data/reservations/Salle", "fatou", parametres: new() { ["filter"] = "null" }).Json!["total"]!.GetValue<int>());
+        Assert.Equal(0, Appeler("GET", "/api/data/reservations/Salle", "fatou", parametres: new() { ["filter"] = "0" }).Json!["total"]!.GetValue<int>());
+        // Avant : 500 (JsonException non rattrapée).
+        Probleme(Appeler("GET", "/api/external/v1/reservations/reservations-validees", "ibrahima", parametres: new() { ["filter"] = "xx" }), 400, "bad-request");
+        Assert.Equal(200, Appeler("GET", "/api/external/v1/reservations/reservations-validees", "ibrahima", parametres: new() { ["filter"] = "null" }).Statut);
+    }
+    [Fact]
+    public void Un_depot_json_mal_type_rend_400_ou_404_et_jamais_500()
+    {
+        // Avant : 500 (« An element of type 'Number' cannot be converted to a 'System.String' »).
+        Probleme(Appeler("POST", "/api/files", "fatou", """{"name":1,"content":"aGVsbG8="}"""), 400, "bad-request");
+        Probleme(Appeler("POST", "/api/files", "fatou", """{"name":"a.txt","content":12}"""), 400, "bad-request");
+        Probleme(Appeler("POST", "/api/files", "fatou", """{"name":"a.txt","content":"aGVsbG8=","contentType":5}"""), 400, "bad-request");
+        Probleme(Appeler("POST", "/api/files", "fatou", """{"name":"a.txt","content":"aGVsbG8=","entity":5,"attribute":"photo"}"""), 404, "not-found");
+        Probleme(Appeler("POST", "/api/files", "fatou", """{"name":"a\u0000.txt","content":"aGVsbG8="}"""), 400, "bad-request");
+        Assert.Equal(201, Appeler("POST", "/api/files", "fatou", """{"name":"a.txt","content":"aGVsbG8=","contentType":"text/plain"}""").Statut);
+    }
 }

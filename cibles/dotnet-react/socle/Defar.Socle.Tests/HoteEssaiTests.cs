@@ -77,6 +77,17 @@ public class HoteEssaiTests(HoteEssai hote) : IClassFixture<HoteEssai>
     }
 
     [Fact]
+    public async Task Un_parametre_repete_vaut_sa_derniere_valeur()
+    {
+        // Relecture de la fin de l'étape 2 : la cible prenait la première valeur, la référence la dernière.
+        var reponse = await client.SendAsync(Requete(HttpMethod.Get, "/api/data/reservations/Salle?size=1&size=2", "fatou"));
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        var json = JsonNode.Parse(await reponse.Content.ReadAsStringAsync())!;
+        Assert.Equal(2, json["size"]!.GetValue<int>());
+        Assert.Equal(2, json["items"]!.AsArray().Count);
+    }
+
+    [Fact]
     public async Task La_sonde_et_les_en_tetes_de_securite()
     {
         var r = await client.GetAsync("/sante");

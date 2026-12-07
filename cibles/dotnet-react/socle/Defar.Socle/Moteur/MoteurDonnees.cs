@@ -103,6 +103,10 @@ public sealed partial class MoteurDonnees
         {
             throw ErreurMoteur.NonImplemente(e.Message);
         }
+        catch (ErreurCaractereNul e)
+        {
+            throw ErreurMoteur.Requete(e.Message);
+        }
     }
 
     internal Entite EntiteConnue(string reference) =>
@@ -199,8 +203,20 @@ public sealed partial class MoteurDonnees
             if (champs is not null && champs.Suites.TryGetValue(membre.Name, out var suites) && valeur is Objet lien && vue[membre.Name] is Vue cible)
                 foreach (var suite in suites)
                 {
-                    if (SuiteIllisible(op, entite, $"{membre.Name}.{suite}", partout: false, rolesEntite) is not null) continue;
-                    lien[suite] = ServirValeur(op, Evaluateur.LireVariable(suite, new Portee(cible)));
+                    // Illisible : omis ; inconnu (ou au-delà d'un membre qui n'est pas une relation vers un
+                    // enregistrement) : null ; vers plusieurs enregistrements : omis, la liste citerait des
+                    // enregistrements invisibles (contrat-api.md, « Paramètres d'une liste »).
+                    var refus = SuiteIllisible(op, entite, $"{membre.Name}.{suite}", partout: false, rolesEntite);
+                    if (refus is { Statut: 403 }) continue;
+                    if (refus is not null)
+                    {
+                        // Inconnu : null, sans écraser id ni _display déjà servis (« structure._display »).
+                        lien.TryAdd(suite, null);
+                        continue;
+                    }
+                    var lue = Evaluateur.LireVariable(suite, new Portee(cible));
+                    if (lue is IReadOnlyList<object?>) continue;
+                    lien[suite] = ServirValeur(op, lue);
                 }
             o[membre.Name] = valeur;
         }
@@ -402,18 +418,21 @@ public sealed partial class MoteurDonnees
         var filtresEnMemoire = new List<JsonNode?>();
         if (tableau?["filter"] is JsonValue regleEcran && regleEcran.TryGetValue<string>(out var regle))
             AjouterFiltre(traducteur, requete, new JsonObject { ["rule"] = regle }, conditions, filtresEnMemoire);
-        if (!string.IsNullOrEmpty(p.Filter))
+        // filter=null vaut l'absence de filtre (contrat-api.md, « Lecture du paramètre filter »).
+        if (!string.IsNullOrEmpty(p.Filter) && LireFiltre(p.Filter) is { } filtreAppelant)
         {
-            var filtre = LireFiltre(p.Filter);
-            ControlerFiltre(op, e, roles, filtre, partout: false);
-            ControlerSousEnsemble(filtre, "d'une liste");
-            AjouterFiltre(traducteur, requete, filtre, conditions, filtresEnMemoire);
+            ControlerFiltre(op, e, roles, filtreAppelant, partout: false);
+            ControlerSousEnsemble(filtreAppelant, "d'une liste");
+            AjouterFiltre(traducteur, requete, filtreAppelant, conditions, filtresEnMemoire);
         }
 
         // Recherche simple.
         var enMemoire = filtresEnMemoire.Count > 0;
         List<string>? cheminsRecherche = null;
-        if (!string.IsNullOrWhiteSpace(p.Q))
+        if (!string.IsNullOrWhiteSpace(p.Q) && p.Q.Contains('\0'))
+            // Aucun texte rangé ne contient U+0000 (refusé à l'écriture) : la recherche ne trouve rien.
+            conditions.Add("FALSE");
+        else if (!string.IsNullOrWhiteSpace(p.Q))
         {
             cheminsRecherche = CheminsDeRecherche(e, tableau);
             var recherche = ConditionDeRecherche(op, e, roles, requete, traducteur, cheminsRecherche, p.Q!);
@@ -518,15 +537,27 @@ public sealed partial class MoteurDonnees
 
     internal static JsonNode? LireFiltre(string texte)
     {
+        JsonNode? filtre;
         try
         {
-            return JsonNode.Parse(texte);
+            filtre = Valeurs.LireNoeud(texte);
         }
         catch (JsonException)
         {
             throw ErreurMoteur.Requete("filter : expression JSON illisible");
         }
+        if (ContientNul(filtre)) throw ErreurMoteur.Requete("filter : le caractère U+0000 n'est pas admis");
+        return filtre;
     }
+
+    /// <summary>Une chaîne du filtre (clé ou valeur) contient-elle U+0000, qu'une base PostgreSQL ne peut pas comparer ?</summary>
+    private static bool ContientNul(JsonNode? noeud) => noeud switch
+    {
+        JsonObject o => o.Any(p => p.Key.Contains('\0') || ContientNul(p.Value)),
+        JsonArray a => a.Any(ContientNul),
+        JsonValue v => v.TryGetValue<string>(out var s) && s.Contains('\0'),
+        _ => false,
+    };
 
     /// <summary>Candidats d'une liste ou d'un agrégat calculé en mémoire : au plus <see cref="MaxCandidatsEnMemoire"/>.</summary>
     internal List<string> CandidatsEnMemoire(Operation op, RequeteSql requete, string condition)

@@ -232,4 +232,21 @@ public class MoteurSuiviAchatsTests : IClassFixture<SuiviAchats>
         var annee = M.Agreger(s, Demande, new(Group: "statut", Measure: "count", Sort: "-count", Limit: "1"));
         Assert.Equal(true, annee["truncated"]);
     }
+    [Fact]
+    public void Les_conditions_d_un_enregistrement_invisible_sont_refusees_comme_une_lecture()
+    {
+        // Relecture de la fin de l'étape 2 : avant, awa lisait « devisManquant » (montant et devis) d'une demande
+        // de Mariama qu'elle ne voit pas ; la référence répond 404.
+        const string ecran = "achats:demande-detail";
+        Assert.Equal(404, Refus(() => M.Lire(P("awa"), Demande, app.Ref("licences"))).Statut);
+        Assert.Equal(404, Refus(() => M.Conditions(P("awa"), ecran, J($$"""{ "id": "{{app.Ref("licences")}}" }"""))).Statut);
+        Assert.Equal(404, Refus(() => M.Conditions(P("awa"), ecran, J("""{ "id": "00000000-0000-0000-0000-000000000001" }"""))).Statut);
+        Assert.Equal(404, Refus(() => M.Conditions(P("awa"), ecran, J("""{ "id": 12 }"""))).Statut);
+        // Un enregistrement d'une autre entité n'est pas une demande.
+        Assert.Equal(404, Refus(() => M.Conditions(P("ibrahima"), ecran, J($$"""{ "id": "{{app.Ref("engagement-ordinateurs")}}" }"""))).Statut);
+        // Visible : évaluée sur l'enregistrement ; id nul ou absent : brouillon.
+        Assert.Equal(true, M.Conditions(P("mariama"), ecran, J($$"""{ "id": "{{app.Ref("licences")}}" }""")).O("conditions")["achats:devisManquant"]);
+        Assert.Equal(false, M.Conditions(P("awa"), ecran, J("""{ "id": null }""")).O("conditions")["achats:devisManquant"]);
+        Assert.Equal(false, M.Conditions(P("awa"), ecran, null).O("conditions")["achats:devisManquant"]);
+    }
 }
