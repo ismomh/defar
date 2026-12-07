@@ -85,7 +85,6 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       if (reservation.annule) throw new Error('conversation arrêtée avant son démarrage');
       if (!dispo.disponible) throw new Error(`moteur « ${moteur.nom} » indisponible : ${dispo.raison}`);
       const precedente = suite ? derniere() : null;
-      const avant = new Set(session.propositions().map((p) => p.id));
       const brouillon = session.brouillon();
       const id = `c${Math.max(0, ...ids().map(numero)) + 1}`;
       const debut = Date.now();
@@ -98,7 +97,10 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       const controleur = new AbortController();
       let raisonArret = null;
       const arreterPour = (raison) => { if (!controleur.signal.aborted) { raisonArret = raison; controleur.abort(new Error(raison)); } };
-      const nouvelles = () => session.propositions().filter((p) => !avant.has(p.id) && p.source === 'assistant').map((p) => p.id).reverse();
+      // Propositions de cette conversation : celles qui portent son identifiant (noté par la session du moteur),
+      // jamais ce qu'un autre processus (serveur MCP lancé à part, plugin) écrit dans le registre au même
+      // moment. En mode Discuter, aucune : le mode n'en fait pas.
+      const nouvelles = () => (modeVerifie === 'discuter' ? [] : session.propositions().filter((p) => p.conversation === id && p.source === 'assistant').map((p) => p.id).reverse());
       let rang = 0;
       const evenement = (e) => {
         const trace = { t: Date.now() - debut, ...e };
@@ -123,7 +125,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       const promesse = (async () => {
         try {
           const r = await moteur.lancer({
-            demande: fiche.demande, suite: precedente ? { ...precedente, mode: precedente.mode ?? 'proposer' } : null, brouillon, element, mode: modeVerifie, dossier: session.dossier, catalogue,
+            demande: fiche.demande, suite: precedente ? { ...precedente, mode: precedente.mode ?? 'proposer' } : null, brouillon, element, mode: modeVerifie, conversation: id, dossier: session.dossier, catalogue,
             signal: controleur.signal, evenement, limites: bornes,
           });
           Object.assign(fiche, { statut: 'terminée', reponse: r.reponse ?? '', cout: r.cout ?? fiche.cout, tours: r.tours ?? null, ...(r.avertissement ? { avertissement: r.avertissement } : {}) });

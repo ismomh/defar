@@ -5,7 +5,7 @@ L'assistant aide l'analyste à faire évoluer une application (parcours « Faire
 Le modèle d'IA est remplaçable : il ne voit que des outils décrits par des schémas JSON, servis par un serveur [MCP](https://modelcontextprotocol.io) que n'importe quel client peut utiliser.
 
 ```
-npm run assistant -- <projet> [--catalogue <dossier>] [--sans-decision] [--mode discuter|proposer]
+npm run assistant -- <projet> [--catalogue <dossier>] [--sans-decision] [--mode discuter|proposer] [--conversation c<n>]
 ```
 
 lance le serveur sur l'entrée et la sortie standard. Pour un client comme Claude Code, la configuration ressemble à :
@@ -31,7 +31,7 @@ Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json
 | `refuser` | `id` d'une proposition en attente (remplacée par une autre, par exemple) → rien n'est écrit, elle reste visible, refusée, dans le studio |
 | `questions_poser` | `questions` : `[{ question, exemple }]` → les questions de l'IA à l'analyste, montrées par le studio dans la conversation (l'outil ne fait qu'en prendre acte) |
 
-Avec `--sans-decision`, le serveur ne propose pas `accepter` : c'est ainsi que le studio le lance pour ses moteurs, la décision restant à l'analyste. Avec `--mode discuter`, il ne sert aucun outil qui écrit (voir « Modes Discuter et Proposer »). Les opérations `confirmerHypothese` et `rejeterHypothese` sont refusées à l'assistant (seul l'analyste décide d'une hypothèse, page « Besoin » du studio). Quand un **brouillon** est ouvert (voir [`studio.md`](studio.md#ce-qui-est-fait)), tous les outils lisent et proposent sur le brouillon, et `accepter` y écrit ; `accepter` peut aussi en ouvrir un (`brouillon: true` dans la session). Chaque acceptation dans un brouillon en est une étape ; l'analyste peut revenir à une étape antérieure depuis le studio (jamais l'assistant), les propositions annulées repassant en attente ou périmées.
+Avec `--sans-decision`, le serveur ne propose pas `accepter` : c'est ainsi que le studio le lance pour ses moteurs, la décision restant à l'analyste. Avec `--mode discuter`, il ne sert aucun outil qui écrit (voir « Modes Discuter et Proposer »). Avec `--conversation c3`, chaque proposition enregistrée note la conversation du studio qui l'a faite (`conversation` dans la proposition et dans la liste) : le studio n'attribue à une conversation que les propositions qui portent son identifiant, jamais celles qu'un autre processus (serveur MCP lancé à part, plugin) enregistre au même moment avec la même source ; une conversation en mode Discuter n'en a aucune. Les opérations `confirmerHypothese` et `rejeterHypothese` sont refusées à l'assistant (seul l'analyste décide d'une hypothèse, page « Besoin » du studio). Quand un **brouillon** est ouvert (voir [`studio.md`](studio.md#ce-qui-est-fait)), tous les outils lisent et proposent sur le brouillon, et `accepter` y écrit ; `accepter` peut aussi en ouvrir un (`brouillon: true` dans la session). Chaque acceptation dans un brouillon en est une étape ; l'analyste peut revenir à une étape antérieure depuis le studio (jamais l'assistant), les propositions annulées repassant en attente ou périmées.
 
 La réponse de `proposer` ne répète pas les opérations (seulement leur nom `op` par ligne) : une grosse proposition restait sinon illisible pour le client.
 

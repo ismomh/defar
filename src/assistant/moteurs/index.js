@@ -4,8 +4,12 @@
 //
 //   moteur.nom, moteur.libelle
 //   await moteur.disponibilite()  → { disponible, raison?, … }
-//   await moteur.lancer({ demande, suite, brouillon, element, dossier, catalogue, signal, evenement, limites })
+//   await moteur.lancer({ demande, suite, brouillon, element, mode, conversation, dossier, catalogue, signal, evenement, limites })
 //                                 → { reponse, cout (USD ou null), tours, avertissement? }
+//
+// `conversation` (« c3 ») est noté dans chaque proposition que le moteur enregistre (session ouverte avec
+// cette option, ou serveur MCP lancé avec --conversation) : le studio n'attribue à la conversation que ses
+// propositions.
 //
 // `evenement(e)` reçoit l'avancement : { type: 'info' | 'texte', texte }, { type: 'outil', outil, entree },
 // { type: 'resultat', outil, erreur, resume }, { type: 'questions', questions }, { type: 'cout', cout }.

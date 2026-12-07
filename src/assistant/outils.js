@@ -350,7 +350,7 @@ export function verifierEntree(entree) {
 function abreger(p) {
   const compter = (s) => p.lignes.filter((l) => l.signalements.includes(s)).length;
   return {
-    id: p.id, date: p.date ?? null, statut: p.statut, source: p.source ?? null, demande: p.demande, lignes: p.lignes.length,
+    id: p.id, date: p.date ?? null, statut: p.statut, source: p.source ?? null, conversation: p.conversation ?? null, demande: p.demande, lignes: p.lignes.length,
     horsPerimetre: compter('hors périmètre'), hypotheses: compter('ajouté par hypothèse'), suppressions: compter('suppression'),
     aTrancher: p.lignes.filter((l) => l.signalements.length).length,
     valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null, preparee: p.preparee ?? null,
@@ -374,7 +374,7 @@ function abreger(p) {
  * brouillon.js), l'espace courant est sa copie de travail : les propositions s'y préparent et s'y écrivent.
  * Accepter « dans un brouillon » en ouvre un s'il n'y en a pas ; publier écrit le brouillon dans le projet.
  */
-export function ouvrirSession(dossier, { catalogue, enregistrer = false, source = 'assistant' } = {}) {
+export function ouvrirSession(dossier, { catalogue, enregistrer = false, source = 'assistant', conversation = null } = {}) {
   const racine = resolve(dossier);
   const registre = enregistrer ? ouvrirRegistre(racine) : null;
   const courant = () => (registre && brouillonOuvert(racine) ? dossierBrouillon(racine) : racine);
@@ -499,7 +499,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       actualiser();
       const p = await preparerProposition(espace, entree);
       const b = cible() === 'brouillon' ? brouillonOuvert(racine) : null;
-      const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...p, operations: entree.operations, empreinte: empreinteEspace(espace), preparee: b ? { sur: 'brouillon', brouillon: b.id } : { sur: 'projet' } };
+      const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...(conversation ? { conversation } : {}), ...p, operations: entree.operations, empreinte: empreinteEspace(espace), preparee: b ? { sur: 'brouillon', brouillon: b.id } : { sur: 'projet' } };
       let id;
       if (registre) id = registre.creer(contenu);
       else {

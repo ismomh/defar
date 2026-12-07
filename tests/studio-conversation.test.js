@@ -392,6 +392,32 @@ describe('modes Discuter et Proposer', () => {
     } finally { await studio.fermer(); }
   });
 
+  test('une proposition faite à côté pendant la conversation (autre processus, même source) n\'entre pas dans sa fiche', async () => {
+    // Discuter : le moteur attend ; pendant ce temps une autre session (serveur MCP lancé à part, plugin)
+    // propose dans le même registre avec la source « assistant ».
+    let etapes = [{ attente: 1500 }, { reponse: 'Seul le responsable des salles peut rejeter.' }];
+    const { dossier, studio, appeler } = await ouvrir('discuter-a-cote', { moteur: 'simule', optionsMoteur: { script: () => etapes } });
+    try {
+      assert.equal((await appeler('POST', '/api/conversation', { demande: 'Qui peut rejeter une réservation ?', mode: 'discuter' })).status, 202);
+      const aCote = await ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true }).proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
+      assert.equal(aCote.id, 'p1');
+      const f = await studio.conversations.attendre();
+      assert.equal(f.statut, 'terminée', f.erreur);
+      assert.deepEqual(f.propositions, [], 'mode Discuter : aucune proposition dans la fiche');
+      assert.deepEqual((await appeler('GET', '/api/conversation')).corps.conversation.propositions, []);
+      assert.deepEqual(lireJson(join(dossier, '.defar/conversations/c1.json')).propositions, []);
+      // Proposer : la fiche ne garde que la proposition de sa conversation, pas celle faite à côté.
+      etapes = [{ attente: 1500 }, ...SCRIPT];
+      assert.equal((await appeler('POST', '/api/conversation', { demande: DEMANDE, mode: 'proposer' })).status, 202);
+      const autre = await ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true }).proposer({ demande: 'à côté', perimetre: PERIMETRE, operations: OPERATIONS });
+      const g = await studio.conversations.attendre();
+      assert.equal(g.statut, 'terminée', g.erreur);
+      assert.equal(g.propositions.length, 1);
+      assert.ok(!g.propositions.includes(autre.id), 'la proposition faite à côté n\'est pas attribuée');
+      assert.equal(lireJson(join(dossier, `.defar/propositions/${g.propositions[0]}.json`)).conversation, g.id, 'la proposition garde sa conversation');
+    } finally { await studio.fermer(); }
+  });
+
   test('moteur api (faux client) : outils d\'écriture absents de la requête, appel de proposer refusé', async () => {
     const requetes = [];
     const faux = createServer(async (req, res) => {
@@ -480,6 +506,7 @@ ecrire({ type: 'result', subtype: 'success', result: 'Outils servis : ' + outils
       assert.equal(f.statut, 'terminée', f.erreur);
       assert.equal(f.mode, 'discuter');
       assert.match(f.evenements[0].texte, /--sans-decision --mode discuter\), 9 outil\(s\) defar\.$/, 'serveur MCP lancé en mode Discuter, neuf outils servis');
+      assert.match(f.evenements[0].texte, / --conversation c1 --sans-decision /, 'serveur MCP lancé avec l\'identifiant de la conversation');
       const refus = f.evenements.find((e) => e.type === 'resultat' && e.outil === 'proposer');
       assert.equal(refus.erreur, true);
       assert.match(refus.resume, /outil « proposer » refusé : la conversation est en mode Discuter/);

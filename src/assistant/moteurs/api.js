@@ -50,11 +50,11 @@ export function moteurApi({
       if (!cle) return { disponible: false, raison: 'aucune clé : définissez ANTHROPIC_API_KEY' };
       return { disponible: true, modele };
     },
-    async lancer({ demande, suite, brouillon, element = null, mode = 'proposer', dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
+    async lancer({ demande, suite, brouillon, element = null, mode = 'proposer', conversation = null, dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
       if (!cle) throw new Error('moteur « api » indisponible : définissez ANTHROPIC_API_KEY');
       // En mode Discuter, la boîte ne sert pas les outils qui écrivent et refuse leur appel : un modèle qui
       // en appellerait un quand même (nom inventé ou repris de l'historique) reçoit un résultat en erreur.
-      const boite = boiteAOutils({ dossier, catalogue, evenement, mode });
+      const boite = boiteAOutils({ dossier, catalogue, evenement, mode, conversation });
       // Liste d'outils stable d'un appel à l'autre, et consigne fixe par mode : le préfixe se met en cache.
       const tools = boite.outils.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema }));
       const systeme = consigneSysteme(boite.mode);

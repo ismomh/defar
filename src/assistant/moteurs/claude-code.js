@@ -89,11 +89,11 @@ export function moteurClaudeCode({ commande = process.env.DEFAR_CLAUDE ?? 'claud
       if (r.error || r.status !== 0) return { disponible: false, raison: `commande « ${commande} » introuvable ou en échec (installez Claude Code, ou réglez DEFAR_CLAUDE)` };
       return { disponible: true, version: r.stdout.trim() };
     },
-    lancer({ demande, suite, brouillon, element = null, mode = 'proposer', dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
+    lancer({ demande, suite, brouillon, element = null, mode = 'proposer', conversation = null, dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
       const m = verifierMode(mode);
       const temporaire = mkdtempSync(join(tmpdir(), 'defar-moteur-claude-'));
       const configMcp = join(temporaire, 'mcp.json');
-      const args = [SERVEUR_MCP, dossier, ...(catalogue ? ['--catalogue', catalogue] : []), '--sans-decision', '--mode', m];
+      const args = [SERVEUR_MCP, dossier, ...(catalogue ? ['--catalogue', catalogue] : []), ...(conversation ? ['--conversation', conversation] : []), '--sans-decision', '--mode', m];
       writeFileSync(configMcp, JSON.stringify({ mcpServers: { defar: { command: process.execPath, args } } }, null, 2));
       const message = messageAnalyste({ demande, suite, brouillon, element, mode: m });
       // Le processus tourne dans un dossier vide : il ne lit ni le CLAUDE.md ni les réglages du dépôt.

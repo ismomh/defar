@@ -10,10 +10,12 @@ import { abregerEntree, abregerResultat } from './consigne.js';
  * signale l'appel et son résultat à `evenement`, et relève les questions posées à l'analyste. En mode
  * « discuter », les outils qui écrivent ne sont ni servis ni exécutables : leur appel est refusé (résultat
  * en erreur). La session garde le registre : elle lit le brouillon ouvert et les propositions en attente
- * (scenarios_jouer sur une proposition), sans rien y écrire.
+ * (scenarios_jouer sur une proposition), sans rien y écrire. `conversation` (identifiant de la conversation
+ * du studio) est noté dans chaque proposition faite : le studio attribue ainsi les propositions à leur
+ * conversation, et non à tout ce qui s'écrit dans le registre pendant qu'elle dure.
  */
-export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 'proposer' }) {
-  const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'assistant' });
+export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 'proposer', conversation = null }) {
+  const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'assistant', conversation });
   const outils = creerOutils(session, { decision: false, mode });
   return {
     outils,
