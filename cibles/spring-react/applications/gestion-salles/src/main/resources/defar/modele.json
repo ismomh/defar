@@ -95,6 +95,14 @@
           "category": "Réservations",
           "screen": "reservations:reservation-validation",
           "feature": "reservations:valider-reservation"
+        },
+        {
+          "id": "reservations:planning-salles",
+          "label": "Planning des salles",
+          "icon": "calendar",
+          "category": "Réservations",
+          "screen": "reservations:planning-salles",
+          "feature": "reservations:valider-reservation"
         }
       ]
     },
@@ -635,6 +643,26 @@
         ]
       }
     },
+    "reservations:reservationsPlanifiees": {
+      "module": "reservations",
+      "name": "reservationsPlanifiees",
+      "feature": "reservations:valider-reservation",
+      "usage": "filter",
+      "entity": "reservations:Reservation",
+      "label": "Réservations soumises ou validées",
+      "kind": "expr",
+      "expr": {
+        "in": [
+          {
+            "var": "statut"
+          },
+          [
+            "SOUMISE",
+            "VALIDEE"
+          ]
+        ]
+      }
+    },
     "rh-socle:managerOf": {
       "module": "rh-socle",
       "name": "managerOf",
@@ -906,6 +934,7 @@
       "label": "Valider une réservation",
       "description": "Examiner les réservations soumises, les valider ou les rejeter.",
       "screens": [
+        "reservations:planning-salles",
         "reservations:reservation-validation"
       ],
       "menu": [
@@ -915,6 +944,14 @@
           "icon": "check",
           "category": "Réservations",
           "screen": "reservations:reservation-validation",
+          "feature": "reservations:valider-reservation"
+        },
+        {
+          "id": "reservations:planning-salles",
+          "label": "Planning des salles",
+          "icon": "calendar",
+          "category": "Réservations",
+          "screen": "reservations:planning-salles",
           "feature": "reservations:valider-reservation"
         }
       ],
@@ -1212,6 +1249,40 @@
             "screen": "reservations:reservation-detail",
             "paged": true,
             "empty": "Aucune réservation"
+          }
+        }
+      ]
+    },
+    "reservations:planning-salles": {
+      "module": "reservations",
+      "feature": "reservations:valider-reservation",
+      "id": "planning-salles",
+      "title": "Planning des salles",
+      "template": "calendar",
+      "entity": "reservations:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Planning des salles",
+            "subtitle": "Réservations soumises ou validées, salle par salle"
+          }
+        },
+        {
+          "calendar": {
+            "id": "planning",
+            "label": "Planning des salles",
+            "from": "debut",
+            "to": "fin",
+            "lane": "salle",
+            "color": "statut",
+            "filter": "reservations:reservationsPlanifiees",
+            "filters": [
+              "salle",
+              "statut"
+            ],
+            "screen": "reservations:reservation-detail",
+            "view": "week",
+            "empty": "Aucune réservation sur la période"
           }
         }
       ]

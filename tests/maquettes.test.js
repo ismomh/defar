@@ -105,10 +105,31 @@ test('les boutons suivent _allowed : le demandeur ne voit pas « Valider », le 
   // Brouillon d'Awa : elle peut enregistrer et soumettre.
   const brouillon = fichiers.get('awa/reservation-detail--a156b658.html');
   assert.ok(bouton(brouillon, 'Soumettre') && bouton(brouillon, 'Enregistrer'));
-  // Nouveau : valeurs par défaut (demandeur = Awa), pas de transition.
+  // Nouveau : valeurs par défaut (demandeur = Awa) ; « Soumettre » dès la création (_allowed de /defaults),
+  // pas de transition qui ne part pas de l'état initial.
   const nouveau = fichiers.get('awa/reservation-detail--nouveau.html');
   assert.match(nouveau, /label="Demandeur"[^>]*options="\*Awa Diop"/);
-  assert.ok(!bouton(nouveau, 'Soumettre'));
+  assert.ok(bouton(nouveau, 'Soumettre'));
+  assert.ok(!bouton(nouveau, 'Annuler la réservation'));
+});
+
+test('calendrier : la liste filtrée de la semaine de l\'horloge, une ligne par salle, une couleur par état, chaque élément vers sa fiche', () => {
+  const page = fichiers.get('fatou/planning-salles.html');
+  const cal = /<wf-calendar([^>]*)>([\s\S]*?)<\/wf-calendar>/.exec(page);
+  assert.ok(cal, 'wf-calendar absent');
+  assert.match(cal[1], /view="week" date="2027-01-04" today="2027-01-04"/);
+  assert.match(cal[1], /lanes="Baobab\|Teranga"/);
+  assert.match(cal[1], /series="Brouillon\|Soumise\|Validée\|Rejetée\|Annulée"/);
+  const lignes = cal[2].trim().split('\n').map((l) => l.trim());
+  assert.deepEqual(lignes.map((l) => decouperListe(l).map((x) => x.trim()).filter((_, i) => i !== 2)), [
+    ['2027-01-05T10:00', '2027-01-05T11:00', 'Baobab', 'Soumise'],
+    ['2027-01-06T09:00', '2027-01-06T12:00', 'Teranga', 'Validée'],
+  ]);
+  for (const l of lignes) {
+    const libelle = decouperListe(l)[2].trim();
+    assert.ok(fichiers.has(`fatou/${libelle.slice(arobaseDeLien(libelle) + 1)}`), libelle);
+  }
+  assert.match(page, /Calendrier — Réservations \| semaine du 04\/01\/2027 au 10\/01\/2027/);
 });
 
 test('les données sont échappées', async () => {
@@ -300,6 +321,16 @@ test('suivi-achats : notification flottante dessinée dans la page, fil d\'Arian
   assert.match(fichiersAchats.get(fournisseur), /<wf-breadcrumb items="Accueil@\.\.\/index\.html\|Fournisseurs@fournisseur-list\.html\|/);
   const ligne = [...fichiersAchats.keys()].find((c) => c.startsWith('ibrahima/ligne-budgetaire-detail--') && !c.includes('nouveau'));
   assert.match(fichiersAchats.get(ligne), /combinaison unique : Exercice, Structure, Catégorie d&#39;achat/);
+});
+
+test('suivi-achats : assistant de demande ouvert sur un enregistrement neuf, étape conditionnelle masquée, « Soumettre » à la création', { skip: sansAchats }, () => {
+  const page = fichiersAchats.get('awa/demande-assistant.html');
+  assert.match(page, /<wf-wizard label="Nouvelle demande d&#39;achat" current="1">/);
+  assert.deepEqual([...page.matchAll(/<wf-step label="([^"]*)"/g)].map((m) => m[1]), ['Besoin', 'Lignes', 'Récapitulatif']);
+  assert.match(page, /Étape « Devis » \| affiché seulement si « Devis exigé » — ici : fausse, masqué/);
+  assert.match(page, /<wf-button slot="actions" primary>Soumettre la demande<\/wf-button>/);
+  assert.match(page, /<wf-input label="Objet" required><\/wf-input>/);
+  assert.match(page, /validate\?step=n/);
 });
 
 test('suivi-achats : sortie déterministe', { skip: sansAchats }, async () => {

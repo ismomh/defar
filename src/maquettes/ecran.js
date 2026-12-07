@@ -8,6 +8,7 @@
 import { arobaseDeLien, cellule, echapper, elementDeListe } from './html.js';
 import { libelleDeRegle, libelleDeRoleModule, lireExpression } from './lecture.js';
 import { analyserTri, estAgrege, listeDe } from '../agregats.js';
+import { fenetre, ordonnerLignes, requeteCalendrier, valeurDuChemin as valeurServie } from '../calendrier.js';
 
 /** Attributs propres à la plateforme, retirés des composants wf. */
 export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color'];
@@ -173,6 +174,8 @@ function traduireNoeud(n, ctx) {
   if (nom === 'card' && ctx.ecran.template === 'masterDetail' && !ctx.enr && contientChamp(corps)) return carteSansSelection(corps, ctx);
   if (nom === 'field') return champ(corps, ctx);
   if (['table', 'kpi', 'chart'].includes(nom) && estAgrege(corps)) return agregat(nom, corps, ctx);
+  if (nom === 'calendar' && corps.from) return calendrier(corps, ctx);
+  if (nom === 'wizard') return assistant(corps, ctx);
   if ((nom === 'table' || nom === 'list') && corps.bind) return tableau(nom, corps, ctx);
   if (nom === 'kpi' && corps.entity && corps.value === undefined) return indicateur(corps, ctx);
   if (nom === 'button' && (corps.transition || corps.operation || corps.screen)) return bouton(corps, ctx);
@@ -227,7 +230,7 @@ function etapesDuWorkflow(corps, ctx) {
 
 function nomLisible(nom, corps) {
   const texte = typeof corps.content === 'string' ? corps.content : corps.label ?? corps.title;
-  const noms = { button: 'Bouton', alert: 'Alerte', card: 'Carte', table: 'Tableau', field: 'Champ', tab: 'Onglet', kpi: 'Indicateur', chart: 'Graphique', note: 'Note' };
+  const noms = { button: 'Bouton', alert: 'Alerte', card: 'Carte', table: 'Tableau', field: 'Champ', tab: 'Onglet', kpi: 'Indicateur', chart: 'Graphique', note: 'Note', calendar: 'Calendrier', wizard: 'Assistant', step: 'Étape' };
   return `${noms[nom] ?? nom}${texte ? ` « ${String(texte).replace(/<[^>]*>/g, '')} »` : ''}`;
 }
 
@@ -737,6 +740,110 @@ function agregat(nom, corps, ctx) {
   return { marker: { n: ctx.notes.marquer(titreNote, detail.join(' ; ')), content: sortie } };
 }
 
+// ---- Calendrier et assistant ------------------------------------------------------------------------
+
+/** Instant servi → « AAAA-MM-JJTHH:MM » en heure locale de l'application (contenu de wf-calendar). */
+function heureLocale(ctx, v) {
+  const t = Date.parse(v);
+  if (Number.isNaN(t)) return String(v);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: ctx.format.fuseau, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+/**
+ * Calendrier (from, to, lane, color) rempli comme le client web : la liste filtrée de l'entité sur la période
+ * affichée autour du jour de l'horloge du jeu d'essai (src/calendrier.js, docs/contrat-api.md, « Calendrier »),
+ * une ligne par valeur de lane présente, une couleur par valeur de l'énumération color.
+ */
+function calendrier(corps, ctx) {
+  const e = entite(ctx, corps.entity ?? ctx.ecran.entity);
+  const titre = nomLisible('calendar', corps);
+  if (!e) {
+    ctx.notes.ajouter(titre, 'entité non lisible pour ce persona : calendrier absent');
+    return null;
+  }
+  const regle = corps.filter ? (corps.filter.includes(':') ? corps.filter : `${ctx.ecran.module}:${corps.filter}`) : null;
+  const vue = corps.view ?? 'month';
+  const jour = ctx.source.aujourdhui?.() ?? null;
+  const periode = jour ? fenetre(vue, jour) : null;
+  const membres = e.members ?? {};
+  let items = [];
+  let total = 0;
+  if (periode) {
+    const r = requeteCalendrier({ ...corps, filter: regle ?? undefined }, membres, periode);
+    const page = ctx.source.lister(e.ref, { size: r.size, sort: r.sort, fields: r.fields.join(','), filter: JSON.stringify(r.filter) });
+    items = page?.items ?? [];
+    total = page?.total ?? items.length;
+  }
+  const mDebut = membres[corps.from];
+  const date = mDebut?.type === 'date';
+  const borne = (v) => (v === null || v === undefined || v === '' ? '' : date ? String(v).slice(0, 10) : heureLocale(ctx, v));
+  const textes = corps.bind === undefined ? [] : [].concat(corps.bind);
+  const membresLigne = typeof corps.lane === 'string' ? membresDuChemin(ctx, e.ref, corps.lane) : null;
+  const mLigne = membresLigne?.at(-1) ?? null;
+  const NON_RENSEIGNE = 'Non renseigné';
+  const libelleLigne = (v) => {
+    if (v === null || v === undefined || v === '') return NON_RENSEIGNE;
+    if (estObjet(v)) return String(v._display ?? v.id);
+    return texte(ctx, v, mLigne ?? {}) || String(v);
+  };
+  const mCouleur = typeof corps.color === 'string' ? membres[corps.color] : null;
+  const codes = mCouleur?.type === 'enum' ? (ctx.meta.enums[mCouleur.enum]?.values ?? []) : [];
+  const cibleEcran = corps.screen ? (corps.screen.includes(':') ? corps.screen : `${ctx.ecran.module}:${corps.screen}`) : null;
+
+  let lignes = null;
+  if (mLigne) {
+    const specMembre = { kind: mLigne.kind, type: mLigne.type, enum: mLigne.type === 'enum' ? (ctx.meta.enums[mLigne.enum]?.values ?? []).map((x) => x.code) : undefined };
+    lignes = ordonnerLignes(specMembre, items.map((x) => valeurServie(x, corps.lane))).map(libelleLigne);
+  }
+  const contenu = items.map((x) => {
+    const libelleTexte = textes.length
+      ? textes.map((c) => { const ms = membresDuChemin(ctx, e.ref, c); return ms ? texte(ctx, valeurServie(x, c), ms.at(-1)) : ''; }).filter(Boolean).join(' — ')
+      : '';
+    let libelleElement = cellule(libelleTexte || x._display || x.id);
+    const lien = cibleEcran && x.id ? ctx.liens.enregistrement(cibleEcran, e.ref, x.id) : null;
+    if (lien) libelleElement = `${libelleElement}@${lien}`;
+    const cellules = [borne(x[corps.from]), corps.to ? borne(x[corps.to]) : '', libelleElement];
+    if (lignes) cellules.push(cellule(libelleLigne(valeurServie(x, corps.lane))));
+    if (codes.length) cellules.push(cellule(codes.find((c) => c.code === x[corps.color])?.label ?? ''));
+    return cellules;
+  });
+
+  const detail = [];
+  if (periode) detail.push(`${vue === 'week' ? 'semaine' : 'mois'} du ${ctx.format.date(periode.debut)} au ${ctx.format.date(periode.fin)}, autour du jour de l'horloge du jeu d'essai`);
+  if (regle) detail.push(`filtre « ${libelleDeRegle(ctx.modele, regle)} »`);
+  const portee = porteeDuPersona(ctx, e.ref);
+  if (portee.length) detail.push(`périmètre du persona : ${portee.join(' ; ')}`);
+  if (mLigne) detail.push(`une ligne par valeur de « ${libelle(ctx, e.ref, corps.lane)} » présente sur la période, « ${NON_RENSEIGNE} » en dernier`);
+  if (codes.length) detail.push(`couleur selon « ${mCouleur.label ?? corps.color} »`);
+  detail.push(`${total} élément${total > 1 ? 's' : ''} sur la période${total > items.length ? `, ${items.length} premiers affichés` : ''}`);
+  if (corps.screen) detail.push('chaque élément ouvre son enregistrement');
+
+  const noeud = generique('calendar', { ...corps, content: undefined }, ctx, {
+    view: vue,
+    date: jour ?? undefined,
+    today: jour ?? undefined,
+    lanes: lignes ? lignes.map(elementDeListe) : undefined,
+    series: codes.length ? codes.map((c) => elementDeListe(c.label ?? c.code)) : undefined,
+    empty: contenu.length ? undefined : corps.empty ?? 'Aucun élément sur la période',
+  });
+  if (contenu.length) noeud.calendar.content = contenu;
+  const sortie = [];
+  const barre = barreDeRecherche(ctx, e.ref, corps);
+  if (barre) sortie.push(barre);
+  sortie.push(noeud);
+  return { marker: { n: ctx.notes.marquer(`Calendrier — ${e.label?.plural ?? e.name}`, detail.join(' ; ')), content: sortie } };
+}
+
+/** Assistant (wizard) : la première étape affichée ; les étapes masquées par leur condition disparaissent. */
+function assistant(corps, ctx) {
+  const etapes = [].concat(corps.content ?? []).filter((n) => decomposer(n)?.[0] === 'step').length;
+  ctx.notes.ajouter(nomLisible('wizard', corps), `${etapes} étape${etapes > 1 ? 's' : ''} ; « Suivant » valide l'étape à blanc (POST /api/screens/…/validate?step=n) et n'avance que sans erreur ; à la dernière étape, les boutons d'action remplacent « Suivant » ; rien n'est enregistré avant`);
+  return generique('wizard', corps, ctx, { current: 1 });
+}
+
 // ---- Boutons ----------------------------------------------------------------------------------------
 
 function bouton(corps, ctx) {
@@ -744,7 +851,8 @@ function bouton(corps, ctx) {
   const { enr } = ctx;
   const ajouts = {};
   if (corps.transition) {
-    const permise = Boolean(enr && !enr._nouveau && enr._allowed?.transitions?.includes(corps.transition));
+    // Sur un enregistrement neuf : transitions possibles à la création (_allowed de GET …/defaults).
+    const permise = Boolean(enr && enr._allowed?.transitions?.includes(corps.transition));
     if (!permise) {
       ctx.cachees?.push(libelleBouton);
       return null;

@@ -7,6 +7,7 @@ Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/
 | `expressions.json` | une expression, des données, la valeur attendue (ou une erreur attendue) |
 | `filtres.json` | un filtre, des enregistrements, les identifiants des enregistrements retenus |
 | `agregats.json` | des enregistrements typés, une requête d'agrégat, les rangées attendues ([`docs/contrat-api.md`](../../docs/contrat-api.md), « Agrégat ») |
+| `calendrier.json` | les calculs d'un calendrier : période d'une vue, filtre de fenêtre, requête de liste, jours d'un élément, ordre et empilement, lignes d'un planning, couleurs ([`docs/contrat-api.md`](../../docs/contrat-api.md), « Calendrier ») |
 
 ## Règle du jeu
 
@@ -199,6 +200,23 @@ Contrairement aux deux autres fichiers, les agrégats ont besoin d'un modèle : 
 | `colonnes` | facultatif : la description des colonnes (`columns`) attendue telle quelle |
 
 Comment rejouer un vecteur : l'agrégat porte sur l'entité `Ligne`, calculé par un utilisateur qui voit tout (aucun droit ne s'applique). Une valeur de relation attendue (`{ "id", "_display" }`) se compare par ces deux clés seulement ; les nombres se comparent par valeur. La référence les rejoue dans `tests/execution-agregats.test.js` ; le socle Java en mémoire et sur PostgreSQL (`VecteursAgregatsTest`).
+
+## `calendrier.json`
+
+Un objet de huit listes, chacune rejouée par une fonction du module commun `src/calendrier.js` (`tests/calendrier.test.js`) ; le client web et toute cible qui affiche ou lit un calendrier les rejouent avec leur propre mise en œuvre.
+
+| Liste | Entrée | Attendu |
+|---|---|---|
+| `fenetres` | `vue` (`month`, `week`, `list`), `jour`, `precedente` facultative (vue avant `list`, `month` par défaut) | `{ debut, fin }` : premier et dernier jour affichés, compris ; une semaine va du lundi au dimanche |
+| `filtres` | `periode` `{ from, to?, type: date \| datetime, toObligatoire? }`, `debut`, `fin` | le filtre de fenêtre, tel quel (sous-ensemble traduisible ; bornes d'instant `AAAA-MM-JJT00:00` sans décalage, fin exclue `fin + 1 jour`) |
+| `requetes` | `composant` (tel que servi par `/api/meta/app`), `membres` (`type`, `required`), `debut`, `fin` | `{ size, sort, fields, filter }` de la liste : `size` 200, `sort` = `from`, `fields` dans l'ordre `from`, `to`, `lane`, `color`, `bind` sans doublon, `filter` = conjonction à plat de la règle `filter` et de la fenêtre |
+| `jours` | `type`, `debut`, `fin`, `fuseau` facultatif (`UTC`) | jours touchés dans le fuseau : fin incluse pour une date, fin − 1 ms pour un instant ; fin vide ou antérieure : le seul jour du début |
+| `ordre` | `elements` `{ id, debut, fin, texte }` | identifiants triés : début croissant, fin décroissante, texte à la française (sans casse ni accents, puis points de code), identifiant |
+| `empilement` | `elements` `{ id, jours }` dans l'ordre | sous-rangées d'une ligne, remplies gloutonnement |
+| `lignes` | `membre` `{ kind, type, enum }`, `valeurs` servies | valeurs distinctes ordonnées comme les groupes d'un agrégat, `null` (« Non renseigné ») en dernier |
+| `couleurs` | `code`, `codes` | rang de couleur (0 à 5, modulo 6), `null` pour une valeur vide ou inconnue |
+
+Les filtres attendus se rejouent aussi comme ceux de `filtres.json` ; `filtres.json` contient de plus des cas « instant sans décalage » qui vérifient qu'une borne sans décalage est lue dans le fuseau de l'application (`contexte.fuseau`), y compris autour d'un changement d'heure, en mémoire comme en base.
 
 ## Ce que les vecteurs ne fixent pas
 

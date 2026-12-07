@@ -11,6 +11,7 @@ import { ENTITE, estObjet, vide, isoDe, cheminsDe, entierLu } from './commun.js'
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import { agreger as calculerAgregat } from './agregats.js';
+import { filtrerContenu } from './meta.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const A_UN = new Set(['manyToOne', 'oneToOne']);
@@ -737,9 +738,14 @@ export class Moteur {
    * Crée un enregistrement. options.interne : valeurs déjà au format enregistré, écrites par le
    * système (réaction, chargement de données) — les membres en lecture seule sont alors renseignables.
    * options.sansControle : chargement de jeux de données, sans validation ni événement.
+   * options.transition : transition déclenchée sur l'enregistrement créé, dans la même transaction
+   * (POST …?transition=t) ; au moindre refus, rien n'est créé.
    */
   creer(session, ref, entree, options = {}) {
     const e = this.entite(ref);
+    if (options.transition !== undefined && !this.transitions.get(ref)?.has(options.transition)) {
+      mauvaiseRequete(`« ${options.transition} » n'est pas une transition de « ${e.name} »`);
+    }
     const createurs = this.rolesSur(session, ref).filter((r) => r.droits.create);
     if (!session.systeme && !createurs.length) interdit(`vous ne pouvez pas créer de ${e.label.singular.toLowerCase()}`);
     const resultat = this.magasin.transaction(() => {
@@ -781,11 +787,31 @@ export class Moteur {
       }
       faits.cycleDeVie(this, ref, 'created', null, enr);
       flux.ouvrirCircuits(this, ref, enr.id, session);
+      if (options.transition !== undefined) this.transitionALaCreation(session, ref, enr, options.transition);
       return enr;
     });
     if (options.sansControle || options.interne) return resultat;
     faits.livrer(this);
-    return this.presenter(session, ref, this.magasin.lire(ref, resultat.id));
+    const cree = this.magasin.lire(ref, resultat.id);
+    if (options.transition === undefined) return this.presenter(session, ref, cree);
+    if (!cree || cree._deleted) return { id: resultat.id };
+    const acces = this.acces(session, ref, cree);
+    return acces.visible ? this.presenter(session, ref, cree, acces) : { id: resultat.id };
+  }
+
+  /**
+   * Transition déclenchée sur un enregistrement qui vient d'être créé, dans la transaction de la
+   * création (docs/contrat-api.md, « Création suivie d'une transition ») : état de départ (409), puis
+   * permission (403, aussi pour une transition à approbation, dont le circuit ne peut pas être ouvert),
+   * puis garde, attributs exigés et validation dans le nouvel état, comme toute transition.
+   */
+  transitionALaCreation(session, ref, enr, idTransition) {
+    const { w, t } = this.transitions.get(ref).get(idTransition);
+    if (!t.from.includes(enr[w.stateField])) {
+      refuser(409, 'transition-not-available', `« ${t.label} » n'est pas possible à la création`);
+    }
+    if (t.approval && !session.systeme) interdit(`« ${t.label} » est soumise à approbation : elle ne se déclenche pas à la création`, 'transition-forbidden');
+    flux.franchirSansLivrer(this, session, ref, enr.id, idTransition, {});
   }
 
   separerCompositions(ref, valeurs) {
@@ -1116,8 +1142,10 @@ export class Moteur {
 
   /**
    * Conditions d'affichage d'un écran (attribut when de ses composants), évaluées sur un brouillon :
-   * les valeurs en cours de saisie, posées sur l'enregistrement existant quand il y en a un. Une
-   * valeur illisible est tenue pour vide : la saisie n'est pas finie. Rend { conditions: { règle: booléen } }.
+   * les valeurs en cours de saisie, posées sur l'enregistrement existant quand il y en a un. Les
+   * compositions reçues (lignes en cours de saisie) remplacent, pour l'évaluation, les lignes de
+   * l'enregistrement, et les attributs calculés sont évalués sur elles. Une valeur illisible est tenue
+   * pour vide : la saisie n'est pas finie. Rien n'est enregistré. Rend { conditions: { règle: booléen } }.
    */
   conditions(session, refEcran, entree = {}) {
     const ecran = this.modele.screens[refEcran];
@@ -1135,23 +1163,88 @@ export class Moteur {
       for (const c of Object.values(corps.slots ?? {})) visiter(c);
     };
     visiter(ecran.content);
-    let donnees = {};
-    if (ecran.entity && regles.size) {
-      const e = this.entite(ecran.entity);
-      const brouillon = entree.id ? { ...this.visible(session, ecran.entity, entree.id).enr } : { id: this.magasin.nouvelIdentifiant() };
-      for (const [nom, brut] of Object.entries(entree)) {
-        const m = e.members[nom];
-        if (!m || m.hidden || nom.startsWith('_') || (m.kind === 'attribute' && m.computed) || m.composition) continue;
-        if (m.kind === 'relation' && !this.porteLaRelation(ecran.entity, nom, m)) continue;
-        const valeur = this.convertir(ecran.entity, nom, m, brut, []);
-        brouillon[nom] = valeur === undefined ? null : valeur;
-      }
-      donnees = this.vue(ecran.entity, brouillon, session);
+    if (!ecran.entity || !regles.size) {
+      return { conditions: Object.fromEntries([...regles].map((r) => [r, estVrai(this.appelerRegle(r, {}, {}, session))])) };
     }
-    return { conditions: Object.fromEntries([...regles].map((r) => [r, estVrai(this.appelerRegle(r, {}, donnees, session))])) };
+    const ref = ecran.entity;
+    const existant = entree.id !== undefined && entree.id !== null ? this.visible(session, ref, entree.id).enr : null;
+    let conditions;
+    // Le brouillon et ses lignes sont posés dans le magasin le temps de l'évaluation, puis tout est annulé.
+    const enCours = this.livraisonEnCours;
+    this.livraisonEnCours = true;
+    try {
+      this.magasin.transaction(() => {
+        const brouillon = this.brouillon(ref, existant, entree, session);
+        if (existant) this.magasin.remplacer(ref, brouillon);
+        else this.magasin.inserer(ref, brouillon);
+        const donnees = this.vue(ref, brouillon, session);
+        conditions = Object.fromEntries([...regles].map((r) => [r, estVrai(this.appelerRegle(r, {}, donnees, session))]));
+        throw new Probleme(200, 'essai-termine', '');
+      });
+    } catch (e) {
+      if (!(e instanceof Probleme) || e.code !== 'essai-termine') throw e;
+    } finally {
+      this.livraisonEnCours = enCours;
+    }
+    return { conditions };
   }
 
-  /** Enregistrement vierge avec les valeurs par défaut, pour un formulaire de création. */
+  /**
+   * Brouillon d'un enregistrement pour évaluer des conditions : l'enregistrement existant (ou un neuf,
+   * avec les valeurs par défaut des membres non reçus) et les valeurs reçues, converties sans contrôle
+   * de droits (une valeur illisible, un membre inconnu ou calculé sont ignorés). Les lignes des
+   * compositions reçues, avec les valeurs par défaut de leurs membres non reçus, sont écrites dans le
+   * magasin à la place des lignes existantes : à n'appeler que dans une transaction annulée.
+   */
+  brouillon(ref, existant, entree, session = SYSTEME) {
+    const e = this.entite(ref);
+    // Valeurs par défaut des membres absents de la saisie (une valeur par défaut en échec est tenue pour vide).
+    const parDefaut = (refE, enr, recus) => {
+      for (const [nom, m] of Object.entries(this.modele.entities[refE].members)) {
+        if (recus[nom] !== undefined || (m.kind === 'attribute' && m.computed) || (m.kind === 'relation' && !this.porteLaRelation(refE, nom, m))) continue;
+        let d;
+        try { d = this.defaut(refE, nom, m, enr, session); } catch { d = undefined; }
+        enr[nom] = d ?? (m.kind === 'relation' && !A_UN.has(m.relation) ? [] : null);
+      }
+    };
+    const brouillon = existant ? { ...existant } : { id: this.magasin.nouvelIdentifiant(), _version: 1, _deleted: false };
+    if (!existant) parDefaut(ref, brouillon, entree);
+    const lignes = {};
+    for (const [nom, brut] of Object.entries(entree)) {
+      const m = e.members[nom];
+      if (!m || m.hidden || nom.startsWith('_') || (m.kind === 'attribute' && m.computed)) continue;
+      if (m.composition) { if (Array.isArray(brut)) lignes[nom] = brut.filter(estObjet); continue; }
+      if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) continue;
+      const valeur = this.convertir(ref, nom, m, brut, []);
+      brouillon[nom] = valeur === undefined ? null : valeur;
+    }
+    for (const [nom, liste] of Object.entries(lignes)) {
+      const m = e.members[nom];
+      if (existant) for (const x of this.lies(ref, existant, nom, m)) this.magasin.retirer(m.target, x.id);
+      const enfant = this.modele.entities[m.target];
+      liste.forEach((ligne) => {
+        const enr = { id: this.magasin.nouvelIdentifiant(), _version: 1, _deleted: false };
+        parDefaut(m.target, enr, ligne);
+        for (const [n, brut] of Object.entries(ligne)) {
+          const x = enfant.members[n];
+          if (!x || x.hidden || n.startsWith('_') || n === m.inverse || (x.kind === 'attribute' && x.computed) || x.composition) continue;
+          if (x.kind === 'relation' && !this.porteLaRelation(m.target, n, x)) continue;
+          const valeur = this.convertir(m.target, n, x, brut, []);
+          enr[n] = valeur === undefined ? null : valeur;
+        }
+        enr[m.inverse] = brouillon.id;
+        this.magasin.inserer(m.target, enr);
+      });
+    }
+    return brouillon;
+  }
+
+  /**
+   * Enregistrement vierge avec les valeurs par défaut, pour un formulaire de création, et les
+   * permissions d'un enregistrement neuf à l'état initial (_allowed) : les transitions qui partent de
+   * l'état initial, sans approbation, que les rôles de l'utilisateur permettent ; leurs gardes ne sont
+   * pas évaluées (elles le seront sur la saisie, par …/validate?transition).
+   */
   defauts(session, ref) {
     const e = this.entite(ref);
     if (!session.systeme && !this.rolesSur(session, ref).some((r) => r.droits.create)) interdit(`vous ne pouvez pas créer de ${e.label.singular.toLowerCase()}`);
@@ -1166,18 +1259,27 @@ export class Moteur {
         sortie[nom] = cible ? { id: cible.id, _display: this.affichage(m.target, cible) } : null;
       } else sortie[nom] = d;
     }
+    sortie._allowed = { create: true, ...flux.transitionsALaCreation(this, session, ref) };
     return sortie;
   }
 
-  /** Valide un enregistrement sans l'enregistrer : { errors }. */
-  verifier(session, ref, entree) {
+  /**
+   * Valide un enregistrement sans l'enregistrer : { errors }. options.transition : création suivie de
+   * cette transition, jouée à blanc (les refus autres que de validation restent des refus).
+   */
+  verifier(session, ref, entree, { transition } = {}) {
     let erreurs = [];
+    const existant = estObjet(entree) && entree.id && this.magasin.lire(ref, entree.id);
+    if (transition !== undefined) {
+      if (!this.transitions.get(ref)?.has(transition)) mauvaiseRequete(`« ${transition} » n'est pas une transition de « ${this.entite(ref).name} »`);
+      if (existant) mauvaiseRequete('une transition ne s\'enchaîne qu\'à la création : un enregistrement existant se modifie, puis sa transition se valide à part');
+    }
     const enCours = this.livraisonEnCours;
     this.livraisonEnCours = true; // rien n'est livré : tout est annulé
     try {
       this.magasin.transaction(() => {
-        if (estObjet(entree) && entree.id && this.magasin.lire(ref, entree.id)) this.modifier(session, ref, entree.id, entree, { interne: false });
-        else this.creer(session, ref, entree);
+        if (existant) this.modifier(session, ref, entree.id, entree, { interne: false });
+        else this.creer(session, ref, entree, transition === undefined ? {} : { transition });
         throw new Probleme(200, 'essai-termine', '');
       });
     } catch (e) {
@@ -1262,6 +1364,48 @@ export class Moteur {
   }
 }
 
+/**
+ * Membres liés par chaque étape d'un assistant, dans l'ordre des étapes (étapes masquées comprises) :
+ * le premier segment de chaque bind (chaîne ou liste) d'un composant de l'étape, et la relation de chaque
+ * tableau (dont les bind désignent alors les membres des lignes). Un composant d'une autre entité
+ * (entity) ne lie rien. contenu : celui de l'écran tel que servi à l'utilisateur.
+ */
+export function etapesDeLAssistant(contenu) {
+  const etapes = [];
+  const lier = (n, membres) => {
+    if (Array.isArray(n)) { n.forEach((x) => lier(x, membres)); return; }
+    if (!estObjet(n)) return;
+    const corps = Object.values(n)[0];
+    if (!estObjet(corps)) { lier(corps, membres); return; }
+    if (typeof corps.relation === 'string') membres.add(corps.relation.split('.')[0]);
+    else if (corps.entity === undefined) for (const b of [].concat(corps.bind ?? [])) if (typeof b === 'string') membres.add(b.split('.')[0]);
+    lier(corps.content, membres);
+    for (const c of Object.values(corps.slots ?? {})) lier(c, membres);
+  };
+  const chercher = (n) => {
+    if (Array.isArray(n)) { n.forEach(chercher); return; }
+    if (!estObjet(n)) return;
+    const [nom] = Object.keys(n);
+    const corps = n[nom];
+    if (!estObjet(corps)) { chercher(corps); return; }
+    if (nom === 'wizard' || nom === 'wf-wizard') {
+      for (const enfant of [].concat(corps.content ?? [])) {
+        if (!estObjet(enfant)) continue;
+        const [k] = Object.keys(enfant);
+        if (k !== 'step' && k !== 'wf-step') continue;
+        const membres = new Set();
+        lier(enfant[k]?.content, membres);
+        etapes.push(membres);
+      }
+      return;
+    }
+    chercher(corps.content);
+    for (const c of Object.values(corps.slots ?? {})) chercher(c);
+  };
+  chercher(contenu);
+  return etapes;
+}
+
 // Complété ci-dessous : méthodes de mise en service.
 Object.assign(Moteur.prototype, {
   /** Déclenche une transition et rend l'enregistrement tel que le voit l'utilisateur. */
@@ -1295,6 +1439,43 @@ Object.assign(Moteur.prototype, {
       this.livraisonEnCours = enCours;
     }
     return { errors: erreurs };
+  },
+
+  /**
+   * Validation d'une étape d'un assistant (POST /api/screens/{module}/{écran}/validate?step=n,
+   * docs/contrat-api.md, « Validation d'une étape ») : la création (ou la modification) jouée à blanc
+   * comme …/validate, puis les seules erreurs jugeables à l'étape n. Chaque erreur porte son étape step :
+   * la plus grande étape parmi les membres qu'elle cite qui sont liés dans l'écran, null s'ils sont
+   * inconnus ou qu'aucun n'est lié ; rendues : step ≤ n, et à la dernière étape celles dont step est null.
+   */
+  validerEtape(session, refEcran, step, corps) {
+    const ecran = this.modele.screens[refEcran];
+    if (!ecran) introuvable(`écran inconnu : ${refEcran}`);
+    if (!session.systeme && !this.fonctionnalitesDe(session).has(ecran.feature)) interdit(`vous n'avez pas accès à l'écran « ${ecran.title} »`);
+    if (ecran.template !== 'wizard' || !ecran.entity) mauvaiseRequete(`l'écran « ${ecran.title} » n'est pas un assistant : il n'a pas d'étapes`);
+    const etapes = etapesDeLAssistant(filtrerContenu(ecran.content, new Set(session.roles ?? [])));
+    const texte = step === undefined || step === null ? '' : String(step).trim();
+    const n = /^[0-9]+$/.test(texte) ? Number(texte) : NaN;
+    if (!Number.isInteger(n) || n < 1 || n > etapes.length) mauvaiseRequete(`step : un numéro d'étape de 1 à ${etapes.length} est attendu`);
+    if (!estObjet(corps)) mauvaiseRequete('le corps de la requête est un objet JSON');
+    const ref = ecran.entity;
+    const e = this.modele.entities[ref];
+    // Étape d'un membre : la première qui le lie.
+    const etapeDe = new Map();
+    etapes.forEach((membres, i) => { for (const nom of membres) if (!etapeDe.has(nom)) etapeDe.set(nom, i + 1); });
+    const { errors } = this.verifier(session, ref, corps);
+    const sortie = [];
+    for (const erreur of errors) {
+      let cites = erreur[CITES];
+      if (cites === undefined) cites = erreur.path ? [erreur.path.split('.')[0]] : null;
+      let etape = null;
+      if (cites !== null) {
+        const rangs = cites.filter((nom) => e.members[nom] && etapeDe.has(nom)).map((nom) => etapeDe.get(nom));
+        etape = rangs.length ? Math.max(...rangs) : null;
+      }
+      if (etape === null ? n === etapes.length : etape <= n) sortie.push({ ...erreur, step: etape });
+    }
+    return { errors: sortie };
   },
 
   /** Dépose un fichier : { name, contentType, content (base64), entity, attribute } → { id, name, size, contentType }. */

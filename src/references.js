@@ -144,6 +144,7 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/steps/*/filter', 'regle'),
     ref('/scenarios/*/steps/*/aggregate/entity', 'entite'),
     ref('/scenarios/*/steps/*/aggregate/filter', 'regle'),
+    ref('/scenarios/*/steps/*/expect/errors/*/rule', 'regle'),
     ref('/scenarios/{s}/steps/{e}/aggregate/group', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
     ref('/scenarios/{s}/steps/{e}/aggregate/measure', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
     ref('/scenarios/{s}/steps/{e}/aggregate/sort', 'tri', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
@@ -434,6 +435,28 @@ export function renommerDansEspace(espace, cible) {
     return ecran;
   };
 
+  /** Entité d'un écran du module désigné par son id (étape validate d'un scénario), ou null. */
+  const entiteDeLEcran = (moduleFichier, screen) => {
+    for (const [f, doc] of espace.fichiers) {
+      const { sorte, module: mod } = sorteDeFichier(f);
+      if (sorte === 'screen' && mod === moduleFichier && doc?.id === screen) return typeof doc.entity === 'string' ? resoudre(doc.entity, moduleFichier) : null;
+    }
+    return null;
+  };
+
+  /** Chemin d'une erreur de validation (« lignes.2.quantite ») : les rangs de ligne gardent l'entité de la composition. */
+  const reecrireCheminDErreur = (chemin, depart) => {
+    const morceaux = chemin.split('.');
+    let courante = depart;
+    let change = false;
+    for (let i = 0; i < morceaux.length && courante; i++) {
+      if (/^[0-9]+$/.test(morceaux[i])) continue;
+      if (entiteCible(courante) && morceaux[i] === cible.ancien) { morceaux[i] = cible.nouveau; change = true; }
+      courante = cibleDe(courante, morceaux[i]);
+    }
+    return change ? morceaux.join('.') : null;
+  };
+
   /** Entité d'un composant agrégé désigné par un scénario ({ screen, component }) : écran du module, composant d'id donné. */
   const entiteDuComposantCite = (moduleFichier, { screen, component }) => {
     if (typeof screen !== 'string' || typeof component !== 'string') return null;
@@ -580,7 +603,15 @@ export function renommerDansEspace(espace, cible) {
                 return;
               }
               if (etape.create ?? etape.list) visee = resoudre(etape.create ?? etape.list, moduleFichier);
+              else if (etape.validate) visee = etape.on !== undefined ? entiteDe(etape.on) : entiteDeLEcran(moduleFichier, etape.validate.screen);
               else visee = entiteDe(etape.update ?? etape.delete ?? etape.read ?? etape.on);
+              // Erreurs attendues d'une validation d'étape : leur chemin part de l'entité de l'écran.
+              if (etape.validate && visee) {
+                (etape.expect?.errors ?? []).forEach((erreur, j) => {
+                  const nouveau = typeof erreur?.path === 'string' && erreur.path ? reecrireCheminDErreur(erreur.path, visee) : null;
+                  if (nouveau) noter(fichier, [...base, 'expect', 'errors', String(j), 'path'], erreur.path, nouveau);
+                });
+              }
               if (etape.create && etape.name) noms.set(etape.name, visee);
               if (!visee || etape.emit !== undefined) return;
               reecrireValeurs(fichier, etape.with, visee, [...base, 'with']);

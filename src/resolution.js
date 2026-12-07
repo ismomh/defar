@@ -537,6 +537,7 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
               if (a.filter) a.filter = qualifierRegle(M, a.filter);
               etape.aggregate = a;
             }
+            for (const cle of ['calendar', 'validate']) if (etape[cle]) etape[cle] = { ...etape[cle], screen: `${M}:${etape[cle].screen}` };
             if (etape.filter) etape.filter = qualifierRegle(M, etape.filter);
             if (etape.expect) {
               const x = { ...etape.expect };

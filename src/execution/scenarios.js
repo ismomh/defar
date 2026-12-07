@@ -4,6 +4,7 @@
 import { lireHeure, lireInstant } from '../operateurs.js';
 import { estObjet } from './commun.js';
 import { composantParId } from '../agregats.js';
+import { lirePeriode, requeteCalendrier, ordonnerLignes, valeurDuChemin } from '../calendrier.js';
 
 /** Transport direct : appelle le routeur du moteur de référence. */
 export const transportLocal = (api) => async (methode, chemin, { requete = {}, corps = null, persona = null } = {}) => (
@@ -156,6 +157,65 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       return erreurs;
     };
 
+    /** Membre au bout d'un chemin (à travers des relations vers un enregistrement), ou null. */
+    const membreAuBout = (ref, chemin) => {
+      let e = modele.entities[ref];
+      let m = null;
+      for (const segment of String(chemin).split('.')) {
+        m = e?.members[segment] ?? null;
+        if (!m) return null;
+        e = m.kind === 'relation' ? modele.entities[m.target] : null;
+      }
+      return m;
+    };
+
+    /**
+     * Lignes d'un planning (docs/metamodele.md, « Calendrier ») : les valeurs de lane présentes dans les
+     * éléments chargés, dans l'ordre des groupes d'un agrégat, « Non renseigné » (null) en dernier. Chacune
+     * s'écrit par la clé métier (ou { ref }) d'une relation, le code d'une énumération, la valeur, ou null.
+     */
+    const comparerLignes = async (attendues, { ref, corps }, items) => {
+      if (typeof corps.lane !== 'string') return ['lanes : le calendrier n\'a pas de lignes (lane)'];
+      const m = membreAuBout(ref, corps.lane);
+      const membre = m ? { kind: m.kind, type: m.type, enum: m.enum ? (modele.enums[m.enum]?.values ?? []).map((x) => x.code) : undefined } : null;
+      const lignes = ordonnerLignes(membre, items.map((item) => valeurDuChemin(item, corps.lane)));
+      const montrer = (v) => (estObjet(v) ? v._display ?? v.id : ecrire(v));
+      const resume = lignes.map(montrer).join(', ') || 'aucune';
+      if (lignes.length !== attendues.length) return [`lignes : attendu ${attendues.length}, obtenu ${lignes.length} (${resume})`];
+      const erreursLignes = [];
+      for (const [i, attendue] of attendues.entries()) {
+        const observee = lignes[i];
+        let egal;
+        if (attendue === null || observee === null) egal = attendue === observee;
+        else if (estObjet(observee)) {
+          egal = estRef(attendue) ? observee.id === noms.get(attendue.ref)?.id : observee.id === (await cible({ entity: m.target, key: attendue })).id;
+        } else egal = attendue === observee;
+        if (!egal) erreursLignes.push(`ligne ${i + 1} : attendu ${ecrire(attendue)}, obtenu ${montrer(observee)} (${resume})`);
+      }
+      return erreursLignes;
+    };
+
+    /**
+     * Erreurs d'une validation d'étape : ensemble exact. Chaque erreur attendue ne compare que ce qu'elle
+     * cite (path, code, rule avec ou sans module, step).
+     */
+    const comparerErreurs = (attendues, obtenues) => {
+      const reste = [...obtenues];
+      const manquantes = [];
+      const convient = (a, o) => (a.path === undefined || a.path === o.path)
+        && (a.code === undefined || a.code === o.code)
+        && (a.rule === undefined || (typeof o.rule === 'string' && (o.rule === a.rule || o.rule.split(':').pop() === a.rule)))
+        && (a.step === undefined || a.step === (o.step ?? null));
+      for (const a of attendues) {
+        const i = reste.findIndex((o) => convient(a, o));
+        if (i < 0) manquantes.push(a);
+        else reste.splice(i, 1);
+      }
+      const decrire = (l) => l.map((o) => (o.rule ? `${o.rule}` : `${o.path}:${o.code}`) + (o.step !== undefined ? ` (étape ${o.step})` : '')).join(', ') || 'aucune';
+      if (!manquantes.length && !reste.length) return [];
+      return [`erreurs attendues : ${decrire(attendues)} ; obtenues : ${decrire(obtenues)}`];
+    };
+
     async function jouerEtape(etape) {
       const erreurs = [];
       const x = etape.expect ?? {};
@@ -163,10 +223,11 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       let reponse;
       let observee = null; // instance sur laquelle portent values et awaiting
       let action;
+      let calendrier = null; // calendrier lu : { ref, corps } (lignes du planning)
 
       if (etape.create) {
-        action = `create ${etape.create}`;
-        reponse = await appel('POST', cheminDe(etape.create), { persona, corps: await valeursPour(etape.create, etape.with) });
+        action = `create ${etape.create}${etape.transition ? ` puis ${etape.transition}` : ''}`;
+        reponse = await appel('POST', cheminDe(etape.create), { persona, corps: await valeursPour(etape.create, etape.with), requete: etape.transition ? { transition: etape.transition } : {} });
         if (reponse.status < 300) {
           observee = { entity: etape.create, id: reponse.corps.id };
           if (etape.name) noms.set(etape.name, observee);
@@ -218,6 +279,42 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
             requete: { group: joindre(def.group), measure: joindre(def.measure), sort: joindre(def.sort), limit: def.limit, filter: def.filter ? ecrire({ rule: def.filter }) : undefined },
           });
         }
+      } else if (etape.calendar) {
+        const c = etape.calendar;
+        action = `calendar ${c.screen} › ${c.component} (${c.period})`;
+        const refEcran = c.screen.includes(':') ? c.screen : `${scenario.module}:${c.screen}`;
+        const meta = await appel('GET', '/api/meta/app', { persona });
+        calendrier = null;
+        if (meta.status >= 400) reponse = meta;
+        else {
+          // Forme écran : le calendrier tel que /api/meta/app le sert au persona (absent : refus forbidden).
+          const ecran = meta.corps?.screens?.[refEcran];
+          const trouve = ecran ? composantParId(ecran.content, c.component) : null;
+          const periode = lirePeriode(c.period);
+          if (!periode) throw new Error(`période illisible : ${c.period}`);
+          if (!trouve || trouve.corps.from === undefined) {
+            reponse = { status: 403, corps: { code: 'forbidden', detail: `le calendrier « ${c.component} » de l'écran « ${c.screen} » n'est pas servi à ${persona}`, errors: [] } };
+          } else {
+            const corps = trouve.corps;
+            const ref = corps.entity ?? ecran.entity;
+            const membres = modele.entities[ref]?.members ?? {};
+            const r = requeteCalendrier(corps, membres, periode);
+            reponse = await appel('GET', cheminDe(ref), { persona, requete: { size: r.size, sort: r.sort, fields: r.fields.join(','), filter: ecrire(r.filter) } });
+            calendrier = { ref, corps };
+          }
+        }
+      } else if (etape.validate) {
+        const v = etape.validate;
+        action = `validate ${v.screen} › étape ${v.step}`;
+        const refEcran = v.screen.includes(':') ? v.screen : `${scenario.module}:${v.screen}`;
+        const ref = modele.screens[refEcran]?.entity;
+        if (!ref) throw new Error(`« ${v.screen} » n'est pas un écran du module ${scenario.module}`);
+        const corps = await valeursPour(ref, etape.with);
+        if (etape.on !== undefined) {
+          observee = await cible(etape.on);
+          corps.id = observee.id;
+        }
+        reponse = await appel('POST', `/api/screens/${refEcran.replace(':', '/')}/validate`, { persona, corps, requete: { step: v.step } });
       } else if (etape.wait) {
         action = `wait ${etape.wait}`;
         reponse = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
@@ -295,6 +392,14 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           if (x.rows) erreurs.push(...await comparerRangees(x.rows, vu));
         }
       }
+      if (x.lanes) {
+        if (!calendrier || !Array.isArray(vu?.items)) erreurs.push('lanes : la réponse n\'est pas un calendrier');
+        else erreurs.push(...await comparerLignes(x.lanes, calendrier, vu.items));
+      }
+      if (x.errors) {
+        if (!Array.isArray(vu?.errors)) erreurs.push('errors : la réponse n\'est pas une validation');
+        else erreurs.push(...comparerErreurs(x.errors, vu.errors));
+      }
       if (x.notified && !memesElements(x.notified, notifies)) {
         const lister = (l) => l.map((n) => `${n.template} → ${n.to}`).join(', ') || 'aucune';
         erreurs.push(`notifications attendues : ${lister(x.notified)} ; produites : ${lister(notifies)}`);
@@ -315,7 +420,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       try {
         resultat = await jouerEtape(etape);
       } catch (e) {
-        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
+        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
       }
       etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs });
       // Une étape en échec fausse les suivantes : le scénario s'arrête là.

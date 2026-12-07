@@ -79,7 +79,12 @@ describe('calendrier (gestion-salles)', () => {
     ['from sur un tableau', (p) => { ecranDe(p, 'reservations', 'valider-reservation', 'reservation-validation').content[1].columns.content[0].table.from = 'debut'; },
       'calendrier-composant', 'modules/reservations/features/valider-reservation/screens/reservation-validation.json', '/content/1/columns/content/0/table/from'],
     ['deux calendriers dans l\'écran', (p) => { planning(p).content.push({ calendar: { from: 'debut' } }); }, 'calendrier-absent', PLANNING, '/content/2/calendar'],
-    ['écran calendar sans calendrier', (p) => { planning(p).content[1] = { table: { bind: ['objet'], filter: 'reservationsPlanifiees' } }; }, 'calendrier-absent', PLANNING, '/content'],
+    ['écran calendar sans calendrier', (p) => {
+      planning(p).content[1] = { table: { bind: ['objet'], filter: 'reservationsPlanifiees' } };
+      // Les scénarios qui lisent ce calendrier sont retirés : ils produiraient leurs propres anomalies (composant-introuvable).
+      const sc = p.modules.get('reservations').features.get('valider-reservation').scenarios.document;
+      sc.scenarios = sc.scenarios.filter((s) => !s.steps.some((e) => e.calendar));
+    }, 'calendrier-absent', PLANNING, '/content'],
     ['attribut de maquette ignoré', (p) => { calPlanning(p).today = '2027-01-04'; }, 'valeur-ignoree', PLANNING, `${CAL}/today`, 'avertissement'],
     ['début illisible par le directeur', (p) => {
       p.modules.get('reservations').roles.roles.directeur.entities.Reservation = { access: 'read', attributes: { debut: 'none' } };

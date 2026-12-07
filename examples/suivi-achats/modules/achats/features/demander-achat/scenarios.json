@@ -277,6 +277,88 @@
           "with": { "objet": "Stylos", "categorie": "FOUR", "dateBesoin": "2027-02-01" }, "expect": { "refused": "required" } },
         { "label": "Les listes de référence lui restent lisibles", "as": "awa", "list": "CategorieAchat", "expect": { "count": 4 } }
       ]
+    },
+    {
+      "id": "assistant-etapes",
+      "label": "L'assistant de demande d'achat vérifie chaque étape avant de passer à la suivante, sans rien enregistrer",
+      "steps": [
+        { "label": "Étape « Besoin » sans objet : seul l'objet manque", "as": "awa", "validate": { "screen": "demande-assistant", "step": 1 },
+          "with": { "categorie": "MOB", "dateBesoin": "2027-02-01" },
+          "expect": { "errors": [{ "path": "objet", "code": "required", "step": 1 }] } },
+        { "label": "Une demande urgente se justifie dès l'étape « Besoin »", "as": "awa", "validate": { "screen": "demande-assistant", "step": 1 },
+          "with": { "objet": "Chaises de réunion", "categorie": "MOB", "dateBesoin": "2027-02-01", "urgence": "URGENTE" },
+          "expect": { "errors": [{ "path": "justification", "code": "requiredIf" }] } },
+        { "label": "Le plafond de la catégorie porte sur les lignes : il n'est pas jugé à l'étape « Besoin »", "as": "awa", "validate": { "screen": "demande-assistant", "step": 1 },
+          "with": { "objet": "Serveurs de fichiers", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Serveur", "quantite": 4, "unite": "U", "prixUnitaire": 1000000 } ] },
+          "expect": { "errors": [] } },
+        { "label": "… mais à l'étape « Lignes »", "as": "awa", "validate": { "screen": "demande-assistant", "step": 2 },
+          "with": { "objet": "Serveurs de fichiers", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Serveur", "quantite": 4, "unite": "U", "prixUnitaire": 1000000 } ] },
+          "expect": { "errors": [{ "rule": "plafondCategorie", "step": 2 }] } },
+        { "label": "Une quantité nulle est une erreur de l'étape « Lignes »", "as": "awa", "validate": { "screen": "demande-assistant", "step": 2 },
+          "with": { "objet": "Chaises de réunion", "categorie": "MOB", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Chaise", "quantite": 12, "unite": "U", "prixUnitaire": 25000 },
+            { "designation": "Table", "quantite": 0, "unite": "U", "prixUnitaire": 90000 } ] },
+          "expect": { "errors": [{ "path": "lignes.1.quantite", "code": "greaterThan", "step": 2 }] } },
+        { "label": "Rien n'a été enregistré", "as": "awa", "list": "DemandeAchat", "expect": { "count": 0 } }
+      ]
+    },
+    {
+      "id": "assistant-soumission",
+      "label": "L'assistant crée la demande et la soumet d'un seul geste ; au moindre refus, rien n'est créé",
+      "steps": [
+        { "label": "Soumettre la demande depuis l'assistant : créée, soumise et envoyée au chef de service", "as": "awa", "create": "DemandeAchat", "transition": "soumettre", "name": "chaises",
+          "with": { "objet": "Chaises de réunion", "categorie": "MOB", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Chaise", "quantite": 12, "unite": "U", "prixUnitaire": 25000 } ] },
+          "expect": { "values": { "statut": "SOUMISE", "dateSoumission": "2027-01-04", "total": 300000 }, "awaiting": ["moussa"],
+                      "notified": [{ "to": "moussa", "template": "approval-requested" }], "emitted": [], "can": ["annuler"], "cannot": ["update", "soumettre"] } },
+        { "label": "Sans ligne, la demande n'est pas soumissible : refusée", "as": "awa", "create": "DemandeAchat", "transition": "soumettre",
+          "with": { "objet": "Tables de réunion", "categorie": "MOB", "dateBesoin": "2027-02-01" },
+          "expect": { "refused": "soumissible" } },
+        { "label": "… et rien n'a été créé", "as": "awa", "list": "DemandeAchat", "search": "Tables de réunion", "expect": { "count": 0 } },
+        { "label": "Enregistrée en brouillon, la même demande ne se soumet pas encore", "as": "awa", "create": "DemandeAchat", "name": "tables",
+          "with": { "objet": "Tables de réunion", "categorie": "MOB", "dateBesoin": "2027-02-01" },
+          "expect": { "values": { "statut": "BROUILLON" }, "cannot": ["soumettre"] } }
+      ]
+    },
+    {
+      "id": "assistant-limites",
+      "label": "Créer et soumettre d'un seul geste applique tous les contrôles de la soumission",
+      "holdout": true,
+      "steps": [
+        { "label": "Urgente sans justification", "as": "awa", "create": "DemandeAchat", "transition": "soumettre",
+          "with": { "objet": "Imprimante de secours", "categorie": "INFO", "dateBesoin": "2027-02-01", "urgence": "URGENTE", "lignes": [
+            { "designation": "Imprimante", "quantite": 1, "unite": "U", "prixUnitaire": 250000 } ] },
+          "expect": { "refused": "requiredIf" } },
+        { "label": "Besoin dans trois jours ouvrés, sans urgence", "as": "awa", "create": "DemandeAchat", "transition": "soumettre",
+          "with": { "objet": "Imprimante de secours", "categorie": "INFO", "dateBesoin": "2027-01-07", "lignes": [
+            { "designation": "Imprimante", "quantite": 1, "unite": "U", "prixUnitaire": 250000 } ] },
+          "expect": { "refused": "soumissible" } },
+        { "label": "Une transition qui ne part pas du brouillon", "as": "awa", "create": "DemandeAchat", "transition": "viser",
+          "with": { "objet": "Imprimante de secours", "categorie": "INFO", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Imprimante", "quantite": 1, "unite": "U", "prixUnitaire": 250000 } ] },
+          "expect": { "refused": "transition-not-available" } },
+        { "label": "Rien n'a été créé", "as": "awa", "list": "DemandeAchat", "expect": { "count": 0 } }
+      ]
+    },
+    {
+      "id": "assistant-doublon-a-la-fin",
+      "label": "Une règle à implémenter ne se juge qu'à la dernière étape de l'assistant",
+      "holdout": true,
+      "covers": ["rules.lignesSansDoublon"],
+      "steps": [
+        { "as": "awa", "validate": { "screen": "demande-assistant", "step": 2 },
+          "with": { "objet": "Papier", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Ramette A4", "quantite": 10, "unite": "U", "prixUnitaire": 3500 },
+            { "designation": "ramette  a4", "quantite": 5, "unite": "U", "prixUnitaire": 3500 } ] },
+          "expect": { "errors": [] } },
+        { "as": "awa", "validate": { "screen": "demande-assistant", "step": 4 },
+          "with": { "objet": "Papier", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [
+            { "designation": "Ramette A4", "quantite": 10, "unite": "U", "prixUnitaire": 3500 },
+            { "designation": "ramette  a4", "quantite": 5, "unite": "U", "prixUnitaire": 3500 } ] },
+          "expect": { "errors": [{ "rule": "lignesSansDoublon", "step": null }] } }
+      ]
     }
   ]
 }

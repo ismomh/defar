@@ -185,7 +185,7 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée', { skip: rai
     await page.getByText('Énoncé du besoin').waitFor();
     await page.locator('wf-button[data-action="scenarios-jouer"]').click();
     await page.getByText('Scénarios joués le').waitFor({ timeout: 20000 });
-    assert.ok(await page.getByText('24 verts, 0 rouges').count() === 1);
+    assert.ok(await page.getByText('26 verts, 0 rouges').count() === 1);
     await page.locator('wf-tab[label^="Hypothèses"]').evaluate((e) => e.closest('wf-tabs').querySelector(`wf-tab[label^="Hypothèses"]`));
     await page.locator('wf-button[data-action="hypothese-confirmer"][data-hypothese="H1"]').evaluate((b) => b.click());
     await page.getByText('Hypothèse H1 confirmée').waitFor();

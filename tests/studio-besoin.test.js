@@ -73,7 +73,7 @@ describe('page « Besoin »', () => {
       const avant = (await appeler('GET', '/api/besoin')).corps;
       assert.equal(avant.present, true);
       assert.match(avant.enonce, /demandes de congés/);
-      assert.equal(avant.exigences.length, 14);
+      assert.equal(avant.exigences.length, 15);
       assert.equal(avant.joue, null);
       assert.ok(avant.exigences.every((e) => e.verdict === 'non jouée'));
       const e1 = avant.exigences[0];
@@ -83,10 +83,10 @@ describe('page « Besoin »', () => {
 
       const joue = (await appeler('POST', '/api/scenarios/jouer', {})).corps;
       assert.equal(joue.joue.valide, true);
-      assert.equal(joue.scenarios.length, 24);
+      assert.equal(joue.scenarios.length, 26);
       assert.ok(joue.scenarios.every((s) => s.ok === true), JSON.stringify(joue.scenarios.filter((s) => !s.ok)));
-      assert.equal(joue.compteurs.couvertes, 14);
-      assert.equal((await appeler('GET', '/api/besoin')).corps.compteurs.couvertes, 14, 'résultats gardés tant que le modèle ne change pas');
+      assert.equal(joue.compteurs.couvertes, 15);
+      assert.equal((await appeler('GET', '/api/besoin')).corps.compteurs.couvertes, 15, 'résultats gardés tant que le modèle ne change pas');
       const un = (await appeler('POST', '/api/scenarios/jouer', { scenario: 'demande-nominale' })).corps;
       assert.equal(un.scenarios.find((s) => s.id === 'conges:demande-nominale').ok, true);
 
@@ -109,7 +109,7 @@ describe('page « Besoin »', () => {
       assert.equal(apres.hypotheses.find((h) => h.id === 'H1').statut, 'confirmée');
       assert.equal(apres.hypotheses.find((h) => h.id === 'H2').statut, 'rejetée');
       assert.equal(apres.compteurs.rejetees, 1);
-      assert.equal(apres.compteurs.couvertes, 14, 'décider d\'une hypothèse ne change pas le comportement : les résultats restent');
+      assert.equal(apres.compteurs.couvertes, 15, 'décider d\'une hypothèse ne change pas le comportement : les résultats restent');
       assert.equal((await appeler('POST', '/api/hypotheses/H1/rejeter', {})).status, 400);
       assert.equal((await appeler('GET', '/api/projet')).corps.validation.valide, true);
     } finally { await studio.fermer(); }

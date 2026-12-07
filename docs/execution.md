@@ -165,11 +165,21 @@ Le tableau reçu **remplace** les enfants : avec un `id` connu, l'enfant est mod
 
 ### Validation sans enregistrement — `POST …/validate`
 
-La création (ou, avec un `id` existant, la modification) est jouée puis **entièrement annulée**, sans livraison d'événements. Rend `{ "errors": [...] }` pour un refus `422` ; tout autre refus (`400`, `403`, `409`) est rendu tel quel.
+La création (ou, avec un `id` existant, la modification) est jouée puis **entièrement annulée**, sans livraison d'événements. Rend `{ "errors": [...] }` pour un refus `422` ; tout autre refus (`400`, `403`, `409`) est rendu tel quel. Avec `?transition=t`, c'est la création suivie de la transition qui est jouée (voir « Création suivie d'une transition ») ; un `id` existant est alors refusé (`400`).
+
+### Création suivie d'une transition — `POST …?transition=t`
+
+Contrat : [`contrat-api.md`, « Création suivie d'une transition »](contrat-api.md#création-suivie-dune-transition). Dans l'ordre :
+
+1. Transition connue parmi celles des workflows de l'entité (`400`), avant le droit de création.
+2. Création, contrôles 1 à 5 de « Création » (valeurs par défaut, validation), puis périmètre ; événement `created` émis, circuits de l'état initial ouverts.
+3. Dans la même transaction : état de départ contenant l'état de l'enregistrement créé (`409`), transition à approbation refusée (`403`, `transition-forbidden`), puis les contrôles et les effets d'une transition ordinaire (voir « Déclencher une transition » : permission, garde, attributs exigés lus sur l'enregistrement créé, validation dans le nouvel état, `set`, notifications, `emit`, circuits de l'état atteint).
+4. Au moindre refus, tout est annulé : ni enregistrement, ni événement, ni notification.
+5. Livraison des événements (création, puis transition) ; réponse `201` : l'enregistrement tel que le voit l'utilisateur, ou `{ id }` s'il ne le voit plus.
 
 ### Valeurs par défaut — `GET …/defaults`
 
-Pour chaque membre non caché, non calculé, porté par l'entité : sa valeur par défaut (état initial pour l'attribut d'état ; expression évaluée pour l'utilisateur, dans l'ordre des membres, chaque défaut voyant les précédents), une relation servie `{ id, _display }`, `null` pour une relation vers plusieurs sans défaut (pas de liste vide). Exige le droit de création.
+Pour chaque membre non caché, non calculé, porté par l'entité : sa valeur par défaut (état initial pour l'attribut d'état ; expression évaluée pour l'utilisateur, dans l'ordre des membres, chaque défaut voyant les précédents), une relation servie `{ id, _display }`, `null` pour une relation vers plusieurs sans défaut (pas de liste vide). Exige le droit de création. Plus `_allowed` d'un enregistrement neuf : `{ create: true, transitions, unavailable }` (`workflow.js`, `transitionsALaCreation`) — transitions dont `from` contient l'état initial de leur workflow, sans `approval`, dont un des `roles` est un rôle de l'utilisateur sur l'entité (sans `roles` : un de ses rôles a `update`) ; gardes non évaluées ; pour les autres, `state` ou `forbidden`, dans l'ordre des workflows puis des transitions.
 
 ## Validation
 
@@ -287,7 +297,11 @@ Un **circuit** s'ouvre quand l'enregistrement entre dans l'état de départ d'un
 
 ### Tâches — `GET /api/tasks`
 
-Une tâche par étape `pending` dont l'utilisateur est approbateur, sur un enregistrement vivant ; `id` = `<circuit>.<rang de l'étape>` ; triées par ouverture de l'étape. `late` : délai de l'étape dépassé ; `screen` : l'écran d'une fonctionnalité de l'utilisateur qui affiche l'entité, de préférence un `form` ou `detail`, puis `masterDetail`, puis un autre, puis `list`.
+Une tâche par étape `pending` dont l'utilisateur est approbateur, sur un enregistrement vivant ; `id` = `<circuit>.<rang de l'étape>` ; triées par ouverture de l'étape. `late` : délai de l'étape dépassé ; `screen` : l'écran d'une fonctionnalité de l'utilisateur qui affiche l'entité (voir « Écran d'un enregistrement »).
+
+### Écran d'un enregistrement
+
+Pour ouvrir un enregistrement (tâche, rangée d'une liste sans `screen`), parmi les écrans de l'entité (`entity` de l'écran) des fonctionnalités de l'utilisateur, on prend le premier selon le rang du modèle d'écran : `form` et `detail` 0, `masterDetail` 1, `wizard` 2, `list` 3, tous les autres (`dashboard`, `calendar`…) 4 ; à rang égal, l'ordre du modèle résolu (`workflow.js`, `rangEcran`). Le client web suit la même règle : un enregistrement existant ne s'ouvre dans un assistant que s'il n'y a pas de formulaire, jamais dans un calendrier.
 
 ## Événements
 
@@ -314,6 +328,15 @@ Sources de notifications : actions `notify` des transitions, réactions `notify`
 
 - `POST /api/files` : le routeur reçoit `{ name, contentType, content (base64), entity?, attribute? }` ; le serveur HTTP y convertit un envoi `multipart/form-data` (champ `file`). `name` est un texte non vide (`400` sinon). Avec `entity` et `attribute`, `accept` (le `contentType` reçu doit être l'un des types MIME listés, comparé tel quel : casse et paramètres compris, `IMAGE/PNG` ou `image/png; q=1` ne valent pas `image/png`) et `maxSize` (`B`, `KB`, `MB`, `GB`, multiples de 1024) sont contrôlés (`422`, codes `format` et `max`). Un fichier se lit (`GET /api/files/{id}`) par celui qui l'a déposé, ou par qui peut lire un enregistrement vivant qui le référence dans un attribut lisible.
 - `POST /api/screens/{module}/{écran}/conditions` : écran connu (`404`) et accessible (`403`) ; les règles citées par un `when` du contenu sont évaluées sur un brouillon (enregistrement existant si `id`, valeurs reçues posées dessus, une valeur illisible tenue pour vide). Un `id` non nul doit désigner un enregistrement existant et visible de l'utilisateur, sinon `404` (comme `visible`).
+
+## Modèles d'écran : calendrier et assistant
+
+Spécification de l'analyste : [`metamodele.md`](metamodele.md), « Calendrier » et « Assistant » ; contrat : [`contrat-api.md`](contrat-api.md), « Calendrier », « Validation d'une étape », « Conditions d'affichage ».
+
+- **Calendrier dans `/api/meta/app`** (`meta.js`, `placable`) : un composant `calendar` est retiré si l'utilisateur n'a aucun rôle sur son entité (`entity` du composant, sinon de l'écran), si le premier membre de `from` ou de `to` a le niveau `none` pour l'un de ses rôles sur l'entité (même règle que les agrégats, `premierIllisible`), ou si `lane` n'est lisible par aucun de ses rôles (premier membre ; la suite du chemin comme pour un filtre de liste, `suiteIllisible`). Un `step` n'est jamais retiré ; ses composants à `roles` le sont comme ailleurs.
+- **Lecture d'un calendrier** : aucun appel propre ; le module commun `src/calendrier.js` (`fenetre`, `filtreDeFenetre`, `requeteCalendrier`, `joursDElement`, `comparerElements`, `empiler`, `ordonnerLignes`, `rangCouleur`) calcule la requête de liste et l'affichage, pour l'exécuteur de scénarios et les maquettes ; il est figé par `tests/vecteurs/calendrier.json`, que le client et toute cible rejouent.
+- **Conditions avec compositions** (`moteur.js`, `conditions`, `brouillon`) : dans une transaction annulée, le brouillon (enregistrement existant, ou neuf avec les valeurs par défaut des membres non reçus) reçoit les valeurs converties sans contrôle (une valeur illisible vaut vide) ; les lignes reçues d'une composition remplacent ses lignes (valeurs par défaut des membres de ligne non reçus) ; les règles des `when` sont évaluées sur la vue du brouillon, attributs calculés compris ; puis tout est annulé.
+- **Validation d'une étape** (`moteur.js`, `validerEtape`, `etapesDeLAssistant`) : les membres de chaque étape sont lus dans le contenu servi (après retrait des composants à `roles`) ; la validation à blanc est celle de `…/validate` ; chaque erreur de `valider` garde, hors de sa forme JSON, les **membres enregistrés qu'elle cite** (`CITES` : le membre d'une erreur de membre ; pour une contrainte, ses `field`, `than`, `fields` et les variables de `expr` et `when`, chaque attribut calculé remplacé par ses `dependances`, de proche en proche ; pour une règle à expression, ses variables ; `null`, c'est-à-dire inconnus, dès qu'un calcul ou une règle à implémenter, ou l'opérateur `rule`, intervient) ; une erreur sans cette information (erreur d'une ligne, valeur mal formée) cite le premier segment de son chemin. Les noms qui ne sont pas des membres de l'entité sont ignorés. `step` = la plus grande étape des membres cités liés dans l'écran (étape d'un membre : la première qui le lie, premier segment d'un `bind` d'un composant sans `entity`, ou `relation`), `null` sinon ; rendues : `step ≤ n`, plus les `step: null` à la dernière étape.
 
 ## API déclarées
 
@@ -373,7 +396,10 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 | Ordre des contrôles en écriture | Écriture, Validation | `moteur.js` (`creer`, `modifier`, `supprimer`, `valider`) |
 | Workflow, tâches | Workflow | `workflow.js` |
 | Notifications et fichiers | Notifications, Fichiers | `evenements.js`, `moteur.js` (`deposerFichier`, `lireFichier`) |
-| Métadonnées, conditions d'affichage | Droits ; Fichiers et conditions | `meta.js`, `moteur.js` (`conditions`) |
+| Métadonnées, conditions d'affichage | Droits ; Fichiers et conditions ; Modèles d'écran | `meta.js` (`placable`), `moteur.js` (`conditions`, `brouillon`) |
+| Création suivie d'une transition, valeurs par défaut | Création suivie d'une transition ; Valeurs par défaut | `moteur.js` (`creer`, `transitionALaCreation`, `verifier`, `defauts`), `workflow.js` (`franchirSansLivrer`, `transitionsALaCreation`) |
+| Validation d'une étape | Modèles d'écran | `moteur.js` (`validerEtape`, `etapesDeLAssistant`) |
+| Calendrier | Modèles d'écran | `meta.js` (`placable`), `src/calendrier.js` |
 | Document OpenAPI | — | `openapi.js` (`documentOpenApi`, `openApiPour`) |
 | API déclarées | API déclarées | `api.js` (`servir`), `evenements.js` (`appelerApi`) |
 | Erreurs | Erreurs | `probleme.js` |

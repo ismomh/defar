@@ -58,7 +58,7 @@ describe('chaîne de fabrication', () => {
     assert.equal(bon.date, '2027-01-04T08:00:00.000Z');
     assert.equal(bon.application.name, 'gestion-salles');
     assert.match(bon.modele.empreinte, /^[0-9a-f]{64}$/);
-    assert.match(bon.rangs[3].resume, /^20 scénario\(s\) sur 20$/);
+    assert.match(bon.rangs[3].resume, /^22 scénario\(s\) sur 22$/);
     assert.ok(bon.rangs[4].details.familles.droits.total > 100);
 
     const parElement = Object.fromEntries(bon.ilots.map((i) => [i.element, i]));
@@ -133,7 +133,7 @@ describe('bon de livraison : exigences et hypothèses (requirements.json)', () =
     const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue, sortie: c.sortie });
     assert.deepEqual(statuts(bon), RANGS.map(() => 'réussi'));
     assert.equal(bon.verdict, 'conforme avec réserves');
-    assert.equal(bon.exigences.length, 14);
+    assert.equal(bon.exigences.length, 15);
     assert.ok(bon.exigences.every((e) => e.verdict === 'couverte' && e.scenarios.every((s) => s.ok === true)), JSON.stringify(bon.exigences));
     const e5 = bon.exigences.find((e) => e.id === 'E5');
     assert.ok(e5.elements.includes('conges:rules.soldeSuffisant'));
@@ -150,7 +150,7 @@ describe('bon de livraison : exigences et hypothèses (requirements.json)', () =
     assert.equal(bon.reserves.filter((r) => r.startsWith('Hypothèse ')).length, bon.hypotheses.length);
     const markdown = readFileSync(join(c.sortie, 'bon-de-livraison.md'), 'utf8');
     assert.ok(markdown.includes('## Exigences du besoin'));
-    assert.ok(markdown.includes('14 exigence(s) couverte(s) sur 14'));
+    assert.ok(markdown.includes('15 exigence(s) couverte(s) sur 15'));
     assert.ok(markdown.includes('couverte par 4 scénario(s) vert(s)'));
     assert.ok(markdown.includes('## Hypothèses à confirmer'));
     assert.ok(markdown.indexOf('## Hypothèses à confirmer') < markdown.indexOf('## Réserves'));
@@ -221,8 +221,48 @@ describe('contrôles dérivés du modèle', () => {
   test('l\'application conforme au modèle passe tous les contrôles', async () => {
     const bilan = await controler(() => {});
     assert.equal(bilan.ok, true, rapportControles(bilan));
-    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'cloisonnement', 'droits', 'transitions', 'validation']);
+    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'calendriers', 'cloisonnement', 'droits', 'transitions', 'validation']);
     assert.ok(bilan.total > 300);
+  });
+
+  /** Contrôles des familles données sur un exemple, contre une application dont le transport est altéré. */
+  async function controlerExemple(exemple, familles, alterer = (t) => t) {
+    const projet = await chargerProjet(join(racine, 'examples', exemple), { catalogue: CATALOGUE });
+    const { modele, essai } = resoudreProjet(projet);
+    const { implementations } = await chargerImplementations(projet, modele);
+    const moteur = creerMoteur(modele, { implementations, essai });
+    moteur.reinitialiser();
+    return jouerControles({ modele, essai, transport: alterer(transportLocal(creerApi(moteur))), familles });
+  }
+
+  test('calendriers : servis selon les droits ; une cible qui oublie la fenêtre est prise en défaut', async () => {
+    const juste = await controlerExemple('conges', ['calendriers']);
+    assert.equal(juste.ok, true, rapportControles(juste));
+    assert.ok(juste.controles.some((c) => /^khady : conges:calendrier-absences › absences, la fenêtre retient exactement les éléments qui touchent la période \([1-9]/.test(c.description)));
+    // Une cible qui ne garde que la règle filter (fenêtre ignorée) rend des absences hors du mois.
+    const sansFenetre = (t) => async (methode, chemin, options = {}) => {
+      const filtre = options.requete?.filter;
+      if (methode === 'GET' && typeof filtre === 'string' && filtre.includes('dateFin')) {
+        return t(methode, chemin, { ...options, requete: { ...options.requete, filter: JSON.stringify(JSON.parse(filtre).and[0]) } });
+      }
+      return t(methode, chemin, options);
+    };
+    const faux = await controlerExemple('conges', ['calendriers'], sansFenetre);
+    assert.equal(faux.ok, false);
+    assert.ok(echecs(faux).some((d) => /la fenêtre retient exactement/.test(d)), echecs(faux).join('\n'));
+  });
+
+  test('assistants : validation par étape ; une cible qui ignore le numéro d\'étape est prise en défaut', async () => {
+    const juste = await controlerExemple('suivi-achats', ['assistants']);
+    assert.equal(juste.ok, true, rapportControles(juste));
+    assert.ok(juste.controles.some((c) => c.description === 'awa : achats:demande-assistant, les erreurs de l\'étape 4 sont celles de la validation à blanc'));
+    assert.ok(juste.controles.some((c) => c.description === 'fatou : achats:demande-assistant, une valeur mal formée de « lignes » est jugée à l\'étape 2, pas à l\'étape 1'));
+    // Une cible qui rend toutes les erreurs quelle que soit l'étape.
+    const toujoursLaDerniere = (t) => async (methode, chemin, options = {}) => (
+      chemin.startsWith('/api/screens/') && /^[1-9]$/.test(String(options.requete?.step ?? '')) ? t(methode, chemin, { ...options, requete: { ...options.requete, step: 4 } }) : t(methode, chemin, options));
+    const faux = await controlerExemple('suivi-achats', ['assistants'], toujoursLaDerniere);
+    assert.ok(echecs(faux).includes('awa : achats:demande-assistant, une valeur mal formée de « lignes » est jugée à l\'étape 2, pas à l\'étape 1'), echecs(faux).join('\n'));
+    assert.ok(echecs(faux).includes('awa : achats:demande-assistant, l\'étape 5 n\'existe pas (400)'));
   });
 
   test('agrégats de conges : composants servis selon les droits, comptes égaux aux listes, mêmes réponses que la référence', async () => {

@@ -47,6 +47,9 @@ function parametresDeListe(requete) {
   };
 }
 
+/** Transition enchaînée à une création (paramètre transition ; absent ou vide : aucune). */
+const transitionDe = (requete) => (requete.transition === undefined || requete.transition === null || requete.transition === '' ? {} : { transition: String(requete.transition) });
+
 const paginer = (items, requete) => {
   const size = Math.min(Math.max(entierLu(requete.size) || 20, 1), 200);
   const page = Math.max(entierLu(requete.page) || 1, 1);
@@ -129,14 +132,14 @@ export function creerApi(moteur) {
     ['GET', 'openapi.json', ({ session }) => ok(openApiPour(moteur, session, metaApplication(moteur, session)))],
 
     ['GET', 'data/:module/:entite', ({ p, session, requete }) => ok(moteur.lister(session, entiteDe(p), parametresDeListe(requete)))],
-    ['POST', 'data/:module/:entite', ({ p, session, corps }) => ok(moteur.creer(session, entiteDe(p), objet(corps)), 201)],
+    ['POST', 'data/:module/:entite', ({ p, session, corps, requete }) => ok(moteur.creer(session, entiteDe(p), objet(corps), transitionDe(requete)), 201)],
     ['GET', 'data/:module/:entite/aggregate', ({ p, session, requete }) => {
       const ref = entiteDe(p);
       moteur.exigerDroitSurEntite(session, ref);
       return ok(moteur.agreger(session, ref, parametresDAgregat(requete)));
     }],
     ['GET', 'data/:module/:entite/defaults', ({ p, session }) => ok(moteur.defauts(session, entiteDe(p)))],
-    ['POST', 'data/:module/:entite/validate', ({ p, session, corps }) => ok(moteur.verifier(session, entiteDe(p), objet(corps)))],
+    ['POST', 'data/:module/:entite/validate', ({ p, session, corps, requete }) => ok(moteur.verifier(session, entiteDe(p), objet(corps), transitionDe(requete)))],
     ['GET', 'data/:module/:entite/:id', ({ p, session }) => ok(moteur.lire(session, entiteDe(p), p.id))],
     ['PATCH', 'data/:module/:entite/:id', ({ p, session, corps }) => ok(moteur.modifier(session, entiteDe(p), p.id, objet(corps)))],
     ['DELETE', 'data/:module/:entite/:id', ({ p, session }) => { moteur.supprimer(session, entiteDe(p), p.id); return ok(null, 204); }],
@@ -152,6 +155,7 @@ export function creerApi(moteur) {
       return ok(moteur.lister(session, m.target, { ...parametresDeListe(requete), parmi: ids }));
     }],
 
+    ['POST', 'screens/:module/:ecran/validate', ({ p, session, corps, requete }) => ok(moteur.validerEtape(session, `${p.module}:${p.ecran}`, requete.step, corps))],
     ['POST', 'screens/:module/:ecran/conditions', ({ p, session, corps }) => ok(moteur.conditions(session, `${p.module}:${p.ecran}`, corps ?? {}))],
 
     ['GET', 'tasks', ({ session, requete }) => ok(paginer(flux.taches(moteur, session), requete))],

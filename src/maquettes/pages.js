@@ -172,6 +172,12 @@ export function pagesDuPersona(p) {
     exemples.set(ref, liste);
   }
 
+  /** Enregistrement neuf : valeurs par défaut et transitions possibles à la création (GET …/defaults). */
+  const neuf = (entite) => {
+    const { _allowed: permis, ...defauts } = source.defauts(entite) ?? {};
+    return { ...defauts, _nouveau: true, _allowed: { update: true, delete: false, transitions: permis?.transitions ?? [] } };
+  };
+
   // ---- Production d'une page d'écran.
   const produire = (ref, { fichier, enr = null, selection = null }) => {
     const ecran = ecrans[ref];
@@ -193,7 +199,7 @@ export function pagesDuPersona(p) {
     // Annotations propres à la page.
     const acces = rolesDeFonctionnalite(modele, ecran.feature);
     if (acces.length) notes.ajouter('Accès à l\'écran', `fonctionnalité « ${modele.features[ecran.feature]?.label ?? ecran.feature} » : ${acces.join(', ')}`);
-    if (ecran.entity && (ecran.template === 'form' || ecran.template === 'masterDetail')) annotationsFormulaire({ modele, meta, ecran, enr, notes, cachees, format });
+    if (ecran.entity && ['form', 'masterDetail', 'wizard'].includes(ecran.template)) annotationsFormulaire({ modele, meta, ecran, enr, notes, cachees, format });
     const ex = exemples.get(ref);
     if (ex && ex.length > 1) {
       const autres = ex.filter((x) => x.fichier !== fichier).map((x) => `<a href="${echapper(x.fichier)}">${echapper(x.libelle)}</a>`);
@@ -240,6 +246,9 @@ export function pagesDuPersona(p) {
       const premier = page?.items?.[0];
       const enr = premier ? source.lire(s.entity, premier.id) : null;
       produire(ref, { fichier: `${base(ref)}.html`, enr, selection: enr?.id ?? null });
+    } else if (s.template === 'wizard' && s.entity && meta.entities[s.entity]?.create) {
+      // Assistant : un enregistrement neuf, avec ses valeurs par défaut et les transitions possibles à la création.
+      produire(ref, { fichier: `${base(ref)}.html`, enr: neuf(s.entity) });
     } else produire(ref, { fichier: `${base(ref)}.html` });
   }
 
@@ -277,8 +286,7 @@ export function pagesDuPersona(p) {
     if (pages.has(d.fichier)) continue;
     const s = ecrans[d.ecran];
     if (d.type === 'nouveau') {
-      const defauts = source.defauts(s.entity) ?? {};
-      produire(d.ecran, { fichier: d.fichier, enr: { ...defauts, _nouveau: true, _allowed: { update: true, delete: false, transitions: [] } } });
+      produire(d.ecran, { fichier: d.fichier, enr: neuf(s.entity) });
     } else {
       const enr = source.lire(s.entity, d.id);
       if (!enr) { avertir(`${p.id} : enregistrement ${d.id} illisible, page ${d.fichier} non produite`); continue; }

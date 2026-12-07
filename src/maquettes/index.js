@@ -14,7 +14,7 @@ export const REGISTRE = JSON.parse(readFileSync(new URL('../wf-registre.json', i
 export const CDN_WF = `https://cdn.jsdelivr.net/gh/ismomh/wf@${REGISTRE.version}/lib/`;
 
 /** Source de données d'un persona : lectures de l'API du moteur, mises en cache. */
-function creerSource(api, persona, avertir) {
+function creerSource(api, persona, avertir, aujourdhui = () => null) {
   const cache = new Map();
   const appeler = (methode, chemin, requete = {}, corps = null) => {
     const propre = Object.fromEntries(Object.entries(requete).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -39,6 +39,7 @@ function creerSource(api, persona, avertir) {
     lire: (entite, id) => appeler('GET', `${chemin(entite)}/${encodeURIComponent(id)}`),
     lies: (entite, id, relation, params) => appeler('GET', `${chemin(entite)}/${encodeURIComponent(id)}/${relation}`, params),
     defauts: (entite) => appeler('GET', `${chemin(entite)}/defaults`),
+    aujourdhui,
     conditions: (ecran, corps) => appeler('POST', `/api/screens/${ecran.module}/${ecran.id}/conditions`, {}, corps)?.conditions ?? {},
   };
 }
@@ -108,7 +109,7 @@ export async function genererMaquettes({ dossier, catalogue, personas: voulus = 
     const meta = lire('/api/meta/app');
     const session = lire('/api/meta/session');
     const taches = lire('/api/tasks');
-    const source = creerSource(api, id, avertir);
+    const source = creerSource(api, id, avertir, () => demarrage.moteur.aujourdhui());
     const p = { id, label: session.label ?? infos.label, description: infos.label, login: infos.login, roles: infos.roles ?? [], meta, session, taches, source, modele, format, registre: REGISTRE, avertir };
     const { pages, exemples, base } = pagesDuPersona(p);
     personas.push({ ...p, pages, exemples, base });

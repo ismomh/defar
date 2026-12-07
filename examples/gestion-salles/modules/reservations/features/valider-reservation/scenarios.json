@@ -109,6 +109,63 @@
         { "label": "Après l'accord du chef de service, la demande apparaît chez le gestionnaire", "as": "fatou", "list": "Reservation", "screen": "reservation-validation", "expect": { "count": 1, "contains": ["point-projet"] } },
         { "as": "ibrahima", "list": "Reservation", "screen": "reservation-validation", "expect": { "count": 0 } }
       ]
+    },
+    {
+      "id": "planning-salles",
+      "label": "Le planning montre les réservations soumises ou validées de la semaine, salle par salle, à qui voit toutes les réservations",
+      "steps": [
+        {
+          "label": "Semaine du 4 janvier : le point projet (soumis) et le comité de direction (validé) ; ni brouillon, ni réservation rejetée",
+          "as": "fatou", "calendar": { "screen": "planning-salles", "component": "planning", "period": "2027-01-04/2027-01-10" },
+          "expect": { "count": 2, "contains": ["point-projet", "comite-direction"], "excludes": ["atelier-budget", "formation-securite"], "lanes": ["Baobab", "Teranga"] }
+        },
+        {
+          "label": "Le directeur voit le même planning",
+          "as": "ibrahima", "calendar": { "screen": "planning-salles", "component": "planning", "period": "2027-01-04/2027-01-10" },
+          "expect": { "count": 2, "lanes": ["Baobab", "Teranga"] }
+        },
+        {
+          "label": "Semaine suivante : aucune réservation, aucune ligne",
+          "as": "fatou", "calendar": { "screen": "planning-salles", "component": "planning", "period": "2027-01-11/2027-01-17" },
+          "expect": { "count": 0, "lanes": [] }
+        },
+        {
+          "label": "Un agent n'a pas le planning : il ne voit que ses réservations, des lignes vides diraient « libre » à tort",
+          "as": "awa", "calendar": { "screen": "planning-salles", "component": "planning", "period": "2027-01-04/2027-01-10" },
+          "expect": { "refused": "forbidden" }
+        }
+      ]
+    },
+    {
+      "id": "planning-bornes",
+      "label": "Planning : une réservation est dans la semaine si elle la chevauche, sa fin étant exclue",
+      "holdout": true,
+      "given": [
+        {
+          "entity": "Reservation",
+          "rows": [
+            { "_ref": "veille-jusqu-a-minuit", "objet": "Veille jusqu'à minuit", "salle": "Baobab", "demandeur": "A001", "debut": "2027-01-03T22:00", "fin": "2027-01-04T00:00", "participants": 4, "statut": "SOUMISE" },
+            { "_ref": "veille-passe-minuit", "objet": "Veille passé minuit", "salle": "Fromager", "demandeur": "A001", "debut": "2027-01-03T23:00", "fin": "2027-01-04T01:00", "participants": 4, "statut": "SOUMISE" },
+            { "_ref": "dimanche-soir", "objet": "Dimanche soir", "salle": "Flamboyant", "demandeur": "A001", "debut": "2027-01-10T23:00", "fin": "2027-01-11T02:00", "participants": 4, "statut": "SOUMISE" },
+            { "_ref": "lundi-suivant", "objet": "Lundi suivant", "salle": "Teranga", "demandeur": "A001", "debut": "2027-01-11T00:00", "fin": "2027-01-11T01:00", "participants": 4, "statut": "SOUMISE" }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "as": "fatou", "calendar": { "screen": "planning-salles", "component": "planning", "period": "2027-01-04/2027-01-10" },
+          "expect": {
+            "count": 4,
+            "contains": ["veille-passe-minuit", "dimanche-soir", "point-projet", "comite-direction"],
+            "excludes": ["veille-jusqu-a-minuit", "lundi-suivant"],
+            "lanes": ["Baobab", "Flamboyant", "Fromager", "Teranga"]
+          }
+        },
+        {
+          "as": "fatou", "calendar": { "screen": "planning-salles", "component": "planning", "period": "2027-01-11/2027-01-17" },
+          "expect": { "count": 2, "contains": ["dimanche-soir", "lundi-suivant"], "lanes": ["Flamboyant", "Teranga"] }
+        }
+      ]
     }
   ]
 }

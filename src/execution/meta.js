@@ -2,7 +2,7 @@
 // l'utilisateur courant, dont on a retiré ce à quoi il n'a pas droit. Une interface générique affiche
 // l'application à partir de ce seul document.
 import { estObjet, sansVide } from './commun.js';
-import { calculable } from './agregats.js';
+import { calculable, premierIllisible } from './agregats.js';
 
 /** Réglages d'apparence de l'application, absents des métadonnées s'ils sont vides (comme sur toute cible). */
 const apparence = (app) => (app.designSystem && Object.keys(app.designSystem).length ? app.designSystem : undefined);
@@ -44,7 +44,7 @@ export function metaSession(moteur, session) {
  * Contenu d'un écran sans les composants réservés à des rôles que l'utilisateur n'a pas, ni les
  * composants agrégés qu'il ne pourrait pas calculer (entité sans accès, attribut cité non lisible partout).
  */
-function filtrerContenu(contenu, roles, agregeable = () => true) {
+export function filtrerContenu(contenu, roles, agregeable = () => true, placable = () => true) {
   const noeud = (n) => {
     if (!estObjet(n)) return n;
     const [nom] = Object.keys(n);
@@ -53,6 +53,7 @@ function filtrerContenu(contenu, roles, agregeable = () => true) {
     if (!estObjet(corps)) return n;
     if (Array.isArray(corps.roles) && !corps.roles.some((r) => roles.has(r))) return null;
     if (corps.measure !== undefined && !agregeable(corps)) return null;
+    if ((nom === 'calendar' || nom === 'wf-calendar') && !placable(corps)) return null;
     const copie = { ...corps };
     if (copie.content !== undefined) copie.content = Array.isArray(copie.content) ? liste(copie.content) : noeud(copie.content);
     if (copie.slots) copie.slots = Object.fromEntries(Object.entries(copie.slots).map(([s, c]) => [s, Array.isArray(c) ? liste(c) : noeud(c)]));
@@ -60,6 +61,27 @@ function filtrerContenu(contenu, roles, agregeable = () => true) {
   };
   const liste = (l) => l.map(noeud).filter((x) => x !== null);
   return Array.isArray(contenu) ? liste(contenu) : noeud(contenu);
+}
+
+/**
+ * Un calendrier est-il servi à l'utilisateur ? (docs/execution.md, « Calendrier ») Il lui faut un rôle
+ * sur l'entité ; le premier membre de from et de to lisible par chacun de ses rôles sur l'entité (le
+ * niveau d'un membre se juge enregistrement par enregistrement : sans cela, des éléments arriveraient
+ * sans date) ; lane lisible selon la règle des listes (premier membre par au moins un rôle, la suite
+ * comme « Chemins à travers les relations »).
+ */
+export function placable(moteur, session, ref, corps) {
+  if (!ref || !moteur.modele.entities[ref]) return false;
+  if (session.systeme) return true;
+  if (!moteur.rolesSur(session, ref).length) return false;
+  const periode = [corps.from, corps.to].filter((c) => typeof c === 'string').map((c) => c.split('.')[0]);
+  if (premierIllisible(moteur, session, ref, periode) !== null) return false;
+  if (typeof corps.lane === 'string') {
+    const [premier] = corps.lane.split('.');
+    if (moteur.niveauEntite(session, ref, premier) === 'none') return false;
+    if (moteur.suiteIllisible(session, ref, corps.lane)) return false;
+  }
+  return true;
 }
 
 /** Le modèle vu par l'utilisateur : menu, écrans, entités, énumérations, workflows. */
@@ -151,7 +173,10 @@ export function metaApplication(moteur, session) {
   const ecrans = {};
   for (const [ref, s] of Object.entries(modele.screens)) {
     if (!fonctionnalites.has(s.feature)) continue;
-    ecrans[ref] = { ...s, content: filtrerContenu(s.content, roles, (corps) => calculable(moteur, session, corps.entity ?? s.entity, corps)) };
+    ecrans[ref] = {
+      ...s,
+      content: filtrerContenu(s.content, roles, (corps) => calculable(moteur, session, corps.entity ?? s.entity, corps), (corps) => placable(moteur, session, corps.entity ?? s.entity, corps)),
+    };
   }
 
   const menu = [];

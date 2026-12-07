@@ -138,12 +138,35 @@ function cheminsEntite(meta, ref, e) {
   const libelle = e.label?.plural ?? e.name;
   const id = PARAMETRE('id');
 
+  // Création suivie d'une transition (docs/contrat-api.md, « Création suivie d'une transition »).
+  const transitionsDeLEntite = meta.workflows.filter((x) => x.entity === ref).flatMap((w) => w.transitions.map((t) => t.id));
+  const parametreTransition = transitionsDeLEntite.length
+    ? [{ name: 'transition', in: 'query', schema: { type: 'string', enum: [...new Set(transitionsDeLEntite)] }, description: 'Transition déclenchée sur l\'enregistrement créé, dans la même transaction (création seulement)' }]
+    : [];
   const liste = { get: operation(`lister.${n}`, `Liste : ${libelle}`, e.module, { parameters: LISTE, responses: { 200: reponse('Liste paginée', page(lu)), default: PROBLEME } }) };
-  if (e.create) liste.post = operation(`creer.${n}`, `Création : ${libelle}`, e.module, { requestBody: corps, responses: { 201: reponse('Enregistrement créé', lu), default: PROBLEME } });
+  if (e.create) {
+    liste.post = operation(`creer.${n}`, `Création : ${libelle}`, e.module, {
+      ...(parametreTransition.length ? { parameters: parametreTransition } : {}),
+      requestBody: corps,
+      responses: { 201: reponse(parametreTransition.length ? "Enregistrement créé, ou { id } s'il n'est plus visible après la transition" : 'Enregistrement créé', parametreTransition.length ? { anyOf: [lu, { type: 'object', required: ['id'], properties: { id: { type: 'string' } } }] } : lu), default: PROBLEME },
+    });
+  }
   chemins[base] = liste;
-  if (e.create) chemins[`${base}/defaults`] = { get: operation(`defauts.${n}`, `Valeurs par défaut : ${libelle}`, e.module, { responses: { 200: reponse('Valeurs par défaut (sans id)', { type: 'object' }), default: PROBLEME } }) };
+  if (e.create) {
+    chemins[`${base}/defaults`] = {
+      get: operation(`defauts.${n}`, `Valeurs par défaut : ${libelle}`, e.module, {
+        responses: { 200: reponse('Valeurs par défaut (sans id) et permissions d\'un enregistrement neuf', { type: 'object', required: ['_allowed'], properties: { _allowed: REF('PermissionsCreation') } }), default: PROBLEME },
+      }),
+    };
+  }
   if (e.create || e.update) {
-    chemins[`${base}/validate`] = { post: operation(`valider.${n}`, `Validation sans enregistrement : ${libelle}`, e.module, { requestBody: corps, responses: { 200: reponse('Erreurs de validation', REF('Erreurs')), default: PROBLEME } }) };
+    chemins[`${base}/validate`] = {
+      post: operation(`valider.${n}`, `Validation sans enregistrement : ${libelle}`, e.module, {
+        ...(e.create && parametreTransition.length ? { parameters: parametreTransition } : {}),
+        requestBody: corps,
+        responses: { 200: reponse('Erreurs de validation', REF('Erreurs')), default: PROBLEME },
+      }),
+    };
   }
   chemins[`${base}/aggregate`] = {
     get: operation(`agreger.${n}`, `Agrégat : ${libelle}`, e.module, {
@@ -279,6 +302,31 @@ const COMPOSANTS = {
       },
     },
   },
+  PermissionsCreation: {
+    type: 'object',
+    required: ['create', 'transitions', 'unavailable'],
+    properties: {
+      create: { const: true }, transitions: { type: 'array', items: { type: 'string' } },
+      unavailable: {
+        type: 'object',
+        additionalProperties: { type: 'object', required: ['code', 'message'], properties: { code: { enum: ['state', 'forbidden'] }, message: { type: 'string' } } },
+      },
+    },
+  },
+  ErreursEtape: {
+    type: 'object',
+    required: ['errors'],
+    properties: {
+      errors: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['path', 'code', 'message', 'step'],
+          properties: { path: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, rule: { type: 'string' }, step: { type: ['integer', 'null'], minimum: 1 } },
+        },
+      },
+    },
+  },
   CorpsTransition: { type: 'object', properties: { values: { type: 'object' }, _version: { type: 'integer' } } },
   Tache: {
     type: 'object',
@@ -375,6 +423,34 @@ function cheminsCommuns() {
   };
 }
 
+/** Validation d'une étape de chaque assistant servi à l'utilisateur (docs/contrat-api.md, « Validation d'une étape »). */
+function cheminsAssistants(meta) {
+  const chemins = {};
+  for (const [ref, s] of Object.entries(meta.screens ?? {})) {
+    if (s.template !== 'wizard' || !s.entity || !meta.entities[s.entity]) continue;
+    let etapes = 0;
+    const compter = (n) => {
+      if (Array.isArray(n)) { n.forEach(compter); return; }
+      if (!n || typeof n !== 'object') return;
+      const [nom] = Object.keys(n);
+      const corps = n[nom];
+      if (!corps || typeof corps !== 'object' || Array.isArray(corps)) { compter(corps); return; }
+      if (nom === 'wizard') { etapes = [].concat(corps.content ?? []).filter((x) => x && typeof x === 'object' && Object.keys(x)[0] === 'step').length; return; }
+      compter(corps.content);
+    };
+    compter(s.content);
+    const [module, id] = ref.split(':');
+    chemins[`/api/screens/${module}/${id}/validate`] = {
+      post: operation(`validerEtape.${nomDe(ref)}`, `Validation d'une étape : ${s.title ?? id}`, module, {
+        parameters: [{ name: 'step', in: 'query', required: true, schema: { type: 'integer', minimum: 1, maximum: etapes }, description: 'Numéro de l\'étape, à partir de 1 (étapes masquées comprises)' }],
+        requestBody: { required: true, content: json(REF(`${nomDe(s.entity)}.ecriture`)) },
+        responses: { 200: reponse('Erreurs jugeables à cette étape, chacune avec son étape', REF('ErreursEtape')), default: PROBLEME },
+      }),
+    };
+  }
+  return chemins;
+}
+
 /**
  * Document OpenAPI 3.1. meta : le document /api/meta/app de l'utilisateur ; apis : les API déclarées
  * des fonctionnalités qui lui sont ouvertes (modèle résolu, rubrique api) ; essai : mode essai
@@ -388,6 +464,7 @@ export function documentOpenApi(meta, apis, { essai = false } = {}) {
     if (!e.compositionOf) Object.assign(paths, cheminsEntite(meta, ref, e));
   }
   Object.assign(paths, cheminsApis(meta, apis));
+  Object.assign(paths, cheminsAssistants(meta));
   const info = { title: meta.app.label ?? meta.app.name, version: meta.app.version ?? '0.0.0' };
   const schemeAuth = essai ? { essai: { type: 'http', scheme: 'basic', description: 'Mode essai : identifiant d\'un persona, mot de passe ignoré' } } : { oidc: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Jeton porteur OIDC' } };
   return {

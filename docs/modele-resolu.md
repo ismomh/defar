@@ -295,7 +295,7 @@ Règles des modules : `module`, `name`, `feature`, `usage`, `entity` (qualifiée
 }
 ```
 
-Le contenu garde le format wf (nœud = objet à une clé), descendu par `content` et `slots`. Seules sont réécrites, dans le corps d'un nœud, les clés `screen` et `entity` (qualifiées par le module), `roles` (rôles de module qualifiés) et `filter`, `when` (règles qualifiées). `bind`, `transition`, `operation`, `sort`, `search`, ainsi que les colonnes d'agrégat `group` et `measure` (`agent.structure`, `sum:joursOuvres`) et `limit`, restent tels qu'écrits, relatifs à l'entité de l'écran (ou du nœud). L'`id` d'un composant est recopié : c'est par lui qu'une étape `aggregate` de scénario le désigne.
+Le contenu garde le format wf (nœud = objet à une clé), descendu par `content` et `slots`. Seules sont réécrites, dans le corps d'un nœud, les clés `screen` et `entity` (qualifiées par le module), `roles` (rôles de module qualifiés) et `filter`, `when` (règles qualifiées). `bind`, `transition`, `operation`, `sort`, `search`, les colonnes d'agrégat `group` et `measure` (`agent.structure`, `sum:joursOuvres`) et `limit`, ainsi que les chemins d'un calendrier `from`, `to`, `lane`, `color` et sa vue `view`, restent tels qu'écrits, relatifs à l'entité de l'écran (ou du nœud). L'`id` d'un composant est recopié : c'est par lui qu'une étape `aggregate` ou `calendar` de scénario le désigne. Les nœuds `wizard` et `step` sont recopiés comme les autres (le `when` d'un `step` est qualifié, son `title` reste tel quel) ; les étapes se comptent dans l'ordre des enfants `step` du `wizard`, masquées comprises.
 
 ### `workflows`
 

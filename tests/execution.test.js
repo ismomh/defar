@@ -15,8 +15,8 @@ const preparer = () => demarrer(PROJET, { catalogue: CATALOGUE });
 const reference = await preparer();
 
 describe('scénarios du projet de référence', () => {
-  test('le projet a ses 20 scénarios et toutes ses parties à implémenter', () => {
-    assert.equal(reference.essai.scenarios.length, 20);
+  test('le projet a ses 22 scénarios et toutes ses parties à implémenter', () => {
+    assert.equal(reference.essai.scenarios.length, 22);
     assert.deepEqual(reference.absentes, []);
   });
   for (const scenario of reference.essai.scenarios) {

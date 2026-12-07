@@ -132,6 +132,33 @@ export function transitionsPermises(moteur, session, ref, enr, acces = moteur.ac
   return { transitions, unavailable };
 }
 
+/**
+ * Permissions d'un enregistrement neuf, à l'état initial (_allowed de GET …/defaults) : transitions qui
+ * partent de l'état initial de leur workflow, sans approbation (un circuit ne s'ouvre que sur un
+ * enregistrement qui existe), que les rôles de l'utilisateur permettent (un des rôles de la transition
+ * parmi ceux qu'il a sur l'entité, ou à défaut le droit de modifier l'entité). Les gardes ne sont pas
+ * évaluées. Pour chacune des autres, dans l'ordre des workflows : state ou forbidden.
+ */
+export function transitionsALaCreation(moteur, session, ref) {
+  const transitions = [];
+  const unavailable = {};
+  const roles = moteur.rolesSur(session, ref);
+  const lisible = session.systeme || ((w) => moteur.niveauEntite(session, ref, w.stateField) !== 'none');
+  for (const w of moteur.workflowsDe.get(ref) ?? []) {
+    for (const t of w.transitions) {
+      if (!t.from.includes(w.initial)) {
+        const libelle = moteur.modele.enums[moteur.modele.entities[ref].members[w.stateField]?.enum]?.values.find((x) => x.code === w.initial)?.label ?? w.initial;
+        unavailable[t.id] ??= { code: 'state', message: lisible === true || lisible(w) ? `Impossible dans l'état « ${libelle} »` : 'Impossible dans l\'état actuel' };
+        continue;
+      }
+      const permise = session.systeme || (!t.approval && (t.roles.length ? roles.some((r) => t.roles.includes(r.role)) : roles.some((r) => r.droits.update)));
+      if (permise) transitions.push(t.id);
+      else unavailable[t.id] ??= { code: 'forbidden', message: `Vous ne pouvez pas déclencher « ${t.label} »` };
+    }
+  }
+  return { transitions, unavailable };
+}
+
 /** Transitions que l'utilisateur peut déclencher maintenant sur l'enregistrement. */
 export function transitionsPossibles(moteur, session, ref, enr, acces = moteur.acces(session, ref, enr)) {
   return transitionsPermises(moteur, session, ref, enr, acces).transitions;
@@ -160,12 +187,20 @@ export function approbationEnCours(moteur, session, ref, id) {
   };
 }
 
-/** Écran qui montre un enregistrement de l'entité, parmi ceux auxquels l'utilisateur a accès ; null sinon. */
+/**
+ * Rang d'un écran pour ouvrir un enregistrement (docs/execution.md, « Écran d'un enregistrement ») :
+ * form et detail 0, masterDetail 1, wizard 2, list 3, tous les autres (dashboard, calendar) 4.
+ */
+export const rangEcran = (s) => ({ form: 0, detail: 0, masterDetail: 1, wizard: 2, list: 3 }[s.template] ?? 4);
+
+/**
+ * Écran qui montre un enregistrement de l'entité, parmi ceux auxquels l'utilisateur a accès (le premier
+ * selon rangEcran, à rang égal dans l'ordre du modèle) ; null sinon.
+ */
 function ecranDe(moteur, session, ref) {
   const acces = moteur.fonctionnalitesDe(session);
   const candidats = Object.entries(moteur.modele.screens).filter(([, s]) => s.entity === ref && acces.has(s.feature));
-  const rang = (s) => ({ form: 0, detail: 0, masterDetail: 1, list: 3 }[s.template] ?? 2);
-  candidats.sort(([, a], [, b]) => rang(a) - rang(b));
+  candidats.sort(([, a], [, b]) => rangEcran(a) - rangEcran(b));
   return candidats[0]?.[0] ?? null;
 }
 
@@ -390,6 +425,15 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
  * l'accord de l'approbateur ; l'état ne change qu'au dernier accord.
  */
 export function declencher(moteur, session, ref, id, idTransition, corps = {}) {
+  franchirSansLivrer(moteur, session, ref, id, idTransition, corps);
+  faits.livrer(moteur);
+}
+
+/**
+ * Contrôles et effets d'une transition, sans livrer les événements : pour l'enchaîner dans la
+ * transaction d'une création (POST …?transition=t), qui les livre une fois la transaction validée.
+ */
+export function franchirSansLivrer(moteur, session, ref, id, idTransition, corps = {}) {
   if (!estObjet(corps)) mauvaiseRequete('le corps d\'une transition est un objet { values, _version }');
   const e = moteur.entite(ref);
   moteur.magasin.transaction(() => {
@@ -420,7 +464,6 @@ export function declencher(moteur, session, ref, id, idTransition, corps = {}) {
     if (t.approval && !session.systeme) approuver(moteur, session, ref, enr, w, t, valeurs);
     else franchir(moteur, session, ref, enr, w, t, valeurs);
   });
-  faits.livrer(moteur);
 }
 
 // ---------------------------------------------------------------- échéances

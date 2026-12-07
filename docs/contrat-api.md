@@ -91,14 +91,14 @@ En écriture, on envoie les seuls attributs à créer ou modifier ; une relation
 | Méthode et chemin | Effet |
 |---|---|
 | `GET /api/data/{module}/{Entité}` | Liste paginée |
-| `POST /api/data/{module}/{Entité}` | Création → `201` et l'enregistrement |
+| `POST /api/data/{module}/{Entité}` | Création → `201` et l'enregistrement ; avec `?transition=t`, création puis transition dans la même transaction (voir « Création suivie d'une transition ») |
 | `GET /api/data/{module}/{Entité}/{id}` | Lecture |
 | `PATCH /api/data/{module}/{Entité}/{id}` | Modification partielle → l'enregistrement |
 | `DELETE /api/data/{module}/{Entité}/{id}` | Suppression (logique si l'entité a `softDelete`) → `204` |
 | `GET /api/data/{module}/{Entité}/{id}/{relation}` | Liste des enregistrements liés (`oneToMany`, `manyToMany`), mêmes paramètres qu'une liste |
 | `GET /api/data/{module}/{Entité}/aggregate` | Agrégat : groupes et mesures calculés sur les enregistrements visibles (voir « Agrégat ») |
-| `GET /api/data/{module}/{Entité}/defaults` | Valeurs par défaut d'un nouvel enregistrement, pour un formulaire de création (sans `id`) |
-| `POST /api/data/{module}/{Entité}/validate` | Valide un enregistrement sans l'enregistrer (avec `id` : une modification) → `200` `{ "errors": [...] }` |
+| `GET /api/data/{module}/{Entité}/defaults` | Valeurs par défaut d'un nouvel enregistrement, pour un formulaire de création (sans `id`), et `_allowed` d'un enregistrement neuf (voir « Valeurs par défaut ») |
+| `POST /api/data/{module}/{Entité}/validate` | Valide un enregistrement sans l'enregistrer (avec `id` : une modification) → `200` `{ "errors": [...] }` ; avec `?transition=t` (création seulement), la création suivie de la transition, jouée à blanc |
 
 ### Paramètres d'une liste
 
@@ -199,6 +199,19 @@ Contrôles, dans l'ordre : droit sur l'entité (`403`) puis enregistrement visib
 
 La validation à blanc rend dans `errors` ce qui serait refusé en `422` ; les autres refus (`400`, `403`, `404`, `409`) restent des refus, que `_allowed` permet d'anticiper. Une interface l'appelle avant de déclencher, comme `…/validate` avant d'écrire.
 
+### Création suivie d'une transition
+
+`POST /api/data/{module}/{Entité}?transition={t}` crée l'enregistrement puis déclenche la transition `t` sur lui, **dans une seule transaction** : c'est le « Soumettre » d'un formulaire de création ou d'un assistant. Un paramètre `transition` absent ou vide vaut une création simple. Contrôles, dans l'ordre :
+
+0. Entité inconnue (`404`), corps qui n'est pas un objet (`400`), puis `transition` qui ne nomme aucune transition des workflows de l'entité (`400`) : avant le droit de créer.
+1. Contrôles 1 à 6 de la création (« Ordre des contrôles en écriture »), valeurs par défaut comprises. Les attributs exigés par la transition (`requires`) se donnent dans le corps, et la création les écrit.
+2. Transition sur l'enregistrement créé : état de départ qui ne contient pas l'état initial (`409`, `transition-not-available`) ; transition soumise à approbation (`403`, `transition-forbidden` : son circuit ne peut pas s'ouvrir sur un enregistrement qui n'existait pas), puis permission comme pour toute transition (`403`, `transition-forbidden`) ; garde `when` (`409`, `transition-not-available`, avec la règle dans `errors`) ; attributs exigés renseignés (`422`) ; validation dans le nouvel état (`422`).
+3. Effets de la transition : `set`, ouverture des circuits d'approbation de l'état atteint, notifications, `emit`.
+
+Au moindre refus, **rien n'est créé**. Réponse `201` : l'enregistrement après la transition, ou `{ "id" }` s'il n'est plus visible pour l'appelant. Les événements sont livrés après la transaction : celui du cycle de vie de la création, puis ceux de la transition.
+
+`POST /api/data/{module}/{Entité}/validate?transition={t}` joue le tout, puis annule : il rend dans `errors` ce qui serait refusé en `422` ; les autres refus (`400`, `403`, `409`) restent des refus, comme pour la validation à blanc d'une transition. Il n'émet ni événement ni notification. Avec un `id` qui désigne un enregistrement existant, `transition` est refusé (`400`) : un enregistrement existant se modifie, puis sa transition se valide à part (`…/{id}/transitions/{t}/validate`). Il n'y a pas de `PATCH …?transition`.
+
 Transition avec circuit d'approbation : elle n'est déclenchée que par les approbateurs de l'étape en cours. Chaque appel enregistre l'accord de l'appelant ; l'enregistrement ne change d'état qu'à l'accord de la dernière étape. La réponse porte `_approval` à jour. La transition de rejet du circuit (`onReject`) est ouverte aux mêmes approbateurs.
 
 Une tâche :
@@ -268,6 +281,76 @@ Un composant d'écran peut porter `when`, le nom d'une règle de type `condition
 
 Une valeur illisible (saisie en cours) est tenue pour vide. Un écran sans `when` rend `{ "conditions": {} }` : l'interface n'a pas besoin d'appeler.
 
+**Compositions.** Le corps peut porter les lignes en cours de saisie d'une composition (`"lignes": [ { … }, … ]`, comme pour une création). Elles **remplacent**, pour l'évaluation, les lignes de l'enregistrement, et les attributs calculés (le total d'une demande) sont évalués sur elles ; un membre de ligne non reçu prend sa valeur par défaut, comme à la création (de même pour un membre non reçu d'un enregistrement neuf). Sans cela, une condition qui lit un total vaudrait faux pendant toute une création (l'étape « Devis » d'un assistant ne s'afficherait jamais). Rien n'est enregistré.
+
+### Valeurs par défaut
+
+`GET /api/data/{module}/{Entité}/defaults` → les valeurs par défaut de chaque membre servi (relation vers un : `{ "id", "_display" }`), et `_allowed`, les permissions d'un enregistrement **neuf, à l'état initial** :
+
+```json
+{ "objet": null, "urgence": "NORMALE", "statut": "BROUILLON", "demandeur": { "id": "…", "_display": "Awa Diop" },
+  "_allowed": { "create": true, "transitions": ["soumettre"],
+                "unavailable": { "viser": { "code": "state", "message": "Impossible dans l'état « Brouillon »" } } } }
+```
+
+- `transitions` : les transitions dont l'état de départ contient l'état initial de leur workflow, **sans approbation**, que les rôles de l'utilisateur permettent (un des rôles de la transition parmi ceux qu'il a sur l'entité ; sans rôles déclarés, un rôle qui peut modifier l'entité). Les gardes **ne sont pas évaluées** : elles le seront sur la saisie, par `…/validate?transition`. Un bouton de transition peut ainsi s'afficher dès la création, dans un formulaire comme dans un assistant.
+- `unavailable` : pour chacune des autres transitions des workflows de l'entité, dans leur ordre, `state` (« Impossible dans l'état « Brouillon » », ou « … dans l'état actuel » pour qui ne lit pas l'attribut d'état) ou `forbidden` (transition à approbation, ou non permise).
+- Entité sans workflow : `"transitions": []`, `"unavailable": {}`.
+
+### Validation d'une étape (assistant)
+
+`POST /api/screens/{module}/{écran}/validate?step={n}` : le bouton « Suivant » d'un écran `wizard` ([`metamodele.md`](metamodele.md), « Assistant »).
+
+- **Corps** : celui de `…/validate` (valeurs en cours de saisie, compositions comprises ; `id` et `_version` pour un enregistrement existant).
+- **Effet** : joue la création (ou la modification) à blanc exactement comme `POST /api/data/…/validate`, puis filtre les erreurs. Rien n'est enregistré, aucun événement.
+- **Réponse** : `200 { "errors": [ { "path", "code", "message", "rule"?, "step" } ] }`, jamais `422`.
+- **Membres d'une étape** : le premier segment de chaque `bind` (chaîne ou liste) d'un composant de l'étape, dans le contenu **servi à l'utilisateur** (après retrait des composants à `roles`), et la `relation` de chaque tableau (dont les `bind` désignent alors les membres des lignes) ; un composant qui porte `entity` ne lie rien. Un membre lié à plusieurs étapes appartient à la **première**. Les étapes masquées par leur `when` comptent dans la numérotation.
+- **Membres cités par une erreur** : erreur d'un membre (valeur mal formée, obligatoire, options, erreur d'une ligne `lignes.2.quantite`) → ce membre (le premier segment du chemin) ; contrainte du domaine → `field`, `than`, `fields`, les variables de `expr` et de `when` ; règle `validation` à expression → ses variables ; un attribut calculé est remplacé par les membres qu'il lit, de proche en proche ; les noms qui ne sont pas des membres de l'entité (variables de `map`, `reduce`) sont ignorés. Une règle appelée (`rule`, opérateur `rule`), une règle ou un calcul à implémenter rendent les membres cités **inconnus**.
+- **`step` d'une erreur** : la plus grande étape parmi les membres cités qui sont liés dans l'écran, l'étape d'un membre étant la **première** qui le lie (un récapitulatif qui le lie à nouveau ne compte pas) ; `null` si les membres cités sont inconnus ou qu'aucun n'est lié.
+- **Erreurs rendues** : celles dont `step ≤ n` et, à la dernière étape (`n = N`), celles dont `step` est `null` : à la dernière étape, l'appel rend donc toutes les erreurs de `…/validate`, dans le même ordre. Une étape masquée compte comme passée : le serveur juge les données, pas l'affichage.
+- **Contrôles, dans l'ordre** : écran inconnu (`404`) ; fonctionnalité fermée (`403`) ; écran qui n'est pas un assistant (`400`) ; `step` absent, qui n'est pas un entier écrit en chiffres, ou hors de 1..N (`400`) ; corps qui n'est pas un objet (`400`) ; puis ceux de `…/validate` (droit de créer ou de modifier, visibilité, état modifiable, verrou).
+
+Exemple (`suivi-achats`, assistant `demande-assistant` : 1 Besoin, 2 Lignes, 3 Devis, 4 Récapitulatif) : une demande de fournitures (plafond 3 000 000 F CFA) avec une ligne de 4 × 1 000 000 F CFA et une seconde ligne « serveur » de quantité nulle ne rend rien à l'étape 1 ; à l'étape 2, `plafondCategorie` (cite `categorie` et `total`, calculé sur `lignes` : étape 2) et `lignes.1.quantite` (étape 2) ; à l'étape 4, en plus, `lignesSansDoublon` (à implémenter : `step` vaut `null`).
+
+### Calendrier
+
+Un composant `calendar` ([`metamodele.md`](metamodele.md), « Calendrier ») n'a **pas d'appel propre** : l'interface lit la liste filtrée de l'entité sur la fenêtre affichée. Il apparaît dans `/api/meta/app` seulement si l'utilisateur a un rôle sur son entité, si le premier membre de `from` et de `to` est **lisible partout** (niveau autre que `none` pour chacun de ses rôles sur l'entité : le niveau d'un membre se juge enregistrement par enregistrement, et sans cette règle des éléments arriveraient sans date), et si `lane` est lisible selon la règle des listes (premier membre par au moins un rôle, la suite comme « Chemins à travers les relations »). Sinon il est retiré, comme un composant agrégé incalculable.
+
+**Fenêtre** `D1/D2` (premier et dernier jour, compris) : vue `month` → du 1er au dernier jour du mois civil qui contient la date affichée ; `week` → du lundi au dimanche de sa semaine ; `list` → la fenêtre de la dernière vue mois ou semaine (mois au départ). Date affichée au départ : aujourd'hui, à l'horloge de l'application (`GET /api/essai/horloge` à l'essai).
+
+**Requête** :
+
+```
+GET /api/data/{module}/{Entité}?size=200&sort=<from>&fields=<from>,<to>,<lane>,<color>,<bind…>&filter=<F>
+```
+
+`fields` : les attributs cités, dans cet ordre, sans doublon. `F` : une seule conjonction `{"and": [ {"rule": "<filtre qualifié du composant>"}, <filtres choisis parmi filters>, <prédicats de la fenêtre> ]}`, sans ce qui manque (un seul terme : le terme seul). Avec `T1` = `D1T00:00` et `T2` = `(D2 + 1 jour)T00:00`, **écrits sans décalage** (le serveur les lit dans le fuseau de l'application : [`expressions.md`](expressions.md), « Nature d'une chaîne ») :
+
+| Période | Prédicats de la fenêtre |
+|---|---|
+| `from` et `to` en `date`, `to` obligatoire | `{"<=": [{"var": from}, D2]}`, `{">=": [{"var": to}, D1]}` |
+| `from` et `to` en `datetime`, `to` obligatoire | `{"<": [{"var": from}, T2]}`, `{">": [{"var": to}, T1]}` |
+| `to` facultatif | le second prédicat devient `{"or": [ <second prédicat>, {"and": [ {"==": [{"var": to}, null]}, <from ≥ D1, resp. T1> ]} ]}` |
+| `from` seul, `date` | `{"<=": [D1, {"var": from}, D2]}` |
+| `from` seul, `datetime` | `{">=": [{"var": from}, T1]}`, `{"<": [{"var": from}, T2]}` |
+
+La fin d'une `date` est donc **incluse**, celle d'une `datetime` **exclue** (une réservation de 22:00 à minuit le dimanche n'est pas dans la semaine qui commence le lundi). Exemple, `conges`, janvier 2027 :
+
+```
+GET /api/data/conges/DemandeConge?size=200&sort=dateDebut&fields=dateDebut,dateFin,agent,statut,type
+  &filter={"and":[{"rule":"conges:absencesPrevues"},{"<=":[{"var":"dateDebut"},"2027-01-31"]},{">=":[{"var":"dateFin"},"2027-01-01"]}]}
+```
+
+**Borne** : 200 éléments, le maximum d'une liste, sans pagination ; si `total` dépasse 200, l'interface le dit (« 200 éléments affichés sur N : choisissez la semaine ou filtrez ») et dessine les 200 premiers par début. Les droits sont ceux de la liste : le calendrier n'élargit rien.
+
+**Affichage garanti** (dans le fuseau de l'application ; figé par [`tests/vecteurs/calendrier.json`](../tests/vecteurs/calendrier.json)) :
+
+1. Jours d'un élément : `date` → du début à la fin compris (fin vide ou antérieure : le seul jour du début) ; `datetime` → du jour local du début au jour local de `fin − 1 ms` (fin vide ou pas après le début : un instant, sur le jour du début).
+2. Ordre : début croissant, fin décroissante (une fin vide vaut le début), texte à la française (insensible à la casse et aux accents, puis par code de caractère), identifiant. Dans un planning, les éléments d'une même ligne qui se chevauchent s'empilent en sous-rangées, rangées gloutonnement dans cet ordre (première sous-rangée où l'élément ne chevauche rien, au jour près).
+3. Lignes (`lane`) : les valeurs présentes dans les éléments chargés, rangées comme les groupes d'un agrégat (point 4 de « Agrégat » : relation par `_display` puis identifiant, énumération dans l'ordre de déclaration, booléen `false` puis `true`, textes à la française, nombres dans l'ordre naturel) ; la ligne « Non renseigné » (valeur vide ou illisible pour cet enregistrement) en dernier. Aucune ligne vide : pour qui ne voit qu'une partie des enregistrements, une ligne vide dirait « libre » à tort.
+4. Couleur (`color`, une énumération) : rang de la valeur dans la déclaration, modulo 6 (`--wf-chart-1` à `--wf-chart-6`) ; valeur vide ou inconnue : neutre. La légende montre les valeurs présentes, dans l'ordre de déclaration.
+5. Texte : valeurs de `bind` mises en forme comme partout (énumération par son libellé, relation par son `_display`), jointes par « · » ; sans `bind`, `_display`. Une date-heure ajoute l'heure de début sur son premier jour.
+
 ## API déclarées (`feature.json`, rubrique `api`)
 
 Les opérations déclarées par une fonctionnalité pour d'autres applications sont exposées sous `/api/services/{module}/{id}` (visibilité `internal`) et `/api/external/v{version}/{module}/{id}` (visibilité `external`), avec le même format d'enregistrement, restreint aux `fields` déclarés :
@@ -286,7 +369,7 @@ Elles partagent droits, règles et workflow avec les écrans ; l'appelant doit a
 
 ## Document OpenAPI
 
-`GET /api/openapi.json` (authentifié, comme `/api/meta/app`) rend un document OpenAPI 3.1 produit depuis le modèle, **pour l'utilisateur courant** : il se déduit de ce que lui sert `/api/meta/app` et des API déclarées des fonctionnalités qui lui sont ouvertes, et ne décrit donc rien qu'il ne puisse déjà lire. On y trouve les chemins communs (métadonnées, tâches, notifications, fichiers, conditions d'affichage), pour chaque entité servie (hors lignes de composition) les chemins des données que ses droits permettent (liste, lecture, et selon `create`, `update`, `delete` : création, valeurs par défaut, validation, modification, suppression), les listes liées, l'agrégat (`…/aggregate`, opération `agreger.<n>`, colonnes admises pour cette entité et cet utilisateur énumérées dans la description des paramètres), les transitions et leur validation à blanc, puis les API déclarées (`x-defar-fields` : leurs attributs que l'utilisateur voit) ; dans `components.schemas`, deux schémas par entité, `module.Entité` (enregistrement lu ; un attribut en lecture seule pour l'utilisateur y porte `readOnly`) et `module.Entité.ecriture` (ce qu'il peut écrire ; un fichier s'y désigne par son identifiant, et un attribut non modifiable n'y figure pas, même si le serveur tolère qu'on le renvoie inchangé), et les objets communs (`Probleme`, `Lien`, `Fichier`, `Permissions`, `Approbation`, `Tache`, `Agregat`, `ColonneDAgregat`…). L'authentification déclarée est HTTP Basic en mode essai, le jeton porteur sinon.
+`GET /api/openapi.json` (authentifié, comme `/api/meta/app`) rend un document OpenAPI 3.1 produit depuis le modèle, **pour l'utilisateur courant** : il se déduit de ce que lui sert `/api/meta/app` et des API déclarées des fonctionnalités qui lui sont ouvertes, et ne décrit donc rien qu'il ne puisse déjà lire. On y trouve les chemins communs (métadonnées, tâches, notifications, fichiers, conditions d'affichage), pour chaque entité servie (hors lignes de composition) les chemins des données que ses droits permettent (liste, lecture, et selon `create`, `update`, `delete` : création, valeurs par défaut, validation, modification, suppression), les listes liées, l'agrégat (`…/aggregate`, opération `agreger.<n>`, colonnes admises pour cette entité et cet utilisateur énumérées dans la description des paramètres), les transitions et leur validation à blanc (et, sur la création et sa validation d'une entité à workflow, le paramètre `transition`, énumération de ses transitions ; la réponse de `…/defaults` décrit `_allowed`, schéma `PermissionsCreation`), la validation d'une étape de chaque assistant servi (`POST /api/screens/{module}/{écran}/validate`, opération `validerEtape.<module>.<écran>`, paramètre `step` de 1 au nombre d'étapes, réponse `ErreursEtape`), puis les API déclarées (`x-defar-fields` : leurs attributs que l'utilisateur voit) ; dans `components.schemas`, deux schémas par entité, `module.Entité` (enregistrement lu ; un attribut en lecture seule pour l'utilisateur y porte `readOnly`) et `module.Entité.ecriture` (ce qu'il peut écrire ; un fichier s'y désigne par son identifiant, et un attribut non modifiable n'y figure pas, même si le serveur tolère qu'on le renvoie inchangé), et les objets communs (`Probleme`, `Lien`, `Fichier`, `Permissions`, `Approbation`, `Tache`, `Agregat`, `ColonneDAgregat`…). L'authentification déclarée est HTTP Basic en mode essai, le jeton porteur sinon.
 
 Précisions de forme (relevées sur la référence ; une seconde cible doit rendre le même document) : l'`operationId` d'une API déclarée est `api.<module>.<id>` et son `summary` son `label`, à défaut sa référence qualifiée ; les colonnes de regroupement admises par `…/aggregate` sont, parmi les membres **servis** à l'utilisateur (calculés compris), les relations vers un, les attributs `enum`, `boolean`, `integer`, `email` et `text` non multiligne, une date s'écrivant `nom (day:, month:, year:)` et une date-heure `day:nom, month:nom, year:nom` ; le schéma `.ecriture` d'une ligne de composition porte `id` (`string`, pour désigner une ligne existante) et jamais `_version`. Un client s'en sert pour se générer des types ou documenter l'API ; `/api/meta/app` reste la source d'une interface générique.
 

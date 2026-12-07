@@ -15,9 +15,12 @@ const RE_PERIODE = /^(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})$/;
 
 const deux = (n) => String(n).padStart(2, '0');
 const versDate = (d) => `${String(d.getUTCFullYear()).padStart(4, '0')}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`;
+/** Jour AAAA-MM-JJ qui existe → Date à minuit UTC, ou null (le 30 février n'existe pas). */
 const lireJour = (texte) => {
   const m = RE_DATE.exec(String(texte));
-  return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) ? d : null;
 };
 
 /** Jour AAAA-MM-JJ décalé de n jours. */
@@ -90,7 +93,9 @@ export function requeteCalendrier(corps, membres, { debut, fin }, choisis = []) 
   const periode = { from: corps.from, to: corps.to, type: m?.type, toObligatoire: Boolean(corps.to && membres[corps.to]?.required) };
   const textes = corps.bind === undefined ? [] : [].concat(corps.bind);
   const fields = [...new Set([corps.from, corps.to, corps.lane, corps.color, ...textes].filter(Boolean))];
-  const parties = [...(corps.filter ? [{ rule: corps.filter }] : []), ...choisis, filtreDeFenetre(periode, debut, fin)];
+  // Une seule conjonction : la fenêtre, quand elle en est une, y est mise à plat.
+  const fen = filtreDeFenetre(periode, debut, fin);
+  const parties = [...(corps.filter ? [{ rule: corps.filter }] : []), ...choisis, ...(fen.and ?? [fen])];
   return { size: BORNE_CALENDRIER, sort: corps.from, fields, filter: parties.length === 1 ? parties[0] : { and: parties } };
 }
 

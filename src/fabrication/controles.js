@@ -11,6 +11,8 @@
 // Une seule famille fait exception, et le dit : « reference » compare ce que sert l'application à ce
 // que sert l'exécution de référence sur le même modèle et le même jeu d'essai (métadonnées, listes de
 // chaque persona, tâches). Elle ne se joue que si un oracle est fourni — donc pour une vraie cible.
+import { fenetre, requeteCalendrier, joursDElement } from '../calendrier.js';
+
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const TEXTES = new Set(['text', 'longText', 'richText', 'email', 'phone', 'url']);
 const NOMBRES = new Set(['integer', 'decimal', 'amount', 'percent']);
@@ -97,6 +99,81 @@ function suiteIllisible(modele, roles, ref, corps) {
   }
   return null;
 }
+
+/** Composants d'un contenu d'écran retenus par un prédicat sur leur nom, dans l'ordre : [{ nom, corps }]. */
+function composantsNommes(contenu, retenu) {
+  const trouves = [];
+  const visiter = (n) => {
+    if (Array.isArray(n)) { n.forEach(visiter); return; }
+    if (n === null || typeof n !== 'object') return;
+    const [cle] = Object.keys(n);
+    const corps = n[cle];
+    if (Array.isArray(corps)) { visiter(corps); return; }
+    if (corps === null || typeof corps !== 'object') return;
+    const nom = cle.replace(/^wf-/, '');
+    if (retenu(nom)) trouves.push({ nom, corps });
+    visiter(corps.content);
+    for (const c of Object.values(corps.slots ?? {})) visiter(c);
+  };
+  visiter(contenu);
+  return trouves;
+}
+
+/**
+ * Raison pour laquelle un calendrier n'est pas servi à un persona, déduite du modèle (docs/execution.md,
+ * « Modèles d'écran ») : aucun rôle sur l'entité ; premier membre de from ou de to illisible pour un de
+ * ses rôles ; lane illisible pour tous (premier membre), ou au-delà (la suite comme pour un filtre de liste).
+ * null : servi.
+ */
+function calendrierRetire(modele, roles, ref, corps) {
+  const droits = droitsSur(modele, roles, ref);
+  if (!droits.length) return 'aucun rôle sur l\'entité';
+  const lit = (d, nom) => (d.attributes?.[nom] ?? d.access) !== 'none';
+  for (const c of [corps.from, corps.to].filter((x) => typeof x === 'string')) {
+    const premier = c.split('.')[0];
+    if (!droits.every((d) => lit(d, premier))) return `« ${premier} » illisible pour un de ses rôles`;
+  }
+  if (typeof corps.lane === 'string') {
+    const segments = corps.lane.split('.');
+    if (!droits.some((d) => lit(d, segments[0]))) return `« ${segments[0]} » illisible`;
+    let m = modele.entities[ref]?.members[segments[0]];
+    for (let i = 1; i < segments.length && m?.kind === 'relation'; i++) {
+      const e = modele.entities[m.target];
+      const sur = droitsSur(modele, roles, m.target);
+      m = e?.members[segments[i]];
+      if (!m) break;
+      const lisible = sur.length ? sur.some((d) => lit(d, segments[i])) : m.kind === 'relation' || e.display === segments[i];
+      if (!lisible) return `« ${segments.slice(0, i + 1).join('.')} » illisible`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Étape de chaque membre d'un assistant (docs/metamodele.md, « Assistant ») : la première étape qui le lie,
+ * premier segment d'un bind d'un composant sans entity, ou relation ; les composants réservés à d'autres
+ * rôles ne comptent pas. Map membre → numéro d'étape.
+ */
+function etapesDesMembres(wizard, roles) {
+  const premiere = new Map();
+  const lier = (n, k) => {
+    if (Array.isArray(n)) { n.forEach((x) => lier(x, k)); return; }
+    if (n === null || typeof n !== 'object') return;
+    const corps = Object.values(n)[0];
+    if (corps === null || typeof corps !== 'object' || Array.isArray(corps)) { lier(corps, k); return; }
+    if (Array.isArray(corps.roles) && !corps.roles.some((r) => roles.includes(r))) return;
+    const noms = typeof corps.relation === 'string' ? [corps.relation] : corps.entity === undefined ? [].concat(corps.bind ?? []) : [];
+    for (const b of noms) if (typeof b === 'string' && !premiere.has(b.split('.')[0])) premiere.set(b.split('.')[0], k);
+    lier(corps.content, k);
+    for (const c of Object.values(corps.slots ?? {})) lier(c, k);
+  };
+  [].concat(wizard?.content ?? []).filter((x) => x && typeof x === 'object' && ['step', 'wf-step'].includes(Object.keys(x)[0]))
+    .forEach((x, i) => lier(Object.values(x)[0]?.content, i + 1));
+  return premiere;
+}
+
+/** Membre dont la valeur « ? » est mal formée quel que soit le modèle : nombre, date, heure, composition. */
+const malForme = (m) => Boolean(m) && !m.computed && ((m.kind === 'attribute' && ['date', 'datetime', 'time', 'integer', 'decimal', 'amount', 'percent'].includes(m.type)) || (m.kind === 'relation' && m.composition));
 
 /** Requête GET …/aggregate d'un composant servi. */
 const requeteAgregat = (corps) => ({
@@ -417,6 +494,98 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
     }
   }
 
+  // ------------------------------------------------------------------ calendriers : présence, fenêtre de la période
+  if (voulue('calendriers')) {
+    await reinitialiser();
+    const ecrans = Object.entries(modele.screens ?? {}).map(([ref, e]) => ({ ref, ecran: e, calendriers: composantsNommes(e.content, (n) => n === 'calendar') })).filter((x) => x.calendriers.length);
+    const horloge = ecrans.length ? await appel('GET', '/api/essai/horloge', {}) : null;
+    const fuseau = modele.app?.locale?.timezone ?? 'UTC';
+    const jour = horloge?.corps?.instant ? new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(horloge.corps.instant)) : null;
+    for (const persona of personas) {
+      const meta = ecrans.length ? await appel('GET', '/api/meta/app', { persona: persona.id }) : null;
+      for (const { ref, ecran, calendriers } of ecrans) {
+        const servi = meta?.corps?.screens?.[ref];
+        if (!servi) continue;
+        const servis = composantsNommes(servi.content, (n) => n === 'calendar');
+        for (const [i, { corps }] of calendriers.entries()) {
+          const entite = corps.entity ?? ecran.entity;
+          const nomComposant = `${ref} › ${corps.id ?? `calendrier n° ${i + 1}`}`;
+          const parRoles = !Array.isArray(corps.roles) || corps.roles.some((r) => persona.module.includes(r));
+          const retrait = calendrierRetire(modele, persona.module, entite, corps);
+          const attendu = parRoles && !retrait;
+          const trouve = servis.find((x) => (x.corps.id ?? null) === (corps.id ?? null) && x.corps.from === corps.from);
+          noter('calendriers', `${persona.id} : ${nomComposant} est ${attendu ? 'servi' : 'retiré'} dans /api/meta/app${retrait ? ` (${retrait})` : ''}`, attendu === Boolean(trouve));
+          if (!attendu || !trouve || !jour) continue;
+          // La liste de la période (règle filter et fenêtre) : les éléments de la règle seule qui touchent la période.
+          const periode = fenetre(corps.view ?? 'month', jour);
+          const membres = modele.entities[entite].members;
+          const r = requeteCalendrier(trouve.corps, membres, periode);
+          const fenetree = await appel('GET', cheminDe(entite), { persona: persona.id, requete: { size: r.size, sort: r.sort, fields: r.fields.join(','), filter: JSON.stringify(r.filter) } });
+          if (!noter('calendriers', `${persona.id} : ${nomComposant}, la liste de la période ${periode.debut}/${periode.fin} répond`, fenetree.status === 200 && Array.isArray(fenetree.corps?.items), `réponse : ${dire(fenetree)}`)) continue;
+          const parRegle = await appel('GET', cheminDe(entite), { persona: persona.id, requete: { size: taille, fields: r.fields.join(','), filter: trouve.corps.filter ? JSON.stringify({ rule: trouve.corps.filter }) : undefined } });
+          if (parRegle.status !== 200 || (parRegle.corps.total ?? 0) > taille) continue;
+          const type = membres[corps.from]?.type;
+          const touche = (x) => x[corps.from] !== null && x[corps.from] !== undefined
+            && joursDElement(x[corps.from], corps.to ? x[corps.to] : null, type, fuseau).some((j) => j >= periode.debut && j <= periode.fin);
+          const attendus = parRegle.corps.items.filter(touche).map((x) => x.id).sort();
+          const recus = fenetree.corps.items.map((x) => x.id).sort();
+          const ordonnee = fenetree.corps.items.every((x, k, l) => k === 0 || String(l[k - 1][corps.from]) <= String(x[corps.from]) || type === 'datetime');
+          noter('calendriers', `${persona.id} : ${nomComposant}, la fenêtre retient exactement les éléments qui touchent la période (${attendus.length})`, JSON.stringify(attendus) === JSON.stringify(recus) && ordonnee, `attendus ${attendus.length}, reçus ${recus.length}${ordonnee ? '' : ', non triés par début'}`);
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ assistants : validation par étape
+  if (voulue('assistants')) {
+    await reinitialiser();
+    const assistants = Object.entries(modele.screens ?? {}).filter(([, e]) => e.template === 'wizard' && e.entity);
+    for (const persona of personas) {
+      const meta = assistants.length ? await appel('GET', '/api/meta/app', { persona: persona.id }) : null;
+      for (const [ref, ecran] of assistants) {
+        const chemin = `/api/screens/${ref.replace(':', '/')}/validate`;
+        const servi = meta?.corps?.screens?.[ref];
+        if (!servi) {
+          const r = await appel('POST', chemin, { persona: persona.id, requete: { step: 1 }, corps: {} });
+          noter('assistants', `${persona.id} : ${ref}, la validation d'étape est refusée (écran hors de ses fonctionnalités)`, r.status === 403, `réponse : ${dire(r)}`);
+          continue;
+        }
+        if (!droitsSur(modele, persona.module, ecran.entity).some((d) => d.create)) continue;
+        const [assistant] = composantsNommes(ecran.content, (n) => n === 'wizard');
+        const n = composantsNommes(assistant?.corps.content ?? [], (x) => x === 'step').filter((x) => x.corps !== assistant?.corps).length;
+        for (const etape of [0, n + 1]) {
+          const r = await appel('POST', chemin, { persona: persona.id, requete: { step: etape }, corps: {} });
+          noter('assistants', `${persona.id} : ${ref}, l'étape ${etape} n'existe pas (400)`, r.status === 400, `réponse : ${dire(r)}`);
+        }
+        const toutes = await appel('POST', `${cheminDe(ecran.entity)}/validate`, { persona: persona.id, corps: {} });
+        if (toutes.status !== 200) continue;
+        const sans = (l) => l.map(({ step, ...e }) => JSON.stringify(sansIdentifiants(e))).sort();
+        for (let etape = 1; etape <= n; etape += 1) {
+          const r = await appel('POST', chemin, { persona: persona.id, requete: { step: etape }, corps: {} });
+          if (!noter('assistants', `${persona.id} : ${ref}, l'étape ${etape} se valide`, r.status === 200 && Array.isArray(r.corps?.errors), `réponse : ${dire(r)}`)) continue;
+          const erreurs = r.corps.errors;
+          const horsEtape = erreurs.filter((e) => (e.step === null ? etape !== n : !(Number.isInteger(e.step) && e.step >= 1 && e.step <= etape)));
+          noter('assistants', `${persona.id} : ${ref}, l'étape ${etape} ne rend que ses erreurs et celles des étapes précédentes`, horsEtape.length === 0, `hors étape : ${horsEtape.map((e) => e.path ?? e.rule).join(', ')}`);
+          const inclus = sans(erreurs).every((e) => sans(toutes.corps.errors).includes(e));
+          const complet = etape < n || JSON.stringify(sans(erreurs)) === JSON.stringify(sans(toutes.corps.errors));
+          noter('assistants', `${persona.id} : ${ref}, les erreurs de l'étape ${etape} sont ${etape === n ? 'celles' : 'parmi celles'} de la validation à blanc`, inclus && complet, `étape : ${sans(erreurs).length}, validation à blanc : ${toutes.corps.errors.length}`);
+        }
+        // Une valeur mal formée d'un membre lié pour la première fois à l'étape k : jugée à l'étape k, pas avant.
+        const premiere = etapesDesMembres(assistant?.corps, persona.module);
+        const droits = droitsSur(modele, persona.module, ecran.entity);
+        for (let k = 2; k <= n; k += 1) {
+          const nom = [...premiere].find(([x, e]) => e === k && malForme(modele.entities[ecran.entity].members[x])
+            && droits.some((d) => d.create && (d.attributes?.[x] ?? d.access) === 'write'))?.[0];
+          if (!nom) continue;
+          const sur = (l) => l.filter((e) => typeof e.path === 'string' && (e.path === nom || e.path.startsWith(`${nom}.`)));
+          const [avant, a] = [await appel('POST', chemin, { persona: persona.id, requete: { step: k - 1 }, corps: { [nom]: '?' } }), await appel('POST', chemin, { persona: persona.id, requete: { step: k }, corps: { [nom]: '?' } })];
+          const ok = avant.status === 200 && a.status === 200 && sur(avant.corps.errors ?? []).length === 0 && sur(a.corps.errors ?? []).some((e) => e.step === k);
+          noter('assistants', `${persona.id} : ${ref}, une valeur mal formée de « ${nom} » est jugée à l'étape ${k}, pas à l'étape ${k - 1}`, ok, `étape ${k - 1} : ${dire(avant)} ${JSON.stringify(sur(avant.corps?.errors ?? []))} ; étape ${k} : ${dire(a)} ${JSON.stringify(sur(a.corps?.errors ?? []))}`);
+        }
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ mêmes réponses que l'exécution de référence
   if (oracle && voulue('reference')) {
     const reference = vers(oracle);
@@ -484,6 +653,8 @@ export const FAMILLES = {
   transitions: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition',
   validation: 'Contraintes des attributs et membres obligatoires',
   agregats: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement',
+  calendriers: 'Calendriers : servis selon les droits, la fenêtre d\'une période retient exactement les éléments qui la touchent',
+  assistants: 'Assistants : validation par étape, erreurs rendues à leur étape, toutes à la dernière',
   reference: 'Mêmes métadonnées, mêmes listes, mêmes agrégats et mêmes tâches que l\'exécution de référence',
 };
 

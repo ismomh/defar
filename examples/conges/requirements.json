@@ -86,6 +86,12 @@
       "text": "Un tableau de bord montre les absences du mois par service.",
       "realizedBy": ["conges:features.tableau-de-bord", "conges:screens.tableau-absences", "conges:rules.absencesDuMois", "conges:rules.demandesValidees"],
       "verifiedBy": ["conges:absences-du-mois", "conges:absences-limites-du-mois", "conges:absences-par-service", "conges:demandes-par-etat", "conges:jours-par-type", "conges:agregats-limites"]
+    },
+    {
+      "id": "E15",
+      "text": "Un calendrier montre, agent par agent, les absences soumises ou validées, pour voir les chevauchements avant de valider.",
+      "realizedBy": ["conges:screens.calendrier-absences", "conges:rules.absencesPrevues"],
+      "verifiedBy": ["conges:calendrier-absences", "conges:calendrier-fin-incluse"]
     }
   ],
   "assumptions": [

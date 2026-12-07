@@ -101,13 +101,15 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 
 | Action | Propriétés | Appel du contrat | Instance observée |
 |---|---|---|---|
-| `create: <Entité>` | `with`, `name` | `POST /api/data/{module}/{Entité}` | l'instance créée (et nommée par `name`) |
+| `create: <Entité>` | `with`, `name`, `transition` | `POST /api/data/{module}/{Entité}` (avec `transition` : `?transition=t`, création suivie de la transition dans une seule transaction) | l'instance créée (et nommée par `name`) |
 | `update: <instance>` | `with` | `PATCH /api/data/…/{id}` | l'instance |
 | `delete: <instance>` | — | `DELETE /api/data/…/{id}` | l'instance |
 | `transition: <id>` | `on`, `with` (attributs exigés) | `POST /api/data/…/{id}/transitions/{id}` corps `{ "values": with }` | l'instance de `on` |
 | `read: <instance>` | — | `GET /api/data/…/{id}` | l'instance |
 | `list: <Entité>` | `screen`, `filter` (règle `filter`), `search` | `GET /api/data/{module}/{Entité}` avec `size=200`, `screen`, `q`, `filter={"rule":…}` | aucune |
 | `aggregate: { screen, component }` ou `aggregate: { entity, group, measure, filter, sort, limit }` | — | `GET /api/data/{module}/{Entité}/aggregate` (voir ci-dessous) | aucune |
+| `calendar: { screen, component, period }` | — | `GET /api/meta/app` puis `GET /api/data/{module}/{Entité}` (voir ci-dessous) | aucune |
+| `validate: { screen, step }` | `with`, `on` (enregistrement en modification) | `POST /api/screens/{module}/{écran}/validate?step=n` corps `with` (plus `id` de `on`) | l'instance de `on` |
 | `wait: <durée>` | — | `POST /api/essai/horloge` `{ "avancer": durée }` (anonyme) | aucune |
 | `emit: <Événement>` | `with` (charge utile), `on` | `POST /api/essai/evenement` `{ event, payload: with, record }` (anonyme) | aucune |
 
@@ -121,6 +123,14 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
                           { "agent.structure": "LOG", "count": 2, "sum:joursOuvres": 9 } ], "total": 2 } }
   ```
 
+- `calendar` : comme l'`aggregate` en forme écran, l'exécuteur lit `/api/meta/app` au nom du persona et y cherche le composant `calendar` d'`id` donné dans l'écran (du module du scénario) ; absent (fonctionnalité inaccessible, composant à `roles`, ou retiré parce que `from`, `to` ou `lane` n'est pas lisible), l'action est refusée avec le code `forbidden`. Sinon il lit la liste que lit le calendrier pour la fenêtre `period` (`AAAA-MM-JJ/AAAA-MM-JJ`, premier et dernier jour compris) : `size=200`, `sort=<from>`, `fields`, `filter` = règle `filter` du composant et filtre de fenêtre (`requeteCalendrier` de `src/calendrier.js`, [contrat](contrat-api.md#calendrier)). `contains`, `excludes`, `count` et `lanes` portent sur cette liste.
+
+  ```json
+  { "as": "fatou", "calendar": { "screen": "planning-salles", "component": "planning", "period": "2027-01-04/2027-01-10" },
+    "expect": { "count": 2, "contains": ["point-projet", "comite-direction"], "lanes": ["Baobab", "Teranga"] } }
+  ```
+
+- `validate` : valide à blanc l'étape `step` d'un écran `wizard` (du module du scénario) ; rien n'est enregistré. Les relations de `with` sont traduites comme pour `create`. La réponse est `{ "errors": [...] }`, comparée par `errors`.
 - `wait` : durée ISO 8601 (`P3D`, `PT2H`, `P1W`, `PT30S` ; années, mois, semaines, jours, heures, minutes, secondes, comme les délais des circuits ; les durées sont fixes : un mois vaut 30 jours, une année 365) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
 
 ## Constats (`expect`)
@@ -132,8 +142,10 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `awaiting` | personas dont une décision d'approbation est attendue sur l'instance observée (ensemble, ordre indifférent ; `[]` : personne) |
 | `can`, `cannot` | ce que le persona peut (ne peut pas) faire sur l'instance **dans la réponse** : `update`, `delete` (`_allowed.update/delete`) ou un identifiant de transition (`_allowed.transitions`) |
 | `hidden` | attributs **absents** de la réponse (illisibles pour le persona) |
-| `count` | avec `list` : `total` de la liste |
-| `contains`, `excludes` | avec `list` : instances présentes (absentes) dans la page rendue (taille 200) |
+| `count` | avec `list` ou `calendar` : `total` de la liste |
+| `contains`, `excludes` | avec `list` ou `calendar` : instances présentes (absentes) dans la page rendue (taille 200) |
+| `lanes` | avec `calendar` : lignes du planning, **dans l'ordre**, en même nombre : les valeurs de `lane` présentes dans la liste lue, rangées comme les groupes d'un agrégat (`ordonnerLignes`), la ligne « Non renseigné » en dernier ; chacune s'écrit par la clé métier (ou `{ "ref": nom }`) d'une relation, le code d'une énumération, la valeur, ou `null` pour « Non renseigné » |
+| `errors` | avec `validate` : ensemble exact des erreurs rendues, ordre indifférent ; chaque erreur attendue ne compare que ce qu'elle cite : `path`, `code`, `rule` (avec ou sans module), `step` (`null` : étape inconnue) ; `[]` : aucune erreur |
 | `rows` | avec `aggregate` : rangées attendues, **dans l'ordre**, en même nombre ; chaque rangée ne compare que les colonnes qu'elle cite (par leur clé, `sum:joursOuvres`) ; une valeur de relation s'écrit par la clé métier de la cible ou `{ "ref": nom }` et se compare par identifiant |
 | `total`, `truncated` | avec `aggregate` : nombre de groupes avant `limit`, et si la réponse est tronquée |
 | `notified` | notifications produites par l'action : ensemble exact de `{ to: persona, template }`, ordre indifférent ; `[]` : aucune |
@@ -145,7 +157,7 @@ Règles communes :
 - **Toute réaction en échec** consignée pendant l'étape (`/api/essai/echecs`) fait échouer l'étape, qu'un constat la concerne ou non.
 - `notified` et `emitted` ne sont contrôlés que s'ils sont présents. Ils portent sur ce qui est apparu dans les journaux d'essai **pendant l'étape** (actions, réactions aux événements, échéances). Pour une étape `emit`, l'événement simulé lui-même n'est pas compté parmi les événements émis.
 - `notified.to` est un persona : le login du destinataire est ramené au persona qui le porte. `template` est qualifié par le module du scénario, sauf les modèles intégrés `approval-requested` et `approval-reminder`.
-- `values`, `awaiting` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat.
+- `values`, `awaiting` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat ; `lanes` un `calendar` à `lane` ; `errors` un `validate`.
 
 ### Comparaison des valeurs
 
@@ -180,7 +192,7 @@ Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état 
 
 - `id` → `module:id` ; ajout de `module` et `feature` (qualifiée) ; `covers` → `module:catégorie.nom` ;
 - `given[].entity`, `create`, `list`, `emit` → qualifiés ; les instances `{ entity, key }` de `update`, `delete`, `read`, `on`, `contains`, `excludes` → entité qualifiée (un nom reste un nom) ;
-- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés.
+- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `calendar` et `validate`, `screen` → `module:écran` ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés.
 
 ```json
 { "id": "reservations:agent-parti", "module": "reservations", "feature": "reservations:reserver-salle",
@@ -219,6 +231,9 @@ L'exécuteur n'utilise que ces points d'entrée ; une cible les sert en mode ess
 |---|---|
 | Actions des personas | `/api/data/…` (création, lecture, modification, suppression, transitions, listes avec `size`, `screen`, `q`, `filter`), authentification Basic par persona |
 | `aggregate` | `GET /api/meta/app` (forme écran) puis `GET /api/data/…/aggregate` |
+| `calendar` | `GET /api/meta/app` (composant servi, retiré s'il n'est pas lisible) puis `GET /api/data/…` avec `sort`, `fields` et un filtre de fenêtre aux bornes d'instant sans décalage, lues dans le fuseau de l'application |
+| `validate` | `POST /api/screens/{module}/{écran}/validate?step=n` → `{ errors }` avec `step` par erreur |
+| `create` + `transition` | `POST /api/data/{module}/{Entité}?transition=t`, une seule transaction |
 | Mise en place | `POST /api/essai/reinitialiser` (`clock`, `given`) → `refs` |
 | Clé métier → identifiant | `POST /api/essai/resoudre` |
 | `wait` | `POST /api/essai/horloge` `{ "avancer" }`, échéances traitées avant la réponse |

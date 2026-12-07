@@ -114,6 +114,14 @@
           "category": "Pilotage",
           "screen": "conges:tableau-absences",
           "feature": "conges:tableau-de-bord"
+        },
+        {
+          "id": "conges:calendrier-absences",
+          "label": "Calendrier des absences",
+          "icon": "calendar",
+          "category": "Pilotage",
+          "screen": "conges:calendrier-absences",
+          "feature": "conges:tableau-de-bord"
         }
       ]
     },
@@ -848,6 +856,26 @@
         ]
       }
     },
+    "conges:absencesPrevues": {
+      "module": "conges",
+      "name": "absencesPrevues",
+      "feature": "conges:tableau-de-bord",
+      "usage": "filter",
+      "entity": "conges:DemandeConge",
+      "label": "Absences soumises ou validées",
+      "kind": "expr",
+      "expr": {
+        "in": [
+          {
+            "var": "statut"
+          },
+          [
+            "SOUMISE",
+            "VALIDEE"
+          ]
+        ]
+      }
+    },
     "conges:demandesValidees": {
       "module": "conges",
       "name": "demandesValidees",
@@ -1185,6 +1213,7 @@
       "label": "Tableau de bord des absences",
       "description": "Absences du mois en cours, par service, et demandes en attente.",
       "screens": [
+        "conges:calendrier-absences",
         "conges:tableau-absences"
       ],
       "menu": [
@@ -1194,6 +1223,14 @@
           "icon": "inbox",
           "category": "Pilotage",
           "screen": "conges:tableau-absences",
+          "feature": "conges:tableau-de-bord"
+        },
+        {
+          "id": "conges:calendrier-absences",
+          "label": "Calendrier des absences",
+          "icon": "calendar",
+          "category": "Pilotage",
+          "screen": "conges:calendrier-absences",
           "feature": "conges:tableau-de-bord"
         }
       ],
@@ -2061,6 +2098,41 @@
             "screen": "conges:solde-detail",
             "paged": true,
             "empty": "Aucun solde"
+          }
+        }
+      ]
+    },
+    "conges:calendrier-absences": {
+      "module": "conges",
+      "feature": "conges:tableau-de-bord",
+      "id": "calendrier-absences",
+      "title": "Calendrier des absences",
+      "template": "calendar",
+      "entity": "conges:DemandeConge",
+      "content": [
+        {
+          "heading": {
+            "title": "Calendrier des absences",
+            "subtitle": "Demandes soumises et validées, agent par agent"
+          }
+        },
+        {
+          "calendar": {
+            "id": "absences",
+            "label": "Calendrier des absences",
+            "from": "dateDebut",
+            "to": "dateFin",
+            "lane": "agent",
+            "color": "statut",
+            "bind": "type",
+            "filter": "conges:absencesPrevues",
+            "filters": [
+              "agent.structure",
+              "type"
+            ],
+            "screen": "conges:demande-fiche",
+            "view": "month",
+            "empty": "Aucune absence sur la période"
           }
         }
       ]
