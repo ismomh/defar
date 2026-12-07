@@ -37,3 +37,7 @@ Les fichiers `.dc.html` sont les sources des maquettes du canevas : de l'HTML av
 | Hauteurs | barre du haut 52 px ; boutons 30 à 32 px ; lignes du menu 32 px ; panneau 216 px déplié, 60 px replié |
 
 Pas de dégradé, pas d'émoji, pas de carte à bordure colorée, pas de chiffre inventé : chaque nombre affiché vient du modèle ou d'une vérification.
+
+## Système de design
+
+Ces jetons et les composants du studio sont réunis dans le système de design **defar Atelier** (`docs/design/systeme-atelier/` : `tokens.json` clair et sombre, charte `README.md`, un dossier par composant avec son aperçu). Il est publié dans Claude Design pour dessiner les écrans suivants avec les mêmes briques : https://claude.ai/artifact/Ey9kyvygnhvuV35GQzNsZY (privé, à partager depuis la page).

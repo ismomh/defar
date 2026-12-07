@@ -1,0 +1,25 @@
+<!-- @dsCard group="Actions" height=150 subtitle="Onglets d'une zone, modes, Garder / Écarter" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:12px;color:var(--ink);background:var(--bg);padding:24px;display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+    .rail{display:inline-flex;padding:2px;background:var(--surface-control);border-radius:8px}
+    .s{height:26px;padding:0 12px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink-tertiary);font:inherit;cursor:pointer}
+    .s[aria-pressed="true"],.s[aria-selected="true"]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:var(--shadow-segment)}
+    .s:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  </style>
+  <div class="rail" role="tablist" aria-label="Vue">
+    <button class="s" role="tab" aria-selected="true" type="button">Ce que verra l'utilisateur</button>
+    <button class="s" role="tab" aria-selected="false" type="button">Modèle</button>
+  </div>
+  <div class="rail" role="group" aria-label="Commentaire obligatoire si le motif est Autre">
+    <button class="s" aria-pressed="false" type="button">Garder</button>
+    <button class="s" aria-pressed="false" type="button">Écarter</button>
+  </div>
+  <script>
+    document.querySelectorAll('.rail').forEach((r) => r.addEventListener('click', (e) => {
+      const b = e.target.closest('.s'); if (!b) return;
+      const attr = b.hasAttribute('aria-selected') ? 'aria-selected' : 'aria-pressed';
+      r.querySelectorAll('.s').forEach((x) => x.setAttribute(attr, String(x === b)));
+    }));
+  </script>
+</div>

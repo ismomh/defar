@@ -1,0 +1,17 @@
+<!-- @dsCard group="Actions" height=120 subtitle="Principal, noir, secondaire, inactif" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:13px;color:var(--ink);background:var(--bg);padding:24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+    .b{height:32px;padding:0 14px;border-radius:var(--radius-md);font:inherit;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+    .accent{background:var(--accent);color:var(--on-accent);border:0}
+    .primary{background:var(--primary);color:var(--on-primary);border:0}
+    .sec{background:var(--bg);color:var(--ink);border:1px solid var(--control-border);font-weight:400}
+    .off{background:var(--surface-control);color:var(--ink-secondary);border:0;cursor:not-allowed}
+    .b:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  </style>
+  <button class="b accent" type="button">Accepter dans un brouillon</button>
+  <button class="b primary" type="button">Demander une revue</button>
+  <button class="b sec" type="button"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>Essayer</button>
+  <button class="b off" type="button" disabled>Accepter dans un brouillon</button>
+  <script></script>
+</div>

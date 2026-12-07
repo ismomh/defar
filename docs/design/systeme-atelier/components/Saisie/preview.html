@@ -1,0 +1,26 @@
+<!-- @dsCard group="Assistant" height=190 subtitle="Zone de saisie : mode et cible" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:13px;color:var(--ink);background:var(--surface-detail);padding:20px}
+    .z{max-width:680px;background:var(--bg);border-radius:var(--radius-2xl);border:1px solid var(--control-border);box-shadow:var(--shadow-window);padding:12px 12px 10px 16px;display:flex;flex-direction:column;gap:8px}
+    label{font-size:11px;font-weight:600;color:var(--ink-secondary)}
+    textarea{border:0;outline:none;resize:none;font:inherit;font-size:14px;color:var(--ink);background:transparent;padding:0}
+    textarea::placeholder{color:var(--ink-secondary)}
+    .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .rail{display:inline-flex;padding:2px;background:var(--surface-control);border-radius:8px}
+    .s{height:26px;padding:0 12px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink-tertiary);font:inherit;font-size:12px;cursor:pointer}
+    .s[aria-pressed="true"]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:var(--shadow-segment)}
+    .cible{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:var(--radius-pill);background:var(--surface-muted);color:var(--ink-tertiary);font-size:12px}
+    .go{margin-left:auto;width:34px;height:34px;border-radius:9px;border:0;background:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  </style>
+  <div class="z">
+    <label for="q">Proposer : l'assistant prépare des changements que vous relirez</label>
+    <textarea id="q" rows="2" placeholder="Décrivez l'évolution souhaitée, avec un exemple concret si possible…"></textarea>
+    <div class="row">
+      <div class="rail" role="group" aria-label="Mode"><button class="s" type="button" aria-pressed="false">Discuter</button><button class="s" type="button" aria-pressed="true">Proposer</button></div>
+      <span class="cible">Ciblé sur Réservation</span>
+      <button class="go" type="button" aria-label="Envoyer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+    </div>
+  </div>
+  <script></script>
+</div>
