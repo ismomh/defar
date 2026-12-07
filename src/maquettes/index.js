@@ -14,7 +14,7 @@ export const REGISTRE = JSON.parse(readFileSync(new URL('../wf-registre.json', i
 export const CDN_WF = `https://cdn.jsdelivr.net/gh/ismomh/wf@${REGISTRE.version}/lib/`;
 
 /** Source de données d'un persona : lectures de l'API du moteur, mises en cache. */
-function creerSource(api, persona, avertir, aujourdhui = () => null) {
+export function creerSource(api, persona, avertir, aujourdhui = () => null) {
   const cache = new Map();
   const appeler = (methode, chemin, requete = {}, corps = null) => {
     const propre = Object.fromEntries(Object.entries(requete).filter(([, v]) => v !== undefined && v !== null && v !== ''));

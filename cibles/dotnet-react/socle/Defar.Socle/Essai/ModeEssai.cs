@@ -58,8 +58,9 @@ public sealed partial class ModeEssai : IAuthentification
     /// HTTP Basic : le nom d'utilisateur est l'identifiant d'un persona ou son identifiant de connexion, le mot de
     /// passe est ignoré. Un nom inconnu est refusé (<c>401</c>) ; un autre schéma vaut absence d'authentification.
     /// </summary>
-    public Session? Authentifier(string? autorisation)
+    public Session? Authentifier(Requete requete)
     {
+        var autorisation = requete.Autorisation;
         if (autorisation is null || !autorisation.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase)) return null;
         string nom;
         try

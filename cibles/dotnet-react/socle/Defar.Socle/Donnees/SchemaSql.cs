@@ -218,16 +218,18 @@ public static class SchemaSql
             $"CREATE SEQUENCE {G(Sequence)}",
             CreationCollation(schema.LangueDuTri),
         };
-        instructions.AddRange(schema.Tables.Select(Creation));
-        foreach (var table in schema.Tables)
-            instructions.AddRange(table.Index.Select(i =>
-                $"CREATE {(i.Unique ? "UNIQUE " : "")}INDEX {G(i.Nom)} ON {G(table.Nom)} ({G(i.Colonne)})" + (i.Condition.Length == 0 ? "" : $" WHERE {i.Condition}")));
-        foreach (var table in schema.Tables)
-            instructions.AddRange(table.ClesEtrangeres.Select(c =>
-                $"ALTER TABLE {G(table.Nom)} ADD CONSTRAINT {G(c.Nom)} FOREIGN KEY ({G(c.Colonne)}) REFERENCES {G(c.Cible)} (\"id\")" +
-                (c.Cascade ? " ON DELETE CASCADE" : "") + " DEFERRABLE INITIALLY DEFERRED"));
+        instructions.AddRange(schema.Tables.Select(CreationTable));
+        foreach (var table in schema.Tables) instructions.AddRange(table.Index.Select(i => CreationIndex(table.Nom, i)));
+        foreach (var table in schema.Tables) instructions.AddRange(table.ClesEtrangeres.Select(c => CreationCle(table.Nom, c)));
         return instructions;
     }
+
+    public static string CreationIndex(string table, IndexSql i) =>
+        $"CREATE {(i.Unique ? "UNIQUE " : "")}INDEX {G(i.Nom)} ON {G(table)} ({G(i.Colonne)})" + (i.Condition.Length == 0 ? "" : $" WHERE {i.Condition}");
+
+    public static string CreationCle(string table, CleEtrangereSql c) =>
+        $"ALTER TABLE {G(table)} ADD CONSTRAINT {G(c.Nom)} FOREIGN KEY ({G(c.Colonne)}) REFERENCES {G(c.Cible)} (\"id\")" +
+        (c.Cascade ? " ON DELETE CASCADE" : "") + " DEFERRABLE INITIALLY DEFERRED";
 
     /// <summary>
     /// Collation du tri des listes : ordre de la langue de l'application, sans tenir compte de la casse ni des
@@ -236,22 +238,23 @@ public static class SchemaSql
     public static string CreationCollation(string langue) =>
         $"CREATE COLLATION {G(Collation)} (provider = icu, locale = '{Valeurs.Echapper(langue + "-u-ks-level1")}', deterministic = false)";
 
-    private static string Creation(TableSql table)
+    public static string CreationTable(TableSql table)
     {
-        var simple = table.ClePrimaire.Count == 1;
-        var lignes = new List<string>();
-        foreach (var c in table.Colonnes)
-        {
-            var sb = new StringBuilder($"{G(c.Nom)} {c.Type}");
-            if (simple && table.ClePrimaire[0] == c.Nom) sb.Append(" PRIMARY KEY");
-            else if (c.NonNul) sb.Append(" NOT NULL");
-            if (c.Defaut is not null) sb.Append($" DEFAULT {c.Defaut}");
-            if (c.Codes is not null)
-                sb.Append($" CONSTRAINT {G(NomsSql.Objet("ck", table.Nom, c.Nom))} CHECK ({G(c.Nom)} IN ({string.Join(", ", c.Codes.Select(x => $"'{Valeurs.Echapper(x)}'"))}))");
-            lignes.Add(sb.ToString());
-        }
-        if (!simple) lignes.Add($"PRIMARY KEY ({string.Join(", ", table.ClePrimaire.Select(G))})");
+        var lignes = table.Colonnes.Select(c => DefinitionColonne(table, c)).ToList();
+        if (table.ClePrimaire.Count != 1) lignes.Add($"PRIMARY KEY ({string.Join(", ", table.ClePrimaire.Select(G))})");
         return $"CREATE TABLE {G(table.Nom)} (\n  {string.Join(",\n  ", lignes)}\n)";
+    }
+
+    /// <summary>Définition d'une colonne dans sa table (création de la table ou <c>ADD COLUMN</c>).</summary>
+    public static string DefinitionColonne(TableSql table, ColonneSql c)
+    {
+        var sb = new StringBuilder($"{G(c.Nom)} {c.Type}");
+        if (table.ClePrimaire.Count == 1 && table.ClePrimaire[0] == c.Nom) sb.Append(" PRIMARY KEY");
+        else if (c.NonNul) sb.Append(" NOT NULL");
+        if (c.Defaut is not null) sb.Append($" DEFAULT {c.Defaut}");
+        if (c.Codes is not null)
+            sb.Append($" CONSTRAINT {G(NomsSql.Objet("ck", table.Nom, c.Nom))} CHECK ({G(c.Nom)} IN ({string.Join(", ", c.Codes.Select(x => $"'{Valeurs.Echapper(x)}'"))}))");
+        return sb.ToString();
     }
 
     /// <summary>Le schéma complet, en un texte SQL (migration initiale).</summary>

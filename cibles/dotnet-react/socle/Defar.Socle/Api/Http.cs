@@ -6,6 +6,9 @@ using Defar.Socle.Moteur;
 
 namespace Defar.Socle.Api;
 
+/// <summary>Jeton porteur reçu et le verdict de sa vérification (signature, émetteur, dates, audience) ; <c>Echec</c> : la raison d'un refus.</summary>
+public sealed record ResultatJeton(string Brut, bool Valide, string? Echec = null);
+
 /// <summary>Fichier reçu dans un envoi <c>multipart/form-data</c> (champ <c>file</c> de <c>POST /api/files</c>).</summary>
 public sealed record FichierRecu(string Nom, string TypeContenu, byte[] Contenu);
 
@@ -21,6 +24,12 @@ public sealed class Requete
     public byte[]? Corps { get; init; }
     public string? TypeContenu { get; init; }
     public string? Autorisation { get; init; }
+
+    /// <summary>
+    /// Jeton porteur déjà vérifié par l'habillage HTTP (production : <c>JwtBearer</c>) ; <c>null</c> si la requête n'en
+    /// porte pas ou hors production.
+    /// </summary>
+    public ResultatJeton? Jeton { get; init; }
     public FichierRecu? Fichier { get; init; }
     public IReadOnlyDictionary<string, string> Formulaire { get; init; } = new Dictionary<string, string>();
 

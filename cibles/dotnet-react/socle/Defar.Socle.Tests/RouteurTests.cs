@@ -10,7 +10,7 @@ public class RouteurTests
 {
     private sealed class Jeton : IAuthentification
     {
-        public Session? Authentifier(string? autorisation) => autorisation switch
+        public Session? Authentifier(Requete requete) => requete.Autorisation switch
         {
             null => null,
             "Bearer bon" => new Session("u1", "Utilisateur", [], new HashSet<string>()),

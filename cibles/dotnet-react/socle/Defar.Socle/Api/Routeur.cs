@@ -11,13 +11,16 @@ public delegate Reponse Traitement(Requete requete);
 public sealed class ErreurAuthentification(string raison) : Exception(raison);
 
 /// <summary>
-/// Authentification des appels (contrat d'API, « Authentification ») : en mode essai, HTTP Basic par persona ; en
-/// production, jeton porteur OIDC (étape 4 du chantier).
+/// Authentification des appels (contrat d'API, « Authentification ») : en mode essai, HTTP Basic par persona
+/// (<see cref="Essai.ModeEssai"/>) ; en production, jeton porteur OIDC (<see cref="Securite.AuthentificationOidc"/>).
 /// </summary>
 public interface IAuthentification
 {
-    /// <summary>Session de l'en-tête <c>Authorization</c> ; <c>null</c> s'il n'y en a pas ; refusée : <see cref="ErreurAuthentification"/>.</summary>
-    Session? Authentifier(string? autorisation);
+    /// <summary>
+    /// Session de la requête (en-tête <c>Authorization</c>, ou jeton déjà vérifié par l'habillage HTTP) ; <c>null</c>
+    /// sans authentification ; refusée : <see cref="ErreurAuthentification"/>.
+    /// </summary>
+    Session? Authentifier(Requete requete);
 
     /// <summary>Valeur de l'en-tête <c>WWW-Authenticate</c> d'un refus <c>401</c>.</summary>
     string Defi { get; }
@@ -26,8 +29,8 @@ public interface IAuthentification
 /// <summary>Aucune authentification acceptée (production sans OIDC configuré) : toute route authentifiée répond <c>401</c>.</summary>
 public sealed class SansAuthentification : IAuthentification
 {
-    public Session? Authentifier(string? autorisation) =>
-        autorisation is null ? null : throw new ErreurAuthentification("aucun fournisseur d'identité n'est configuré");
+    public Session? Authentifier(Requete requete) =>
+        requete.Autorisation is null ? null : throw new ErreurAuthentification("aucun fournisseur d'identité n'est configuré");
 
     public string Defi => "Bearer";
 }
@@ -103,7 +106,7 @@ public sealed class Routeur(IAuthentification authentification, bool essai)
             Session? session;
             try
             {
-                session = Authentification.Authentifier(requete.Autorisation);
+                session = Authentification.Authentifier(requete);
             }
             catch (ErreurAuthentification e)
             {

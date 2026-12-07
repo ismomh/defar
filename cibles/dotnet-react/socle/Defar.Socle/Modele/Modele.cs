@@ -42,7 +42,8 @@ public sealed record Locale(string Language, string Timezone, string? Currency);
 
 public sealed record Authentification(string? Provider, UtilisateurAuth? User, string? RolesClaim);
 
-public sealed record UtilisateurAuth(string Entity, string Login, string? Email);
+/// <summary>Entité des utilisateurs, attribut de l'identifiant de connexion, courriel, et revendication du jeton qui porte l'identifiant (<c>claim</c>, facultative).</summary>
+public sealed record UtilisateurAuth(string Entity, string Login, string? Email, string? Claim = null);
 
 public sealed record ModuleModele(string Name, string Label, string? Version, string Origin, string? Description);
 

@@ -18,6 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Serveur de ressources OIDC hors essai (Securite) : vérification des jetons porteurs. -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="NodaTime" Version="3.3.7" />
     <PackageReference Include="Npgsql" Version="10.0.4" />
   </ItemGroup>

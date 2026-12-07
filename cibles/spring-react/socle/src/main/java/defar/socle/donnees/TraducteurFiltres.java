@@ -451,6 +451,10 @@ public final class TraducteurFiltres {
             if (profondeur > PROFONDEUR_MAXIMALE) {
                 throw new ErreurFiltre("les règles du filtre s'appellent en rond (« " + ref + " »)");
             }
+            if (!filtresDeRegle.modele().regles().containsKey(ref)) {
+                // Adresse forgée : refus 400 comme la référence (évaluation d'une règle inconnue), pas une erreur interne.
+                throw new ErreurFiltre("la règle « " + ref + " » a échoué : règle inconnue : " + ref);
+            }
             Regle regle = filtresDeRegle.regle(ref);
             return switch (regle.sorte()) {
                 case EXPRESSION -> condition(regle.expr().arbre(), params, profondeur);

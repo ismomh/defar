@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { Api } from '../api/api';
 import { ClientHttp } from '../api/client';
-import type { Ecran, Enregistrement, MetaPublique, MetaSession, Reference } from '../api/types';
+import type { Ecran, Enregistrement, MetaPublique, MetaSession, ModeleDEcran, Reference } from '../api/types';
 import { ContexteApplication, ContexteSocle } from '../contexte';
 import type { Formulaire } from '../ecrans/formulaire';
 import { Contenu } from '../rendu';
@@ -25,7 +25,7 @@ export interface OptionsDeBanc {
   /** Réponses de l'API simulée, par début de chemin (« GET /api/data/atelier/Commande »). */
   reponses?: Record<string, unknown>;
   /** Modèle d'écran (défaut : form avec un formulaire, dashboard sinon). */
-  template?: string;
+  template?: ModeleDEcran;
   /** Adresse de départ du routeur (« /?etape=2 »). */
   adresse?: string;
   /** Délai des réponses de l'API simulée, en millisecondes. */

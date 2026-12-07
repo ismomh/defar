@@ -70,7 +70,7 @@ public static class ChargeurModele
             o.ObjetBrut("designSystem") ?? [],
             o.ObjetBrut("target"),
             new Authentification(auth.TexteOuNull("provider"),
-                user is null ? null : new UtilisateurAuth(user.Texte("entity"), user.Texte("login"), user.TexteOuNull("email")),
+                user is null ? null : new UtilisateurAuth(user.Texte("entity"), user.Texte("login"), user.TexteOuNull("email"), user.TexteOuNull("claim")),
                 auth.TexteOuNull("rolesClaim")));
         locale.Fin();
         user?.Fin();

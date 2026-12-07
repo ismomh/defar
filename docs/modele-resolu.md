@@ -85,7 +85,7 @@ Il n'y a pas de rubrique `approvals` (les circuits vivent dans leur workflow) ni
 
 - `locale` : celle du manifeste, complétée par `language: "fr"` et `timezone: "UTC"` si absents. Le fuseau est celui de toute l'application (dates du jour, dates-heures sans décalage, rendu des notifications).
 - `designSystem` : `{}` par défaut.
-- `auth.provider` et `auth.user` valent `null` s'ils ne sont pas déclarés ; `auth.rolesClaim` n'apparaît que s'il est déclaré. `auth.user.entity` est déjà qualifiée dans le manifeste ; `auth.user.login` est l'attribut qui porte l'identifiant de connexion.
+- `auth.provider` et `auth.user` valent `null` s'ils ne sont pas déclarés ; `auth.rolesClaim` n'apparaît que s'il est déclaré. `auth.user.entity` est déjà qualifiée dans le manifeste ; `auth.user.login` est l'attribut qui porte l'identifiant de connexion. `auth.user` est recopié tel quel du manifeste : il peut porter `claim`, la revendication du jeton qui porte l'identifiant de connexion en production (`preferred_username` à défaut, [`contrat-api.md`](contrat-api.md), « Authentification »).
 - Les rubriques `modules`, `customizations`, `roles`, `menu` et `delivery` du manifeste ne sont **pas** recopiées dans `app` : elles sont consommées par la résolution (rubriques `modules`, `roles`, `menu`, masquage).
 
 ### `modules`
