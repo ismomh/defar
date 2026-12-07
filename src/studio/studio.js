@@ -168,7 +168,32 @@
   function nommerReperes() {
     for (const n of racine.querySelectorAll('wf-sidebar > nav:not([aria-label])')) n.setAttribute('aria-label', 'Studio');
     for (const n of racine.querySelectorAll('wf-breadcrumb > nav:not([aria-label])')) n.setAttribute('aria-label', 'Fil d\'Ariane');
+    rendreDefilablesFocalisables();
   }
+  // Zones qui défilent en largeur (tableaux, diagrammes de cycle de vie, sur téléphone surtout) : atteignables
+  // au clavier (tabindex=0, flèches pour défiler) et nommées d'après leur titre ; rendues à leur état ordinaire
+  // si elles ne débordent plus (fenêtre élargie). Les aperçus inertes ne sont pas concernés.
+  function rendreDefilablesFocalisables() {
+    for (const z of racine.querySelectorAll('.wf-table-scroll, .wf-flow')) {
+      if (z.closest('[inert]')) continue;
+      const deborde = z.scrollWidth > z.clientWidth + 1;
+      if (deborde && !z.hasAttribute('data-defilable')) {
+        // Titre le plus proche qui précède la zone (sous-partie d'une carte, sinon la carte, sinon la page).
+        const titres = [...racine.querySelectorAll('h1, h2, h3, h4')].filter((h) => h.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const proche = titres.at(-1)?.textContent.trim();
+        const carte = z.closest('.wf-card')?.querySelector('.wf-card-title')?.textContent.trim();
+        const titre = carte && proche && carte !== proche ? `${carte}, ${proche}` : proche ?? carte;
+        const sorte = z.classList.contains('wf-flow') ? 'Diagramme' : 'Tableau';
+        z.setAttribute('data-defilable', '');
+        z.setAttribute('tabindex', '0');
+        z.setAttribute('role', 'region');
+        z.setAttribute('aria-label', `${sorte}${titre ? ` : ${titre}` : ''} (défile en largeur)`);
+      } else if (!deborde && z.hasAttribute('data-defilable')) {
+        for (const a of ['data-defilable', 'tabindex', 'role', 'aria-label']) z.removeAttribute(a);
+      }
+    }
+  }
+  addEventListener('resize', () => requestAnimationFrame(rendreDefilablesFocalisables));
 
   function message() {
     const m = etat.message;

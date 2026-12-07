@@ -421,6 +421,10 @@ wf-table .studio-proposer { padding: 0 6px; }
   /* Déplié sur un téléphone : le menu passe par-dessus le contenu au lieu de l'écraser. */
   .studio-app .wf-layout-sidebar:not(:has(.wf-sidebar.is-collapsed)) { position: fixed; left: 0; top: 0; bottom: 0; z-index: 8; width: var(--atelier-size-sidebar); box-shadow: var(--atelier-shadow-window); }
   .studio-page { padding: 20px var(--atelier-space-4) var(--atelier-space-6); }
+  /* En-tête de carte (objets gérés, cycles, droits) : « Proposer un changement » passe sous le titre. */
+  .studio-app .wf-card-head { flex-wrap: wrap; }
+  .studio-app .wf-card-head > :first-child { flex: 1 1 100%; min-width: 0; }
+  .studio-app .wf-card-sub { overflow-wrap: anywhere; }
   .studio-revue-entete, .studio-pied { padding-left: var(--atelier-space-4); padding-right: var(--atelier-space-4); }
   .studio-barre { padding: var(--atelier-space-2) var(--atelier-space-3); }
   .studio-hypothese .studio-actions, .studio-motif, .studio-retrait { padding-left: 0; }

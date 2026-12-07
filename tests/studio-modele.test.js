@@ -322,6 +322,25 @@ test('navigateur : menu « Modèle », quatre vues, aperçu par persona, propose
       await page.locator('h1').waitFor();
       await page.waitForTimeout(150);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `défilement horizontal sur ${v}`);
+      // « Proposer un changement » d'un en-tête de carte : tout entier dans sa carte (hors tableaux qui défilent).
+      const coupes = await page.evaluate(() => [...document.querySelectorAll('.wf-card-head button.studio-proposer')]
+        .filter((b) => b.getBoundingClientRect().right > b.closest('.wf-card').getBoundingClientRect().right + 0.5).map((b) => b.getAttribute('aria-label')));
+      assert.deepEqual(coupes, [], `bouton coupé sur ${v}`);
+      // Zones qui défilent en largeur : atteignables au clavier et nommées.
+      const defilantes = await page.evaluate(() => [...document.querySelectorAll('.wf-table-scroll, .wf-flow')].filter((z) => z.scrollWidth > z.clientWidth + 1 && !z.closest('[inert]'))
+        .map((z) => ({ tab: z.tabIndex, role: z.getAttribute('role'), nom: z.getAttribute('aria-label') })));
+      for (const z of defilantes) {
+        assert.equal(z.tab, 0, `zone qui défile non focalisable sur ${v}`);
+        assert.equal(z.role, 'region');
+        assert.match(z.nom ?? '', /^(Tableau|Diagramme)( : .+)? \(défile en largeur\)$/);
+      }
+      if (v === 'cycles') {
+        assert.ok(defilantes.some((z) => /^Tableau : Cycle de vie d'une réservation/.test(z.nom)), 'tableau des transitions atteignable');
+        const zone = page.locator('[data-transitions] .wf-table-scroll');
+        await zone.focus();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction(() => document.querySelector('[data-transitions] .wf-table-scroll').scrollLeft > 0);
+      }
     }
     assert.deepEqual(problemes, []);
   } finally {
