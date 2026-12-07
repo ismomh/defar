@@ -230,34 +230,41 @@ describe('assistant : mode de la zone de saisie (Discuter / Proposer)', () => {
 describe('besoin : ligne de traçabilité d\'une exigence', () => {
   const sc = (label, ok = null, autres = {}) => ({ id: `conges:${label}`, label, ok, holdout: false, existe: true, ...autres });
   const el = (libelle) => ({ reference: `conges:${libelle}`, libelle });
-  test('non jouée : le nombre de scénarios seul, aucun résultat inventé ; les noms d\'éléments au-delà de 3 attendent', () => {
-    const l = S.ligneTracabilite({ scenarios: [sc('a'), sc('b')], elements: [el('E « A »'), el('E « B »'), el('E « C »'), el('E « D »')] });
-    assert.equal(l.texte(), 'Vérifiée par 2 scénarios, non joués · réalisée par 4 éléments du modèle : E « A », E « B », E « C »');
-    assert.equal(l.autres, 1);
-    assert.equal(l.voir, 'Voir l\'autre');
-    assert.equal(l.texte(true), 'Vérifiée par 2 scénarios, non joués · réalisée par 4 éléments du modèle : E « A », E « B », E « C », E « D »');
-    assert.deepEqual(json(l.groupes[0].items), [], 'pas de nom de scénario sans résultat');
-    assert.doesNotMatch(l.texte(true), /vert|rouge/);
-    const un = S.ligneTracabilite({ scenarios: [sc('a')], elements: [el('x')] });
-    assert.equal(un.texte(), 'Vérifiée par 1 scénario, non joué · réalisée par 1 élément du modèle : x');
-    assert.equal(un.voir, '');
+  test('nombres seuls dans la ligne, comme la maquette ; non jouée : aucun résultat inventé', () => {
+    const l = S.ligneTracabilite({ id: 'E3', scenarios: [sc('a'), sc('b')], elements: [el('Entité « A », attribut « b »'), el('E « B »'), el('E « C »'), el('E « D »')] });
+    assert.equal(l.texte, 'Réalisée par 4 éléments · vérifiée par 2 scénarios, 2 non joués');
+    assert.doesNotMatch(l.texte, /«|vert|rouge/, 'aucun nom ni résultat dans la ligne');
+    assert.equal(l.voir, 'Détail');
+    assert.equal(l.masquer, 'Masquer le détail');
+    assert.equal(l.nomBouton, 'Détail de E3 : 4 éléments et 2 scénarios', 'nom distinctif du bouton');
+    // Détail : un nom par entrée (une virgule dans un libellé ne coupe rien), scénarios « non joué ».
+    assert.deepEqual(json(l.groupes[0].items.map((x) => x.texte)), ['Entité « A », attribut « b »', 'E « B »', 'E « C »', 'E « D »']);
+    assert.deepEqual(json(l.groupes[1].items.map((x) => x.etat)), ['non joué', 'non joué']);
+    const un = S.ligneTracabilite({ id: 'E1', scenarios: [sc('a')], elements: [el('x')] });
+    assert.equal(un.texte, 'Réalisée par 1 élément · vérifiée par 1 scénario, 1 non joué');
+    assert.equal(un.nomBouton, 'Détail de E1 : 1 élément et 1 scénario');
   });
-  test('jouée : chaque scénario avec son dernier résultat, d\'abord ; « Voir les N autres » au-delà de 3 noms, les nombres restent', () => {
-    const l = S.ligneTracabilite({ scenarios: [sc('a', true), sc('b', false), sc('c', true, { holdout: true }), sc('d')], elements: [el('x'), el('y')] }, { joue: true });
-    assert.equal(l.texte(), 'Vérifiée par 4 scénarios : a (vert), b (rouge), c (tenu à l\'écart, vert) · réalisée par 2 éléments du modèle');
-    assert.equal(l.autres, 3);
-    assert.equal(l.voir, 'Voir les 3 autres');
-    assert.equal(l.masquer, 'Masquer');
-    assert.equal(l.texte(true), 'Vérifiée par 4 scénarios : a (vert), b (rouge), c (tenu à l\'écart, vert), d (non joué) · réalisée par 2 éléments du modèle : x, y');
-    assert.deepEqual(json(l.groupes.map((g) => g.items.map((x) => x.cache))), [[false, false, false, true], [true, true]]);
+  test('jouée : les résultats comptés dans la ligne, les noms avec leur résultat dans le détail', () => {
+    const l = S.ligneTracabilite({ id: 'E2', scenarios: [sc('a, b', true), sc('c', false), sc('d', true, { holdout: true }), sc('e')], elements: [el('x'), el('y')] }, { joue: true });
+    assert.equal(l.texte, 'Réalisée par 2 éléments · vérifiée par 4 scénarios, 2 verts, 1 rouge, 1 non joué');
+    assert.deepEqual(json(l.groupes[1].items), [
+      { texte: 'a, b', etat: 'vert', holdout: false }, { texte: 'c', etat: 'rouge', holdout: false },
+      { texte: 'd', etat: 'vert', holdout: true }, { texte: 'e', etat: 'non joué', holdout: false },
+    ]);
+    assert.equal(S.ligneTracabilite({ scenarios: [sc('a', true), sc('b', true), sc('c', true)], elements: [el('x')] }, { joue: true }).texte, 'Réalisée par 1 élément · vérifiée par 3 scénarios, 3 verts');
   });
-  test('rien ne la couvre : dit en alerte ; scénario introuvable ; seuil réglable', () => {
-    const vide = S.ligneTracabilite({ scenarios: [], elements: [] }, { joue: true });
-    assert.equal(vide.texte(), 'Aucun scénario ne la vérifie · aucun élément du modèle ne la réalise');
+  test('rien ne la couvre : dit en alerte, pas de détail ; scénario introuvable', () => {
+    const vide = S.ligneTracabilite({ id: 'E9', scenarios: [], elements: [] }, { joue: true });
+    assert.equal(vide.texte, 'Aucun élément du modèle ne la réalise · aucun scénario ne la vérifie');
     assert.deepEqual(json(vide.groupes.map((g) => g.alerte)), [true, true]);
-    const perdu = S.ligneTracabilite({ scenarios: [sc('z', null, { existe: false })], elements: [] }, { joue: true, max: 1 });
-    assert.equal(perdu.texte(), 'Vérifiée par 1 scénario : z (introuvable) · aucun élément du modèle ne la réalise');
-    assert.equal(S.ligneTracabilite({ scenarios: [], elements: [el('x'), el('y')] }, { max: 1 }).voir, 'Voir l\'autre');
+    assert.equal(vide.detail, false);
+    const perdu = S.ligneTracabilite({ scenarios: [sc('z', null, { existe: false })], elements: [] }, { joue: true });
+    assert.equal(perdu.texte, 'Aucun élément du modèle ne la réalise · vérifiée par 1 scénario, 1 introuvable');
+  });
+  test('liste des exigences : sept montrées, « Voir les N autres » en pied (nom accessible : « … exigences »)', () => {
+    assert.deepEqual(json(S.listeExigences(15)), { visibles: 7, autres: 8, voir: 'Voir les 8 autres', masquer: 'Masquer', nomVoir: 'Voir les 8 autres exigences' });
+    assert.deepEqual(json(S.listeExigences(8)), { visibles: 7, autres: 1, voir: 'Voir l\'autre', masquer: 'Masquer', nomVoir: 'Voir l\'autre exigence' });
+    assert.deepEqual(json(S.listeExigences(3)), { visibles: 3, autres: 0, voir: '', masquer: '', nomVoir: '' });
   });
 });
 

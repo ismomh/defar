@@ -194,50 +194,70 @@
   }
 
   /**
-   * Ligne de traçabilité d'une exigence (page « Besoin ») : ce qui la couvre, en une ligne. D'abord les
-   * scénarios qui la vérifient (`verifiedBy`), nommés avec leur dernier résultat seulement s'ils ont été joués
-   * sur le modèle actuel (sinon leur nombre seul), puis les éléments du modèle qui la réalisent (`realizedBy`).
-   * Au plus `max` noms dans la ligne ; les autres attendent derrière « Voir les N autres ». Les nombres de
-   * chaque groupe restent toujours écrits.
-   * @param {{ scenarios: Array<{ label, ok, holdout, existe }>, elements: Array<{ libelle }> }} exigence  exigence de GET /api/besoin
-   * @param {{ joue?: boolean, max?: number }} options  joue : des scénarios ont été joués sur le modèle actuel
-   * @returns {{ groupes: Array<{ cle, entete, alerte, items: Array<{ texte, etat?, holdout?, cache }> }>, autres: number, voir: string, masquer: string, texte: (deplie?: boolean) => string }}
+   * Ligne de traçabilité d'une exigence (page « Besoin », comme Besoin.dc.html : des nombres seulement) :
+   * « Réalisée par 4 éléments · vérifiée par 3 scénarios », puis, une fois les scénarios joués sur le modèle
+   * actuel, leurs résultats comptés (« 3 verts », « 2 verts, 1 rouge »). Les noms (éléments de `realizedBy`,
+   * scénarios de `verifiedBy` avec leur résultat) ne sont pas dans la ligne : ils sont dans le détail, un par
+   * entrée de liste (un nom peut contenir des virgules), derrière le bouton « Détail ».
+   * @param {{ id?: string, scenarios: Array<{ label, ok, holdout, existe }>, elements: Array<{ libelle }> }} exigence  exigence de GET /api/besoin
+   * @param {{ joue?: boolean }} options  joue : des scénarios ont été joués sur le modèle actuel
+   * @returns {{ groupes: Array<{ cle, titre, entete, alerte, items: Array<{ texte, etat?, holdout? }> }>, texte: string, detail: boolean, voir: string, masquer: string, nomBouton: string }}
    */
-  function ligneTracabilite(exigence, { joue = false, max = 3 } = {}) {
+  function ligneTracabilite(exigence, { joue = false } = {}) {
     const scenarios = exigence?.scenarios ?? [];
     const elements = exigence?.elements ?? [];
-    const etatScenario = (s) => (s.existe === false ? 'introuvable' : s.ok === true ? 'vert' : s.ok === false ? 'rouge' : 'non joué');
-    const nommes = [
-      ...(joue ? scenarios.map((s) => ({ groupe: 'scenarios', texte: s.label ?? s.id, etat: etatScenario(s), holdout: Boolean(s.holdout) })) : []),
-      ...elements.map((x) => ({ groupe: 'elements', texte: x.libelle ?? x.reference })),
-    ].map((n, i) => ({ ...n, cache: i >= max }));
-    const autres = nommes.filter((n) => n.cache).length;
+    const etatScenario = (s) => (s.existe === false ? 'introuvable' : !joue ? 'non joué' : s.ok === true ? 'vert' : s.ok === false ? 'rouge' : 'non joué');
+    const etats = scenarios.map(etatScenario);
+    const compte = (e) => etats.filter((x) => x === e).length;
+    // Résultats comptés : seulement ce qui a été joué (sinon « non joué »), jamais un résultat supposé.
+    const resultats = [
+      [compte('vert'), 'vert', 'verts'], [compte('rouge'), 'rouge', 'rouges'],
+      [compte('introuvable'), 'introuvable', 'introuvables'], [compte('non joué'), 'non joué', 'non joués'],
+    ].filter(([n]) => n).map(([n, un, plusieurs]) => pluriel(n, un, plusieurs));
     const n = scenarios.length;
     const groupes = [
       {
-        cle: 'scenarios',
-        entete: n ? `Vérifiée par ${pluriel(n, 'scénario')}${joue ? '' : `, non joué${n > 1 ? 's' : ''}`}` : 'Aucun scénario ne la vérifie',
-        alerte: !n,
+        cle: 'elements',
+        titre: 'Éléments du modèle qui la réalisent',
+        entete: elements.length ? `Réalisée par ${pluriel(elements.length, 'élément')}` : 'Aucun élément du modèle ne la réalise',
+        alerte: !elements.length,
+        items: elements.map((x) => ({ texte: x.libelle ?? x.reference })),
       },
       {
-        cle: 'elements',
-        entete: elements.length ? `réalisée par ${pluriel(elements.length, 'élément')} du modèle` : 'aucun élément du modèle ne la réalise',
-        alerte: !elements.length,
+        cle: 'scenarios',
+        titre: 'Scénarios qui la vérifient',
+        entete: n ? `vérifiée par ${pluriel(n, 'scénario')}, ${resultats.join(', ')}` : 'aucun scénario ne la vérifie',
+        alerte: !n,
+        items: scenarios.map((s, i) => ({ texte: s.label ?? s.id, etat: etats[i], holdout: Boolean(s.holdout) })),
       },
-    ].map((g) => ({ ...g, items: nommes.filter((x) => x.groupe === g.cle).map(({ groupe, ...x }) => x) }));
-    const libelleItem = (x) => `${x.texte}${x.etat ? ` (${[x.holdout && 'tenu à l\'écart', x.etat].filter(Boolean).join(', ')})` : ''}`;
-    const texte = (deplie = false) => groupes.map((g) => {
-      const visibles = g.items.filter((x) => deplie || !x.cache);
-      return `${g.entete}${visibles.length ? ` : ${visibles.map(libelleItem).join(', ')}` : ''}`;
-    }).join(' · ');
+    ];
+    const id = exigence?.id ?? '';
+    const parties = [elements.length && pluriel(elements.length, 'élément'), n && pluriel(n, 'scénario')].filter(Boolean);
     return {
       groupes,
-      autres,
-      voir: autres === 0 ? '' : autres === 1 ? 'Voir l\'autre' : `Voir les ${autres} autres`,
-      masquer: autres ? 'Masquer' : '',
-      texte,
+      texte: groupes.map((g) => g.entete).join(' · '),
+      detail: Boolean(elements.length || n),
+      voir: 'Détail',
+      masquer: 'Masquer le détail',
+      nomBouton: `Détail de ${id}${parties.length ? ` : ${parties.join(' et ')}` : ''}`.trim(),
     };
   }
 
-  racine.defarStudio = { OPERATIONS, SIGNALEMENTS, ORIGINES, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour, saisieAssistant, ligneTracabilite };
+  /**
+   * Liste des exigences de la page « Besoin » (Besoin.dc.html) : les `max` premières montrées, le reste derrière
+   * « Voir les N autres » en pied de liste.
+   * @returns {{ visibles: number, autres: number, voir: string, masquer: string, nomVoir: string }}
+   */
+  function listeExigences(total, { max = 7 } = {}) {
+    const autres = Math.max(0, total - max);
+    return {
+      visibles: Math.min(total, max),
+      autres,
+      voir: autres === 0 ? '' : autres === 1 ? 'Voir l\'autre' : `Voir les ${autres} autres`,
+      masquer: autres ? 'Masquer' : '',
+      nomVoir: autres === 0 ? '' : autres === 1 ? 'Voir l\'autre exigence' : `Voir les ${autres} autres exigences`,
+    };
+  }
+
+  racine.defarStudio = { OPERATIONS, SIGNALEMENTS, ORIGINES, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences };
 })(globalThis);

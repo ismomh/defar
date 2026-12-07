@@ -330,8 +330,12 @@ p.studio-retrait { margin: 0; }
 .studio-motif-saisie { display: flex; gap: var(--atelier-space-2); flex-wrap: wrap; }
 .studio-motif-saisie input { flex: 1 1 220px; min-height: var(--atelier-size-control); box-sizing: border-box; padding: 0 10px; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); font: inherit; color: inherit; background: var(--atelier-bg); }
 .studio-badges { display: flex; flex-wrap: wrap; gap: 6px; }
-/* Ligne de traçabilité d'une exigence : les noms au-delà des trois premiers restent masqués jusqu'à « Voir les N autres ». */
-.studio-trace:not(.est-deplie) .studio-trace-item.est-cache { display: none; }
+/* Ligne de traçabilité d'une exigence : des nombres ; les noms sont dans le détail, un par entrée de liste. */
+.studio-trace-detail { display: flex; flex-direction: column; gap: 2px; }
+.studio-trace-detail > p { margin: 0; }
+.studio-trace-detail[hidden], .studio-liste-suite[hidden] { display: none; }
+.studio-trace-liste { margin: 0 0 var(--atelier-space-2); padding-left: var(--atelier-space-4); }
+.studio-liste-pied { padding: var(--atelier-space-2) var(--atelier-space-4); }
 .studio-trace-groupe.est-alerte { color: var(--atelier-changed); }
 .studio-trace-etat.est-vert { color: var(--atelier-added); }
 .studio-trace-etat.est-rouge { color: var(--atelier-removed); font-weight: 600; }
