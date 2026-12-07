@@ -1,10 +1,10 @@
 {
   "$comment": "Généré par scripts/importer-wf.mjs : ne pas modifier à la main.",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "source": "https://github.com/ismomh/wf",
   "integrite": {
-    "wf.js": "sha384-y4nHXUlOqT8BMpnhjLkpYVJN4Ob4Wwv2BB/y9tQ9uM9RpIzLYRLH4x6kDhvt4NTy",
-    "wf.css": "sha384-K3omdNZyxiobKCSCQqaYoQzem19HHh30Z5CCjnaGiEl3sEkOZ3ooK6qbFEvIH8Xn"
+    "wf.js": "sha384-SvtJROLBMXxXsCtzN7R7g4Wsqif4J1hsWTTT7FfE1d44O9ZftvEgl3uoZ8UYlxmp",
+    "wf.css": "sha384-OlmJSUa9+PPES3vbkYoQX1Cq+98BBPZ0RA7PCctK5o5XY+9jQnVRa4Rtpkdagrh5"
   },
   "attributsGlobaux": [
     "id",
