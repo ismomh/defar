@@ -170,13 +170,15 @@ un fichier n'est jamais parcouru.
   Node 22, aucune différence sur les vecteurs). Une mise à jour d'ICU sur le serveur de base peut donc changer
   le résultat d'une recherche sur ces caractères rares ; PostgreSQL le signale par l'avertissement « collation
   version mismatch » (`ALTER COLLATION … REFRESH VERSION` une fois vérifié).
-- **Caractère NUL** (U+0000) : PostgreSQL le refuse dans un texte, et aucun texte enregistré ne peut en
-  contenir. Il n'est donc jamais lié en paramètre (ce qui donnait `500`) : `q` qui en contient ne trouve rien ;
-  dans un filtre, une constante texte qui en contient est décidée sans la base, comme la référence la calcule
-  (`==` faux, `!=` vrai, `in` d'une liste sans cette valeur, « contient » faux ; `<`, `<=`, `>`, `>=` par son
-  préfixe avant NUL, sous `COLLATE "C"`, puisque NUL est le plus petit point de code). Réponse `200`, mêmes
-  enregistrements que la référence (`CaractereNulTest`, `comparer-avec-reference`). Une **écriture** d'un
-  texte avec NUL n'est pas traitée ici (voir « Limites connues »).
+- **Caractère NUL** (U+0000, [`contrat-api.md`](../contrat-api.md), « Textes ») : PostgreSQL le refuse dans un
+  texte, et aucun texte enregistré ne peut en contenir ; il n'est donc jamais lié en paramètre (ce qui donnait
+  `500`). `q` qui en contient ne trouve rien (`200`, liste vide) ; un `filter` qui en contient (clé ou valeur)
+  est refusé à sa lecture, comme un filtre illisible (`400`, « filter : le caractère U+0000 n'est pas
+  admis ») ; un texte écrit (création, modification, validation à blanc) qui en contient est une
+  erreur `format` (`422`) ; un nom ou un type de fichier déposé, `400`. Filet : une erreur `22021` de la base
+  (texte avec NUL qu'aucun contrôle n'a arrêté) donne `400`, pas `500`. Dans les filtres que construit le socle
+  lui-même (îlots, règles), une constante avec NUL est décidée sans la base (`==` faux, « contient » faux,
+  ordre par son préfixe sous `COLLATE "C"`). La référence, en mémoire, ne contrôle rien de cela (`CaractereNulTest`).
 
 ## Agrégats
 
@@ -825,8 +827,6 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
   la prochaine connexion de la personne (mais un approbateur désigné par rôle ne décide plus dès que son jeton
   ne porte plus le rôle) ; une personne désactivée y reste jusqu'à `DEFAR_ANNUAIRE_CONSERVATION`, ou à la
   main sans ce réglage.
-- Caractère NUL dans un texte **écrit** (création, modification) : non traité ici ; PostgreSQL le refuse et
-  la réponse peut être `500` au lieu d'un `400` de validation.
 - Non éprouvés ici (pas de moteur de conteneurs) : `docker load`/`podman load` de l'archive, `docker compose
   up`, le `Dockerfile`. L'image de Jib a été inspectée et lancée dépliée par `chroot` (voir AVANCEMENT.md,
   « Conditionnement ») ; le compose a été validé contre le schéma compose-spec. Keycloak en HTTPS derrière un

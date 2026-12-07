@@ -204,17 +204,50 @@ public final class Routeur {
 
     /** Paramètres d'un agrégat lus dans la requête (docs/contrat-api.md, « Agrégat »). */
     private static Agregation.Parametres parametresDAgregat(Map<String, String> requete) {
-        Object filtre = null;
-        String recu = requete.get("filter");
-        if (recu != null && !recu.isEmpty()) {
-            try {
-                filtre = Json.lire(recu);
-            } catch (ErreurJson e) {
-                throw Probleme.mauvaiseRequete("filter : expression JSON illisible");
-            }
-        }
+        Object filtre = lireFiltre(requete.get("filter"));
         return new Agregation.Parametres(colonnes(requete.get("group")), colonnes(requete.get("measure")), colonnes(requete.get("sort")),
                 requete.get("limit"), filtre);
+    }
+
+    /**
+     * Paramètre {@code filter} lu (docs/contrat-api.md, « Lecture du paramètre filter ») : JSON illisible, ou
+     * chaîne (clé ou valeur) qui contient U+0000, qu'une base PostgreSQL ne peut pas comparer : {@code 400}.
+     */
+    private static Object lireFiltre(String recu) {
+        if (recu == null || recu.isEmpty()) {
+            return null;
+        }
+        Object filtre;
+        try {
+            filtre = Json.lire(recu);
+        } catch (ErreurJson e) {
+            throw Probleme.mauvaiseRequete("filter : expression JSON illisible");
+        }
+        if (contientNul(filtre)) {
+            throw Probleme.mauvaiseRequete("filter : le caractère " + NUL + " n'est pas admis");
+        }
+        return filtre;
+    }
+
+    private static final String NUL = "U+0000";
+
+    private static boolean contientNul(Object valeur) {
+        return switch (valeur) {
+            case String texte -> texte.indexOf('\u0000') >= 0;
+            case Map<?, ?> objet -> objet.entrySet().stream().anyMatch(e -> contientNul(e.getKey()) || contientNul(e.getValue()));
+            case List<?> liste -> liste.stream().anyMatch(Routeur::contientNul);
+            case null, default -> false;
+        };
+    }
+
+    /** Erreur de la base sur un texte qui contient U+0000 ({@code 22021}, « invalid byte sequence ») : filet de sécurité. */
+    private static boolean texteAvecNulRefuseParLaBase(Throwable erreur) {
+        for (Throwable cause = erreur; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.sql.SQLException sql && "22021".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<String> colonnes(String recu) {
@@ -223,15 +256,7 @@ public final class Routeur {
 
     /** Paramètres d'une liste lus dans la requête (docs/contrat-api.md, « Paramètres d'une liste »). */
     private static ParametresDeListe parametresDeListe(Map<String, String> requete) {
-        Object filtre = null;
-        String recu = requete.get("filter");
-        if (recu != null && !recu.isEmpty()) {
-            try {
-                filtre = Json.lire(recu);
-            } catch (ErreurJson e) {
-                throw Probleme.mauvaiseRequete("filter : expression JSON illisible");
-            }
-        }
+        Object filtre = lireFiltre(requete.get("filter"));
         String ecran = requete.get("screen");
         return new ParametresDeListe(requete.get("page"), requete.get("size"), liste(requete.get("sort")), requete.get("q"), filtre,
                 requete.containsKey("fields") ? liste(requete.get("fields")) : null, ecran == null || ecran.isEmpty() ? null : ecran, null);
@@ -549,6 +574,12 @@ public final class Routeur {
         } catch (Probleme probleme) {
             return new Reponse(probleme.statut(), probleme.enJson(), Reponse.PROBLEME, null, null);
         } catch (RuntimeException erreur) {
+            if (texteAvecNulRefuseParLaBase(erreur)) {
+                // Un texte reçu qui contient U+0000 et qu'aucun contrôle n'a arrêté avant la base (docs/contrat-api.md, « Textes »).
+                JOURNAL.warn("Texte avec U+0000 refusé par la base en traitant {} {}", appel.methode(), appel.chemin());
+                Probleme probleme = Probleme.mauvaiseRequete("le caractère " + NUL + " n'est pas admis");
+                return new Reponse(probleme.statut(), probleme.enJson(), Reponse.PROBLEME, null, null);
+            }
             JOURNAL.error("Erreur inattendue en traitant {} {}", appel.methode(), appel.chemin(), erreur);
             Map<String, Object> json = new Probleme(500, "internal", moteur.modeEssai() ? String.valueOf(erreur.getMessage()) : "erreur inattendue").enJson();
             if (moteur.modeEssai()) {

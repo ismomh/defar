@@ -87,7 +87,9 @@ public final class Ecriture {
             return null;
         }
         return switch (m.type()) {
-            case TEXT, EMAIL, PHONE, URL, ENUM -> valeur instanceof String ? valeur : erreur(m, "un texte est attendu", erreurs);
+            case TEXT, EMAIL, PHONE, URL, ENUM -> !(valeur instanceof String texte) ? erreur(m, "un texte est attendu", erreurs)
+                    // PostgreSQL ne peut pas ranger U+0000 (docs/execution.md, « Écriture ») ; la référence ne le contrôle pas.
+                    : texte.indexOf('\u0000') >= 0 ? erreur(m, "le caractère U+0000 n'est pas admis", erreurs) : texte;
             case INTEGER, DECIMAL, AMOUNT -> {
                 BigDecimal nombre = valeur instanceof Number ? Nombres.decimal(valeur) : null;
                 if (nombre == null) {
@@ -762,6 +764,9 @@ public final class Ecriture {
             throw Probleme.mauvaiseRequete("un fichier se dépose avec name, contentType et content (contenu en base64)");
         }
         String type = depot.get("contentType") instanceof String donne ? donne : "application/octet-stream";
+        if (nom.indexOf('\u0000') >= 0 || type.indexOf('\u0000') >= 0) {
+            throw Probleme.mauvaiseRequete("le caractère U+0000 n'est pas admis dans le nom ni dans le type d'un fichier");
+        }
         byte[] octets;
         try {
             octets = Base64.getDecoder().decode(contenu);

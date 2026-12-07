@@ -1123,3 +1123,91 @@ cas).
   classes tournent dans `mvn verify`) ; un job « migrations » de bout en bout pourrait fabriquer
   gestion-salles en production, démarrer, appliquer un renommage par le registre des propositions, refabriquer
   et redémarrer.
+
+## Relecture adverse de la mise en production (7 décembre 2026)
+
+Vingt défauts relevés par des relecteurs adverses sur la mise en production (OIDC, annuaire, recherche SQL,
+conditionnement, migrations). Chacun a été reproduit avant d'être corrigé. Quand il était réel, un test qui
+échouait avant la correction l'accompagne ; quand c'est un défaut de documentation, la documentation est
+corrigée. Référence : `docs/cibles/spring-react.md` (« Sécurité », « Configuration », « Recherche simple »,
+« Renommages », « Décider », « Revenir en arrière », « Artefact à déployer », « `compose.yaml` de
+référence »), README du gabarit.
+
+### Défauts
+
+| # | Défaut | Réel ? | Correction | Preuve (rouge avant, vert après) |
+|---|---|---|---|---|
+| 1 | Approbateur rétrogradé qui approuve ou rejette encore | oui : désigné par rôle à l'ouverture de l'étape d'après l'annuaire, jamais revérifié | `MoteurDeWorkflow.attend` : une désignation par rôle (approbateur, ou escalade) exige que le **jeton de la requête** porte encore le rôle ; vaut pour `_allowed`, `canDecide`, `/api/tasks`, approuver, rejeter ; une désignation par règle ou par personne reste acquise | `AnnuairePersistantTest.unApprobateurRetrogradeAvantLOuvertureDeLEtapeNeDecidePas` (200 avant, 403 après) |
+| 2 | Audience non vérifiée par défaut | oui | audience toujours exigée : `DEFAR_OIDC_AUDIENCES`, à défaut le nom de l'application (`ReglagesOidc.avecAudiencesParDefaut`) ; compose : `${DEFAR_OIDC_AUDIENCES:-<nom>}` | `SecuriteProductionTest.sansAudienceReglee…` ; parcours Keycloak (jeton sans l'audience : 401, sans `DEFAR_OIDC_AUDIENCES`) |
+| 3 | Émetteur non vérifié avec `DEFAR_OIDC_JWK_SET_URI` seul | oui | émetteur obligatoire, démarrage refusé sans lui (message qui nomme `DEFAR_OIDC_ISSUER`) | `DecodeurDeJetonsTest` |
+| 4 | Jeton sans `exp` accepté | oui | `JwtTimestampValidator.setAllowEmptyExpiryClaim(false)` ; « jeton sans date d'expiration » | `SecuriteProductionTest.unJetonSansDateDExpiration…` |
+| 5, 14 | Trace des renommages rejouée depuis le début, à chaque version | oui : `remarque`→`note` en V3, `note` retiré et `remarque` neuf en V4, `remarque` retiré et `note` sans rapport en V5 donnait `RENAME COLUMN "remarque" TO "note"` en V5 | trace **consommée** : chaque migration écrite garde `V<n>.renommages.json` (trace connue alors) ; seules les lignes absentes de toutes ces traces sont rejouées (`renommagesNonConsommes`, `cible.js`) | `tests/renommages-fabrication.test.js` (nouveau cas) ; bout en bout ci-dessous |
+| 6 | Personne sans rôle inscrite et gardée sans limite | oui | sans rôle de l'application : pas d'inscription (rôles vidés si elle y était) ; `DEFAR_ANNUAIRE_CONSERVATION` (facultatif) oublie les personnes absentes depuis (filtre des lectures, purge au plus une fois par période) | `AnnuairePersistantTest.unePersonneSansRole…`, `…uneConservation…`, `SecuriteProductionTest.unPorteurSansRole…` ; parcours Keycloak (l'intrus n'est plus dans `defar_utilisateur`) |
+| 7 | Royaume : `firstName`/`lastName` modifiables par l'utilisateur (donc `name`, libellé des approbations et de `_audit`) | oui | profil d'utilisateur : édition réservée à `admin` | `tests/cible-spring-react.test.js` |
+| 8 | Jetons `at+jwt` refusés, message en anglais | oui (Nimbus refuse `typ` ≠ `JWT` par défaut) | `typ` facultatif, sinon `JWT`, `at+jwt`, `application/at+jwt` ; vérificateur de type de Nimbus neutralisé, validation par `JwtTypeValidator` ; « type de jeton refusé » | `DecodeurDeJetonsTest`, `SecuriteProductionTest` |
+| 9 | RFC 9728 : `resource` tiré de `Host`, `tls_client_certificate_bound_access_tokens` annoncé vrai | oui | `DEFAR_ADRESSE_PUBLIQUE` nomme la ressource et l'adresse des métadonnées dans `WWW-Authenticate` ; `tls_client_certificate_bound_access_tokens: false` | `SecuriteProductionTest` (métadonnées) ; parcours Keycloak (en-tête `Host` forgé sans effet) |
+| 10 | Compte de l'application superutilisateur PostgreSQL dans le compose | oui (`POSTGRES_USER` de l'image) | `base/initdb/10-compte-application.sh` : compte NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS, propriétaire du schéma `public` ; `postgres` réservé à l'administration (`DEFAR_BASE_MOT_DE_PASSE_ADMIN`) | `tests/cible-spring-react.test.js` ; script joué sur la grappe locale ; parcours Keycloak avec ce compte (ci-dessous) |
+| 11 | NUL dans `q` ou dans une constante de filtre : `500` | oui, et aussi à l'écriture et au dépôt de fichier | conforme à `docs/contrat-api.md` : `q` ne trouve rien ; `filter` qui en contient (clé ou valeur) → `400` à sa lecture ; texte écrit → `422 format` ; nom ou type de fichier → `400` ; filet : `22021` de la base → `400` | `CaractereNulTest` (4 tests, 3 rouges avant : 200 au lieu de 400, 500, 500) ; `TraducteurFiltresTest.unTexteAvecNulNEstJamaisLieEnParametre` (filtres internes) |
+| 12 | Cache de l'annuaire propre à chaque instance : une instance ne réécrivait pas ce qu'une autre avait changé | oui | plus de mémoire partagée à tenir : `INSERT … ON CONFLICT DO UPDATE … WHERE` compare à la ligne de la base, dernière connexion par `GREATEST` | `AnnuairePersistantTest.unJetonQuiContredit…` |
+| 13 | Équivalence avec `toLowerCase` dépendante des versions d'ICU et d'Unicode, non dite | oui (documentation) | « Recherche simple », « Versions d'Unicode » | — |
+| 15 | Refabriquer écrase le jar en service | oui (documentation et usage) | « Artefact à déployer » : copie par version (`deploiement/<version>/`) ou image ; README | — |
+| 16 | Retour en arrière non documenté, message de refus trompeur | oui | `VerificationAuDemarrage` repère les migrations « futures » (Flyway) : « la base a été migrée par une version plus récente… redéployez… ou restaurez la sauvegarde… n'écrivez pas de migration pour cela » ; simple avertissement si la base reste conforme ; section « Revenir en arrière » | `DemarrageApresMigrationTest.revenirALaVersionPrecedente` |
+| 17 | Trace dans `.defar/`, écarté par `.gitignore` | oui (documentation) | versionner `.defar/propositions/` (`git add -f`) ou passer `--renommages` ; sans trace, retour à « À DÉCIDER » (rien de perdu) | — |
+| 18 | README de l'application muet sur renommages et « DÉCIDÉ » | oui | section « Migrations » du README réécrite | — |
+| 19 | `fabriquer` sort avec 0 malgré des décisions en attente | oui (choix) | avertissement « ⚠ n décision(s) « À DÉCIDER » en attente » ; `--strict` : sortie 3, rien de construit | bout en bout ci-dessous |
+| 20 | Limite de débit de Docker Hub pour l'image de base | oui (documentation) | `~/.docker/config.json` ou `-Djib.from.auth.*`, miroir par `--image-base`, cache de Jib, `--hors-ligne` | non éprouvé (pas de Docker Hub ici) |
+
+### Vérifié (commandes et résultats)
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Socle et applications, base comprise | `DEFAR_TEST_JDBC_URL='jdbc:postgresql://127.0.0.1:55432/postgres?user=defar' mvn -q -f cibles/spring-react/pom.xml verify` | sortie 0 en 47 s ; **959 tests**, 0 échec, 0 erreur, **0 ignoré** (somme des rapports surefire et failsafe) |
+| Scénarios contre le socle (essai) | `outils/essai-<app>.sh --sans-construire` puis `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` | gestion-salles **22/22**, suivi-achats **45/45**, conges **26/26** |
+| Comparaison différentielle | `outils/comparer-avec-reference.sh [--projet …]` | gestion-salles 5344 requêtes, aucun écart non expliqué ; conges 7232 requêtes, aucun écart non expliqué ; suivi-achats 13415 requêtes, 480 en écart (2044 différences), toutes sur `lignes.N.id` de `DemandeAchat` : **mêmes chiffres** que l'écart préexistant noté plus haut (« Recherche simple… »), sans rapport avec ces corrections |
+| Production contre Keycloak 26.8.2 | `node cibles/spring-react/outils/parcours-keycloak.mjs` | **55 contrôles** en 25,3 s : audience par défaut, métadonnées avec `Host` forgé, l'intrus absent de l'annuaire ; base créée par le script d'initialisation, application connectée avec le compte restreint (ni superutilisateur, ni CREATEDB, ni CREATEROLE) : Flyway a appliqué les 3 migrations, « Base conforme au modèle » |
+| Script d'initialisation du compose | joué à la main sur PostgreSQL 16.15 (`POSTGRES_USER=defar POSTGRES_DB=… DEFAR_BASE_UTILISATEUR=… bash base/initdb/10-compte-application.sh`) | `rolsuper`, `rolcreatedb`, `rolcreaterole` faux ; schéma `public` au compte |
+| Renommages de bout en bout | script du bloc-notes : gestion-salles copié, fabriqué cinq fois, renommage `remarque`→`note` accepté par le registre des propositions (p1) | V3 : `RENAME COLUMN "remarque" TO "note"` ; V4 : aucune remarque parasite, `ADD COLUMN "remarque"` ; V5 : **pas de RENAME**, « À DÉCIDER … remarque », `--strict` sortie **3** ; même V4→V5 avec la trace entière (comportement d'avant) : `RENAME COLUMN "remarque" TO "note"` |
+| Tests du dépôt | `npm test` | 1945 tests, 1943 réussis, 0 échec, 2 ignorés (CDN et navigateur, sur demande) ; `tests/renommages-fabrication.test.js` et `tests/cible-spring-react.test.js` : 9/9 |
+
+### Choix
+
+- Rôle d'approbateur relu dans le **jeton** (la session de la requête), pas dans l'annuaire : le jeton est la
+  source fraîche ; l'annuaire peut garder d'anciens rôles jusqu'à la prochaine connexion.
+- Audience par défaut = nom de l'application, celle que pose le royaume généré : sûr sans réglage, et rien à
+  changer pour un royaume généré par `royaume-keycloak.mjs`.
+- `DEFAR_ADRESSE_PUBLIQUE` recommandée, pas obligatoire (sans elle, comportement de Spring) ; le compose et
+  le parcours la renseignent.
+- NUL : le contrat (`contrat-api.md`, « Textes », « Lecture du paramètre filter ») tranche ; `dotnet-react`
+  fait de même. Une première version décidait le filtre sans la base (`200`) : contraire au contrat, reprise.
+  Le traitement sans la base reste pour les filtres que construit le socle lui-même (îlots, règles).
+- Annuaire multi-instance : une instruction SQL par requête authentifiée (sans réécriture inutile grâce au
+  `WHERE`) plutôt qu'un cache à invalider entre instances.
+- Conservation de l'annuaire sans défaut (comportement inchangé tant qu'elle n'est pas réglée).
+
+### Pièges
+
+- `flyway.info()` rend de nouveaux objets à chaque appel : la liste des migrations futures se calcule une fois.
+- Nimbus (`DefaultJWTProcessor`) refuse un `typ` autre que `JWT` avant les validateurs de Spring : il faut
+  neutraliser son vérificateur de type et valider `typ` par `JwtTypeValidator`.
+- Retirer à la main un attribut cité par un écran rend le projet invalide (« rien à assembler ») : le scénario
+  de bout en bout ajoute un attribut neuf plutôt que de toucher à `capacite`.
+- `npm test` lancé pendant qu'un autre chantier commitait (test du brouillon avant son implémentation) : un
+  échec passager, vert au second passage.
+
+### Non fait
+
+- Pas de Docker ici : le compose, le script d'initialisation sous l'entrypoint de l'image `postgres:16` et la
+  lecture de l'image de base avec des accès Docker Hub ne sont pas éprouvés ; `--hors-ligne` non joué.
+- Un volume `donnees` créé par un compose antérieur garde son compte superutilisateur : migration manuelle
+  documentée, pas d'outil.
+- Le filet `22021` → `400` n'a pas de test dédié (plus aucun chemin connu n'y mène).
+- `at+jwt` : `typ` admis, mais les revendications propres à RFC 9068 (`client_id`, `jti`) ne sont pas exigées.
+- Le refus d'un filtre avec NUL n'est pas dans la comparaison différentielle : la référence ne le contrôle pas
+  (elle sert `200`) ; il est éprouvé par `CaractereNulTest`.
+- Retour en arrière : documenté et éprouvé (refus), pas outillé (sauvegarde et restauration restent à
+  l'exploitation).
+- Écart préexistant de suivi-achats (`lignes.N.id` des compositions du jeu d'essai) : non traité.
+- Pas de job de CI ajouté (consigne). Propositions : (1) un job « keycloak » qui démarre PostgreSQL et lance
+  `node cibles/spring-react/outils/parcours-keycloak.mjs` (télécharge Keycloak depuis Maven Central, environ
+  30 s) ; (2) un job « migrations de bout en bout » qui fabrique gestion-salles cinq fois avec un renommage
+  accepté et vérifie V3 (RENAME), V5 (pas de RENAME, « À DÉCIDER ») et `--strict` (sortie 3).
