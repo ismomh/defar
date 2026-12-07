@@ -39,7 +39,7 @@ class SchemaSqlTest {
 
     @Test
     void uneTableParEntiteEtLesTablesDuSysteme() throws SQLException {
-        assertEquals(List.of("defar_approbation", "defar_echec", "defar_evenement", "defar_fichier", "defar_notification",
+        assertEquals(List.of("defar_approbation", "defar_donnee_initiale", "defar_echec", "defar_evenement", "defar_fichier", "defar_notification",
                 "defar_utilisateur", "reservations_reservation", "reservations_salle", "reservations_type_salle", "rh_socle_agent", "rh_socle_structure"),
                 lire("SELECT table_name FROM information_schema.tables WHERE table_schema = ? ORDER BY table_name", base.schema()));
     }
