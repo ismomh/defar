@@ -225,9 +225,35 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée, hypothèse r
     await page.goto(`${studio.adresse}#/besoin`);
     await page.getByRole('heading', { name: 'Besoin', exact: true }).waitFor();
     assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[list-check\]Besoin@#\/besoin\{19 à confirmer\}/, 'compteur réel du menu');
+    // Ligne de traçabilité, avant de jouer : le nombre de scénarios seul (aucun résultat inventé), les éléments
+    // nommés jusqu'à trois, le reste derrière « Voir l'autre » ; plus de pastilles sous les exigences.
+    const texteLigne = async (id) => (await page.locator(`[data-trace="${id}"]`).innerText()).replace(/\s+/g, ' ').trim();
+    assert.equal(await texteLigne('E1'), 'Vérifiée par 1 scénario, non joué · réalisée par 4 éléments du modèle : Entité « Demande de congé », Fonctionnalité « Saisir ses demandes », Écran « Demande de congé » · Voir l\'autre');
+    assert.equal(await page.locator('[data-exigence] wf-badge').count(), 0, 'les pastilles des exigences sont remplacées par la ligne');
     await page.locator('wf-button[data-action="scenarios-jouer"]').click();
     await page.getByText('Scénarios joués le').waitFor({ timeout: 20000 });
     assert.ok(await page.getByText('26 verts, 0 rouges').count() === 1);
+    // Après : les scénarios nommés avec leur résultat ; « Voir les 7 autres » montre le reste sur place,
+    // sans redessiner (défilement gardé, focus sur le bouton), et le choix survit aux redessins.
+    const e14 = await texteLigne('E14');
+    const verts = (t) => (t.match(/\((tenu à l'écart, )?vert\)/g) ?? []).length;
+    assert.match(e14, /^Vérifiée par 6 scénarios : .+ · réalisée par 4 éléments du modèle · Voir les 7 autres$/, e14);
+    assert.equal(verts(e14), 3, e14);
+    assert.match(e14, /\(tenu à l'écart, vert\)/, 'l\'analyste voit les scénarios tenus à l\'écart');
+    const voir = page.locator('button[data-trace-voir="E14"]');
+    assert.equal(await voir.getAttribute('aria-expanded'), 'false');
+    await voir.scrollIntoViewIfNeeded();
+    const defilement = await page.evaluate(() => document.scrollingElement.scrollTop + (document.querySelector('.studio-contenu, main')?.scrollTop ?? 0));
+    await page.evaluate(() => { window.__marque = document.querySelector('[data-trace="E14"]'); });
+    await voir.click();
+    assert.equal(await voir.getAttribute('aria-expanded'), 'true');
+    assert.equal((await voir.innerText()).trim(), 'Masquer');
+    const deplie = await texteLigne('E14');
+    assert.equal(verts(deplie), 6, deplie);
+    assert.match(deplie, / · réalisée par 4 éléments du modèle : [^·]+ · Masquer$/, deplie);
+    assert.ok(await page.evaluate(() => window.__marque === document.querySelector('[data-trace="E14"]')), 'pas de redessin');
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.traceVoir), 'E14');
+    assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop + (document.querySelector('.studio-contenu, main')?.scrollTop ?? 0)), defilement, 'défilement gardé');
     await page.locator('wf-tab[label^="Hypothèses"]').evaluate((e) => e.closest('wf-tabs').querySelector(`wf-tab[label^="Hypothèses"]`));
     await page.locator('wf-button[data-action="hypothese-confirmer"][data-hypothese="H1"]').evaluate((b) => b.click());
     await page.getByText('Hypothèse H1 confirmée').waitFor();
@@ -249,6 +275,10 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée, hypothèse r
     assert.equal(h2.rejectionReason, 'Ce cas n\'existe pas dans le service');
     await page.locator('[data-hypothese-ligne="H2"] wf-button[data-action="hypothese-confirmer"]', { hasText: 'Confirmer malgré tout' }).waitFor();
     assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\{17 à confirmer\}/);
+    await page.locator('.wf-tab-btn', { hasText: 'Exigences' }).click();
+    assert.equal(await page.locator('button[data-trace-voir="E14"]').getAttribute('aria-expanded'), 'true', 'toujours dépliée après les redessins');
+    await page.locator('button[data-trace-voir="E14"]').click();
+    assert.match(await texteLigne('E14'), /Voir les 7 autres$/);
     assert.equal(await page.locator('.wf-broken').count(), 0);
     assert.deepEqual(problemes, []);
   } finally {

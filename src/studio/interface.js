@@ -1,6 +1,7 @@
 // Règles d'interface du studio, sans DOM ni réseau : menu latéral, revue d'une proposition (lignes dans le
-// périmètre, lignes à trancher), confirmation d'un retour en arrière dans le brouillon. Script classique
-// chargé par la page avant studio.js (globalThis.defarStudio) et lu tel quel par les tests (node:vm).
+// périmètre, lignes à trancher), confirmation d'un retour en arrière dans le brouillon, ligne de traçabilité
+// d'une exigence. Script classique chargé par la page avant studio.js (globalThis.defarStudio) et lu tel quel
+// par les tests (node:vm).
 // Ces règles ne changent rien à l'API : l'acceptation reçoit toujours la liste des lignes retenues.
 (function (racine) {
   'use strict';
@@ -145,5 +146,51 @@
     };
   }
 
-  racine.defarStudio = { pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour, saisieAssistant };
+  /**
+   * Ligne de traçabilité d'une exigence (page « Besoin ») : ce qui la couvre, en une ligne. D'abord les
+   * scénarios qui la vérifient (`verifiedBy`), nommés avec leur dernier résultat seulement s'ils ont été joués
+   * sur le modèle actuel (sinon leur nombre seul), puis les éléments du modèle qui la réalisent (`realizedBy`).
+   * Au plus `max` noms dans la ligne ; les autres attendent derrière « Voir les N autres ». Les nombres de
+   * chaque groupe restent toujours écrits.
+   * @param {{ scenarios: Array<{ label, ok, holdout, existe }>, elements: Array<{ libelle }> }} exigence  exigence de GET /api/besoin
+   * @param {{ joue?: boolean, max?: number }} options  joue : des scénarios ont été joués sur le modèle actuel
+   * @returns {{ groupes: Array<{ cle, entete, alerte, items: Array<{ texte, etat?, holdout?, cache }> }>, autres: number, voir: string, masquer: string, texte: (deplie?: boolean) => string }}
+   */
+  function ligneTracabilite(exigence, { joue = false, max = 3 } = {}) {
+    const scenarios = exigence?.scenarios ?? [];
+    const elements = exigence?.elements ?? [];
+    const etatScenario = (s) => (s.existe === false ? 'introuvable' : s.ok === true ? 'vert' : s.ok === false ? 'rouge' : 'non joué');
+    const nommes = [
+      ...(joue ? scenarios.map((s) => ({ groupe: 'scenarios', texte: s.label ?? s.id, etat: etatScenario(s), holdout: Boolean(s.holdout) })) : []),
+      ...elements.map((x) => ({ groupe: 'elements', texte: x.libelle ?? x.reference })),
+    ].map((n, i) => ({ ...n, cache: i >= max }));
+    const autres = nommes.filter((n) => n.cache).length;
+    const n = scenarios.length;
+    const groupes = [
+      {
+        cle: 'scenarios',
+        entete: n ? `Vérifiée par ${pluriel(n, 'scénario')}${joue ? '' : `, non joué${n > 1 ? 's' : ''}`}` : 'Aucun scénario ne la vérifie',
+        alerte: !n,
+      },
+      {
+        cle: 'elements',
+        entete: elements.length ? `réalisée par ${pluriel(elements.length, 'élément')} du modèle` : 'aucun élément du modèle ne la réalise',
+        alerte: !elements.length,
+      },
+    ].map((g) => ({ ...g, items: nommes.filter((x) => x.groupe === g.cle).map(({ groupe, ...x }) => x) }));
+    const libelleItem = (x) => `${x.texte}${x.etat ? ` (${[x.holdout && 'tenu à l\'écart', x.etat].filter(Boolean).join(', ')})` : ''}`;
+    const texte = (deplie = false) => groupes.map((g) => {
+      const visibles = g.items.filter((x) => deplie || !x.cache);
+      return `${g.entete}${visibles.length ? ` : ${visibles.map(libelleItem).join(', ')}` : ''}`;
+    }).join(' · ');
+    return {
+      groupes,
+      autres,
+      voir: autres === 0 ? '' : autres === 1 ? 'Voir l\'autre' : `Voir les ${autres} autres`,
+      masquer: autres ? 'Masquer' : '',
+      texte,
+    };
+  }
+
+  racine.defarStudio = { pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour, saisieAssistant, ligneTracabilite };
 })(globalThis);

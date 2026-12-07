@@ -12,6 +12,7 @@ import { creerApi } from '../execution/api.js';
 import { chargerImplementations } from '../execution/implementations.js';
 import { jouerScenarios, transportLocal } from '../execution/scenarios.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
+import { couvertureExigence } from '../tracabilite.js';
 
 const ORIGINES = { assistant: 'assistant', analyst: 'analyste' };
 const STATUTS = { toConfirm: 'à confirmer', confirmed: 'confirmée', rejected: 'rejetée' };
@@ -86,14 +87,14 @@ export function etatDuBesoin(espace, jeu = null) {
   const doc = espace.fichiers.get('requirements.json');
   const connus = scenariosDeLEspace(espace);
   const resultat = (id) => (jeu?.resultats.has(id) ? jeu.resultats.get(id) : null);
-  const scenarios = (refs) => (refs ?? []).map((id) => ({ id, label: connus.get(id)?.label ?? id, holdout: connus.get(id)?.holdout ?? false, existe: connus.has(id), ok: resultat(id)?.ok ?? null }));
+  const decrire = ({ id, ok }) => ({ id, label: connus.get(id)?.label ?? id, holdout: connus.get(id)?.holdout ?? false, existe: connus.has(id), ok });
+  const scenarios = (refs) => (refs ?? []).map((id) => decrire({ id, ok: resultat(id)?.ok ?? null }));
   const exigences = (doc?.requirements ?? []).map((e) => {
-    const liste = scenarios(e.verifiedBy);
-    const verts = liste.filter((s) => s.ok === true).length;
-    const rouges = liste.filter((s) => s.ok === false).length;
-    let verdict = 'non jouée';
-    if (!liste.length) verdict = 'non couverte';
-    else if (jeu) verdict = rouges ? 'en échec' : verts ? 'couverte' : 'non couverte';
+    // Même calcul que le bon de livraison (src/tracabilite.js) ; « non jouée » tant que rien n'a été joué
+    // sur le modèle actuel.
+    const couverture = couvertureExigence(e.verifiedBy, (id) => resultat(id)?.ok ?? null);
+    const liste = couverture.scenarios.map(decrire);
+    const verdict = liste.length && !jeu ? 'non jouée' : couverture.verdict;
     return { id: e.id, texte: e.text, note: e.note ?? null, elements: (e.realizedBy ?? []).map((r) => ({ reference: r, libelle: libelleElement(espace, r) })), scenarios: liste, verdict };
   });
   const hypotheses = (doc?.assumptions ?? []).map((h) => ({

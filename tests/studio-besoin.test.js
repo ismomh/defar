@@ -13,6 +13,7 @@ import { appliquerOperations, ErreurEdition } from '../src/edition.js';
 import { verifierPourAssistant } from '../src/assistant/scenarios.js';
 import { texteFlux, vuesMetier } from '../src/studio/vues.js';
 import { OPERATIONS } from './studio-exemple.js';
+import { couvertureExigence } from '../src/tracabilite.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -66,6 +67,17 @@ describe('opérations sur les hypothèses', () => {
   });
 });
 
+describe('couverture d\'une exigence (calcul partagé avec le bon de livraison)', () => {
+  test('un rouge suffit à la mettre en échec ; couverte s\'il y a un vert ; non couverte sans résultat', () => {
+    const r = { a: true, b: false };
+    const de = (id) => r[id] ?? null;
+    assert.deepEqual(couvertureExigence(['a', 'b', 'c'], de), { scenarios: [{ id: 'a', ok: true }, { id: 'b', ok: false }, { id: 'c', ok: null }], verts: 1, rouges: ['b'], verdict: 'en échec' });
+    assert.equal(couvertureExigence(['a', 'c'], de).verdict, 'couverte');
+    assert.equal(couvertureExigence(['c'], de).verdict, 'non couverte');
+    assert.equal(couvertureExigence(undefined, de).verdict, 'non couverte');
+  });
+});
+
 describe('page « Besoin »', () => {
   test('exigences, couverture par les scénarios joués, décisions sur les hypothèses tracées', async () => {
     const { dossier, studio, appeler } = await ouvrir('conges', 'conges');
@@ -86,6 +98,17 @@ describe('page « Besoin »', () => {
       assert.equal(joue.scenarios.length, 26);
       assert.ok(joue.scenarios.every((s) => s.ok === true), JSON.stringify(joue.scenarios.filter((s) => !s.ok)));
       assert.equal(joue.compteurs.couvertes, 15);
+      // Ligne de traçabilité : chaque exigence porte les scénarios de verifiedBy avec leur résultat et les
+      // éléments de realizedBy, et son verdict est celui du calcul partagé avec le bon de livraison.
+      const exigencesDuFichier = lireJson(join(dossier, 'requirements.json')).requirements;
+      const resultats = new Map(joue.scenarios.map((s) => [s.id, s.ok]));
+      for (const e of joue.exigences) {
+        const source = exigencesDuFichier.find((x) => x.id === e.id);
+        assert.deepEqual(e.scenarios.map((s) => [s.id, s.ok]), (source.verifiedBy ?? []).map((id) => [id, resultats.get(id)]), e.id);
+        assert.deepEqual(e.elements.map((x) => x.reference), source.realizedBy ?? [], e.id);
+        assert.equal(e.verdict, couvertureExigence(source.verifiedBy, (id) => resultats.get(id)).verdict, e.id);
+      }
+      assert.deepEqual(joue.exigences.find((e) => e.id === 'E14').scenarios.length, 6, 'E14 : six scénarios, au-delà des trois noms de la ligne');
       assert.equal((await appeler('GET', '/api/besoin')).corps.compteurs.couvertes, 15, 'résultats gardés tant que le modèle ne change pas');
       const un = (await appeler('POST', '/api/scenarios/jouer', { scenario: 'demande-nominale' })).corps;
       assert.equal(un.scenarios.find((s) => s.id === 'conges:demande-nominale').ok, true);

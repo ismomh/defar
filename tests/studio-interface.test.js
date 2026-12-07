@@ -225,6 +225,40 @@ describe('assistant : mode de la zone de saisie (Discuter / Proposer)', () => {
   });
 });
 
+describe('besoin : ligne de traçabilité d\'une exigence', () => {
+  const sc = (label, ok = null, autres = {}) => ({ id: `conges:${label}`, label, ok, holdout: false, existe: true, ...autres });
+  const el = (libelle) => ({ reference: `conges:${libelle}`, libelle });
+  test('non jouée : le nombre de scénarios seul, aucun résultat inventé ; les noms d\'éléments au-delà de 3 attendent', () => {
+    const l = S.ligneTracabilite({ scenarios: [sc('a'), sc('b')], elements: [el('E « A »'), el('E « B »'), el('E « C »'), el('E « D »')] });
+    assert.equal(l.texte(), 'Vérifiée par 2 scénarios, non joués · réalisée par 4 éléments du modèle : E « A », E « B », E « C »');
+    assert.equal(l.autres, 1);
+    assert.equal(l.voir, 'Voir l\'autre');
+    assert.equal(l.texte(true), 'Vérifiée par 2 scénarios, non joués · réalisée par 4 éléments du modèle : E « A », E « B », E « C », E « D »');
+    assert.deepEqual(json(l.groupes[0].items), [], 'pas de nom de scénario sans résultat');
+    assert.doesNotMatch(l.texte(true), /vert|rouge/);
+    const un = S.ligneTracabilite({ scenarios: [sc('a')], elements: [el('x')] });
+    assert.equal(un.texte(), 'Vérifiée par 1 scénario, non joué · réalisée par 1 élément du modèle : x');
+    assert.equal(un.voir, '');
+  });
+  test('jouée : chaque scénario avec son dernier résultat, d\'abord ; « Voir les N autres » au-delà de 3 noms, les nombres restent', () => {
+    const l = S.ligneTracabilite({ scenarios: [sc('a', true), sc('b', false), sc('c', true, { holdout: true }), sc('d')], elements: [el('x'), el('y')] }, { joue: true });
+    assert.equal(l.texte(), 'Vérifiée par 4 scénarios : a (vert), b (rouge), c (tenu à l\'écart, vert) · réalisée par 2 éléments du modèle');
+    assert.equal(l.autres, 3);
+    assert.equal(l.voir, 'Voir les 3 autres');
+    assert.equal(l.masquer, 'Masquer');
+    assert.equal(l.texte(true), 'Vérifiée par 4 scénarios : a (vert), b (rouge), c (tenu à l\'écart, vert), d (non joué) · réalisée par 2 éléments du modèle : x, y');
+    assert.deepEqual(json(l.groupes.map((g) => g.items.map((x) => x.cache))), [[false, false, false, true], [true, true]]);
+  });
+  test('rien ne la couvre : dit en alerte ; scénario introuvable ; seuil réglable', () => {
+    const vide = S.ligneTracabilite({ scenarios: [], elements: [] }, { joue: true });
+    assert.equal(vide.texte(), 'Aucun scénario ne la vérifie · aucun élément du modèle ne la réalise');
+    assert.deepEqual(json(vide.groupes.map((g) => g.alerte)), [true, true]);
+    const perdu = S.ligneTracabilite({ scenarios: [sc('z', null, { existe: false })], elements: [] }, { joue: true, max: 1 });
+    assert.equal(perdu.texte(), 'Vérifiée par 1 scénario : z (introuvable) · aucun élément du modèle ne la réalise');
+    assert.equal(S.ligneTracabilite({ scenarios: [], elements: [el('x'), el('y')] }, { max: 1 }).voir, 'Voir l\'autre');
+  });
+});
+
 describe('thème « atelier » : jetons du système de design et contrastes (WCAG AA, 4,5:1 pour le texte)', () => {
   const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
   const systeme = JSON.parse(readFileSync(join(racine, 'docs/design/systeme-atelier/tokens.json'), 'utf8'));

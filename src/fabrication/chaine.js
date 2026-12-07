@@ -14,6 +14,7 @@ import { jouerScenarios, transportHttp, transportLocal } from '../execution/scen
 import { chargerCible, cibleDeReference, fichiersDeLIlot } from './cibles.js';
 import { jouerControles } from './controles.js';
 import { bonEnMarkdown } from './bon.js';
+import { couvertureExigence } from '../tracabilite.js';
 
 export const FORMAT_BON = 'defar-bon/1';
 
@@ -304,12 +305,11 @@ function tracerLeBesoin(bon, projet, bilan, rang) {
   bon.tracabilite = { rang: bilan ? rang : null };
   const source = bilan && rang !== 3 ? ' sur le moteur de référence (rang 1), l\'application n\'ayant pas joué les scénarios' : '';
   const resultats = new Map((bilan?.resultats ?? []).map((r) => [r.id, r.ok]));
-  const scenarios = (refs) => (refs ?? []).map((id) => ({ id, ok: resultats.has(id) ? resultats.get(id) : null }));
+  const resultat = (id) => (resultats.has(id) ? resultats.get(id) : null);
+  const scenarios = (refs) => (refs ?? []).map((id) => ({ id, ok: resultat(id) }));
   bon.exigences = (besoin.requirements ?? []).map((e) => {
-    const liste = scenarios(e.verifiedBy);
-    const verts = liste.filter((s) => s.ok === true).length;
-    const rouges = liste.filter((s) => s.ok === false).map((s) => s.id);
-    const verdict = rouges.length ? 'en échec' : verts ? 'couverte' : 'non couverte';
+    // Même calcul que la page « Besoin » du studio (src/tracabilite.js).
+    const { scenarios: liste, verts, rouges, verdict } = couvertureExigence(e.verifiedBy, resultat);
     if (rouges.length) {
       bon.reserves.push(`Exigence ${e.id} en échec : ${rouges.join(', ')} échoue(nt)${verts ? ` (${verts} autre(s) scénario(s) vert(s) ne suffisent pas)` : ''}${source} — « ${e.text} »`);
     } else if (!verts) {

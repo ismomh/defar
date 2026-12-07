@@ -7,7 +7,7 @@
 // après acceptation, menu replié ; conversation avec l'assistant (moteur simulé, même proposition), vues
 // métier, brouillon, étapes du brouillon et confirmation d'un retour en arrière ; vues « écran » et
 // « droits » d'une proposition ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et
-// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 18 : groupe « Modèle » et cible de l'assistant ; 19 : mode Discuter de l'assistant. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
+// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 18 : groupe « Modèle » et cible de l'assistant ; 19 : mode Discuter de l'assistant ; 20 : ligne de traçabilité d'une exigence dépliée. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -144,6 +144,12 @@ try {
   await page.getByText('Scénarios joués le').waitFor({ timeout: 30000 });
   await attendre();
   await pleinePage('7-besoin.png');
+  // Ligne de traçabilité de E14 dépliée (« Voir les 7 autres »), avec ses voisines E12, E13 et E15.
+  await page.locator('button[data-trace-voir="E14"]').click();
+  await attendre();
+  await page.locator('[data-exigence="E12"]').evaluate((e) => e.closest('.studio-liste').querySelectorAll('[data-exigence]').forEach((x) => { if (!['E12', 'E13', 'E14', 'E15'].includes(x.dataset.exigence)) x.dataset.captureMasque = ''; }));
+  await page.addStyleTag({ content: '[data-capture-masque] { display: none !important; }' });
+  await page.locator('.studio-liste:has([data-exigence="E14"])').screenshot({ path: join(sortie, '20-besoin-tracabilite.png') });
 
   // Groupe « Modèle » : objets gérés, cycles de vie, écrans (aperçu par persona) et droits du modèle actuel ;
   // « Proposer un changement » ouvre l'assistant avec l'élément pour cible.

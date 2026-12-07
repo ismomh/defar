@@ -85,6 +85,7 @@
     motifs: {}, // motif saisi par hypothèse
     rejet: null, // hypothèse dont le motif de rejet est en cours de saisie
     retourDemande: null, // étape du brouillon visée, en attente de confirmation
+    tracesDepliees: new Set(), // exigences dont la ligne de traçabilité montre tous ses noms (page Besoin)
     menuEtroitDeplie: false, // menu déplié sur un écran étroit (non mémorisé)
   };
 
@@ -1038,6 +1039,33 @@ ${historique}`);
 </div>`;
   }
 
+  // Ligne de traçabilité d'une exigence (règle ligneTracabilite d'interface.js) : les noms au-delà des trois
+  // premiers sont dans la page mais masqués ; « Voir les N autres » les montre sur place (voir deplierTrace).
+  // Guillemets français : une espace insécable les tient au nom qu'ils entourent (« DRH » ne se coupe pas).
+  const insecables = (t) => t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
+  const ETATS_SCENARIO = { vert: 'est-vert', rouge: 'est-rouge', introuvable: 'est-introuvable', 'non joué': 'est-non-joue' };
+  function ligneTrace(e, joue) {
+    const l = S.ligneTracabilite(e, { joue });
+    const deplie = l.autres > 0 && etat.tracesDepliees.has(e.id);
+    const groupe = (g) => {
+      const items = g.items.map((x, i) => `<span class="studio-trace-item${x.cache ? ' est-cache' : ''}">${i ? ', ' : ''}${insecables(echapper(x.texte))}${x.etat ? ` <span class="studio-trace-etat ${ETATS_SCENARIO[x.etat] ?? ''}">(${echapper([x.holdout && 'tenu à l\'écart', x.etat].filter(Boolean).join(', '))})</span>` : ''}</span>`).join('');
+      return `<span class="studio-trace-groupe${g.alerte ? ' est-alerte' : ''}" data-trace-groupe="${g.cle}">${echapper(g.entete)}${g.items.length ? `<span class="studio-trace-item${g.items[0].cache ? ' est-cache' : ''}"> : </span>${items}` : ''}</span>`;
+    };
+    const voir = l.autres ? `<span class="studio-trace-item" aria-hidden="true"> · </span><button type="button" class="studio-voir-autres" data-trace-voir="${echapper(e.id)}" data-voir="${echapper(l.voir)}" data-masquer="${echapper(l.masquer)}" aria-expanded="${deplie}">${echapper(deplie ? l.masquer : l.voir)}</button>` : '';
+    return `<span class="studio-petit studio-trace${deplie ? ' est-deplie' : ''}" data-trace="${echapper(e.id)}">${l.groupes.map(groupe).join('<span aria-hidden="true"> · </span>')}${voir}</span>`;
+  }
+  // Sur place, sans redessiner la page (la position de défilement et le focus restent) ; mémorisé pour les
+  // redessins suivants (flux poussé, actions).
+  function deplierTrace(bouton) {
+    const id = bouton.dataset.traceVoir;
+    const ligne = bouton.closest('[data-trace]');
+    const deplie = !etat.tracesDepliees.has(id);
+    if (deplie) etat.tracesDepliees.add(id); else etat.tracesDepliees.delete(id);
+    ligne?.classList.toggle('est-deplie', deplie);
+    bouton.setAttribute('aria-expanded', String(deplie));
+    bouton.textContent = deplie ? bouton.dataset.masquer : bouton.dataset.voir;
+  }
+
   function vueBesoin() {
     const b = etat.besoin;
     if (!b) return page('<wf-empty title="Chargement…" icon="clock"></wf-empty>');
@@ -1060,8 +1088,7 @@ ${jeu}
     }
     const k = b.compteurs;
     const exigences = `<div class="studio-liste">${b.exigences.map((e) => `<div class="studio-exigence" data-exigence="${echapper(e.id)}">
-  <div class="studio-exigence-tete"><span class="studio-id">${echapper(e.id)}</span><span class="studio-exigence-texte"><span>${echapper(e.texte)}</span><span class="studio-petit">${echapper([`Réalisée par ${pluriel(e.elements.length, 'élément')}${e.elements.length ? ` (${e.elements.map((x) => x.libelle).join(' · ')})` : ''}`, `vérifiée par ${pluriel(e.scenarios.length, 'scénario')}`, e.note].filter(Boolean).join(' · '))}</span></span><span class="studio-statut ${VERDICTS_CLASSES[e.verdict] ?? ''}">${echapper(e.verdict)}</span></div>
-  <div class="studio-badges studio-retrait">${e.scenarios.length ? e.scenarios.map(pastilleScenario).join(' ') : '<wf-badge variant="warning">aucun scénario ne la vérifie</wf-badge>'}</div>
+  <div class="studio-exigence-tete"><span class="studio-id">${echapper(e.id)}</span><span class="studio-exigence-texte"><span>${echapper(e.texte)}</span>${ligneTrace(e, Boolean(j?.valide && !j.erreurs.length))}${e.note ? `<span class="studio-petit">${echapper(`Note : ${e.note}`)}</span>` : ''}</span><span class="studio-statut ${VERDICTS_CLASSES[e.verdict] ?? ''}">${echapper(e.verdict)}</span></div>
 </div>`).join('')}</div>`;
     const hypotheses = b.hypotheses.length ? `<div class="studio-liste">${b.hypotheses.map(ligneHypothese).join('')}</div>` : '<p class="studio-petit">Aucune hypothèse.</p>';
     const tuile = (nombre, titre) => `<div class="studio-tuile"><span class="studio-nombre">${nombre}</span><span class="studio-petit">${echapper(titre)}</span></div>`;
@@ -1412,6 +1439,8 @@ ${jeu}
   document.addEventListener('click', (ev) => {
     // L'aperçu se regarde : aucun lien n'y mène nulle part (le serveur les retire déjà).
     if (ev.target.closest('[data-apercu] .studio-fenetre a, [data-apercu] .studio-fenetre [href]')) { ev.preventDefault(); return; }
+    const voir = ev.target.closest('button[data-trace-voir]');
+    if (voir) { deplierTrace(voir); return; }
     const cible = ev.target.closest('[data-action]');
     if (!cible || cible.hasAttribute('disabled')) return;
     ev.preventDefault();
