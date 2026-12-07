@@ -226,11 +226,11 @@ Chiffres du 7 décembre 2026 (détail et commandes : `AVANCEMENT.md`) :
 
 | Vérification | Commande | Résultat |
 |---|---|---|
-| Tests du socle (vecteurs d'expressions, de filtres en mémoire et sur PostgreSQL, d'agrégats, de calendrier ; moteur, API, processus, migrations, hôte de production OIDC, concurrence) | `cibles/dotnet-react/outils/tester.sh` | 1022 tests, 0 échec, 0 ignoré |
+| Tests du socle (vecteurs d'expressions, de filtres en mémoire et sur PostgreSQL, d'agrégats, de calendrier ; moteur, API, processus, migrations, hôte de production OIDC, concurrence) | `cibles/dotnet-react/outils/tester.sh` | 1023 tests, 0 échec, 0 ignoré |
 | Scénarios des trois exemples | `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` | gestion-salles 22/22, suivi-achats 45/45, conges 26/26 |
 | Chaîne de fabrication, rangs 0 à 5 | `npm run fabriquer -- examples/<app> --catalogue examples/catalogue --cible dotnet-react --sortie …` | « conforme avec réserves » sur les trois ; rang 4 : 591/591, 1407/1407, 889/889 ; réserves venues des projets (catalogue, hypothèses de `conges`) |
-| Comparaison différentielle avec l'oracle, avec et sans processus | `outils/comparer-avec-reference.sh <app> [--sans-processus]` | aucun écart non expliqué sur les six passes (voir le tableau d'`AVANCEMENT.md`) |
-| Parcours du client web contre le socle .NET | `outils/parcours-client-web.sh` | voir `AVANCEMENT.md`, « Étape 5 » |
+| Comparaison différentielle avec l'oracle, avec et sans processus | `outils/comparer-avec-reference.sh <app> [--sans-processus]` | aucun écart non expliqué sur les six passes : 4991, 12803 et 6784 requêtes avec processus ; écarts expliqués : messages par défaut (non garantis mot pour mot), tris sur l'identifiant (opaque) |
+| Parcours Playwright du client web (`clients/web/e2e`) contre le socle .NET | `outils/parcours-client-web.sh` | 142 / 143 ; le dernier, un parcours de planning instable côté client, passe seul 5 fois sur 5 |
 | Atelier | `npm run implementer -- … --cible dotnet-react` | 11 parties écrites en un essai chacune, scénarios tenus à l'écart 13/13 |
 | Migrations de bout en bout (0.1.0 → 0.2.0 → 0.3.0) | script hors dépôt (`assembler`, `construire`, `demarrer` en production) | ajouts appliqués ; changement de type « À DÉCIDER » : démarrage refusé, base inchangée |
 

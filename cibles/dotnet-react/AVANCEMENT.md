@@ -447,8 +447,8 @@ Reprise, après une interruption, du travail commité dans 25142ee (configuratio
   l'hôte .NET répond `404` (fichier absent), et les parcours exigent une console sans erreur ; la référence, elle, rend
   `index.html` pour tout chemin absent. Classement : **différence avec la référence**, réglée dans la spécification
   (écart 53), puis dans le socle (`/favicon.ico` → `204` quand l'interface n'a pas d'icône). Aucun défaut de la cible
-  propre aux écrans, aucun parcours en cours d'écriture par l'autre chantier en échec. Second passage : voir
-  « Vérifié ».
+  propre aux écrans, aucun parcours en cours d'écriture par l'autre chantier en échec. Second passage, socle
+  corrigé : 142 / 143, le dernier étant un parcours instable côté client (voir « Vérifié »).
 - **Sondes du socle Java sur D19 et D20** (« Reste à faire » de l'étape 3) :
   - **D20 (livraison hors d'ordre) : défaut avéré** sur le socle Java (`FOR UPDATE SKIP LOCKED` seul : un second
     livreur sautait l'événement en cours de livraison). Corrigé par le verrou consultatif de transaction, même clé que
@@ -482,14 +482,22 @@ Vérifié (7 décembre 2026) :
   | conges | 6784 requêtes (1230 messages, 6 tris) | 6784 (1196 messages, 6 tris, 36 processus absent) |
 
 - `DEFAR_CHROMIUM=… outils/parcours-client-web.sh` → premier passage 111 / 143 (32 échecs, tous `/favicon.ico`) ;
-  après l'écart 53 : **PARCOURS2**.
-- `outils/tester.sh` → **TESTS2** (1022 avant ; nouveau : `HoteProductionTests.L_interface_web_est_servie_hors_de_l_api`,
+  après l'écart 53 : **142 / 143** en 16,6 min. Le seul échec (`planning.spec.ts`, « … s'ouvre sur la fiche au
+  clavier » : après Entrée sur un élément du planning, l'adresse reste celle du planning) passait au premier passage
+  et passe 5 fois sur 5 seul (`outils/parcours-client-web.sh --project gestion-salles -g "fiche au clavier"
+  --repeat-each 5`) : instabilité du parcours côté client (navigation au clavier, sans appel au serveur), signalée au
+  chantier du client web, sans lien avec la cible.
+- `outils/tester.sh` → **1023 tests, 0 échec, 0 ignoré** (1022 avant ; nouveau : `HoteProductionTests.L_interface_web_est_servie_hors_de_l_api`,
   rouge sans la correction de `/favicon.ico`).
+- Scénarios, socle corrigé (hôtes de `outils/essai.sh --sans-construire`, ports 18391 à 18393) :
+  `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` → **gestion-salles 22 / 22, suivi-achats
+  45 / 45, conges 26 / 26**.
+- `npm test` → **1883 tests, 0 échec** (1 ignoré : le contrôle « navigateur et wf exigés » du studio, sans
+  `DEFAR_NAVIGATEUR=obligatoire`).
 - Socle Java : `DEFAR_TEST_JDBC_URL=… mvn -q -o -f cibles/spring-react/pom.xml -pl socle test
-  -Dtest='EcheancesConcurrentesTest,LivraisonConcurrenteTest'` → 2 / 2 ; suite complète (`-pl socle verify`) → 911
-  tests, **1 échec, `donnees.TraducteurFiltresTest.lesValeursSontDesParametresLies`**, dû aux modifications non commises
-  du chantier spring-react en cours (recherche sur un affichage calculé : `TexteCalcule.java`, `TraducteurFiltres.java`,
-  `Lecture.java`), non touchées ici.
+  -Dtest='EcheancesConcurrentesTest,LivraisonConcurrenteTest'` → 2 / 2 ; suite complète (`-pl socle verify`) → **919
+  tests, 0 échec, 0 ignoré** (un premier passage, pendant que le chantier spring-react avait des modifications non
+  commises de la recherche sur un affichage calculé, avait 1 échec dans `TraducteurFiltresTest`, réglé par ce chantier).
 
 ## Écarts de spécification
 
@@ -1095,3 +1103,7 @@ Points ouverts laissés par la relecture :
   l'étape 3 (garde et `requires` d'une transition franchie par un circuit complet dès l'ouverture). Somme arrondie à
   l'échelle (écart 32) à vérifier sur le socle Java.
 - Point d'essai laissé : `POST /api/essai/observer` sans `entity` (`404` référence, `400` cible).
+- Parcours du client web : signaler au chantier `clients/web` l'instabilité de `planning.spec.ts` (« … s'ouvre sur la
+  fiche au clavier ») et l'intérêt d'une icône déclarée dans `index.html` ; jouer les mêmes parcours contre le socle
+  Java (l'outil `outils/e2e/playwright.config.mjs` se transpose : il suffit d'y lancer ses hôtes d'essai avec
+  l'interface servie).

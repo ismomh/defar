@@ -157,9 +157,9 @@ Le chantier a suivi le plan ; sa documentation d'usage est [`dotnet-react.md`](d
 | 2. Données, moteur, API | faite et relue | scénarios hors workflow au vert, familles `droits`, `cloisonnement`, `validation`, `agregats` à 100 %, comparaison sans écart non expliqué ; agrégats et clé date déjà fixés, pas de rattrapage |
 | 3. Processus | faite et relue | scénarios 20/20, 41/41, 24/24 à l'époque ; contrôles dérivés des transitions à 100 % |
 | 4. Production et assemblage | faite | rangs 0 à 5 au vert et bon de livraison « conforme avec réserves » pour les trois applications ; 11 îlots écrits par l'atelier (13 scénarios tenus à l'écart sur 13) ; job CI écrit, **pas encore joué sur GitHub** |
-| 5. Recette contradictoire | faite | contrat du calendrier et de l'assistant rattrapé (scénarios 22/22, 45/45, 26/26) ; comparaison à l'oracle sans écart non expliqué sur les trois applications, avec et sans processus ; parcours Playwright du client web contre le serveur .NET (chiffres dans `AVANCEMENT.md`) ; `dotnet-react.md` écrit |
+| 5. Recette contradictoire | faite | contrat du calendrier et de l'assistant rattrapé (scénarios 22/22, 45/45, 26/26) ; comparaison à l'oracle sans écart non expliqué sur les trois applications, avec et sans processus ; 143 parcours Playwright du client web contre le serveur .NET (le plan en comptait 98) : 142 au vert après l'écart 53 (icône `/favicon.ico`), le dernier instable côté client et vert seul ; `dotnet-react.md` écrit. La configuration Playwright du client web n'a pas été retouchée : la cible a sa propre configuration (`outils/e2e/`) qui lance ses hôtes |
 
-Bilan : 52 écarts de spécification réglés dans les documents de référence (dont 5 défauts du moteur de référence
+Bilan : 55 écarts de spécification réglés dans les documents de référence (dont 5 défauts du moteur de référence
 corrigés), 22 défauts de la cible prouvés et corrigés par les relectures adverses, dont deux de concurrence (D19,
 D20) sondés ensuite sur le socle Java : D20 (livraison hors d'ordre) y était présent et y est corrigé, D19
 (interblocage des échéances) n'y existe pas (`FOR UPDATE SKIP LOCKED`). Le métamodèle, les schémas, le
