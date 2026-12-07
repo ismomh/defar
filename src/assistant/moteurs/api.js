@@ -9,7 +9,7 @@
 //   DEFAR_API_URL       adresse de base (défaut https://api.anthropic.com), pour un relais ou les tests
 // Le coût est calculé à partir de l'usage rendu par l'API et d'un tarif par modèle (USD par million de
 // jetons) ; un modèle absent du tarif n'a pas de coût connu.
-import { CONSIGNE_SYSTEME, messageAnalyste } from './consigne.js';
+import { consigneSysteme, messageAnalyste } from './consigne.js';
 import { boiteAOutils } from './en-processus.js';
 
 export const MODELE_PAR_DEFAUT = 'claude-opus-5-5';
@@ -50,12 +50,15 @@ export function moteurApi({
       if (!cle) return { disponible: false, raison: 'aucune clé : définissez ANTHROPIC_API_KEY' };
       return { disponible: true, modele };
     },
-    async lancer({ demande, suite, brouillon, element = null, dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
+    async lancer({ demande, suite, brouillon, element = null, mode = 'proposer', dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
       if (!cle) throw new Error('moteur « api » indisponible : définissez ANTHROPIC_API_KEY');
-      const boite = boiteAOutils({ dossier, catalogue, evenement });
-      // Liste d'outils stable d'un appel à l'autre, et consigne fixe : le préfixe se met en cache.
+      // En mode Discuter, la boîte ne sert pas les outils qui écrivent et refuse leur appel : un modèle qui
+      // en appellerait un quand même (nom inventé ou repris de l'historique) reçoit un résultat en erreur.
+      const boite = boiteAOutils({ dossier, catalogue, evenement, mode });
+      // Liste d'outils stable d'un appel à l'autre, et consigne fixe par mode : le préfixe se met en cache.
       const tools = boite.outils.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema }));
-      const messages = [{ role: 'user', content: messageAnalyste({ demande, suite, brouillon, element }) }];
+      const systeme = consigneSysteme(boite.mode);
+      const messages = [{ role: 'user', content: messageAnalyste({ demande, suite, brouillon, element, mode: boite.mode }) }];
       let cout = 0;
       let coutConnu = true;
       for (let tour = 1; tour <= toursMax; tour += 1) {
@@ -72,7 +75,7 @@ export function moteurApi({
           body: JSON.stringify({
             model: modele,
             max_tokens: 16000,
-            system: [{ type: 'text', text: CONSIGNE_SYSTEME, cache_control: { type: 'ephemeral' } }],
+            system: [{ type: 'text', text: systeme, cache_control: { type: 'ephemeral' } }],
             tools,
             messages,
             output_config: { effort },

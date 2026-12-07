@@ -7,11 +7,11 @@ import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { existsSync, mkdirSync } from 'node:fs';
 import { ouvrirSession } from '../src/assistant/outils.js';
-import { creerOutils, executerOutil, INSTRUCTIONS } from '../src/assistant/outils-mcp.js';
+import { creerOutils, executerOutil, INSTRUCTIONS, INSTRUCTIONS_DISCUTER, MODES, OUTILS_QUI_ECRIVENT, refusModeDiscuter } from '../src/assistant/outils-mcp.js';
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { catalogue: { type: 'string', short: 'c' }, 'sans-decision': { type: 'boolean' } } });
-if (positionals.length !== 1) {
-  process.stderr.write('Usage : npm run assistant -- <dossier-du-projet> [--catalogue <dossier>] [--sans-decision]\n');
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { catalogue: { type: 'string', short: 'c' }, 'sans-decision': { type: 'boolean' }, mode: { type: 'string' } } });
+if (positionals.length !== 1 || (values.mode !== undefined && !MODES.includes(values.mode))) {
+  process.stderr.write('Usage : npm run assistant -- <dossier-du-projet> [--catalogue <dossier>] [--sans-decision] [--mode discuter|proposer]\n');
   process.exit(2);
 }
 // Chaque proposition est enregistrée dans <projet>/.defar/propositions/ : l'analyste la retrouve dans le
@@ -26,8 +26,9 @@ if (!existsSync(positionals[0])) {
 const session = ouvrirSession(positionals[0], { catalogue: values.catalogue, enregistrer: true, source: 'assistant' });
 
 // Avec --sans-decision (moteur « claude-code » du studio), l'outil accepter n'est pas servi : c'est
-// l'analyste qui décide, dans le studio.
-const OUTILS = creerOutils(session, { decision: !values['sans-decision'] });
+// l'analyste qui décide, dans le studio. Avec --mode discuter (conversation du studio en mode Discuter),
+// aucun outil qui écrit n'est servi (proposer, refuser, accepter), et leur appel est refusé.
+const OUTILS = creerOutils(session, { decision: !values['sans-decision'], mode: values.mode });
 
 const ecrire = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const repondre = (id, result) => ecrire({ jsonrpc: '2.0', id, result });
@@ -40,13 +41,15 @@ async function traiter(message) {
       protocolVersion: params?.protocolVersion ?? '2025-06-18',
       capabilities: { tools: {} },
       serverInfo: { name: 'defar-assistant', version: '0.1.0' },
-      instructions: INSTRUCTIONS,
+      instructions: OUTILS.mode === 'discuter' ? INSTRUCTIONS_DISCUTER : INSTRUCTIONS,
     });
   }
   if (method === 'ping') return repondre(id, {});
   if (method === 'tools/list') return repondre(id, { tools: OUTILS.map(({ executer, ...o }) => o) });
   if (method === 'tools/call') {
-    if (!OUTILS.some((o) => o.name === params?.name)) return echouer(id, -32602, `outil inconnu : ${params?.name}`);
+    if (!OUTILS.some((o) => o.name === params?.name)) {
+      return echouer(id, -32602, OUTILS.mode === 'discuter' && OUTILS_QUI_ECRIVENT.includes(params?.name) ? refusModeDiscuter(params.name) : `outil inconnu : ${params?.name}`);
+    }
     const { texte, erreur } = await executerOutil(OUTILS, params.name, params.arguments ?? {});
     return repondre(id, { ...(erreur ? { isError: true } : {}), content: [{ type: 'text', text: texte }] });
   }

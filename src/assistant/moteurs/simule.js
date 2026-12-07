@@ -7,8 +7,10 @@
 //   { questions: [{ question, exemple }] }  questions à l'analyste (outil questions_poser)
 //   { cout: 0.01 }                          coût simulé (cumulé, USD)
 //   { attente: 50 }                         pause (ms), pour éprouver l'arrêt et les limites
-//   { reponse: '…' }                        réponse finale (dernière étape)
+//   { reponse: '…' }                        réponse finale (dernière étape) ; ou une fonction (résultats) → texte
 // Une entrée d'outil peut être une fonction (résultats précédents) → entrée, pour réutiliser un identifiant.
+// Le mode de la conversation (« discuter » ou « proposer ») est imposé comme pour les autres moteurs : en
+// mode Discuter, un appel scripté à proposer ou refuser est refusé (résultat en erreur, rien n'est écrit).
 import { readFileSync } from 'node:fs';
 import { attendre, boiteAOutils } from './en-processus.js';
 import { messageAnalyste } from './consigne.js';
@@ -17,7 +19,20 @@ import { messageAnalyste } from './consigne.js';
  * Script par défaut : lit le projet, propose un attribut « observations » sur la première entité qui a des
  * attributs (comme l'exemple de la saisie d'une proposition), pose une question par un cas concret.
  */
-export function scriptParDefaut(demande) {
+export function scriptParDefaut(demande, { mode = 'proposer' } = {}) {
+  // Mode Discuter : lit le projet et répond par ce qu'il y trouve, sans rien proposer.
+  if (mode === 'discuter') {
+    return [
+      { outil: 'projet_resume', entree: {} },
+      {
+        reponse: (resultats) => {
+          const modules = Object.entries(resultats.projet_resume?.modules ?? {});
+          const entites = modules.flatMap(([, m]) => Object.values(m.entites ?? {}).map((e) => e.label ?? '')).filter(Boolean);
+          return `Moteur simulé, mode Discuter : le projet compte ${modules.length} module(s) et ${entites.length} entité(s)${entites.length ? ` (${entites.join(', ')})` : ''}. Rien n'a été proposé ni modifié.`;
+        },
+      },
+    ];
+  }
   return [
     { outil: 'projet_resume', entree: {} },
     {
@@ -58,11 +73,12 @@ export function moteurSimule({ script = null } = {}) {
     nom: 'simule',
     libelle: 'Simulé (réponses scriptées)',
     async disponibilite() { return { disponible: true }; },
-    async lancer({ demande, element = null, dossier, catalogue, signal, evenement = () => {} }) {
+    async lancer({ demande, suite = null, element = null, mode = 'proposer', dossier, catalogue, signal, evenement = () => {} }) {
       const source = chargerScript(script);
-      // Le script voit aussi le message complet que recevrait un vrai moteur (élément visé compris).
-      const etapes = typeof source === 'function' ? source(demande, { dossier, element, message: messageAnalyste({ demande, element }) }) : source;
-      const boite = boiteAOutils({ dossier, catalogue, evenement });
+      const boite = boiteAOutils({ dossier, catalogue, evenement, mode });
+      // Le script voit aussi le message complet que recevrait un vrai moteur (élément visé et mode compris).
+      const contexte = { dossier, element, mode: boite.mode, suite, message: messageAnalyste({ demande, suite, element, mode: boite.mode }) };
+      const etapes = typeof source === 'function' ? source(demande, contexte) : source;
       const resultats = {};
       let cout = 0;
       let tours = 0;
@@ -80,7 +96,7 @@ export function moteurSimule({ script = null } = {}) {
           const r = await boite.appeler(etape.outil, entree);
           resultats[etape.outil] = r.resultat ?? null;
         }
-        if (etape.reponse) reponse = etape.reponse;
+        if (etape.reponse) reponse = typeof etape.reponse === 'function' ? etape.reponse(resultats) : etape.reponse;
       }
       return { reponse, cout, tours };
     },

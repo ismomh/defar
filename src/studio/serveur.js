@@ -19,6 +19,7 @@ import { validerEspace } from '../espace.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { changementsDuBrouillon, etapeCourante, historiqueBrouillons } from '../assistant/brouillon.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
+import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesEtat, vuesMetier } from './vues.js';
 import { apercuEcran, apercuUtilisateur } from './apercu.js';
@@ -300,7 +301,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele') return vuesDuModele();
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     // ---- Conversation avec l'assistant (moteur d'IA)
-    if (methode === 'GET' && chemin === '/api/moteur') return { ...conversations.moteur, limites: conversations.limites, ...(await conversations.disponibilite()) };
+    if (methode === 'GET' && chemin === '/api/moteur') return { ...conversations.moteur, limites: conversations.limites, modes: MODES.map((mode) => ({ mode, libelle: LIBELLES_MODES[mode], aide: AIDES_MODES[mode] })), ...(await conversations.disponibilite()) };
     if (methode === 'GET' && chemin === '/api/conversation') return { conversation: conversations.courante() };
     if (methode === 'GET' && chemin === '/api/conversations') return conversations.lister();
     if (methode === 'POST' && chemin === '/api/conversation') {
@@ -308,7 +309,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       try {
         // Élément visé (« Proposer un changement » depuis une vue du modèle) : retrouvé dans le modèle actuel.
         const element = corps.element === undefined || corps.element === null ? null : decrireElement(session.actualiser(), corps.element);
-        return { status: 202, corps: { conversation: await conversations.demarrer({ demande: corps.demande, suite: corps.suite === true, element }) } };
+        return { status: 202, corps: { conversation: await conversations.demarrer({ demande: corps.demande, suite: corps.suite === true, element, mode: corps.mode }) } };
       } catch (e) {
         if (e instanceof ElementInconnu) throw new ErreurHttp(400, e.message);
         if (e instanceof ConversationEnCours) throw new ErreurHttp(409, e.message);

@@ -336,6 +336,8 @@ p.studio-retrait { margin: 0; }
 .studio-carte-proposition .studio-relire { color: var(--atelier-accent-ink); font-weight: 500; }
 .studio-compositeur { max-width: 760px; padding: 14px; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-2xl); background: var(--atelier-bg); }
 .studio-compositeur wf-input { margin-bottom: 10px; }
+/* Mode de l'assistant (composant Saisie) : contrôle segmenté au-dessus du champ, dont le libellé dit ce que fait le mode. */
+.studio-compositeur > wf-segmented { display: block; width: fit-content; margin-bottom: var(--atelier-space-2); }
 .studio-compositeur .wf-field > label { font: var(--atelier-label); color: var(--atelier-ink-secondary); }
 .studio-compositeur-pied { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .studio-compositeur-pied .studio-envoyer { margin-left: auto; display: flex; gap: var(--atelier-space-2); }
@@ -345,7 +347,10 @@ p.studio-retrait { margin: 0; }
 
 /* Cible de la conversation (composant Saisie du système de design) : « Ciblé sur Réservation », retirable. */
 .studio-puce-cible { display: inline-flex; align-items: center; gap: 6px; height: 26px; box-sizing: border-box; padding: 0 var(--atelier-space-1) 0 10px; border-radius: 13px; background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); }
-.studio-puce-cible.est-envoyee { align-self: flex-end; padding-right: 10px; }
+.studio-puce-cible.est-envoyee { padding-right: 10px; }
+/* Sous la bulle de l'analyste : le mode de la conversation, puis sa cible. */
+.studio-bulle-meta { align-self: flex-end; display: flex; align-items: center; gap: var(--atelier-space-2); flex-wrap: wrap; justify-content: flex-end; }
+.studio-mode-envoye { font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
 .studio-puce-cible button { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--atelier-radius-pill); background: transparent; color: var(--atelier-ink-secondary); cursor: pointer; }
 .studio-puce-cible button:hover { background: var(--atelier-surface-active); color: var(--atelier-ink); }
 .studio-puce-cible .wf-ico { width: 12px; height: 12px; }

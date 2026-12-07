@@ -205,6 +205,26 @@ describe('brouillon : confirmation d\'un retour en arrière', () => {
   });
 });
 
+describe('assistant : mode de la zone de saisie (Discuter / Proposer)', () => {
+  const modes = [
+    { mode: 'discuter', libelle: 'Discuter', aide: 'Discuter : questions et explications, aucune modification' },
+    { mode: 'proposer', libelle: 'Proposer', aide: 'Proposer : l\'assistant prépare des changements que vous relirez' },
+  ];
+  test('sans conversation ni choix : Proposer, avec ce que fait le mode et une indication qui demande un cas concret', () => {
+    assert.deepEqual(json(S.saisieAssistant({ modes })), { mode: 'proposer', items: 'Discuter|*Proposer', aide: modes[1].aide, indication: 'Décrivez l\'évolution souhaitée, avec un exemple concret si possible…' });
+  });
+  test('le mode de la conversation affichée est repris (mémorisé par conversation), un choix de l\'analyste l\'emporte', () => {
+    const c = { id: 'c1', mode: 'discuter' };
+    assert.deepEqual(json(S.saisieAssistant({ modes, conversation: c })), { mode: 'discuter', items: '*Discuter|Proposer', aide: modes[0].aide, indication: 'Posez une question sur le modèle…' });
+    assert.equal(S.saisieAssistant({ modes, conversation: c, choisi: 'proposer' }).mode, 'proposer', 'passer de Discuter à Proposer est permis');
+    assert.equal(S.saisieAssistant({ modes, conversation: { id: 'c0' } }).mode, 'proposer', 'une fiche d\'avant les modes était en Proposer');
+    assert.equal(S.saisieAssistant({ modes, choisi: 'inconnu' }).mode, 'proposer');
+  });
+  test('sans les modes du serveur (moteur pas encore lu) : libellés seuls', () => {
+    assert.deepEqual(json(S.saisieAssistant({ choisi: 'discuter' })), { mode: 'discuter', items: '*Discuter|Proposer', aide: 'Discuter', indication: 'Posez une question sur le modèle…' });
+  });
+});
+
 describe('thème « atelier » : jetons du système de design et contrastes (WCAG AA, 4,5:1 pour le texte)', () => {
   const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
   const systeme = JSON.parse(readFileSync(join(racine, 'docs/design/systeme-atelier/tokens.json'), 'utf8'));

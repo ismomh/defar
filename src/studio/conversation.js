@@ -7,6 +7,7 @@
 // Chaque conversation est tracée dans <projet>/.defar/conversations/<id>.json (format defar-conversation/1).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { verifierMode } from '../assistant/outils-mcp.js';
 
 export const FORMAT_CONVERSATION = 'defar-conversation/1';
 const EVENEMENTS_MAX = 400;
@@ -67,11 +68,14 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
      * `suite`, la conversation précédente (demande, réponse, questions) est rappelée au moteur : c'est ainsi
      * que l'analyste répond aux questions de l'IA. Avec `element` (élément du modèle visé par « Proposer un
      * changement », déjà retrouvé dans le modèle par decrireElement de src/studio/modele.js), la fiche garde
-     * l'élément et son texte est joint à la demande transmise au moteur.
+     * l'élément et son texte est joint à la demande transmise au moteur. `mode` : « proposer » (défaut) ou
+     * « discuter » (questions et explications : le moteur ne reçoit aucun outil qui écrit) ; il est gardé
+     * dans la fiche, et une suite peut changer de mode (passer de Discuter à Proposer est permis).
      */
-    async demarrer({ demande, suite = false, element = null }) {
+    async demarrer({ demande, suite = false, element = null, mode = 'proposer' }) {
       if (courante || demarrage) throw new ConversationEnCours();
       if (typeof demande !== 'string' || !demande.trim()) throw new TypeError('la demande est vide');
+      const modeVerifie = verifierMode(mode);
       const reservation = { annule: false };
       demarrage = reservation;
       let dispo;
@@ -86,7 +90,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       const id = `c${Math.max(0, ...ids().map(numero)) + 1}`;
       const debut = Date.now();
       const fiche = {
-        format: FORMAT_CONVERSATION, id, moteur: moteur.nom, demande: demande.trim(), suite: precedente?.id ?? null,
+        format: FORMAT_CONVERSATION, id, moteur: moteur.nom, mode: modeVerifie, demande: demande.trim(), suite: precedente?.id ?? null,
         statut: 'en cours', debut: new Date(debut).toISOString(), fin: null, duree: null,
         cible: brouillon ? 'brouillon' : 'projet', ...(brouillon ? { brouillon: brouillon.id } : {}), ...(element ? { element } : {}),
         limites: bornes, evenements: [], reponse: null, questions: [], cout: null, tours: null, propositions: [], erreur: null,
@@ -119,7 +123,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       const promesse = (async () => {
         try {
           const r = await moteur.lancer({
-            demande: fiche.demande, suite: precedente, brouillon, element, dossier: session.dossier, catalogue,
+            demande: fiche.demande, suite: precedente ? { ...precedente, mode: precedente.mode ?? 'proposer' } : null, brouillon, element, mode: modeVerifie, dossier: session.dossier, catalogue,
             signal: controleur.signal, evenement, limites: bornes,
           });
           Object.assign(fiche, { statut: 'terminée', reponse: r.reponse ?? '', cout: r.cout ?? fiche.cout, tours: r.tours ?? null, ...(r.avertissement ? { avertissement: r.avertissement } : {}) });

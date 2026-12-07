@@ -5,7 +5,7 @@ L'assistant aide l'analyste à faire évoluer une application (parcours « Faire
 Le modèle d'IA est remplaçable : il ne voit que des outils décrits par des schémas JSON, servis par un serveur [MCP](https://modelcontextprotocol.io) que n'importe quel client peut utiliser.
 
 ```
-npm run assistant -- <projet> [--catalogue <dossier>] [--sans-decision]
+npm run assistant -- <projet> [--catalogue <dossier>] [--sans-decision] [--mode discuter|proposer]
 ```
 
 lance le serveur sur l'entrée et la sortie standard. Pour un client comme Claude Code, la configuration ressemble à :
@@ -31,7 +31,7 @@ Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json
 | `refuser` | `id` d'une proposition en attente (remplacée par une autre, par exemple) → rien n'est écrit, elle reste visible, refusée, dans le studio |
 | `questions_poser` | `questions` : `[{ question, exemple }]` → les questions de l'IA à l'analyste, montrées par le studio dans la conversation (l'outil ne fait qu'en prendre acte) |
 
-Avec `--sans-decision`, le serveur ne propose pas `accepter` : c'est ainsi que le studio le lance pour ses moteurs, la décision restant à l'analyste. Les opérations `confirmerHypothese` et `rejeterHypothese` sont refusées à l'assistant (seul l'analyste décide d'une hypothèse, page « Besoin » du studio). Quand un **brouillon** est ouvert (voir [`studio.md`](studio.md#ce-qui-est-fait)), tous les outils lisent et proposent sur le brouillon, et `accepter` y écrit ; `accepter` peut aussi en ouvrir un (`brouillon: true` dans la session). Chaque acceptation dans un brouillon en est une étape ; l'analyste peut revenir à une étape antérieure depuis le studio (jamais l'assistant), les propositions annulées repassant en attente ou périmées.
+Avec `--sans-decision`, le serveur ne propose pas `accepter` : c'est ainsi que le studio le lance pour ses moteurs, la décision restant à l'analyste. Avec `--mode discuter`, il ne sert aucun outil qui écrit (voir « Modes Discuter et Proposer »). Les opérations `confirmerHypothese` et `rejeterHypothese` sont refusées à l'assistant (seul l'analyste décide d'une hypothèse, page « Besoin » du studio). Quand un **brouillon** est ouvert (voir [`studio.md`](studio.md#ce-qui-est-fait)), tous les outils lisent et proposent sur le brouillon, et `accepter` y écrit ; `accepter` peut aussi en ouvrir un (`brouillon: true` dans la session). Chaque acceptation dans un brouillon en est une étape ; l'analyste peut revenir à une étape antérieure depuis le studio (jamais l'assistant), les propositions annulées repassant en attente ou périmées.
 
 La réponse de `proposer` ne répète pas les opérations (seulement leur nom `op` par ligne) : une grosse proposition restait sinon illisible pour le client.
 
@@ -51,15 +51,33 @@ La proposition rend, pour chaque ligne, l'opération, sa justification, les chan
 
 ## Moteurs
 
-Le studio fait travailler l'IA lui-même (vue « Conversation ») par un **moteur** remplaçable (`src/assistant/moteurs/`). Un moteur est un objet `{ nom, libelle, disponibilite(), lancer({ demande, suite, brouillon, element, dossier, catalogue, signal, evenement, limites }) }` : `lancer` rend `{ reponse, cout, tours }` et signale son avancement par `evenement` (`info`, `texte`, `outil`, `resultat`, `questions`, `cout`). `element` est l'élément du modèle visé depuis le groupe « Modèle » du studio (« Proposer un changement ») : retrouvé dans le modèle par le studio, son texte est ajouté au message de l'analyste après la demande (« Élément visé par l'analyste : … »). Tous reçoivent la même consigne (`consigne.js` : méthode, ne jamais accepter, ne jamais trancher une hypothèse, questions par `questions_poser`, réponse courte en français) et ne disposent que des outils de l'assistant, sans `accepter`.
+Le studio fait travailler l'IA lui-même (vue « Conversation ») par un **moteur** remplaçable (`src/assistant/moteurs/`). Un moteur est un objet `{ nom, libelle, disponibilite(), lancer({ demande, suite, brouillon, element, mode, dossier, catalogue, signal, evenement, limites }) }` : `lancer` rend `{ reponse, cout, tours }` et signale son avancement par `evenement` (`info`, `texte`, `outil`, `resultat`, `questions`, `cout`). `element` est l'élément du modèle visé depuis le groupe « Modèle » du studio (« Proposer un changement ») : retrouvé dans le modèle par le studio, son texte est ajouté au message de l'analyste après la demande (« Élément visé par l'analyste : … »). Tous reçoivent la même consigne pour un mode donné (`consigne.js` : méthode, ne jamais accepter, ne jamais trancher une hypothèse, questions par `questions_poser`, réponse courte en français) et ne disposent que des outils de l'assistant, sans `accepter` ; `mode` (`discuter` ou `proposer`) restreint encore ces outils, voir plus bas.
 
 | Moteur | Fonctionnement | Disponible si |
 |---|---|---|
-| `claude-code` (défaut) | `claude -p` dans un dossier temporaire, avec `--mcp-config` (le serveur `bin/assistant-mcp.js <projet> --sans-decision`) et `--strict-mcp-config`, `--allowedTools "mcp__defar__*"`, `--tools ""` (aucun outil intégré : ni fichiers, ni shell), `--output-format stream-json --verbose` (avancement et coût lus au fil de l'eau), `--max-budget-usd`, `--no-session-persistence` ; `--modele` ou `DEFAR_CLAUDE_MODELE` | la commande `claude` (ou `DEFAR_CLAUDE`) répond à `--version` |
+| `claude-code` (défaut) | `claude -p` dans un dossier temporaire, avec `--mcp-config` (le serveur `bin/assistant-mcp.js <projet> --sans-decision --mode <mode>`) et `--strict-mcp-config`, `--allowedTools "mcp__defar__*"`, `--tools ""` (aucun outil intégré : ni fichiers, ni shell), `--output-format stream-json --verbose` (avancement et coût lus au fil de l'eau), `--max-budget-usd`, `--no-session-persistence` ; `--modele` ou `DEFAR_CLAUDE_MODELE` | la commande `claude` (ou `DEFAR_CLAUDE`) répond à `--version` |
 | `api` | API Messages d'Anthropic par `fetch`, boucle d'outils menée par defar sur les mêmes outils (en processus), consigne mise en cache, effort `high`, repli côté serveur ; modèle `claude-opus-5-5` par défaut (`--modele`, `DEFAR_API_MODELE`), coût calculé sur les tarifs connus, arrêt au coût maximal | `ANTHROPIC_API_KEY` est définie |
 | `simule` | Script d'étapes (outil, texte, questions, coût, attente, réponse), en processus ; script par défaut ou `DEFAR_MOTEUR_SCRIPT` | toujours (tests, démonstrations) |
 
-Choix : `npm run studio -- <projet> --moteur …`, sinon `DEFAR_MOTEUR`. Les limites (durée, coût, une conversation à la fois, arrêt) sont appliquées par le studio, pas par le moteur. Changer de modèle d'IA revient à écrire un moteur de plus : les outils, les propositions et la revue ne changent pas.
+Choix : `npm run studio -- <projet> --moteur …`, sinon `DEFAR_MOTEUR`.
+
+## Modes Discuter et Proposer
+
+Une conversation du studio a un **mode**, choisi par l'analyste au-dessus de la zone de saisie (voir [`studio.md`](studio.md#direction-visuelle-atelier)) et gardé dans sa fiche (`mode` de `defar-conversation/1` ; une fiche plus ancienne, sans mode, était en Proposer) :
+
+| Mode | Ce que fait l'IA | Outils servis |
+|---|---|---|
+| `discuter` | Répond aux questions et explique d'après le modèle (« pourquoi cette erreur ? », « qui peut valider une réservation ? ») ; pour une évolution, dit ce qu'il faudrait changer et renvoie au mode Proposer. **Aucune modification.** | Lecture seule : `projet_resume`, `projet_fichiers`, `projet_lire`, `catalogue_resume`, `catalogue_lire`, `reference_lire`, `projet_valider`, `scenarios_jouer` (en mémoire, rien n'est écrit), `questions_poser` |
+| `proposer` (défaut) | Prépare des propositions, comme avant les modes | Tous, sauf `accepter` |
+
+**C'est le serveur qui impose le mode, pas la consigne.** Les outils qui écrivent (`OUTILS_QUI_ECRIVENT` de `src/assistant/outils-mcp.js` : `proposer`, `refuser`, `accepter`) ne sont pas dans la liste que reçoit l'IA en mode Discuter (`creerOutils(session, { mode: 'discuter' })`), et leur appel est refusé avec le message « outil « proposer » refusé : la conversation est en mode Discuter (questions et explications, aucune modification). L'analyste peut passer en mode Proposer. » :
+
+- moteurs `api` et `simule` : la boîte à outils en processus (`boiteAOutils({ mode })`) ne déclare pas ces outils au modèle et rend un résultat en erreur (`is_error`) à un appel qui les nomme quand même ; rien n'est enregistré ;
+- moteur `claude-code` : le serveur MCP est lancé avec `--mode discuter`, qui ne sert pas ces outils (`tools/list`) et répond à leur appel par une erreur JSON-RPC (-32602) avec le même message ; Claude Code reçoit en plus `--disallowedTools mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter`.
+
+La consigne suit le mode (`consigneSysteme(mode)` : `CONSIGNE_DISCUTER` ou `CONSIGNE_SYSTEME`), et le message de l'analyste l'annonce (« Mode Discuter : répondez sans rien proposer ni modifier. », puis « Question de l'analyste : … »). **Passer de Discuter à Proposer** se fait par une suite : la conversation précédente est rappelée avec son mode (« Conversation précédente (mode Discuter) : … »), suivie de « Mode Proposer : l'analyste vous demande maintenant de préparer les propositions. ». Le mode vaut pour toute la conversation : on ne le change pas pendant que le moteur travaille. Le serveur MCP lancé à part sans `--mode` reste en Proposer.
+
+Tests : `tests/studio-conversation.test.js` (« modes Discuter et Proposer » : une tentative de proposer en mode Discuter est refusée avec chacun des trois moteurs, sans proposition enregistrée ni fichier changé ; le moteur `api` contre un faux client qui appelle `proposer` et `refuser` ; le moteur `claude-code` contre une fausse commande qui lance le vrai serveur MCP de sa configuration), `tests/assistant.test.js` (serveur MCP `--mode discuter`). Les limites (durée, coût, une conversation à la fois, arrêt) sont appliquées par le studio, pas par le moteur. Changer de modèle d'IA revient à écrire un moteur de plus : les outils, les propositions et la revue ne changent pas.
 
 ## Essai
 

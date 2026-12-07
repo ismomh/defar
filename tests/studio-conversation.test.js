@@ -3,7 +3,7 @@
 // (une conversation à la fois, durée, coût, arrêt).
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,9 @@ import { creerMoteurIA, MOTEURS } from '../src/assistant/moteurs/index.js';
 import { moteurApi, coutUsage } from '../src/assistant/moteurs/api.js';
 import { scriptParDefaut } from '../src/assistant/moteurs/simule.js';
 import { argumentsClaude, lireLigneStream, moteurClaudeCode } from '../src/assistant/moteurs/claude-code.js';
+import { CONSIGNE_DISCUTER, CONSIGNE_SYSTEME, consigneSysteme, messageAnalyste } from '../src/assistant/moteurs/consigne.js';
+import { ouvrirSession } from '../src/assistant/outils.js';
+import { creerOutils, executerOutil, OUTILS_QUI_ECRIVENT, refusModeDiscuter, verifierMode } from '../src/assistant/outils-mcp.js';
 import { DEMANDE, PERIMETRE, OPERATIONS, SCRIPT_ASSISTANT } from './studio-exemple.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -293,3 +296,196 @@ ecrire({ type: 'result', subtype: 'success', result: 'Réponse du faux Claude.',
   });
 });
 
+
+// Modes Discuter et Proposer (docs/assistant.md) : en mode Discuter, le serveur ne sert à l'IA aucun outil
+// qui écrit et refuse leur appel, pour chaque moteur ; une suite peut passer de Discuter à Proposer.
+describe('modes Discuter et Proposer', () => {
+  const propositionsDe = (dossier) => (existsSync(join(dossier, '.defar/propositions')) ? readdirSync(join(dossier, '.defar/propositions')).filter((f) => f.endsWith('.json')) : []);
+
+  test('outils : en mode Discuter, ni proposer, ni refuser, ni accepter ; leur appel est refusé', async () => {
+    const dossier = copie('outils-discuter');
+    const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
+    const proposer = creerOutils(session, { decision: false });
+    assert.equal(proposer.mode, 'proposer');
+    assert.ok(proposer.some((o) => o.name === 'proposer') && proposer.some((o) => o.name === 'refuser'));
+    const discuter = creerOutils(session, { decision: true, mode: 'discuter' });
+    assert.equal(discuter.mode, 'discuter');
+    assert.deepEqual(discuter.filter((o) => OUTILS_QUI_ECRIVENT.includes(o.name)), []);
+    assert.deepEqual(discuter.map((o) => o.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'scenarios_jouer', 'questions_poser']);
+    const r = await executerOutil(discuter, 'proposer', { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 1) });
+    assert.equal(r.erreur, true);
+    assert.equal(r.refuse, true);
+    assert.equal(r.texte, refusModeDiscuter('proposer'));
+    assert.match((await executerOutil(discuter, 'inventé', {})).texte, /^outil inconnu/);
+    assert.deepEqual(propositionsDe(dossier), []);
+    assert.throws(() => creerOutils(session, { mode: 'ecrire' }), TypeError);
+    assert.equal(verifierMode(undefined), 'proposer');
+    assert.throws(() => verifierMode('tout'), /mode inconnu/);
+  });
+
+  test('consigne et message selon le mode', () => {
+    assert.equal(consigneSysteme('discuter'), CONSIGNE_DISCUTER);
+    assert.equal(consigneSysteme(), CONSIGNE_SYSTEME);
+    assert.match(CONSIGNE_DISCUTER, /mode Discuter/);
+    const m = messageAnalyste({ demande: 'Qui valide ?', mode: 'discuter', element: { texte: 'l\'entité « Réservation »' } });
+    assert.match(m, /Mode Discuter : répondez sans rien proposer ni modifier\.\nQuestion de l'analyste : Qui valide \?\nÉlément visé par l'analyste : l'entité « Réservation »\. La question porte d'abord sur lui\.$/);
+    const suite = messageAnalyste({ demande: 'Faites-le', suite: { demande: 'Qui valide ?', reponse: 'Le gestionnaire.', mode: 'discuter' } });
+    assert.match(suite, /^Conversation précédente \(mode Discuter\) :/);
+    assert.match(suite, /Mode Proposer : l'analyste vous demande maintenant de préparer les propositions\.\nDemande de l'analyste : Faites-le$/);
+  });
+
+  test('API : mode gardé dans la fiche, mode inconnu refusé, modes servis avec ce qu\'ils font', async () => {
+    const { studio, appeler } = await ouvrir('api-modes', { moteur: 'simule' });
+    try {
+      const m = (await appeler('GET', '/api/moteur')).corps;
+      assert.deepEqual(m.modes, [
+        { mode: 'discuter', libelle: 'Discuter', aide: 'Discuter : questions et explications, aucune modification' },
+        { mode: 'proposer', libelle: 'Proposer', aide: 'Proposer : l\'assistant prépare des changements que vous relirez' },
+      ]);
+      const refus = await appeler('POST', '/api/conversation', { demande: 'x', mode: 'ecrire' });
+      assert.equal(refus.status, 400);
+      assert.match(refus.corps.erreur, /mode inconnu/);
+      assert.equal((await appeler('GET', '/api/conversation')).corps.conversation, null, 'rien n\'est lancé');
+      const r = await appeler('POST', '/api/conversation', { demande: 'Que contient le projet ?', mode: 'discuter' });
+      assert.equal(r.status, 202);
+      assert.equal(r.corps.conversation.mode, 'discuter');
+      const f = await studio.conversations.attendre();
+      assert.equal(f.statut, 'terminée', f.erreur);
+      assert.match(f.reponse, /mode Discuter : le projet compte 1 module\(s\) et 3 entité\(s\) \(Type de salle, Salle, Réservation\)\. Rien n'a été proposé ni modifié\./);
+      // Sans mode : « proposer », comme avant.
+      assert.equal((await appeler('POST', '/api/conversation', { demande: 'Ajoutez des observations' })).corps.conversation.mode, 'proposer');
+      const g = await studio.conversations.attendre();
+      assert.equal(g.propositions.length, 1);
+      assert.deepEqual(studio.conversations.lister().map((c) => c.mode), ['proposer', 'discuter']);
+    } finally { await studio.fermer(); }
+  });
+
+  test('moteur simulé : une proposition scriptée en mode Discuter est refusée ; la suite en mode Proposer l\'enregistre', async () => {
+    const messages = [];
+    // Le script de l'exemple, qui joue ensuite les scénarios sur la proposition s'il y en a une (sinon sur le projet).
+    const etapes = SCRIPT.map((e) => (e.outil === 'scenarios_jouer' ? { outil: 'scenarios_jouer', entree: (r) => (r.proposer ? { proposition: r.proposer.id } : {}) } : e));
+    const script = (demande, contexte) => { messages.push(contexte); return etapes; };
+    const { dossier, studio, appeler } = await ouvrir('simule-discuter', { moteur: 'simule', optionsMoteur: { script } });
+    const avant = readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8');
+    try {
+      assert.equal((await appeler('POST', '/api/conversation', { demande: 'Comment rejette-t-on une réservation ?', mode: 'discuter' })).status, 202);
+      const f = await studio.conversations.attendre();
+      assert.equal(f.statut, 'terminée', f.erreur);
+      assert.equal(f.mode, 'discuter');
+      assert.deepEqual(f.propositions, []);
+      const refus = f.evenements.find((e) => e.type === 'resultat' && e.outil === 'proposer');
+      assert.equal(refus.erreur, true);
+      assert.match(refus.resume, /outil « proposer » refusé : la conversation est en mode Discuter/);
+      assert.deepEqual(propositionsDe(dossier), []);
+      assert.deepEqual((await appeler('GET', '/api/propositions')).corps, []);
+      assert.equal(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8'), avant);
+      assert.equal(messages[0].mode, 'discuter');
+      // Passer de Discuter à Proposer dans la conversation en cours : la suite change de mode.
+      assert.equal((await appeler('POST', '/api/conversation', { demande: 'Préparez-le', suite: true, mode: 'proposer' })).status, 202);
+      const g = await studio.conversations.attendre();
+      assert.equal(g.statut, 'terminée', g.erreur);
+      assert.equal(g.mode, 'proposer');
+      assert.equal(g.suite, f.id);
+      assert.deepEqual(g.propositions, ['p1']);
+      assert.match(messages[1].message, /^Conversation précédente \(mode Discuter\) :\n- Demande de l'analyste : Comment rejette-t-on une réservation \?/);
+      assert.equal(lireJson(join(dossier, '.defar/conversations/c1.json')).mode, 'discuter', 'le mode reste dans la fiche tracée');
+    } finally { await studio.fermer(); }
+  });
+
+  test('moteur api (faux client) : outils d\'écriture absents de la requête, appel de proposer refusé', async () => {
+    const requetes = [];
+    const faux = createServer(async (req, res) => {
+      let corps = '';
+      for await (const m of req) corps += m;
+      const r = JSON.parse(corps);
+      requetes.push(r);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      // Le faux modèle tente quand même de proposer (et de refuser), comme s'il ignorait la consigne.
+      res.end(JSON.stringify(requetes.length === 1
+        ? { model: r.model, stop_reason: 'tool_use', usage: { input_tokens: 10, output_tokens: 10 }, content: [
+          { type: 'tool_use', id: 'u1', name: 'proposer', input: { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) } },
+          { type: 'tool_use', id: 'u2', name: 'refuser', input: { id: 'p1' } },
+          { type: 'tool_use', id: 'u3', name: 'projet_resume', input: {} },
+        ] }
+        : { model: r.model, stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: 'Le gestionnaire valide.' }] }));
+    });
+    await new Promise((ok) => faux.listen(0, '127.0.0.1', ok));
+    const base = `http://127.0.0.1:${faux.address().port}`;
+    const { dossier, studio, appeler } = await ouvrir('api-discuter', { moteur: 'api', optionsMoteur: { cle: 'cle-de-test', base } });
+    try {
+      assert.equal((await appeler('POST', '/api/conversation', { demande: 'Qui valide une réservation ?', mode: 'discuter' })).status, 202);
+      const f = await studio.conversations.attendre();
+      assert.equal(f.statut, 'terminée', f.erreur);
+      assert.equal(f.reponse, 'Le gestionnaire valide.');
+      const noms = requetes[0].tools.map((t) => t.name);
+      for (const n of OUTILS_QUI_ECRIVENT) assert.ok(!noms.includes(n), `${n} n'est pas servi`);
+      assert.ok(noms.includes('projet_resume') && noms.includes('questions_poser'));
+      assert.equal(requetes[0].system[0].text, CONSIGNE_DISCUTER);
+      assert.match(requetes[0].messages[0].content, /^Mode Discuter : répondez sans rien proposer ni modifier\.\nQuestion de l'analyste : Qui valide une réservation \?$/);
+      const resultats = requetes[1].messages.at(-1).content;
+      assert.deepEqual(resultats.map((x) => [x.tool_use_id, x.is_error ?? false]), [['u1', true], ['u2', true], ['u3', false]]);
+      assert.equal(resultats[0].content, refusModeDiscuter('proposer'));
+      assert.equal(resultats[1].content, refusModeDiscuter('refuser'));
+      assert.deepEqual(f.propositions, []);
+      assert.deepEqual(propositionsDe(dossier), []);
+      // En mode Proposer, la même boucle sert proposer, avec la consigne habituelle.
+      requetes.length = 0;
+      assert.equal((await appeler('POST', '/api/conversation', { demande: 'Préparez un motif de rejet', suite: true, mode: 'proposer' })).status, 202);
+      const g = await studio.conversations.attendre();
+      assert.equal(g.statut, 'terminée', g.erreur);
+      assert.ok(requetes[0].tools.some((t) => t.name === 'proposer'));
+      assert.equal(requetes[0].system[0].text, CONSIGNE_SYSTEME);
+      assert.equal(requetes[1].messages.at(-1).content[0].is_error, undefined, 'proposer est exécuté');
+      assert.deepEqual(g.propositions, ['p1']);
+    } finally {
+      await studio.fermer();
+      await new Promise((ok) => faux.close(ok));
+    }
+  });
+
+  test('moteur claude-code : interdits passés à claude, serveur MCP en mode Discuter qui refuse proposer', async () => {
+    const args = argumentsClaude({ message: 'm', configMcp: '/x/mcp.json', mode: 'discuter' });
+    assert.equal(args[args.indexOf('--disallowedTools') + 1], 'mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter');
+    assert.equal(args[args.indexOf('--append-system-prompt') + 1], CONSIGNE_DISCUTER);
+    assert.equal(argumentsClaude({ message: 'm', configMcp: '/x/mcp.json' })[args.indexOf('--disallowedTools') + 1], 'mcp__defar__accepter');
+    // Fausse commande « claude » qui lance le vrai serveur MCP de sa configuration et tente d'y proposer.
+    const faux = join(temporaire, 'faux-claude-discuter.mjs');
+    writeFileSync(faux, `#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+if (process.argv.includes('--version')) { console.log('0.0.0 (faux)'); process.exit(0); }
+const a = process.argv;
+const { command, args } = JSON.parse(readFileSync(a[a.indexOf('--mcp-config') + 1], 'utf8')).mcpServers.defar;
+const serveur = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'] });
+let tampon = '';
+const attentes = new Map();
+serveur.stdout.on('data', (d) => { tampon += d; let i; while ((i = tampon.indexOf('\\n')) >= 0) { const m = JSON.parse(tampon.slice(0, i)); tampon = tampon.slice(i + 1); attentes.get(m.id)?.(m); } });
+let id = 0;
+const appeler = (method, params) => new Promise((ok) => { id += 1; attentes.set(id, ok); serveur.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\\n'); });
+const ecrire = (o) => console.log(JSON.stringify(o));
+await appeler('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'faux', version: '0' } });
+const outils = (await appeler('tools/list', {})).result.tools.map((t) => 'mcp__defar__' + t.name);
+ecrire({ type: 'system', subtype: 'init', model: 'faux', tools: outils, mcp_servers: [{ name: 'defar', status: args.join(' ') }] });
+ecrire({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__defar__proposer', input: { demande: 'x', perimetre: [], operations: [{ op: 'ajouterAttribut' }] } }] } });
+const r = await appeler('tools/call', { name: 'proposer', arguments: { demande: 'x', perimetre: [], operations: [{ op: 'ajouterAttribut', module: 'reservations', entite: 'Salle', attribut: 'note', definition: { type: 'text' }, pourquoi: 'x' }] } });
+ecrire({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: Boolean(r.error || r.result?.isError), content: r.error ? r.error.message : r.result.content[0].text }] } });
+serveur.stdin.end();
+ecrire({ type: 'result', subtype: 'success', result: 'Outils servis : ' + outils.length + '. Disallowed : ' + a[a.indexOf('--disallowedTools') + 1], total_cost_usd: 0.01, num_turns: 2 });
+`);
+    chmodSync(faux, 0o755);
+    const { dossier, studio, appeler } = await ouvrir('claude-code-discuter', { moteur: 'claude-code', optionsMoteur: { commande: faux } });
+    try {
+      assert.equal((await appeler('POST', '/api/conversation', { demande: 'Qui valide ?', mode: 'discuter' })).status, 202);
+      const f = await studio.conversations.attendre();
+      assert.equal(f.statut, 'terminée', f.erreur);
+      assert.equal(f.mode, 'discuter');
+      assert.match(f.evenements[0].texte, /--sans-decision --mode discuter\), 9 outil\(s\) defar\.$/, 'serveur MCP lancé en mode Discuter, neuf outils servis');
+      const refus = f.evenements.find((e) => e.type === 'resultat' && e.outil === 'proposer');
+      assert.equal(refus.erreur, true);
+      assert.match(refus.resume, /outil « proposer » refusé : la conversation est en mode Discuter/);
+      assert.equal(f.reponse, 'Outils servis : 9. Disallowed : mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter');
+      assert.deepEqual(f.propositions, []);
+      assert.deepEqual(propositionsDe(dossier), []);
+    } finally { await studio.fermer(); }
+  });
+});

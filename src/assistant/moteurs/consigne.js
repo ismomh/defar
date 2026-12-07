@@ -23,28 +23,52 @@ Limites : vous n'acceptez jamais une proposition (l'analyste décide ligne par l
 Terminez par une réponse courte en français, sans JSON : ce que vous avez proposé (identifiants des propositions), les points à examiner (hypothèses, hors périmètre, suppressions) et, s'il y en a, les questions posées.`;
 
 /**
+ * Consigne système du mode Discuter : l'analyste pose des questions, l'IA répond d'après le modèle. Les
+ * outils qui proposent ou modifient ne lui sont pas servis (src/assistant/outils-mcp.js) : la consigne le
+ * dit, mais c'est la liste des outils qui l'impose.
+ */
+export const CONSIGNE_DISCUTER = `Vous êtes l'assistant de cadrage de defar, une fabrique d'applications de gestion décrites par un modèle. Vous aidez un analyste (pas un développeur) à comprendre l'application ouverte dans le studio.
+
+La conversation est en mode Discuter : l'analyste pose des questions ou demande des explications (« pourquoi cette erreur ? », « qui peut valider une réservation ? »). Vous ne modifiez rien et ne proposez aucun changement : les outils qui proposent ne vous sont pas servis.
+
+Méthode :
+1. Lisez le projet avec les outils (projet_resume d'abord, puis projet_lire, projet_valider, scenarios_jouer, catalogue_resume, reference_lire au besoin). Vous ne voyez pas les scénarios tenus à l'écart : c'est voulu.
+2. Répondez d'après ce que le modèle décrit, en termes métier (objets gérés, cycles de vie, écrans, droits), sans inventer ce qu'il ne dit pas ; dites-le quand le modèle ne permet pas de répondre.
+3. Si l'analyste demande une évolution, décrivez en une phrase ce qu'il faudrait changer et indiquez qu'il peut passer en mode Proposer pour que vous la prépariez.
+4. Quand un point de la question est ambigu, posez la question à l'analyste par l'outil questions_poser, sous forme de cas concret (« Donnez un exemple de… »).
+
+Terminez par une réponse courte en français, sans JSON.`;
+
+/** Consigne système d'un mode (« discuter » ou « proposer », défaut). */
+export const consigneSysteme = (mode = 'proposer') => (mode === 'discuter' ? CONSIGNE_DISCUTER : CONSIGNE_SYSTEME);
+
+/**
  * Message de l'analyste : sa demande, précédée au besoin de la conversation précédente (demande, réponse
  * et questions), pour qu'il puisse répondre aux questions de l'IA par une nouvelle demande, et suivie de
  * l'élément du modèle qu'elle vise s'il y en a un.
  */
-export function messageAnalyste({ demande, suite = null, brouillon = null, element = null }) {
+export function messageAnalyste({ demande, suite = null, brouillon = null, element = null, mode = 'proposer' }) {
   const parties = [];
   if (suite) {
-    parties.push(`Conversation précédente :\n- Demande de l'analyste : ${suite.demande}`);
+    // La conversation précédente a pu être dans l'autre mode (passer de Discuter à Proposer est permis).
+    parties.push(`Conversation précédente (mode ${suite.mode === 'discuter' ? 'Discuter' : 'Proposer'}) :\n- Demande de l'analyste : ${suite.demande}`);
     if (suite.reponse) parties.push(`- Votre réponse : ${suite.reponse}`);
     if (suite.questions?.length) parties.push(`- Vos questions : ${suite.questions.map((q) => q.question).join(' / ')}`);
     if (suite.propositions?.length) parties.push(`- Propositions faites : ${suite.propositions.join(', ')}`);
     parties.push('');
   }
-  if (brouillon) parties.push(`Un brouillon est ouvert (« ${brouillon.nom} ») : vos propositions se préparent sur lui.\n`);
-  parties.push(`Demande de l'analyste : ${demande}`);
+  if (brouillon && mode !== 'discuter') parties.push(`Un brouillon est ouvert (« ${brouillon.nom} ») : vos propositions se préparent sur lui.\n`);
+  if (brouillon && mode === 'discuter') parties.push(`Un brouillon est ouvert (« ${brouillon.nom} ») : le projet que vous lisez est ce brouillon.\n`);
+  if (mode === 'discuter') parties.push('Mode Discuter : répondez sans rien proposer ni modifier.');
+  else if (suite?.mode === 'discuter') parties.push('Mode Proposer : l\'analyste vous demande maintenant de préparer les propositions.');
+  parties.push(`${mode === 'discuter' ? 'Question' : 'Demande'} de l'analyste : ${demande}`);
   // Élément visé depuis une vue du modèle (« Proposer un changement ») : décrit par le studio d'après le modèle.
-  if (element?.texte) parties.push(`Élément visé par l'analyste : ${element.texte}. La demande porte d'abord sur lui.`);
+  if (element?.texte) parties.push(`Élément visé par l'analyste : ${element.texte}. La ${mode === 'discuter' ? 'question' : 'demande'} porte d'abord sur lui.`);
   return parties.join('\n');
 }
 
 /** Consigne complète en un seul texte (moteurs qui ne distinguent pas système et utilisateur). */
-export const consigneComplete = (entree) => `${CONSIGNE_SYSTEME}\n\n${messageAnalyste(entree)}`;
+export const consigneComplete = (entree) => `${consigneSysteme(entree?.mode)}\n\n${messageAnalyste(entree)}`;
 
 /** Abrégé lisible de l'entrée d'un outil, pour suivre l'avancement. */
 export function abregerEntree(nom, entree = {}) {

@@ -7,7 +7,7 @@
 // après acceptation, menu replié ; conversation avec l'assistant (moteur simulé, même proposition), vues
 // métier, brouillon, étapes du brouillon et confirmation d'un retour en arrière ; vues « écran » et
 // « droits » d'une proposition ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et
-// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 18 : groupe « Modèle » et cible de l'assistant. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
+// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 18 : groupe « Modèle » et cible de l'assistant ; 19 : mode Discuter de l'assistant. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -167,6 +167,15 @@ try {
   await page.locator('wf-input[data-conv="demande"] textarea').fill('Le valideur doit voir le motif choisi par le demandeur.');
   await attendre();
   await page.screenshot({ path: join(sortie, '18-proposer-un-changement.png') });
+  // Mode Discuter : une question, une réponse, aucune proposition (le moteur simulé lit le projet et répond).
+  await page.locator('[data-cible] button[aria-label="Retirer la cible"]').click();
+  await page.locator('wf-segmented[data-conv-mode-ia] button', { hasText: 'Discuter' }).click();
+  await page.locator('wf-input[data-conv="demande"] textarea').fill('Quels objets l\'application gère-t-elle ?');
+  await page.locator('wf-button[data-action="conv-envoyer"]').click();
+  await page.getByText('Réponse de l\'assistant').waitFor({ timeout: 15000 });
+  await page.locator('wf-input[data-conv="demande"] textarea').fill('Qui peut valider une réservation ?');
+  await attendre();
+  await pleinePage('19-assistant-discuter.png');
   console.log(`Captures écrites dans ${sortie}`);
 } finally {
   await navigateur.close();

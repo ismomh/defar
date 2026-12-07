@@ -1,8 +1,8 @@
 // Assistant de cadrage : outils typés, périmètre, hypothèses, acceptation partielle, serveur MCP.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -168,6 +168,47 @@ describe('serveur MCP', () => {
     } finally {
       serveur.stdin.end();
     }
+  });
+
+  test('mode Discuter (--mode discuter) : aucun outil qui écrit n\'est servi, leur appel est refusé, rien n\'est enregistré', async () => {
+    const dossier = copie('mcp-discuter');
+    const avant = readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8');
+    const serveur = spawn(process.execPath, [join(racine, 'bin/assistant-mcp.js'), dossier, '--catalogue', CATALOGUE, '--sans-decision', '--mode', 'discuter'], { stdio: ['pipe', 'pipe', 'inherit'] });
+    let tampon = '';
+    const attentes = new Map();
+    serveur.stdout.on('data', (d) => {
+      tampon += d;
+      let i;
+      while ((i = tampon.indexOf('\n')) >= 0) {
+        const m = JSON.parse(tampon.slice(0, i)); tampon = tampon.slice(i + 1);
+        attentes.get(m.id)?.(m); attentes.delete(m.id);
+      }
+    });
+    let id = 0;
+    const appeler = (method, params) => new Promise((ok) => { id += 1; attentes.set(id, ok); serveur.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`); });
+    try {
+      const init = await appeler('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
+      assert.match(init.result.instructions, /mode Discuter/);
+      const liste = await appeler('tools/list', {});
+      assert.deepEqual(liste.result.tools.map((t) => t.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'scenarios_jouer', 'questions_poser']);
+      for (const nom of ['proposer', 'refuser', 'accepter']) {
+        const r = await appeler('tools/call', { name: nom, arguments: nom === 'proposer' ? { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) } : { id: 'p1' } });
+        assert.equal(r.error?.code, -32602, nom);
+        assert.match(r.error.message, new RegExp(`outil « ${nom} » refusé : la conversation est en mode Discuter`));
+      }
+      const jeu = JSON.parse((await appeler('tools/call', { name: 'scenarios_jouer', arguments: { fonctionnalite: 'reserver-salle' } })).result.content[0].text);
+      assert.equal(jeu.joues, 8, 'la lecture et les scénarios restent permis');
+      assert.equal(existsSync(join(dossier, '.defar/propositions')) ? readdirSync(join(dossier, '.defar/propositions')).length : 0, 0, 'aucune proposition enregistrée');
+      assert.equal(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8'), avant);
+    } finally {
+      serveur.stdin.end();
+    }
+  });
+
+  test('mode inconnu : le serveur refuse de démarrer', () => {
+    const r = spawnSync(process.execPath, [join(racine, 'bin/assistant-mcp.js'), copie('mcp-mode-inconnu'), '--mode', 'ecrire'], { encoding: 'utf8' });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /--mode discuter\|proposer/);
   });
 });
 

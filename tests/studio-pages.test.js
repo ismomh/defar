@@ -632,7 +632,9 @@ test('relecture : menu (contrastes, erreurs, téléphone) et mise en page des ma
     await page.locator('wf-input[data-conv="demande"] textarea').fill(DEMANDE);
     await page.locator('wf-button[data-action="conv-envoyer"]').click();
     await page.locator('.studio-bulle-analyste').waitFor();
-    assert.equal(await page.locator('.studio-bulle-analyste').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(235, 235, 239)');
+    // La zone de la conversation peut être redessinée (flux poussé) : la couleur est lue dans la page, sur la bulle présente.
+    await page.waitForFunction(() => { const b = document.querySelector('.studio-bulle-analyste'); return b && getComputedStyle(b).backgroundColor !== ''; });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.studio-bulle-analyste')).backgroundColor), 'rgb(235, 235, 239)');
 
     // Erreurs du modèle : pastille dans la couleur d'erreur, pas dans celle de l'action principale.
     const roles = join(dossier, 'modules/reservations/roles.json');
@@ -684,6 +686,80 @@ test('relecture : page « Besoin » sans mur de boutons principaux (Besoin.dc.ht
     await rejeter.waitFor();
     assert.equal(await rejeter.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(29, 29, 31)');
     assert.equal(await rejeter.evaluate((e) => getComputedStyle(e).color), 'rgb(255, 255, 255)');
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('assistant : modes Discuter et Proposer (contrôle segmenté, ce que fait le mode, mode gardé par conversation)', { skip: raison }, async (t) => {
+  const dossier = copie('gestion-salles', 'modes');
+  // Le script tente de proposer quel que soit le mode : en Discuter, le serveur le refuse.
+  const recus = [];
+  const script = (demande, contexte) => { recus.push(contexte.mode); return [{ attente: 300 }, ...SCRIPT_ASSISTANT.map((e) => (e.outil === 'scenarios_jouer' ? { outil: 'scenarios_jouer', entree: (r) => (r.proposer ? { proposition: r.proposer.id } : {}) } : e))]; };
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule', optionsMoteur: { script } });
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = surveiller(page);
+    await page.goto(`${studio.adresse}#/assistant`);
+    const champ = page.locator('wf-input[data-conv="demande"] textarea');
+    await champ.waitFor();
+    const modes = page.locator('wf-segmented[data-conv-mode-ia]');
+    const libelle = page.locator('wf-input[data-conv="demande"] label');
+    // Le contrôle est au-dessus du champ ; Proposer d'office (comportement d'avant les modes).
+    assert.equal(await modes.locator('[role="radiogroup"]').getAttribute('aria-label'), 'Mode de l\'assistant');
+    assert.deepEqual(await modes.locator('button').allTextContents(), ['Discuter', 'Proposer']);
+    assert.equal(await modes.locator('button[aria-checked="true"]').textContent(), 'Proposer');
+    assert.equal(await libelle.textContent(), 'Proposer : l\'assistant prépare des changements que vous relirez');
+    const yModes = (await modes.boundingBox()).y;
+    assert.ok(yModes < (await champ.boundingBox()).y, 'le contrôle segmenté est au-dessus du champ');
+    assert.ok(yModes < (await libelle.boundingBox()).y, 'puis la ligne qui dit ce que fait le mode');
+
+    // Discuter : le libellé et l'indication changent sur place, la saisie et le focus restent.
+    await champ.fill('Qui peut rejeter une réservation ?');
+    await modes.locator('button', { hasText: 'Discuter' }).click();
+    assert.equal(await libelle.textContent(), 'Discuter : questions et explications, aucune modification');
+    assert.equal(await champ.getAttribute('placeholder'), 'Posez une question sur le modèle…');
+    assert.equal(await champ.inputValue(), 'Qui peut rejeter une réservation ?');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Discuter', 'le focus reste sur le contrôle');
+    assert.equal(await page.locator('.studio-compositeur').getAttribute('data-mode'), 'discuter');
+    await page.locator('wf-button[data-action="conv-envoyer"]').click();
+    await page.getByText('Conversation c1').waitFor();
+    await page.getByText('Réponse de l\'assistant').waitFor({ timeout: 10000 });
+    // Le fil dit le mode, et qu'il n'y a rien à relire ; la tentative de proposer apparaît refusée.
+    assert.equal(await page.locator('[data-mode-envoye]').textContent(), 'Mode Discuter');
+    assert.match(await page.locator('.studio-reponse-assistant .studio-actions').textContent(), /Conversation c1 · mode Discuter/);
+    assert.equal(await page.locator('[data-sans-modification]').textContent(), 'Mode Discuter : aucune proposition, rien n\'a été modifié.');
+    assert.equal(await page.locator('[data-carte-proposition]').count(), 0);
+    await page.locator('details.studio-activite summary').click();
+    assert.ok((await page.locator('details.studio-activite').textContent()).includes('Prépare une proposition (refusé)'));
+    assert.equal(ouvrirSession(dossier, { enregistrer: true }).propositions().length, 0, 'rien n\'est enregistré');
+    // Le mode est mémorisé par conversation : le compositeur reste en Discuter.
+    assert.equal(await modes.locator('button[aria-checked="true"]').textContent(), 'Discuter');
+    assert.equal(await libelle.textContent(), 'Discuter : questions et explications, aucune modification');
+
+    // Passer à Proposer pour la suite de cette conversation : permis.
+    await page.locator('wf-segmented[data-conv-mode] button', { hasText: 'Suite de la conversation' }).click();
+    await modes.locator('button', { hasText: 'Proposer' }).click();
+    await champ.fill('Préparez-le');
+    await page.locator('wf-button[data-action="conv-envoyer"]').click();
+    await page.getByText('Conversation c2').waitFor();
+    await page.locator('[data-carte-proposition="p1"]').waitFor({ timeout: 10000 });
+    assert.equal(await page.locator('[data-mode-envoye]').textContent(), 'Mode Proposer');
+    assert.match(await page.locator('.studio-reponse-assistant .studio-actions').textContent(), /mode Proposer.*suite de c1/);
+    assert.equal(await modes.locator('button[aria-checked="true"]').textContent(), 'Proposer');
+    assert.deepEqual(recus, ['discuter', 'proposer']);
+    assert.deepEqual(studio.conversations.lister().map((c) => [c.id, c.mode, c.suite]), [['c2', 'proposer', 'c1'], ['c1', 'discuter', null]]);
+
+    // « Proposer un changement » ramène en Proposer même après une conversation en Discuter.
+    await modes.locator('button', { hasText: 'Discuter' }).click();
+    await page.goto(`${studio.adresse}#/modele/objets`);
+    await page.locator('button[aria-label="Proposer un changement : Réservation"]').click();
+    await page.locator('[data-cible]').waitFor();
+    assert.equal(await modes.locator('button[aria-checked="true"]').textContent(), 'Proposer');
+    assert.deepEqual(problemes, []);
   } finally {
     await nav.close();
     await studio.fermer();

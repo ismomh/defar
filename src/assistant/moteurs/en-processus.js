@@ -7,13 +7,17 @@ import { abregerEntree, abregerResultat } from './consigne.js';
 
 /**
  * Boîte à outils d'une conversation : { outils (sans « accepter »), appeler(nom, entree) }. appeler()
- * signale l'appel et son résultat à `evenement`, et relève les questions posées à l'analyste.
+ * signale l'appel et son résultat à `evenement`, et relève les questions posées à l'analyste. En mode
+ * « discuter », les outils qui écrivent ne sont ni servis ni exécutables : leur appel est refusé (résultat
+ * en erreur). La session garde le registre : elle lit le brouillon ouvert et les propositions en attente
+ * (scenarios_jouer sur une proposition), sans rien y écrire.
  */
-export function boiteAOutils({ dossier, catalogue, evenement = () => {} }) {
+export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 'proposer' }) {
   const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'assistant' });
-  const outils = creerOutils(session, { decision: false });
+  const outils = creerOutils(session, { decision: false, mode });
   return {
     outils,
+    mode: outils.mode,
     async appeler(nom, entree = {}) {
       evenement({ type: 'outil', outil: nom, entree: abregerEntree(nom, entree) });
       const r = await executerOutil(outils, nom, entree);

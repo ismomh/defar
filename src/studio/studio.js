@@ -67,7 +67,9 @@
     formulaire: { demande: '', perimetre: '', operations: '' },
     conversation: null, // conversation en cours ou dernière (GET /api/conversation)
     moteur: null, // moteur d'IA et sa disponibilité
-    conv: { demande: '', suite: false, element: null }, // element : élément du modèle visé (« Proposer un changement »)
+    // element : élément du modèle visé (« Proposer un changement ») ; mode : « discuter » ou « proposer » choisi
+    // depuis le dernier envoi (null : celui de la conversation affichée, mémorisé dans sa fiche).
+    conv: { demande: '', suite: false, element: null, mode: null },
     modele: null, // vues du modèle actuel (GET /api/modele) : groupe « Modèle » du menu
     modeleApercu: null, // aperçu de l'écran choisi (GET /api/modele/apercu)
     modeleApercuCle: null,
@@ -857,13 +859,17 @@ ${v.droits.length ? `<div class="studio-vues">${v.droits.map(carte).join('\n')}<
     if (!c) return `<wf-empty title="Aucune conversation" icon="message">Écrivez une demande : l'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n'est écrit avant votre décision.</wf-empty>`;
     const lignes = chronologie(c);
     const enCours = c.statut === 'en cours';
-    const meta = [`Conversation ${c.id}`, `moteur ${c.moteur}`, c.duree !== null && c.duree !== undefined ? `${c.duree} s` : null, `coût ${dollars(c.cout)}`, c.tours ? pluriel(c.tours, 'tour') : null, `sur le ${c.cible === 'brouillon' ? `brouillon ${c.brouillon}` : 'projet'}`, c.suite ? `suite de ${c.suite}` : null].filter(Boolean).join(' · ');
+    const discuter = c.mode === 'discuter';
+    const meta = [`Conversation ${c.id}`, `mode ${discuter ? 'Discuter' : 'Proposer'}`, `moteur ${c.moteur}`, c.duree !== null && c.duree !== undefined ? `${c.duree} s` : null, `coût ${dollars(c.cout)}`, c.tours ? pluriel(c.tours, 'tour') : null, `sur le ${c.cible === 'brouillon' ? `brouillon ${c.brouillon}` : 'projet'}`, c.suite ? `suite de ${c.suite}` : null].filter(Boolean).join(' · ');
     const questions = c.questions?.length
       ? `<wf-alert variant="info" title="L'assistant vous pose ${pluriel(c.questions.length, 'question')}"><ol class="studio-resumes">${c.questions.map((q) => `<li>${echapper(q.question)}${q.exemple ? ` <span class="studio-petit">(par exemple : ${echapper(q.exemple)})</span>` : ''}</li>`).join('')}</ol>${!enCours ? '<p class="studio-petit">Répondez en choisissant « Suite de la conversation » ci-dessous.</p>' : ''}</wf-alert>`
       : '';
-    const propositions = c.propositions?.length ? c.propositions.map(carteProposition).join('') : `<p class="studio-petit">${enCours ? 'Pas encore de proposition.' : 'Aucune proposition préparée.'}</p>`;
+    // En mode Discuter, le moteur n'a aucun outil qui propose : le fil le dit au lieu de compter les propositions.
+    const propositions = c.propositions?.length
+      ? c.propositions.map(carteProposition).join('')
+      : `<p class="studio-petit"${discuter ? ' data-sans-modification' : ''}>${discuter ? 'Mode Discuter : aucune proposition, rien n\'a été modifié.' : (enCours ? 'Pas encore de proposition.' : 'Aucune proposition préparée.')}</p>`;
     return `<div class="studio-bulle-analyste">${echapper(c.demande)}</div>
-${c.element ? `<span class="studio-puce-cible est-envoyee" data-cible-envoyee>${echapper(`Ciblé sur ${c.element.libelle}`)}</span>` : ''}
+<div class="studio-bulle-meta"><span class="studio-mode-envoye${discuter ? ' est-discuter' : ''}" data-mode-envoye="${discuter ? 'discuter' : 'proposer'}">${discuter ? 'Mode Discuter' : 'Mode Proposer'}</span>${c.element ? `<span class="studio-puce-cible est-envoyee" data-cible-envoyee>${echapper(`Ciblé sur ${c.element.libelle}`)}</span>` : ''}</div>
 <div class="studio-reponse-assistant">
   <div class="studio-actions"><wf-badge variant="${STATUTS_CONVERSATION[c.statut] ?? 'neutral'}">${echapper(c.statut)}</wf-badge><span class="studio-petit">${echapper(meta)}</span></div>
   ${enCours && c.limites ? `<wf-progress value="${Math.min(100, Math.round((((Date.now() - Date.parse(c.debut)) / 1000) / c.limites.dureeMax) * 100))}" max="100" label="Temps écoulé sur ${c.limites.dureeMax} s"></wf-progress>` : ''}
@@ -882,11 +888,14 @@ ${c.element ? `<span class="studio-puce-cible est-envoyee" data-cible-envoyee>${
     const indispo = m && !m.disponible;
     const brouillon = etat.projet.brouillon;
     const mode = c && !etat.conv.element ? `<wf-segmented data-conv-mode label="Type de message" items="${etat.conv.suite ? '' : '*'}Nouvelle demande|${etat.conv.suite ? '*' : ''}Suite de la conversation"></wf-segmented>` : '';
+    // Mode de l'assistant (composant Saisie) : contrôle segmenté au-dessus du champ, dont le libellé dit ce que fait le mode.
+    const saisie = S.saisieAssistant({ modes: m?.modes, choisi: etat.conv.mode, conversation: c });
     return page(`${entete('Assistant', m ? `Moteur : ${m.libelle ?? m.nom}${m.detail ? ` · ${m.detail}` : ''}` : 'Moteur : …')}
 ${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » indisponible">${echapper(m.raison ?? '')}. Relancez le studio avec --moteur (claude-code, api ou simule).</wf-alert>` : ''}
 <div class="studio-fil-conversation" data-zone-conversation>${zoneConversation()}</div>
-<div class="studio-compositeur">
-  <wf-input data-conv="demande" label="Ce que vous voulez changer, en langage métier (ou votre réponse à l'assistant)" rows="3" value="${echapper(etat.conv.demande)}" placeholder="Quand on rejette une réservation, on doit choisir un motif dans une liste…"></wf-input>
+<div class="studio-compositeur" data-mode="${saisie.mode}">
+  <wf-segmented data-conv-mode-ia label="Mode de l'assistant" items="${echapper(saisie.items)}"></wf-segmented>
+  <wf-input data-conv="demande" label="${echapper(saisie.aide)}" rows="3" value="${echapper(etat.conv.demande)}" placeholder="${echapper(saisie.indication)}"></wf-input>
   <div class="studio-compositeur-pied">
     ${mode}
     <span class="studio-cible">${echapper(brouillon ? `Sur le brouillon ${brouillon.id}` : 'Sur le projet')}</span>
@@ -1208,7 +1217,7 @@ ${jeu}
         // (il prépare des propositions), avec l'élément pour cible ; ce qui était déjà saisi est gardé.
         let vise;
         try { vise = JSON.parse(element.dataset.element); } catch { return; }
-        etat.conv = { demande: etat.conv.demande, suite: false, element: vise };
+        etat.conv = { demande: etat.conv.demande, suite: false, element: vise, mode: 'proposer' };
         etat.focusDemande = true;
         if (location.hash === '#/assistant') dessiner(); else location.hash = '#/assistant';
         return;
@@ -1224,9 +1233,10 @@ ${jeu}
         if (!demande) throw new Error('écrivez d\'abord votre demande');
         const el = etat.conv.element;
         const element = el ? Object.fromEntries(['sorte', 'module', 'fonctionnalite', 'cycle', 'nom'].filter((k) => el[k] !== undefined).map((k) => [k, el[k]])) : undefined;
-        const r = await appeler('POST', '/api/conversation', { demande, suite: el ? false : etat.conv.suite, ...(element ? { element } : {}) });
+        const mode = S.saisieAssistant({ modes: etat.moteur?.modes, choisi: etat.conv.mode, conversation: etat.conversation }).mode;
+        const r = await appeler('POST', '/api/conversation', { demande, suite: el ? false : etat.conv.suite, mode, ...(element ? { element } : {}) });
         etat.conversation = r.conversation;
-        etat.conv = { demande: '', suite: false, element: null };
+        etat.conv = { demande: '', suite: false, element: null, mode: null };
         etat.message = null;
         dessiner();
         return;
@@ -1380,6 +1390,25 @@ ${jeu}
     majSelection();
   }
 
+  /**
+   * Mode de l'assistant choisi (wf-segmented « Discuter | Proposer ») : le libellé du champ (ce que fait le
+   * mode) et son indication changent sur place, sans redessiner la page (la saisie et le focus restent).
+   * Permis à tout moment, y compris pour la suite d'une conversation commencée dans l'autre mode.
+   */
+  function changerMode(index) {
+    const modes = etat.moteur?.modes?.length ? etat.moteur.modes : [{ mode: 'discuter' }, { mode: 'proposer' }];
+    etat.conv.mode = modes[index]?.mode ?? null;
+    const saisie = S.saisieAssistant({ modes: etat.moteur?.modes, choisi: etat.conv.mode, conversation: etat.conversation });
+    const compositeur = document.querySelector('.studio-compositeur');
+    if (!compositeur) return;
+    compositeur.dataset.mode = saisie.mode;
+    const champ = compositeur.querySelector('wf-input[data-conv="demande"]');
+    const libelle = champ?.querySelector('label');
+    if (libelle) libelle.textContent = saisie.aide;
+    const zone = champ?.querySelector('textarea');
+    if (zone) zone.placeholder = saisie.indication;
+  }
+
   document.addEventListener('click', (ev) => {
     // L'aperçu se regarde : aucun lien n'y mène nulle part (le serveur les retire déjà).
     if (ev.target.closest('[data-apercu] .studio-fenetre a, [data-apercu] .studio-fenetre [href]')) { ev.preventDefault(); return; }
@@ -1392,6 +1421,7 @@ ${jeu}
     const seg = ev.target.closest('wf-segmented[data-decision]');
     if (seg) { decider(Number(seg.dataset.decision), ev.detail.index === 0 ? 'garder' : 'ecarter'); return; }
     if (ev.target.closest('wf-segmented[data-conv-mode]')) { etat.conv.suite = ev.detail.index === 1; return; }
+    if (ev.target.closest('wf-segmented[data-conv-mode-ia]')) { changerMode(ev.detail.index); return; }
     const onglets = ev.target.closest('wf-tabs[data-onglets]');
     if (onglets) etat.onglets[onglets.dataset.onglets] = ev.detail.index;
   });

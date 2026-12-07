@@ -8,6 +8,9 @@ import { masquerAnomalies, masquerProposition, masquerTenusAEcart, verifierPourA
 /** Consigne générale donnée au client à l'initialisation du serveur MCP. */
 export const INSTRUCTIONS = 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume), proposez des changements par opérations typées (proposer), jouez les scénarios (scenarios_jouer, au besoin sur la proposition avant acceptation), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter). Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
 
+/** Consigne du serveur lancé en mode Discuter (--mode discuter) : lecture seule. */
+export const INSTRUCTIONS_DISCUTER = 'Outils pour lire une application defar décrite par un modèle, en mode Discuter : répondez aux questions de l\'analyste d\'après le projet (projet_resume, projet_lire, projet_valider, scenarios_jouer, catalogue_resume, reference_lire). Aucun outil ne propose ni ne modifie : pour une évolution, l\'analyste passe en mode Proposer. Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
+
 const PERIMETRE = {
   type: 'array',
   description: 'Ce que la demande de l\'analyste touche. Chaque élément : { module } (tout le module), { module, entite | fonctionnalite | role | regle | enumeration }, ou { application: true } pour le manifeste (app.json : application, modules, rôles applicatifs, menu). Tout changement hors de ce périmètre sera signalé à l\'analyste.',
@@ -15,11 +18,39 @@ const PERIMETRE = {
 };
 
 /**
+ * Modes d'une conversation (docs/assistant.md, « Modes Discuter et Proposer ») : en mode « discuter »,
+ * l'IA répond aux questions de l'analyste sans rien modifier ; en mode « proposer », elle prépare des
+ * propositions. Le mode est imposé par les outils servis, pas seulement par la consigne.
+ */
+export const MODES = ['discuter', 'proposer'];
+export const MODE_PAR_DEFAUT = 'proposer';
+export const LIBELLES_MODES = { discuter: 'Discuter', proposer: 'Proposer' };
+/** Ce que fait chaque mode, tel que le studio l'écrit au-dessus de la demande (composant Saisie). */
+export const AIDES_MODES = {
+  discuter: 'Discuter : questions et explications, aucune modification',
+  proposer: 'Proposer : l\'assistant prépare des changements que vous relirez',
+};
+/** Outils qui écrivent dans le registre des propositions ou dans le projet : jamais servis en mode Discuter. */
+export const OUTILS_QUI_ECRIVENT = ['proposer', 'refuser', 'accepter'];
+
+/** Mode vérifié (absent : « proposer ») ; TypeError pour une valeur inconnue. */
+export function verifierMode(mode) {
+  if (mode === undefined || mode === null) return MODE_PAR_DEFAUT;
+  if (!MODES.includes(mode)) throw new TypeError(`mode inconnu : « ${mode} » (${MODES.join(' ou ')})`);
+  return mode;
+}
+
+/** Message rendu à l'IA qui appelle un outil d'écriture en mode Discuter. */
+export const refusModeDiscuter = (nom) => `outil « ${nom} » refusé : la conversation est en mode Discuter (questions et explications, aucune modification). L'analyste peut passer en mode Proposer.`;
+
+/**
  * Outils d'une session (ouvrirSession) : [{ name, description, inputSchema, executer }]. Avec
  * `decision: false` (moteurs du studio : c'est l'analyste qui décide dans le studio), l'outil accepter
- * n'est pas proposé.
+ * n'est pas proposé. Avec `mode: 'discuter'`, aucun outil qui écrit (OUTILS_QUI_ECRIVENT) n'est servi :
+ * la liste rendue porte son mode (propriété `mode`), et executerOutil refuse ces outils.
  */
-export function creerOutils(session, { decision = true } = {}) {
+export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT } = {}) {
+  verifierMode(mode);
   const outils = [
     {
       name: 'projet_resume',
@@ -132,12 +163,15 @@ export function creerOutils(session, { decision = true } = {}) {
       executer: ({ questions }) => ({ enregistrees: (questions ?? []).length, message: 'Questions transmises à l\'analyste.' }),
     },
   ];
-  return decision ? outils : outils.filter((o) => o.name !== 'accepter');
+  const servis = outils.filter((o) => (decision || o.name !== 'accepter') && (mode !== 'discuter' || !OUTILS_QUI_ECRIVENT.includes(o.name)));
+  Object.defineProperty(servis, 'mode', { value: mode });
+  return servis;
 }
 
 /** Exécute un outil ; rend { texte, erreur } (texte JSON du résultat, ou message d'erreur). */
 export async function executerOutil(outils, nom, entree = {}) {
   const outil = outils.find((o) => o.name === nom);
+  if (!outil && outils.mode === 'discuter' && OUTILS_QUI_ECRIVENT.includes(nom)) return { texte: refusModeDiscuter(nom), erreur: true, refuse: true };
   if (!outil) return { texte: `outil inconnu : ${nom}`, erreur: true };
   try {
     const resultat = await outil.executer(entree ?? {});

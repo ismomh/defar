@@ -2,7 +2,8 @@
 // l'assistant, comme dans l'essai pilote (docs/pilote-conges.md) : --mcp-config, --strict-mcp-config,
 // --allowedTools "mcp__defar__*", aucun outil intégré (--tools ""), sortie stream-json pour suivre les
 // outils appelés et le coût, budget plafonné (--max-budget-usd). Le serveur MCP est lancé avec
-// --sans-decision : l'IA n'a pas l'outil accepter.
+// --sans-decision : l'IA n'a pas l'outil accepter ; et avec --mode discuter pour une conversation en mode
+// Discuter : aucun outil qui écrit.
 //
 // Variables : DEFAR_CLAUDE (commande, défaut « claude »), DEFAR_CLAUDE_MODELE (modèle, défaut celui de
 // Claude Code).
@@ -11,19 +12,25 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONSIGNE_SYSTEME, PREFIXE_MCP, abregerEntree, abregerResultat, messageAnalyste, nomCourt } from './consigne.js';
+import { consigneSysteme, PREFIXE_MCP, abregerEntree, abregerResultat, messageAnalyste, nomCourt } from './consigne.js';
+import { OUTILS_QUI_ECRIVENT, verifierMode } from '../outils-mcp.js';
 
 const SERVEUR_MCP = fileURLToPath(new URL('../../../bin/assistant-mcp.js', import.meta.url));
 
-/** Arguments de `claude` pour une conversation (exportés pour les tests). */
-export function argumentsClaude({ message, configMcp, coutMax, modele }) {
+/**
+ * Arguments de `claude` pour une conversation (exportés pour les tests). En mode Discuter, les outils qui
+ * écrivent sont aussi interdits côté Claude Code ; le serveur MCP, lancé avec --mode discuter, ne les sert
+ * pas et refuse leur appel (c'est lui qui l'impose).
+ */
+export function argumentsClaude({ message, configMcp, coutMax, modele, mode = 'proposer' }) {
+  const interdits = mode === 'discuter' ? OUTILS_QUI_ECRIVENT : ['accepter'];
   return [
     '-p', message,
-    '--append-system-prompt', CONSIGNE_SYSTEME,
+    '--append-system-prompt', consigneSysteme(mode),
     '--mcp-config', configMcp,
     '--strict-mcp-config',
     '--allowedTools', `${PREFIXE_MCP}*`,
-    '--disallowedTools', `${PREFIXE_MCP}accepter`,
+    '--disallowedTools', interdits.map((n) => `${PREFIXE_MCP}${n}`).join(','),
     '--tools', '',
     '--output-format', 'stream-json',
     '--verbose',
@@ -82,14 +89,15 @@ export function moteurClaudeCode({ commande = process.env.DEFAR_CLAUDE ?? 'claud
       if (r.error || r.status !== 0) return { disponible: false, raison: `commande « ${commande} » introuvable ou en échec (installez Claude Code, ou réglez DEFAR_CLAUDE)` };
       return { disponible: true, version: r.stdout.trim() };
     },
-    lancer({ demande, suite, brouillon, element = null, dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
+    lancer({ demande, suite, brouillon, element = null, mode = 'proposer', dossier, catalogue, signal, evenement = () => {}, limites = {} }) {
+      const m = verifierMode(mode);
       const temporaire = mkdtempSync(join(tmpdir(), 'defar-moteur-claude-'));
       const configMcp = join(temporaire, 'mcp.json');
-      const args = [SERVEUR_MCP, dossier, ...(catalogue ? ['--catalogue', catalogue] : []), '--sans-decision'];
+      const args = [SERVEUR_MCP, dossier, ...(catalogue ? ['--catalogue', catalogue] : []), '--sans-decision', '--mode', m];
       writeFileSync(configMcp, JSON.stringify({ mcpServers: { defar: { command: process.execPath, args } } }, null, 2));
-      const message = messageAnalyste({ demande, suite, brouillon, element });
+      const message = messageAnalyste({ demande, suite, brouillon, element, mode: m });
       // Le processus tourne dans un dossier vide : il ne lit ni le CLAUDE.md ni les réglages du dépôt.
-      const enfant = spawn(commande, argumentsClaude({ message, configMcp, coutMax: limites.coutMax, modele }), { cwd: temporaire, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+      const enfant = spawn(commande, argumentsClaude({ message, configMcp, coutMax: limites.coutMax, modele, mode: m }), { cwd: temporaire, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
       const etat = { appels: new Map() };
       return new Promise((ok, ko) => {
         let fin = null;

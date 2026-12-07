@@ -120,5 +120,30 @@
     return { retirees: n, numeros: retirees.map((e) => e.numero), texte };
   }
 
-  racine.defarStudio = { pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour };
+  // Indication du champ de l'assistant selon le mode (composant Saisie : inviter à un cas concret).
+  const INDICATIONS = {
+    discuter: 'Posez une question sur le modèle…',
+    proposer: 'Décrivez l\'évolution souhaitée, avec un exemple concret si possible…',
+  };
+
+  /**
+   * Zone de saisie de l'assistant : mode affiché et ce qu'il fait. `modes` vient de GET /api/moteur
+   * ([{ mode, libelle, aide }]) ; `choisi` est le mode choisi par l'analyste depuis le dernier envoi (null :
+   * celui de la conversation affichée, mémorisé dans sa fiche ; sans conversation, « proposer »).
+   * Rend { mode, items (attribut items de wf-segmented), aide, indication }.
+   */
+  function saisieAssistant({ modes = [], choisi = null, conversation = null } = {}) {
+    const liste = modes.length ? modes : [{ mode: 'discuter', libelle: 'Discuter' }, { mode: 'proposer', libelle: 'Proposer' }];
+    const connu = (m) => liste.some((x) => x.mode === m);
+    const mode = [choisi, conversation?.mode, 'proposer'].find((m) => m && connu(m)) ?? liste[0].mode;
+    const courant = liste.find((x) => x.mode === mode);
+    return {
+      mode,
+      items: liste.map((x) => `${x.mode === mode ? '*' : ''}${x.libelle}`).join('|'),
+      aide: courant.aide ?? courant.libelle,
+      indication: INDICATIONS[mode] ?? '',
+    };
+  }
+
+  racine.defarStudio = { pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour, saisieAssistant };
 })(globalThis);
