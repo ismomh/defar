@@ -57,6 +57,12 @@ jobs:
         env:
           DEFAR_WF: ${{ github.workspace }}/wf-clone
           DEFAR_NAVIGATEUR: obligatoire
+      # Sans copie locale de wf (ni --wf ni DEFAR_WF), la page charge wf.js et wf.css de jsdelivr
+      # à la version du registre : statut 200, version de wf, composants définis, aucun échec réseau.
+      - name: Studio servi par le CDN (wf à la version du registre)
+        run: node --test tests/studio-cdn.test.js
+        env:
+          DEFAR_CDN: obligatoire
 
   client-web:
     name: Client web générique
