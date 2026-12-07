@@ -189,6 +189,51 @@ public class MigrationsTests
     }
 
     [Fact]
+    public void Une_migration_non_tranchee_n_est_pas_appliquee()
+    {
+        const string schema = "defar_migrations_a_decider";
+        using var nettoyage = new BasePostgres(schema);
+        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
+        try
+        {
+            var source = Source();
+            var v1 = Charger(source);
+            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), Migration.Initiale(v1).Sql);
+            Assert.Equal(["V1__initiale.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+
+            // 0.2.0 : la capacité devient décimale (à décider) et le type de salle reçoit une couleur (d'office).
+            var v2 = Charger(Version(source, "0.2.0", m =>
+            {
+                Membres(m, "reservations:Salle")["capacite"]!["type"] = "decimal";
+                Membres(m, "reservations:Salle")["capacite"]!.AsObject()["scale"] = 1;
+                Membres(m, "reservations:TypeSalle")["couleur"] = new JsonObject { ["kind"] = "attribute", ["type"] = "text", ["name"] = "couleur", ["label"] = "Couleur" };
+            }));
+            var bilan = Migration.Suivante(v1, v2);
+            Assert.Single(bilan.ADecider);
+            var fichier = Path.Combine(dossier, "V2__version_0_2_0.sql");
+            File.WriteAllText(fichier, bilan.Sql);
+            var refus = Assert.Throws<ErreurMigration>(() => ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+            Assert.Contains("n'est pas tranchée", refus.Message);
+            Assert.Contains("capacite", refus.Message);
+            // Rien n'est appliqué, pas même ce qui l'aurait été d'office.
+            Assert.Equal(["reservations_type_salle.couleur : colonne absente", "reservations_salle.capacite : type « bigint » au lieu de « numeric »"],
+                VerificationBase.Verifier(Chaine, schema, v2).Ecarts);
+
+            // Tranchée : la décision remplace la marque, le SQL proposé est décommenté.
+            File.WriteAllText(fichier, bilan.Sql
+                .Replace(ExecutantMigrations.MarqueADecider, "-- DÉCIDÉ :")
+                .Replace("-- ALTER TABLE \"reservations_salle\" ALTER COLUMN", "ALTER TABLE \"reservations_salle\" ALTER COLUMN"));
+            Assert.Equal(["V2__version_0_2_0.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+            var apres = VerificationBase.Verifier(Chaine, schema, v2);
+            Assert.True(apres.Conforme, string.Join("\n", apres.Ecarts));
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
     public void La_verification_releve_une_base_qui_ne_correspond_pas_au_modele()
     {
         const string schema = "defar_migrations_verification";

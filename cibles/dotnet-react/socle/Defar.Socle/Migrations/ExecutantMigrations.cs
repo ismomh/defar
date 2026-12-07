@@ -16,11 +16,21 @@ public sealed class ErreurMigration(string message) : Exception(message);
 /// du dossier qui ne figurent pas dans la table de suivi <c>defar_migration</c> du schéma de l'application, sous un
 /// verrou consultatif (une instance à la fois). Refuse une migration déjà appliquée dont le fichier a changé
 /// (empreinte SHA-256), une migration appliquée absente du dossier et une migration plus ancienne que la dernière
-/// appliquée : l'historique ne se réécrit pas.
+/// appliquée : l'historique ne se réécrit pas. Refuse aussi d'appliquer une migration qui porte encore une ligne
+/// <c>-- À DÉCIDER :</c> (<see cref="MarqueADecider"/>) : appliquée telle quelle, elle ne ferait rien, et la trancher
+/// ensuite changerait son empreinte. Trancher, c'est remplacer chaque marque par le SQL retenu, ou par
+/// <c>-- DÉCIDÉ : …</c> pour ne rien faire.
 /// </summary>
 public static partial class ExecutantMigrations
 {
     public const string TableSuivi = "defar_migration";
+
+    /// <summary>Début d'une ligne de décision en attente, écrite par <see cref="Migration.Suivante"/>.</summary>
+    public const string MarqueADecider = "-- À DÉCIDER :";
+
+    /// <summary>Lignes d'un script qui attendent encore une décision.</summary>
+    public static IReadOnlyList<string> DecisionsEnAttente(string sql) =>
+        sql.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith(MarqueADecider, StringComparison.Ordinal)).ToList();
 
     [GeneratedRegex(@"^V([0-9]+)__(.+)\.sql$")]
     private static partial Regex MotifFichier();
@@ -78,8 +88,15 @@ public static partial class ExecutantMigrations
                 }
                 if (fichier.Version < derniere)
                     throw new ErreurMigration($"la migration V{fichier.Version} est plus ancienne que la dernière appliquée (V{derniere})");
+                var sql = File.ReadAllText(fichier.Chemin);
+                var enAttente = DecisionsEnAttente(sql);
+                if (enAttente.Count > 0)
+                    throw new ErreurMigration(
+                        $"la migration V{fichier.Version} n'est pas tranchée ({Path.GetFileName(fichier.Chemin)}, {enAttente.Count} décision(s) en attente) : " +
+                        $"remplacer chaque ligne « {MarqueADecider} » par le SQL retenu, ou par « -- DÉCIDÉ : … » pour ne rien faire, avant de livrer\n- " +
+                        string.Join("\n- ", enAttente.Select(l => l[MarqueADecider.Length..].Trim())));
                 using var transaction = connexion.BeginTransaction();
-                Executer(connexion, File.ReadAllText(fichier.Chemin), transaction);
+                Executer(connexion, sql, transaction);
                 using (var suivi = new NpgsqlCommand(
                            $"INSERT INTO {NomsSql.Guillemets(TableSuivi)} (\"version\", \"nom\", \"empreinte\") VALUES (@v, @n, @e)", connexion, transaction))
                 {

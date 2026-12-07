@@ -73,7 +73,9 @@ le schéma, `V<n>__version_<x_y_z>.sql`, avec le modèle résolu qu'elle sert (`
 sous gestion de versions avec le projet (ou passez-le à la fabrication par `migrations`). Ce qui ajoute ou relâche
 (tables, colonnes, index, clés étrangères, codes d'énumération ajoutés) est appliqué d'office ; ce qui pourrait
 détruire ou refuser des données reste en commentaire `-- À DÉCIDER : …`, avec le SQL proposé : tranchez-le en
-éditant la migration **avant** de la livrer.{{#aDecider}} Décisions en attente : voir `fabrication.json`
+éditant la migration **avant** de la livrer, en remplaçant chaque ligne `-- À DÉCIDER :` par le SQL retenu (le
+proposé, décommenté, ou un autre), ou par `-- DÉCIDÉ : …` pour ne rien faire. Une migration qui porte encore une
+ligne `-- À DÉCIDER :` n'est pas appliquée : le démarrage est refusé.{{#aDecider}} Décisions en attente : voir `fabrication.json`
 (`aDecider`).{{/aDecider}} Au démarrage, les migrations en attente sont appliquées dans l'ordre (table
 `defar_migration`, une instance à la fois ; une migration déjà appliquée ne doit plus changer), puis la base est
 comparée au modèle : un écart arrête le démarrage avec sa liste.

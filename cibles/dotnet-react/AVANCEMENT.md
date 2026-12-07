@@ -307,7 +307,9 @@ Choix de la cible :
   sans défaut, obligation ajoutée, défaut changé, code retiré, cible d'une clé étrangère ou clé primaire changée,
   langue du tri changée. Exécution au démarrage (hors essai) par `ExecutantMigrations` : table `defar_migration`
   (version, nom, empreinte SHA-256, date), verrou consultatif, refus d'une migration modifiée après application,
-  manquante ou hors d'ordre ; puis `VerificationBase` compare le catalogue PostgreSQL au schéma déduit du modèle
+  manquante ou hors d'ordre, et refus d'appliquer une migration **non tranchée** (une ligne `-- À DÉCIDER :`
+  restante : appliquée telle quelle, elle ne ferait rien, et la trancher ensuite changerait son empreinte ; trancher,
+  c'est remplacer la marque par le SQL retenu ou par `-- DÉCIDÉ : …`) ; puis `VerificationBase` compare le catalogue PostgreSQL au schéma déduit du modèle
   (tables, colonnes, types, obligation, codes, index uniques, clés étrangères, collation) et refuse de démarrer sur
   un écart (table ou colonne en trop, index non unique manquant : avertissements). `Defar:AppliquerMigrations`
   et `Defar:VerifierBase` (vrais par défaut) les désactivent.
@@ -319,11 +321,23 @@ Choix de la cible :
   raison en français (expiré, pas encore valide, émetteur, audience, signature, illisible, clés indisponibles,
   identifiant absent). En production, sans émetteur, le démarrage est refusé (sauf `Defar:SansAuthentification`).
   **Annuaire** (approbateurs `{ role }`, `roleMembers`, destinataires par rôle, libellés) : personnes de
-  `Defar:Annuaire` et utilisateurs déjà présentés avec un jeton valide (écart 50), en mémoire comme le socle Java.
+  `Defar:Annuaire` et utilisateurs déjà présentés avec un jeton valide (écart 50), **en mémoire** de l'instance
+  (le socle Java l'a rendu persistant le même jour, table `defar_utilisateur` : voir « Reste à faire »).
   `/api/meta/public` sert `oidc: { mode, issuer, clientId, scope }`. Hors essai : CSP (avec l'origine de
   l'émetteur), HSTS en HTTPS, interface web servie depuis `wwwroot/` avec repli sur `index.html`. Tests avec clés
   RSA et JWKS en fichier, jetons signés (`HoteProductionTests`). OIDC contre un vrai fournisseur : **non vérifié**.
-- **Îlots par l'atelier** : ‹ATELIER›
+- **Îlots par l'atelier** : les 11 parties des trois applications réécrites par `npm run implementer -- … --cible
+  dotnet-react --element … --agent "claude -p --permission-mode acceptEdits --allowedTools
+  'Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(npm:*),Bash(dotnet:*)' --output-format json"`, scénarios tenus à
+  l'écart cachés à l'agent : chacune **écrite en 1 essai**, scénarios tenus à l'écart **tous réussis** (gestion-salles
+  2/2 pour `pasDeChevauchement`, `liberer-salles-agent-parti` n'en a pas ; suivi-achats 1/1, 1/1, 2/2, 1/1, 1/1 ;
+  conges 1/1, 1/1, 1/1, 2/2). `provenance.json` en garde la trace (commande, tentatives, empreinte). `roles.responsable.DemandeAchat`
+  s'appelle désormais `DemandeAchat.cs` (nom donné par `fichierIlot`), l'ancien `DemandesDuPerimetre.cs` est retiré
+  par l'atelier. Restent portés à la main, déclarés comme tels : `ManagerOf.cs` et `SameStructureAs.cs` de
+  `rh-socle` (module du catalogue, sans scénario dans ces projets, note mise à jour dans leur `provenance.json`), et
+  l'aide `Outils.cs` de `conges` (conversions de dates, nombres et identifiants, écrite à l'étape 3 holdouts
+  visibles), que trois des quatre îlots réécrits emploient. Limites : l'isolement de l'atelier est logique
+  (`fabrication.md`), et les portages précédents étaient dans l'historique git du dépôt que l'agent aurait pu lire.
 - **Reprise de la livraison** : une livraison tuée par une erreur transitoire (`40P01`, `40001`, `IsTransient`) est
   reprise jusqu'à 4 fois (attente croissante) ; au-delà, elle est abandonnée sans erreur (`LivraisonInterrompue`,
   consigné par `ReprisePeriodique`) : l'action reste acquise, sa réponse n'en dépend pas, l'événement reste à
@@ -333,7 +347,33 @@ Choix de la cible :
 
 Vérifié (décembre 2026) :
 
-‹VERIFIE›
+- `cibles/dotnet-react/outils/tester.sh` → **1022 tests, 0 échec, 0 ignoré** (990 avant ; nouveaux :
+  `MigrationsTests` 10, `HoteProductionTests` 19 dont `DemarrageProductionTests`, `RepriseLivraisonTests` 3).
+- `npm run fabriquer -- examples/<app> --catalogue examples/catalogue --cible dotnet-react --sortie <dossier>` →
+  **rangs 0 à 5 au vert, verdict « conforme avec réserves »** et bon de livraison pour les trois applications
+  (socle `0.1.0-local.haf9d40613209`) :
+
+  | Application | Rang 1 et 3 | Rang 4 | Rang 5 | Réserves | Durée |
+  |---|---|---|---|---|---|
+  | gestion-salles | 22 / 22 | 591 / 591 | 2 vérifiées sur 5 | 3 | 13 s |
+  | suivi-achats | 45 / 45 | 1407 / 1407 | 6 vérifiées sur 8 | 2 | 27 s |
+  | conges | 26 / 26 | 889 / 889 | 5 vérifiées sur 7 | 21 | 16 s |
+
+  Les réserves sont celles du projet, pas de la cible : `liberer-salles-agent-parti` sans scénario tenu à l'écart,
+  modules du catalogue (`rh-socle`, `business-lifecycle`) qui se vérifient à leur publication, hypothèses H1 à H19 de
+  `conges` à confirmer par l'analyste.
+- Migrations de bout en bout (script hors dépôt : `cible.js` `assembler` → `construire` → `demarrer` en production
+  sur une base dédiée, `Defar__SansAuthentification=true`, même dossier de sortie) : 0.1.0 → `V1__initiale.sql`
+  appliquée, `/sante` UP ; 0.2.0 (deux attributs ajoutés à `Salle`) → `V2__version_0_2_0.sql` = deux `ADD COLUMN`
+  appliqués au redémarrage, `defar_migration` = 1, 2 ; 0.3.0 (`capacite` devient décimale) → `V3` « À DÉCIDER »
+  (`ALTER COLUMN … TYPE numeric` en commentaire), démarrage refusé, base inchangée.
+- Atelier : 11 parties écrites, 11 sur 11 en un essai, scénarios tenus à l'écart 13 / 13 (voir plus haut).
+- `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` → YAML valide ; jobs `fabrique`,
+  `client-web`, `spring-react`, `dotnet-react`. Le job n'a pas tourné sur GitHub (commits locaux).
+- `npm test` → 1796 tests, 1789 réussis, **7 échecs, tous dans les parcours du studio** (`tests/studio*.test.js`,
+  dans un navigateur) : ils viennent des modifications non commitées de l'autre chantier dans `src/studio/` ; sur
+  la tête commitée (arbre de travail séparé, `DEFAR_WF=/home/user/wf`), `node --test tests/studio*.test.js` → 50 / 50.
+- Serveurs arrêtés ; la base d'essai des migrations supprimée.
 
 ## Étape 5, partie 1 — Rattrapage du contrat du calendrier et de l'assistant (terminée)
 
@@ -630,8 +670,9 @@ OpenAPI de la validation d'une étape, « Validation d'une étape : <titre de l'
 50. **Annuaire de la production.** Rien ne disait qui sont les membres d'un rôle hors essai (approbateurs
     `{ role }`, `roleMembers`, destinataires par rôle) ni le libellé d'un identifiant sans fiche. **Correction** :
     `contrat-api.md`, « Authentification » : les utilisateurs déclarés par la configuration et ceux qui se sont
-    déjà présentés avec un jeton valide (libellé : revendication `name` ; rôles : ceux du dernier jeton). Tenu en
-    mémoire (comme le socle Java), pour que le schéma de la base reste celui de l'autre cible.
+    déjà présentés avec un jeton valide (libellé : revendication `name` ; rôles : ceux du dernier jeton). La cible
+    le tient en mémoire ; le chantier spring-react, en parallèle, l'a rendu persistant (`spring-react.md`,
+    « Sécurité » et « Tables du système », version 2) : à aligner.
 51. **Livraison tuée par une erreur transitoire.** `execution.md` ne disait rien d'une livraison qui échoue pour
     une raison qui ne tient pas à l'événement (interblocage entre deux livreurs, échec de sérialisation, connexion
     perdue), alors que l'action est déjà validée. **Correction** : `execution.md`, « Événements » : une cible qui
@@ -646,7 +687,8 @@ OpenAPI de la validation d'une étape, « Validation d'une étape : <titre de l'
 Choix de la cible (dans la lettre de `spring-react.md`, « Migrations », repris pour dotnet-react) : historique des
 migrations dans la table `defar_migration` du schéma de l'application (le socle Java emploie celle de Flyway) ;
 une base ne passe donc pas d'une cible à l'autre sans reprise de cette table. Le reste du schéma est le même
-(`SchemaSql`, comparé au socle Java à l'étape 1).
+(`SchemaSql`, comparé au socle Java à l'étape 1). Proposition propre à dotnet-react : une migration non tranchée n'est pas
+appliquée (voir « Reste à faire »).
 
 Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs) :
 
@@ -944,7 +986,16 @@ Points ouverts laissés par la relecture :
   Compose (pas de démon Docker), hébergement IIS ou Windows ; reprise par l'atelier des îlots de `rh-socle` à la
   publication du catalogue ; migrations : renommage d'un attribut (aujourd'hui « À DÉCIDER », alors que le
   renommage est une opération tracée de l'outillage, `docs/edition.md`, qui pourrait le dire à la migration) ;
-  annuaire persistant si le porteur le souhaite (aujourd'hui en mémoire, comme le socle Java).
+  **annuaire persistant** : le socle Java est passé le 7 décembre 2026, pendant cette étape, à un annuaire en base
+  (table `defar_utilisateur`, « tables du système » en version 2, écrites dans l'en-tête des migrations, délai de
+  rafraîchissement, membres d'un rôle lus dans la transaction ; `spring-react.md`) ; dotnet-react le tient encore
+  en mémoire, ses scripts de schéma diffèrent donc de cette table. À porter (table, version des tables du système
+  dans `Migration`, `VerificationBase`, annuaire lu en base), une fois la spécification stabilisée par l'autre
+  chantier.
+- **À porter dans la spécification et le socle Java** (proposition de l'étape 4, non tranchée) : refuser d'appliquer
+  une migration qui porte encore `-- À DÉCIDER :` (dotnet-react le fait ; Flyway l'appliquerait, sans effet, et la
+  trancher ensuite ferait échouer son empreinte). `spring-react.md`, « Migrations », n'est pas modifié ici (chantier
+  de mise en production de spring-react en cours).
 - Sonder le socle Java sur D19 (échéances) et D20 (ordre de livraison).
 - Points ouverts à trancher dans la spécification : ceux de la relecture de l'étape 2 (*write skew* sur
   `pasDeChevauchement`, oracle d'existence de `…/validate`, lisibilité du `field` d'une règle dans un filtre, filtre

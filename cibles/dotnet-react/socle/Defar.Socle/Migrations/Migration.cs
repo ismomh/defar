@@ -17,7 +17,7 @@ public sealed record BilanMigration(bool Ecrite, string Sql, int Automatiques, I
 /// modèle de la dernière migration à celui du modèle courant. Ce qui ajoute ou relâche est appliqué d'office
 /// (tables, colonnes, index, clés étrangères, codes d'énumération ajoutés, obligation retirée) ; ce qui pourrait
 /// détruire ou refuser des données reste en commentaire <c>-- À DÉCIDER : …</c> avec le SQL proposé, pour qu'un
-/// humain le tranche en éditant la migration avant de la livrer.
+/// humain le tranche en éditant la migration avant de la livrer (l'exécutant refuse une migration non tranchée).
 /// </summary>
 public static class Migration
 {
@@ -69,7 +69,7 @@ public static class Migration
         foreach (var instruction in automatiques) sb.Append(instruction).Append(";\n");
         foreach (var (raison, sql) in decisions)
         {
-            sb.Append("\n-- À DÉCIDER : ").Append(raison).Append('\n');
+            sb.Append('\n').Append(ExecutantMigrations.MarqueADecider).Append(' ').Append(raison).Append('\n');
             foreach (var instruction in sql)
             {
                 if (instruction.StartsWith("--", StringComparison.Ordinal))
