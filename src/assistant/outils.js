@@ -361,6 +361,9 @@ function abreger(p) {
   };
 }
 
+/** Nombre maximal de retours de relecteurs gardés pour une proposition (la page de revue les reprend tous). */
+export const RETOURS_MAX = 50;
+
 /**
  * Session de travail sur un projet : l'espace en mémoire, les propositions en attente, et l'écriture
  * des seuls changements acceptés.
@@ -569,11 +572,16 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       marquer(id, { revue });
       return revue;
     }),
-    /** Enregistre le retour d'un relecteur (texte libre, auteur) sur une proposition dont la revue a été demandée. */
+    /**
+     * Enregistre le retour d'un relecteur (texte libre, auteur) sur une proposition dont la revue a été demandée,
+     * au plus RETOURS_MAX par proposition. Un retour arrivé après la décision s'enregistre encore : c'est une
+     * trace, il ne change rien à la proposition.
+     */
     noterRetour: (id, { auteur, texte, date = new Date().toISOString() }) => enFile(() => {
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
       if (!p.revue?.demandes?.length) throw new ErreurEdition(`la revue de la proposition ${id} n'a pas été demandée`);
+      if ((p.revue.retours?.length ?? 0) >= RETOURS_MAX) throw new ErreurEdition(`la proposition ${id} a déjà ${RETOURS_MAX} retours au plus : regroupez les retours suivants dans un seul`);
       const revue = { ...p.revue, retours: [...(p.revue.retours ?? []), { date, auteur, texte }] };
       marquer(id, { revue });
       return revue;

@@ -276,11 +276,32 @@ describe('API du studio : demander une revue, retours, téléchargement', () => 
     r = await poster(`/api/propositions/${p.id}/accepter`, { indices: [0, 1, 2, 3] });
     assert.equal(r.status, 200);
     assert.equal((await r.json()).proposition.statut, 'acceptée');
-    // Décidée : plus de revue demandée.
+    // Décidée : plus de revue demandée ; un retour arrivé après coup s'enregistre encore (trace).
     r = await poster(`/api/propositions/${p.id}/revue`);
     assert.equal(r.status, 409);
+    r = await poster(`/api/propositions/${p.id}/retours`, { auteur: 'Moussa Fall', texte: 'Vu après la décision.' });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).revue.retours.length, 2);
     assert.equal(readdirSync(join(dossier, '.defar/revues')).length, 2);
     assert.equal((await poster('/api/propositions/p99/revue')).status, 400);
+  });
+
+  test('retours plafonnés : au plus 50 par proposition, le suivant est refusé (400) sans rien écrire', async () => {
+    const propre = copie();
+    const autre = await demarrerStudio(propre, { catalogue: CATALOGUE });
+    try {
+      const envoyer = (chemin, corps = {}) => fetch(`${autre.base}${chemin}`, { method: 'POST', headers: { 'x-defar-jeton': autre.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) });
+      let r = await envoyer('/api/propositions', { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
+      const p = await r.json();
+      assert.equal((await envoyer(`/api/propositions/${p.id}/revue`)).status, 201);
+      for (let i = 1; i <= 50; i += 1) assert.equal((await envoyer(`/api/propositions/${p.id}/retours`, { auteur: 'Relecteur', texte: `retour ${i}` })).status, 200, `retour ${i}`);
+      const fichier = join(propre, '.defar/propositions', `${p.id}.json`);
+      const avant = readFileSync(fichier, 'utf8');
+      r = await envoyer(`/api/propositions/${p.id}/retours`, { auteur: 'Relecteur', texte: 'un de trop' });
+      assert.equal(r.status, 400);
+      assert.match((await r.json()).erreur, /50 retours au plus/);
+      assert.equal(readFileSync(fichier, 'utf8'), avant, 'proposition inchangée');
+    } finally { await autre.fermer(); }
   });
 });
 
