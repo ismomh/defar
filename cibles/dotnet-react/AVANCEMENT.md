@@ -20,7 +20,7 @@ cibles/dotnet-react/outils/essai.sh gestion-salles          # à l'essai sur htt
 npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18301
 npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue \
   --cible ./cibles/dotnet-react/cible.js --sortie /tmp/fab-gs          # rangs 0 à 5 (assemble, publie, démarre)
-cibles/dotnet-react/outils/comparer-avec-reference.sh [--sans-construire] [--details] [--sans-processus]
+cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-construire] [--details] [--sans-processus]
 ```
 
 - `outils/essai.sh <application> [--sans-construire]` (`gestion-salles`, `suivi-achats`, `conges`) résout le modèle
@@ -38,7 +38,8 @@ cibles/dotnet-react/outils/comparer-avec-reference.sh [--sans-construire] [--det
   `fabrication.json`), le publie (`dotnet publish -c Release -o publication`), le démarre sur un port libre
   (`ASPNETCORE_ENVIRONMENT=Essai`, base `defar_dotnet_<application>` de la grappe locale créée si besoin, schéma
   `fabrication` recréé ; `DEFAR_PG` l'emporte) et attend `/sante`. Une minute environ par application.
-- `outils/comparer-avec-reference.sh` lance la référence (18300) et l'hôte d'essai (18301), puis
+- `outils/comparer-avec-reference.sh [<application>]` (`gestion-salles` par défaut, `suivi-achats`, `conges` ; ports
+  `DEFAR_PORT_REFERENCE` et `DEFAR_ESSAI_PORT`) lance la référence (18300) et l'hôte d'essai (18301), puis
   `cibles/spring-react/outils/comparer-reference.mjs --messages-libres` (outil commun aux cibles, paramétré par
   `--reference` et `--socle`), et les arrête. Depuis l'étape 3, le processus est comparé par défaut
   (`_allowed.transitions`, `unavailable`, `_approval`, tâches, notifications, visibilité des approbateurs) ;
@@ -452,6 +453,41 @@ observés en boîte noire avant d'ouvrir le code de la référence ou du socle J
     plusieurs livreurs travaillent à la fois (appels simultanés, instances, reprise) ; la cible les laissait livrer en
     parallèle, hors d'ordre (défaut D20). **Correction** : `execution.md`, « Événements » : un seul livreur à la
     fois.
+
+Écarts de l'étape 5, partie 1 (rattrapage du contrat du calendrier et de l'assistant), relevés par la comparaison
+différentielle étendue à `suivi-achats` et `conges` :
+
+42. **Corps illisible avant la résolution.** La référence lit le corps JSON avant de résoudre la requête (sous
+    `/api/`, méthode autre que `GET`/`DELETE`, corps non vide hors `multipart/form-data`) : un corps illisible
+    vaut `400` même sur un chemin inconnu ou sans authentification ; un corps fait de blancs est illisible. La
+    cible rendait `404`/`405`/`401`, et tenait un corps blanc pour absent. **Correction** : `contrat-api.md`,
+    « Authentification », résolution d'une requête : corps illisible en premier ; cible alignée (`Routeur.Traiter`,
+    `Requete.Json`).
+43. **Recherche `q` faite de blancs.** Rien ne disait ce que vaut `q=%20` ; la référence cherche l'espace, la cible
+    l'ignorait. **Correction** : `contrat-api.md`, « Paramètres d'une liste » : `q` vide vaut l'absence de
+    recherche, tout autre texte (blancs compris) est cherché tel quel.
+44. **Regroupement sur un téléphone ou une adresse web.** La cible les acceptait ; `metamodele.md` (« Agrégats »)
+    ne les compte pas parmi les types regroupables, et la référence les refuse (`400`). Défaut de la cible, sans
+    changement de la spécification.
+45. **Composition mal formée à la modification.** `PATCH` avec `"lignes": "x"` : la référence rendait `400`
+    (« se renseigne depuis… », la branche du côté non porteur d'une relation), alors que la création rend `422`
+    `format`. Défaut de la **référence**. **Correction** : `execution.md`, « Compositions » (une composition reçue
+    sous une forme qui n'est pas la sienne est une erreur `format`, à la création comme à la modification) ;
+    `src/execution/moteur.js` (la branche exclut les compositions) ; test dans `tests/execution-ecarts.test.js`.
+    Non vérifié sur le socle Java.
+46. **Membres d'une étape d'assistant.** La spécification disait « un composant qui porte `entity` ne lie rien »
+    sans dire si son contenu se parcourt, ni si le contenu d'un tableau à `relation` compte, ni quel nœud fait un
+    assistant. La cible sautait ces contenus. **Correction** (alignée sur la référence) : `contrat-api.md`,
+    « Validation d'une étape » : les `bind` propres d'un composant à `entity` ne lient rien, le contenu et les
+    emplacements de tout composant se parcourent ; l'écran est un assistant par son `template` `wizard`, ses étapes
+    sont les `step` (ou `wf-step`) de son `wizard` (ou `wf-wizard`). Aucun exemple n'a ces cas : sans effet sur la
+    comparaison.
+47. **`step` entouré de blancs.** La référence ignore les blancs autour (`step=%201` vaut 1) ; la cible refusait
+    (`400`). **Correction** : `contrat-api.md`, « Validation d'une étape », contrôles.
+
+Choix de la cible pour ces points (dans la lettre de la spécification) : message d'indisponibilité d'une transition
+à approbation dans `_allowed.unavailable` des valeurs par défaut, « Vous ne pouvez pas déclencher « L » » ; résumé
+OpenAPI de la validation d'une étape, « Validation d'une étape : <titre de l'écran> ».
 
 Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs) :
 

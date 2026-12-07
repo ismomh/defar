@@ -230,7 +230,10 @@ public class MoteurGestionSallesTests : IClassFixture<GestionSalles>
     public void Valeurs_par_defaut_pour_l_utilisateur()
     {
         var defauts = M.Defauts(Awa, Reservation);
-        Assert.Equal(["objet", "debut", "fin", "participants", "statut", "commentaire", "salle", "demandeur"], defauts.Keys.ToList());
+        Assert.Equal(["objet", "debut", "fin", "participants", "statut", "commentaire", "salle", "demandeur", "_allowed"], defauts.Keys.ToList());
+        // Permissions d'un enregistrement neuf, à l'état initial (contrat d'API, « Valeurs par défaut »).
+        Assert.Equal(true, defauts.O("_allowed")["create"]);
+        Assert.Equal(["soumettre"], defauts.O("_allowed").L("transitions").Cast<string>());
         Assert.Equal("BROUILLON", defauts["statut"]);
         Assert.Equal("Awa Diop", defauts.O("demandeur")["_display"]);
         Assert.Null(defauts["salle"]);
