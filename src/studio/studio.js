@@ -169,6 +169,18 @@
     for (const n of racine.querySelectorAll('wf-sidebar > nav:not([aria-label])')) n.setAttribute('aria-label', 'Studio');
     for (const n of racine.querySelectorAll('wf-breadcrumb > nav:not([aria-label])')) n.setAttribute('aria-label', 'Fil d\'Ariane');
     rendreDefilablesFocalisables();
+    hausserTitresDeCartes();
+  }
+  // Groupe « Modèle » : sous le h1 de la vue, chaque entité, cycle de vie ou module est une carte wf, dont wf
+  // écrit le titre en h3 ; il devient un h2, et ses sous-parties (Relations, Ce qui la valide, Rôles et
+  // fonctionnalités, Accès à …) restent des h3 : la hiérarchie des titres ne saute plus de niveau.
+  function hausserTitresDeCartes() {
+    for (const t of racine.querySelectorAll(':is([data-modele-entite], [data-modele-cycle], [data-modele-droits]) h3.wf-card-title')) {
+      const h2 = document.createElement('h2');
+      h2.className = t.className;
+      h2.innerHTML = t.innerHTML;
+      t.replaceWith(h2);
+    }
   }
   // Zones qui défilent en largeur (tableaux, diagrammes de cycle de vie, sur téléphone surtout) : atteignables
   // au clavier (tabindex=0, flèches pour défiler) et nommées d'après leur titre ; rendues à leur état ordinaire

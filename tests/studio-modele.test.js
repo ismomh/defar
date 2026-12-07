@@ -263,6 +263,13 @@ test('navigateur : menu « Modèle », quatre vues, aperçu par persona, propose
     assert.equal(await page.locator('[data-modele-entite]').count(), 3);
     assert.match(await page.locator('.studio-entete p').textContent(), /Modèle actuel : le projet publié/);
     assert.equal(await page.locator('[data-modele-entite="reservations:Reservation"] [data-regles] li').count(), 3);
+    // Hiérarchie des titres : h1 de la vue, h2 par entité, h3 pour ses sous-parties, sans saut de niveau.
+    const niveaux = async () => page.evaluate(() => [...document.querySelectorAll('.studio-page :is(h1, h2, h3, h4, h5, h6)')].filter((h) => h.offsetParent && !h.closest('[inert]')).map((h) => [Number(h.tagName[1]), h.textContent.trim()]));
+    const sansSaut = (liste) => liste.every(([n], i) => i === 0 ? n === 1 : n <= liste[i - 1][0] + 1);
+    let titres = await niveaux();
+    assert.ok(sansSaut(titres), JSON.stringify(titres));
+    assert.deepEqual(titres.filter(([n]) => n === 2).map(([, t]) => t), ['Type de salle', 'Salle', 'Réservation']);
+    assert.ok(titres.some(([n, t]) => n === 3 && t === 'Relations'));
 
     await page.goto(`${studio.adresse}#/modele/cycles`);
     await page.locator('[data-modele-cycle]').waitFor();
@@ -278,6 +285,9 @@ test('navigateur : menu « Modèle », quatre vues, aperçu par persona, propose
     await page.goto(`${studio.adresse}#/modele/droits`);
     await page.locator('[data-matrice-modele]').waitFor();
     assert.equal(await page.locator('[data-modele-droits-entite]').count(), 3);
+    titres = await niveaux();
+    assert.ok(sansSaut(titres), JSON.stringify(titres));
+    assert.deepEqual(titres.slice(0, 3), [[1, 'Droits'], [2, 'Droits : Réservations'], [3, 'Rôles et fonctionnalités']]);
 
     // Écrans : le premier d'office, puis un écran choisi ; persona changé ; aucun lien dans le rendu.
     await page.goto(`${studio.adresse}#/modele/ecrans`);
