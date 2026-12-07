@@ -274,3 +274,24 @@ describe('modèle résolu : rôles de module et fonctionnalités masquées', () 
     for (const role of Object.values(modele.moduleRoles)) for (const f of role.features ?? []) assert.ok(modele.features[f], `${role.name} cite ${f}`);
   });
 });
+
+describe('relecture de la cible dotnet-react (fin de l\'étape 2)', () => {
+  test('fields : un chemin vers plusieurs enregistrements est omis (et la réponse s\'écrit en JSON)', () => {
+    const r = appel('GET', RESERVATIONS, 'awa', null, { fields: 'objet,salle.reservations,salle.type' });
+    assert.equal(r.status, 200);
+    assert.ok(r.corps.items.length > 0);
+    for (const item of r.corps.items) {
+      assert.ok(!('reservations' in item.salle), JSON.stringify(item.salle));
+      assert.ok('type' in item.salle);
+    }
+    assert.doesNotThrow(() => JSON.stringify(r.corps));
+  });
+
+  test('pagination : une valeur non finie est illisible', () => {
+    for (const [requete, page, size] of [[{ page: 'Infinity' }, 1, 20], [{ page: '1e400' }, 1, 20], [{ size: 'Infinity' }, 1, 20], [{ size: '-1e400' }, 1, 20], [{ size: '1e2' }, 1, 100]]) {
+      const r = appel('GET', '/api/data/reservations/Salle', 'awa', null, requete);
+      assert.equal(r.status, 200);
+      assert.deepEqual([r.corps.page, r.corps.size], [page, size], JSON.stringify(requete));
+    }
+  });
+});

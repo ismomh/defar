@@ -3,7 +3,7 @@
 // HTTP. Le serveur (serveur.js) n'en est qu'un habillage, et l'exécuteur de scénarios l'appelle
 // directement.
 import { Probleme, refuser, interdit, introuvable, mauvaiseRequete } from './probleme.js';
-import { ENTITE, estObjet, dureeEnMs, auChemin } from './commun.js';
+import { ENTITE, estObjet, dureeEnMs, auChemin, entierLu } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import { metaPublique, metaSession, metaApplication } from './meta.js';
@@ -48,8 +48,8 @@ function parametresDeListe(requete) {
 }
 
 const paginer = (items, requete) => {
-  const size = Math.min(Math.max(Math.trunc(Number(requete.size)) || 20, 1), 200);
-  const page = Math.max(Math.trunc(Number(requete.page)) || 1, 1);
+  const size = Math.min(Math.max(entierLu(requete.size) || 20, 1), 200);
+  const page = Math.max(entierLu(requete.page) || 1, 1);
   return { items: items.slice((page - 1) * size, page * size), page, size, total: items.length };
 };
 

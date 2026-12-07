@@ -7,7 +7,7 @@ import { lireDate, lireHeure, lireInstant, dateDansFuseau } from '../operateurs.
 import { Magasin, identifiantDe } from './magasin.js';
 import { cleCanonique } from '../cles.js';
 import { Probleme, refuser, interdit, introuvable, invalide, mauvaiseRequete } from './probleme.js';
-import { ENTITE, estObjet, vide, isoDe, cheminsDe } from './commun.js';
+import { ENTITE, estObjet, vide, isoDe, cheminsDe, entierLu } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import { agreger as calculerAgregat } from './agregats.js';
@@ -22,6 +22,11 @@ export { isoDe };
 
 /** Marque, parmi les variables d'une expression, qu'elle appelle une règle : ce que lit la règle n'est pas connu ici. */
 const TOUT = '*';
+/**
+ * Membres cités par une erreur de validation (docs/execution.md, « Membres cités par une erreur ») :
+ * propriété cachée, liste de membres enregistrés, ou null s'ils sont inconnus (règle à implémenter…).
+ */
+export const CITES = Symbol('membres cités');
 
 /** Nombre de chiffres de la partie entière d'un nombre (0 pour une valeur inférieure à 1 en valeur absolue). */
 function chiffresEntiers(v) {
@@ -625,7 +630,16 @@ export class Moteur {
     const touche = (noms) => !avant || noms.some((n) => this.dependances(ref, n).some((d) => d === TOUT || change.has(d)));
     const vue = this.vue(ref, apres, session);
     const erreurs = [];
-    const refus = (path, code, message, plus = {}) => erreurs.push({ path, code, message, ...plus });
+    const refus = (path, code, message, plus = {}, cites = path ? [path] : []) => {
+      const erreur = { path, code, message, ...plus };
+      Object.defineProperty(erreur, CITES, { value: cites });
+      erreurs.push(erreur);
+    };
+    // Membres enregistrés que lisent des noms cités (un attribut calculé est remplacé par ce qu'il lit) ; null si inconnus.
+    const citer = (noms) => {
+      const lus = noms.flatMap((n) => this.dependances(ref, n));
+      return lus.includes(TOUT) ? null : [...new Set(lus)];
+    };
     const autres = () => this.magasin.tous(ref).filter((x) => !x._deleted && x.id !== apres.id);
     const compare = (op, a, b) => estVrai(this.evaluer({ [op]: [a, b] }, {}, session));
 
@@ -672,30 +686,30 @@ export class Moteur {
           const op = c.rule === 'after' || c.rule === 'greaterThan' ? '>' : '<';
           if (!compare(op, a, b)) {
             const sens = { after: 'après', greaterThan: 'supérieur à', before: 'avant', lessThan: 'inférieur à' }[c.rule];
-            refus(c.field, c.rule, c.message ?? `${libelle(c.field)} doit être ${sens} ${c.than ? libelle(c.than) : c.value}`);
+            refus(c.field, c.rule, c.message ?? `${libelle(c.field)} doit être ${sens} ${c.than ? libelle(c.than) : c.value}`, undefined, citer(cites));
           }
           return;
         }
         case 'between':
-          if (!vide(a) && !estVrai(this.evaluer({ '<=': [c.min, a, c.max] }, {}, session))) refus(c.field, 'between', c.message ?? `${libelle(c.field)} doit être entre ${c.min} et ${c.max}`);
+          if (!vide(a) && !estVrai(this.evaluer({ '<=': [c.min, a, c.max] }, {}, session))) refus(c.field, 'between', c.message ?? `${libelle(c.field)} doit être entre ${c.min} et ${c.max}`, undefined, citer(cites));
           return;
         case 'requiredIf':
-          if (vide(a) && estVrai(this.evaluer(c.when, vue, session))) refus(c.field, 'requiredIf', c.message ?? `${libelle(c.field)} est obligatoire`);
+          if (vide(a) && estVrai(this.evaluer(c.when, vue, session))) refus(c.field, 'requiredIf', c.message ?? `${libelle(c.field)} est obligatoire`, undefined, citer(cites));
           return;
         case 'unique': {
           const cle = (x) => JSON.stringify(c.fields.map((n) => x[n] ?? null));
-          if (c.fields.every((n) => !vide(apres[n])) && autres().some((x) => cle(x) === cle(apres))) refus(c.fields[0], 'unique', c.message);
+          if (c.fields.every((n) => !vide(apres[n])) && autres().some((x) => cle(x) === cle(apres))) refus(c.fields[0], 'unique', c.message, undefined, citer(cites));
           return;
         }
         default:
-          if (!estVrai(this.evaluer(c.expr, vue, session))) refus('', 'expr', c.message);
+          if (!estVrai(this.evaluer(c.expr, vue, session))) refus('', 'expr', c.message, undefined, citer(cites));
       }
     });
 
     for (const refRegle of e.validations) {
       const regle = this.modele.rules[refRegle];
       if (regle.kind === 'expr' && !touche([...variablesDe(regle.expr)])) continue;
-      if (!estVrai(this.appelerRegle(refRegle, {}, vue, session))) refus('', 'rule', regle.message ?? `la règle « ${regle.label} » n'est pas respectée`, { rule: refRegle });
+      if (!estVrai(this.appelerRegle(refRegle, {}, vue, session))) refus('', 'rule', regle.message ?? `la règle « ${regle.label} » n'est pas respectée`, { rule: refRegle }, regle.kind === 'expr' ? citer([...variablesDe(regle.expr)]) : null);
     }
     return erreurs;
   }
@@ -969,6 +983,9 @@ export class Moteur {
       if (refus && !refus.inconnu) continue; // membre illisible au-delà de la relation : omis, comme un membre illisible de l'enregistrement
       let v = vue[relation];
       for (const s of suite) v = v?.[s] ?? null;
+      // Un chemin qui mène à plusieurs enregistrements est omis : la liste citerait des enregistrements que
+      // l'utilisateur ne voit pas (et ses vues, circulaires, ne s'écrivent pas en JSON).
+      if (Array.isArray(v)) continue;
       sortie[relation][suite.join('.')] = estObjet(v) && v.id ? { id: v.id, _display: v._display } : v;
     }
     return sortie;
@@ -1060,8 +1077,8 @@ export class Moteur {
       const ordre = new Map(this.trier(lignes.map((l) => l.vue), sort).map((v, i) => [v.id, i]));
       lignes.sort((a, b) => ordre.get(a.enr.id) - ordre.get(b.enr.id));
     }
-    const size = Math.min(Math.max(Math.trunc(Number(params.size)) || 20, 1), 200);
-    const page = Math.max(Math.trunc(Number(params.page)) || 1, 1);
+    const size = Math.min(Math.max(entierLu(params.size) || 20, 1), 200);
+    const page = Math.max(entierLu(params.page) || 1, 1);
     const tranche = lignes.slice((page - 1) * size, page * size);
     return {
       items: tranche.map((l) => this.presenter(session, ref, l.enr, l.acces, { champs: params.fields })),
