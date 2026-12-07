@@ -24,6 +24,13 @@
     <java.version>21</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <defar-socle.version>{{versionSocle}}</defar-socle.version>
+{{^war}}
+    <!-- Image OCI produite par Jib sans démon Docker (« mvn package jib:buildTar », ou l'option « image » de
+         fabriquer.js) : image de base et nom de l'image, réglables par -Ddefar.image.base=… et -Ddefar.image.nom=…
+         (la base peut aussi être une archive locale : tar:///chemin/base.tar). -->
+    <defar.image.base>{{imageBase}}</defar.image.base>
+    <defar.image.nom>{{imageNom}}</defar.image.nom>
+{{/war}}
   </properties>
 
   <dependencies>
@@ -49,6 +56,75 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+{{^war}}
+      <!-- Image OCI : JRE 21, utilisateur non privilégié (10001, groupe 0), ports 8080 (application) et 8081
+           (santé, métriques), dossier /fichiers inscriptible pour le stockage sur disque. Couches : dépendances
+           (dont le socle), ressources (modèle résolu, migrations, interface web), classes. Date de création
+           fixée (1970) : deux constructions du même projet donnent la même image. -->
+      <plugin>
+        <groupId>com.google.cloud.tools</groupId>
+        <artifactId>jib-maven-plugin</artifactId>
+        <version>{{versionJib}}</version>
+        <configuration>
+          <from>
+            <image>${defar.image.base}</image>
+            <platforms>
+              <platform>
+                <architecture>amd64</architecture>
+                <os>linux</os>
+              </platform>
+            </platforms>
+          </from>
+          <to>
+            <image>${defar.image.nom}</image>
+          </to>
+          <container>
+            <format>OCI</format>
+            <mainClass>{{paquetage}}.Application</mainClass>
+            <jvmFlags>
+              <jvmFlag>-XX:MaxRAMPercentage=75</jvmFlag>
+            </jvmFlags>
+            <user>10001:0</user>
+            <workingDirectory>/app</workingDirectory>
+            <ports>
+              <port>8080</port>
+              <port>8081</port>
+            </ports>
+            <environment>
+              <DEFAR_PORT>8080</DEFAR_PORT>
+              <DEFAR_GESTION_PORT>8081</DEFAR_GESTION_PORT>
+              <DEFAR_FICHIERS_DOSSIER>/fichiers</DEFAR_FICHIERS_DOSSIER>
+            </environment>
+            <volumes>
+              <volume>/fichiers</volume>
+            </volumes>
+            <labels>
+              <org.opencontainers.image.title>{{nom}}</org.opencontainers.image.title>
+              <org.opencontainers.image.description>{{libelle}} : le socle defar {{versionSocle}} et son modèle résolu</org.opencontainers.image.description>
+              <org.opencontainers.image.version>{{version}}</org.opencontainers.image.version>
+              <org.opencontainers.image.base.name>${defar.image.base}</org.opencontainers.image.base.name>
+            </labels>
+          </container>
+          <extraDirectories>
+            <paths>
+              <path>
+                <from>src/main/jib</from>
+                <into>/</into>
+              </path>
+            </paths>
+            <permissions>
+              <permission>
+                <file>/fichiers</file>
+                <mode>770</mode>
+              </permission>
+            </permissions>
+          </extraDirectories>
+          <outputPaths>
+            <tar>${project.build.directory}/{{artifactId}}-image.tar</tar>
+          </outputPaths>
+        </configuration>
+      </plugin>
+{{/war}}
     </plugins>
   </build>
 </project>

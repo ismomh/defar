@@ -4,7 +4,7 @@
 // par entité ni par écran : le socle exécute le modèle.
 //
 //   assembler({ dossierProjet, catalogue, sortie, essai, packaging, migrations }) → { dossier, migration }
-//   construire({ dossier }) → { artefact }
+//   construire({ dossier, image }) → { artefact, image? }   image : archive OCI produite par Jib (sans démon Docker)
 //   demarrer({ dossier, port, essai, environnement }) → { url, arreter() }
 //   verifierIlot({ fichier }) → { ok, sortie }   compile un îlot Java seul contre le socle (atelier)
 //
@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../../src/projet.js';
 import { verifierProjet } from '../../src/validateur.js';
 import { resoudreProjet } from '../../src/resolution.js';
+import { royaume } from './outils/royaume-keycloak.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const DEPOT = resolve(ICI, '../..');
@@ -31,6 +32,15 @@ const DOSSIER_ILOTS = 'spring-react';
 const OUTIL_MIGRATIONS = 'defar.socle.migrations.OutilMigrations';
 const DELAI_DE_DEMARRAGE = 180_000;
 const DELAI_D_ARRET = 40_000;
+/** Jib (com.google.cloud.tools:jib-maven-plugin) : image OCI écrite en archive, sans démon Docker. */
+const VERSION_JIB = '3.5.2';
+/** Image de base par défaut de l'image OCI (Docker Hub) ; réglable à la fabrication (imageBase, --image-base). */
+export const IMAGE_BASE_PAR_DEFAUT = 'eclipse-temurin:21-jre';
+/** Keycloak de l'essai d'intégration du compose.yaml (image officielle, aussi publiée sur quay.io). */
+const IMAGE_KEYCLOAK = 'docker.io/keycloak/keycloak:26.8.2';
+/** Ports de l'essai d'intégration : application et Keycloak publiés sur l'hôte (compose.yaml, integration.env). */
+const PORT_INTEGRATION = 8080;
+const PORT_KEYCLOAK_INTEGRATION = 8180;
 
 const pomParent = readFileSync(join(ICI, 'pom.xml'), 'utf8');
 const VERSION_SOCLE = /<artifactId>defar-spring-react<\/artifactId>\s*<version>([^<]+)<\/version>/.exec(pomParent)[1];
@@ -242,6 +252,13 @@ const cible = {
       revendicationLogin: `\`${auth.user?.claim ?? 'preferred_username'}\``,
       revendicationRoles: auth.rolesClaim ? `\`${auth.rolesClaim}\`` : '`roles` (à défaut `realm_access.roles`, Keycloak)',
       rolesApplicatifs: Object.keys(resolu.modele.roles ?? {}).map((r) => `\`${r}\``).join(', ') || 'aucun',
+      versionJib: VERSION_JIB,
+      imageBase: IMAGE_BASE_PAR_DEFAUT,
+      imageNom: `${app.name}:${app.version ?? '0.0.0'}`,
+      imageKeycloak: IMAGE_KEYCLOAK,
+      portIntegration: PORT_INTEGRATION,
+      portKeycloakIntegration: PORT_KEYCLOAK_INTEGRATION,
+      issuerIntegration: `http://localhost:${PORT_KEYCLOAK_INTEGRATION}/realms/${app.name}`,
     };
 
     mkdirSync(sortie, { recursive: true });
@@ -257,8 +274,15 @@ const cible = {
     ecrire(join('src', 'main', 'java', ...paquetage.split('.'), 'Application.java'), rendre(gabarit('src/main/java/Application.java'), valeurs));
     ecrire('src/main/resources/application.properties', rendre(gabarit('src/main/resources/application.properties'), valeurs));
     if (essai) ecrire('src/main/resources/application-essai.properties', rendre(gabarit('src/main/resources/application-essai.properties'), valeurs));
-    for (const fichier of ['Dockerfile', 'compose.yaml', 'README.md']) ecrire(fichier, rendre(gabarit(fichier), valeurs));
+    for (const fichier of ['Dockerfile', 'compose.yaml', 'integration.env', 'README.md']) ecrire(fichier, rendre(gabarit(fichier), valeurs));
     ecrire('.gitignore', gabarit('gitignore'));
+    // Dossier des fichiers déposés, créé vide dans l'image OCI (Jib, extraDirectories) pour qu'un volume y
+    // hérite de droits d'écriture pour l'utilisateur non privilégié.
+    if (conditionnement === 'jar') mkdirSync(join(sortie, 'src', 'main', 'jib', 'fichiers'), { recursive: true });
+    // Royaume Keycloak de l'essai d'intégration du compose.yaml (profil « integration ») : rôles, clients et
+    // un utilisateur par persona du jeu d'essai, l'application servie sur http://localhost:<port>.
+    const royaumeEssai = royaume({ modele: resolu.modele, essai: resolu.essai ?? {} }, { origines: [`http://localhost:${PORT_INTEGRATION}`] });
+    ecrire(join('keycloak', `${app.name}.json`), `${JSON.stringify(royaumeEssai, null, 2)}\n`);
 
     // Modèle résolu et jeu d'essai (seulement si demandé). Le document OpenAPI n'est pas joint : le socle
     // le produit depuis le modèle, pour chaque utilisateur (GET /api/openapi.json).
@@ -294,20 +318,41 @@ const cible = {
     const fiche = {
       cible: cible.nom, application: app.name, version: valeurs.version, artifactId: valeurs.artifactId, packaging: conditionnement,
       socle: VERSION_SOCLE, springBoot: VERSION_SPRING_BOOT, essai, baseEssai: valeurs.baseEssai, ilots, interfaceWeb,
+      image: conditionnement === 'jar' ? { nom: valeurs.imageNom, base: valeurs.imageBase } : null,
       migrations: migration.versions, aDecider: migration.aDecider,
     };
     ecrire(FICHE, `${JSON.stringify(fiche, null, 2)}\n`);
     return { dossier: sortie, migration, ilots, interfaceWeb };
   },
 
-  /** Construit l'artefact (jar exécutable, ou WAR) par Maven. */
-  async construire({ dossier: dossierDonne }) {
+  /**
+   * Construit l'artefact (jar exécutable, ou WAR) par Maven ; avec `image`, aussi l'image OCI de
+   * l'application en archive (`target/<application>-image.tar`, Jib `buildTar` : ni démon Docker ni
+   * registre de destination, mais l'image de base est lue dans son registre, ou dans une archive `tar://…`).
+   * @param {{ dossier: string, image?: boolean | { base?: string, nom?: string } }} options
+   * @returns {Promise<{ artefact: string, image?: string, imageNom?: string, imageBase?: string }>}
+   */
+  async construire({ dossier: dossierDonne, image = false }) {
     const dossier = dossierDonne && resolve(dossierDonne);
     if (!dossier || !existsSync(join(dossier, FICHE))) throw new Error('rien à construire : assemblez d\'abord l\'application dans un dossier de sortie');
     const fiche = JSON.parse(readFileSync(join(dossier, FICHE), 'utf8'));
+    if (image && fiche.packaging !== 'jar') {
+      throw new Error('image OCI : conditionnement jar seulement (un war se dépose dans un Tomcat existant ; son Dockerfile reste fourni)');
+    }
     preparerSocle();
-    maven(['-q', '-f', join(dossier, 'pom.xml'), 'package', '-DskipTests']);
-    return { artefact: join(dossier, 'target', `${fiche.artifactId}.${fiche.packaging}`) };
+    const buts = ['package'];
+    const reglages = [];
+    if (image) {
+      buts.push('jib:buildTar');
+      if (image.base) reglages.push(`-Ddefar.image.base=${image.base}`);
+      if (image.nom) reglages.push(`-Ddefar.image.nom=${image.nom}`);
+    }
+    maven(['-q', '-f', join(dossier, 'pom.xml'), ...buts, '-DskipTests', ...reglages]);
+    const artefact = join(dossier, 'target', `${fiche.artifactId}.${fiche.packaging}`);
+    if (!image) return { artefact };
+    const archive = join(dossier, 'target', `${fiche.artifactId}-image.tar`);
+    if (!existsSync(archive)) throw new Error(`Jib n'a pas écrit ${archive}`);
+    return { artefact, image: archive, imageNom: image.nom ?? fiche.image.nom, imageBase: image.base ?? fiche.image.base };
   },
 
   /**

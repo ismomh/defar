@@ -16,6 +16,7 @@ cibles/spring-react/outils/essai-gestion-salles.sh            # application d'es
 cibles/spring-react/outils/essai-suivi-achats.sh              # application d'essai sur 127.0.0.1:18202
 cibles/spring-react/outils/essai-conges.sh                    # application d'essai sur 127.0.0.1:18203 (pilote congés)
 cibles/spring-react/outils/comparer-avec-reference.sh         # comparaison différentielle avec le moteur de référence
+cibles/spring-react/outils/comparer-avec-reference.sh --projet conges   # idem sur conges (ou suivi-achats)
 node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --essai --construire --demarrer --port 18201
 cibles/spring-react/outils/keycloak-local.sh demarrer          # Keycloak 26 en mode dev sur 127.0.0.1:18280 (sans Docker)
 node cibles/spring-react/outils/parcours-keycloak.mjs          # gestion-salles en production contre ce Keycloak
@@ -427,7 +428,7 @@ Mêmes décisions que le moteur de référence (`docs/execution.md`, fin) :
 
 ## Texte d'affichage calculé et données propres du jeu d'essai (6 décembre 2026)
 
-- `Moteur.affichage` sert un `display` qui désigne un attribut calculé (calcul sans filtre de droits, repli sur « libellé + fin de l'identifiant » en cas d'échec ou de calcul qui se cite lui-même), comme le moteur de référence ; une relation ou un fichier retombe sur le texte par défaut. Le tri sur une relation dont la cible a un affichage calculé passe en mémoire (`Lecture.calcule`). Test : `api.AffichageCalculeTest` (gestion-salles retouché). La recherche simple par défaut ignore toujours un affichage calculé (pas de colonne) alors que le moteur de référence le parcourt : écart connu, non traité.
+- `Moteur.affichage` sert un `display` qui désigne un attribut calculé (calcul sans filtre de droits, repli sur « libellé + fin de l'identifiant » en cas d'échec ou de calcul qui se cite lui-même), comme le moteur de référence ; une relation ou un fichier retombe sur le texte par défaut. Le tri sur une relation dont la cible a un affichage calculé passe en mémoire (`Lecture.calcule`). Test : `api.AffichageCalculeTest` (gestion-salles retouché). ~~La recherche simple par défaut ignore toujours un affichage calculé~~ : traité, en SQL (voir « Recherche simple sur un affichage calculé, en SQL », 7 décembre 2026).
 - Les données propres de `trial.json` (`data`) arrivent par `essai.json` (résolution) : aucun code du socle n'a changé. Vérifié par `npm run fabriquer -- examples/conges --catalogue examples/catalogue --cible spring-react` (rang 3 : 20 scénarios sur 20, dont ceux de la DRH Khady Sarr déclarée dans le jeu d'essai du projet).
 
 ## Agrégats et clé métier de type date (6 décembre 2026)
@@ -762,3 +763,135 @@ données restent ; avec un changement du modèle, les deux ajouts dans la même 
   `roles` (annuaire de quelques milliers de personnes au plus).
 - Pas de job de CI ajouté (consigne) : `parcours-keycloak.mjs` couvrirait maintenant aussi l'annuaire (Java 21,
   PostgreSQL, Keycloak ~180 Mo en cache, ~25 s).
+
+## Recherche simple sur un affichage calculé, en SQL (7 décembre 2026)
+
+Avant : la recherche simple (`q`) **sautait** l'attribut d'affichage quand il était calculé (pas de colonne),
+alors que la référence le parcourt (`lister` : `[e.display, …textes enregistrés]`, `String(valeur ?? '')`,
+`toLowerCase`). Sur `conges`, dont les demandes et les soldes s'affichent par un intitulé calculé
+(`cat(agent.nomComplet, " du ", dateDebut, " au ", dateFin)`, `cat(agent.nomComplet, " — ", annee)`), chercher
+« Awa Diop » parmi les demandes ne trouvait rien. Un chemin `search` d'écran qui menait à un attribut calculé
+était refusé (`400`). Référence : `docs/cibles/spring-react.md`, « Recherche simple (`q`) ».
+
+Maintenant : le texte de chaque chemin est écrit en SQL quand il se traduit, la recherche passe en mémoire
+(10 000 candidats au plus) sinon, et les minuscules sont celles de JavaScript quelle que soit la locale de la
+base. Une partie de ce travail avait été commitée par l'agent interrompu (`TexteCalcule`, sans usage, dans
+`25142ee`) ; le coordinateur a fait entrer un état intermédiaire du mien dans `4c401be`.
+
+### Fait et vérifié
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -q -f cibles/spring-react/pom.xml verify` | sortie 0 en 44 s ; **919 tests, 0 échec, 0 ignoré** (909 au dernier relevé : +6 `api.RechercheSimpleTest`, +2 `moteur.TexteDeRechercheTest`, +2 d'autres travaux entrés entre-temps : `LivraisonConcurrenteTest`, `EcheancesConcurrentesTest`) |
+| Comparaison différentielle, conges (nouvelle option `--projet`) | `outils/comparer-avec-reference.sh --projet conges` | **7172 requêtes**, 6 personas, 5 entités, **aucun écart** (1 min 9 s) |
+| La même comparaison contre l'ancien socle | jar `conges` construit depuis `25142ee` (avec `examples/`), mêmes requêtes | **174 requêtes en écart, toutes de recherche** : `DemandeConge` 15 « recherche », 56 « recherche sur le texte d'affichage », 45 « screen et recherche » ; `SoldeConge` 15, 40, 3 |
+| Comparaison différentielle, gestion-salles | `outils/comparer-avec-reference.sh` | **5294 requêtes**, 5 personas, 5 entités, aucun écart (49 s) |
+| Comparaison différentielle, suivi-achats (jamais jouée jusqu'ici) | `outils/comparer-avec-reference.sh --projet suivi-achats` | 13295 requêtes ; 480 en écart (2044 différences), **toutes sur `lignes.N.id`** de `DemandeAchat` et rien d'autre ; **exactement les mêmes** (480, 2044) avec le jar construit depuis `25142ee` : préexistant, sans rapport avec la recherche (voir « Non fait ») |
+| Scénarios contre le serveur Java (essai) | `outils/essai-<app>.sh --sans-construire` puis `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` | gestion-salles **22/22**, suivi-achats **45/45**, conges **26/26** (holdouts compris) |
+| Contrôles de la cible côté Node | `node --test tests/cible-spring-react.test.js` | 2/2 |
+| Mutation : minuscules sans la collation ICU | `lower(x)` de la base (`C.UTF-8`) à la place, `-Dtest=RechercheSimpleTest` | `lesMinusculesSontCellesDeJavaScript…` échoue (« οδος » ne trouve plus « ΟΔΟΣ ») ; rétabli |
+
+`api.RechercheSimpleTest` (conges, base PostgreSQL), contre un oracle qui suit `lister` de la référence (sur
+chaque enregistrement que voit la persona, un membre présenté donc lisible dont `String(v ?? '')`, en
+`toLowerCase(Locale.ROOT)`, contient `q` en minuscules ; pages parcourues jusqu'au bout et `total` contrôlé) :
+
+- recherche par défaut sur `DemandeConge` (khady, awa, moussa, fatou : droits ligne à ligne) et `SoldeConge`,
+  pour des morceaux d'intitulés tirés des données, tels quels, en capitales, coupés, et des textes absents ou
+  spéciaux (`%`, `_`, `\`, espace, « É ») ; « AWA DIOP DU » trouve la demande alors qu'aucun texte enregistré
+  ne contient le nom ;
+- même modèle mais intitulé du solde passé par `if` (non traduisible) : recherche en mémoire, même résultat ;
+- chemin `search` d'un écran à travers une relation (`solde-list` : `agent.nomComplet`) ;
+- minuscules : un agent renommé « ΟΔΟΣ İlhan Diop » et des motifs « ÉTÉ À ΑΘΗΝΑΣ » : « οδος » trouve (sigma
+  final), « οδοσ » ne trouve pas, « ilhan » ne trouve pas (« İ » donne « i̇ »), « ete » ne trouve pas (les accents
+  comptent), et le filtre `{"in":["αθηνας",{"var":"motif"}]}` suit la même règle ;
+- **au-delà de 10 000** : 10 500 soldes ajoutés en SQL (années 100000 à 110499, agents à tour de rôle) ;
+  « — 10012 » donne 10 lignes, « <NOM EN CAPITALES> — 1000 » le compte attendu pour chaque agent, et un tri
+  `-annee` avec page 2 de taille 5 donne le bon total (100) et les bonnes lignes ; avec le calcul non traduisible,
+  la même recherche est refusée (`400` « filtre, tri ou recherche sur un attribut calculé : 10506 enregistrements
+  à examiner, au plus 10000 ; … »), puis répond juste (10) une fois la liste restreinte par un filtre sur
+  `annee`.
+
+`moteur.TexteDeRechercheTest` : écriture des nombres en mémoire contre `String(n)` relevé avec Node (`12.5`,
+`1e+21`, `1e-7`, `5e-324`, `123456789012345680000`, `-0` → `0`…), décimal lu avec l'échelle de sa colonne
+(`12.50` → `12.5`), enregistrement et liste : rien n'y est cherché.
+
+### Ce qui a été ajouté ou changé
+
+- `donnees/TexteCalcule` : `traduire(modele, jointures, chemin)` écrit le texte d'un chemin d'attribut
+  (enregistré ou calculé) ; `contient(botte, aiguille)` :
+  `(strpos(lower((botte) COLLATE pg_catalog."und-x-icu"), lower((aiguille) COLLATE pg_catalog."und-x-icu")) > 0)`.
+- `donnees/Nommage.COLLATION_MINUSCULES` (`und-x-icu`).
+- `moteur/Lecture` : `rechercheSimple` rend une `Recherche` (condition SQL, ou chemins pour la mémoire) ;
+  l'affichage calculé entre dans les chemins par défaut ; un chemin qui passe par un attribut calculé n'est plus
+  refusé ; `enMemoire(…, recherche)` applique la recherche après les filtres en mémoire, avec l'accès de chaque
+  ligne (`accesDeLigne`) ; `texteDeRecherche` et `nombreEnJavaScript` (`Number::toString`) ; message de la
+  borne « filtre, tri ou recherche sur un attribut calculé ».
+- `donnees/TraducteurFiltres` : la sous-chaîne de `in` passe par `TexteCalcule.contient` (plus de `LIKE` ni
+  d'échappement des jokers).
+- `migrations/VerificationDeLaBase` : écart « collation ICU « pg_catalog.und-x-icu » absente (PostgreSQL sans
+  ICU) » au démarrage.
+- `outils/comparer-avec-reference.sh` : `--projet gestion-salles|suivi-achats|conges` (port du socle 18201,
+  18202, 18203 ; gestion-salles par défaut, comportement inchangé).
+- `outils/comparer-reference.mjs` (**commun avec dotnet-react**) : pour chaque entité et persona, recherche sur
+  des morceaux du `_display` des trois premiers enregistrements visibles (tel quel, en capitales, coupé), puis
+  avec chaque écran de l'entité (`screen` + `q`).
+- Documentation : `docs/cibles/spring-react.md` (base et ICU, « Recherche simple (`q`) », limites),
+  `docs/execution.md` (étape 6 de `lister` : `String(valeur ?? '')`, `toLowerCase` des deux côtés, aucune
+  normalisation ; description de la référence, pas une décision nouvelle).
+
+### Choix
+
+- **Sémantique exacte de la référence, pas d'à-peu-près.** Ce qui s'écrit à coup sûr pareil en SQL y va :
+  texte, entier, booléen, date (`to_char`, indépendant de `DateStyle`), décimal dans un `cat` (`trim_scale`,
+  comme `ecrireNombre`), `cat`, `var` à travers des relations vers un enregistrement (jointures externes, sans
+  filtre de droits, les supprimés compris comme dans une vue ; un un-à-un porté par l'autre côté ne joint que le
+  vivant). Le reste (autre opérateur, calcul à implémenter, décimal hors `cat` où `String` peut prendre un
+  exposant, date-heure dont l'écriture varie, heure) passe **toute** la recherche en mémoire : un `OU` entre une
+  partie SQL et une partie mémoire ne se découpe pas. Conséquence : un chemin enregistré de type décimal,
+  date-heure ou heure (rare : un affichage ou un chemin `search` de ce type), cherché jusqu'ici par
+  `CAST(… AS text)` (`12.50`, `2027-01-11 09:00:00+00`), l'est désormais en mémoire, exactement.
+- **Minuscules par la collation ICU racine `und-x-icu`** (créée par `initdb` sur un PostgreSQL avec ICU, que
+  `defar_tri` demande déjà), pas par la locale de la base : `lower()` d'une base `C.UTF-8` (libc) fait les
+  minuscules simples (« ΟΔΟΣ » → « οδοσ », « İ » → « i »), celui d'une base `C` ne touche pas aux lettres
+  accentuées (« École » reste « École ») ; ICU racine donne exactement `toLowerCase` de V8 (relevé sur six
+  textes, dont le sigma final et « İ »). Pas de nouvelle collation dans le schéma (ni migration, ni
+  `VERSION_SYSTEME`, ni désalignement du script de schéma avec dotnet-react) ; la vérification au démarrage
+  refuse une base qui ne l'a pas.
+- **`strpos` plutôt que `LIKE`** : pas de jokers à échapper, et recherche par points de code sur une collation
+  déterministe (comme `includes`) ; le `q` est lié tel quel.
+- Aucune normalisation (accents, NFC/NFD), comme la référence : « ete » ne trouve pas « été ». Un analyste qui
+  voudrait l'inverse demande un changement de la référence d'abord.
+- La règle de la référence est suivie jusque dans ses angles : droit de lecture contrôlé sur le **premier**
+  membre du chemin, à la ligne (`surLaLigne`, ou l'accès de la ligne en mémoire) ; un chemin qui s'arrête sur un
+  enregistrement ou un fichier n'est pas parcouru (la référence y lirait « [object Object] » : écart assumé,
+  inchangé).
+
+### Pièges
+
+- `Double.toString` rend au moins deux chiffres : `4.9E-324` là où JavaScript écrit `5e-324` ; on essaie
+  d'abord l'arrondi à un chiffre, gardé s'il relit le même nombre.
+- `COLLATE` lie plus fort que `||` : `lower((a || b) COLLATE …)`, parenthèses obligatoires autour du texte.
+- `strpos`, `LIKE` et `lower` refusent une collation **non déterministe** (`defar_tri`, `ks-level1`) : il faut
+  une collation ICU déterministe, d'où `und-x-icu` et non `defar_tri`.
+- Comparer à l'ancien socle : le jar d'une application lit ses parties à implémenter dans
+  `examples/<app>/…/implementations/spring-react` ; sans elles (copie de `cibles/` seule), `joursPris` est vide et
+  la comparaison montre 1128 écarts qui n'ont rien à voir.
+- Dans `comparer-avec-reference.sh`, une apostrophe dans `${2:?message}` casse le script (`unexpected EOF`).
+
+### Non fait
+
+- `dotnet-react` (autre chantier, non touché) : à aligner s'il saute aussi l'affichage calculé ou s'il passe
+  par `lower()` de la base ou `ToLowerInvariant` (minuscules simples : pas de sigma final ni de « İ » → « i̇ »).
+  Les nouvelles requêtes de `comparer-reference.mjs` (outil commun) le diront sur `conges` ; sur
+  gestion-salles, elles ne cherchent que des affichages enregistrés.
+- `suivi-achats` dans la comparaison : les lignes de composition (`DemandeAchat.lignes`) reçoivent de
+  nouveaux identifiants aléatoires du socle à chaque réinitialisation, alors que la référence leur donne des
+  identifiants fixes (`00000000-0000-4000-8000-000000000001`…) et que l'outil n'apparie les données d'essai
+  qu'une fois : 480 requêtes en écart sur ces seuls identifiants, avant comme après ce chantier. À traiter
+  (identifiant déterministe des lignes au chargement, ou appariement à chaque réinitialisation) par le chantier
+  de la comparaison.
+- Pas d'index pour la recherche : `strpos(lower(…))` parcourt les candidats que laissent les droits et les
+  filtres (10 500 soldes : sous la seconde). Un index trigramme (`pg_trgm`) sur une expression qui traverse des
+  relations n'est pas possible ; une colonne générée ne peut pas lire une autre table.
+- Pas de job de CI ajouté (consigne) : `outils/comparer-avec-reference.sh --projet conges` (Java 21,
+  PostgreSQL, Node ; ~1 min 10) couvrirait la recherche sur un affichage calculé.

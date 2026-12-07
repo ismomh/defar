@@ -25,6 +25,8 @@ npm run implementer -- examples/gestion-salles --catalogue examples/catalogue --
   --allowedTools 'Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(npm:*),Bash(dotnet:*)' --output-format json"
 npm run scenarios -- examples/conges --catalogue examples/catalogue --cible dotnet-react --ilot <fichier.cs>  # îlot seul
 cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-construire] [--details] [--sans-processus]
+DEFAR_CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome \
+  cibles/dotnet-react/outils/parcours-client-web.sh [arguments de playwright test]   # parcours du client web contre .NET
 ```
 
 - `outils/essai.sh <application> [--sans-construire]` (`gestion-salles`, `suivi-achats`, `conges`) résout le modèle
@@ -51,6 +53,12 @@ cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-co
   `--reference` et `--socle`), et les arrête. Depuis l'étape 3, le processus est comparé par défaut
   (`_allowed.transitions`, `unavailable`, `_approval`, tâches, notifications, visibilité des approbateurs) ;
   `--sans-processus` le retire, `--avec-processus` est accepté et sans effet. Le « Terminated » final vient de l'arrêt de l'hôte.
+- `outils/parcours-client-web.sh` (étape 5) résout les trois modèles, construit les trois hôtes d'essai, puis lance
+  le Playwright de `clients/web` avec `outils/e2e/playwright.config.mjs` : mêmes parcours (`clients/web/e2e`), mêmes
+  projets, mais chaque application est servie par l'hôte .NET (`outils/essai.sh --sans-construire`, ports 18381,
+  18383, 18385, bases `defar_dotnet_e2e_<application>`, `DEFAR_INTERFACE=clients/web/dist` servi à la racine). Il ne
+  modifie rien dans `clients/web` ; demande `clients/web/dist` construit et le Chromium de Playwright
+  (`DEFAR_CHROMIUM`). Résultats dans `outils/e2e/resultats/` (ignoré) ou `DEFAR_E2E_SORTIE`. Une vingtaine de minutes.
 - `outils/tester.sh` démarre la grappe PostgreSQL des essais (`cibles/spring-react/outils/postgres-local.sh`,
   port 55432) quand `DEFAR_TEST_PG` n'est pas définie, puis lance `dotnet test Defar.slnx`.
 - `DEFAR_TEST_PG` : chaîne de connexion Npgsql (`Host=127.0.0.1;Port=55432;Username=defar;Database=postgres`).
@@ -80,6 +88,7 @@ cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-co
 | `outils/migrations/` | outil en ligne de commande qui écrit les migrations par `Defar.Socle.Migrations` (`initiale`, `suivante`) ; appelé par `cible.js` |
 | `outils/verification-ilot/` | projet qui compile un îlot seul (et ses aides du même dossier) contre le socle : `verifierIlot` |
 | `outils/comparer-avec-reference.sh` | comparaison différentielle avec la référence sur une application (`gestion-salles` par défaut, `suivi-achats`, `conges` ; 18300 contre 18301) |
+| `outils/parcours-client-web.sh`, `outils/e2e/playwright.config.mjs` | parcours Playwright du client web (`clients/web/e2e`) joués contre les hôtes .NET (18381, 18383, 18385) |
 
 Espaces de noms du socle (homologues des paquetages du socle Java) :
 
@@ -424,6 +433,64 @@ Vérifié (décembre 2026) :
   le socle Java.
 - `npm test` → **1792 tests, 0 échec**.
 
+## Étape 5, partie 2 — Recette contradictoire (terminée)
+
+Reprise, après une interruption, du travail commité dans 25142ee (configuration Playwright, `parcours-client-web.sh`,
+`DEFAR_PG_BASE` et `DEFAR_INTERFACE` d'`essai.sh`, sonde de D20 sur le socle Java), vérifié puis complété.
+
+- **Comparaison à l'oracle** sur les trois applications, avec et sans processus : six passes, **aucun écart non
+  expliqué** (tableau ci-dessous).
+- **Parcours du client web contre le serveur .NET** : les 143 parcours de `clients/web/e2e` (écrits à la main,
+  scénarios des trois applications rejoués à l'écran, calendrier, assistant, robustesse) joués par
+  `outils/parcours-client-web.sh` sur l'état courant de `clients/web` (tête 674ab61 pour `e2e/`, `dist/` construit à
+  16 h 19). Premier passage : **111 réussis, 32 échoués, tous pour la même cause** : la page demande `/favicon.ico`,
+  l'hôte .NET répond `404` (fichier absent), et les parcours exigent une console sans erreur ; la référence, elle, rend
+  `index.html` pour tout chemin absent. Classement : **différence avec la référence**, réglée dans la spécification
+  (écart 53), puis dans le socle (`/favicon.ico` → `204` quand l'interface n'a pas d'icône). Aucun défaut de la cible
+  propre aux écrans, aucun parcours en cours d'écriture par l'autre chantier en échec. Second passage : voir
+  « Vérifié ».
+- **Sondes du socle Java sur D19 et D20** (« Reste à faire » de l'étape 3) :
+  - **D20 (livraison hors d'ordre) : défaut avéré** sur le socle Java (`FOR UPDATE SKIP LOCKED` seul : un second
+    livreur sautait l'événement en cours de livraison). Corrigé par le verrou consultatif de transaction, même clé que
+    dotnet-react (`processus/Evenements.java`, commis dans 25142ee) ; test `api.LivraisonConcurrenteTest` (réaction qui
+    attend un verrou tenu par une autre connexion, second événement émis pendant ce temps) : **vert avec la
+    correction, rouge sans elle** (« le second événement a été livré pendant que le premier attendait », vérifié en
+    retirant la ligne du verrou).
+  - **D19 (interblocage des échéances) : pas de défaut.** Les échéances Java prennent les circuits ouverts par
+    `FOR UPDATE SKIP LOCKED` : elles n'attendent jamais un circuit tenu ailleurs, le laissent au passage suivant, et
+    l'autre transaction n'attend que leur fin. Test `api.EcheancesConcurrentesTest` (le scénario du test dotnet-react :
+    une transaction verrouille le circuit le plus récent, les échéances passent, puis elle verrouille le plus ancien)
+    : pas d'interblocage, la relance du circuit tenu part au passage suivant, une seule relance par circuit. Seule
+    différence de conception, consignée sans correction : le socle Java traite tous les circuits d'un passage dans une
+    transaction, qu'un échec annule entièrement (dotnet-react : un circuit par transaction). La spécification dit
+    maintenant les deux conduites admises (écart 54).
+- **Trous de la spécification reportés** : écarts 53 à 55 ci-dessous ; codes d'erreur de l'évaluateur (relevés à la
+  relecture de l'étape 1, « à porter dans la spécification ») écrits dans `expressions.md`.
+- **Documentation** : [`docs/cibles/dotnet-react.md`](../../docs/cibles/dotnet-react.md) (prérequis, commandes,
+  organisation, fabrication, configuration, migrations, îlots C#, ce qui est vérifié et ce qui ne l'est pas,
+  limites) ; [`docs/cibles/seconde-cible.md`](../../docs/cibles/seconde-cible.md), « Avancement réel ».
+
+Vérifié (7 décembre 2026) :
+
+- `DEFAR_PORT_REFERENCE=18347 DEFAR_ESSAI_PORT=18348 outils/comparer-avec-reference.sh <app> [--sans-processus]` →
+  **aucun écart non expliqué** sur les six passes :
+
+  | Application | Avec processus | Sans processus |
+  |---|---|---|
+  | gestion-salles | 4991 requêtes (933 messages, 9 tris sur l'identifiant) | 4579 (890 messages, 9 tris, 36 processus absent) |
+  | suivi-achats | 12803 requêtes (2619 messages, 17 tris) | 12798 (2450 messages, 11 tris, 181 processus absent) |
+  | conges | 6784 requêtes (1230 messages, 6 tris) | 6784 (1196 messages, 6 tris, 36 processus absent) |
+
+- `DEFAR_CHROMIUM=… outils/parcours-client-web.sh` → premier passage 111 / 143 (32 échecs, tous `/favicon.ico`) ;
+  après l'écart 53 : **PARCOURS2**.
+- `outils/tester.sh` → **TESTS2** (1022 avant ; nouveau : `HoteProductionTests.L_interface_web_est_servie_hors_de_l_api`,
+  rouge sans la correction de `/favicon.ico`).
+- Socle Java : `DEFAR_TEST_JDBC_URL=… mvn -q -o -f cibles/spring-react/pom.xml -pl socle test
+  -Dtest='EcheancesConcurrentesTest,LivraisonConcurrenteTest'` → 2 / 2 ; suite complète (`-pl socle verify`) → 911
+  tests, **1 échec, `donnees.TraducteurFiltresTest.lesValeursSontDesParametresLies`**, dû aux modifications non commises
+  du chantier spring-react en cours (recherche sur un affichage calculé : `TexteCalcule.java`, `TraducteurFiltres.java`,
+  `Lecture.java`), non touchées ici.
+
 ## Écarts de spécification
 
 Écarts constatés pendant les fondations, chacun réglé d'abord dans la documentation. Aucun vecteur n'a
@@ -684,6 +751,25 @@ OpenAPI de la validation d'une étape, « Validation d'une étape : <titre de l'
     (Basic) à l'essai, `oidc` (`http`, `bearer`, `bearerFormat` `JWT`, « Jeton porteur OIDC ») sinon, avec leur
     forme exacte ; la cible s'y range.
 
+Écarts de l'étape 5, partie 2 (recette contradictoire) :
+
+53. **Fichiers de l'interface web.** Rien ne disait ce que sert un serveur hors de `/api/` : `spring-react.md` et
+    l'étape 4 disaient « tout chemin sans extension rend `index.html` », la référence rend `index.html` pour **tout**
+    chemin absent. Les parcours du client web exigent une console sans erreur : la demande d'office de
+    `/favicon.ico`, `404` chez la cible, faisait échouer 32 parcours sur 143. **Correction** : `contrat-api.md`,
+    « Authentification » (fichier présent servi, chemin sans extension → `index.html`, fichier absent → `404`, sauf
+    `/favicon.ico` → `204` sans contenu quand l'interface n'a pas d'icône ; la conduite de la référence n'est pas
+    garantie) ; socle aligné (`MapDefar`), test `HoteProductionTests.L_interface_web_est_servie_hors_de_l_api`. **À
+    porter dans le socle Java** (Spring répond `404` à `/favicon.ico` : mêmes échecs attendus si l'on y joue les
+    parcours) ; une icône dans `clients/web/index.html` réglerait aussi la question côté client.
+54. **Échéances sous concurrence** (suite de D19). `execution.md` ne disait pas comment des échéances qui modifient
+    des circuits cohabitent avec des transactions qui en tiennent. **Correction** : `execution.md`, « Échéances » :
+    pas d'interblocage ; un circuit à la fois, ou jamais d'attente sur un circuit tenu ailleurs (laissé au passage
+    suivant, ses relances dues partent alors sans perte ni doublon) ; recommandation qu'un circuit en échec n'arrête
+    pas les autres.
+55. **Codes d'erreur de l'évaluateur** (relecture de l'étape 1). **Correction** : `expressions.md`, « Erreurs
+    d'évaluation » : les huit codes communs aux trois mises en œuvre, non comparés par les vecteurs ni par le contrat.
+
 Choix de la cible (dans la lettre de `spring-react.md`, « Migrations », repris pour dotnet-react) : historique des
 migrations dans la table `defar_migration` du schéma de l'application (le socle Java emploie celle de Flyway) ;
 une base ne passe donc pas d'une cible à l'autre sans reprise de cette table. Le reste du schéma est le même
@@ -858,7 +944,8 @@ chantier du calendrier et de l'assistant, qui demandent `POST …?transition=` e
 outils/comparer-avec-reference.sh --sans-construire`) : **4973 requêtes**, expliqués 914 messages (écart 21) et 9 tris
 sur l'identifiant (écart 22) ; **30 requêtes en écart, toutes de l'étape 5** (`_allowed` de `…/defaults`, création
 suivie d'une transition, `validate?transition`, `validate?step`, OpenAPI correspondante, et une liste qui en découle).
-**Non vérifié** sur le socle Java : D19 et D20 (même conception probable : à sonder).
+Sondés sur le socle Java à l'étape 5 : D20 y était (corrigé, `LivraisonConcurrenteTest`), D19 non
+(`EcheancesConcurrentesTest`) ; voir « Étape 5, partie 2 ».
 
 Points ouverts laissés par la relecture :
 
@@ -962,6 +1049,9 @@ Points ouverts laissés par la relecture :
   `pg_advisory_xact_lock(hashtext('defar_evenement'), hashtext(current_schema()))` (D20) ; `Livrer` ne s'appelle
   jamais dans une transaction ouverte (sinon il la rejoindrait et livrerait avant son `COMMIT`).
 - Notifications : le rendu suit la nature de la valeur (`Temps.NatureDe`), pas le type déclaré (écart 39).
+- Parcours du client web : `outils/parcours-client-web.sh` occupe 18381, 18383, 18385 et les bases
+  `defar_dotnet_e2e_<application>` (recréées à chaque démarrage) ; il ne touche ni `clients/web` ni les bases des hôtes
+  d'essai. Les parcours exigent une console sans erreur : toute ressource en `404` (icône comprise) les fait échouer.
 - Ports : l'autre chantier lance aussi des serveurs de référence (18101 à 18105, 18303, 18305, 18311) ; si un hôte
   d'essai ne démarre pas (« address already in use » au bas du journal), le lancer avec `DEFAR_ESSAI_PORT`.
 - Un hôte lancé avec `DEFAR_MODELES` (variante) écrit le modèle dans `applications/<app>/defar/` : relancer
@@ -977,7 +1067,8 @@ Points ouverts laissés par la relecture :
 ## Reste à faire
 
 - **Étape 3** : faite et relue (voir « Relecture (fin de l'étape 3) »).
-- **Étape 5, partie 1** : faite (voir la section). Reste de l'étape 5 : client mobile ; jouer contre le socle Java
+- **Étape 5** : faite (parties 1 et 2). Le client mobile est la troisième cible (`seconde-cible.md`, section 6), non
+  engagée. Reste : jouer contre le socle Java
   les sondes ajoutées à l'outil commun (assistant de `suivi-achats`, composition mal formée à la modification,
   `step` entouré de blancs, corps blanc avant la résolution, `q` fait de blancs, regroupement sur `phone`/`url`) et
   y reporter les écarts 42 à 47 s'il en a (la fabrication a été rejouée à l'étape 4).
@@ -996,7 +1087,8 @@ Points ouverts laissés par la relecture :
   une migration qui porte encore `-- À DÉCIDER :` (dotnet-react le fait ; Flyway l'appliquerait, sans effet, et la
   trancher ensuite ferait échouer son empreinte). `spring-react.md`, « Migrations », n'est pas modifié ici (chantier
   de mise en production de spring-react en cours).
-- Sonder le socle Java sur D19 (échéances) et D20 (ordre de livraison).
+- ~~Sonder le socle Java sur D19 et D20~~ : fait (étape 5, partie 2). Reste, côté Java, à isoler un circuit en échec
+  dans les échéances (recommandation de l'écart 54) et à servir `/favicon.ico` en `204` (écart 53).
 - Points ouverts à trancher dans la spécification : ceux de la relecture de l'étape 2 (*write skew* sur
   `pasDeChevauchement`, oracle d'existence de `…/validate`, lisibilité du `field` d'une règle dans un filtre, filtre
   et tri sur un membre lisible par un seul rôle, `accept` par extension ou générique, laxisme de la référence) et de

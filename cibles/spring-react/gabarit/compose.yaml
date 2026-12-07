@@ -1,22 +1,47 @@
-# {{libelle}} avec sa base PostgreSQL 16 : « docker compose up --build » (après « mvn package »).
-# Le fournisseur d'identité n'est pas fourni : renseignez DEFAR_OIDC_ISSUER et DEFAR_OIDC_CLIENT_ID
-# (fichier .env à côté de celui-ci, ou environnement).
+# {{libelle}} : compose de référence (docs/cibles/spring-react.md, « Déployer »).
+#
+# Image de l'application, au choix :
+#   - produite par Jib sans démon Docker (fabriquer.js … --image, ou « mvn package jib:buildTar »), puis
+#     chargée : « docker load -i target/{{artifactId}}-image.tar » (ou poussée vers un registre : DEFAR_IMAGE) ;
+#   - construite par le Dockerfile : « mvn package » puis « docker compose build ».
+#
+# Production (PostgreSQL et l'application ; le fournisseur d'identité est le vôtre) :
+#   docker compose up -d          variables dans un fichier .env à côté de celui-ci, ou dans l'environnement :
+#     DEFAR_BASE_MOT_DE_PASSE   mot de passe de la base (obligatoire)
+#     DEFAR_OIDC_ISSUER         émetteur des jetons, tel qu'il est écrit dans « iss » (obligatoire)
+#     DEFAR_OIDC_CLIENT_ID      client public de l'interface web (obligatoire)
+#     DEFAR_OIDC_JWK_SET_URI    clés de l'émetteur, si le conteneur ne joint pas l'émetteur à son adresse publique
+#     DEFAR_OIDC_AUDIENCES      audiences exigées (vide : non contrôlée)
+#     DEFAR_IMAGE               image de l'application (défaut : {{imageNom}})
+#     DEFAR_PORT_PUBLIC         port de l'hôte qui sert l'application (défaut : 8080)
+#     DEFAR_EN_TETES_MANDATAIRE « native » derrière un mandataire inverse qui pose X-Forwarded-*
+#   Les autres réglages (README.md, « Configuration ») s'ajoutent sous « environment ».
+#
+# Essai d'intégration avec Keycloak en mode dev (royaume keycloak/{{nom}}.json : un utilisateur par persona du
+# jeu d'essai, mot de passe « defar-essai » ; jamais sur un serveur réel) :
+#   docker compose --env-file integration.env --profile integration up -d
+#   puis http://localhost:{{portIntegration}} (application) et http://localhost:{{portKeycloakIntegration}} (Keycloak, admin / DEFAR_KEYCLOAK_ADMIN_MOT_DE_PASSE).
+
 services:
   base:
-    image: postgres:16
+    image: ${DEFAR_IMAGE_POSTGRES:-postgres:16}
     environment:
       POSTGRES_DB: {{nomBase}}
       POSTGRES_USER: {{nomBase}}
       POSTGRES_PASSWORD: ${DEFAR_BASE_MOT_DE_PASSE:?mot de passe de la base à fournir}
+      # UTF-8 et LC_CTYPE UTF-8 ; la collation ICU « und-x-icu » (recherche simple) est fournie par l'image.
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
     volumes:
       - donnees:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U {{nomBase}} -d {{nomBase}}"]
       interval: 5s
+      timeout: 5s
       retries: 20
+    restart: unless-stopped
 
   application:
+    image: ${DEFAR_IMAGE:-{{imageNom}}}
     build: .
     depends_on:
       base:
@@ -24,17 +49,49 @@ services:
     environment:
       DEFAR_BASE_URL: jdbc:postgresql://base:5432/{{nomBase}}
       DEFAR_BASE_UTILISATEUR: {{nomBase}}
-      DEFAR_BASE_MOT_DE_PASSE: ${DEFAR_BASE_MOT_DE_PASSE}
+      DEFAR_BASE_MOT_DE_PASSE: ${DEFAR_BASE_MOT_DE_PASSE:?mot de passe de la base à fournir}
       DEFAR_OIDC_ISSUER: ${DEFAR_OIDC_ISSUER:?émetteur OIDC à fournir}
       DEFAR_OIDC_CLIENT_ID: ${DEFAR_OIDC_CLIENT_ID:?client OIDC à fournir}
+      DEFAR_OIDC_JWK_SET_URI: ${DEFAR_OIDC_JWK_SET_URI:-}
+      DEFAR_OIDC_AUDIENCES: ${DEFAR_OIDC_AUDIENCES:-}
+      DEFAR_EN_TETES_MANDATAIRE: ${DEFAR_EN_TETES_MANDATAIRE:-none}
       DEFAR_FICHIERS_STOCKAGE: disque
       DEFAR_FICHIERS_DOSSIER: /fichiers
     volumes:
       - fichiers:/fichiers
     ports:
-      - "8080:8080"
-    # Le port de gestion (santé, métriques : 8081) reste interne au réseau de compose.
+      - "${DEFAR_PORT_PUBLIC:-8080}:8080"
+    # Le port de gestion (santé, métriques : 8081) reste interne au réseau de compose. Sonde « readiness » (UP
+    # une fois les migrations appliquées et la base vérifiée) par le bash de l'image, sans curl ; avec une image
+    # de base sans shell (distroless), retirer ce bloc et sonder 8081 depuis l'orchestrateur.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 6
+    # Arrêt propre : SIGTERM, requêtes en cours terminées (DEFAR_DELAI_ARRET, 30 s), puis le traitement périodique.
     stop_grace_period: 40s
+    restart: unless-stopped
+
+  keycloak:
+    profiles: [integration]
+    image: ${DEFAR_IMAGE_KEYCLOAK:-{{imageKeycloak}}}
+    # Émetteur fixé à l'adresse vue du navigateur (http://localhost:<port>) ; l'application lit les clés par le
+    # réseau de compose (DEFAR_OIDC_JWK_SET_URI de integration.env), d'où « backchannel dynamic ».
+    command:
+      - start-dev
+      - --import-realm
+      - --http-port=8080
+      - --hostname=http://localhost:${DEFAR_KEYCLOAK_PORT:-{{portKeycloakIntegration}}}
+      - --hostname-backchannel-dynamic=true
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${DEFAR_KEYCLOAK_ADMIN_MOT_DE_PASSE:?mot de passe de l'administrateur Keycloak à fournir}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "${DEFAR_KEYCLOAK_PORT:-{{portKeycloakIntegration}}}:8080"
 
 volumes:
   donnees:

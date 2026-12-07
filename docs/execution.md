@@ -102,7 +102,7 @@ Ordre des traitements de `GET /api/data/{module}/{Entité}` :
 3. Enregistrements non supprimés et visibles, dans l'ordre de création.
 4. Règle de filtre de l'écran.
 5. `filter` de la requête : chaque attribut cité (premier segment) doit exister (`400`) et être lisible (`403`) ; l'expression doit être traduisible en requête (`400`, [`expressions.md`](expressions.md)) ; enfin les règles qu'elle appelle, de proche en proche (`moteur.controlerReglesDuFiltre`) : inconnue, ou à implémenter d'un autre usage que `filter`, `400`. Il se combine par ET avec les droits.
-6. `q` : « contient », insensible à la casse, sur les chemins `search` de l'écran, sinon sur `display` et les attributs `text` non calculés ; un chemin illisible pour l'enregistrement est ignoré.
+6. `q` : « contient », insensible à la casse, sur les chemins `search` de l'écran, sinon sur `display` (enregistré ou calculé) et les attributs `text` non calculés ; un chemin illisible pour l'enregistrement est ignoré. Le texte d'un chemin est `String(valeur ?? '')` ; « insensible à la casse » veut dire `toLowerCase()` de JavaScript des deux côtés (minuscules complètes d'Unicode, sans locale : « ΟΔΟΣ » → « οδος », « İ » → « i̇ »), sans autre normalisation : les accents comptent et une forme décomposée (NFD) ne trouve pas la forme composée (NFC).
 7. `sort` : premier segment connu (`400`) et lisible (`403`). Tri stable ; textes comparés à la française, insensibles à la casse et aux accents (à égalité, par code de caractère) ; une relation se trie sur son `_display` ; les valeurs vides **toujours à la fin**, quel que soit le sens.
 8. Pagination : `size` entre 1 et 200 (20 par défaut), `page` à partir de 1. `total` compte toutes les lignes retenues.
 

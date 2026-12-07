@@ -4,10 +4,15 @@
 // le construit et le démarre.
 //
 //   node cibles/spring-react/fabriquer.js <projet> [--catalogue <dossier>] [--sortie <dossier>] [--essai]
-//        [--packaging jar|war] [--migrations <dossier>] [--construire] [--demarrer] [--port <n>]
+//        [--packaging jar|war] [--migrations <dossier>] [--construire] [--image] [--image-base <image>]
+//        [--image-nom <nom:étiquette>] [--demarrer] [--port <n>]
 //
 // --sortie : build/<nom de l'application> par défaut ; --essai : y joindre le jeu d'essai (profil « essai ») ;
 // --migrations : dossier de l'historique des migrations (par défaut <sortie>/migrations) ;
+// --image : construit aussi l'image OCI de l'application, en archive (target/<application>-image.tar), par Jib,
+//   sans démon Docker (conditionnement jar) ; --image-base : image de base (défaut eclipse-temurin:21-jre ; une
+//   référence de registre, ou une archive locale tar:///chemin/base.tar) ; --image-nom : nom et étiquette de
+//   l'image (défaut <application>:<version>) ;
 // --demarrer : démarre l'application construite (en profil essai avec --essai) jusqu'à Ctrl-C.
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -23,13 +28,21 @@ const { values, positionals } = parseArgs({
     packaging: { type: 'string' },
     migrations: { type: 'string' },
     construire: { type: 'boolean', default: false },
+    image: { type: 'boolean', default: false },
+    'image-base': { type: 'string' },
+    'image-nom': { type: 'string' },
     demarrer: { type: 'boolean', default: false },
     port: { type: 'string', default: '0' },
   },
 });
 if (positionals.length !== 1) {
   console.error('Usage : node cibles/spring-react/fabriquer.js <projet> [--catalogue <dossier>] [--sortie <dossier>] [--essai] '
-    + '[--packaging jar|war] [--migrations <dossier>] [--construire] [--demarrer] [--port <n>]');
+    + '[--packaging jar|war] [--migrations <dossier>] [--construire] [--image] [--image-base <image>] [--image-nom <nom:étiquette>] '
+    + '[--demarrer] [--port <n>]');
+  process.exit(2);
+}
+if ((values['image-base'] || values['image-nom']) && !values.image) {
+  console.error('--image-base et --image-nom vont avec --image');
   process.exit(2);
 }
 
@@ -52,10 +65,15 @@ try {
   }
   for (const decision of migration.aDecider) console.log(`  À DÉCIDER : ${decision}`);
 
-  if (values.construire || values.demarrer) {
+  if (values.construire || values.demarrer || values.image) {
     debut = performance.now();
-    const { artefact } = await cible.construire({ dossier: sortie });
-    console.log(`✔ construit : ${relative(process.cwd(), artefact)} (${secondes(debut)})`);
+    const image = values.image && { base: values['image-base'], nom: values['image-nom'] };
+    const construit = await cible.construire({ dossier: sortie, image });
+    console.log(`✔ construit : ${relative(process.cwd(), construit.artefact)} (${secondes(debut)})`);
+    if (construit.image) {
+      console.log(`✔ image OCI ${construit.imageNom} (base ${construit.imageBase}) : ${relative(process.cwd(), construit.image)} ;`
+        + ` à charger par « docker load -i » ou « podman load -i »`);
+    }
   }
   if (values.demarrer) {
     debut = performance.now();
