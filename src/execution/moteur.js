@@ -399,6 +399,39 @@ export class Moteur {
     };
   }
 
+  /**
+   * Règles appelées par le filtre d'une liste ou d'un agrégat ({"rule": …}, de proche en proche à travers
+   * les règles à expression et les appels) : une règle inconnue, ou à implémenter sans être un filtre
+   * (validation, approbateurs…), ne donne pas de prédicat et est refusée (400), avant toute évaluation
+   * (docs/expressions.md, « Traduction en requête »).
+   */
+  controlerReglesDuFiltre(filtre) {
+    const vues = new Set();
+    const regle = (ref, profondeur) => {
+      if (typeof ref !== 'string' || vues.has(ref) || profondeur > 20) return;
+      vues.add(ref);
+      const r = this.modele.rules[ref];
+      if (!r) mauvaiseRequete(`filtre : la règle « ${ref} » a échoué : règle inconnue : ${ref}`);
+      if (r.kind === 'toImplement' && r.usage !== 'filter') {
+        mauvaiseRequete(`filtre : la règle « ${ref} » est à implémenter et n'est pas un filtre : elle ne peut pas servir dans le filtre d'une liste`);
+      }
+      if (r.kind === 'expr') visiter(r.expr, profondeur + 1);
+      if (r.kind === 'call') regle(r.rule, profondeur + 1);
+    };
+    const visiter = (e, profondeur) => {
+      if (Array.isArray(e)) { e.forEach((x) => visiter(x, profondeur)); return; }
+      if (!estObjet(e)) return;
+      for (const [op, args] of Object.entries(e)) {
+        if (op === 'rule') {
+          const [ref, params] = Array.isArray(args) ? args : [args];
+          regle(ref, profondeur);
+          if (estObjet(params)) Object.values(params).forEach((v) => visiter(v, profondeur));
+        } else if (op !== 'var') visiter(args, profondeur);
+      }
+    };
+    visiter(filtre, 0);
+  }
+
   /** Filtre { expr, params } désigné par une règle de type filter, ou false (rien n'est visible). */
   filtreDeRegle(ref, params, session) {
     const regle = this.modele.rules[ref];
@@ -1081,6 +1114,7 @@ export class Moteur {
       }
       const hors = operateursNonTraduisibles(params.filter);
       if (hors.length) mauvaiseRequete(`filtre : « ${hors[0].op} » ne peut pas servir dans le filtre d'une liste (docs/expressions.md)`);
+      this.controlerReglesDuFiltre(params.filter);
       try {
         lignes = lignes.filter((l) => estVrai(this.evaluer(params.filter, l.vue, session)));
       } catch (erreur) {
