@@ -62,6 +62,7 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_OIDC_SCOPE` | `openid profile` | Portée demandée par l'interface web |
 | `DEFAR_OIDC_JWK_SET_URI` | découverte OIDC | Clés de l'émetteur (`https:`, ou fichier JWKS `file:`) |
 | `DEFAR_OIDC_AUDIENCES` | — | Audiences admises (séparées par des virgules) ; vide : non contrôlée |
+| `DEFAR_OIDC_TOLERANCE` | `60s` | Écart d'horloge toléré sur l'expiration des jetons |
 | `DEFAR_CORS_ORIGINES` | — | Origines admises par CORS ; vide : aucune |
 | `DEFAR_FICHIERS_STOCKAGE` | `base` | `base` ou `disque` |
 | `DEFAR_FICHIERS_DOSSIER` | — | Dossier du stockage `disque` (partagé par les instances) |
@@ -75,6 +76,12 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 
 Identité : l'identifiant de connexion est lu dans la revendication {{revendicationLogin}} du jeton, les
 rôles applicatifs dans {{revendicationRoles}}. Rôles applicatifs du modèle : {{rolesApplicatifs}}.
+
+Fournisseur d'identité : déclarer pour l'interface web un client public (code d'autorisation avec PKCE),
+dont l'adresse de retour est `<adresse de l'application>/oidc/retour`, le retour après déconnexion
+`<adresse de l'application>/`, et l'origine web `<adresse de l'application>` (appels CORS au point de jetons).
+Keycloak range les noms d'utilisateur en minuscules : si les identifiants de connexion ont des majuscules,
+les porter par un attribut rendu dans la revendication ci-dessus (exemple : `cibles/spring-react/outils/royaume-keycloak.mjs` du dépôt defar).
 
 ## Migrations
 

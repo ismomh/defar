@@ -1,0 +1,79 @@
+# {{libelle}}
+
+Application **{{nom}}** version {{version}}, fabriquée par defar pour la cible `dotnet-react` : le socle defar
+(.NET 10, ASP.NET Core, Npgsql, NodaTime ; paquet `Defar.Socle` {{versionSocle}}) **exécute** le modèle résolu de
+l'application ; il n'y a pas de code par entité ni par écran. Ce dossier est écrit par la fabrication
+(`npm run fabriquer -- <projet> --cible dotnet-react --sortie …`) : on le refabrique, on ne le modifie pas, sauf le
+dossier `migrations/` (voir plus bas).
+
+| Contenu | Où |
+|---|---|
+| Modèle résolu (`defar-modele/1`) | `defar/modele.json` |
+{{#essai}}| Jeu d'essai (personas, horloge, données) | `defar/essai.json` |
+{{/essai}}| Parties à implémenter (îlots C#, `[Ilot]`) | `Ilots/<Module>/` |
+| Migrations de la base, et le modèle de chacune | `migrations/V<n>__….sql`, `migrations/V<n>.modele.json` |
+| Interface web construite | `wwwroot/` |
+| Socle (paquet NuGet local) | `paquets/Defar.Socle.{{versionSocle}}.nupkg` (`nuget.config`) |
+| Ce que la fabrication y a mis (versions, îlots, migrations) | `fabrication.json` |
+
+## Construire
+
+```sh
+dotnet publish {{assemblage}}.csproj -c Release -o publication      # SDK .NET 10
+docker build -t {{nom}}:{{version}} .                               # ou l'image, qui se construit seule
+```
+
+## Démarrer
+
+Production (base PostgreSQL 16 migrée au démarrage, jetons OIDC) :
+
+```sh
+export DEFAR_PG='Host=serveur;Port=5432;Database={{nomBase}};Username=…;Password=…'
+export DEFAR_OIDC_ISSUER=https://identite.exemple.org/realms/defar DEFAR_OIDC_CLIENT_ID={{nom}}
+dotnet publication/{{assemblage}}.dll --urls http://0.0.0.0:8080
+```
+
+Ou, avec la base fournie : `DEFAR_BASE_MOT_DE_PASSE=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=… docker compose up --build`.
+
+{{#essai}}Essai (personas du jeu d'essai sans mot de passe, horloge figée, schéma `essai` recréé et données rechargées
+à chaque démarrage ; **jamais sur un serveur réel**, et refusé si une configuration OIDC est présente) :
+
+```sh
+ASPNETCORE_ENVIRONMENT=Essai DEFAR_PG='Host=127.0.0.1;Port=55432;Username=defar;Database={{baseEssai}}' \
+  dotnet publication/{{assemblage}}.dll --contentRoot publication --urls http://127.0.0.1:8080
+```
+
+{{/essai}}## Configuration
+
+Variables d'environnement (ou `appsettings.json`, section `Defar`) :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DEFAR_PG` (ou `ConnectionStrings__Defar`) | — (obligatoire) | Chaîne de connexion Npgsql de la base PostgreSQL 16 (UTF-8, ICU) |
+| `Defar__Schema` | `{{schema}}` | Schéma des tables de l'application |
+| `ASPNETCORE_URLS`, `ASPNETCORE_HTTP_PORTS` | `8080` dans l'image | Adresse d'écoute |
+| `DEFAR_OIDC_ISSUER` | — (obligatoire hors essai) | Émetteur des jetons ; l'interface web s'y connecte (code d'autorisation avec PKCE) |
+| `DEFAR_OIDC_CLIENT_ID` | — | Client public de l'interface web |
+| `DEFAR_OIDC_SCOPE` | `openid profile` | Portée demandée par l'interface web |
+| `DEFAR_OIDC_JWK_SET_URI` | découverte OIDC | Clés de l'émetteur (`https:`, ou fichier JWKS `file:`) |
+| `DEFAR_OIDC_AUDIENCES` | — | Audiences admises (séparées par des virgules) ; vide : non contrôlée |
+| `DEFAR_CORS_ORIGINES` | — | Origines admises par CORS ; vide : aucune |
+| `Defar__AppliquerMigrations` | `true` | Appliquer les migrations en attente au démarrage |
+| `Defar__VerifierBase` | `true` | Comparer la base au modèle au démarrage (un écart l'arrête) |
+| `Defar__Annuaire__0__Login`, `…__Libelle`, `…__Roles__0` | — | Personnes connues de l'annuaire avant leur premier appel (approbateurs par rôle) |
+| `Logging__Console__FormatterName` | `json` | Journaux (`json` en production, `simple` à l'essai) |
+
+Identité : l'identifiant de connexion est lu dans la revendication {{revendicationLogin}} du jeton, les rôles
+applicatifs dans {{revendicationRoles}}. Rôles applicatifs du modèle : {{rolesApplicatifs}}.
+
+## Migrations
+
+`migrations/` est l'historique de la base : la fabrication y écrit `V1__initiale.sql` puis, à chaque modèle qui change
+le schéma, `V<n>__version_<x_y_z>.sql`, avec le modèle résolu qu'elle sert (`V<n>.modele.json`). Gardez ce dossier
+sous gestion de versions avec le projet (ou passez-le à la fabrication par `migrations`). Ce qui ajoute ou relâche
+(tables, colonnes, index, clés étrangères, codes d'énumération ajoutés) est appliqué d'office ; ce qui pourrait
+détruire ou refuser des données reste en commentaire `-- À DÉCIDER : …`, avec le SQL proposé : tranchez-le en
+éditant la migration **avant** de la livrer.{{#aDecider}} Décisions en attente : voir `fabrication.json`
+(`aDecider`).{{/aDecider}} Au démarrage, les migrations en attente sont appliquées dans l'ordre (table
+`defar_migration`, une instance à la fois ; une migration déjà appliquée ne doit plus changer), puis la base est
+comparée au modèle : un écart arrête le démarrage avec sa liste.

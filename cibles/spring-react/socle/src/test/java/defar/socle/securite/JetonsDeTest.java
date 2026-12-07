@@ -58,8 +58,13 @@ final class JetonsDeTest {
     }
 
     String jeton(String emetteur, Instant expiration, Map<String, Object> revendications) {
+        // Délivré avant son expiration, même pour un jeton déjà expiré (sinon il serait illisible, pas expiré).
+        Instant delivrance = Instant.now().minusSeconds(60);
+        if (!delivrance.isBefore(expiration)) {
+            delivrance = expiration.minusSeconds(300);
+        }
         JWTClaimsSet.Builder contenu = new JWTClaimsSet.Builder().issuer(emetteur).subject("sujet")
-                .issueTime(Date.from(Instant.now().minusSeconds(60))).expirationTime(Date.from(expiration));
+                .issueTime(Date.from(delivrance)).expirationTime(Date.from(expiration));
         revendications.forEach(contenu::claim);
         SignedJWT jeton = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(cle.getKeyID()).build(), contenu.build());
         try {

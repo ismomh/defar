@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Captures du studio pour la documentation : node scripts/capturer-studio.mjs [--wf <clone de wf>] [--sortie docs/captures/studio]
 // Sur des copies temporaires de examples/gestion-salles et examples/conges, studio photographié
-// (deviceScaleFactor 2) : tableau de bord, revue de la proposition d'exemple (tests/studio-exemple.js),
-// après acceptation ; conversation avec l'assistant (moteur simulé, même proposition), vues métier,
-// brouillon, étapes du brouillon après un retour en arrière ; vues « écran » et « droits » d'une proposition ;
-// page « Besoin » de conges avec ses scénarios joués. Demande Playwright et wf.
+// (deviceScaleFactor 2, direction « Atelier », docs/design/studio-atelier/) : vue d'ensemble, revue de la
+// proposition d'exemple (tests/studio-exemple.js) avec ses points tranchés, « Ce que verra l'utilisateur »,
+// après acceptation, menu replié ; conversation avec l'assistant (moteur simulé, même proposition), vues
+// métier, brouillon, étapes du brouillon et confirmation d'un retour en arrière ; vues « écran » et
+// « droits » d'une proposition ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et
+// wf 0.11 (menu à compteurs, contrôle segmenté). La capture 8 (moteur claude-code réel) n'est pas refaite ici.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -38,22 +40,48 @@ try {
   mkdirSync(sortie, { recursive: true });
   const page = await navigateur.newPage({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
   const attendre = async () => { await page.evaluate(() => window.WF?.ready?.()); await page.waitForTimeout(150); };
+  // Page entière sans les effets des éléments collants (en-tête, menu, pied de la revue) : la fenêtre prend la hauteur du document.
+  const pleinePage = async (fichier, element = null) => {
+    const hauteur = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: 1360, height: Math.max(900, hauteur) });
+    await attendre();
+    await (element ? page.locator(element) : page).screenshot({ path: join(sortie, fichier) });
+    await page.setViewportSize({ width: 1360, height: 900 });
+  };
+  // Garder ou écarter une ligne à trancher (contrôle segmenté de wf 0.11, ou boutons de repli).
+  // Toutes les lignes à trancher sont décidées : celles de `garder` gardées, les autres écartées.
+  const trancher = async (garder) => {
+    for (const indice of await page.locator('[data-point]').evaluateAll((els) => els.map((e) => Number(e.dataset.point)))) {
+      await page.locator(`[data-point="${indice}"] button`, { hasText: garder.includes(indice) ? 'Garder' : 'Écarter' }).click();
+    }
+  };
+  const apercu = () => page.locator('[data-apercu-ecran]').first().waitFor({ timeout: 15000 });
 
   await page.goto(studio.adresse);
-  await page.getByText('Propositions en attente').first().waitFor();
+  await page.getByRole('heading', { name: 'À traiter' }).waitFor();
   await attendre();
-  await page.screenshot({ path: join(sortie, '1-tableau-de-bord.png'), fullPage: true });
+  await pleinePage('1-tableau-de-bord.png');
 
   await page.goto(`${studio.adresse}#/propositions/${id}`);
   await page.locator('[data-ligne]').first().waitFor();
-  await page.locator('wf-checkbox[data-indice="4"] input').check(); // l'hypothèse est confirmée
+  await trancher([4]); // l'hypothèse est confirmée, le droit hors de la demande n'est pas retenu
+  await apercu();
   await attendre();
-  await page.screenshot({ path: join(sortie, '2-revue-proposition.png'), fullPage: true });
+  await pleinePage('2-revue-proposition.png');
+  await pleinePage('12-ce-que-verra-l-utilisateur.png', '.studio-revue-detail');
 
   await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').first().click();
   await page.getByText('lignes écrites dans le projet').waitFor();
   await attendre();
   await page.screenshot({ path: join(sortie, '3-apres-acceptation.png') });
+
+  // Menu replié (mémorisé par wf-sidebar remember="studio"), sur la vue d'ensemble.
+  await page.goto(studio.adresse);
+  await page.getByRole('heading', { name: 'À traiter' }).waitFor();
+  await page.locator('wf-sidebar .wf-sidebar-toggle').click();
+  await attendre();
+  await page.screenshot({ path: join(sortie, '11-menu-replie.png') });
+  await page.locator('wf-sidebar .wf-sidebar-toggle').click();
 
   // Conversation avec l'assistant (moteur simulé qui prépare la même proposition), sur une autre copie.
   const studio2 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-2'), { catalogue, wf, moteur: 'simule', optionsMoteur: { script: () => SCRIPT_ASSISTANT } });
@@ -63,20 +91,22 @@ try {
   await page.locator('wf-button[data-action="conv-envoyer"]').click();
   await page.getByText('Réponse de l\'assistant').waitFor({ timeout: 15000 });
   await attendre();
-  await page.screenshot({ path: join(sortie, '4-conversation.png'), fullPage: true });
+  await pleinePage('4-conversation.png');
 
   await page.goto(`${studio2.adresse}#/propositions/p1`);
+  await page.locator('[data-ligne]').first().waitFor();
+  await trancher([4]);
+  await page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
   await page.locator('[data-vues-metier]').waitFor();
-  await page.locator('wf-checkbox[data-indice="4"] input').check();
   await attendre();
   await page.locator('[data-vues-metier]').screenshot({ path: join(sortie, '5-vues-metier.png') });
 
   await page.locator('[data-actions-revue] wf-button[data-action="accepter-brouillon"]').first().click();
   await page.getByText('écrites dans le brouillon').waitFor();
   await page.goto(`${studio2.adresse}#/brouillon`);
-  await page.getByText('Le brouillon est valide').waitFor();
+  await page.getByText('Le brouillon est valide').first().waitFor();
   await attendre();
-  await page.screenshot({ path: join(sortie, '6-brouillon.png'), fullPage: true });
+  await pleinePage('6-brouillon.png');
 
   // Étapes du brouillon : une seconde proposition acceptée (étape 2), puis retour à l'étape 1.
   const poster = async (chemin, corps) => (await fetch(studio2.base + chemin, { method: 'POST', headers: { 'x-defar-jeton': studio2.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) })).json();
@@ -84,9 +114,11 @@ try {
   await poster(`/api/propositions/${p2.id}/accepter`, {});
   await page.reload();
   await page.locator('[data-etapes] wf-button[data-action="brouillon-revenir"][data-etape="1"]').click();
-  await page.getByText('revenu à l\'étape 1').waitFor();
+  await page.locator('[data-confirmation-retour]').waitFor();
   await attendre();
   await page.locator('[data-etapes]').screenshot({ path: join(sortie, '9-brouillon-etapes.png') });
+  await page.locator('wf-button[data-action="brouillon-revenir-confirmer"]').click();
+  await page.getByText('revenu à l\'étape 1').waitFor();
 
   // Vues « écran » et « droits » d'une proposition qui touche l'écran de validation et les rôles.
   const studio4 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-vues'), { catalogue, wf, moteur: 'simule' });
@@ -94,7 +126,9 @@ try {
   const p4 = await (await fetch(`${studio4.base}/api/propositions`, { method: 'POST', headers: { 'x-defar-jeton': studio4.jeton, 'content-type': 'application/json' },
     body: JSON.stringify({ demande: DEMANDE_ECRAN_DROITS, perimetre: [{ module: 'reservations', fonctionnalite: 'valider-reservation' }], operations: OPERATIONS_ECRAN_DROITS }) })).json();
   await page.goto(`${studio4.adresse}#/propositions/${p4.id}`);
-  await page.locator('[data-vue-ecran]').waitFor();
+  await page.locator('[data-ligne]').first().waitFor();
+  await page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
+  await page.locator('[data-vue-ecran]').first().waitFor();
   await attendre();
   await page.locator('[data-vues-metier]').screenshot({ path: join(sortie, '10-vues-ecran-droits.png') });
 
@@ -105,7 +139,7 @@ try {
   await page.locator('wf-button[data-action="scenarios-jouer"]').click();
   await page.getByText('Scénarios joués le').waitFor({ timeout: 30000 });
   await attendre();
-  await page.screenshot({ path: join(sortie, '7-besoin.png'), fullPage: true });
+  await pleinePage('7-besoin.png');
   console.log(`Captures écrites dans ${sortie}`);
 } finally {
   await navigateur.close();

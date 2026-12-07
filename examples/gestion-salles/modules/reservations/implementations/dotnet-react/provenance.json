@@ -1,20 +1,34 @@
 {
   "reservations:rules.pasDeChevauchement": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 2)",
-    "date": "2026-12-06T16:38:21.823Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:35:30.021Z",
     "essais": 1,
-    "empreinte": "20ed0fd2379fb20a53abecf0a399b1bf678f06d4e0595ef93331d8e946ec1b65",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:35:30.019Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "14e1e24aa822fea97be0995b38ccc90c9a9ca35abb00ce4cd95058a762e025c9",
+    "relecture": null
   },
   "reservations:subscriptions.liberer-salles-agent-parti": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:36:37.117Z",
     "essais": 1,
-    "empreinte": "099f2fc55dad903827e066ad722ca91556bb217212211f645235ee415d5715c9",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:36:37.115Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "514e030cf401a9699f975c1aeb7513baeb98745173526569165ce252bf0b92df",
+    "relecture": null
   }
 }

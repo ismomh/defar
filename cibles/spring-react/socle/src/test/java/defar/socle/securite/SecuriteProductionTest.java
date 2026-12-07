@@ -1,6 +1,11 @@
 package defar.socle.securite;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -41,6 +46,8 @@ import defar.socle.ilots.Ilots;
 import defar.socle.migrations.Migration;
 import defar.socle.modele.Modele;
 import defar.socle.modele.Modeles;
+import defar.socle.moteur.AnnuairePersistant;
+import defar.socle.moteur.Moteur;
 
 /**
  * Application de production complète (gestion-salles) : base menée par une migration Flyway puis vérifiée
@@ -61,6 +68,12 @@ class SecuriteProductionTest {
 
     @Autowired
     private MockMvc http;
+
+    @Autowired
+    private Moteur moteur;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     /** L'application : le modèle de gestion-salles, aucun îlot ; tout le reste vient des auto-configurations du socle. */
     @SpringBootConfiguration
@@ -103,6 +116,9 @@ class SecuriteProductionTest {
         reglages.add("defar.oidc.jwk-set-uri", () -> EMETTEUR.ecrireJwks(dossier));
         reglages.add("defar.oidc.client-id", () -> "gestion-salles");
         reglages.add("defar.web.origines-autorisees", () -> PORTAIL);
+        reglages.add("defar.annuaire.personnes[0].login", () -> "D900");
+        reglages.add("defar.annuaire.personnes[0].libelle", () -> "Direction (déclarée)");
+        reglages.add("defar.annuaire.personnes[0].roles", () -> "directeur,role-inconnu");
     }
 
     private static MockHttpServletRequestBuilder avec(MockHttpServletRequestBuilder requete, String jeton) {
@@ -149,9 +165,45 @@ class SecuriteProductionTest {
     @Test
     void unJetonExpireOuDUnAutreEmetteurEstRefuse() throws Exception {
         http.perform(avec(get("/api/meta/session"), EMETTEUR.jeton(JetonsDeTest.EMETTEUR, Instant.now().minusSeconds(600),
-                Map.of("preferred_username", "A001")))).andExpect(status().isUnauthorized());
+                Map.of("preferred_username", "A001")))).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("jeton refusé : jeton expiré"));
         http.perform(avec(get("/api/meta/session"), EMETTEUR.jeton("https://ailleurs.exemple.test", Instant.now().plusSeconds(600),
-                Map.of("preferred_username", "A001")))).andExpect(status().isUnauthorized());
+                Map.of("preferred_username", "A001")))).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("jeton refusé : émetteur inattendu"));
+        http.perform(avec(get("/api/meta/session"), "pas-un-jeton")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("jeton refusé : jeton illisible"));
+    }
+
+    @Test
+    void unJetonExpireDepuisMoinsQueLaToleranceEstEncoreAccepte() throws Exception {
+        // Tolérance d'horloge par défaut : 60 s (defar.oidc.tolerance).
+        http.perform(avec(get("/api/meta/session"), EMETTEUR.jeton(JetonsDeTest.EMETTEUR, Instant.now().minusSeconds(20),
+                Map.of("preferred_username", "A001")))).andExpect(status().isOk());
+    }
+
+    @Test
+    void seulLeCheminDeRetourOidcPeutEtreEncadreEtSeulementParLApplication() throws Exception {
+        // Le renouvellement silencieux revient dans un cadre caché de l'interface sur /oidc/retour.
+        http.perform(get("/oidc/retour").queryParam("code", "x").queryParam("state", "y"))
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"))
+                .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'self';")))
+                .andExpect(header().string("Content-Security-Policy", containsString("frame-src 'self' https://identite.exemple.test;")));
+        for (String chemin : List.of("/", "/oidc/retour/autre", "/api/meta/public")) {
+            http.perform(get(chemin))
+                    .andExpect(header().string("X-Frame-Options", "DENY"))
+                    .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none';")))
+                    .andExpect(header().string("Content-Security-Policy", containsString("frame-src 'self' https://identite.exemple.test;")));
+        }
+    }
+
+    @Test
+    void lesMetadonneesDeLaRessourceProtegeeNommentLEmetteur() throws Exception {
+        http.perform(get("/api/meta/session"))
+                .andExpect(header().string("WWW-Authenticate", containsString("resource_metadata=")));
+        http.perform(get("/.well-known/oauth-protected-resource"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorization_servers[0]").value(JetonsDeTest.EMETTEUR))
+                .andExpect(jsonPath("$.resource_name").value("Gestion des salles"));
     }
 
     @Test
@@ -201,7 +253,7 @@ class SecuriteProductionTest {
                         .content("{\"code\":\"AMPHI\",\"libelle\":\"Amphithéâtre\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value("AMPHI"));
-        http.perform(avec(get("/api/data/reservations/TypeSalle").param("filter", "{\"==\":[{\"var\":\"code\"},\"AMPHI\"]}"), agent))
+        http.perform(avec(get("/api/data/reservations/TypeSalle?filter={f}", "{\"==\":[{\"var\":\"code\"},\"AMPHI\"]}"), agent))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].libelle").value("Amphithéâtre"));
@@ -211,6 +263,40 @@ class SecuriteProductionTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("forbidden"));
         http.perform(avec(get("/api/data/rh-socle/Agent"), agent)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void lAnnuaireEstRangeDansLaBaseEtSuitLesRolesDuDernierJeton() throws Exception {
+        assertInstanceOf(AnnuairePersistant.class, moteur.annuaire());
+        // Personne déclarée par la configuration : connue sans s'être présentée, rôles hors modèle ignorés.
+        assertEquals(List.of("D900"), moteur.membresDuRole("reservations:directeur").stream().filter("D900"::equals).toList());
+        assertEquals(List.of("directeur"), moteur.annuaire().trouver("D900").roles());
+
+        http.perform(avec(get("/api/meta/session"), jeton("Z001", List.of("gestionnaire-salles", "offline_access")))).andExpect(status().isOk());
+        Map<String, Object> ligne = jdbc.queryForMap("SELECT * FROM defar_utilisateur WHERE login = 'Z001'");
+        assertEquals("Agent Z001", ligne.get("libelle"));
+        assertEquals("[\"gestionnaire-salles\"]", String.valueOf(ligne.get("roles")).replace(" ", ""));
+        assertNotNull(ligne.get("premiere_connexion"));
+        assertTrue(moteur.membresDuRole("reservations:gestionnaire").contains("Z001"));
+
+        // Nouveau jeton, autres rôles et autre nom : l'annuaire suit tout de suite.
+        http.perform(avec(get("/api/meta/session"), EMETTEUR.jeton(Map.of("preferred_username", "Z001", "name", "Zoé", "roles", List.of("directeur")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles[0]").value("directeur"))
+                .andExpect(jsonPath("$.label").value("Zoé"));
+        assertEquals("[\"directeur\"]", String.valueOf(jdbc.queryForMap("SELECT roles FROM defar_utilisateur WHERE login = 'Z001'").get("roles")).replace(" ", ""));
+        assertFalse(moteur.membresDuRole("reservations:gestionnaire").contains("Z001"));
+        assertTrue(moteur.membresDuRole("reservations:directeur").containsAll(List.of("D900", "Z001")));
+
+        // Le libellé d'audit d'un auteur sans fiche vient de l'annuaire, même lu par un autre utilisateur.
+        http.perform(avec(post("/api/data/reservations/TypeSalle"), EMETTEUR.jeton(Map.of("preferred_username", "G777", "name", "Gilles Sept", "roles",
+                        List.of("gestionnaire-salles")))).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"G7\",\"libelle\":\"Salle G7\"}"))
+                .andExpect(status().isCreated());
+        http.perform(avec(get("/api/data/reservations/TypeSalle?filter={f}", "{\"==\":[{\"var\":\"code\"},\"G7\"]}"), jeton("A003", List.of("agent"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0]._audit.createdBy.login").value("G777"))
+                .andExpect(jsonPath("$.items[0]._audit.createdBy.label").value("Gilles Sept"));
     }
 
     @Test

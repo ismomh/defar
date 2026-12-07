@@ -12,7 +12,8 @@
 # admin/admin. Il ne sert qu'aux essais ; un royaume s'écrit avec outils/royaume-keycloak.mjs.
 #
 # Réglages (variables d'environnement) :
-#   DEFAR_KC_VERSION  version de org.keycloak:keycloak-quarkus-dist (par défaut : la dernière publiée)
+#   DEFAR_KC_VERSION  version de org.keycloak:keycloak-quarkus-dist (par défaut : celle déjà dépliée, sinon la
+#                     dernière publiée ; DEFAR_KC_MISE_A_JOUR=1 force la recherche de la dernière)
 #   DEFAR_KC_RACINE   dossier de travail, hors du dépôt (défaut : ~/.cache/defar/keycloak)
 #   DEFAR_KC_PORT     port HTTP (défaut : 18280) ; DEFAR_KC_PORT_GESTION : santé (défaut : 18281)
 #   DEFAR_KC_ADMIN, DEFAR_KC_ADMIN_MOT_DE_PASSE : administrateur du royaume « master » (défaut : admin/admin)
@@ -133,16 +134,18 @@ arreter() {
     echo "Keycloak est déjà arrêté."
     return 0
   fi
-  # kc.sh lance java en enfant : on arrête le groupe entier.
-  local pid
+  # kc.sh lance java en enfant : on arrête l'enfant et le script, puis on attend leur fin.
+  local pid enfants i
   pid=$(cat "$PID")
-  pkill -TERM -P "$pid" 2>/dev/null || true
-  kill -TERM "$pid" 2>/dev/null || true
-  local i
-  for i in $(seq 1 30); do
-    repond || break
-    sleep 1
+  enfants=$(pgrep -P "$pid" || true)
+  kill -TERM $enfants "$pid" 2>/dev/null || true
+  for i in $(seq 1 60); do
+    kill -0 $enfants "$pid" 2>/dev/null || break
+    sleep 0.5
   done
+  if kill -0 $enfants "$pid" 2>/dev/null; then
+    kill -KILL $enfants "$pid" 2>/dev/null || true
+  fi
   rm -f "$PID"
   echo "Keycloak arrêté."
 }

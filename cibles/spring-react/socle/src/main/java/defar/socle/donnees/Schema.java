@@ -73,10 +73,33 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
     public record CleEtrangere(String nom, String colonne, String cible, boolean cascade) {
     }
 
-    /** Schéma complet d'un modèle. */
+    /**
+     * Version des tables du système que le socle crée. Elle change quand le socle ajoute ou modifie une
+     * table du système : une base créée avant n'a pas les tables de la version courante, et la migration
+     * suivante les ajoute (l'historique des migrations dit la version de chaque migration).
+     * <ul>
+     * <li>1 : {@code defar_fichier}, {@code defar_evenement}, {@code defar_approbation},
+     * {@code defar_notification}, {@code defar_echec} ;</li>
+     * <li>2 : plus {@code defar_utilisateur}, l'annuaire de la production (7 décembre 2026).</li>
+     * </ul>
+     */
+    public static final int VERSION_SYSTEME = 2;
+
+    /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
+        return de(modele, VERSION_SYSTEME);
+    }
+
+    /**
+     * Schéma complet d'un modèle, avec les tables du système d'une version donnée : celle d'une base créée
+     * par un socle plus ancien, pour écrire la migration qui la met à jour.
+     */
+    public static Schema de(Modele modele, int versionSysteme) {
+        if (versionSysteme < 1 || versionSysteme > VERSION_SYSTEME) {
+            throw new IllegalArgumentException("version des tables du système inconnue : " + versionSysteme + " (1 à " + VERSION_SYSTEME + ")");
+        }
         Construction construction = new Construction(modele);
-        construction.systeme();
+        construction.systeme(versionSysteme);
         modele.entites().values().forEach(construction::entite);
         return new Schema(modele.app().langue(), java.util.Collections.unmodifiableMap(construction.tables));
     }
@@ -178,12 +201,13 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
 
         /**
          * Tables du système, calquées sur celles du moteur de référence ({@code _events}, {@code _approvals},
-         * {@code _notifications}, {@code _failures}, {@code _files}). Les étapes d'un circuit sont en
+         * {@code _notifications}, {@code _failures}, {@code _files}), plus l'annuaire de la production
+         * ({@code defar_utilisateur}, que la référence tient en mémoire : ses personas). Les étapes d'un circuit sont en
          * {@code jsonb} (on y cherche les approbateurs) ; la charge d'un événement et les erreurs d'un échec
          * en {@code json}, qui garde l'ordre des champs tel qu'il a été écrit. L'enregistrement d'un
          * événement ou d'une notification est un texte : un tiers peut le désigner par un identifiant quelconque.
          */
-        void systeme() {
+        void systeme(int version) {
             Colonne id = new Colonne(Nommage.ID, "uuid", true, null, null);
             Colonne rang = new Colonne("rang", "bigint", true, "nextval('" + Nommage.SEQUENCE_ORDRE + "')", null);
             ajouter(new Table(Nommage.TABLE_FICHIERS, List.of(id,
@@ -217,6 +241,14 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                     requis("abonnement", "text"), requis("evenement", "text"), requis("evenement_id", "uuid"), requis("survenu_le", "timestamptz"),
                     requis("code", "text"), facultatif("message", "text"), requis("erreurs", "json")),
                     List.of(Nommage.ID), List.of(), List.of()));
+            if (version >= 2) {
+                // Annuaire : une ligne par identifiant de connexion, réécrite à chaque présentation d'un jeton
+                // (libellé et rôles applicatifs du dernier jeton) ; les rôles en jsonb, cherchés par « @> ».
+                ajouter(new Table(Nommage.TABLE_UTILISATEURS, List.of(
+                        requis("login", "text"), facultatif("libelle", "text"), requis("roles", "jsonb"),
+                        requis("premiere_connexion", "timestamptz"), requis("derniere_connexion", "timestamptz")),
+                        List.of("login"), List.of(), List.of()));
+            }
         }
 
         private void ajouter(Table table) {

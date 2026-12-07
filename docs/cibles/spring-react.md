@@ -19,7 +19,7 @@ Ce document décrit ce qui est en place. L'état du chantier, étape par étape,
 | `cibles/spring-react/applications/gestion-salles/`, `applications/suivi-achats/` | applications fabriquées d'essai : socle + modèle résolu de l'exemple + ses implémentations Java |
 | `cibles/spring-react/cible.js`, `fabriquer.js` | contrat de cible (`assembler`, `construire`, `demarrer`) et commande de fabrication |
 | `cibles/spring-react/gabarit/` | gabarit du projet Maven d'une application fabriquée (pom, classe de lancement, configuration, `Dockerfile`, `compose.yaml`, README) |
-| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh`, `essai-suivi-achats.sh` (applications d'essai), `comparer-avec-reference.sh` (comparaison différentielle), `arreter-port.sh` |
+| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh`, `essai-suivi-achats.sh` (applications d'essai), `comparer-avec-reference.sh` (comparaison différentielle), `arreter-port.sh`, `keycloak-local.sh`, `royaume-keycloak.mjs`, `parcours-keycloak.mjs` (production contre un vrai Keycloak) |
 | `<module>/implementations/spring-react/*.java` | implémentations Java des parties « à implémenter » d'un module, à côté de celles de référence (`implementations/reference/*.js`) |
 
 Une application fabriquée range son modèle résolu dans `src/main/resources/defar/modele.json` (et
@@ -309,17 +309,25 @@ leurs cibles, codes des énumérations, séquence, collation). Un écart arrête
 
 - **Production** (tout profil autre que `essai`) : serveur de ressources OIDC. Chaque appel à `/api/**`
   porte un jeton `Authorization: Bearer`, vérifié par signature (JWKS de l'émetteur, ou `jwk-set-uri`
-  explicite, `file:` admis), émetteur, dates, et audience si `DEFAR_OIDC_AUDIENCES` est fixé. Seule
+  explicite, `file:` admis), émetteur, dates (tolérance d'horloge `DEFAR_OIDC_TOLERANCE`, 60 s), et audience
+  si `DEFAR_OIDC_AUDIENCES` est fixé. Seule
   `/api/meta/public` est ouverte ; elle publie `auth: { mode: "oidc", issuer, clientId, scope }` pour le
   client web. Les routes `/api/essai/**` n'existent pas.
 - **Identité** : identifiant de connexion lu dans la revendication `auth.user.claim` du modèle, à défaut
   `preferred_username` ; libellé dans `name` ; rôles dans `auth.rolesClaim` (chemin pointé admis), à
   défaut `roles`, sinon `realm_access.roles` (Keycloak). Seuls les rôles de l'application sont retenus.
 - **Refus** : `401` (`unauthenticated`, en-tête `WWW-Authenticate: Bearer`) sans jeton ou jeton refusé,
-  avec la raison ; `403`/`404` par les droits du modèle, comme à l'essai.
+  avec la raison en français dans `detail` (« jeton expiré », « émetteur inattendu », « audience inattendue »,
+  « signature invalide ou clé inconnue de l'émetteur », « jeton illisible », identifiant de connexion absent ;
+  la description anglaise de Spring reste dans `WWW-Authenticate`) ; `403`/`404` par les droits du modèle,
+  comme à l'essai. `WWW-Authenticate` annonce les métadonnées de la ressource protégée (RFC 9728,
+  `/.well-known/oauth-protected-resource`), qui nomment l'émetteur (`authorization_servers`).
 - **Web** : CORS fermé par défaut (`DEFAR_CORS_ORIGINES`), sans session ni cookie ni CSRF (jeton porteur),
-  en-têtes `Content-Security-Policy` (origine du fournisseur d'identité admise), `X-Frame-Options: DENY`,
-  `Referrer-Policy: same-origin`, `X-Content-Type-Options`, HSTS en HTTPS.
+  en-têtes `Content-Security-Policy` (origine du fournisseur d'identité admise en `connect-src`, `frame-src`
+  et `form-action`), `X-Frame-Options: DENY` et `frame-ancestors 'none'` partout sauf sur `/oidc/retour`,
+  encadrable par l'application seule (`SAMEORIGIN`, `frame-ancestors 'self'`) : le renouvellement silencieux
+  de la session y revient dans un cadre caché ; `Referrer-Policy: same-origin`, `X-Content-Type-Options`,
+  HSTS en HTTPS.
 - **Mode essai** : authentification Basic par persona, jeu d'essai, Flyway coupé (schéma recréé). Il refuse
   de démarrer si une configuration OIDC de production est présente (`DEFAR_OIDC_ISSUER`,
   `DEFAR_OIDC_JWK_SET_URI`, `spring.security.oauth2.resourceserver.jwt.*`) et l'annonce dans le journal
@@ -337,6 +345,7 @@ détaillées dans le README de l'application fabriquée) :
 | `DEFAR_OIDC_ISSUER` | émetteur des jetons (obligatoire hors essai) | — |
 | `DEFAR_OIDC_JWK_SET_URI` | clés de signature, si elles ne se découvrent pas par l'émetteur | — |
 | `DEFAR_OIDC_CLIENT_ID`, `DEFAR_OIDC_SCOPE`, `DEFAR_OIDC_AUDIENCES` | client public du navigateur, portée, audiences exigées | —, `openid profile`, — |
+| `DEFAR_OIDC_TOLERANCE` | écart d'horloge toléré sur `exp` et `nbf` | `60s` |
 | `DEFAR_CORS_ORIGINES` | origines admises (liste séparée par des virgules) | aucune |
 | `DEFAR_FICHIERS_STOCKAGE`, `DEFAR_FICHIERS_DOSSIER`, `DEFAR_FICHIERS_TAILLE_MAXIMALE` | fichiers en base ou sur disque, dossier partagé, taille admise | `base`, —, `12MB` |
 | `DEFAR_REPRISE` | période du traitement des échéances et événements en attente | `PT1M` |
@@ -344,6 +353,41 @@ détaillées dans le README de l'application fabriquée) :
 | `DEFAR_DELAI_ARRET` | délai de l'arrêt en douceur | `30s` |
 | `DEFAR_EN_TETES_MANDATAIRE` | `native` derrière un mandataire inverse (`X-Forwarded-*`) | `none` |
 | `DEFAR_JOURNAUX_FORMAT` | `ecs`, `logstash` ou `gelf` | `ecs` |
+
+### Keycloak
+
+Éprouvé contre Keycloak 26.8.2 (distribution officielle de Maven Central, mode dev, sans Docker) :
+
+```sh
+cibles/spring-react/outils/keycloak-local.sh demarrer                 # http://127.0.0.1:18280, admin/admin
+node cibles/spring-react/outils/parcours-keycloak.mjs                  # gestion-salles en production : 42 contrôles
+node cibles/spring-react/outils/parcours-keycloak.mjs --garder         # puis le client web sur http://127.0.0.1:18210
+node cibles/spring-react/outils/royaume-keycloak.mjs examples/conges -c examples/catalogue --sortie royaume.json
+cibles/spring-react/outils/keycloak-local.sh importer royaume.json
+```
+
+Le royaume (`royaume-keycloak.mjs`, depuis le modèle résolu) : les rôles de l'application en rôles du
+royaume ; un client confidentiel `<application>` (comptes de service, grant « password » réservé au royaume
+d'essai) ; un client public `<application>-web` (code d'autorisation, PKCE S256, retour
+`<origine>/oidc/retour`, origine web pour CORS) ; une audience `<application>` sur les deux ; un utilisateur
+par persona (`awa`…, mot de passe `defar-essai`). Ce qu'un vrai Keycloak demande et qu'un royaume de
+production doit reprendre :
+
+- **Identifiant de connexion** : Keycloak range les noms d'utilisateur en minuscules (`A001` deviendrait
+  `a001`). L'identifiant est porté par un attribut d'utilisateur (`login`, déclaré au profil d'utilisateur de
+  Keycloak 24 et suivants) et rendu dans `preferred_username` (ou `auth.user.claim`) par la portée `profile`.
+  Un mappeur au niveau du client ne suffit pas (à priorité égale, celui de la portée passe après et
+  l'emporte) et retirer `profile` du client fait refuser `scope=openid profile` (`invalid_scope`) : le royaume
+  déclare donc ses portées clientes en entier.
+- **Rôles** : `realm_access.roles` (portée `roles`), lus par défaut ; les rôles techniques de Keycloak et
+  ceux qui manquent au modèle sont ignorés.
+- **Client web** : l'origine exacte (port compris) dans les origines web du client, sinon l'échange du code
+  est bloqué par CORS (Keycloak admet `http://127.0.0.1` sur tout port en retour, RFC 8252, pas en CORS).
+- Un compte de service (client credentials) n'a pas d'identifiant de connexion : `401`.
+
+Vérifié dans Chromium (Playwright) avec le client web générique : connexion par la page de Keycloak, retour,
+appels d'API porteurs du jeton, renouvellement silencieux par cadre caché, déconnexion (session Keycloak
+fermée), aucune violation de la politique de contenu.
 
 ## Exploitation
 
@@ -401,8 +445,8 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 - Repli en mémoire des listes et des agrégats sur attribut calculé borné à 10 000 candidats.
 - Annuaire : `roleMembers` et les destinataires par rôle ne connaissent que les utilisateurs déjà vus
   (inscrits à leur premier appel authentifié, en mémoire, non persistés) ou déclarés par la configuration.
-- Non éprouvés ici : un vrai Keycloak (seulement des jetons signés par une clé de test et un JWKS local),
-  la politique CSP avec le client web dans un navigateur, l'image Docker et `compose.yaml` (pas de Docker).
+- Non éprouvés ici : l'image Docker et `compose.yaml` (pas de Docker) ; Keycloak en HTTPS derrière un
+  mandataire (seulement le mode dev en HTTP sur 127.0.0.1).
 
 ## Construire et vérifier
 

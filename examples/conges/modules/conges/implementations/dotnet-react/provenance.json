@@ -1,38 +1,66 @@
 {
   "conges:rules.absencesDuMois": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:50:19.995Z",
     "essais": 1,
-    "empreinte": "a1d722584da87783c19899ba470330a89ed28322cdddd140110aa890679de05a",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:50:19.993Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "c0f3e083a25b37e7f914a6a36bb814f2183805b7b92196101e214d5b29354686",
+    "relecture": null
   },
   "conges:entities.DemandeConge.attributes.joursOuvres": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:46:17.575Z",
     "essais": 1,
-    "empreinte": "4c5da4ab4ccde740b8ad141f33c5ec3f628eaa691ac6d8851ecb6b1d874cb649",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:46:17.572Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "df4e62c2802e346db92eeff296281c3a4c8e4c0428cb4b0955a74e5d006c3ee9",
+    "relecture": null
   },
   "conges:entities.SoldeConge.attributes.joursPris": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:47:30.590Z",
     "essais": 1,
-    "empreinte": "23419a5eace4356e10df1fe69ce7c93441ebd4c9bd1bd5632262a866ad50523a",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:47:30.586Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "8f259d58a705c8e39d0950d80adf1d2bd1fbc4098a6121a29d70ee30e3532ffc",
+    "relecture": null
   },
   "conges:rules.soldeSuffisant": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:49:04.029Z",
     "essais": 1,
-    "empreinte": "06f146796ef571a83a9215a45c66ce69a0442b1ec898d30bd85b25343728aca9",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:49:04.027Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "91e190c980b2db6f6a1661c6cf5a50bf0135e234777060a54a7db8f6aa4ac28a",
+    "relecture": null
   }
 }

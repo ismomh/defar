@@ -102,12 +102,12 @@ public static class ExtensionsDefar
         var essai = builder.Environment.IsEnvironment(EnvironnementEssai);
         if (essai)
         {
-            var oidc = VariablesOidc.Where(v => !string.IsNullOrEmpty(builder.Configuration[v] ?? Environment.GetEnvironmentVariable(v)))
+            var presente = VariablesOidc.Where(v => !string.IsNullOrEmpty(builder.Configuration[v] ?? Environment.GetEnvironmentVariable(v)))
                 .Concat(builder.Configuration.GetSection("Defar:Oidc").GetChildren().Where(c => !string.IsNullOrEmpty(c.Value)).Select(c => c.Path))
                 .ToList();
-            if (oidc.Count > 0)
+            if (presente.Count > 0)
                 throw new InvalidOperationException(
-                    $"mode essai refusé : une configuration OIDC de production est présente ({string.Join(", ", oidc)})");
+                    $"mode essai refusé : une configuration OIDC de production est présente ({string.Join(", ", presente)})");
         }
         if (string.IsNullOrWhiteSpace(options.ChaineConnexion))
             throw new InvalidOperationException("chaîne de connexion absente : ConnectionStrings:Defar ou DEFAR_PG");

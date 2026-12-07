@@ -1,7 +1,9 @@
 // Studio dans un navigateur (Playwright et un clone de wf, sinon ignoré) : conversation avec le moteur
 // simulé, vues métier de la proposition, acceptation dans un brouillon, publication ; étapes du brouillon
-// et retour en arrière ; vues « écran » et « droits » d'une proposition ; page « Besoin » (scénarios joués,
-// hypothèse confirmée) ; flux poussé ; parcours complet sur conges, sans rechargement et sans texte interprété.
+// et retour en arrière confirmé ; vues « écran » et « droits » d'une proposition (onglet « Modèle ») ; page
+// « Besoin » (scénarios joués, hypothèse confirmée, hypothèse rejetée avec son motif) ; flux poussé ; parcours
+// complet sur conges, sans rechargement et sans texte interprété ; menu latéral repliable (mémorisé, replié
+// d'office sur un téléphone) ; « Ce que verra l'utilisateur ».
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -39,6 +41,14 @@ function surveiller(page) {
   page.on('pageerror', (e) => problemes.push(e.message));
   return problemes;
 }
+/** Décide toutes les lignes à trancher de la revue ouverte : celles de `garder` gardées, les autres écartées. */
+async function trancher(page, garder = []) {
+  for (const indice of await page.locator('[data-point]').evaluateAll((els) => els.map((e) => Number(e.dataset.point)))) {
+    await page.locator(`[data-point="${indice}"] button`, { hasText: garder.includes(indice) ? 'Garder' : 'Écarter' }).click();
+  }
+}
+/** Ouvre l'onglet « Modèle » de la colonne de détail (vues métier). */
+const ongletModele = (page) => page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
 
 test('conversation, vues métier, brouillon et publication', { skip: raison }, async (t) => {
   const dossier = copie('gestion-salles');
@@ -51,7 +61,7 @@ test('conversation, vues métier, brouillon et publication', { skip: raison }, a
     const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
     const problemes = surveiller(page);
     await page.goto(`${studio.adresse}#/assistant`);
-    await page.getByText('Votre demande').first().waitFor();
+    await page.locator('wf-input[data-conv="demande"] textarea').waitFor();
     await page.locator('wf-input[data-conv="demande"] textarea').fill(DEMANDE);
     await page.locator('wf-button[data-action="conv-envoyer"]').click();
     await page.getByText('Conversation c1').waitFor();
@@ -61,18 +71,24 @@ test('conversation, vues métier, brouillon et publication', { skip: raison }, a
     assert.equal(await page.getByText('L\'assistant vous pose 1 question').count(), 1);
     assert.equal(await page.locator('.wf-broken').count(), 0);
 
-    await page.locator('wf-list').getByText('Proposition p1').click();
+    // La carte de la proposition mène à sa revue.
+    const carte = page.locator('[data-zone-conversation] a[data-carte-proposition="p1"]');
+    assert.match(await carte.textContent(), /1 point à trancher/);
+    await carte.click();
+    await page.locator('[data-ligne]').first().waitFor();
+    assert.equal(await page.evaluate(() => location.hash), '#/propositions/p1');
+    await ongletModele(page);
     await page.locator('[data-vues-metier]').waitFor();
     assert.equal(await page.locator('[data-vues-metier] wf-flow').count(), 2, 'diagramme avant et après');
     assert.ok(await page.locator('[data-vues-metier] wf-badge', { hasText: 'Ajouté' }).count() >= 1);
-    await page.locator('wf-checkbox[data-indice="4"] input').check();
+    await trancher(page, [4]);
     await page.locator('[data-actions-revue] wf-button[data-action="accepter-brouillon"]').first().click();
     await page.getByText('5 lignes écrites dans le brouillon b1').waitFor();
     assert.ok(!readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8').includes('MotifRejet'), 'rien dans le projet');
 
     await page.goto(`${studio.adresse}#/brouillon`);
     await page.getByText('Brouillon b1').first().waitFor();
-    await page.getByText('Le brouillon est valide').waitFor();
+    await page.getByText('Le brouillon est valide').first().waitFor();
     await page.locator('wf-button[data-action="brouillon-publier"]').click();
     await page.getByText('Brouillon b1 publié dans le projet').waitFor();
     assert.ok(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8').includes('MotifRejet'));
@@ -104,11 +120,22 @@ test('brouillon : étapes et retour en arrière', { skip: raison }, async (t) =>
     await page.goto(`${studio.adresse}#/brouillon`);
     const etapes = page.locator('[data-etapes]');
     await etapes.waitFor();
-    assert.match(await etapes.getAttribute('title'), /2 actives/);
+    assert.equal((await etapes.locator('[data-compte-etapes]').textContent()).trim(), '2 actives');
     await etapes.locator('wf-timeline').getByText('Étape 2 · proposition').waitFor();
     assert.equal(await etapes.getByText('Préciser le commentaire', { exact: false }).count(), 1);
     assert.equal(await etapes.locator('li.is-current').getByText('Étape 2').count(), 1, 'l\'étape 2 est l\'état actuel');
+    // Revenir demande une confirmation qui dit combien d'étapes seront retirées ; « Annuler » ne touche à rien.
     await etapes.locator('wf-button[data-action="brouillon-revenir"][data-etape="1"]').click();
+    const confirmation = page.locator('[data-confirmation-retour]');
+    await confirmation.waitFor();
+    assert.equal(await confirmation.getAttribute('role'), 'alertdialog');
+    assert.match(await confirmation.textContent(), new RegExp(`retire la dernière étape : étape 2 \\(proposition ${p2.id}\\)`));
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('wf-button')?.dataset.action), 'brouillon-revenir-confirmer', 'le focus va sur la confirmation');
+    await confirmation.locator('wf-button[data-action="brouillon-revenir-annuler"]').click();
+    await confirmation.waitFor({ state: 'detached' });
+    assert.match(readFileSync(domaine, 'utf8'), /Obligatoire si le motif/, 'annuler ne revient pas en arrière');
+    await etapes.locator('wf-button[data-action="brouillon-revenir"][data-etape="1"]').click();
+    await confirmation.locator('wf-button[data-action="brouillon-revenir-confirmer"]', { hasText: 'Revenir et retirer 1 étape' }).click();
     await page.getByText('Brouillon b1 revenu à l\'étape 1').waitFor();
     await page.getByText(`${p2.id} (en attente)`, { exact: false }).first().waitFor();
     assert.doesNotMatch(readFileSync(domaine, 'utf8'), /Obligatoire si le motif/, 'le brouillon a repris l\'état de l\'étape 1');
@@ -141,6 +168,11 @@ test('revue : vues « écran » et « droits »', { skip: raison }, async (t) =>
     const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
     const problemes = surveiller(page);
     await page.goto(`${studio.adresse}#/propositions/${p1.id}`);
+    await page.locator('[data-ligne]').first().waitFor();
+    // Les vues montrent le modèle après les lignes retenues : les points à trancher sont gardés.
+    await trancher(page, await page.locator('[data-point]').evaluateAll((els) => els.map((e) => Number(e.dataset.point))));
+    await ongletModele(page);
+    await page.locator('[data-vue-ecran="reservation-validation"] wf-specs li').nth(2).waitFor({ state: 'attached' });
     const ecran = page.locator('[data-vue-ecran="reservation-validation"]');
     await ecran.waitFor();
     // Version « après » affichée : le champ ajouté et le bouton renommé, dans un cadre wf-device.
@@ -164,7 +196,9 @@ test('revue : vues « écran » et « droits »', { skip: raison }, async (t) =>
     // Une proposition qui ne touche ni écran ni droit : aucune de ces vues.
     await page.goto(`${studio.adresse}#/propositions/${p2.id}`);
     await page.locator('[data-vue-ecran]').waitFor({ state: 'detached' });
-    await page.locator('[data-vues-metier] wf-card', { hasText: 'Réservation' }).first().waitFor();
+    await page.locator('[data-ligne]').first().waitFor();
+    await trancher(page, [0]); // l'aide du commentaire est une hypothèse : gardée
+    await page.locator('[data-vues-metier] wf-card', { hasText: 'Réservation' }).first().waitFor({ state: 'attached' });
     assert.equal(await page.locator('[data-vue-ecran], [data-vue-droits]').count(), 0);
     assert.deepEqual(problemes, []);
   } finally {
@@ -173,7 +207,7 @@ test('revue : vues « écran » et « droits »', { skip: raison }, async (t) =>
   }
 });
 
-test('page « Besoin » : scénarios joués, hypothèse confirmée', { skip: raison }, async (t) => {
+test('page « Besoin » : scénarios joués, hypothèse confirmée, hypothèse rejetée avec son motif', { skip: raison }, async (t) => {
   const dossier = copie('conges');
   const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
   const nav = await navigateur(t);
@@ -182,7 +216,8 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée', { skip: rai
     const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
     const problemes = surveiller(page);
     await page.goto(`${studio.adresse}#/besoin`);
-    await page.getByText('Énoncé du besoin').waitFor();
+    await page.getByRole('heading', { name: 'Besoin', exact: true }).waitFor();
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[list-check\]Besoin@#\/besoin\{19 à confirmer\}/, 'compteur réel du menu');
     await page.locator('wf-button[data-action="scenarios-jouer"]').click();
     await page.getByText('Scénarios joués le').waitFor({ timeout: 20000 });
     assert.ok(await page.getByText('26 verts, 0 rouges').count() === 1);
@@ -190,6 +225,23 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée', { skip: rai
     await page.locator('wf-button[data-action="hypothese-confirmer"][data-hypothese="H1"]').evaluate((b) => b.click());
     await page.getByText('Hypothèse H1 confirmée').waitFor();
     assert.match(readFileSync(join(dossier, 'requirements.json'), 'utf8'), /"id": "H1",[^}]*"status": "confirmed"/s);
+    // Rejet : le motif se saisit dans la ligne même ; « Annuler » referme sans rien écrire.
+    await page.locator('.wf-tab-btn', { hasText: 'Hypothèses' }).click();
+    await page.locator('wf-button[data-action="hypothese-rejet-saisir"][data-hypothese="H2"]').click();
+    const motif = page.locator('[data-rejet="H2"] wf-input[data-motif="H2"] input');
+    await motif.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('wf-input')?.dataset.motif), 'H2', 'le focus va dans le champ du motif');
+    await page.locator('wf-button[data-action="hypothese-rejet-annuler"]').click();
+    await page.locator('[data-rejet="H2"]').waitFor({ state: 'detached' });
+    await page.locator('wf-button[data-action="hypothese-rejet-saisir"][data-hypothese="H2"]').click();
+    await motif.fill('Ce cas n\'existe pas dans le service');
+    await page.locator('wf-button[data-action="hypothese-rejeter"][data-hypothese="H2"]').click();
+    await page.getByText('Hypothèse H2 rejetée').waitFor();
+    const h2 = JSON.parse(readFileSync(join(dossier, 'requirements.json'), 'utf8')).assumptions.find((h) => h.id === 'H2');
+    assert.equal(h2.status, 'rejected');
+    assert.equal(h2.rejectionReason, 'Ce cas n\'existe pas dans le service');
+    await page.locator('[data-hypothese-ligne="H2"] wf-button[data-action="hypothese-confirmer"]', { hasText: 'Confirmer malgré tout' }).waitFor();
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\{17 à confirmer\}/);
     assert.equal(await page.locator('.wf-broken').count(), 0);
     assert.deepEqual(problemes, []);
   } finally {
@@ -222,7 +274,8 @@ test('flux poussé : la page suit sans interroger, garde la saisie, se reconnect
     // Une proposition préparée hors du studio apparaît d'elle-même.
     const p1 = await assistant.proposer({ demande: 'Proposition venue du serveur MCP', perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) });
     await page.locator('wf-table').getByText('Proposition venue du serveur MCP').waitFor({ timeout: 5000 });
-    assert.ok(await page.locator('wf-sidebar').getAttribute('items').then((x) => x.includes(`Proposition ${p1.id}`)));
+    assert.ok(p1.id);
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /Propositions@#\/propositions\{!1\}/, 'compteur des propositions en attente');
 
     // Une saisie en cours n'est pas écrasée par un événement : le champ garde son texte et le focus.
     await page.goto(`${studio.adresse}#/nouvelle`);
@@ -233,8 +286,8 @@ test('flux poussé : la page suit sans interroger, garde la saisie, se reconnect
     await page.waitForTimeout(800);
     assert.equal(await champ.inputValue(), 'Je tape ma demande');
     assert.equal(await champ.evaluate((e) => document.activeElement === e), true, 'le focus est resté dans le champ');
-    await page.locator('wf-heading').first().click(); // le champ perd le focus : la page se met à jour
-    await page.waitForFunction(() => document.querySelector('wf-sidebar')?.getAttribute('items')?.includes('Proposition p2'));
+    await page.locator('.studio-entete h1').first().click(); // le champ perd le focus : la page se met à jour
+    await page.waitForFunction(() => document.querySelector('wf-sidebar')?.getAttribute('items')?.includes('Propositions@#/propositions{!2}'));
     assert.equal(await champ.inputValue(), 'Je tape ma demande', 'la saisie est gardée après la mise à jour');
 
     // La liaison tombe : repli par interrogation lente (badge), reconnexion, rattrapage de ce qui a changé.
@@ -282,10 +335,12 @@ test('parcours complet sur conges : demande, deux étapes, retour, publication, 
     await page.locator('wf-input[data-conv="demande"] textarea').fill(`Noter des observations${piege}`);
     await page.locator('wf-button[data-action="conv-envoyer"]').click();
     await page.getByText('Réponse de l\'assistant').waitFor({ timeout: 10000 });
-    await page.locator('[data-zone-conversation] wf-list').getByText('Proposition p1').waitFor();
+    await page.locator('[data-zone-conversation] a[data-carte-proposition="p1"]').waitFor();
 
     // 2. Acceptation dans un brouillon : étape 1.
-    await page.locator('[data-zone-conversation] wf-list').getByText('Proposition p1').click();
+    await page.locator('[data-zone-conversation] a[data-carte-proposition="p1"]').click();
+    await page.locator('[data-ligne]').first().waitFor();
+    await trancher(page, []); // les lignes signalées sont écartées, comme l'ancienne sélection d'office
     await page.locator('[data-actions-revue] wf-button[data-action="accepter-brouillon"]').first().click();
     await page.getByText('écrite dans le brouillon b1', { exact: false }).first().waitFor();
 
@@ -294,21 +349,22 @@ test('parcours complet sur conges : demande, deux étapes, retour, publication, 
     await aller('#/assistant');
     await page.locator('wf-input[data-conv="demande"] textarea').fill(`Encore des observations${piege}`);
     await page.locator('wf-button[data-action="conv-envoyer"]').click();
-    await page.locator('[data-zone-conversation] wf-list').getByText('Proposition p2').waitFor({ timeout: 10000 });
+    await page.locator('[data-zone-conversation] a[data-carte-proposition="p2"]').waitFor({ timeout: 10000 });
     await page.getByText('Réponse de l\'assistant').waitFor();
     await aller('#/brouillon');
     const etapes = page.locator('[data-etapes]');
     await etapes.waitFor();
-    assert.match(await etapes.getAttribute('title'), /1 active/);
+    assert.equal((await etapes.locator('[data-compte-etapes]').textContent()).trim(), '1 active');
     const acceptation = await appeler('/api/propositions/p2/accepter', {});
     assert.equal(acceptation.etape, 2);
-    await page.waitForFunction(() => /2 actives/.test(document.querySelector('[data-etapes]')?.getAttribute('title') ?? ''), null, { timeout: 5000 });
+    await page.waitForFunction(() => /2 actives/.test(document.querySelector('[data-compte-etapes]')?.textContent ?? ''), null, { timeout: 5000 });
     assert.equal(await etapes.locator('li.is-current').getByText('Étape 2').count(), 1);
     const domaineBrouillon = join(dossier, '.defar/brouillon/projet/modules/conges/domain.json');
     assert.match(readFileSync(domaineBrouillon, 'utf8'), /"observations2"/);
 
     // 4. Retour à l'étape 1 depuis la page.
     await etapes.locator('wf-button[data-action="brouillon-revenir"][data-etape="1"]').click();
+    await page.locator('wf-button[data-action="brouillon-revenir-confirmer"]').click();
     await page.getByText('Brouillon b1 revenu à l\'étape 1').waitFor();
     await page.locator('[data-etapes] wf-badge', { hasText: 'annulée le' }).waitFor();
     assert.equal(await page.locator('[data-etapes] li.is-current').getByText('Étape 1').count(), 1);
@@ -335,6 +391,123 @@ test('parcours complet sur conges : demande, deux étapes, retour, publication, 
       assert.equal(await page.locator('.wf-broken').count(), 0);
     }
     assert.ok(await page.getByText('Lien@javascript:window.__xss=2', { exact: false }).count() >= 1, 'la demande piégée s\'affiche comme du texte');
+    assert.deepEqual(problemes, []);
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office sur un téléphone', { skip: raison }, async (t) => {
+  const dossier = copie('gestion-salles', 'gestion-salles-menu');
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
+  const assistant = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
+  await assistant.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = surveiller(page);
+    await page.goto(studio.adresse);
+    await page.getByRole('heading', { name: 'À traiter' }).waitFor();
+    const menu = page.locator('wf-sidebar');
+    assert.equal(await menu.getAttribute('remember'), 'studio');
+    assert.equal(await menu.getAttribute('collapsible'), '');
+    // Groupes, icônes, compteurs réels (aucune anomalie, une proposition en attente).
+    assert.deepEqual(await menu.locator('.wf-sidebar-group').allTextContents(), ['Projet', 'Travail']);
+    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 7);
+    assert.equal((await menu.locator('.wf-sidebar-link', { hasText: 'Propositions' }).locator('.wf-sidebar-badge.is-alert').textContent()).trim(), '1');
+    assert.equal(await menu.locator('.wf-sidebar-link.is-active').getAttribute('aria-current'), 'page');
+    assert.equal(await page.locator('nav[aria-label="Fil d\'Ariane"]').count(), 1);
+    assert.equal(await page.locator('.wf-layout-sidebar nav[aria-label]').count(), 1, 'le menu est un repère nommé');
+
+    // Replier : icônes seules, chaque lien garde son nom (aria-label), état mémorisé.
+    const bascule = menu.locator('.wf-sidebar-toggle');
+    assert.equal(await bascule.getAttribute('aria-expanded'), 'true');
+    await bascule.click();
+    await menu.locator('.wf-sidebar.is-collapsed').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('wf-sidebar:studio')), '1');
+    assert.equal(await menu.locator('.wf-sidebar-toggle').getAttribute('aria-label'), 'Déplier le panneau');
+    const noms = await menu.locator('.wf-sidebar-link').evaluateAll((liens) => liens.map((a) => a.getAttribute('aria-label')));
+    assert.equal(noms.length, 7);
+    assert.ok(noms.every(Boolean), 'chaque icône a un nom accessible');
+    assert.ok(noms.includes('Vue d\'ensemble'));
+    assert.ok((await page.locator('.wf-layout-sidebar').boundingBox()).width <= 64, 'rail de 60 px');
+    // Le studio redessine la page à chaque vue : le repli tient, et après un rechargement aussi.
+    await menu.locator('.wf-sidebar-link[href="#/besoin"]').click();
+    await page.getByRole('heading', { name: 'Besoin', exact: true }).waitFor();
+    assert.equal(await menu.locator('.wf-sidebar.is-collapsed').count(), 1);
+    await page.reload();
+    await page.getByRole('heading', { name: 'Besoin', exact: true }).waitFor();
+    assert.equal(await menu.locator('.wf-sidebar.is-collapsed').count(), 1);
+    // Au clavier : Ctrl+\ déplie.
+    await page.keyboard.press('Control+Backslash');
+    await page.waitForFunction(() => localStorage.getItem('wf-sidebar:studio') === '0');
+    assert.equal(await menu.locator('.wf-sidebar.is-collapsed').count(), 0);
+
+    // Téléphone : rail d'icônes replié d'office (sans toucher à l'état mémorisé), pas de défilement horizontal ;
+    // déplié, le menu passe par-dessus le contenu, et se replie après avoir choisi une vue.
+    const mobile = await nav.newPage({ viewport: { width: 390, height: 800 } });
+    const problemesMobile = surveiller(mobile);
+    for (const ancre of ['#/', '#/propositions/p1', '#/besoin', '#/assistant', '#/brouillon', '#/nouvelle']) {
+      await mobile.goto(`${studio.adresse}${ancre}`);
+      await mobile.locator('wf-sidebar .wf-sidebar.is-collapsed').waitFor();
+      await mobile.waitForTimeout(200);
+      assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= 390), `pas de défilement horizontal (${ancre})`);
+    }
+    await mobile.goto(studio.adresse);
+    const menuMobile = mobile.locator('wf-sidebar');
+    await menuMobile.locator('.wf-sidebar.is-collapsed').waitFor();
+    assert.equal(await mobile.evaluate(() => localStorage.getItem('wf-sidebar:studio')), null);
+    await menuMobile.locator('.wf-sidebar-toggle').click();
+    await menuMobile.locator('.wf-sidebar:not(.is-collapsed)').waitFor();
+    assert.equal(await mobile.locator('.wf-layout-sidebar').evaluate((e) => getComputedStyle(e).position), 'fixed');
+    await menuMobile.locator('.wf-sidebar-link[href="#/assistant"]').click();
+    await mobile.locator('wf-input[data-conv="demande"]').waitFor();
+    await menuMobile.locator('.wf-sidebar.is-collapsed').waitFor();
+    assert.deepEqual([...problemes, ...problemesMobile], []);
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('revue : « Ce que verra l\'utilisateur », par persona, avec le jeu d\'essai', { skip: raison }, async (t) => {
+  const dossier = copie('gestion-salles', 'gestion-salles-apercu');
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
+  const assistant = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
+  const { id } = await assistant.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = surveiller(page);
+    await page.goto(`${studio.adresse}#/propositions/${id}`);
+    const zone = page.locator('[data-apercu]');
+    await zone.locator('[data-apercu-ecran]').first().waitFor({ timeout: 15000 });
+    assert.ok(await zone.isVisible(), 'onglet ouvert d\'office pour une proposition qui touche des écrans');
+    const refs = await zone.locator('[data-apercu-ecran]').evaluateAll((s) => s.map((x) => x.dataset.apercuEcran));
+    assert.equal(refs[0], 'reservations:reservation-validation', 'écran modifié directement, en premier');
+    assert.ok(refs.includes('reservations:reservation-detail'), 'écran d\'une entité modifiée');
+    assert.equal(await zone.locator('.studio-fenetre a[href]').count(), 0, 'liens désactivés');
+    assert.equal(await zone.locator('.studio-fenetre wf-marker, .studio-fenetre wf-note, .studio-fenetre wf-specs').count(), 0, 'sans annotations de maquette');
+    // Données du jeu d'essai : la réservation « Atelier budget » s'affiche dans sa fiche.
+    assert.equal(await zone.locator('[data-apercu-ecran="reservations:reservation-detail"] input').first().inputValue(), 'Atelier budget');
+    // L'hypothèse gardée change l'aide du commentaire ; écartée, elle disparaît de l'aperçu.
+    const aide = () => zone.getByText('Obligatoire si le motif est « autre »').count();
+    await page.locator('[data-point="4"] button', { hasText: 'Garder' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-apercu]')?.textContent.includes('Obligatoire si le motif est « autre »'), null, { timeout: 15000 });
+    await page.locator('[data-point="4"] button', { hasText: 'Écarter' }).click();
+    await page.waitForFunction(() => !document.querySelector('[data-apercu]')?.textContent.includes('Obligatoire si le motif est « autre »') && document.querySelector('[data-apercu-ecran]'), null, { timeout: 15000 });
+    assert.equal(await aide(), 0);
+    // Autre persona : l'aperçu est refait pour lui.
+    const options = await zone.locator('wf-select[data-persona] select option').allTextContents();
+    assert.ok(options.length >= 3, 'un choix par persona du jeu d\'essai');
+    const autre = options.find((o) => !/Fatou/.test(o) && !/ne voit aucun/.test(o));
+    await zone.locator('wf-select[data-persona] select').selectOption({ label: autre });
+    const nom = autre.replace(/ \(.*$/, '');
+    await page.waitForFunction((n) => document.querySelector('[data-apercu]')?.textContent.includes(`tel que le voit ${n}`), nom, { timeout: 15000 });
+    assert.equal(await page.locator('.wf-broken').count(), 0);
     assert.deepEqual(problemes, []);
   } finally {
     await nav.close();

@@ -99,10 +99,25 @@ public sealed partial class MoteurProcessus
 
     private sealed record EvenementEmis(string Id, string Evenement, int Version, string? Entite, string? Enregistrement, object? Charge, Instant Le);
 
+    /// <summary>Tentatives d'une livraison tuée par une erreur transitoire de la base (interblocage, sérialisation…).</summary>
+    public const int TentativesLivraison = 4;
+
+    /// <summary>
+    /// Dernière livraison abandonnée sur une erreur transitoire après <see cref="TentativesLivraison"/> tentatives
+    /// (l'événement reste à livrer : prochain appel ou reprise périodique) ; <c>null</c> après une livraison complète.
+    /// </summary>
+    public Exception? LivraisonInterrompue { get; private set; }
+
+    /// <summary>Pour les tests : appelé au début de chaque tentative de livraison d'un événement, dans sa transaction.</summary>
+    public Action<int>? AvantLivraison { get; set; }
+
     /// <summary>
     /// Livre les événements en attente, dans l'ordre d'émission, jusqu'à épuisement : chacun dans sa transaction, sous
     /// le verrou consultatif des livraisons (un livreur à la fois, même entre instances), marqué livré, ses réactions
-    /// faites chacune derrière un point de reprise.
+    /// faites chacune derrière un point de reprise. Une livraison tuée par une erreur transitoire (<c>40P01</c>,
+    /// <c>40001</c>, connexion perdue) est reprise (rien n'en avait été validé) ; si elle échoue encore, elle est
+    /// abandonnée sans erreur : l'action qui a émis l'événement est enregistrée et sa réponse n'en dépend pas
+    /// (docs/execution.md, « Événements »), l'événement reste à livrer.
     /// </summary>
     public void Livrer()
     {
@@ -114,14 +129,47 @@ public sealed partial class MoteurProcessus
             {
                 if (n >= MaxLivraisonsEnChaine)
                     throw new ErreurMoteur(500, "internal", $"plus de {MaxLivraisonsEnChaine} événements livrés en chaîne");
-                if (!moteur.Executer(Session.Systeme, LivrerUn)) return;
+                if (!LivrerUnAvecReprise()) break;
             }
+            LivraisonInterrompue = null;
+        }
+        catch (Exception e) when (Transitoire(e))
+        {
+            LivraisonInterrompue = e;
         }
         finally
         {
             EnLivraison.Value = false;
         }
     }
+
+    private bool LivrerUnAvecReprise()
+    {
+        for (var tentative = 1; ; tentative++)
+        {
+            try
+            {
+                return moteur.Executer(Session.Systeme, op =>
+                {
+                    AvantLivraison?.Invoke(tentative);
+                    return LivrerUn(op);
+                });
+            }
+            catch (Exception e) when (Transitoire(e) && tentative < TentativesLivraison)
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(25 * tentative * tentative + Random.Shared.Next(25)));
+            }
+        }
+    }
+
+    /// <summary>Erreur de la base qui tient au moment, pas à la livraison : interblocage, échec de sérialisation, connexion perdue.</summary>
+    public static bool Transitoire(Exception e) => e switch
+    {
+        Npgsql.PostgresException p => p.SqlState is Npgsql.PostgresErrorCodes.DeadlockDetected or Npgsql.PostgresErrorCodes.SerializationFailure
+                                      || p.IsTransient,
+        Npgsql.NpgsqlException n => n.IsTransient,
+        _ => false,
+    };
 
     private bool LivrerUn(Operation op)
     {

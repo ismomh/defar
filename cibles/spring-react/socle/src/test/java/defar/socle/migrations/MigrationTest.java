@@ -86,6 +86,33 @@ class MigrationTest {
     }
 
     @Test
+    void uneBaseCreeeAvantLAnnuairePersistantRecoitSaTableParLaMigrationSuivante() {
+        Modele v1 = modele(m -> { });
+        // Base créée par un socle d'avant l'annuaire persistant (tables du système en version 1).
+        jdbc.execute(Migration.initiale(Schema.de(v1, 1), "v1, socle d'avant").sql());
+        VerificationDeLaBase avant = VerificationDeLaBase.verifier(jdbc, Schema.de(v1));
+        assertEquals(List.of("table « defar_utilisateur » absente"), avant.ecarts());
+
+        // Même modèle : la migration suivante n'ajoute que la table de l'annuaire.
+        Migration suivante = Migration.suivante(Schema.de(v1, 1), Schema.de(v1), "v1, socle d'après");
+        assertEquals(1, suivante.automatiques());
+        assertEquals(List.of(), suivante.aDecider());
+        assertTrue(suivante.sql().contains("CREATE TABLE \"defar_utilisateur\" (\n  \"login\" text PRIMARY KEY,\n  \"libelle\" text,\n"
+                + "  \"roles\" jsonb NOT NULL,\n  \"premiere_connexion\" timestamptz NOT NULL,\n  \"derniere_connexion\" timestamptz NOT NULL\n);\n"), suivante.sql());
+        jdbc.update("INSERT INTO \"reservations_type_salle\" (\"id\", \"code\", \"libelle\") VALUES (gen_random_uuid(), 'R', 'Réunion')");
+        jdbc.execute(suivante.sql());
+        assertTrue(VerificationDeLaBase.verifier(jdbc, Schema.de(v1)).conforme());
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM \"reservations_type_salle\"", Integer.class), "données gardées");
+
+        // Avec un changement du modèle en même temps : les deux ajouts dans la même migration.
+        Migration avecModele = Migration.suivante(Schema.de(v1, 1), Schema.de(modele(MigrationTest::versionDeux)), "v2");
+        assertTrue(avecModele.sql().contains("CREATE TABLE \"defar_utilisateur\""));
+        assertTrue(avecModele.sql().contains("ADD COLUMN \"etage\" bigint"));
+        assertEquals(4, avecModele.automatiques());
+        assertTrue(Migration.suivante(Schema.de(v1), Schema.de(v1), "rien").vide(), "tables du système à jour : rien à migrer");
+    }
+
+    @Test
     void laMigrationSuivanteAppliqueLesAjoutsEtLaisseLeResteADecider() {
         Modele v1 = modele(m -> { });
         Modele v2 = modele(MigrationTest::versionDeux);

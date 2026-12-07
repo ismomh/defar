@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -21,6 +24,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.HeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -74,9 +78,13 @@ public class SecuriteAutoConfiguration {
                 throw new IllegalStateException("Aucun fournisseur d'identité n'est configuré : renseignez DEFAR_OIDC_ISSUER "
                         + "(et au besoin DEFAR_OIDC_JWK_SET_URI), ou démarrez une application d'essai avec le profil « essai ».");
             }
-            JOURNAL.info("Jetons porteurs acceptés de l'émetteur {} (clés : {}){}", reglages.issuer(),
+            JOURNAL.info("Jetons porteurs acceptés de l'émetteur {} (clés : {}){}, tolérance d'horloge {}", reglages.issuer(),
                     ReglagesOidc.present(reglages.jwkSetUri()) ? reglages.jwkSetUri() : "découverte OIDC",
-                    reglages.audiences().isEmpty() ? "" : ", audiences " + reglages.audiences());
+                    reglages.audiences().isEmpty() ? "" : ", audiences " + reglages.audiences(), reglages.tolerance());
+            if (!ReglagesOidc.present(reglages.clientId())) {
+                JOURNAL.warn("DEFAR_OIDC_CLIENT_ID n'est pas renseigné : l'interface web ne pourra pas ouvrir de session "
+                        + "(l'API reste servie aux porteurs de jetons).");
+            }
             return DecodeurDeJetons.de(reglages);
         }
 
@@ -89,9 +97,17 @@ public class SecuriteAutoConfiguration {
         SecurityFilterChain filtresDeProduction(HttpSecurity http, JwtDecoder decodeur, Modele modele, ReglagesOidc reglages,
                 CorsConfigurationSource cors) throws Exception {
             ReponsesDeSecurite refus = new ReponsesDeSecurite();
-            communs(http, cors, politiqueDeContenu(reglages.issuer()));
+            communs(http, cors, reglages.issuer());
             http.oauth2ResourceServer(serveur -> serveur
                     .jwt(jwt -> jwt.decoder(decodeur).jwtAuthenticationConverter(new ConversionDuJeton(modele)))
+                    // Métadonnées de la ressource protégée (RFC 9728), annoncées par WWW-Authenticate : le
+                    // fournisseur d'identité qui délivre les jetons acceptés.
+                    .protectedResourceMetadata(metadonnees -> metadonnees.protectedResourceMetadataCustomizer(m -> {
+                        m.resourceName(modele.app().libelle() != null ? modele.app().libelle() : modele.app().nom());
+                        if (ReglagesOidc.present(reglages.issuer())) {
+                            m.authorizationServer(reglages.issuer());
+                        }
+                    }))
                     .authenticationEntryPoint(refus));
             http.exceptionHandling(erreurs -> erreurs.authenticationEntryPoint(refus));
             http.authorizeHttpRequests(acces -> acces
@@ -115,7 +131,7 @@ public class SecuriteAutoConfiguration {
 
         @Bean
         SecurityFilterChain filtresDEssai(HttpSecurity http, CorsConfigurationSource cors) throws Exception {
-            communs(http, cors, politiqueDeContenu(null));
+            communs(http, cors, null);
             http.authorizeHttpRequests(acces -> acces.anyRequest().permitAll());
             return http.build();
         }
@@ -138,7 +154,8 @@ public class SecuriteAutoConfiguration {
         return sources;
     }
 
-    private static void communs(HttpSecurity http, CorsConfigurationSource cors, String politique) throws Exception {
+    private static void communs(HttpSecurity http, CorsConfigurationSource cors, String emetteur) throws Exception {
+        EntetesDeCadres cadres = new EntetesDeCadres(politiqueDeContenu(emetteur, false), politiqueDeContenu(emetteur, true));
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(basic -> basic.disable())
@@ -147,23 +164,51 @@ public class SecuriteAutoConfiguration {
                 .requestCache(cache -> cache.disable())
                 .cors(c -> c.configurationSource(cors))
                 .headers(entetes -> entetes
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(politique))
+                        .frameOptions(options -> options.disable())
+                        .addHeaderWriter(cadres)
                         .referrerPolicy(referent -> referent.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
-                        .frameOptions(cadres -> cadres.deny())
                         .httpStrictTransportSecurity(Customizer.withDefaults()));
     }
 
     /**
-     * Politique de contenu de l'interface web : tout vient de l'application, sauf l'émetteur des jetons,
-     * que l'interface appelle (découverte, jetons) et ouvre dans un cadre caché pour renouveler la session.
-     * Les styles en ligne sont admis : la bibliothèque de composants les produit.
+     * Chemin de retour du fournisseur d'identité dans l'interface web ({@code CHEMIN_DE_RETOUR} de
+     * {@code clients/web/src/session/oidc.ts}). Le renouvellement silencieux de la session y revient dans un
+     * cadre caché de l'interface elle-même : c'est la seule page que l'application accepte de voir encadrée,
+     * et seulement par elle-même.
      */
-    static String politiqueDeContenu(String emetteur) {
+    static final String CHEMIN_DE_RETOUR = "/oidc/retour";
+
+    /**
+     * {@code Content-Security-Policy} et {@code X-Frame-Options} : tout cadre interdit, sauf le chemin de
+     * retour, encadrable par l'application seule ({@code frame-ancestors 'self'}, {@code SAMEORIGIN}).
+     */
+    private record EntetesDeCadres(String politique, String politiqueDuRetour) implements HeaderWriter {
+        @Override
+        public void writeHeaders(HttpServletRequest requete, HttpServletResponse reponse) {
+            boolean retour = CHEMIN_DE_RETOUR.equals(requete.getRequestURI());
+            if (!reponse.containsHeader("Content-Security-Policy")) {
+                reponse.setHeader("Content-Security-Policy", retour ? politiqueDuRetour : politique);
+            }
+            if (!reponse.containsHeader("X-Frame-Options")) {
+                reponse.setHeader("X-Frame-Options", retour ? "SAMEORIGIN" : "DENY");
+            }
+        }
+    }
+
+    /**
+     * Politique de contenu de l'interface web : tout vient de l'application, sauf l'émetteur des jetons,
+     * que l'interface appelle (découverte, jetons) et ouvre dans un cadre caché pour renouveler la session ;
+     * ce cadre revient ensuite sur le chemin de retour de l'application ({@code frame-src 'self'}).
+     * Les styles en ligne sont admis : la bibliothèque de composants les produit.
+     *
+     * @param retour politique du chemin de retour : encadrable par l'application elle-même
+     */
+    static String politiqueDeContenu(String emetteur, boolean retour) {
         String origine = origine(emetteur);
         String connexions = Stream.of("'self'", origine).filter(s -> s != null).collect(Collectors.joining(" "));
         return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
-                + "connect-src " + connexions + "; frame-src " + (origine == null ? "'none'" : origine) + "; frame-ancestors 'none'; "
-                + "base-uri 'self'; form-action " + connexions + "; object-src 'none'";
+                + "connect-src " + connexions + "; frame-src " + (origine == null ? "'none'" : connexions) + "; "
+                + "frame-ancestors " + (retour ? "'self'" : "'none'") + "; base-uri 'self'; form-action " + connexions + "; object-src 'none'";
     }
 
     private static String origine(String adresse) {

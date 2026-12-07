@@ -6,7 +6,7 @@
     "essais": 1,
     "empreinte": "a8c0748cb7f8ca20123ba21e538395d43332e31f89b714215260846f766fe77f",
     "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "note": "Portage à la main de l'implémentation de référence (implementations/reference), hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur. Gardé ainsi à l'étape 4 : module du catalogue, que les scénarios des projets ne déclarent pas couvrir ; il se vérifie à sa publication dans le catalogue, où l'atelier devra le reprendre."
   },
   "rh-socle:rules.managerOf": {
     "auteur": "agent de code",
@@ -15,6 +15,6 @@
     "essais": 1,
     "empreinte": "2f465c612a1890cc62981b6cc7a471c75bb918dcbf88345e4af49bcb19fb98f1",
     "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "note": "Portage à la main de l'implémentation de référence (implementations/reference), hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur. Gardé ainsi à l'étape 4 : module du catalogue, que les scénarios des projets ne déclarent pas couvrir ; il se vérifie à sa publication dans le catalogue, où l'atelier devra le reprendre."
   }
 }

@@ -21,6 +21,7 @@ import { changementsDuBrouillon, etapeCourante, historiqueBrouillons } from '../
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
+import { apercuUtilisateur } from './apercu.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { pageStudio } from './page.js';
@@ -78,13 +79,23 @@ async function resumerPourLaPage(espace, session) {
       nom: f, label: espace.fichiers.get(`modules/${nom}/features/${f}/feature.json`)?.label ?? f, ecrans: d.fichiers.filter((x) => x.startsWith('screens/')).length,
     })),
     roles: Object.entries(m.roles).map(([ro, d]) => ({ nom: ro, label: d.label, fonctionnalites: d.fonctionnalites })),
+    // Cycles de vie (workflow.json des fonctionnalités) : libellé et nombre d'états, pour la vue d'ensemble.
+    cycles: Object.keys(m.fonctionnalites).map((f) => [f, espace.fichiers.get(`modules/${nom}/features/${f}/workflow.json`)]).filter(([, w]) => w).map(([f, w]) => ({
+      fonctionnalite: f, label: w.label ?? f, etats: new Set([w.initial, ...[].concat(w.final ?? []), ...(w.transitions ?? []).flatMap((t) => [...[].concat(t.from ?? []), t.to])].filter(Boolean)).size,
+    })),
   }));
+  const exigences = espace.fichiers.get('requirements.json');
   const { valide, anomalies } = await validerEspace(espace);
   const brouillon = session.brouillon();
   return {
     cible: session.cible(),
-    brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom, ouvert: brouillon.ouvert, propositions: brouillon.propositions } : null,
-    besoin: espace.fichiers.has('requirements.json'),
+    brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom, ouvert: brouillon.ouvert, propositions: brouillon.propositions, etapes: (brouillon.etapes ?? []).filter((e) => e.statut !== 'annulée').length } : null,
+    // Besoin (requirements.json) : compteurs du menu et de la vue d'ensemble ; null sans besoin décrit.
+    besoin: exigences ? {
+      exigences: (exigences.requirements ?? []).length,
+      hypotheses: (exigences.assumptions ?? []).length,
+      aConfirmer: (exigences.assumptions ?? []).filter((h) => (h.status ?? 'toConfirm') === 'toConfirm').length,
+    } : null,
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
     modules,
     validation: {
@@ -171,7 +182,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   /** Vues métier d'une proposition : enregistrées à sa décision, sinon calculées sur l'espace courant. */
   function vuesDe(id, indices = null) {
     const p = session.proposition(id);
-    if (p.vues && indices === null) return p.vues;
+    if (p.vues && (indices === null || p.statut !== 'en attente')) return p.vues;
     const ops = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
     const espace = session.actualiser();
     try {
@@ -180,6 +191,30 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     } catch (e) {
       return { entites: [], workflows: [], ecrans: [], droits: [], indisponible: `les opérations ne s'appliquent plus à l'état courant (${e.message})` };
     }
+  }
+
+  /**
+   * « Ce que verra l'utilisateur » d'une proposition en attente, pour les lignes retenues (toutes sans
+   * `indices`) et un persona du jeu d'essai. Les derniers aperçus sont gardés (même état, mêmes lignes, même persona).
+   */
+  const apercus = new Map();
+  async function apercuDe(id, indices, persona) {
+    const p = session.proposition(id);
+    if (p.statut !== 'en attente') return { indisponible: 'la proposition est décidée : l\'aperçu ne porte que sur une proposition en attente' };
+    const espace = session.actualiser();
+    const cle = JSON.stringify([empreinteEspace(espace), id, indices, persona]);
+    if (apercus.has(cle)) return apercus.get(cle);
+    const ops = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
+    let r;
+    try {
+      const { espace: apres } = appliquerOperations(espace, ops);
+      r = await apercuUtilisateur(apres, vuesMetier(espace, apres), { catalogue, persona });
+    } catch (e) {
+      r = { indisponible: `les lignes retenues ne s'appliquent pas à l'état courant (${e.message})` };
+    }
+    apercus.set(cle, r);
+    if (apercus.size > 8) apercus.delete(apercus.keys().next().value);
+    return r;
   }
 
   /** Décision de l'analyste sur une hypothèse : une proposition de source « analyste », acceptée aussitôt. */
@@ -194,6 +229,15 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return { proposition: p.id, ...r };
   }
 
+  /** Lignes retenues passées dans l'adresse (?indices=0,2 ; vide : aucune) ; null si absentes (toutes). */
+  function indicesDe(req) {
+    const v = new URL(req.url, 'http://127.0.0.1').searchParams.get('indices');
+    if (v === null) return null;
+    const indices = v.split(',').filter((x) => x.trim() !== '').map(Number);
+    if (indices.some((i) => !Number.isInteger(i) || i < 0)) throw new ErreurHttp(400, 'indices illisibles : des entiers séparés par des virgules sont attendus');
+    return indices;
+  }
+
   async function api(methode, chemin, req) {
     if (methode === 'GET' && chemin === '/api/projet') return resumerPourLaPage(session.actualiser(), session);
     if (methode === 'GET' && chemin === '/api/propositions') return session.propositions();
@@ -205,7 +249,12 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     let m = /^\/api\/propositions\/(p\d+)$/.exec(chemin);
     if (methode === 'GET' && m) return session.proposition(m[1]);
     m = /^\/api\/propositions\/(p\d+)\/vues$/.exec(chemin);
-    if (methode === 'GET' && m) return vuesDe(m[1]);
+    if (methode === 'GET' && m) return vuesDe(m[1], indicesDe(req));
+    m = /^\/api\/propositions\/(p\d+)\/apercu$/.exec(chemin);
+    if (methode === 'GET' && m) {
+      session.proposition(m[1]);
+      return apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null);
+    }
     m = /^\/api\/propositions\/(p\d+)\/(accepter|refuser)$/.exec(chemin);
     if (methode === 'POST' && m) {
       const corps = await lireCorps(req);
@@ -341,7 +390,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErreurHttp(405, 'méthode non permise');
       if (chemin === '/' || chemin === '/index.html') return envoyer(res, 200, pageStudio({ baseWf }), TYPES['.html']);
-      if (chemin === '/studio.js' || chemin === '/studio.css') return envoyer(res, 200, readFileSync(new URL(`.${chemin}`, ICI)), TYPES[extname(chemin)]);
+      if (chemin === '/studio.js' || chemin === '/studio.css' || chemin === '/interface.js') return envoyer(res, 200, readFileSync(new URL(`.${chemin}`, ICI)), TYPES[extname(chemin)]);
       if (chemin.startsWith('/wf/') && libLocale) {
         const f = fichierSous(libLocale, chemin.slice(4));
         if (f) return envoyer(res, 200, readFileSync(f), TYPES[extname(f)] ?? 'application/octet-stream');

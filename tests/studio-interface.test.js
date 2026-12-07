@@ -1,0 +1,308 @@
+// Studio, direction « Atelier » (docs/design/studio-atelier/) : règles d'interface sans navigateur
+// (src/studio/interface.js lu par node:vm : menu latéral, lignes à trancher, confirmation d'un retour en
+// arrière), contrastes des jetons du thème, et API servie à la page (aperçu « Ce que verra l'utilisateur »,
+// vues des lignes retenues, résumé du projet pour les compteurs du menu). Les parcours dans un navigateur
+// sont dans studio.test.js et studio-pages.test.js.
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { demarrerStudio } from '../src/studio/serveur.js';
+import { ouvrirSession } from '../src/assistant/outils.js';
+import { DEMANDE, OPERATIONS, PERIMETRE } from './studio-exemple.js';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+const CATALOGUE = join(racine, 'examples/catalogue');
+
+/** interface.js tel que la page le charge (script classique qui pose globalThis.defarStudio). */
+function chargerInterface() {
+  const contexte = vm.createContext({});
+  vm.runInContext(readFileSync(join(racine, 'src/studio/interface.js'), 'utf8'), contexte, { filename: 'interface.js' });
+  return contexte.defarStudio;
+}
+const S = chargerInterface();
+/** Résultats venus du contexte vm : comparés après passage par JSON (autres prototypes). */
+const json = (v) => JSON.parse(JSON.stringify(v));
+
+// Proposition d'exemple : quatre lignes dans le périmètre, une hypothèse, une ligne hors de la demande.
+const PROPOSITION = {
+  statut: 'en attente',
+  lignes: [
+    { indice: 0, signalements: [] }, { indice: 1, signalements: [] }, { indice: 2, signalements: [] }, { indice: 3, signalements: [] },
+    { indice: 4, signalements: ['ajouté par hypothèse'] }, { indice: 5, signalements: ['hors périmètre'] },
+  ],
+};
+
+describe('menu latéral (wf-sidebar)', () => {
+  const projet = { validation: { erreurs: 0, avertissements: 2 }, besoin: { exigences: 15, hypotheses: 19, aConfirmer: 19 }, brouillon: { id: 'b1', etapes: 2 } };
+  const propositions = [{ statut: 'en attente' }, { statut: 'en attente' }, { statut: 'acceptée' }];
+
+  test('groupes, icônes, liens et compteurs réels ; l\'entrée active est marquée', () => {
+    assert.deepEqual(json(S.itemsMenu({ projet, propositions, conversation: { statut: 'en cours' }, vue: 'revue' })), [
+      '# Projet',
+      '[grid]Vue d\'ensemble@#/',
+      '[list-check]Besoin@#/besoin{19 à confirmer}',
+      '[warning]Anomalies@#/anomalies{2}',
+      '# Travail',
+      '[message]Assistant@#/assistant{en cours}',
+      '*[inbox]Propositions@#/propositions{!2}',
+      '[git-branch]Brouillon@#/brouillon{2 étapes}',
+      '[plus]Saisir une proposition@#/nouvelle',
+    ]);
+  });
+
+  test('sans rien à signaler : pas de compteur inventé ; des erreurs passent en pastille d\'alerte', () => {
+    const vide = json(S.itemsMenu({ projet: { validation: { erreurs: 0, avertissements: 0 }, besoin: null, brouillon: null }, propositions: [], vue: 'accueil' }));
+    assert.equal(vide[1], '*[grid]Vue d\'ensemble@#/');
+    assert.equal(vide[2], '[list-check]Besoin@#/besoin');
+    assert.equal(vide[3], '[warning]Anomalies@#/anomalies{0}');
+    assert.equal(vide[5], '[message]Assistant@#/assistant');
+    assert.equal(vide[6], '[inbox]Propositions@#/propositions');
+    assert.equal(vide[7], '[git-branch]Brouillon@#/brouillon');
+    const erreurs = json(S.itemsMenu({ projet: { validation: { erreurs: 3, avertissements: 1 } }, vue: 'anomalies' }));
+    assert.equal(erreurs[3], '*[warning]Anomalies@#/anomalies{!3}');
+    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[7], '[git-branch]Brouillon@#/brouillon{1 étape}');
+  });
+
+  test('wf avant 0.11 : ni compteurs (non lus) ni nouvelles icônes', () => {
+    const items = json(S.itemsMenu({ projet, propositions, vue: 'besoin', compteurs: false, icones: 'anciennes' }));
+    assert.ok(items.every((x) => !x.includes('{')));
+    assert.deepEqual(items.filter((x) => !x.startsWith('#')).map((x) => x.match(/\[(\w[\w-]*)\]/)[1]), ['home', 'check', 'warning', 'mail', 'inbox', 'copy', 'plus']);
+    assert.equal(items[2], '*[check]Besoin@#/besoin');
+  });
+
+  test('libellés protégés : « | », « @ », « { » et les marques de tête restent du texte', () => {
+    assert.equal(S.entreeMenu('Achats | ventes @ 2027 {brouillon}'), 'Achats \\| ventes \\@ 2027 \\{brouillon}');
+    assert.equal(S.entreeMenu('*Important'), '\\*Important');
+    assert.equal(S.entreeMenu('# titre'), '\\# titre');
+    assert.equal(S.entreeMenu('[x] case'), '\\[x] case');
+    assert.equal(S.entreeMenu('sur\ndeux lignes'), 'sur deux lignes');
+  });
+});
+
+describe('revue : lignes à trancher', () => {
+  test('cochées d\'office : les lignes du périmètre seulement ; une proposition décidée n\'a rien à cocher', () => {
+    assert.deepEqual([...S.selectionInitiale(PROPOSITION)], [0, 1, 2, 3]);
+    assert.deepEqual([...S.selectionInitiale({ ...PROPOSITION, statut: 'acceptée' })], []);
+    assert.equal(S.aTrancher({ signalements: ['suppression'] }), true);
+    assert.equal(S.aTrancher({ signalements: [] }), false);
+  });
+
+  test('« Accepter » reste inactif tant qu\'un point attend sa décision', () => {
+    const selection = S.selectionInitiale(PROPOSITION);
+    let r = S.etatRevue(PROPOSITION, selection, {});
+    assert.equal(r.pret, false);
+    assert.equal(r.raison, 'à trancher');
+    assert.deepEqual(json(r.points), [4, 5]);
+    assert.deepEqual(json(r.enAttente), [4, 5]);
+    assert.equal(r.libelle, 'Tranchez les 2 points en attente');
+    assert.equal(r.attente, '2 sur 2 en attente de votre décision');
+    r = S.etatRevue(PROPOSITION, selection, { 4: 'garder' });
+    assert.equal(r.pret, false);
+    assert.equal(r.libelle, 'Tranchez le point en attente');
+    assert.equal(r.attente, '1 sur 2 en attente de votre décision');
+    r = S.etatRevue(PROPOSITION, selection, { 4: 'garder', 5: 'ecarter' });
+    assert.equal(r.pret, true);
+    assert.equal(r.raison, null);
+    assert.deepEqual(json(r.retenues), [0, 1, 2, 3, 4], 'retenues : cochées et gardées, dans l\'ordre');
+    assert.equal(r.libelle, '5 lignes retenues sur 6');
+    assert.equal(r.attente, 'tout est tranché');
+  });
+
+  test('tout écarté et tout décoché : rien à accepter ; une seule ligne retenue se dit au singulier', () => {
+    const r = S.etatRevue(PROPOSITION, new Set(), { 4: 'ecarter', 5: 'ecarter' });
+    assert.equal(r.pret, false);
+    assert.equal(r.raison, 'rien retenu');
+    assert.equal(r.libelle, '0 ligne retenue sur 6');
+    assert.equal(S.etatRevue(PROPOSITION, new Set([2]), { 4: 'ecarter', 5: 'ecarter' }).libelle, '1 ligne retenue sur 6');
+  });
+
+  test('sans ligne signalée : prêt d\'office ; une décision inconnue ne compte pas comme tranchée', () => {
+    const p = { statut: 'en attente', lignes: [{ indice: 0, signalements: [] }, { indice: 1, signalements: [] }] };
+    const r = S.etatRevue(p, S.selectionInitiale(p), {});
+    assert.equal(r.pret, true);
+    assert.equal(r.attente, '');
+    assert.equal(S.etatRevue(PROPOSITION, S.selectionInitiale(PROPOSITION), { 4: 'peut-être', 5: 'garder' }).raison, 'à trancher');
+  });
+
+  test('proposition décidée : jamais prête', () => {
+    const r = S.etatRevue({ ...PROPOSITION, statut: 'acceptée' }, new Set([0]), { 4: 'garder', 5: 'garder' });
+    assert.equal(r.pret, false);
+    assert.equal(r.raison, 'décidée');
+  });
+});
+
+describe('brouillon : confirmation d\'un retour en arrière', () => {
+  const etapes = [
+    { numero: 1, statut: 'active', proposition: 'p1' },
+    { numero: 2, statut: 'active', proposition: 'p2' },
+    { numero: 3, statut: 'annulée', proposition: 'p3' },
+    { numero: 4, statut: 'active', proposition: 'p4' },
+  ];
+
+  test('dit combien d\'étapes seront retirées, lesquelles, et ce que deviennent leurs propositions', () => {
+    const c = S.confirmationRetour({ etapes, courante: 4, cible: 1 });
+    assert.equal(c.retirees, 2, 'l\'étape déjà annulée ne compte pas');
+    assert.deepEqual(json(c.numeros), [2, 4]);
+    assert.equal(c.texte, 'Revenir à l\'étape 1 retire les 2 dernières étapes : étape 2 (proposition p2), étape 4 (proposition p4). Elles restent consultables dans l\'historique ; la proposition de l\'étape 2 repasse en attente, les suivantes deviennent périmées.');
+  });
+
+  test('une étape : au singulier ; retour à l\'étape courante : rien de retiré', () => {
+    const une = S.confirmationRetour({ etapes, courante: 4, cible: 2 });
+    assert.equal(une.retirees, 1);
+    assert.equal(une.texte, 'Revenir à l\'étape 2 retire la dernière étape : étape 4 (proposition p4). Elle reste consultable dans l\'historique, et sa proposition repasse en attente.');
+    assert.equal(S.confirmationRetour({ etapes, courante: 4, cible: 4 }).texte, 'Revenir à l\'étape 4 ne retire aucune étape.');
+    assert.equal(S.confirmationRetour({ etapes, courante: 2, cible: 0 }).retirees, 2);
+  });
+});
+
+describe('thème « atelier » : contrastes (WCAG AA, 4,5:1 pour le texte)', () => {
+  const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
+  const bloc = css.match(/\[data-wf-theme~="atelier"\]\s*\{([^}]*)\}/)[1];
+  const jetons = Object.fromEntries([...bloc.matchAll(/--([\w-]+):\s*(#[0-9A-Fa-f]{6})/g)].map(([, n, v]) => [n, v]));
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contraste = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+  // Texte → fond, tels que les règles du studio les associent.
+  const PAIRES = [
+    ['wf-fg', 'wf-bg'], ['wf-fg', 'wf-subtle'], ['wf-fg', 'studio-panneau'], ['wf-fg', 'studio-actif'], ['wf-fg', 'studio-point'],
+    ['wf-muted', 'wf-bg'], ['wf-muted', 'studio-panneau'], ['wf-muted', 'studio-detail'], ['wf-muted', 'studio-point'],
+    ['studio-texte-3', 'studio-panneau'], ['studio-texte-3', 'studio-survol'],
+    ['wf-primary-fg', 'wf-primary'], ['studio-accent-texte', 'wf-bg'], ['studio-accent-texte', 'studio-detail'],
+    ['wf-success', 'wf-success-bg'], ['wf-warning', 'wf-warning-bg'], ['wf-error', 'wf-error-bg'], ['wf-info', 'wf-info-bg'],
+    ['studio-ajoute', 'wf-bg'], ['studio-modifie', 'wf-bg'], ['studio-modifie', 'studio-point'], ['studio-hypothese', 'studio-point'],
+    ['wf-error', 'wf-bg'],
+  ];
+  for (const [texte, fond] of PAIRES) {
+    test(`${texte} sur ${fond}`, () => {
+      assert.ok(jetons[texte] && jetons[fond], `jetons ${texte} et ${fond} déclarés`);
+      const c = contraste(jetons[texte], jetons[fond]);
+      assert.ok(c >= 4.5, `${jetons[texte]} sur ${jetons[fond]} : ${c.toFixed(2)}:1`);
+    });
+  }
+});
+
+describe('API servie à la page', () => {
+  let temporaire;
+  before(() => { temporaire = mkdtempSync(join(tmpdir(), 'defar-test-studio-interface-')); });
+  after(() => { rmSync(temporaire, { recursive: true, force: true }); });
+
+  async function ouvrir(nom, exemple = 'gestion-salles') {
+    const dossier = join(temporaire, nom);
+    cpSync(join(racine, 'examples', exemple), dossier, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
+    const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE });
+    const appeler = async (methode, chemin, corps) => {
+      const r = await fetch(studio.base + chemin, { method: methode, headers: { 'x-defar-jeton': studio.jeton, ...(corps !== undefined ? { 'content-type': 'application/json' } : {}) }, body: corps !== undefined ? JSON.stringify(corps) : undefined });
+      return { status: r.status, corps: await r.json().catch(() => null) };
+    };
+    return { dossier, studio, appeler };
+  }
+
+  test('page : thème atelier choisi d\'office, interface.js servi avant studio.js', async () => {
+    const { studio } = await ouvrir('page');
+    try {
+      const html = await (await fetch(studio.base)).text();
+      assert.match(html, /<html lang="fr" data-wf-theme="atelier" data-wf-themes="atelier">/);
+      assert.match(html, /<body class="studio-app">/);
+      assert.ok(html.indexOf('/interface.js') > 0 && html.indexOf('/interface.js') < html.indexOf('/studio.js'));
+      const script = await fetch(`${studio.base}/interface.js`);
+      assert.equal(script.status, 200);
+      assert.match(script.headers.get('content-type'), /javascript/);
+      assert.match(await script.text(), /defarStudio/);
+    } finally {
+      await studio.fermer();
+    }
+  });
+
+  test('résumé du projet : compteurs du besoin, étapes du brouillon, cycles de vie', async () => {
+    const { studio, appeler } = await ouvrir('resume-conges', 'conges');
+    try {
+      const { corps } = await appeler('GET', '/api/projet');
+      assert.deepEqual(corps.besoin, { exigences: 15, hypotheses: 19, aConfirmer: 19 });
+      assert.equal(corps.brouillon, null);
+      assert.ok(corps.modules[0].cycles.length >= 1);
+      assert.ok(corps.modules[0].cycles.every((c) => c.fonctionnalite && c.label && c.etats > 0));
+      const ouvert = await appeler('POST', '/api/brouillon/ouvrir', {});
+      assert.equal(ouvert.status, 200);
+      assert.equal((await appeler('GET', '/api/projet')).corps.brouillon.etapes, 0);
+    } finally {
+      await studio.fermer();
+    }
+    const sans = await ouvrir('resume-salles');
+    try {
+      assert.equal((await sans.appeler('GET', '/api/projet')).corps.besoin, null, 'sans requirements.json, pas de compteur');
+    } finally {
+      await sans.studio.fermer();
+    }
+  });
+
+  test('vues et aperçu des lignes retenues (?indices=) ; liste vide, liste invalide, proposition décidée', async () => {
+    const { dossier, studio, appeler } = await ouvrir('apercu');
+    try {
+      const assistant = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
+      const { id } = await assistant.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
+      const liste = (await appeler('GET', '/api/propositions')).corps;
+      assert.equal(liste.find((p) => p.id === id).aTrancher, 2, 'nombre de lignes à trancher dans la liste');
+
+      // Vues : toutes les lignes (sans indices), ou seulement les retenues.
+      const toutes = (await appeler('GET', `/api/propositions/${id}/vues`)).corps;
+      const perimetre = (await appeler('GET', `/api/propositions/${id}/vues?indices=0,1,2,3`)).corps;
+      const aide = (v) => JSON.stringify(v).includes('Obligatoire si le motif est « autre »');
+      assert.equal(aide(toutes), true);
+      assert.equal(aide(perimetre), false, 'l\'hypothèse non retenue n\'est pas dans les vues');
+      assert.ok(perimetre.ecrans.some((e) => e.ecran === 'reservation-validation'));
+      const rien = (await appeler('GET', `/api/propositions/${id}/vues?indices=`)).corps;
+      assert.deepEqual([rien.entites.length, rien.ecrans.length], [0, 0]);
+      assert.equal((await appeler('GET', `/api/propositions/${id}/vues?indices=0,x`)).status, 400);
+      assert.equal((await appeler('GET', `/api/propositions/${id}/apercu?indices=-1`)).status, 400);
+
+      // Aperçu : écrans touchés, directs d'abord, rendus pour un persona, sans lien ni annotation.
+      const a = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3`)).corps;
+      assert.ok(a.personas.length >= 3);
+      assert.ok(a.personas.every((p) => p.id && p.label && Array.isArray(p.roles) && Number.isInteger(p.visibles)));
+      assert.equal(a.ecrans[0].ref, 'reservations:reservation-validation');
+      assert.equal(a.ecrans[0].direct, true);
+      assert.equal(a.ecrans[0].nature, 'modification');
+      assert.ok(a.ecrans.some((e) => !e.direct && e.nature === 'indirect'), 'écrans d\'une entité modifiée');
+      assert.ok(a.personas.find((p) => p.id === a.persona).visibles > 0, 'persona choisi : il voit un écran touché');
+      assert.ok(a.horloge);
+      for (const e of a.ecrans) {
+        assert.doesNotMatch(e.html, /href=/, `aucun lien (${e.ref})`);
+        assert.doesNotMatch(e.html, /<wf-(marker|note|specs)\b/, `aucune annotation de maquette (${e.ref})`);
+        assert.doesNotMatch(e.html, /<script|javascript:/i);
+      }
+      assert.match(a.ecrans.find((e) => e.ref === 'reservations:reservation-detail').html, /Atelier budget/, 'données du jeu d\'essai');
+      // L'hypothèse gardée apparaît dans l'aperçu (aide du commentaire).
+      const garde = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3,4`)).corps;
+      assert.equal(garde.ecrans.some((e) => e.html.includes('Obligatoire si le motif est « autre »')), true);
+      assert.equal(a.ecrans.some((e) => e.html.includes('Obligatoire si le motif est « autre »')), false);
+      // Persona demandé : un persona qui ne voit pas l'écran de validation ne l'a pas, et le sait.
+      const autre = a.personas.find((p) => p.id !== a.persona);
+      const vu = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3&persona=${encodeURIComponent(autre.id)}`)).corps;
+      assert.equal(vu.persona, autre.id);
+      assert.equal(vu.caches.length, vu.touches - autre.visibles, 'les écrans touchés qu\'il ne voit pas sont nommés');
+      assert.equal(vu.ecrans.length, autre.visibles);
+      // Rien de retenu : aucun écran touché.
+      const vide = (await appeler('GET', `/api/propositions/${id}/apercu?indices=`)).corps;
+      assert.equal(vide.touches, 0);
+      assert.deepEqual(vide.ecrans, []);
+
+      // L'acceptation garde son contrat : la liste des lignes retenues.
+      const acceptee = await appeler('POST', `/api/propositions/${id}/accepter`, { indices: [0, 1, 2, 3, 4] });
+      assert.equal(acceptee.status, 200);
+      assert.equal(acceptee.corps.acceptees, 5);
+      const decidee = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0`)).corps;
+      assert.ok(decidee.indisponible, 'une proposition décidée n\'a plus d\'aperçu');
+      // Ses vues restent celles figées à la décision, quels que soient les indices demandés.
+      assert.equal(aide((await appeler('GET', `/api/propositions/${id}/vues?indices=`)).corps), true);
+    } finally {
+      await studio.fermer();
+    }
+  });
+});

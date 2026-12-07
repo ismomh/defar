@@ -49,6 +49,8 @@ public final class Nommage {
     public static final String TABLE_NOTIFICATIONS = "defar_notification";
     public static final String TABLE_ECHECS = "defar_echec";
     public static final String TABLE_FICHIERS = "defar_fichier";
+    /** Annuaire de la production : les utilisateurs qui se sont présentés avec un jeton valide. */
+    public static final String TABLE_UTILISATEURS = "defar_utilisateur";
 
     private static final int LONGUEUR_MAXIMALE = 63;
     private static final int LONGUEUR_EMPREINTE = 8;

@@ -373,7 +373,7 @@ function champ(corps, ctx) {
   const commun = {
     label,
     required: m.required && membres.length === 1 ? true : undefined,
-    hint: corps.hint ?? m.description,
+    hint: corps.hint ?? m.help ?? m.description,
   };
   // Champ non modifiable : readonly (valeur lisible, cadre en tirets) sur wf-input et wf-select ; disabled sur wf-switch.
   const desactive = lectureSeule ? true : undefined;

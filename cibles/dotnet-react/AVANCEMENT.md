@@ -19,7 +19,11 @@ cibles/dotnet-react/outils/tester.sh --filter Vecteur        # arguments passés
 cibles/dotnet-react/outils/essai.sh gestion-salles          # à l'essai sur http://127.0.0.1:18301 (suivi-achats 18302, conges 18303)
 npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue --url http://127.0.0.1:18301
 npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue \
-  --cible ./cibles/dotnet-react/cible.js --sortie /tmp/fab-gs          # rangs 0 à 5 (assemble, publie, démarre)
+  --cible dotnet-react --sortie /tmp/fab-gs                            # rangs 0 à 5 (assemble, publie, démarre)
+npm run implementer -- examples/gestion-salles --catalogue examples/catalogue --cible dotnet-react \
+  --element reservations:rules.pasDeChevauchement --agent "claude -p --permission-mode acceptEdits \
+  --allowedTools 'Read,Write,Edit,Glob,Grep,Bash(node:*),Bash(npm:*),Bash(dotnet:*)' --output-format json"
+npm run scenarios -- examples/conges --catalogue examples/catalogue --cible dotnet-react --ilot <fichier.cs>  # îlot seul
 cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-construire] [--details] [--sans-processus]
 ```
 
@@ -32,12 +36,15 @@ cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-co
 - Chaque hôte compile les îlots de son application (et ceux de `rh-socle`) ; `RegistreIlots` refuse au démarrage
   un îlot que le modèle ne déclare pas.
 
-- `npm run fabriquer -- … --cible ./cibles/dotnet-react/cible.js --sortie <dossier>` : `cible.js` assemble le projet
-  .NET de l'application dans `<dossier>/application` (csproj qui référence le **projet** du socle, `Program.cs`,
-  `appsettings*.json`, `defar/modele.json` + `essai.json`, îlots `.cs` des modules dans `Ilots/<Module>/`,
-  `fabrication.json`), le publie (`dotnet publish -c Release -o publication`), le démarre sur un port libre
+- `npm run fabriquer -- … --cible dotnet-react --sortie <dossier>` (la cible se désigne par son nom depuis l'étape 4) :
+  `cible.js` fait le paquet NuGet du socle s'il a changé (`paquets/`, version `0.1.0-local.h<empreinte>`), puis
+  assemble l'application dans `<dossier>/application` depuis `gabarit/` (csproj qui référence le **paquet**
+  `Defar.Socle`, `nuget.config` relatif vers `paquets/` copié à côté, `Program.cs`, `appsettings*.json`,
+  `Dockerfile`, `compose.yaml`, `README.md`, `defar/modele.json` + `essai.json`, îlots dans `Ilots/<Module>/`,
+  `wwwroot/` depuis `clients/web/dist` s'il est construit, migrations `migrations/V<n>__….sql`, `fabrication.json`
+  avec les versions), le publie (`dotnet publish -c Release -o publication`), le démarre sur un port libre
   (`ASPNETCORE_ENVIRONMENT=Essai`, base `defar_dotnet_<application>` de la grappe locale créée si besoin, schéma
-  `fabrication` recréé ; `DEFAR_PG` l'emporte) et attend `/sante`. Une minute environ par application.
+  `fabrication` recréé ; `DEFAR_PG` l'emporte) et attend `/sante`. 20 à 30 s par application.
 - `outils/comparer-avec-reference.sh [<application>]` (`gestion-salles` par défaut, `suivi-achats`, `conges` ; ports
   `DEFAR_PORT_REFERENCE` et `DEFAR_ESSAI_PORT`) lance la référence (18300) et l'hôte d'essai (18301), puis
   `cibles/spring-react/outils/comparer-reference.mjs --messages-libres` (outil commun aux cibles, paramétré par
@@ -53,7 +60,8 @@ cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-co
   `node bin/resoudre.js examples/<app> --catalogue examples/catalogue` (Node 20+), sauf si `DEFAR_MODELES`
   désigne un dossier qui contient déjà `<app>/modele.json`.
 - Intégration continue : job « Cible dotnet-react » de `.github/workflows/ci.yml` (PostgreSQL 16 en service,
-  `actions/setup-dotnet` 10.0.x, `dotnet test`).
+  `actions/setup-dotnet` 10.0.x, `outils/tester.sh`, fabrication des trois applications, bons de livraison en
+  artefact `bons-de-livraison-dotnet-react`), sur le modèle du job `spring-react`.
 
 ## Organisation
 
@@ -66,7 +74,11 @@ cibles/dotnet-react/outils/comparer-avec-reference.sh [<application>] [--sans-co
 | `applications/gestion-salles/`, `suivi-achats/`, `conges/` | hôtes d'essai minimaux (`Program.cs` : `AddDefar()`, `MapDefar()`) ; chacun compile les îlots `examples/<app>/modules/*/implementations/dotnet-react/*.cs` et ceux de `rh-socle` |
 | `socle/Defar.Ilots.Exemples/` | bibliothèque qui compile tous les îlots des exemples, pour les tests (`IlotsDesExemples.Pour(modele, sauf…)`) |
 | `outils/essai.sh` | lance un hôte à l'essai (18301, 18302, 18303) ; `essai-gestion-salles.sh` en est un raccourci |
-| `cible.js` | contrat de cible : nom, îlots (`<module>/implementations/dotnet-react/*.cs`, casse Pascal), contrat des îlots par usage ; `assembler`, `construire`, `demarrer` **minimaux mais réels** depuis l'étape 2 (référence au projet du socle, pas de gabarit complet, de migrations, d'interface web ni d'OIDC : étape 4) ; pas de `verifierIlot` |
+| `cible.js` | contrat de cible complet (étape 4) : nom, îlots (`<module>/implementations/dotnet-react/*.cs`, casse Pascal), contrat des îlots par usage, `ilotsIntegres`, `verifierIlot`, `assembler` (paquet du socle, gabarit, modèle, îlots, interface web, migrations), `construire`, `demarrer` ; exporte aussi `versionDuSocle`, `preparerSocle`, `rendre`, `classeDeLIlot` |
+| `gabarit/` | projet d'une application fabriquée (`{{…}}` rendus par `cible.js`) : `Application.csproj`, `Program.cs`, `nuget.config`, `Directory.Build.props`, `appsettings*.json`, `Dockerfile`, `compose.yaml`, `gitignore`, `README.md` |
+| `paquets/` | dépôt NuGet local du socle (`dotnet pack`, ignoré par git) ; `DEFAR_DOTNET_PAQUETS` le remplace |
+| `outils/migrations/` | outil en ligne de commande qui écrit les migrations par `Defar.Socle.Migrations` (`initiale`, `suivante`) ; appelé par `cible.js` |
+| `outils/verification-ilot/` | projet qui compile un îlot seul (et ses aides du même dossier) contre le socle : `verifierIlot` |
 | `outils/comparer-avec-reference.sh` | comparaison différentielle avec la référence sur une application (`gestion-salles` par défaut, `suivi-achats`, `conges` ; 18300 contre 18301) |
 
 Espaces de noms du socle (homologues des paquetages du socle Java) :
@@ -83,6 +95,8 @@ Espaces de noms du socle (homologues des paquetages du socle Java) :
 | `Defar.Socle.Api` | `Routeur` (table des routes indépendante d'ASP.NET, ordre corps illisible `400` → `404 → 405 → 401`, erreurs → RFC 9457), `Requete`/`Reponse`/`EcritureJson`, `IAuthentification`/`SansAuthentification`, `ApiDefar` (toutes les routes du contrat hors workflow), `Meta` (`/api/meta/public`, `session`, `app`), `OpenApi` (+ `OpenApiCommun.json` embarqué : chemins et schémas communs relevés sur la référence) |
 | `Defar.Socle.Essai` | `ModeEssai` : authentification Basic par persona (identifiant ou login), points `/api/essai/*` (personas, réinitialiser, resoudre, horloge, evenement, observer, journaux, non-implementes) |
 | `Defar.Socle.Configuration` | `AddDefar()`/`MapDefar()` : `OptionsDefar` (section `Defar`, `ConnectionStrings:Defar` ou `DEFAR_PG`, `DEFAR_CORS_ORIGINES`), lecture de `defar/modele.json` (+ `essai.json`), garde du mode essai, en-têtes de sécurité, CORS, route attrape-tout `/api/{**reste}` et `/sante` vers le `Routeur` |
+| `Defar.Socle.Migrations` | `Migration` (initiale, suivante : additions d'office, le reste « À DÉCIDER » en commentaire), `ExecutantMigrations` (table `defar_migration`, empreintes, verrou consultatif), `VerificationBase` (catalogue PostgreSQL comparé au schéma déduit du modèle) |
+| `Defar.Socle.Securite` | `AuthentificationOidc` (`JwtBearer` : émetteur, JWKS `file:` ou `http(s):`, audiences ; rôles du jeton, annuaire), `OptionsOidc`, `PersonneConfiguree` |
 | `Defar.Socle.Ilots` | interfaces des parties à implémenter par usage (`IIlotValidation`, `IIlotCondition`, `IIlotCalcul`, `IIlotFiltre`, `IIlotApprobateur`, `IIlotReaction`, `IIlotApi`, `IDonneesIlot` avec écritures, `ContexteIlot`), attribut `[Ilot("module:chemin")]`, `RegistreIlots` (recensement par réflexion, défaut de l'usage à l'essai et consignation, `ErreurPartieAbsente` → `500 not-implemented` hors essai) |
 
 ## Étape 0 — Mise en place (terminée)
@@ -257,6 +271,69 @@ Choix de la cible :
 - Notifications : `inApp` seul servi par `/api/notifications`, les plus récentes d'abord ; nombres
   `1 234,5` (espace fine insécable U+202F, virgule, trois décimales au plus), dates `jj/MM/aaaa`, instants
   `jj/MM/aaaa HH:mm` dans le fuseau de l'application.
+
+## Étape 4 — Production et assemblage (terminée)
+
+Écrite depuis `docs/fabrication.md` (« contrat des cibles »), `docs/cibles/spring-react.md` (« Migrations »,
+« Sécurité », « Exploitation ») et `contrat-api.md` (« Authentification »), sur le modèle de
+`cibles/spring-react/cible.js`.
+
+- **`cible.js` complet** : la cible se désigne par son nom (`--cible dotnet-react`). `assembler` valide et résout le
+  projet, fait le paquet du socle s'il a changé, réécrit la sortie en gardant `bin/`, `obj/`, `publication/` et
+  `migrations/` (l'historique), rend le gabarit, copie le paquet dans `<sortie>/application/paquets/`, le modèle,
+  les îlots (`Ilots/<Module>/`) et l'interface web (`clients/web/dist` → `wwwroot/`, si construite), écrit la
+  migration de la version et `fabrication.json` (versions du socle, du SDK, du cadre et des dépendances du socle ;
+  îlots ; migrations ; décisions en attente). `construire` publie en Release ; `demarrer` lance l'application à
+  l'essai (schéma `fabrication`) ou en production (`ASPNETCORE_ENVIRONMENT=Production`, variables de
+  `environnement`). `verifierIlot` contrôle l'espace de noms `Defar.Ilots…` et l'attribut `[Ilot("…")]`, puis
+  compile l'îlot seul contre le socle (`outils/verification-ilot`, avec les fichiers d'aide du même dossier :
+  `.cs` sans `[Ilot]`), en 2 s environ.
+- **Conditionnement** : paquet NuGet local `Defar.Socle` (`dotnet pack` dans `paquets/`), version
+  `0.1.0-local.h<12 premiers chiffres de l'empreinte SHA-256 des sources du socle et de Directory.Build.props>` :
+  toute modification du socle change la version, le cache NuGet ne sert jamais un paquet périmé ; les anciens
+  paquets locaux sont retirés. L'application fabriquée porte son `nuget.config` (source `paquets/` relative,
+  `packageSourceMapping` : `Defar.*` depuis `paquets/`, le reste depuis nuget.org) : elle se construit hors du dépôt.
+  Gabarit : `Application.csproj` (`Sdk.Web`, `StaticWebAssetsEnabled=false`, `defar/**` et `migrations/*.sql`
+  publiés), `Program.cs` (`AddDefar()`, `MapDefar()`), `appsettings.json` (journaux JSON, schéma `{{schema}}`),
+  `appsettings.Essai.json`, `Dockerfile` à deux étages (SDK 10 → `aspnet:10.0`, utilisateur `app`, port 8080),
+  `compose.yaml` (PostgreSQL 16 + application, variables `DEFAR_PG` et `DEFAR_OIDC_*`), `README.md` (configuration,
+  migrations, décisions en attente). Image et Compose **non vérifiés** (pas de démon Docker ici).
+- **Migrations** (proposition, sur le principe du socle Java, `spring-react.md`, « Migrations ») : `V1__initiale.sql`
+  (schéma complet), puis `V<n+1>__version_<x_y_z>.sql` à chaque modèle qui change le schéma, comparé au modèle de
+  la dernière migration (`V<n>.modele.json`, gardé dans l'historique). Appliqué d'office : tables, colonnes
+  facultatives ou à valeur par défaut, index, clés étrangères ajoutées ou retirées, codes d'énumération ajoutés,
+  obligation retirée. Laissé en commentaire `-- À DÉCIDER : <raison>` avec le SQL proposé : table ou colonne
+  retirée (avec l'indice d'un renommage quand une colonne du même type apparaît), type changé, colonne obligatoire
+  sans défaut, obligation ajoutée, défaut changé, code retiré, cible d'une clé étrangère ou clé primaire changée,
+  langue du tri changée. Exécution au démarrage (hors essai) par `ExecutantMigrations` : table `defar_migration`
+  (version, nom, empreinte SHA-256, date), verrou consultatif, refus d'une migration modifiée après application,
+  manquante ou hors d'ordre ; puis `VerificationBase` compare le catalogue PostgreSQL au schéma déduit du modèle
+  (tables, colonnes, types, obligation, codes, index uniques, clés étrangères, collation) et refuse de démarrer sur
+  un écart (table ou colonne en trop, index non unique manquant : avertissements). `Defar:AppliquerMigrations`
+  et `Defar:VerifierBase` (vrais par défaut) les désactivent.
+- **OIDC** : `AuthentificationOidc` (`Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.15) vérifie le jeton dans
+  la couche HTTP et passe le verdict au routeur (`Requete.Jeton`), qui garde l'ordre `404 → 405 → 401`. Émetteur,
+  JWKS (`file:` ou `http(s):`), audiences, client et portée par `Defar:Oidc:*` ou `DEFAR_OIDC_ISSUER`,
+  `DEFAR_OIDC_JWK_SET_URI`, `DEFAR_OIDC_AUDIENCES`, `DEFAR_OIDC_CLIENT_ID`, `DEFAR_OIDC_SCOPE`. Identifiant :
+  `auth.user.claim`, sinon `preferred_username` ; libellé : `name` ; rôles : écart 49 ; schéma OpenAPI `oidc` : écart 52. Refus en `401` avec la
+  raison en français (expiré, pas encore valide, émetteur, audience, signature, illisible, clés indisponibles,
+  identifiant absent). En production, sans émetteur, le démarrage est refusé (sauf `Defar:SansAuthentification`).
+  **Annuaire** (approbateurs `{ role }`, `roleMembers`, destinataires par rôle, libellés) : personnes de
+  `Defar:Annuaire` et utilisateurs déjà présentés avec un jeton valide (écart 50), en mémoire comme le socle Java.
+  `/api/meta/public` sert `oidc: { mode, issuer, clientId, scope }`. Hors essai : CSP (avec l'origine de
+  l'émetteur), HSTS en HTTPS, interface web servie depuis `wwwroot/` avec repli sur `index.html`. Tests avec clés
+  RSA et JWKS en fichier, jetons signés (`HoteProductionTests`). OIDC contre un vrai fournisseur : **non vérifié**.
+- **Îlots par l'atelier** : ‹ATELIER›
+- **Reprise de la livraison** : une livraison tuée par une erreur transitoire (`40P01`, `40001`, `IsTransient`) est
+  reprise jusqu'à 4 fois (attente croissante) ; au-delà, elle est abandonnée sans erreur (`LivraisonInterrompue`,
+  consigné par `ReprisePeriodique`) : l'action reste acquise, sa réponse n'en dépend pas, l'événement reste à
+  livrer (écart 51).
+- **Intégration continue** : job `dotnet-react` étendu (client PostgreSQL, `outils/tester.sh`, fabrication des
+  trois applications par `--cible dotnet-react`, bons de livraison en artefact).
+
+Vérifié (décembre 2026) :
+
+‹VERIFIE›
 
 ## Étape 5, partie 1 — Rattrapage du contrat du calendrier et de l'assistant (terminée)
 
@@ -538,6 +615,39 @@ Choix de la cible pour ces points (dans la lettre de la spécification) : messag
 à approbation dans `_allowed.unavailable` des valeurs par défaut, « Vous ne pouvez pas déclencher « L » » ; résumé
 OpenAPI de la validation d'une étape, « Validation d'une étape : <titre de l'écran> ».
 
+Écarts de l'étape 4 (production et assemblage) :
+
+48. **Revendication de l'identifiant de connexion.** `contrat-api.md` dit « la revendication configurée,
+    `preferred_username` par défaut » sans dire où elle se configure ; le manifeste admet `auth.user.claim`, mais
+    `modele-resolu.md` ne disait pas s'il passe au modèle résolu. **Correction** : `modele-resolu.md` (`auth.user`
+    est recopié tel quel du manifeste et peut porter `claim`). Le chargeur du socle lit `UtilisateurAuth.Claim`.
+49. **Rôles et vérification du jeton.** « Les rôles applicatifs sont lus dans le jeton » ne disait ni dans quelle
+    revendication, ni ce que devient un rôle que l'application ne déclare pas, ni ce que vérifie le serveur.
+    **Correction** : `contrat-api.md`, « Authentification » : revendication `auth.rolesClaim` (chemin pointé
+    admis), à défaut `roles`, sinon `realm_access.roles` (Keycloak) ; liste de textes ou texte seul ; rôles non
+    déclarés ignorés ; signature, émetteur, dates et audience (si configurée) vérifiés ; jeton refusé ou sans
+    identifiant de connexion : `401` avec la raison dans `detail`.
+50. **Annuaire de la production.** Rien ne disait qui sont les membres d'un rôle hors essai (approbateurs
+    `{ role }`, `roleMembers`, destinataires par rôle) ni le libellé d'un identifiant sans fiche. **Correction** :
+    `contrat-api.md`, « Authentification » : les utilisateurs déclarés par la configuration et ceux qui se sont
+    déjà présentés avec un jeton valide (libellé : revendication `name` ; rôles : ceux du dernier jeton). Tenu en
+    mémoire (comme le socle Java), pour que le schéma de la base reste celui de l'autre cible.
+51. **Livraison tuée par une erreur transitoire.** `execution.md` ne disait rien d'une livraison qui échoue pour
+    une raison qui ne tient pas à l'événement (interblocage entre deux livreurs, échec de sérialisation, connexion
+    perdue), alors que l'action est déjà validée. **Correction** : `execution.md`, « Événements » : une cible qui
+    livre après la validation reprend la livraison ; si elle échoue encore, l'action reste acquise, sa réponse
+    n'en dépend pas (jamais de `500` pour une action enregistrée) et l'événement reste à livrer.
+52. **Schéma de sécurité de l'OpenAPI hors essai** (point ouvert depuis l'étape 1). `contrat-api.md` disait « le
+    jeton porteur sinon » sans nommer le schéma : la cible servait `bearer`, le socle Java (lu après le constat)
+    `oidc`, avec une autre description. **Correction** : `contrat-api.md`, « Document OpenAPI » : schéma `essai`
+    (Basic) à l'essai, `oidc` (`http`, `bearer`, `bearerFormat` `JWT`, « Jeton porteur OIDC ») sinon, avec leur
+    forme exacte ; la cible s'y range.
+
+Choix de la cible (dans la lettre de `spring-react.md`, « Migrations », repris pour dotnet-react) : historique des
+migrations dans la table `defar_migration` du schéma de l'application (le socle Java emploie celle de Flyway) ;
+une base ne passe donc pas d'une cible à l'autre sans reprise de cette table. Le reste du schéma est le même
+(`SchemaSql`, comparé au socle Java à l'étape 1).
+
 Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs) :
 
 - **Précision d'un instant sous la milliseconde** : la référence calcule en nombres binaires (deux instants à
@@ -546,7 +656,7 @@ Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs
   `2027-01-01T00:00:00.000Z` (UTC, à la milliseconde) ; `docs/expressions.md` le dit maintenant et la cible
   s'y range. *Réglé à l'étape 2* — écriture des dates-heures servies par l'API : écart 6.
 - *Réglé au contrôle de sortie de l'étape 2* — **messages d'erreur** : écart 21.
-- **Schéma de sécurité OpenAPI hors essai** (`bearer`) : invérifiable, la référence ne tourne qu'à l'essai.
+- *Réglé à l'étape 4* — **schéma de sécurité OpenAPI hors essai** : écart 52.
 - **Casse hors de l'ASCII courant** : `in` minuscule par `ToLowerInvariant`, qui laisse `İ` (U+0130) tel
   quel, alors que la référence (`toLowerCase`) en fait `i̇` : `{"in": ["i", "İstanbul"]}` vaut vrai en JS,
   faux ici. Non fixé par la spécification.
@@ -755,9 +865,17 @@ Points ouverts laissés par la relecture :
   signale).
 - Hôte : un projet `Sdk.Web` qui inclut des `.cs` hors de son dossier (îlots) par `<Compile Include>` ; les
   fichiers `defar/` et `publication/` y sont ignorés par git.
-- `cible.js` assemble dans le dossier de sortie un `.csproj` dont la `ProjectReference` vers le socle est un
-  **chemin absolu** (le dossier de sortie est quelconque) : à remplacer par un paquet NuGet à l'étape 4. Il garde
-  `bin/`, `obj/`, `publication/` d'un assemblage à l'autre (publication incrémentale).
+- `cible.js` assemble un `.csproj` qui référence le **paquet** `Defar.Socle` (dépôt local `paquets/`, version tirée
+  de l'empreinte des sources) : ne jamais réutiliser un numéro de version local pour un socle modifié (le cache
+  NuGet garderait l'ancien). Il garde `bin/`, `obj/`, `publication/` et **`migrations/`** d'un assemblage à l'autre :
+  vider la sortie efface l'historique des migrations (la suivante redevient une `V1__initiale.sql`).
+- Migrations : `V<n>.modele.json` est le modèle que sert `V<n>__….sql` ; ne pas l'éditer. Une migration appliquée
+  ne se modifie plus (empreinte contrôlée au démarrage) : trancher les « À DÉCIDER » **avant** de livrer.
+- `IAuthentification.Authentifier(Requete)` reçoit la requête entière (verdict du jeton dans `Requete.Jeton`,
+  posé par `AuthentificationOidc.Verifier` dans la couche HTTP) : le routeur seul décide du `401`, après `404` et
+  `405`.
+- En production (`ASPNETCORE_ENVIRONMENT` autre qu'`Essai`), l'application refuse de démarrer sans émetteur OIDC,
+  et sur une base qui s'écarte du modèle : pour un essai local hors mode essai, `Defar__SansAuthentification=true`.
 - `demarrer` (chaîne de fabrication) lance l'hôte en `Essai` sur le schéma `fabrication` (et non `essai`) d'une
   base `defar_dotnet_<application>` créée au besoin dans la grappe locale (`postgres-local.sh`) : il recrée ce
   schéma à chaque démarrage. `DEFAR_PG` et `Defar__Schema` le remplacent.
@@ -768,9 +886,9 @@ Points ouverts laissés par la relecture :
 - `--sans-processus` retire `_allowed.transitions`, `_allowed.unavailable` et `_approval`, et classe les
   réponses sur un enregistrement attendu par un approbateur : depuis l'étape 3, le script ne le passe plus que sur
   demande.
-- Tous les îlots des exemples (`PasDeChevauchement`, `SameStructureAs`, ceux de l'étape 3) sont portés à la main
-  depuis la référence, hors atelier, holdouts non cachés (consigné dans `provenance.json`) : l'atelier devra les
-  reprendre (étape 4). Après modification d'un îlot, régénérer l'empreinte de son `provenance.json`.
+- Les îlots des trois applications sont réécrits par l'atelier (étape 4) ; ceux de `rh-socle` (`ManagerOf`,
+  `SameStructureAs`) et l'aide `Outils.cs` de `conges` restent portés à la main (consigné dans `provenance.json`).
+  Après modification d'un îlot, régénérer l'empreinte de son `provenance.json` (le bon de livraison la contrôle).
 - Dans `suivi-achats` et `conges`, les identifiants de connexion des personas sont des matricules (`A001`…), pas
   leurs noms : dans les tests, `P("fatou").Login`, jamais `"fatou"`.
 - `ReprisePeriodique` ne fait rien quand l'horloge est figée (essai, tests) : les échéances s'y traitent par
@@ -820,13 +938,13 @@ Points ouverts laissés par la relecture :
 - **Étape 5, partie 1** : faite (voir la section). Reste de l'étape 5 : client mobile ; jouer contre le socle Java
   les sondes ajoutées à l'outil commun (assistant de `suivi-achats`, composition mal formée à la modification,
   `step` entouré de blancs, corps blanc avant la résolution, `q` fait de blancs, regroupement sur `phone`/`url`) et
-  y reporter les écarts 42 à 47 s'il en a ; rejouer la fabrication à la nouvelle tête.
-- **Étape 4** : conditionnement (paquet NuGet du socle au lieu du chemin absolu, gabarit), `verifierIlot` et îlots
-  par l'atelier (tous ceux des exemples sont portés à la main, holdouts visibles), migrations d'une version du modèle
-  à l'autre, OIDC (le `securitySchemes` `bearer` de l'OpenAPI hors essai est à confronter au socle Java ; annuaire
-  des approbateurs `{ role }`), interface web ; nouvelle tentative d'une livraison tuée par une erreur transitoire.
-- Rejouer la fabrication (`npm run fabriquer … --cible ./cibles/dotnet-react/cible.js`) à la nouvelle tête : non
-  rejouée à la relecture (les scénarios et la comparaison l'ont été).
+  y reporter les écarts 42 à 47 s'il en a (la fabrication a été rejouée à l'étape 4).
+- **Étape 4** : faite (voir la section). Reste, non vérifiable ici ou hors du périmètre : OIDC contre un vrai
+  fournisseur (Keycloak : `cibles/spring-react/outils/keycloak-local.sh` existe côté Java), image de conteneur et
+  Compose (pas de démon Docker), hébergement IIS ou Windows ; reprise par l'atelier des îlots de `rh-socle` à la
+  publication du catalogue ; migrations : renommage d'un attribut (aujourd'hui « À DÉCIDER », alors que le
+  renommage est une opération tracée de l'outillage, `docs/edition.md`, qui pourrait le dire à la migration) ;
+  annuaire persistant si le porteur le souhaite (aujourd'hui en mémoire, comme le socle Java).
 - Sonder le socle Java sur D19 (échéances) et D20 (ordre de livraison).
 - Points ouverts à trancher dans la spécification : ceux de la relecture de l'étape 2 (*write skew* sur
   `pasDeChevauchement`, oracle d'existence de `…/validate`, lisibilité du `field` d'une règle dans un filtre, filtre

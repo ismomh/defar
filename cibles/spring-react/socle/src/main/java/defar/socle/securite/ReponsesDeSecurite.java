@@ -38,16 +38,45 @@ final class ReponsesDeSecurite implements AuthenticationEntryPoint {
         reponse.getOutputStream().write(Json.ecrire(new Probleme(401, "unauthenticated", detail).enJson()).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Raison du refus : celle du socle si c'est lui qui refuse, sinon la description de l'erreur OAuth 2. */
-    private static String raison(AuthenticationException refus) {
+    /**
+     * Raison du refus : celle du socle si c'est lui qui refuse ; sinon, en français, la nature de l'écart
+     * relevé par Spring Security ou Nimbus (dont la description, en anglais, reste dans
+     * {@code WWW-Authenticate}).
+     */
+    static String raison(AuthenticationException refus) {
         for (Throwable cause = refus; cause != null; cause = cause.getCause()) {
             if (cause instanceof IdentiteIllisible illisible) {
                 return illisible.getMessage();
             }
         }
-        if (refus instanceof OAuth2AuthenticationException oauth && oauth.getError().getDescription() != null) {
-            return oauth.getError().getDescription();
+        String description = refus instanceof OAuth2AuthenticationException oauth && oauth.getError().getDescription() != null
+                ? oauth.getError().getDescription() : String.valueOf(refus.getMessage());
+        return enFrancais(description);
+    }
+
+    /** Descriptions de Spring Security et de Nimbus les plus courantes, rendues en français. */
+    static String enFrancais(String description) {
+        if (description.contains("Jwt expired at")) {
+            return "jeton expiré";
         }
-        return refus.getMessage();
+        if (description.contains("Jwt used before")) {
+            return "jeton pas encore valable";
+        }
+        if (description.contains("The iss claim is not valid")) {
+            return "émetteur inattendu";
+        }
+        if (description.contains("The aud claim is not valid")) {
+            return "audience inattendue";
+        }
+        if (description.contains("Invalid signature") || description.contains("no matching key")) {
+            return "signature invalide ou clé inconnue de l'émetteur";
+        }
+        if (description.contains("Malformed") || description.contains("Invalid JWT serialization") || description.contains("Invalid unsecured")) {
+            return "jeton illisible";
+        }
+        if (description.contains("Unsupported algorithm") || description.contains("Another algorithm expected")) {
+            return "algorithme de signature refusé";
+        }
+        return description;
     }
 }

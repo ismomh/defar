@@ -24,6 +24,8 @@ public sealed class ReprisePeriodique(MoteurDonnees moteur, ILogger<ReprisePerio
             {
                 moteur.Processus.Echeances();
                 moteur.Processus.Livrer();
+                if (moteur.Processus is MoteurProcessus { LivraisonInterrompue: { } interrompue })
+                    journal.LogWarning(interrompue, "Livraison des événements interrompue (erreur transitoire) : nouvel essai dans une minute.");
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

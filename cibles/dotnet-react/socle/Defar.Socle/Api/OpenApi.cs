@@ -101,10 +101,10 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
             ? (JsonObject)commun["securitySchemes"]!.DeepClone()
             : new JsonObject
             {
-                ["bearer"] = new JsonObject
+                ["oidc"] = new JsonObject
                 {
                     ["type"] = "http", ["scheme"] = "bearer", ["bearerFormat"] = "JWT",
-                    ["description"] = "Jeton porteur OIDC de l'émetteur configuré",
+                    ["description"] = "Jeton porteur OIDC",
                 },
             };
 
@@ -116,7 +116,7 @@ public sealed class OpenApi(MoteurDonnees moteur, Meta meta)
             ["openapi"] = commun["openapi"]!.DeepClone(),
             ["info"] = info,
             ["tags"] = tags,
-            ["security"] = Tableau(new JsonObject { [essai ? "essai" : "bearer"] = new JsonArray() }),
+            ["security"] = Tableau(new JsonObject { [essai ? "essai" : "oidc"] = new JsonArray() }),
             ["paths"] = chemins,
             ["components"] = new JsonObject
             {

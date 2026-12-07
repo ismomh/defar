@@ -1,11 +1,18 @@
 {
   "budget:subscriptions.engager-budget": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:44:56.786Z",
     "essais": 1,
-    "empreinte": "07766497ae2f81fb20b888235eeb360a144ecd476c45dc31977abcdb9d3ef69b",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:44:56.785Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "a50b28bde269b35cad71e20ea6e7f8ba59ecee9a4937bc280d8a85719cc7dfca",
+    "relecture": null
   }
 }

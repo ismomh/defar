@@ -3,8 +3,10 @@ package defar.socle.configuration;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import jakarta.servlet.MultipartConfigElement;
@@ -32,6 +34,7 @@ import defar.socle.api.ControleurApi;
 import defar.socle.api.InterfaceWeb;
 import defar.socle.api.Routeur;
 import defar.socle.donnees.Magasin;
+import defar.socle.donnees.Nommage;
 import defar.socle.donnees.ReglagesFichiers;
 import defar.socle.donnees.StockageFichiers;
 import defar.socle.essai.AuthentificationEssai;
@@ -40,7 +43,11 @@ import defar.socle.ilots.Ilots;
 import defar.socle.modele.JeuDEssai;
 import defar.socle.migrations.VerificationAuDemarrage;
 import defar.socle.modele.Modele;
+import defar.socle.moteur.Annuaire;
+import defar.socle.moteur.AnnuaireEnMemoire;
+import defar.socle.moteur.AnnuairePersistant;
 import defar.socle.moteur.Moteur;
+import defar.socle.moteur.ReglagesAnnuaire;
 import defar.socle.processus.MoteurDeProcessus;
 import defar.socle.processus.ReprisePeriodique;
 import defar.socle.securite.ReglagesOidc;
@@ -55,7 +62,7 @@ import defar.socle.securite.ReglagesOidc;
         "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
         "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration"})
 @ConditionalOnBean({Modele.class, JdbcTemplate.class, PlatformTransactionManager.class})
-@EnableConfigurationProperties({ReglagesOidc.class, ReglagesFichiers.class})
+@EnableConfigurationProperties({ReglagesOidc.class, ReglagesFichiers.class, ReglagesAnnuaire.class})
 public class SocleMoteurAutoConfiguration {
 
     /** Profil Spring du mode essai. */
@@ -87,8 +94,27 @@ public class SocleMoteurAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    Moteur moteur(Modele modele, Magasin magasin, Ilots ilots, ObjectProvider<JeuDEssai> essai) {
-        return new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, essai.getIfAvailable());
+    Moteur moteur(Modele modele, Magasin magasin, Ilots ilots, ObjectProvider<JeuDEssai> essai, Annuaire annuaire) {
+        return new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, essai.getIfAvailable(), annuaire);
+    }
+
+    /**
+     * Annuaire des utilisateurs : à l'essai, en mémoire (le moteur y inscrit les personas) ; en production,
+     * rangé dans la base ({@code defar_utilisateur}), partagé entre les instances et gardé d'un démarrage à
+     * l'autre, avec les personnes déclarées par {@code defar.annuaire.personnes}.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    Annuaire annuaire(ObjectProvider<JeuDEssai> essai, JdbcTemplate jdbc, Modele modele, ReglagesAnnuaire reglages) {
+        if (essai.getIfAvailable() != null) {
+            return new AnnuaireEnMemoire();
+        }
+        List<Annuaire.Personne> declarees = reglages.personnes().stream()
+                .map(p -> new Annuaire.Personne(p.login(), p.login(), p.libelle(), p.roles().stream().filter(modele.roles()::containsKey).distinct().toList()))
+                .toList();
+        JOURNAL.info("Annuaire : table « {} » ; {} personne(s) déclarée(s) ; réécriture d'une personne inchangée au plus toutes les {}",
+                Nommage.TABLE_UTILISATEURS, declarees.size(), reglages.rafraichissement());
+        return new AnnuairePersistant(jdbc, Clock.systemUTC(), reglages.rafraichissement(), declarees);
     }
 
     /**

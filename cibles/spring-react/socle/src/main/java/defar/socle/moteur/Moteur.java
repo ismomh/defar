@@ -76,7 +76,7 @@ public final class Moteur {
     private final Processus processus;
     private final JeuDEssai essai;
 
-    private final Map<String, Session> annuaire = new LinkedHashMap<>();
+    private final Annuaire annuaire;
     private final Set<String> nonImplementes = ConcurrentHashMap.newKeySet();
     private final Map<String, List<Map<String, Object>>> workflowsDe = new LinkedHashMap<>();
     private volatile Instant horlogeFigee;
@@ -94,7 +94,16 @@ public final class Moteur {
      *                  absente prend le comportement par défaut de son usage au lieu d'échouer.
      */
     public Moteur(Modele modele, Magasin magasin, Ilots ilots, Function<Moteur, Processus> processus, JeuDEssai essai) {
+        this(modele, magasin, ilots, processus, essai, new AnnuaireEnMemoire());
+    }
+
+    /**
+     * @param annuaire annuaire des utilisateurs : en mémoire à l'essai (les personas y sont inscrits), rangé
+     *                 dans la base en production ({@link AnnuairePersistant})
+     */
+    public Moteur(Modele modele, Magasin magasin, Ilots ilots, Function<Moteur, Processus> processus, JeuDEssai essai, Annuaire annuaire) {
         this.modele = modele;
+        this.annuaire = annuaire;
         this.magasin = magasin;
         this.fuseau = modele.app().fuseau();
         this.ilots = ilots;
@@ -192,39 +201,64 @@ public final class Moteur {
 
     // ---------------------------------------------------------------- utilisateurs
 
-    /** Inscrit (ou met à jour) un utilisateur : en production, à chaque connexion ; à l'essai, les personas. */
+    /**
+     * Inscrit (ou met à jour) un utilisateur dans l'annuaire : en production, à chaque requête authentifiée
+     * (libellé et rôles de son jeton) ; à l'essai, les personas.
+     */
     public Session inscrire(String id, String login, String label, List<String> rolesApplicatifs) {
+        Annuaire.Personne personne = new Annuaire.Personne(id == null ? login : id, login, label, rolesApplicatifs);
+        annuaire.inscrire(personne);
+        return sessionDe(personne);
+    }
+
+    /** L'annuaire des utilisateurs. */
+    public Annuaire annuaire() {
+        return annuaire;
+    }
+
+    /** Session d'une personne de l'annuaire : ses rôles de module se déduisent de ses rôles applicatifs. */
+    private Session sessionDe(Annuaire.Personne personne) {
         Set<String> roles = new LinkedHashSet<>();
-        for (String role : rolesApplicatifs) {
+        for (String role : personne.roles()) {
             if (modele.roles().get(role) instanceof Map<?, ?> definition && definition.get("includes") instanceof List<?> inclus) {
                 inclus.forEach(r -> roles.add((String) r));
             }
         }
-        Session session = new Session(id == null ? login : id, login, label == null ? login : label, List.copyOf(rolesApplicatifs), List.copyOf(roles), false);
-        synchronized (annuaire) {
-            annuaire.put(login, session);
-        }
-        return session;
+        String login = personne.login();
+        return new Session(personne.id(), login, personne.libelle() == null ? login : personne.libelle(), personne.roles(), List.copyOf(roles), false);
     }
 
-    /** Utilisateurs connus, dans l'ordre de leur inscription. */
+    /** Utilisateurs connus de l'annuaire : dans l'ordre de leur inscription à l'essai, par identifiant de connexion sinon. */
     public List<Session> utilisateurs() {
-        synchronized (annuaire) {
-            return List.copyOf(annuaire.values());
-        }
+        return annuaire.personnes().stream().map(this::sessionDe).toList();
     }
 
-    /** Session d'un utilisateur désigné par son identifiant de persona ou son identifiant de connexion. */
+    /** Session d'un utilisateur désigné par son identifiant de connexion ou (à l'essai) son identifiant de persona. */
     public Session session(String identifiant) {
-        List<Session> connus = utilisateurs();
-        return connus.stream().filter(u -> u.login().equals(identifiant)).findFirst()
-                .or(() -> connus.stream().filter(u -> u.id().equals(identifiant)).findFirst())
-                .orElseThrow(() -> new Probleme(401, "unauthenticated", "utilisateur inconnu : " + identifiant));
+        Annuaire.Personne personne = annuaire.presentee(identifiant);
+        if (personne == null && modeEssai()) {
+            personne = annuaire.personnes().stream().filter(p -> p.id().equals(identifiant)).findFirst().orElse(null);
+        }
+        if (personne == null) {
+            throw new Probleme(401, "unauthenticated", "utilisateur inconnu : " + identifiant);
+        }
+        return sessionDe(personne);
     }
 
-    /** Identifiants de connexion des utilisateurs qui ont un rôle de module. */
+    /** Identifiants de connexion des utilisateurs qui ont un rôle de module (un rôle applicatif qui l'inclut), triés. */
     public List<String> membresDuRole(String role) {
-        return utilisateurs().stream().filter(u -> u.roles().contains(role)).map(Session::login).sorted().toList();
+        List<String> rolesApplicatifs = new ArrayList<>();
+        modele.roles().forEach((nom, definition) -> {
+            if (definition instanceof Map<?, ?> d && d.get("includes") instanceof List<?> inclus && inclus.contains(role)) {
+                rolesApplicatifs.add(nom);
+            }
+        });
+        return annuaire.membres(rolesApplicatifs);
+    }
+
+    /** La personne de l'annuaire d'un identifiant de connexion, lue une fois par transaction ; {@code null} si inconnue. */
+    private Annuaire.Personne personneDe(String login) {
+        return magasin.memoriser("annuaire/" + login, () -> annuaire.trouver(login));
     }
 
     /** Enregistrement de l'entité des utilisateurs lié à un identifiant de connexion, ou {@code null}. */
@@ -247,7 +281,7 @@ public final class Moteur {
     public String loginDe(Object valeur) {
         Application.Utilisateurs utilisateurs = modele.app().utilisateurs();
         if (valeur instanceof String texte) {
-            if (utilisateurs().stream().anyMatch(u -> texte.equals(u.login()))) {
+            if (personneDe(texte) != null) {
                 return texte;
             }
             Map<String, Object> enr = utilisateurs == null ? null : magasin.lire(modele.entite(utilisateurs.entite()), texte);
@@ -269,7 +303,8 @@ public final class Moteur {
         if (enr != null) {
             return affichage(modele.entite(modele.app().utilisateurs().entite()), enr);
         }
-        return utilisateurs().stream().filter(u -> u.login().equals(login)).map(Session::label).findFirst().orElse(login);
+        Annuaire.Personne personne = login == null ? null : personneDe(login);
+        return personne == null || personne.libelle() == null ? login : personne.libelle();
     }
 
     private Vue vueUtilisateur(Session session) {

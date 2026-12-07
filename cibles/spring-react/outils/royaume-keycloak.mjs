@@ -7,11 +7,14 @@
 //
 // Options :
 //   --royaume <nom>        nom du royaume (défaut : nom de l'application)
-//   --origine <url>        origine du client web (répétable ; défaut : http://127.0.0.1 et http://localhost, tout port)
+//   --origine <url>        origine où l'application sert le client web (répétable ; défaut : http://127.0.0.1:18210).
+//                          Le port compte : Keycloak admettrait en retour http://127.0.0.1 sur tout port (RFC 8252
+//                          § 7.3), mais pas l'appel CORS du navigateur au point de jetons.
 //   --mot-de-passe <mdp>   mot de passe de chaque persona (défaut : DEFAR_KC_MOT_DE_PASSE, sinon « defar-essai »)
 //   --secret <secret>      secret du client confidentiel de l'application (défaut : « <application>-secret »)
 //   --essais-securite      ajoute ce que demande outils/parcours-keycloak.mjs : un utilisateur « intrus » dont
-//                          les rôles sont absents du modèle, un client aux jetons de 5 s
+//                          les rôles sont absents du modèle, le rôle « administrateur » (hors modèle) au premier
+//                          persona qui a des rôles, un client aux jetons de 5 s, un client sans l'audience
 //   --sortie <fichier>     fichier écrit (défaut : sortie standard)
 //
 // Ce que contient le royaume (docs/cibles/spring-react.md, « Keycloak ») :
@@ -26,30 +29,16 @@
 //
 // Keycloak range les noms d'utilisateur en minuscules : l'identifiant de connexion ne peut donc pas être le
 // nom d'utilisateur (« A001 » deviendrait « a001 »). Il est porté par l'attribut « login » et rendu dans la
-// revendication attendue par le socle (auth.user.claim, à défaut preferred_username) par un mappeur des
-// deux clients, qui remplace celui de la portée « profile ».
+// revendication attendue par le socle (auth.user.claim, à défaut preferred_username) par la portée
+// « profile » du royaume (voir portees()).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    catalogue: { type: 'string', short: 'c' },
-    resolu: { type: 'string' },
-    royaume: { type: 'string' },
-    origine: { type: 'string', multiple: true },
-    'mot-de-passe': { type: 'string' },
-    secret: { type: 'string' },
-    'essais-securite': { type: 'boolean', default: false },
-    sortie: { type: 'string', short: 'o' },
-  },
-});
-
 const USAGE = 'Usage : node cibles/spring-react/outils/royaume-keycloak.mjs <projet> [--catalogue <dossier>] | --resolu <dossier> '
   + '[--royaume <nom>] [--origine <url>]… [--mot-de-passe <mdp>] [--secret <secret>] [--essais-securite] [--sortie <fichier>]';
 
-async function charger() {
+async function charger(values, positionals) {
   if (values.resolu) {
     const lire = (f) => JSON.parse(readFileSync(join(values.resolu, f), 'utf8'));
     return { modele: lire('modele.json'), essai: lire('essai.json') };
@@ -77,21 +66,6 @@ function nomDuPersona(libelle, login) {
   return { firstName: prenom || login, lastName: reste.join(' ') || login };
 }
 
-/** Mappeur d'un attribut d'utilisateur vers une revendication (jeton d'accès, jeton d'identité, userinfo). */
-function mappeurAttribut(nom, attribut, revendication) {
-  return {
-    name: nom,
-    protocol: 'openid-connect',
-    protocolMapper: 'oidc-usermodel-attribute-mapper',
-    consentRequired: false,
-    config: {
-      'user.attribute': attribut, 'claim.name': revendication, 'jsonType.label': 'String',
-      'access.token.claim': 'true', 'id.token.claim': 'true', 'userinfo.token.claim': 'true',
-      'introspection.token.claim': 'true', multivalued: 'false', 'aggregate.attrs': 'false',
-    },
-  };
-}
-
 function mappeurAudience(audience) {
   return {
     name: `audience ${audience}`,
@@ -99,19 +73,6 @@ function mappeurAudience(audience) {
     protocolMapper: 'oidc-audience-mapper',
     consentRequired: false,
     config: { 'included.client.audience': audience, 'access.token.claim': 'true', 'id.token.claim': 'false', 'introspection.token.claim': 'true' },
-  };
-}
-
-function mappeurRoles(revendication) {
-  return {
-    name: `rôles dans ${revendication}`,
-    protocol: 'openid-connect',
-    protocolMapper: 'oidc-usermodel-realm-role-mapper',
-    consentRequired: false,
-    config: {
-      'claim.name': revendication, multivalued: 'true', 'jsonType.label': 'String',
-      'access.token.claim': 'true', 'id.token.claim': 'false', 'userinfo.token.claim': 'false', 'introspection.token.claim': 'true',
-    },
   };
 }
 
@@ -196,19 +157,20 @@ function profilUtilisateur() {
   };
 }
 
+export const ORIGINE_PAR_DEFAUT = 'http://127.0.0.1:18210';
+
 export function royaume({ modele, essai }, options = {}) {
   const app = modele.app;
   const nomApplication = app.name;
   const nomRoyaume = options.royaume ?? nomApplication;
   const motDePasse = options.motDePasse ?? 'defar-essai';
   const secret = options.secret ?? `${nomApplication}-secret`;
-  const origines = options.origines?.length ? options.origines : ['http://127.0.0.1:*', 'http://localhost:*'];
+  const origines = options.origines?.length ? options.origines : [ORIGINE_PAR_DEFAUT];
   const revendicationLogin = app.auth?.user?.claim ?? 'preferred_username';
   const revendicationRoles = app.auth?.rolesClaim ?? null;
   const rolesDuModele = Object.values(modele.roles ?? {});
 
-  const mappeurs = [mappeurAttribut('identifiant de connexion', 'login', revendicationLogin), mappeurAudience(nomApplication)];
-  if (revendicationRoles) mappeurs.push(mappeurRoles(revendicationRoles));
+  const mappeurs = [mappeurAudience(nomApplication)];
 
   const clients = [
     {
@@ -224,7 +186,7 @@ export function royaume({ modele, essai }, options = {}) {
       directAccessGrantsEnabled: true,
       serviceAccountsEnabled: true,
       protocol: 'openid-connect',
-      fullScopeAllowed: true,
+      fullScopeAllowed: false,
       protocolMappers: mappeurs.map((m) => ({ ...m })),
     },
     {
@@ -238,13 +200,14 @@ export function royaume({ modele, essai }, options = {}) {
       directAccessGrantsEnabled: false,
       serviceAccountsEnabled: false,
       redirectUris: origines.map((o) => `${o}/oidc/retour`),
-      webOrigins: origines.map((o) => o.replace(/:\*$/, ':*')),
+      // Origines admises par CORS au point de jetons (échange du code, renouvellement).
+      webOrigins: origines,
       attributes: {
         'pkce.code.challenge.method': 'S256',
         'post.logout.redirect.uris': origines.map((o) => `${o}/*`).join('##'),
       },
       protocol: 'openid-connect',
-      fullScopeAllowed: true,
+      fullScopeAllowed: false,
       protocolMappers: mappeurs.map((m) => ({ ...m })),
     },
   ];
@@ -264,8 +227,9 @@ export function royaume({ modele, essai }, options = {}) {
 
   if (options.essaisSecurite) {
     // Rôles qu'un fournisseur d'identité réel porte aussi, absents du modèle : le socle doit les ignorer.
-    // « reservations:gestionnaire » est un rôle de module (pas un rôle de l'application) : il ne donne rien.
-    const horsModele = ['administrateur', 'reservations:gestionnaire'];
+    // Un rôle de module (« reservations:gestionnaire ») n'est pas un rôle de l'application : il ne donne rien.
+    const roleDeModule = Object.keys(modele.moduleRoles ?? {}).find((r) => !rolesDuModele.some((a) => a.name === r));
+    const horsModele = ['administrateur', ...(roleDeModule ? [roleDeModule] : [])];
     for (const nom of horsModele) {
       if (!rolesDuRoyaume.some((r) => r.name === nom)) rolesDuRoyaume.push({ name: nom, description: 'Rôle absent du modèle (essais de sécurité)' });
     }
@@ -280,6 +244,19 @@ export function royaume({ modele, essai }, options = {}) {
       credentials: [{ type: 'password', value: motDePasse, temporary: false }],
       realmRoles: horsModele,
     });
+    // Le premier persona qui a un rôle porte aussi « administrateur » : ses rôles du modèle restent seuls retenus.
+    const personaMixte = utilisateurs.find((u) => u.realmRoles.length > 0);
+    if (personaMixte) personaMixte.realmRoles.push('administrateur');
+    clients.push({
+      clientId: `${nomApplication}-sans-audience`,
+      name: 'Jetons sans l\'audience de l\'application (essais de sécurité)',
+      enabled: true,
+      publicClient: true,
+      standardFlowEnabled: false,
+      directAccessGrantsEnabled: true,
+      protocol: 'openid-connect',
+      fullScopeAllowed: false,
+    });
     clients.push({
       clientId: `${nomApplication}-court`,
       name: 'Jetons de 5 s (essais de sécurité)',
@@ -288,11 +265,15 @@ export function royaume({ modele, essai }, options = {}) {
       standardFlowEnabled: false,
       directAccessGrantsEnabled: true,
       protocol: 'openid-connect',
-      fullScopeAllowed: true,
+      fullScopeAllowed: false,
       attributes: { 'access.token.lifespan': '5' },
       protocolMappers: mappeurs.map((m) => ({ ...m })),
     });
   }
+
+  // Sans « full scope allowed » (déprécié par Keycloak 26) : chaque client ne voit dans ses jetons que les
+  // rôles du royaume qui lui sont ouverts ici, c'est-à-dire tous ceux du royaume d'essai.
+  const ouvertures = clients.map((c) => ({ client: c.clientId, roles: rolesDuRoyaume.map((r) => r.name) }));
 
   return {
     realm: nomRoyaume,
@@ -310,7 +291,11 @@ export function royaume({ modele, essai }, options = {}) {
     supportedLocales: ['fr', 'en'],
     defaultLocale: app.locale?.language === 'en' ? 'en' : 'fr',
     roles: { realm: rolesDuRoyaume },
+    clientScopes: portees(revendicationLogin, revendicationRoles),
+    defaultDefaultClientScopes: ['basic', 'profile', 'email', 'roles', 'web-origins', 'acr'],
+    defaultOptionalClientScopes: ['offline_access'],
     clients,
+    scopeMappings: ouvertures,
     users: utilisateurs,
     components: {
       'org.keycloak.userprofile.UserProfileProvider': [{
@@ -323,7 +308,21 @@ export function royaume({ modele, essai }, options = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const resolu = await charger();
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      catalogue: { type: 'string', short: 'c' },
+      resolu: { type: 'string' },
+      royaume: { type: 'string' },
+      origine: { type: 'string', multiple: true },
+      'mot-de-passe': { type: 'string' },
+      secret: { type: 'string' },
+      'essais-securite': { type: 'boolean', default: false },
+      sortie: { type: 'string', short: 'o' },
+    },
+  });
+
+  const resolu = await charger(values, positionals);
   const document = royaume(resolu, {
     royaume: values.royaume,
     origines: values.origine,

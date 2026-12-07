@@ -17,6 +17,8 @@ cibles/spring-react/outils/essai-suivi-achats.sh              # application d'es
 cibles/spring-react/outils/essai-conges.sh                    # application d'essai sur 127.0.0.1:18203 (pilote congés)
 cibles/spring-react/outils/comparer-avec-reference.sh         # comparaison différentielle avec le moteur de référence
 node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --essai --construire --demarrer --port 18201
+cibles/spring-react/outils/keycloak-local.sh demarrer          # Keycloak 26 en mode dev sur 127.0.0.1:18280 (sans Docker)
+node cibles/spring-react/outils/parcours-keycloak.mjs          # gestion-salles en production contre ce Keycloak
 ```
 
 Sans `DEFAR_TEST_JDBC_URL`, les tests qui demandent une base sont **ignorés** et le disent sur la sortie
@@ -393,8 +395,8 @@ et pour suivi-achats `achats:api.solder-demande`, `achats:entities.DemandeAchat.
 - ~~Pas d'`openapi.json`~~ : produit par le socle depuis le modèle (`api.OpenApi`, voir « Écarts du contrat tranchés »).
 - Annuaire non persistant : `roleMembers` ne connaît que les utilisateurs vus depuis le démarrage de
   l'instance.
-- Non éprouvés : vrai Keycloak, image Docker et `compose.yaml` (pas de Docker ici), CSP dans un navigateur
-  avec le client web.
+- Non éprouvés : ~~vrai Keycloak~~, image Docker et `compose.yaml` (pas de Docker ici), ~~CSP dans un navigateur
+  avec le client web~~ (voir « OIDC contre un vrai Keycloak »).
 
 ## Compléments du contrat demandés par le client web (5 décembre 2026)
 
@@ -543,3 +545,109 @@ sous douze formes) et 13 règles appelées par le filtre d'une liste. Écarts tr
 - Reste : la comparaison sur suivi-achats n'est pas outillée (les identifiants des lignes de composition,
   aléatoires ici, ne sont pas appariés : environ 400 écarts de bruit) ; hors ce bruit, un seul écart, corrigé
   ci-dessus.
+
+## OIDC contre un vrai Keycloak (7 décembre 2026)
+
+Keycloak 26.8.2 (`org.keycloak:keycloak-quarkus-dist`, dernière version publiée sur Maven Central, zip
+contrôlé par son SHA-1), déplié dans `~/.cache/defar/keycloak`, lancé par `kc.sh start-dev` (HTTP sur
+127.0.0.1:18280, H2 intégrée). Référence : `docs/cibles/spring-react.md`, « Sécurité » et « Keycloak ».
+
+### Fait et vérifié
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Keycloak local | `outils/keycloak-local.sh demarrer` puis `etat`, `arreter`, `demarrer` | téléchargement 7,5 s (174 Mo), premier démarrage 33 s, suivants 14 s ; arrêt 2,6 s, plus aucun processus |
+| Parcours de production, gestion-salles | `node cibles/spring-react/outils/parcours-keycloak.mjs` | royaume importé, fabrication sans `--essai` et construction 5 à 12 s, base neuve, démarrage 5,5 s ; **42 contrôles, 0 écart**, 28 s (dont l'attente de l'expiration) |
+| Même parcours, conges | `node cibles/spring-react/outils/parcours-keycloak.mjs examples/conges --port 18212` | contrôles génériques : **36, 0 écart** |
+| Client web dans Chromium | script Playwright hors dépôt (`chromium.launch()`) contre l'application laissée par `parcours-keycloak.mjs --garder` | connexion par la page de Keycloak (PKCE S256, client `gestion-salles-web`, portée `openid profile`), retour, `meta/app`, `meta/session`, liste des types de salle (200, jeton porteur) ; renouvellement silencieux par cadre caché ; déconnexion (Keycloak redemande le mot de passe) ; **0 erreur, 0 violation de CSP** en console |
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -q -f cibles/spring-react/pom.xml clean verify` | sortie 0 en 52 s ; **901 tests, 0 échec, 0 ignoré** |
+| Scénarios contre le serveur Java (essai) | `outils/essai-<app>.sh` puis `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` | gestion-salles **22/22**, suivi-achats **45/45**, conges **26/26** |
+
+Le parcours (`parcours-keycloak.mjs`, sortie 1 au premier écart) vérifie : `/api/meta/public` (mode `oidc`,
+émetteur, client web, `trial: false`) ; CSP et `X-Frame-Options` de la racine et de `/oidc/retour` ;
+métadonnées RFC 9728 ; PKCE S256 annoncé ; `401` sans jeton, jeton illisible, jeton aux rôles ajoutés après
+signature, même royaume par `http://localhost:18280` (même clé, **autre émetteur**), royaume `master`
+(autre clé), client sans l'audience, compte de service (pas d'identifiant de connexion), jeton de 5 s
+**expiré** (tolérance réglée à 2 s) — chaque fois avec la raison attendue ; pour chaque persona,
+`preferred_username` = son login et la session porte exactement ses rôles du modèle (Awa porte aussi
+`administrateur`, ignoré) ; l'intrus (`administrateur`, un rôle de module) est authentifié sans aucun rôle,
+sans menu, `403` partout ; `/api/essai/**` en `404` avec un jeton valide ; gestion-salles : Fatou crée un
+type de salle (`201`, `createdBy` A003), Moussa le lit (`_allowed.update` faux) mais ne crée pas (`403`) ni ne
+lit `rh-socle:Agent` (`403`), Fatou le lit (`200`).
+
+### Corrigé dans le socle (`securite/`)
+
+- **Renouvellement silencieux bloqué** (vu dans Chromium) : le cadre caché d'`oidc-client-ts` revient sur
+  `/oidc/retour` de l'application ; la CSP n'admettait que l'émetteur en `frame-src` et interdisait tout
+  encadrement (`frame-ancestors 'none'`, `X-Frame-Options: DENY`). Désormais `frame-src 'self' <émetteur>`, et
+  `/oidc/retour` (lui seul) encadrable par l'application (`frame-ancestors 'self'`, `SAMEORIGIN`) ; les autres
+  pages restent `DENY`. En-têtes écrits par `SecuriteAutoConfiguration.EntetesDeCadres`.
+- **Raisons des `401` en français** (`ReponsesDeSecurite.enFrancais`) : « jeton expiré », « émetteur
+  inattendu », « audience inattendue », « signature invalide ou clé inconnue de l'émetteur », « jeton
+  illisible »… au lieu de « An error occurred while attempting to decode the Jwt: … ».
+- **Tolérance d'horloge réglable** : `defar.oidc.tolerance` / `DEFAR_OIDC_TOLERANCE` (60 s par défaut, comme
+  Spring) ; `DecodeurDeJetons` garde les autres validateurs par défaut de Spring (type, empreinte de
+  certificat).
+- **Métadonnées de la ressource protégée** (RFC 9728, annoncées par `WWW-Authenticate` par Spring Security 7) :
+  elles nomment maintenant l'émetteur (`authorization_servers`) et l'application (`resource_name`).
+- Avertissement au démarrage si `DEFAR_OIDC_CLIENT_ID` manque (l'interface web ne pourrait pas se connecter).
+- Le serveur publiait déjà pour le client tout ce qu'il lui faut (`auth: { mode, issuer, clientId, scope }`) :
+  rien à ajouter.
+- Tests : `SecuriteProductionTest` (+4 : raisons des refus, tolérance, cadres, métadonnées),
+  `DecodeurDeJetonsTest` (3 : tolérance, audience) ; `JetonsDeTest` délivre un jeton expiré avant son
+  expiration (le test « jeton expiré » passait jusque-là pour une autre raison : `iat` après `exp`, jeton
+  illisible).
+
+### Outils
+
+- `outils/keycloak-local.sh demarrer [royaume.json…] | importer <royaume.json>… | arreter | etat` :
+  téléchargement et contrôle de la distribution, mode dev, import par l'API d'administration (un royaume du
+  même nom est d'abord supprimé).
+- `outils/royaume-keycloak.mjs <projet> | --resolu <dossier>` : royaume depuis le modèle résolu (rôles,
+  client confidentiel et client web, personas) ; `--essais-securite` ajoute l'intrus, un client aux jetons de
+  5 s et un client sans audience.
+- `outils/parcours-keycloak.mjs [<projet>] [--port] [--sans-construire] [--garder]` : décrit plus haut ;
+  fabrique dans `build/keycloak/<application>`, base `defar_<application>_keycloak` recréée.
+
+### Choix
+
+- Nom d'utilisateur Keycloak = clé du persona (`fatou`), identifiant de connexion dans l'attribut `login`
+  rendu en `preferred_username` : Keycloak range les noms d'utilisateur en minuscules et `A003` deviendrait
+  `a003`, qui ne correspond à aucun matricule.
+- Portées clientes du royaume écrites en entier (celles de Keycloak 26, `profile` modifiée) : seul moyen
+  sûr de remplacer la source de `preferred_username` (voir Pièges).
+- Clients sans « full scope allowed » (déprécié par Keycloak 26) : les rôles du royaume leur sont ouverts
+  par `scopeMappings`.
+- Grant « password » seulement sur le client confidentiel du royaume d'essai, pour le parcours ; le client
+  web n'a que le code d'autorisation avec PKCE.
+- Un jeton « d'un autre émetteur » vraiment signé par la même clé s'obtient en appelant Keycloak par
+  `localhost` (le mode dev déduit l'émetteur de l'adresse appelée) : il éprouve le contrôle de `iss` après la
+  signature.
+
+### Pièges
+
+- Keycloak range les noms d'utilisateur en **minuscules**.
+- Un mappeur de client et un mappeur de portée de même priorité sur la même revendication : celui de la
+  portée passe après et l'emporte (`ProtocolMapperUtils` trie par priorité seulement). Retirer `profile` des
+  portées d'un client fait refuser `scope=openid profile` (`invalid_scope`).
+- Keycloak 24+ : un attribut d'utilisateur hors du **profil d'utilisateur** déclaré n'est pas géré ; le
+  royaume déclare donc `login`, et chaque utilisateur a prénom, nom et courriel, requis par le profil par
+  défaut (précaution tirée de la documentation de Keycloak, non éprouvée en l'enlevant).
+- Retour `http://127.0.0.1` admis sur tout port (RFC 8252), mais l'appel CORS au point de jetons exige
+  l'origine exacte dans les origines web du client.
+- Tolérance de 60 s par défaut : un jeton de 5 s reste accepté une minute ; le parcours règle 2 s.
+- `JAVA_TOOL_OPTIONS` de l'environnement pose un mandataire HTTPS ; 127.0.0.1 et localhost en sont exclus
+  (rien à faire pour Keycloak local).
+- `/api/essai/**` sans jeton répond `401` (tout `/api/**` exige un jeton), `404` avec un jeton : voulu.
+
+### Non fait
+
+- Keycloak en HTTPS, derrière un mandataire, avec un nom d'hôte fixe (`--hostname`) : seul le mode dev en
+  HTTP a été éprouvé.
+- Annuaire : toujours en mémoire (les utilisateurs vus depuis le démarrage) ; pas de synchronisation avec
+  Keycloak (API d'administration ou SCIM).
+- Le script Playwright est resté hors du dépôt (consigne) ; un job de CI pourrait jouer
+  `parcours-keycloak.mjs` (Java 21, PostgreSQL, ~180 Mo de Keycloak mis en cache).
+- Pas de comparaison différentielle relancée : le comportement de l'API à l'essai n'a pas changé (seuls les
+  en-têtes de cadres et la production sont touchés).
+

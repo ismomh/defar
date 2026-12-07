@@ -11,7 +11,7 @@ import org.springframework.mock.env.MockEnvironment;
 
 class GardeDuModeEssaiTest {
 
-    private static final ReglagesOidc SANS_OIDC = new ReglagesOidc(null, null, null, "openid profile", List.of());
+    private static final ReglagesOidc SANS_OIDC = new ReglagesOidc(null, null, null, "openid profile", List.of(), null);
 
     @Test
     void sansConfigurationOidcLEssaiDemarre() {
@@ -21,7 +21,7 @@ class GardeDuModeEssaiTest {
     @Test
     void uneConfigurationOidcDeProductionEmpecheLEssaiDeDemarrer() {
         IllegalStateException refus = assertThrows(IllegalStateException.class, () -> new GardeDuModeEssai(
-                new ReglagesOidc("https://identite.exemple.org", null, "app", "openid", List.of()),
+                new ReglagesOidc("https://identite.exemple.org", null, "app", "openid", List.of(), null),
                 new MockEnvironment().withProperty("defar.oidc.issuer", "https://identite.exemple.org")));
         assertTrue(refus.getMessage().startsWith("Le profil « essai » refuse de démarrer : une configuration OIDC de production est présente (defar.oidc.issuer)"),
                 refus.getMessage());

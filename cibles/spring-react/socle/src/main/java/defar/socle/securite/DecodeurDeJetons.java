@@ -9,12 +9,13 @@ import java.util.List;
 
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
@@ -27,7 +28,7 @@ import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 
 /**
  * Décodeur des jetons porteurs : signature vérifiée par les clés de l'émetteur, puis émetteur, dates de
- * validité et, si elle est configurée, audience.
+ * validité (avec la tolérance d'horloge réglée) et, si elle est configurée, audience.
  */
 final class DecodeurDeJetons {
 
@@ -50,12 +51,16 @@ final class DecodeurDeJetons {
 
     private static OAuth2TokenValidator<Jwt> validateur(ReglagesOidc reglages) {
         List<OAuth2TokenValidator<Jwt>> validateurs = new ArrayList<>();
-        validateurs.add(ReglagesOidc.present(reglages.issuer()) ? JwtValidators.createDefaultWithIssuer(reglages.issuer()) : JwtValidators.createDefault());
+        // Dates contrôlées avec la tolérance réglée ; type et empreinte de certificat restent ceux de Spring.
+        validateurs.add(new JwtTimestampValidator(reglages.tolerance()));
+        if (ReglagesOidc.present(reglages.issuer())) {
+            validateurs.add(new JwtIssuerValidator(reglages.issuer()));
+        }
         if (!reglages.audiences().isEmpty()) {
             validateurs.add(new JwtClaimValidator<List<String>>(JwtClaimNames.AUD,
                     audiences -> audiences != null && audiences.stream().anyMatch(reglages.audiences()::contains)));
         }
-        return new DelegatingOAuth2TokenValidator<>(validateurs);
+        return JwtValidators.createDefaultWithValidators(validateurs);
     }
 
     /** Clés lues une fois pour toutes dans un fichier JWKS (émetteur injoignable depuis le serveur, essais). */

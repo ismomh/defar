@@ -71,8 +71,15 @@ public static class Migration
         {
             sb.Append("\n-- À DÉCIDER : ").Append(raison).Append('\n');
             foreach (var instruction in sql)
+            {
+                if (instruction.StartsWith("--", StringComparison.Ordinal))
+                {
+                    sb.Append(instruction).Append('\n');
+                    continue;
+                }
                 foreach (var ligne in (instruction + ";").Split('\n'))
                     sb.Append("-- ").Append(ligne).Append('\n');
+            }
         }
         return new BilanMigration(true, sb.ToString(), automatiques.Count, decisions.Select(d => d.Raison).ToList());
     }
@@ -103,7 +110,11 @@ public static class Migration
             var indice = ajoutees.Where(a => a.Type == colonne.Type).Select(a => a.Nom).ToList();
             var sql = new List<string>();
             if (indice.Count > 0)
-                sql.Add($"ALTER TABLE {t} RENAME COLUMN {G(colonne.Nom)} TO {G(indice[0])}  -- renommage ? (à la place de l'ajout ci-dessus)");
+            {
+                sql.Add($"-- si « {colonne.Nom} » est renommée en « {indice[0]} » (retirer alors l'ajout de « {indice[0]} » ci-dessus) :");
+                sql.Add($"ALTER TABLE {t} RENAME COLUMN {G(colonne.Nom)} TO {G(indice[0])}");
+                sql.Add("-- sinon :");
+            }
             sql.Add($"ALTER TABLE {t} DROP COLUMN {G(colonne.Nom)}");
             decider($"table « {apres.Nom} » : colonne « {colonne.Nom} » retirée du modèle : ses données seraient perdues"
                     + (indice.Count > 0 ? $" (renommée en « {indice[0]} » ?)" : ""), [.. sql]);

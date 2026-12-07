@@ -408,3 +408,9 @@ test('dans un navigateur : pages sans erreur, applications wf acceptées par le 
     await rm(sortie, { recursive: true, force: true });
   }
 });
+
+test('suivi-achats : l\'aide d\'un attribut (help du domaine) s\'affiche sous son champ, comme dans le client', { skip: sansAchats }, () => {
+  const pages = [...fichiersAchats.values()].join('\n');
+  assert.match(pages, /hint="F suivi de trois chiffres\."/);
+  assert.match(pages, /hint="Année, structure, catégorie \(ex\. 2027-ETU-INFO\)\."/);
+});

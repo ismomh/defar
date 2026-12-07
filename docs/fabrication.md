@@ -3,7 +3,7 @@
 La chaîne mène un projet du modèle à l'application vérifiée, puis écrit le **bon de livraison**. C'est un programme ordinaire : aucune IA n'y décide de rien. Personne ne relit le code produit ; on relit le modèle, les scénarios et le bon. Le principe est posé dans [`orientation.md`](orientation.md) ; ce document décrit ce qui est construit.
 
 ```
-npm run fabriquer -- <projet> [--catalogue <dossier>] [--cible reference|spring-react]
+npm run fabriquer -- <projet> [--catalogue <dossier>] [--cible reference|spring-react|dotnet-react]
                               [--sortie <dossier>] [--jusqu-a <rang>] [--json]
 ```
 
@@ -159,7 +159,7 @@ npm run implementer -- examples/gestion-salles --catalogue examples/catalogue \
   --agent "claude -p --permission-mode acceptEdits --allowedTools 'Read,Write,Edit,Glob,Grep,Bash(node:*)'"
 ```
 
-Sur `spring-react`, l'agent doit pouvoir lancer `node` (les commandes de la consigne passent par `bin/scenarios.js`, qui appelle `javac` et Maven) : `--cible spring-react` et `Bash(node:*)` suffisent.
+Sur `spring-react`, l'agent doit pouvoir lancer `node` (les commandes de la consigne passent par `bin/scenarios.js`, qui appelle `javac` et Maven) : `--cible spring-react` et `Bash(node:*)` suffisent. De même sur `dotnet-react` (`bin/scenarios.js` appelle `dotnet build` pour `--ilot`, `dotnet publish` pour les scénarios) : `--cible dotnet-react` et `Bash(node:*)`.
 
 ### Ce que l'isolement garantit, et ce qu'il ne garantit pas
 

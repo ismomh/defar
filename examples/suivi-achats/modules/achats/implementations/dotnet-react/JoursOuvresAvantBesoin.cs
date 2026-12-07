@@ -11,17 +11,23 @@ namespace Defar.Ilots.Achats;
 [Ilot("achats:entities.DemandeAchat.attributes.joursOuvresAvantBesoin")]
 public sealed class JoursOuvresAvantBesoin : IIlotCalcul
 {
-    private static DateOnly? Date(object? valeur) =>
-        valeur is string s && s.Length >= 10
-        && DateOnly.TryParseExact(s[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+    // Seule la partie date (AAAA-MM-JJ) compte, même si un instant complet était transmis.
+    private static DateOnly? EnDate(object? valeur) =>
+        valeur is string texte && texte.Length >= 10
+        && DateOnly.TryParseExact(texte[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date
+            : null;
 
     public object? Calculer(ContexteIlot contexte)
     {
-        if (Date(contexte.Enregistrement?.GetValueOrDefault("dateBesoin")) is not { } besoin) return null;
-        if (Date(contexte.Aujourdhui) is not { } aujourdhui) return null;
-        var ouvres = 0m;
+        if (EnDate(contexte.Enregistrement?.GetValueOrDefault("dateBesoin")) is not { } besoin) return null;
+        if (EnDate(contexte.Aujourdhui) is not { } aujourdhui) return null;
+
+        // Du lendemain d'aujourd'hui jusqu'à la date du besoin incluse ; aucune itération si elle est passée.
+        var ouvres = 0;
         for (var jour = aujourdhui.AddDays(1); jour <= besoin; jour = jour.AddDays(1))
-            if (jour.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)) ouvres += 1;
-        return ouvres;
+            if (jour.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+                ouvres++;
+        return (decimal)ouvres;
     }
 }

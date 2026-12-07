@@ -1,38 +1,66 @@
 {
   "achats:roles.responsable.DemandeAchat": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:39:48.957Z",
     "essais": 1,
-    "empreinte": "0233ba5d6a7338b97573900d080f57d29eb0d25a40f5cc18a90728e947a788ca",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:39:48.954Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "0e7c50941094f73a52c2971578224f357178ddb775b7c6f5f79316775b265626",
+    "relecture": null
   },
   "achats:entities.DemandeAchat.attributes.joursOuvresAvantBesoin": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:38:08.984Z",
     "essais": 1,
-    "empreinte": "0af4116b077002bdfcf593cd64dacc8134fd88dc9d7b6149568ae6d60b5fed6f",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:38:08.983Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "5f991e8433a955467667727c6ddb34265fc3ab0ce34b53dcaf2c08b432a082a7",
+    "relecture": null
   },
   "achats:rules.lignesSansDoublon": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:41:30.026Z",
     "essais": 1,
-    "empreinte": "21e628d464c1c487eda1309ac10f5caebe43023e44c1d097d7fb72d0ba23720c",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:41:30.024Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "45f10b1b5c58c9a6442d9f993dd8ea451f8d5f93ee29c3993e474aae23423dcf",
+    "relecture": null
   },
   "achats:api.solder-demande": {
     "auteur": "agent de code",
-    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
-    "date": "2026-12-07T14:32:39.000Z",
+    "commande": "claude",
+    "date": "2026-12-07T16:43:04.942Z",
     "essais": 1,
-    "empreinte": "40c57ac774b11c42ad25a6db5b6655f814cdf3cb9e9f7e3f03e045fb9fb72f03",
-    "relecture": null,
-    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:43:04.941Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "beeb83f4bc08cb033825eb23239fd7dfb592cf713cf70ca024cbfd44e2768836",
+    "relecture": null
   }
 }

@@ -108,8 +108,18 @@ function outilMigrations(chemin, args) {
 }
 
 /**
+ * Version des tables du système qu'une migration a menées dans la base : l'en-tête « Tables du système :
+ * version n. » qu'écrit le socle ; 1 sans en-tête (migration écrite avant l'annuaire persistant).
+ */
+export function versionSystemeDe(sql) {
+  const lue = /^-- Tables du système : version (\d+)\.$/m.exec(sql);
+  return lue ? Number(lue[1]) : 1;
+}
+
+/**
  * Historique des migrations (V<n>__….sql et V<n>.modele.json, le modèle résolu que chacune sert) : la
- * migration initiale, puis une nouvelle à chaque modèle qui change le schéma.
+ * migration initiale, puis une nouvelle à chaque modèle qui change le schéma, ou quand le socle a ajouté
+ * des tables du système depuis la dernière migration (version lue dans son en-tête).
  * @returns {{ fichier: string|null, automatiques: number, aDecider: string[], versions: string[] }}
  */
 function ecrireMigrations({ historique, modeleResolu, chemin }) {
@@ -119,12 +129,17 @@ function ecrireMigrations({ historique, modeleResolu, chemin }) {
   const version = JSON.parse(readFileSync(modeleResolu, 'utf8')).app.version;
   const numero = (derniere ?? 0) + 1;
   const fichier = join(historique, derniere === undefined ? `V1__initiale.sql` : `V${numero}__version_${version.replace(/[^A-Za-z0-9]+/g, '_')}.sql`);
-  const bilan = derniere === undefined
-    ? outilMigrations(chemin, ['initiale', modeleResolu, fichier])
-    : outilMigrations(chemin, ['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier]);
+  const versionsSql = () => readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
+  let bilan;
+  if (derniere === undefined) {
+    bilan = outilMigrations(chemin, ['initiale', modeleResolu, fichier]);
+  } else {
+    const derniereSql = versionsSql().find((f) => Number(/^V(\d+)/.exec(f)[1]) === derniere);
+    const systeme = derniereSql ? versionSystemeDe(readFileSync(join(historique, derniereSql), 'utf8')) : 1;
+    bilan = outilMigrations(chemin, ['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier, String(systeme)]);
+  }
   if (bilan.ecrite) copyFileSync(modeleResolu, join(historique, `V${numero}.modele.json`));
-  const versions = readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
-  return { fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: bilan.aDecider, versions };
+  return { fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: bilan.aDecider, versions: versionsSql() };
 }
 
 /** Îlots Java d'un module : chaque fichier est rangé selon son paquetage. */
