@@ -11,27 +11,22 @@
   const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').trim()
     .replace(/[|@{]/g, (c) => `\\${c}`).replace(/^([*#[])/, '\\$1');
 
-  // Icônes du menu : celles de wf 0.11 (grid, list-check, message, git-branch…), sinon des icônes plus anciennes.
-  const ICONES = {
-    nouvelles: { accueil: 'grid', besoin: 'list-check', anomalies: 'warning', assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus' },
-    anciennes: { accueil: 'home', besoin: 'check', anomalies: 'warning', assistant: 'mail', propositions: 'inbox', brouillon: 'copy', nouvelle: 'plus' },
-  };
+  // Icônes du menu (wf 0.11 et suivantes).
+  const ICONES = { accueil: 'grid', besoin: 'list-check', anomalies: 'warning', assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus' };
 
   /**
    * Entrées du menu latéral (attribut items de wf-sidebar), groupées : Projet, puis Travail. Les compteurs
-   * viennent du projet et des propositions (jamais inventés) ; sans `compteurs` (wf avant 0.11, qui ne les
-   * lit pas), ils sont omis.
-   * @param {{ projet, propositions, conversation, vue, compteurs?: boolean, icones?: 'nouvelles'|'anciennes' }} e
+   * viennent du projet et des propositions (jamais inventés).
+   * @param {{ projet, propositions, conversation, vue }} e
    * @returns {string[]}
    */
-  function itemsMenu({ projet, propositions = [], conversation = null, vue, compteurs = true, icones = 'nouvelles' }) {
-    const ico = ICONES[icones] ?? ICONES.nouvelles;
+  function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     const enAttente = propositions.filter((x) => x.statut === 'en attente').length;
     const v = projet?.validation ?? { erreurs: 0, avertissements: 0 };
     const b = projet?.besoin;
     const f = projet?.brouillon;
     const actif = vue === 'revue' ? 'propositions' : vue;
-    const entree = (cle, libelle, lien, compteur = '') => `${actif === cle ? '*' : ''}[${ico[cle]}]${entreeMenu(libelle)}@${lien}${compteurs && compteur ? `{${String(compteur).replace(/[{}|]/g, '')}}` : ''}`;
+    const entree = (cle, libelle, lien, compteur = '') => `${actif === cle ? '*' : ''}[${ICONES[cle]}]${entreeMenu(libelle)}@${lien}${compteur ? `{${String(compteur).replace(/[{}|]/g, '')}}` : ''}`;
     return [
       '# Projet',
       entree('accueil', 'Vue d\'ensemble', '#/'),

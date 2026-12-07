@@ -25,13 +25,11 @@
   /** Entrée d'un fil d'Ariane ou d'une liste d'options wf : « | » et « @ » protégés, « * » de tête aussi. */
   const elementFil = (v) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().replace(/[|@]/g, (c) => `\\${c}`).replace(/^\*/, '\\*');
 
-  // Ce que la version de wf chargée sait faire : 0.11 apporte wf-segmented, les compteurs et le repli du menu,
-  // et de nouvelles icônes. Servi par le CDN à une version antérieure, le studio se dégrade sans casser.
-  const wf11 = () => Boolean(window.customElements?.get('wf-segmented'));
-  const icone = (nouvelle, ancienne) => (wf11() ? nouvelle : ancienne);
-  // Écran étroit (téléphone) : le menu est replié par défaut, et son état n'écrase pas celui mémorisé sur grand écran.
-  const etroit = window.matchMedia ? window.matchMedia('(max-width: 720px)') : null;
+  // Écran étroit : sous 900 px (système de design, « Mise en page »), le menu est replié par défaut, et son état
+  // n'écrase pas celui mémorisé sur grand écran. Sous 720 px (téléphone), déplié, il passe par-dessus le contenu.
+  const etroit = window.matchMedia ? window.matchMedia('(max-width: 900px)') : null;
   const estEtroit = () => Boolean(etroit?.matches);
+  const telephone = window.matchMedia ? window.matchMedia('(max-width: 720px)') : null;
 
   const OPERATIONS = {
     ajouterEntite: 'Ajouter une entité', supprimerEntite: 'Supprimer une entité', ajouterAttribut: 'Ajouter un attribut',
@@ -130,7 +128,7 @@
 
   /** Menu latéral : icônes, groupes, compteurs réels ; repliable, état mémorisé (wf-sidebar remember). */
   function menu(r) {
-    const items = S.itemsMenu({ projet: etat.projet, propositions: etat.propositions, conversation: etat.conversation, vue: r.vue, compteurs: wf11(), icones: wf11() ? 'nouvelles' : 'anciennes' });
+    const items = S.itemsMenu({ projet: etat.projet, propositions: etat.propositions, conversation: etat.conversation, vue: r.vue });
     const etat_ = estEtroit() ? (etat.menuEtroitDeplie ? '' : ' collapsed') : ' remember="studio"';
     return `<wf-sidebar slot="sidebar" collapsible${etat_} items="${echapper(items.join('|'))}"></wf-sidebar>`;
   }
@@ -138,7 +136,7 @@
   function gabarit(r, contenu) {
     return `<wf-layout full-header>
   <div slot="header" class="studio-barre">
-    <div class="studio-barre-fil"><wf-icon name="${icone('grid', 'folder')}"></wf-icon><wf-breadcrumb items="${echapper(filAriane(r))}"></wf-breadcrumb></div>
+    <div class="studio-barre-fil"><wf-icon name="grid"></wf-icon><wf-breadcrumb items="${echapper(filAriane(r))}"></wf-breadcrumb></div>
     ${liaison.etat === 'repli' ? `<wf-badge variant="neutral" data-flux-repli>Liaison interrompue : actualisation toutes les ${REPLI / 1000} s</wf-badge>` : ''}
     ${etat.conversation?.statut === 'en cours' ? '<a class="studio-etat est-neutre" href="#/assistant">Assistant au travail…</a>' : ''}
     ${etatModele()}
@@ -179,9 +177,9 @@
     const aTraiter = [
       ...enAttente.map((x) => lienLigne(`#/propositions/${x.id}`, 'inbox', `Relire la proposition ${x.id}`, [x.demande, x.aTrancher ? `${pluriel(x.aTrancher, 'point')} à trancher` : 'aucun point à trancher', x.introduites ? pluriel(x.introduites, 'anomalie introduite', 'anomalies introduites') : ''].filter(Boolean).join(' · '), true)),
       ...(v.erreurs ? [lienLigne('#/anomalies', 'warning', `Corriger ${pluriel(v.erreurs, 'erreur')}`, 'Le modèle ne peut pas être publié tant qu\'il en reste.')] : []),
-      ...(p.brouillon ? [lienLigne('#/brouillon', icone('git-branch', 'copy'), `Brouillon « ${p.brouillon.nom} »`, `${pluriel(p.brouillon.etapes ?? 0, 'étape')} · à essayer, puis publier ou abandonner`)] : []),
-      ...(p.besoin?.aConfirmer ? [lienLigne('#/besoin', icone('list-check', 'check'), `${pluriel(p.besoin.aConfirmer, 'hypothèse')} à confirmer`, 'Ce que l\'assistant a supposé : à confirmer ou à rejeter.')] : []),
-      ...(etat.conversation?.statut === 'en cours' ? [lienLigne('#/assistant', icone('message', 'mail'), 'L\'assistant travaille', etat.conversation.demande ?? '')] : []),
+      ...(p.brouillon ? [lienLigne('#/brouillon', 'git-branch', `Brouillon « ${p.brouillon.nom} »`, `${pluriel(p.brouillon.etapes ?? 0, 'étape')} · à essayer, puis publier ou abandonner`)] : []),
+      ...(p.besoin?.aConfirmer ? [lienLigne('#/besoin', 'list-check', `${pluriel(p.besoin.aConfirmer, 'hypothèse')} à confirmer`, 'Ce que l\'assistant a supposé : à confirmer ou à rejeter.')] : []),
+      ...(etat.conversation?.statut === 'en cours' ? [lienLigne('#/assistant', 'message', 'L\'assistant travaille', etat.conversation.demande ?? '')] : []),
     ];
     const entites = tous((m) => m.entites);
     const fcts = tous((m) => m.fonctionnalites);
@@ -241,7 +239,7 @@ ${tableAnomalies(tri, 'Aucune anomalie : le modèle est valide.')}`);
 
   function vuePropositions() {
     const saisir = '<wf-button icon="plus" href="#/nouvelle">Saisir une proposition</wf-button>';
-    if (!etat.propositions.length) return page(`${entete('Propositions', 'Les changements préparés par l\'assistant, à relire ligne par ligne')}<wf-empty title="Aucune proposition" icon="inbox">Écrivez une demande à l'assistant, ou saisissez une proposition.<wf-button slot="actions" icon="${icone('message', 'mail')}" href="#/assistant">Écrire à l'assistant</wf-button></wf-empty>`);
+    if (!etat.propositions.length) return page(`${entete('Propositions', 'Les changements préparés par l\'assistant, à relire ligne par ligne')}<wf-empty title="Aucune proposition" icon="inbox">Écrivez une demande à l'assistant, ou saisissez une proposition.<wf-button slot="actions" icon="message" href="#/assistant">Écrire à l'assistant</wf-button></wf-empty>`);
     return page(`${entete('Propositions', pluriel(etat.propositions.length, 'proposition'), saisir)}
 <wf-table columns="Proposition|Demande|Origine|Date|Statut|Lignes|Signalements" link="1">
 ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${cellule(x.demande ?? '—')} | ${cellule(x.source ?? '—')} | ${cellule(date(x.date))} | ${badgeStatut(x.statut)} | ${x.lignes} | ${badgesAbreges(x) || '—'}`).join('\n')}
@@ -280,9 +278,7 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
   function decision(l) {
     const d = etat.decisions[l.indice];
     const titre = titreLigne(l);
-    if (wf11()) return `<wf-segmented data-decision="${l.indice}" label="${echapper(`Décision : ${titre}`)}" items="${d === 'garder' ? '*' : ''}Garder|${d === 'ecarter' ? '*' : ''}Écarter"></wf-segmented>`;
-    const bouton = (choix, texte) => `<button type="button" data-action="decider" data-indice="${l.indice}" data-choix="${choix}" aria-pressed="${d === choix}">${texte}</button>`;
-    return `<div class="studio-segments" role="group" aria-label="${echapper(`Décision : ${titre}`)}">${bouton('garder', 'Garder')}${bouton('ecarter', 'Écarter')}</div>`;
+    return `<wf-segmented data-decision="${l.indice}" label="${echapper(`Décision : ${titre}`)}" items="${d === 'garder' ? '*' : ''}Garder|${d === 'ecarter' ? '*' : ''}Écarter"></wf-segmented>`;
   }
 
   /** Ligne signalée (hypothèse, hors de la demande, suppression) : à garder ou à écarter explicitement. */
@@ -323,7 +319,7 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     // Brouillon ouvert : toute acceptation y va. Sinon, deux choix : un brouillon (pour essayer d'abord) ou le projet.
     const accepter = etat.projet.brouillon
       ? `<wf-button primary icon="check" data-action="accepter"${dis}>Accepter dans le brouillon ${echapper(etat.projet.brouillon.id)}</wf-button>`
-      : `<wf-button primary icon="${icone('git-branch', 'copy')}" data-action="accepter-brouillon"${dis}>Accepter dans un brouillon</wf-button>
+      : `<wf-button primary icon="git-branch" data-action="accepter-brouillon"${dis}>Accepter dans un brouillon</wf-button>
   <wf-button secondary data-action="accepter"${dis}>Accepter dans le projet</wf-button>`;
     return `<span class="studio-compte" data-compte-revue>${echapper(r.libelle)}</span>
   <wf-button data-action="refuser">Refuser</wf-button>
@@ -371,7 +367,7 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     const corps = modifiable
       ? `${perimetre.length ? `<div class="studio-sous-titre">Dans le périmètre de la demande</div>${perimetre.map(ligneCase).join('\n')}` : ''}
 ${points.length ? `<div class="studio-sous-titre">À trancher <span class="studio-attente${r.enAttente.length ? '' : ' est-tranche'}" data-attente aria-live="polite">${echapper(r.attente)}</span></div>
-<p class="studio-petit" style="margin: 0 12px 8px">Ces lignes ne sont ni gardées ni écartées d'office : décidez pour chacune.</p>
+<p class="studio-petit studio-consigne">Ces lignes ne sont ni gardées ni écartées d'office : décidez pour chacune.</p>
 ${points.map(lignePoint).join('\n')}` : ''}`
       : `<div class="studio-sous-titre">Lignes de la proposition</div>${p.lignes.map((l) => ligneDecidee(l, p.statut === 'acceptée' && p.decision?.indices ? new Set(p.decision.indices) : null)).join('\n')}`;
     const colonneLignes = `<section class="studio-revue-lignes" aria-label="${echapper(`Proposition ${p.id}`)}">
@@ -386,7 +382,7 @@ ${points.map(lignePoint).join('\n')}` : ''}`
     ${decisionsTexte(p)}
     ${modifiable ? corrigees : ''}
     ${corps}
-    <p class="studio-petit" style="margin: 12px">Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant.</p>
+    <p class="studio-petit studio-mention">Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant.</p>
   </div>
   ${modifiable ? `<div class="studio-pied" data-actions-revue>${boutonsRevue()}</div>` : ''}
 </section>`;
@@ -420,7 +416,7 @@ ${colonneLignes}
     if (!a) return '<p class="studio-petit" data-apercu-chargement>Calcul de l\'aperçu : le modèle après les lignes retenues est exécuté avec le jeu d\'essai…</p>';
     if (a.erreur) return `<wf-alert variant="error" title="Aperçu impossible">${echapper(a.erreur)}</wf-alert>`;
     if (a.indisponible) return `<wf-alert variant="info" title="Aperçu indisponible">${echapper(a.indisponible)}. Les vues du modèle restent consultables dans l'onglet « Modèle ».</wf-alert>`;
-    if (!a.touches) return `<wf-empty title="Aucun écran touché" icon="${icone('monitor', 'eye')}">${S.etatRevue(p, etat.selection, etat.decisions).retenues.length ? 'Les lignes retenues ne changent aucun écran ni aucune entité affichée.' : 'Aucune ligne n\'est retenue pour l\'instant.'}</wf-empty>`;
+    if (!a.touches) return `<wf-empty title="Aucun écran touché" icon="monitor">${S.etatRevue(p, etat.selection, etat.decisions).retenues.length ? 'Les lignes retenues ne changent aucun écran ni aucune entité affichée.' : 'Aucune ligne n\'est retenue pour l\'instant.'}</wf-empty>`;
     const persona = a.personas.find((x) => x.id === a.persona);
     const options = a.personas.map((x) => `${x.id === a.persona ? '*' : ''}${elementFil(`${x.label} (${x.visibles ? pluriel(x.visibles, 'écran touché', 'écrans touchés') : 'ne voit aucun écran touché'})`)}`).join('|');
     const ecransVues = new Map((etat.vues?.ecrans ?? []).map((e) => [`${e.module}:${e.ecran}`, e]));
@@ -430,15 +426,16 @@ ${colonneLignes}
       const [variante, texte] = NATURES[e.nature] ?? NATURES.indirect;
       const changements = vue?.composants?.length ? `<ul class="studio-changements">${vue.composants.map((c) => `<li class="est-${c.nature === 'ajout' ? 'ajout' : c.nature === 'suppression' ? 'suppression' : 'modification'}">${echapper(c.resume)}</li>`).join('')}</ul>` : '';
       return `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(e.ref)}">
-  <h3>${echapper(`Écran « ${e.titre} »`)} <wf-badge variant="${variante}">${texte}</wf-badge></h3>
+  <h2>${echapper(`Écran « ${e.titre} »`)} <wf-badge variant="${variante}">${texte}</wf-badge></h2>
   <p class="studio-petit">${echapper(`${e.page} · tel que le voit ${persona?.label ?? a.persona}`)}</p>
   <div class="studio-fenetre">${e.html}</div>
+  ${e.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${persona?.label ?? a.persona}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici. Essayez un autre persona, ou lisez les repères de l'onglet « Modèle ».`)}</p>` : ''}
   ${changements}
 </section>`;
     }).join('\n');
     const caches = a.caches?.length ? `<p class="studio-petit">${echapper(`Écrans touchés que ce persona ne voit pas (droits) : ${a.caches.join(', ')}.`)}</p>` : '';
     return `<div class="studio-vu-par"><wf-select data-persona label="Vu par" options="${echapper(options)}"></wf-select>${a.horloge ? `<span class="studio-petit">${echapper(`Jeu d'essai au ${String(a.horloge).replace('T', ' ')}`)}</span>` : ''}</div>
-${ecrans || `<wf-empty title="Ce persona ne voit aucun des écrans touchés" icon="${icone('shield', 'lock')}">Choisissez un autre persona.</wf-empty>`}
+${ecrans || `<wf-empty title="Ce persona ne voit aucun des écrans touchés" icon="shield">Choisissez un autre persona.</wf-empty>`}
 ${caches}
 <p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ».</p>`;
   }
@@ -644,7 +641,7 @@ ${droits.map(carteDroits).join('\n')}
 
   function zoneConversation() {
     const c = etat.conversation;
-    if (!c) return `<wf-empty title="Aucune conversation" icon="${icone('message', 'mail')}">Écrivez une demande : l'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n'est écrit avant votre décision.</wf-empty>`;
+    if (!c) return `<wf-empty title="Aucune conversation" icon="message">Écrivez une demande : l'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n'est écrit avant votre décision.</wf-empty>`;
     const lignes = chronologie(c);
     const enCours = c.statut === 'en cours';
     const meta = [`Conversation ${c.id}`, `moteur ${c.moteur}`, c.duree !== null && c.duree !== undefined ? `${c.duree} s` : null, `coût ${dollars(c.cout)}`, c.tours ? pluriel(c.tours, 'tour') : null, `sur le ${c.cible === 'brouillon' ? `brouillon ${c.brouillon}` : 'projet'}`, c.suite ? `suite de ${c.suite}` : null].filter(Boolean).join(' · ');
@@ -670,9 +667,7 @@ ${droits.map(carteDroits).join('\n')}
     const enCours = c?.statut === 'en cours';
     const indispo = m && !m.disponible;
     const brouillon = etat.projet.brouillon;
-    const mode = c ? (wf11()
-      ? `<wf-segmented data-conv-mode label="Type de message" items="${etat.conv.suite ? '' : '*'}Nouvelle demande|${etat.conv.suite ? '*' : ''}Suite de la conversation"></wf-segmented>`
-      : `<wf-checkbox data-conv="suite" label="Suite de la conversation précédente"${etat.conv.suite ? ' checked' : ''}></wf-checkbox>`) : '';
+    const mode = c ? `<wf-segmented data-conv-mode label="Type de message" items="${etat.conv.suite ? '' : '*'}Nouvelle demande|${etat.conv.suite ? '*' : ''}Suite de la conversation"></wf-segmented>` : '';
     return page(`${entete('Assistant', m ? `Moteur : ${m.libelle ?? m.nom}${m.detail ? ` · ${m.detail}` : ''}` : 'Moteur : …')}
 ${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » indisponible">${echapper(m.raison ?? '')}. Relancez le studio avec --moteur (claude-code, api ou simule).</wf-alert>` : ''}
 <div class="studio-fil-conversation" data-zone-conversation>${zoneConversation()}</div>
@@ -739,7 +734,7 @@ ${occupe ? '<p class="studio-petit">Une conversation de l\'assistant est en cour
     return `<div class="studio-confirmation" role="alertdialog" aria-labelledby="studio-confirmation-texte" data-confirmation-retour>
   <span id="studio-confirmation-texte">${echapper(c.texte)}</span>
   <wf-button data-action="brouillon-revenir-annuler">Annuler</wf-button>
-  <wf-button primary icon="arrow-left" data-action="brouillon-revenir-confirmer" data-etape="${etat.retourDemande}">${echapper(c.retirees ? `Revenir et retirer ${pluriel(c.retirees, 'étape')}` : `Revenir à l'étape ${etat.retourDemande}`)}</wf-button>
+  <wf-button class="studio-confirmer" icon="arrow-left" data-action="brouillon-revenir-confirmer" data-etape="${etat.retourDemande}">${echapper(c.retirees ? `Revenir et retirer ${pluriel(c.retirees, 'étape')}` : `Revenir à l'étape ${etat.retourDemande}`)}</wf-button>
 </div>`;
   }
 
@@ -753,7 +748,7 @@ ${b.historique.map((h) => `  ${cellule(h.id)} | ${cellule(h.nom)} | <wf-badge va
       : '';
     if (!b.ouvert) {
       return page(`${entete('Brouillon', 'Une copie de travail du projet, pour essayer des changements avant de les publier')}
-<wf-empty title="Aucun brouillon ouvert" icon="${icone('git-branch', 'copy')}">Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner.<wf-button slot="actions" icon="plus" data-action="brouillon-ouvrir">Ouvrir un brouillon vide</wf-button></wf-empty>
+<wf-empty title="Aucun brouillon ouvert" icon="git-branch">Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner.<wf-button slot="actions" icon="plus" data-action="brouillon-ouvrir">Ouvrir un brouillon vide</wf-button></wf-empty>
 ${historique}`);
     }
     const f = b.ouvert;
@@ -771,7 +766,7 @@ ${historique}`);
   <div class="studio-actions">
     <wf-button secondary icon="play" data-action="essayer">Essayer l'application</wf-button>
     <wf-button ghost icon="image" data-action="maquettes">Voir les maquettes</wf-button>
-    <wf-button ghost icon="${icone('list-check', 'check')}" href="#/besoin">Jouer les scénarios</wf-button>
+    <wf-button ghost icon="list-check" href="#/besoin">Jouer les scénarios</wf-button>
   </div>
   <hr>
   <wf-button primary icon="upload" data-action="brouillon-publier"${v.erreurs ? ' disabled' : ''}>Publier dans le projet</wf-button>
@@ -806,15 +801,15 @@ ${historique}`);
     } else if (!h.confirmee && enSaisie) {
       actions = `<div class="studio-motif" data-rejet="${echapper(h.id)}">
     <wf-input data-motif="${echapper(h.id)}" label="Pourquoi la rejeter ? Le motif est gardé avec l'hypothèse." value="${echapper(etat.motifs[h.id] ?? '')}" placeholder="Par exemple : ce cas n'existe pas dans le service"></wf-input>
-    <div class="studio-actions"><wf-button danger icon="x" data-action="hypothese-rejeter" data-hypothese="${echapper(h.id)}">Rejeter</wf-button><wf-button ghost data-action="hypothese-rejet-annuler">Annuler</wf-button></div>
+    <div class="studio-actions"><wf-button class="studio-confirmer" icon="x" data-action="hypothese-rejeter" data-hypothese="${echapper(h.id)}">Rejeter</wf-button><wf-button ghost data-action="hypothese-rejet-annuler">Annuler</wf-button></div>
   </div>`;
     } else if (!h.confirmee) {
       actions = `<div class="studio-actions"><wf-button icon="check" data-action="hypothese-confirmer" data-hypothese="${echapper(h.id)}">Confirmer</wf-button><wf-button data-action="hypothese-rejet-saisir" data-hypothese="${echapper(h.id)}">Rejeter…</wf-button></div>`;
     }
     return `<div class="studio-hypothese${h.confirmee || h.rejetee ? ' est-decidee' : ''}" data-hypothese-ligne="${echapper(h.id)}">
   <div class="studio-hypothese-tete"><span class="studio-id">${echapper(h.id)}</span><span class="studio-hypothese-texte">${echapper(h.texte)}${meta ? `<br><span class="studio-petit">${echapper(meta)}</span>` : ''}</span><span class="studio-statut ${STATUTS_HYPOTHESE[h.statut] ?? ''}">${echapper(h.statut)}</span></div>
-  ${h.rejetee && h.motif ? `<p class="studio-petit" style="margin: 0 0 0 44px">Motif du rejet : ${echapper(h.motif)}</p>` : ''}
-  ${h.scenarios.length ? `<div class="studio-badges" style="padding-left: 44px">${h.scenarios.map(pastilleScenario).join(' ')}</div>` : ''}
+  ${h.rejetee && h.motif ? `<p class="studio-petit studio-retrait">Motif du rejet : ${echapper(h.motif)}</p>` : ''}
+  ${h.scenarios.length ? `<div class="studio-badges studio-retrait">${h.scenarios.map(pastilleScenario).join(' ')}</div>` : ''}
   ${actions}
 </div>`;
   }
@@ -842,7 +837,7 @@ ${jeu}
     const k = b.compteurs;
     const exigences = `<div class="studio-liste">${b.exigences.map((e) => `<div class="studio-exigence" data-exigence="${echapper(e.id)}">
   <div class="studio-exigence-tete"><span class="studio-id">${echapper(e.id)}</span><span class="studio-exigence-texte"><span>${echapper(e.texte)}</span><span class="studio-petit">${echapper([`Réalisée par ${pluriel(e.elements.length, 'élément')}${e.elements.length ? ` (${e.elements.map((x) => x.libelle).join(' · ')})` : ''}`, `vérifiée par ${pluriel(e.scenarios.length, 'scénario')}`, e.note].filter(Boolean).join(' · '))}</span></span><span class="studio-statut ${VERDICTS_CLASSES[e.verdict] ?? ''}">${echapper(e.verdict)}</span></div>
-  <div class="studio-badges" style="padding-left: 44px">${e.scenarios.length ? e.scenarios.map(pastilleScenario).join(' ') : '<wf-badge variant="warning">aucun scénario ne la vérifie</wf-badge>'}</div>
+  <div class="studio-badges studio-retrait">${e.scenarios.length ? e.scenarios.map(pastilleScenario).join(' ') : '<wf-badge variant="warning">aucun scénario ne la vérifie</wf-badge>'}</div>
 </div>`).join('')}</div>`;
     const hypotheses = b.hypotheses.length ? `<div class="studio-liste">${b.hypotheses.map(ligneHypothese).join('')}</div>` : '<p class="studio-petit">Aucune hypothèse.</p>';
     const tuile = (nombre, titre) => `<div class="studio-tuile"><span class="studio-nombre">${nombre}</span><span class="studio-petit">${echapper(titre)}</span></div>`;
@@ -1136,7 +1131,7 @@ ${jeu}
     }
   }
 
-  /** Décision sur une ligne à trancher (wf-segmented, ou boutons de repli). */
+  /** Décision sur une ligne à trancher (wf-segmented « Garder | Écarter »). */
   function decider(indice, choix) {
     etat.decisions[indice] = choix;
     majSelection();
@@ -1145,20 +1140,9 @@ ${jeu}
   document.addEventListener('click', (ev) => {
     // L'aperçu se regarde : aucun lien n'y mène nulle part (le serveur les retire déjà).
     if (ev.target.closest('[data-apercu] .studio-fenetre a, [data-apercu] .studio-fenetre [href]')) { ev.preventDefault(); return; }
-    // Onglets (wf 0.10 n'émet pas wf-change) : l'onglet ouvert est retenu pour le prochain dessin.
-    const onglet = ev.target.closest('wf-tabs[data-onglets] .wf-tab-btn');
-    if (onglet) {
-      const groupe = onglet.closest('wf-tabs[data-onglets]');
-      etat.onglets[groupe.dataset.onglets] = [...onglet.parentElement.children].indexOf(onglet);
-    }
     const cible = ev.target.closest('[data-action]');
     if (!cible || cible.hasAttribute('disabled')) return;
     ev.preventDefault();
-    if (cible.dataset.action === 'decider') {
-      for (const b of cible.parentElement.querySelectorAll('button[data-choix]')) b.setAttribute('aria-pressed', String(b === cible));
-      decider(Number(cible.dataset.indice), cible.dataset.choix);
-      return;
-    }
     agir(cible.dataset.action, cible);
   });
   document.addEventListener('wf-change', (ev) => {
@@ -1175,7 +1159,7 @@ ${jeu}
   });
   // Téléphone : le menu déplié passe par-dessus le contenu ; il se referme par Échap (focus rendu au bouton de
   // repli) ou par un toucher à côté (avalé : il ne déclenche rien sous le menu).
-  const menuEtroitOuvert = () => (estEtroit() ? racine.querySelector('wf-sidebar[collapsible]:has(> .wf-sidebar:not(.is-collapsed))') : null);
+  const menuEtroitOuvert = () => (telephone?.matches ? racine.querySelector('wf-sidebar[collapsible]:has(> .wf-sidebar:not(.is-collapsed))') : null);
   const fermerMenuEtroit = (menuOuvert) => {
     if (window.WF?.toggleSidebar) window.WF.toggleSidebar(menuOuvert, true);
     menuOuvert.querySelector('.wf-sidebar-toggle')?.focus();
@@ -1193,8 +1177,6 @@ ${jeu}
   }, true);
   etroit?.addEventListener?.('change', () => { etat.menuEtroitDeplie = false; if (etat.projet && !saisieEnCours()) dessiner(); });
   document.addEventListener('change', (ev) => {
-    const conv = ev.target.closest('wf-checkbox[data-conv]');
-    if (conv) { etat.conv.suite = Boolean(ev.target.checked); return; }
     const persona = ev.target.closest('wf-select[data-persona]');
     if (persona) {
       const choisi = etat.apercu?.personas?.[ev.target.selectedIndex];
@@ -1332,15 +1314,18 @@ ${jeu}
       try { d = JSON.parse(m.data); } catch { return; }
       f(d);
     });
-    ecouter('bonjour', (d) => {
-      const reprise = liaison.ouvertUneFois;
+    ecouter('bonjour', async (d) => {
       liaison.ouvertUneFois = true;
       liaison.essais = 0;
       if (d.battement) liaison.battement = d.battement;
       arreterRepli();
-      marquerFlux('ouvert');
       surveillerSilence();
-      if (reprise) actualiser(0); // rattrape ce qui a changé pendant la coupure
+      // Rattrape ce qui a changé avant l'abonnement : pendant une coupure, mais aussi entre le premier
+      // chargement de la page et ce « bonjour » (un changement fait là n'est poussé à personne). Le flux n'est
+      // dit ouvert qu'ensuite : tout changement postérieur arrive par lui.
+      if (etat.occupe) actualiser(0);
+      else { try { await charger({ garderMessage: true, siChange: true }); } catch { actualiser(); } }
+      if (liaison.source === source) marquerFlux('ouvert');
     });
     ecouter('battement', () => {});
     ecouter('conversation', surConversation);

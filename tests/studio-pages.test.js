@@ -440,6 +440,11 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     assert.ok(noms.every(Boolean), 'chaque icône a un nom accessible');
     assert.ok(noms.includes('Vue d\'ensemble'));
     assert.ok((await page.locator('.wf-layout-sidebar').boundingBox()).width <= 64, 'rail de 60 px');
+    // Relecture : icônes centrées dans le rail (le texte caché des titres de groupe élargissait la liste).
+    const rail = await page.locator('.wf-layout-sidebar').boundingBox();
+    for (const b of [await menu.locator('.wf-sidebar-link').first().boundingBox(), await menu.locator('.wf-sidebar-toggle').boundingBox()]) {
+      assert.ok(Math.abs((b.x + b.width / 2) - (rail.x + (rail.width - 1) / 2)) <= 1.5, `centré dans le rail (${b.x}, ${b.width})`);
+    }
     // Le studio redessine la page à chaque vue : le repli tient, et après un rechargement aussi.
     await menu.locator('.wf-sidebar-link[href="#/besoin"]').click();
     await page.getByRole('heading', { name: 'Besoin', exact: true }).waitFor();
@@ -472,7 +477,22 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     await menuMobile.locator('.wf-sidebar-link[href="#/assistant"]').click();
     await mobile.locator('wf-input[data-conv="demande"]').waitFor();
     await menuMobile.locator('.wf-sidebar.is-collapsed').waitFor();
-    assert.deepEqual([...problemes, ...problemesMobile], []);
+
+    // Tablette (système de design : « sous 900 px, le menu se replie de lui-même ») : replié d'office, sans
+    // toucher à l'état mémorisé ; déplié, il pousse le contenu (pas de voile), et un clic dans la page agit.
+    const tablette = await nav.newPage({ viewport: { width: 860, height: 900 } });
+    const problemesTablette = surveiller(tablette);
+    await tablette.goto(studio.adresse);
+    const menuTablette = tablette.locator('wf-sidebar');
+    await menuTablette.locator('.wf-sidebar.is-collapsed').waitFor();
+    assert.equal(await tablette.evaluate(() => localStorage.getItem('wf-sidebar:studio')), null, 'rien écrit dans la mémoire du grand écran');
+    await menuTablette.locator('.wf-sidebar-toggle').click();
+    await menuTablette.locator('.wf-sidebar:not(.is-collapsed)').waitFor();
+    assert.notEqual(await tablette.locator('.wf-layout-sidebar').evaluate((e) => getComputedStyle(e).position), 'fixed');
+    await tablette.locator('.studio-lien-ligne').first().click();
+    await tablette.locator('[data-ligne]').first().waitFor();
+    assert.equal(await tablette.evaluate(() => localStorage.getItem('wf-sidebar:studio')), null);
+    assert.deepEqual([...problemes, ...problemesMobile, ...problemesTablette], []);
   } finally {
     await nav.close();
     await studio.fermer();
@@ -607,12 +627,12 @@ test('relecture : menu (contrastes, erreurs, téléphone) et mise en page des ma
     assert.ok(libelle.x + libelle.width <= choix.x, '« Vu par » à gauche du choix');
     for (const b of [libelle, horloge]) assert.ok(Math.abs((b.y + b.height / 2) - (choix.y + choix.height / 2)) <= 4, 'alignés sur le choix');
 
-    // Assistant (Assistant.dc.html) : bulle de l'analyste #E9E9EE.
+    // Assistant : bulle de l'analyste sur surface-control (jeton le plus proche du #E9E9EE de la maquette).
     await page.goto(`${studio.adresse}#/assistant`);
     await page.locator('wf-input[data-conv="demande"] textarea').fill(DEMANDE);
     await page.locator('wf-button[data-action="conv-envoyer"]').click();
     await page.locator('.studio-bulle-analyste').waitFor();
-    assert.equal(await page.locator('.studio-bulle-analyste').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(233, 233, 238)');
+    assert.equal(await page.locator('.studio-bulle-analyste').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(235, 235, 239)');
 
     // Erreurs du modèle : pastille dans la couleur d'erreur, pas dans celle de l'action principale.
     const roles = join(dossier, 'modules/reservations/roles.json');
@@ -658,6 +678,12 @@ test('relecture : page « Besoin » sans mur de boutons principaux (Besoin.dc.ht
     await confirmer.first().waitFor();
     assert.ok(await confirmer.count() > 1);
     assert.equal(await confirmer.evaluateAll((l) => l.filter((b) => b.hasAttribute('primary')).length), 0, 'Confirmer : bouton secondaire, comme dans la maquette');
+    // Rejeter… ouvre la saisie du motif ; la confirmation est le bouton noir (jeton primary), pas un bouton rouge.
+    await page.locator('wf-button[data-action="hypothese-rejet-saisir"]').first().click();
+    const rejeter = page.locator('wf-button[data-action="hypothese-rejeter"] .wf-btn');
+    await rejeter.waitFor();
+    assert.equal(await rejeter.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(29, 29, 31)');
+    assert.equal(await rejeter.evaluate((e) => getComputedStyle(e).color), 'rgb(255, 255, 255)');
   } finally {
     await nav.close();
     await studio.fermer();

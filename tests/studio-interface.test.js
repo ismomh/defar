@@ -67,11 +67,21 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[7], '[git-branch]Brouillon@#/brouillon{1 étape}');
   });
 
-  test('wf avant 0.11 : ni compteurs (non lus) ni nouvelles icônes', () => {
-    const items = json(S.itemsMenu({ projet, propositions, vue: 'besoin', compteurs: false, icones: 'anciennes' }));
-    assert.ok(items.every((x) => !x.includes('{')));
-    assert.deepEqual(items.filter((x) => !x.startsWith('#')).map((x) => x.match(/\[(\w[\w-]*)\]/)[1]), ['home', 'check', 'warning', 'mail', 'inbox', 'copy', 'plus']);
-    assert.equal(items[2], '*[check]Besoin@#/besoin');
+  test('wf 0.11 et plus : registre à jour, chaque icône du menu et des vues du studio existe dans wf', () => {
+    const registre = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8'));
+    const [majeure, mineure] = registre.version.split('.').map(Number);
+    assert.ok(majeure > 0 || mineure >= 11, `registre wf ${registre.version} : le studio a besoin de wf-segmented et du menu repliable (0.11)`);
+    for (const c of ['wf-segmented', 'wf-sidebar', 'wf-tabs']) assert.ok(registre.composants[c], c);
+    assert.ok(registre.composants['wf-sidebar'].attributs?.collapsible ?? JSON.stringify(registre.composants['wf-sidebar']).includes('collapsible'));
+    const items = json(S.itemsMenu({ projet, propositions, vue: 'besoin' }));
+    const icones = items.filter((x) => !x.startsWith('#')).map((x) => x.match(/\[(\w[\w-]*)\]/)[1]);
+    // Icônes écrites en dur dans studio.js (attribut icon= ou name=, et lienLigne).
+    const source = readFileSync(join(racine, 'src/studio/studio.js'), 'utf8');
+    for (const m of source.matchAll(/(?:icon|name)="([a-z][a-z-]*)"/g)) icones.push(m[1]);
+    for (const m of source.matchAll(/lienLigne\('[^']*', '([a-z-]+)'/g)) icones.push(m[1]);
+    const inconnues = [...new Set(icones)].filter((i) => !registre.icones.includes(i));
+    assert.deepEqual(inconnues, [], 'icônes absentes de wf');
+    assert.ok(!/wf11|anciennes/.test(source), 'plus de mode dégradé pour wf avant 0.11');
   });
 
   test('libellés protégés : « | », « @ », « { » et les marques de tête restent du texte', () => {
@@ -120,6 +130,17 @@ describe('revue : lignes à trancher', () => {
     assert.equal(S.etatRevue(PROPOSITION, new Set([2]), { 4: 'ecarter', 5: 'ecarter' }).libelle, '1 ligne retenue sur 6');
   });
 
+  test('toutes les lignes signalées : rien de coché d\'office, inactif jusqu\'à la dernière décision, puis seules les gardées', () => {
+    const p = { statut: 'en attente', lignes: [{ indice: 0, signalements: ['hors périmètre'] }, { indice: 1, signalements: ['ajouté par hypothèse', 'hors périmètre'] }] };
+    const sel = S.selectionInitiale(p);
+    assert.equal(sel.size, 0);
+    assert.equal(S.etatRevue(p, sel, {}).raison, 'à trancher');
+    assert.equal(S.etatRevue(p, sel, { 0: 'garder' }).pret, false);
+    // Une case cochée « à la main » (sélection forgée) ne retient pas une ligne à trancher.
+    assert.deepEqual(json(S.etatRevue(p, new Set([0, 1]), { 0: 'garder', 1: 'ecarter' }).retenues), [0]);
+    assert.equal(S.etatRevue(p, sel, { 0: 'ecarter', 1: 'ecarter' }).raison, 'rien retenu');
+  });
+
   test('sans ligne signalée : prêt d\'office ; une décision inconnue ne compte pas comme tranchée', () => {
     const p = { statut: 'en attente', lignes: [{ indice: 0, signalements: [] }, { indice: 1, signalements: [] }] };
     const r = S.etatRevue(p, S.selectionInitiale(p), {});
@@ -159,10 +180,45 @@ describe('brouillon : confirmation d\'un retour en arrière', () => {
   });
 });
 
-describe('thème « atelier » : contrastes (WCAG AA, 4,5:1 pour le texte)', () => {
+describe('thème « atelier » : jetons du système de design et contrastes (WCAG AA, 4,5:1 pour le texte)', () => {
   const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
-  const bloc = css.match(/\[data-wf-theme~="atelier"\]\s*\{([^}]*)\}/)[1];
-  const jetons = Object.fromEntries([...bloc.matchAll(/--([\w-]+):\s*(#[0-9A-Fa-f]{6})/g)].map(([, n, v]) => [n, v]));
+  const systeme = JSON.parse(readFileSync(join(racine, 'docs/design/systeme-atelier/tokens.json'), 'utf8'));
+  const blocClair = css.match(/\[data-wf-theme~="atelier"\]\s*\{([^}]*)\}/)[1];
+  const blocSombre = css.match(/@media \(prefers-color-scheme: dark\)\s*\{\s*\[data-wf-theme~="atelier"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+  const lire = (bloc) => Object.fromEntries([...bloc.matchAll(/--atelier-([\w-]+):\s*([^;]+);/g)].map(([, n, v]) => [n, v.trim()]));
+  const themes = { clair: lire(blocClair), sombre: { ...lire(blocClair), ...lire(blocSombre) } };
+
+  test('chaque jeton de tokens.json est une variable --atelier-<jeton>, à la même valeur, en clair et en sombre', () => {
+    const ecarts = [];
+    for (const { name, value } of systeme.color.tokens) {
+      if (themes.clair[name]?.toLowerCase() !== value.light) ecarts.push(`${name} clair : ${themes.clair[name]} au lieu de ${value.light}`);
+      if (themes.sombre[name]?.toLowerCase() !== value.dark) ecarts.push(`${name} sombre : ${themes.sombre[name]} au lieu de ${value.dark}`);
+    }
+    for (const groupe of ['spacing', 'radius', 'size']) {
+      for (const { name, value } of systeme[groupe].tokens) if (themes.clair[name] !== value) ecarts.push(`${name} : ${themes.clair[name]} au lieu de ${value}`);
+    }
+    for (const { name, value } of systeme.shadow.tokens) {
+      const [clair, sombre] = typeof value === 'string' ? [value, value] : [value.light, value.dark];
+      if (themes.clair[name] !== clair) ecarts.push(`${name} clair`);
+      if (themes.sombre[name] !== sombre) ecarts.push(`${name} sombre`);
+    }
+    for (const st of systeme.type.groups[0].styles) {
+      const attendu = `${st.fontWeight} ${st.fontSize}/${st.lineHeight} var(--atelier-sans)`;
+      if (themes.clair[st.name] !== attendu) ecarts.push(`${st.name} : ${themes.clair[st.name]}`);
+      if (st.letterSpacing && themes.clair[`${st.name}-tracking`] !== st.letterSpacing) ecarts.push(`${st.name}-tracking`);
+    }
+    assert.equal(themes.clair.sans, systeme.type.families.sans);
+    assert.deepEqual(ecarts, []);
+  });
+
+  test('les règles du studio n\'emploient que des jetons : aucune couleur écrite en dur, aucune variable --studio-* de couleur', () => {
+    const regles = css.slice(css.indexOf('/* ---- Base'));
+    assert.deepEqual(regles.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], 'couleurs hors jetons');
+    const inconnues = [...new Set([...regles.matchAll(/var\(--atelier-([\w-]+)\)/g)].map((m) => m[1]))].filter((n) => !(n in themes.clair));
+    assert.deepEqual(inconnues, [], 'variables --atelier-* sans jeton');
+    assert.deepEqual([...new Set([...regles.matchAll(/var\(--(wf-[\w-]+)\)/g)].map((m) => m[1]))], [], 'les règles passent par les jetons, pas par --wf-*');
+  });
+
   const luminance = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -171,20 +227,21 @@ describe('thème « atelier » : contrastes (WCAG AA, 4,5:1 pour le texte)', () 
 
   // Texte → fond, tels que les règles du studio les associent.
   const PAIRES = [
-    ['wf-fg', 'wf-bg'], ['wf-fg', 'wf-subtle'], ['wf-fg', 'studio-panneau'], ['wf-fg', 'studio-actif'], ['wf-fg', 'studio-point'],
-    ['wf-muted', 'wf-bg'], ['wf-muted', 'studio-panneau'], ['wf-muted', 'studio-detail'], ['wf-muted', 'studio-point'],
-    ['studio-texte-3', 'studio-panneau'], ['studio-texte-3', 'studio-survol'],
-    ['wf-primary-fg', 'wf-primary'], ['studio-accent-texte', 'wf-bg'], ['studio-accent-texte', 'studio-detail'],
-    ['wf-success', 'wf-success-bg'], ['wf-warning', 'wf-warning-bg'], ['wf-error', 'wf-error-bg'], ['wf-info', 'wf-info-bg'],
-    ['studio-ajoute', 'wf-bg'], ['studio-modifie', 'wf-bg'], ['studio-modifie', 'studio-point'], ['studio-hypothese', 'studio-point'],
-    ['wf-error', 'wf-bg'],
+    ['ink', 'bg'], ['ink', 'surface-sidebar'], ['ink', 'surface-detail'], ['ink', 'surface-muted'], ['ink', 'surface-control'], ['ink', 'surface-active'],
+    ['ink-secondary', 'bg'], ['ink-secondary', 'surface-sidebar'], ['ink-secondary', 'surface-detail'], ['ink-secondary', 'surface-muted'],
+    ['ink-tertiary', 'surface-sidebar'], ['ink-tertiary', 'surface-control'], ['ink-tertiary', 'surface-active'], ['ink-tertiary', 'surface-muted'],
+    ['on-accent', 'accent'], ['on-primary', 'primary'], ['accent-ink', 'bg'], ['accent-ink', 'surface-detail'], ['accent-ink', 'accent-soft'], ['link', 'bg'],
+    ['added', 'bg'], ['added', 'added-soft'], ['changed', 'bg'], ['changed', 'surface-muted'], ['changed', 'changed-soft'], ['changed-ink', 'changed-soft'],
+    ['assumption', 'bg'], ['assumption', 'surface-muted'], ['removed', 'bg'], ['removed', 'surface-detail'],
   ];
-  for (const [texte, fond] of PAIRES) {
-    test(`${texte} sur ${fond}`, () => {
-      assert.ok(jetons[texte] && jetons[fond], `jetons ${texte} et ${fond} déclarés`);
-      const c = contraste(jetons[texte], jetons[fond]);
-      assert.ok(c >= 4.5, `${jetons[texte]} sur ${jetons[fond]} : ${c.toFixed(2)}:1`);
-    });
+  for (const [nom, jetons] of Object.entries(themes)) {
+    for (const [texte, fond] of PAIRES) {
+      test(`${nom} : ${texte} sur ${fond}`, () => {
+        assert.ok(jetons[texte] && jetons[fond], `jetons ${texte} et ${fond} déclarés`);
+        const c = contraste(jetons[texte], jetons[fond]);
+        assert.ok(c >= 4.5, `${jetons[texte]} sur ${jetons[fond]} : ${c.toFixed(2)}:1`);
+      });
+    }
   }
 });
 
@@ -210,6 +267,10 @@ describe('API servie à la page', () => {
       const html = await (await fetch(studio.base)).text();
       assert.match(html, /<html lang="fr" data-wf-theme="atelier" data-wf-themes="atelier">/);
       assert.match(html, /<body class="studio-app">/);
+      // Sans copie locale, wf vient du CDN à la version du registre (0.11 ou plus : menu repliable, wf-segmented).
+      const version = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8')).version;
+      assert.ok(html.includes(`https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.js`), 'wf.js du CDN à la version du registre');
+      assert.ok(html.includes(`https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.css`));
       assert.ok(html.indexOf('/interface.js') > 0 && html.indexOf('/interface.js') < html.indexOf('/studio.js'));
       const script = await fetch(`${studio.base}/interface.js`);
       assert.equal(script.status, 200);
@@ -276,8 +337,15 @@ describe('API servie à la page', () => {
         assert.doesNotMatch(e.html, /href=/, `aucun lien (${e.ref})`);
         assert.doesNotMatch(e.html, /<wf-(marker|note|specs)\b/, `aucune annotation de maquette (${e.ref})`);
         assert.doesNotMatch(e.html, /<script|javascript:/i);
+        // Relecture : un écran rendu ne pose pas de titre de niveau 1 dans la page du studio (un seul h1 : la proposition).
+        assert.doesNotMatch(e.html, /<wf-heading(?![^>]*level="3")/, `titres de l'écran au niveau 3 (${e.ref})`);
       }
       assert.match(a.ecrans.find((e) => e.ref === 'reservations:reservation-detail').html, /Atelier budget/, 'données du jeu d\'essai');
+      // Relecture : le jeu d'essai ne met rien dans la file « Réservations à valider » du gestionnaire ; la fiche
+      // (où le champ est ajouté) n'y paraît donc pas. L'aperçu le dit au lieu de laisser croire que rien ne change.
+      const validation = a.ecrans.find((e) => e.ref === 'reservations:reservation-validation');
+      assert.equal(validation.sansEnregistrement, true, 'maître-détail sans ligne à montrer');
+      assert.equal(a.ecrans.find((e) => e.ref === 'reservations:reservation-detail').sansEnregistrement, false);
       // L'hypothèse gardée apparaît dans l'aperçu (aide du commentaire).
       const garde = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3,4`)).corps;
       assert.equal(garde.ecrans.some((e) => e.html.includes('Obligatoire si le motif est « autre »')), true);

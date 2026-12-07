@@ -2,8 +2,8 @@
 // du CDN à la version du registre (src/wf-registre.json) ou d'une copie locale servie sous /wf/ ;
 // studio.js (JavaScript sans dépendance) dessine les vues avec ces composants à partir de l'API du studio ;
 // interface.js porte ses règles d'interface (menu, revue, retour en arrière), testées sans navigateur.
-// Thème « atelier » (direction visuelle du studio, docs/design/studio-atelier/) : un thème de projet wf,
-// jeu de variables --wf-* défini dans studio.css et choisi par défaut.
+// Thème « atelier » (système de design docs/design/systeme-atelier/, maquettes docs/design/studio-atelier/) : un thème de projet wf,
+// jeu de variables --wf-* tirées des jetons --atelier-* de studio.css, choisi par défaut.
 
 const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

@@ -1,6 +1,6 @@
 {
   "$comment": "Généré par scripts/importer-wf.mjs : ne pas modifier à la main.",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "source": "https://github.com/ismomh/wf",
   "attributsGlobaux": [
     "id",
@@ -33,14 +33,16 @@
       "slots": []
     },
     "wf-sidebar": {
-      "description": "Menu latéral vertical : logo, groupes d'entrées avec icônes, entrée active, bas de menu (contenu et utilisateur). Se place dans le slot « sidebar » de wf-layout.",
+      "description": "Menu latéral vertical : logo, groupes d'entrées avec icônes et compteurs, entrée active, bas de menu (contenu et utilisateur). Avec collapsible, repliable par un bouton en bas ou Cmd/Ctrl+\\ (icônes seules, nom au survol). Se place dans le slot « sidebar » de wf-layout.",
       "attributs": [
         "items",
         "active",
         "brand",
         "icon",
         "user",
-        "collapsed"
+        "collapsed",
+        "collapsible",
+        "remember"
       ],
       "slots": []
     },
@@ -121,11 +123,12 @@
       "slots": []
     },
     "wf-checkbox": {
-      "description": "Case à cocher. Libellé via label ou contenu.",
+      "description": "Case à cocher. Libellé via label ou contenu ; hint ajoute une description sous le libellé (liste de choix détaillés).",
       "attributs": [
         "label",
         "checked",
-        "disabled"
+        "disabled",
+        "hint"
       ],
       "slots": []
     },
@@ -242,9 +245,11 @@
       "slots": []
     },
     "wf-tabs": {
-      "description": "Onglets cliquables. Enfants <wf-tab label=\"…\">, ou attribut items pour un simple sélecteur.",
+      "description": "Onglets cliquables (flèches du clavier). Enfants <wf-tab label=\"…\">, ou attribut items pour un simple sélecteur. Émet wf-change (detail.index, detail.value) quand l'utilisateur change d'onglet.",
       "attributs": [
-        "items"
+        "items",
+        "segmented",
+        "label"
       ],
       "slots": []
     },
@@ -253,6 +258,17 @@
       "attributs": [
         "label",
         "active"
+      ],
+      "slots": []
+    },
+    "wf-segmented": {
+      "description": "Contrôle segmenté : choix exclusif entre quelques options (vue, mode, décision), en boutons accolés. Sans option marquée, rien n'est choisi (décision à prendre). Groupe radio accessible (flèches du clavier) ; émet wf-change (detail.index, detail.value).",
+      "attributs": [
+        "items",
+        "value",
+        "label",
+        "disabled",
+        "block"
       ],
       "slots": []
     },
@@ -481,6 +497,7 @@
     "arrow-left",
     "arrow-right",
     "bell",
+    "box",
     "building",
     "calendar",
     "chart",
@@ -496,15 +513,20 @@
     "filter",
     "flow",
     "folder",
+    "git-branch",
+    "grid",
     "home",
     "image",
     "inbox",
     "info",
+    "list-check",
     "lock",
     "logout",
     "mail",
     "map-pin",
     "menu",
+    "message",
+    "monitor",
     "more",
     "phone",
     "play",
@@ -512,6 +534,8 @@
     "search",
     "settings",
     "share",
+    "shield",
+    "sidebar",
     "star",
     "trash",
     "upload",

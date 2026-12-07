@@ -47,6 +47,8 @@ const sansLiens = (contenu) => {
     const [nom] = Object.keys(n);
     const corps = n[nom];
     if (nom === 'marker' && corps && typeof corps === 'object') return nettoyer(corps.content ?? []);
+    // Titre de l'écran : niveau 3 sous le titre de section du studio (h2), jamais un second h1 dans la page.
+    if (nom === 'heading' && corps && typeof corps === 'object' && !Array.isArray(corps)) return { heading: { ...nettoyer({ x: corps }).x, level: 3 } };
     if (!corps || typeof corps !== 'object' || Array.isArray(corps)) return { [nom]: nettoyer(corps) };
     const copie = {};
     for (const [k, v] of Object.entries(corps)) {
@@ -86,9 +88,10 @@ export function ecransTouches(modele, vues) {
 /** Page à montrer pour un écran : de préférence une page remplie (enregistrement, sélection), sinon la page de l'écran. */
 function pageDeLEcran(pages, ref) {
   const candidates = [...pages.entries()].filter(([, p]) => p.ecran === ref);
-  return (candidates.find(([f]) => /--/.test(f) && !/--nouveau\.html$/.test(f))
+  const [fichier, page] = candidates.find(([f]) => /--/.test(f) && !/--nouveau\.html$/.test(f))
     ?? candidates.find(([f]) => !/--/.test(f))
-    ?? candidates[0] ?? [])[1] ?? null;
+    ?? candidates[0] ?? [];
+  return page ? { fichier, page } : null;
 }
 
 /**
@@ -142,8 +145,9 @@ export async function apercuUtilisateur(espace, vues, { catalogue, persona: voul
     const { pages } = pagesDuPersona(p);
     for (const t of touches) {
       if (!choisi.meta.screens[t.ref]) continue;
-      const page = pageDeLEcran(pages, t.ref);
-      if (!page) continue;
+      const trouvee = pageDeLEcran(pages, t.ref);
+      if (!trouvee) continue;
+      const { fichier, page } = trouvee;
       ecrans.push({
         ref: t.ref,
         module: modele.screens[t.ref].module,
@@ -152,6 +156,8 @@ export async function apercuUtilisateur(espace, vues, { catalogue, persona: voul
         page: page.titre,
         direct: t.direct,
         nature: t.nature,
+        // Maître-détail sans aucune ligne pour ce persona : la fiche (et ce qui y change) n'est pas montrée.
+        sansEnregistrement: modele.screens[t.ref].template === 'masterDetail' && !/--/.test(fichier),
         html: serialiser(sansLiens(page.contenu), { registre: REGISTRE, signaler: avertir }),
       });
     }

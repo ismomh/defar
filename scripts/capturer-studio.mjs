@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Captures du studio pour la documentation : node scripts/capturer-studio.mjs [--wf <clone de wf>] [--sortie docs/captures/studio]
+//   [--echelle 2] [--sombre] (deviceScaleFactor ; thème sombre du système de design, préférence du système simulée)
 // Sur des copies temporaires de examples/gestion-salles et examples/conges, studio photographié
 // (deviceScaleFactor 2, direction « Atelier », docs/design/studio-atelier/) : vue d'ensemble, revue de la
 // proposition d'exemple (tests/studio-exemple.js) avec ses points tranchés, « Ce que verra l'utilisateur »,
@@ -18,7 +19,7 @@ import { ouvrirSession } from '../src/assistant/outils.js';
 import { DEMANDE, DEMANDE_ECRAN_DROITS, OPERATIONS, OPERATIONS_ECRAN_DROITS, PERIMETRE, SCRIPT_ASSISTANT } from '../tests/studio-exemple.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
-const { values: o } = parseArgs({ options: { wf: { type: 'string' }, sortie: { type: 'string', default: join(racine, 'docs/captures/studio') } } });
+const { values: o } = parseArgs({ options: { wf: { type: 'string' }, echelle: { type: 'string', default: '2' }, sombre: { type: 'boolean', default: false }, sortie: { type: 'string', default: join(racine, 'docs/captures/studio') } } });
 const wf = o.wf ?? process.env.DEFAR_WF ?? join(racine, '..', 'wf');
 const sortie = resolve(o.sortie);
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -38,7 +39,7 @@ try {
   const assistant = ouvrirSession(dossier, { catalogue, enregistrer: true });
   const { id } = await assistant.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
   mkdirSync(sortie, { recursive: true });
-  const page = await navigateur.newPage({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
+  const page = await navigateur.newPage({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: Number(o.echelle), colorScheme: o.sombre ? 'dark' : 'light' });
   const attendre = async () => { await page.evaluate(() => window.WF?.ready?.()); await page.waitForTimeout(150); };
   // Page entière sans les effets des éléments collants (en-tête, menu, pied de la revue) : la fenêtre prend la hauteur du document.
   const pleinePage = async (fichier, element = null) => {
@@ -48,12 +49,15 @@ try {
     await (element ? page.locator(element) : page).screenshot({ path: join(sortie, fichier) });
     await page.setViewportSize({ width: 1360, height: 900 });
   };
-  // Garder ou écarter une ligne à trancher (contrôle segmenté de wf 0.11, ou boutons de repli).
+  // Garder ou écarter une ligne à trancher (contrôle segmenté de wf 0.11).
   // Toutes les lignes à trancher sont décidées : celles de `garder` gardées, les autres écartées.
   const trancher = async (garder) => {
     for (const indice of await page.locator('[data-point]').evaluateAll((els) => els.map((e) => Number(e.dataset.point)))) {
       await page.locator(`[data-point="${indice}"] button`, { hasText: garder.includes(indice) ? 'Garder' : 'Écarter' }).click();
     }
+    // Vues et aperçu sont recalculés 300 ms après la dernière décision (zones remplacées) : attendre ce calcul.
+    await page.waitForResponse((r) => /\/vues\?indices=/.test(r.url()), { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(300);
   };
   const apercu = () => page.locator('[data-apercu-ecran]').first().waitFor({ timeout: 15000 });
 
