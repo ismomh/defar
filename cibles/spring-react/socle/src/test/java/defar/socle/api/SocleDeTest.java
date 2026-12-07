@@ -73,6 +73,11 @@ final class SocleDeTest implements AutoCloseable {
         }
     }
 
+    /** Schéma PostgreSQL du socle (pour une connexion directe, hors du moteur : une autre instance, une écriture en cours). */
+    String schema() {
+        return schema;
+    }
+
     Reponse appeler(String methode, String chemin, String persona, Object corps, Map<String, String> requete) {
         return routeur.traiter(new Routeur.Appel(methode, chemin, requete, corps, persona));
     }

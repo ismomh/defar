@@ -809,7 +809,7 @@ ${historique}`);
     <div class="studio-actions"><wf-button danger icon="x" data-action="hypothese-rejeter" data-hypothese="${echapper(h.id)}">Rejeter</wf-button><wf-button ghost data-action="hypothese-rejet-annuler">Annuler</wf-button></div>
   </div>`;
     } else if (!h.confirmee) {
-      actions = `<div class="studio-actions"><wf-button primary icon="check" data-action="hypothese-confirmer" data-hypothese="${echapper(h.id)}">Confirmer</wf-button><wf-button data-action="hypothese-rejet-saisir" data-hypothese="${echapper(h.id)}">Rejeter…</wf-button></div>`;
+      actions = `<div class="studio-actions"><wf-button icon="check" data-action="hypothese-confirmer" data-hypothese="${echapper(h.id)}">Confirmer</wf-button><wf-button data-action="hypothese-rejet-saisir" data-hypothese="${echapper(h.id)}">Rejeter…</wf-button></div>`;
     }
     return `<div class="studio-hypothese${h.confirmee || h.rejetee ? ' est-decidee' : ''}" data-hypothese-ligne="${echapper(h.id)}">
   <div class="studio-hypothese-tete"><span class="studio-id">${echapper(h.id)}</span><span class="studio-hypothese-texte">${echapper(h.texte)}${meta ? `<br><span class="studio-petit">${echapper(meta)}</span>` : ''}</span><span class="studio-statut ${STATUTS_HYPOTHESE[h.statut] ?? ''}">${echapper(h.statut)}</span></div>
@@ -938,10 +938,13 @@ ${jeu}
     let vues = null;
     let vuesCle = null;
     const avant = etat.proposition?.id;
+    const avantStatut = etat.proposition?.statut;
     if (r.vue === 'revue') {
       try { proposition = await appeler('GET', `/api/propositions/${r.id}`); } catch { proposition = null; }
-      if (proposition && avant !== proposition.id) {
-        // Nouvelle proposition affichée : lignes du périmètre cochées, lignes à trancher sans décision.
+      // Nouvelle proposition affichée, ou proposition qui repasse « en attente » sous les yeux de l'analyste
+      // (retour en arrière dans le brouillon fait ailleurs) : lignes du périmètre cochées, lignes à trancher
+      // sans décision. Une sélection prise sur la proposition décidée ne vaut rien (elle était vide).
+      if (proposition && (avant !== proposition.id || (proposition.statut === 'en attente' && avantStatut !== 'en attente'))) {
         etat.selection = S.selectionInitiale(proposition);
         etat.decisions = {};
         etat.persona = null;
@@ -1170,6 +1173,24 @@ ${jeu}
     if (estEtroit()) etat.menuEtroitDeplie = !ev.detail.collapsed;
     requestAnimationFrame(nommerReperes);
   });
+  // Téléphone : le menu déplié passe par-dessus le contenu ; il se referme par Échap (focus rendu au bouton de
+  // repli) ou par un toucher à côté (avalé : il ne déclenche rien sous le menu).
+  const menuEtroitOuvert = () => (estEtroit() ? racine.querySelector('wf-sidebar[collapsible]:has(> .wf-sidebar:not(.is-collapsed))') : null);
+  const fermerMenuEtroit = (menuOuvert) => {
+    if (window.WF?.toggleSidebar) window.WF.toggleSidebar(menuOuvert, true);
+    menuOuvert.querySelector('.wf-sidebar-toggle')?.focus();
+  };
+  document.addEventListener('keydown', (ev) => {
+    const m = ev.key === 'Escape' && !ev.defaultPrevented ? menuEtroitOuvert() : null;
+    if (m) { ev.preventDefault(); fermerMenuEtroit(m); }
+  });
+  document.addEventListener('click', (ev) => {
+    const m = menuEtroitOuvert();
+    if (!m || m.contains(ev.target)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    fermerMenuEtroit(m);
+  }, true);
   etroit?.addEventListener?.('change', () => { etat.menuEtroitDeplie = false; if (etat.projet && !saisieEnCours()) dessiner(); });
   document.addEventListener('change', (ev) => {
     const conv = ev.target.closest('wf-checkbox[data-conv]');

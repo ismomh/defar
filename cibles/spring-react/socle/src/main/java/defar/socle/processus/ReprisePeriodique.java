@@ -22,9 +22,9 @@ import defar.socle.moteur.Moteur;
  *
  * <p>Plusieurs instances : un passage ne se fait que sous un verrou consultatif de PostgreSQL, propre à
  * l'application ({@code pg_try_advisory_lock}) ; l'instance qui ne l'obtient pas passe son tour. Le verrou
- * est tenu par une connexion dédiée et tombe avec elle si l'instance meurt. Les événements, eux, sont de
- * toute façon pris un à un sous {@code FOR UPDATE SKIP LOCKED} : deux livraisons simultanées ne se
- * marchent pas dessus.
+ * est tenu par une connexion dédiée et tombe avec elle si l'instance meurt. Les événements, eux, ne sont
+ * livrés que par un livreur à la fois, sous un verrou consultatif de transaction ({@code Evenements}) : deux
+ * livraisons simultanées ne se marchent pas dessus et l'ordre d'émission est gardé.
  *
  * <p>Arrêt : le passage en cours se termine (au plus {@link #DELAI_D_ARRET}) avant que la connexion à la
  * base ne soit fermée.

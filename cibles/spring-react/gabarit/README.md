@@ -68,6 +68,8 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_FICHIERS_DOSSIER` | — | Dossier du stockage `disque` (partagé par les instances) |
 | `DEFAR_FICHIERS_TAILLE_MAXIMALE` | `12MB` | Taille maximale d'un fichier déposé |
 | `DEFAR_REPRISE` | `PT1M` | Intervalle du traitement des échéances et des événements en attente |
+| `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | `5m` | Délai avant de réécrire dans l'annuaire une personne dont le jeton n'a changé ni de nom ni de rôles (précision de la dernière connexion) |
+| `DEFAR_ANNUAIRE_PERSONNES_0_LOGIN`, `…_LIBELLE`, `…_ROLES` | — | Personnes connues de l'annuaire avant de s'être présentées (`0`, `1`… ; rôles séparés par des virgules) |
 | `DEFAR_GESTION_PORT` | `8081` | Port de gestion (santé, métriques) ; à ne pas exposer publiquement |
 | `DEFAR_GESTION_DETAILS` | `never` | Détail de la santé (`always` sur un réseau d'exploitation) |
 | `DEFAR_JOURNAUX_FORMAT` | `ecs` | Journaux JSON (`ecs`, `logstash`, `gelf`) |
@@ -103,3 +105,8 @@ manque. Ne modifiez jamais une migration déjà appliquée : écrivez la suivant
   Le traitement périodique ne tourne que sur une instance à la fois (verrou consultatif PostgreSQL) ;
   la livraison des événements prend chaque événement sous verrou. Avec `DEFAR_FICHIERS_STOCKAGE=disque`,
   le dossier doit être partagé.
+- Annuaire : table `defar_utilisateur` (identifiant de connexion, nom, rôles applicatifs du dernier jeton,
+  première et dernière connexion), alimentée à chaque requête authentifiée et partagée par les instances.
+  Elle sert aux membres d'un rôle (approbateurs, destinataires) et au nom affiché d'un utilisateur sans fiche.
+  Une personne qui ne s'est jamais connectée n'y est pas (sauf si elle est déclarée par
+  `DEFAR_ANNUAIRE_PERSONNES_*`) ; supprimer une ligne fait oublier la personne jusqu'à sa prochaine connexion.

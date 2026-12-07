@@ -20,7 +20,7 @@
   --studio-panneau: #F6F6F8; --studio-detail: #FBFBFD; --studio-actif: #E3E3E8; --studio-survol: #EBEBEF;
   --studio-filet-interne: #F0F0F2; --studio-contour: #D2D2D7; --studio-segment: #E8E8ED; --studio-point: #F7F7F9;
   --studio-accent-texte: #0058B0; --studio-ajoute: #1E7A3A; --studio-ajoute-fond: #F1F8F3;
-  --studio-modifie: #9A5200; --studio-hypothese: #5B3FB0;
+  --studio-modifie: #9A5200; --studio-hypothese: #5B3FB0; --studio-bulle: #E9E9EE;
 }
 
 /* ---- Base ---------------------------------------------------------------------------------------- */
@@ -82,6 +82,10 @@ body.studio-app { margin: 0; padding: 0; background: var(--wf-bg); -webkit-font-
 .studio-app .wf-sidebar-link.is-active { background: var(--studio-actif); font-weight: 500; box-shadow: none; }
 .studio-app .wf-sidebar-link.is-active .wf-ico { color: var(--wf-fg); }
 .studio-app .wf-sidebar-badge { font-size: 12px; font-weight: 400; color: var(--wf-muted); }
+/* Sur le fond de l'entrée active (#E3E3E8) ou survolée (#EBEBEF), le gris secondaire tombe sous 4,5:1 : texte tertiaire. */
+.studio-app .wf-sidebar-link.is-active .wf-sidebar-badge:not(.is-alert), .studio-app .wf-sidebar-link[href]:hover .wf-sidebar-badge:not(.is-alert) { color: var(--studio-texte-3); }
+/* Erreurs du modèle : la pastille prend la couleur d'erreur (l'accent est réservé à l'action et à la sélection). */
+.studio-app .wf-sidebar-link[href="#/anomalies"] .wf-sidebar-badge.is-alert { background: var(--wf-error); }
 .studio-app .wf-sidebar-badge.is-alert { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 500; line-height: 1; color: var(--wf-primary-fg); }
 .studio-app .wf-sidebar-toggle { height: 32px; padding: 0 10px; margin-top: auto; border-radius: 7px; color: var(--studio-texte-3); }
 .studio-app .wf-sidebar-toggle:hover { background: var(--studio-survol); }
@@ -93,13 +97,15 @@ body.studio-app { margin: 0; padding: 0; background: var(--wf-bg); -webkit-font-
 .studio-app .wf-sidebar.is-collapsed .wf-sidebar-badge.is-alert { top: 5px; right: 8px; width: 7px; height: 7px; min-width: 0; padding: 0; }
 
 /* ---- Pages ---------------------------------------------------------------------------------------- */
-.studio-page { box-sizing: border-box; max-width: 1120px; padding: 28px 40px 48px; }
-.studio-page > * + * { margin-top: 24px; }
+.studio-page { box-sizing: border-box; max-width: 1120px; padding: 36px 48px 48px; }
+.studio-page > * + * { margin-top: 32px; }
+/* Zone de messages vide (display: none) : elle ne doit pas décaler le titre. */
+.studio-page > .studio-messages:empty + * { margin-top: 0; }
 .studio-page > wf-alert + wf-alert { margin-top: 8px; }
-.studio-entete h1 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; }
+.studio-entete h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
 .studio-entete p { margin: 6px 0 0; color: var(--wf-muted); }
 .studio-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.studio-section > h2, .studio-titre-section { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--wf-fg); }
+.studio-section > h2, .studio-titre-section { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--wf-muted); }
 .studio-section > h2 .studio-petit { font-weight: 400; margin-left: 6px; }
 .studio-petit { color: var(--wf-muted); font-size: 12px; }
 .studio-messages > * + * { margin-top: 8px; }
@@ -182,10 +188,16 @@ body.studio-app { margin: 0; padding: 0; background: var(--wf-bg); -webkit-font-
 .studio-revue-detail > * + * { margin-top: 16px; }
 .studio-detail-tete { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .studio-detail-tete .studio-petit { margin-left: auto; }
+/* Comme dans la maquette : la précision se lit à droite, sur la ligne des onglets (32 px de haut). Flottante,
+   elle laisse les onglets (bloc de largeur ajustée) à sa gauche s'il y a la place, sinon au-dessous. */
+.studio-detail-tete { float: right; height: 32px; margin-left: 16px; }
+.studio-detail-tete + * { margin-top: 0; }
 .studio-revue-detail wf-tabs { margin: 0; }
 .studio-revue-detail .wf-tabs-head.is-segmented { margin-bottom: 18px; }
-.studio-vu-par { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+.studio-vu-par { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 22px; }
 .studio-vu-par wf-select { margin: 0; min-width: 260px; }
+.studio-vu-par .wf-field { flex-direction: row; align-items: center; gap: 8px; }
+.studio-vu-par .wf-field > label { color: var(--studio-texte-3); font-weight: 400; white-space: nowrap; }
 .studio-apercu-ecran > * + * { margin-top: 10px; }
 .studio-apercu-ecran + .studio-apercu-ecran { margin-top: 28px; }
 .studio-apercu-ecran h3 { margin: 0; font-size: 13px; font-weight: 600; }
@@ -230,7 +242,7 @@ wf-table .studio-technique { margin-top: 0; }
 
 /* ---- Assistant ----------------------------------------------------------------------------------------- */
 .studio-fil-conversation { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
-.studio-bulle-analyste { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: var(--wf-subtle); white-space: pre-wrap; }
+.studio-bulle-analyste { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: var(--studio-bulle); white-space: pre-wrap; }
 .studio-reponse-assistant { display: flex; flex-direction: column; gap: 10px; max-width: 92%; }
 .studio-reponse { white-space: pre-wrap; margin: 0; }
 .studio-carte-proposition { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--wf-line); border-radius: 12px; background: var(--wf-surface); color: var(--wf-fg) !important; text-decoration: none; }

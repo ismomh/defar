@@ -34,6 +34,31 @@ jobs:
           path: sortie/reference/*/bon-de-livraison.*
           if-no-files-found: ignore
 
+  studio:
+    # Sans wf ni Playwright, les parcours du studio dans un navigateur s'ignorent : ce job les exige.
+    # wf est épinglé sur la tête de la PR ismomh/wf#39 (0.11.0 : menu repliable, wf-segmented) ; passer au tag
+    # v0.11.0 une fois la PR fusionnée.
+    name: Studio dans un navigateur (wf 0.11, Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ismomh/wf
+          ref: 26165884ae5a4fc88842cb4117af4edc7c791258
+          path: wf-clone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/studio.test.js tests/studio-pages.test.js
+        env:
+          DEFAR_WF: ${{ github.workspace }}/wf-clone
+          DEFAR_NAVIGATEUR: obligatoire
+
   client-web:
     name: Client web générique
     runs-on: ubuntu-latest

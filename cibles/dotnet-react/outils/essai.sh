@@ -11,7 +11,9 @@
 #
 # Réglages (variables d'environnement) : DEFAR_ESSAI_PORT (port de l'application), DEFAR_PG (chaîne de connexion
 # Npgsql), DEFAR_PG_BIN, DEFAR_PG_PORT (55432), DEFAR_PG_UTILISATEUR (defar), DEFAR_MODELES (dossier qui contient
-# déjà <application>/modele.json et essai.json : la résolution est alors sautée).
+# déjà <application>/modele.json et essai.json : la résolution est alors sautée), DEFAR_PG_BASE (nom de la base de la
+# grappe locale, defar_dotnet_<application> par défaut : deux hôtes de la même application sur deux bases distinctes),
+# DEFAR_INTERFACE (dossier d'une interface web construite, par exemple clients/web/dist, servie à la racine).
 set -euo pipefail
 
 CIBLE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,7 +29,7 @@ APPLICATION="$CIBLE/applications/$NOM"
 BIN="${DEFAR_PG_BIN:-/usr/lib/postgresql/16/bin}"
 PORT_PG="${DEFAR_PG_PORT:-55432}"
 UTILISATEUR="${DEFAR_PG_UTILISATEUR:-defar}"
-BASE="defar_dotnet_${NOM//-/_}"
+BASE="${DEFAR_PG_BASE:-defar_dotnet_${NOM//-/_}}"
 PORT="${DEFAR_ESSAI_PORT:-$PORT_DEFAUT}"
 
 # Modèle résolu et jeu d'essai, toujours à jour avec examples/<application> (ou repris de DEFAR_MODELES).
@@ -52,6 +54,9 @@ if [ "${2:-}" != "--sans-construire" ]; then
   dotnet build -c Release --nologo -v quiet "$APPLICATION/Defar.Essai.$PROJET.csproj" >/dev/null
 fi
 
+INTERFACE=()
+if [ -n "${DEFAR_INTERFACE:-}" ]; then INTERFACE=(--webroot "$(cd "$DEFAR_INTERFACE" && pwd)"); fi
+
 cd "$APPLICATION"
 ASPNETCORE_ENVIRONMENT=Essai exec dotnet "$APPLICATION/bin/Release/net10.0/Defar.Essai.$PROJET.dll" \
-  --contentRoot "$APPLICATION" --urls "http://127.0.0.1:$PORT"
+  --contentRoot "$APPLICATION" --urls "http://127.0.0.1:$PORT" "${INTERFACE[@]}"

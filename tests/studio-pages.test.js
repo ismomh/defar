@@ -6,7 +6,7 @@
 // d'office sur un téléphone) ; « Ce que verra l'utilisateur ».
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +21,13 @@ const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
 let playwright = null;
 try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
 const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
-const raison = avecNavigateur ? false : `wf (${WF}) ou Playwright absent`;
+// DEFAR_NAVIGATEUR=obligatoire (intégration continue) : pas d'abandon silencieux, un manque fait échouer.
+const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
+const raison = avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
+test('navigateur et wf présents quand ils sont exigés', { skip: obligatoire ? false : 'DEFAR_NAVIGATEUR=obligatoire non demandé' }, () => {
+  assert.ok(playwright, 'Playwright introuvable');
+  assert.ok(existsSync(join(WF, 'lib', 'wf.js')), `wf introuvable dans ${WF} (DEFAR_WF)`);
+});
 
 let temporaire;
 before(() => { temporaire = mkdtempSync(join(tmpdir(), 'defar-test-pages-')); });
@@ -33,7 +39,8 @@ const copie = (exemple, nom = exemple) => {
 };
 
 async function navigateur(t) {
-  try { return await playwright.chromium.launch(); } catch (e) { t.skip(`chromium indisponible : ${e.message}`); return null; }
+  if (obligatoire && !avecNavigateur) throw new Error(`Playwright ou wf (${WF}) absent alors que DEFAR_NAVIGATEUR=obligatoire`);
+  try { return await playwright.chromium.launch(); } catch (e) { if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return null; }
 }
 function surveiller(page) {
   const problemes = [];
@@ -509,6 +516,148 @@ test('revue : « Ce que verra l\'utilisateur », par persona, avec le jeu d\'ess
     await page.waitForFunction((n) => document.querySelector('[data-apercu]')?.textContent.includes(`tel que le voit ${n}`), nom, { timeout: 15000 });
     assert.equal(await page.locator('.wf-broken').count(), 0);
     assert.deepEqual(problemes, []);
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+// ---- Relecture adverse de la direction « Atelier » --------------------------------------------------
+
+/** Contraste WCAG entre la couleur du texte d'un élément et le premier fond opaque de ses ancêtres. */
+const contrasteDe = (locator) => locator.evaluate((e) => {
+  const rgb = (s) => (s.match(/[\d.]+/g) ?? []).map(Number);
+  const lum = ([r, g, b]) => [r, g, b].map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+  let fond = [255, 255, 255];
+  for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length >= 3 && (c[3] ?? 1) > 0.5) { fond = c; break; } }
+  const [a, b] = [lum(rgb(getComputedStyle(e).color)), lum(fond)].sort((m, n) => n - m);
+  return (a + 0.05) / (b + 0.05);
+});
+
+test('relecture : une proposition qui repasse « en attente » sous les yeux de l\'analyste repart cochée d\'office, points à trancher', { skip: raison }, async (t) => {
+  const dossier = copie('gestion-salles', 'gestion-salles-repasse');
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
+  const poster = async (chemin, corps) => (await fetch(studio.base + chemin, { method: 'POST', headers: { 'x-defar-jeton': studio.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) })).json();
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const p = await poster('/api/propositions', { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
+    await poster('/api/brouillon/ouvrir', { nom: 'essai' });
+    await poster(`/api/propositions/${p.id}/accepter`, { indices: [0, 1, 2, 3, 4] });
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = surveiller(page);
+    // La revue est ouverte sur la proposition acceptée ; un retour en arrière fait ailleurs la remet en attente.
+    await page.goto(`${studio.adresse}#/propositions/${p.id}`);
+    await page.getByText('Lignes de la proposition').waitFor();
+    await poster('/api/brouillon/revenir', { etape: 0 });
+    await page.locator('wf-checkbox[data-indice]').first().waitFor({ timeout: 10000 });
+    const cochees = await page.locator('wf-checkbox[data-indice] input').evaluateAll((l) => l.map((i) => i.checked));
+    assert.deepEqual(cochees, [true, true, true, true], 'lignes du périmètre cochées d\'office');
+    assert.equal(await page.locator('[data-compte-revue]').textContent(), 'Tranchez les 2 points en attente');
+    assert.equal(await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').getAttribute('disabled'), '');
+    assert.deepEqual(problemes, []);
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('relecture : menu (contrastes, erreurs, téléphone) et mise en page des maquettes', { skip: raison }, async (t) => {
+  const dossier = copie('gestion-salles', 'gestion-salles-relecture');
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule', optionsMoteur: { script: () => SCRIPT_ASSISTANT } });
+  const assistant = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
+  const { id } = await assistant.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const page = await nav.newPage({ viewport: { width: 1440, height: 900 } });
+    const problemes = surveiller(page);
+    await page.goto(`${studio.adresse}#/anomalies`);
+    await page.getByRole('heading', { name: 'Anomalies' }).waitFor();
+    // Compteur discret de l'entrée active, et au survol : au moins 4,5:1.
+    const actif = page.locator('.wf-sidebar-link.is-active .wf-sidebar-badge');
+    assert.ok(await contrasteDe(actif) >= 4.5, `compteur de l'entrée active : ${(await contrasteDe(actif)).toFixed(2)}:1`);
+    const besoin = page.locator('.wf-sidebar-link[href="#/brouillon"]');
+    await besoin.hover();
+    await page.waitForTimeout(250); // transition de fond
+    assert.ok(await contrasteDe(page.locator('.wf-sidebar-link[href="#/anomalies"] .wf-sidebar-badge')) >= 4.5);
+    await page.locator('.wf-sidebar-link[href="#/anomalies"]').hover();
+    await page.waitForTimeout(250);
+    const auSurvol = await contrasteDe(page.locator('.wf-sidebar-link[href="#/anomalies"] .wf-sidebar-badge'));
+    assert.ok(auSurvol >= 4.5, `compteur au survol : ${auSurvol.toFixed(2)}:1`);
+
+    // Mise en page des maquettes (Ensemble.dc.html) : titre de 26 px à 36 px du haut, titres de section en secondaire.
+    await page.goto(studio.adresse);
+    await page.getByRole('heading', { name: 'À traiter' }).waitFor();
+    const h1 = page.locator('.studio-page h1');
+    assert.equal(await h1.evaluate((e) => getComputedStyle(e).fontSize), '26px');
+    const ecart = await h1.evaluate((e) => e.getBoundingClientRect().top - e.closest('.studio-page').getBoundingClientRect().top);
+    assert.equal(Math.round(ecart), 36, 'pas de marge fantôme au-dessus du titre (zone de messages vide)');
+    assert.equal(await page.locator('#studio-a-traiter').evaluate((e) => getComputedStyle(e).color), 'rgb(110, 110, 115)');
+
+    // Revue (Revue.dc.html) : « Après acceptation… » sur la ligne des onglets ; « Vu par » sur la ligne du choix.
+    await page.goto(`${studio.adresse}#/propositions/${id}`);
+    await page.locator('[data-apercu-ecran]').first().waitFor({ timeout: 15000 });
+    const onglets = await page.locator('wf-tabs[data-onglets="revue"] > .wf-tabs-head').boundingBox();
+    const apres = await page.locator('.studio-detail-tete .studio-petit').boundingBox();
+    assert.ok(Math.abs((apres.y + apres.height / 2) - (onglets.y + onglets.height / 2)) <= 4, 'même ligne que les onglets');
+    const libelle = await page.locator('.studio-vu-par label').boundingBox();
+    const choix = await page.locator('.studio-vu-par select').boundingBox();
+    const horloge = await page.locator('.studio-vu-par > .studio-petit').boundingBox();
+    assert.ok(libelle.x + libelle.width <= choix.x, '« Vu par » à gauche du choix');
+    for (const b of [libelle, horloge]) assert.ok(Math.abs((b.y + b.height / 2) - (choix.y + choix.height / 2)) <= 4, 'alignés sur le choix');
+
+    // Assistant (Assistant.dc.html) : bulle de l'analyste #E9E9EE.
+    await page.goto(`${studio.adresse}#/assistant`);
+    await page.locator('wf-input[data-conv="demande"] textarea').fill(DEMANDE);
+    await page.locator('wf-button[data-action="conv-envoyer"]').click();
+    await page.locator('.studio-bulle-analyste').waitFor();
+    assert.equal(await page.locator('.studio-bulle-analyste').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(233, 233, 238)');
+
+    // Erreurs du modèle : pastille dans la couleur d'erreur, pas dans celle de l'action principale.
+    const roles = join(dossier, 'modules/reservations/roles.json');
+    writeFileSync(roles, readFileSync(roles, 'utf8').replace('"gerer-salles"', '"inexistante"'));
+    await page.goto(`${studio.adresse}#/anomalies`);
+    await page.getByText('1 erreur', { exact: false }).first().waitFor();
+    const pastille = page.locator('.wf-sidebar-link[href="#/anomalies"] .wf-sidebar-badge.is-alert');
+    assert.equal(await pastille.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(179, 38, 30)');
+    assert.ok(await contrasteDe(pastille) >= 4.5);
+
+    // Téléphone : le menu déplié par-dessus le contenu se ferme par Échap (focus rendu au bouton) ou par un toucher à côté.
+    const mobile = await nav.newPage({ viewport: { width: 390, height: 800 } });
+    const problemesMobile = surveiller(mobile);
+    await mobile.goto(studio.adresse);
+    const menu = mobile.locator('wf-sidebar');
+    await menu.locator('.wf-sidebar.is-collapsed').waitFor();
+    await menu.locator('.wf-sidebar-toggle').click();
+    await menu.locator('.wf-sidebar:not(.is-collapsed)').waitFor();
+    await mobile.keyboard.press('Escape');
+    await menu.locator('.wf-sidebar.is-collapsed').waitFor({ timeout: 3000 });
+    assert.equal(await mobile.evaluate(() => document.activeElement?.classList.contains('wf-sidebar-toggle')), true);
+    await menu.locator('.wf-sidebar-toggle').click();
+    await menu.locator('.wf-sidebar:not(.is-collapsed)').waitFor();
+    await mobile.mouse.click(360, 400);
+    await menu.locator('.wf-sidebar.is-collapsed').waitFor({ timeout: 3000 });
+    assert.equal(await mobile.evaluate(() => localStorage.getItem('wf-sidebar:studio')), null, 'l\'état du grand écran n\'est pas touché');
+    assert.deepEqual([...problemes, ...problemesMobile], []);
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+test('relecture : page « Besoin » sans mur de boutons principaux (Besoin.dc.html)', { skip: raison }, async (t) => {
+  const studio = await demarrerStudio(copie('conges', 'conges-relecture'), { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
+  const nav = await navigateur(t);
+  if (!nav) { await studio.fermer(); return; }
+  try {
+    const page = await nav.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${studio.adresse}#/besoin`);
+    await page.locator('wf-tabs[data-onglets="besoin"] .wf-tab-btn').nth(1).click();
+    const confirmer = page.locator('wf-button[data-action="hypothese-confirmer"]');
+    await confirmer.first().waitFor();
+    assert.ok(await confirmer.count() > 1);
+    assert.equal(await confirmer.evaluateAll((l) => l.filter((b) => b.hasAttribute('primary')).length), 0, 'Confirmer : bouton secondaire, comme dans la maquette');
   } finally {
     await nav.close();
     await studio.fermer();

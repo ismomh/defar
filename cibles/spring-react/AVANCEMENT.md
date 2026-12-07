@@ -393,8 +393,7 @@ et pour suivi-achats `achats:api.solder-demande`, `achats:entities.DemandeAchat.
 ### Non fait
 
 - ~~Pas d'`openapi.json`~~ : produit par le socle depuis le modèle (`api.OpenApi`, voir « Écarts du contrat tranchés »).
-- Annuaire non persistant : `roleMembers` ne connaît que les utilisateurs vus depuis le démarrage de
-  l'instance.
+- ~~Annuaire non persistant~~ : rangé dans `defar_utilisateur` (voir « Annuaire persistant », 7 décembre 2026).
 - Non éprouvés : ~~vrai Keycloak~~, image Docker et `compose.yaml` (pas de Docker ici), ~~CSP dans un navigateur
   avec le client web~~ (voir « OIDC contre un vrai Keycloak »).
 
@@ -644,10 +643,122 @@ lit `rh-socle:Agent` (`403`), Fatou le lit (`200`).
 
 - Keycloak en HTTPS, derrière un mandataire, avec un nom d'hôte fixe (`--hostname`) : seul le mode dev en
   HTTP a été éprouvé.
-- Annuaire : toujours en mémoire (les utilisateurs vus depuis le démarrage) ; pas de synchronisation avec
+- ~~Annuaire : toujours en mémoire~~ (voir « Annuaire persistant ») ; pas de synchronisation avec
   Keycloak (API d'administration ou SCIM).
 - Le script Playwright est resté hors du dépôt (consigne) ; un job de CI pourrait jouer
   `parcours-keycloak.mjs` (Java 21, PostgreSQL, ~180 Mo de Keycloak mis en cache).
 - Pas de comparaison différentielle relancée : le comportement de l'API à l'essai n'a pas changé (seuls les
   en-têtes de cadres et la production sont touchés).
 
+## Annuaire persistant (7 décembre 2026)
+
+L'annuaire de la production (membres d'un rôle pour `roleMembers`, les approbateurs `{ role }` et les
+destinataires par rôle ; libellé `{ login, label }` d'un identifiant sans fiche dans `_audit`, les
+approbateurs et `/api/meta/session`) est rangé dans la base, table système `defar_utilisateur`, partagée par
+les instances et gardée d'un démarrage à l'autre. À l'essai, rien ne change : les personas, en mémoire.
+Référence : `docs/cibles/spring-react.md`, « Sécurité » (Annuaire), « Correspondance modèle → base »,
+« Migrations » (Tables du système).
+
+### Fait et vérifié
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -q -f cibles/spring-react/pom.xml verify` | sortie 0 en 77 s ; **909 tests, 0 échec, 0 ignoré** (901 avant : +6 `AnnuairePersistantTest`, +1 `MigrationTest`, +1 `SecuriteProductionTest`) |
+| Parcours de production contre Keycloak 26.8.2 | `node cibles/spring-react/outils/parcours-keycloak.mjs` | **53 contrôles, 0 écart** en 24 s (42 avant) ; l'historique de `build/keycloak/gestion-salles/migrations`, écrit avant ce changement, a reçu `V2__version_0_1_0.sql` (la seule table de l'annuaire) |
+| Base existante créée avant le changement | ancien `gestion-salles.jar` (socle sans annuaire, vérifié : aucune classe `Annuaire*`) lancé sur une base neuve `defar_annuaire_ancienne` (V1 appliquée, Fatou crée le type de salle `ANCIEN`), puis le nouveau jar (V1 + V2) sur la même base | Flyway « Successfully validated 2 migrations », V2 appliquée, « Base conforme au modèle « gestion-salles » version 0.1.0 (11 tables) », donnée `ANCIEN` gardée ; Moussa lit `ANCIEN` : auteur `{ "login": "A003", "label": "A003" }` (Fatou jamais vue depuis), puis Fatou se présente : `{ "login": "A003", "label": "Fatou Ndiaye" }` ; `defar_utilisateur` : `A002 Moussa Fall ["agent"]`, `A003 Fatou Ndiaye ["agent","gestionnaire-salles"]` |
+| Refabrication sans changement | `cible.assembler(…)` sur le même dossier | aucune migration écrite (`fichier: null`, l'en-tête de V2 dit « version 2 ») |
+| Scénarios contre le serveur Java (essai) | `outils/essai-<app>.sh --sans-construire` puis `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` | gestion-salles **22/22**, suivi-achats **45/45**, conges **26/26** |
+| Comparaison différentielle | `outils/comparer-avec-reference.sh --sans-construire` | 4991 requêtes, 5 personas, 5 entités ; aucun écart non expliqué ; 41 s |
+| Contrôles de la cible côté Node | `node --test tests/cible-spring-react.test.js` | 2/2 |
+
+Le parcours Keycloak ajoute une étape « Annuaire persistant » (générique, plus deux contrôles propres à
+gestion-salles) : chaque persona et l'intrus sont dans `defar_utilisateur` avec exactement les rôles retenus
+et un nom (intrus : `[]`) ; une **seconde instance** sur la même base (port 18212) sert à Moussa le type de
+salle créé par Fatou sur la première avec le nom de Fatou (« Fatou Ndiaye », pas `A003`) alors que Fatou ne
+l'a jamais appelée ; la première instance **redémarrée** sert le même nom et l'annuaire est intact ; les
+rôles d'Awa sont **changés dans Keycloak** par l'API d'administration (`["agent"]` → `["gestionnaire-salles"]`) :
+le jeton suivant, présenté à la seconde instance, les porte, et `defar_utilisateur` aussi.
+
+`AnnuairePersistantTest` (deux moteurs, chacun sa source de données et sa mémoire, sur le même schéma ;
+horloge réglable) : mêmes membres d'un rôle vus des deux instances (`membresDuRole`, règle `roleMembers`,
+`nomDe`, `loginDe`, `utilisateurs`, `session` d'un utilisateur inscrit par l'autre) ; redémarrage (nouveau
+moteur) ; rôles et nom du dernier jeton, même présenté à l'autre instance et dans le délai de réécriture ;
+plus aucun rôle : connu, membre de rien ; une personne inchangée n'est pas réécrite avant le délai, l'est
+après, et une instance à l'horloge en retard ne fait pas reculer la dernière connexion ; utilisateur jamais
+vu : aucun rôle, libellé = identifiant, `401` pour une session ; personnes déclarées : connues sans être
+écrites, puis leur ligne l'emporte. `SecuriteProductionTest` (application Spring complète) : annuaire
+persistant en production, personne déclarée par la configuration (rôle hors modèle ignoré), ligne écrite au
+premier jeton, rôles et nom suivis au jeton suivant, libellé d'audit d'un auteur sans fiche lu par un autre
+utilisateur. `MigrationTest` : base aux tables du système en version 1 → écart « table « defar_utilisateur »
+absente » ; la migration suivante (même modèle) n'ajoute que cette table, la base redevient conforme, les
+données restent ; avec un changement du modèle, les deux ajouts dans la même migration.
+
+### Ce qui a été ajouté ou changé
+
+- `moteur/Annuaire` (interface : `inscrire`, `trouver`, `presentee`, `personnes`, `membres(rôles applicatifs)`),
+  `AnnuaireEnMemoire` (essai, tests : comportement d'avant), `AnnuairePersistant` (production),
+  `ReglagesAnnuaire` (`defar.annuaire.rafraichissement`, `defar.annuaire.personnes[n].{login,libelle,roles}`).
+- `Moteur` : l'annuaire est injecté (constructeur à 6 arguments ; celui à 5 garde l'annuaire en mémoire) ;
+  `membresDuRole` cherche les rôles applicatifs qui incluent le rôle de module puis interroge l'annuaire ;
+  `nomDe` et `loginDe` lisent l'annuaire une fois par transaction (`magasin.memoriser`) ; `session` sert
+  l'utilisateur de la requête depuis l'instance (`presentee`).
+- `SocleMoteurAutoConfiguration` : bean `Annuaire` (en mémoire à l'essai, persistant sinon), journal
+  « Annuaire : table « defar_utilisateur » ; n personne(s) déclarée(s) ; … ».
+- `donnees/Schema` : `VERSION_SYSTEME = 2`, `Schema.de(modele, versionSysteme)` ; table `defar_utilisateur`
+  (`login` clé primaire, `libelle`, `roles jsonb`, `premiere_connexion`, `derniere_connexion`).
+- `migrations/OutilMigrations` : en-tête « Tables du système : version 2. » ; `suivante … [<version ancienne>]` ;
+  bilan `systeme`. `cible.js` relit la version dans l'en-tête de la dernière migration (`versionSystemeDe`,
+  1 sans en-tête) et la passe à l'outil.
+- `outils/parcours-keycloak.mjs` : étape « Annuaire persistant » (seconde instance, redémarrage, rôles changés
+  par l'API d'administration de Keycloak, lecture de `defar_utilisateur` par `psql`).
+- Documentation : `docs/cibles/spring-react.md` (Sécurité, tables du système, Migrations, Configuration,
+  Exploitation, Limites), `gabarit/README.md` (variables, exploitation).
+
+### Choix
+
+- **Clé = identifiant de connexion**, pas d'`id` ni de `rang` : une ligne par personne, réécrite par
+  `INSERT … ON CONFLICT DO UPDATE` ; la première connexion ne bouge pas, la dernière ne recule pas (`GREATEST`).
+- **Rôles applicatifs** stockés (ceux du jeton retenus par le modèle, en `jsonb`), rôles de module déduits à
+  la lecture : un modèle qui change ses `includes` s'applique sans réécrire l'annuaire. Recherche des membres
+  par `roles @> '["r"]'` (un `OR` par rôle applicatif qui inclut le rôle de module).
+- **Écriture limitée** : une instance ne réécrit une personne inchangée (même libellé, mêmes rôles)
+  qu'après `rafraichissement` (5 min) ; un changement est écrit tout de suite. Sans cela, chaque requête
+  écrirait une ligne.
+- **Lecture toujours dans la base** pour les membres et les libellés (dans la transaction de l'action) ; seule
+  la session de l'utilisateur de la requête vient de la mémoire de l'instance, celle que son jeton vient
+  d'inscrire. Ainsi un jeton plus ancien présenté au même moment à une autre instance ne change pas les
+  droits de la requête en cours.
+- **Utilisateur jamais vu** (la référence ne connaît que ses personas et n'en dit rien) : inconnu, membre de
+  rien, libellé = identifiant de connexion. Conforme à `contrat-api.md` (« utilisateurs déclarés par la
+  configuration et ceux qui se sont déjà présentés avec un jeton valide »), que le socle Java ne suivait pas
+  jusqu'ici pour la configuration : **personnes déclarées** ajoutées (`defar.annuaire.personnes`), comme
+  `Defar:Annuaire` de `dotnet-react` ; non écrites dans la table, leur ligne l'emporte dès qu'elles se
+  présentent.
+- **Version des tables du système** dans l'en-tête des migrations plutôt qu'un fichier de plus dans
+  l'historique : la migration dit elle-même ce qu'elle a mis dans la base. Sans en-tête, version 1.
+- La table est aussi créée à l'essai (schéma identique), sans y être utilisée.
+
+### Pièges
+
+- **MockMvc et `param(…)`** : `ControleurApi` lit la chaîne de requête (`getQueryString`), que `param` ne
+  remplit pas ; le filtre était ignoré et `ecritureEtLectureSelonLesRolesDuJeton` ne passait (`total` 1) que
+  parce qu'il n'y avait qu'un type de salle. Les deux tests passent maintenant le filtre dans l'URL
+  (`get("…?filter={f}", filtre)`).
+- **Lancer un jar en arrière-plan** depuis un `cd … && nohup … &` : `$!` désigne le sous-shell, pas Java ;
+  l'ancienne instance est restée sur le port, et la nouvelle a appliqué V2 (Flyway passe avant le serveur
+  web) puis s'est arrêtée sur « Port 18220 was already in use ». Utiliser `exec java …` ou `pkill -f`.
+- Flyway applique la migration avant que le serveur web ne démarre : une instance qui échoue ensuite a déjà
+  migré la base.
+
+### Non fait
+
+- `dotnet-react` (autre chantier, non touché) tient toujours son annuaire en mémoire et ne crée pas
+  `defar_utilisateur` : son script de schéma diffère désormais de cette table (et de l'en-tête « Tables du
+  système ») ; à aligner par ce chantier si la convention commune doit rester octet pour octet.
+- `contrat-api.md` ne dit pas si l'annuaire survit à un redémarrage ou se partage entre instances (il admet
+  les deux comportements) : non modifié, à trancher par le coordinateur.
+- Pas de synchronisation avec le fournisseur d'identité (rôles retirés dans Keycloak : visibles à la prochaine
+  connexion seulement ; personne désactivée : reste dans l'annuaire), pas de purge, pas d'index GIN sur
+  `roles` (annuaire de quelques milliers de personnes au plus).
+- Pas de job de CI ajouté (consigne) : `parcours-keycloak.mjs` couvrirait maintenant aussi l'annuaire (Java 21,
+  PostgreSQL, Keycloak ~180 Mo en cache, ~25 s).

@@ -195,8 +195,11 @@ describe('API du studio', () => {
 let playwright = null;
 try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
 const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
+// DEFAR_NAVIGATEUR=obligatoire (intégration continue) : pas d'abandon silencieux, un manque fait échouer.
+const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
 
-test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélection', { skip: avecNavigateur ? false : `wf (${WF}) ou Playwright absent` }, async (t) => {
+test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélection', { skip: avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent` }, async (t) => {
+  if (!avecNavigateur) throw new Error(`Playwright ou wf (${WF}) absent alors que DEFAR_NAVIGATEUR=obligatoire`);
   const dossier = copie('navigateur');
   const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF });
   let navigateur;
@@ -204,6 +207,7 @@ test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélec
     navigateur = await playwright.chromium.launch();
   } catch (e) {
     await studio.fermer();
+    if (obligatoire) throw e;
     t.skip(`chromium indisponible : ${e.message}`);
     return;
   }

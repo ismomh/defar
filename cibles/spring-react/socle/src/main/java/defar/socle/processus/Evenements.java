@@ -168,7 +168,8 @@ final class Evenements {
     /**
      * Livre les événements en attente à leurs abonnés, jusqu'à ce qu'il n'en reste plus (une réaction peut
      * en émettre d'autres). Sans effet si une livraison est déjà en cours sur ce fil : elle les prendra.
-     * Deux fils ne livrent jamais le même événement (verrou de ligne, lignes verrouillées sautées).
+     * Un seul livreur à la fois, toutes instances confondues (verrou consultatif de transaction) : celui qui
+     * attend reprend au premier événement non livré.
      */
     void livrer() {
         if (livraisonEnCours.get()) {
@@ -195,6 +196,10 @@ final class Evenements {
      * @param auDela la limite d'événements en chaîne est atteinte : un événement de plus est une erreur
      */
     private boolean livrerLeSuivant(boolean auDela) {
+        // Un seul livreur à la fois (docs/execution.md, « Événements ») : sans ce verrou, un second livreur (appel
+        // simultané, autre instance, reprise) sauterait l'événement en cours de livraison (SKIP LOCKED) et livrerait
+        // le suivant avant lui. Verrou de transaction, propre au schéma de l'application, même clé que dotnet-react.
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtext('defar_evenement'), hashtext(current_schema()))", ligne -> null);
         List<Evenement> suivant = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE NOT \"livre\" ORDER BY \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED",
                 (ligne, n) -> evenement(ligne));
         if (suivant.isEmpty()) {

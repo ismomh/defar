@@ -84,7 +84,7 @@ L'évaluateur Java (`Evaluateur`) est le portage de `src/evaluation.js` : mêmes
 Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colonnes typées, des clés
 étrangères, des index d'unicité (partiels quand l'entité a la suppression logique), une table de liaison
 par relation à plusieurs-plusieurs, et les tables du système (`defar_evenement`, `defar_approbation`,
-`defar_notification`, `defar_echec`, `defar_fichier`).
+`defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`).
 
 | Type du modèle | Colonne |
 |---|---|
@@ -275,8 +275,13 @@ même script, octet pour octet, sur les trois applications de référence) :
   | `defar_approbation` | `id`, `rang`, `entite`*, `enregistrement`* `uuid`, `workflow`*, `transition`*, `circuit`*, `statut`*, `ouverte_par`, `ouverte_le`*, `close_par`, `close_le`, `etapes`* `jsonb` | `enregistrement`, `statut` |
   | `defar_notification` | `id`, `rang`, `destinataire`*, `modele`*, `libelle`, `canaux`* `jsonb`, `sujet`, `corps`, `entite`, `enregistrement` (texte), `ecran`, `emise_le`*, `lue` `boolean NOT NULL DEFAULT false` | `destinataire` |
   | `defar_echec` | `id`, `rang`, `abonnement`*, `evenement`*, `evenement_id`* `uuid`, `survenu_le`*, `code`*, `message`, `erreurs`* `json` | — |
+  | `defar_utilisateur` | `login` (clé primaire), `libelle`, `roles`* `jsonb`, `premiere_connexion`*, `derniere_connexion`* | — |
 
-  Les colonnes sans type indiqué sont `text`, les dates `timestamptz`.
+  Les colonnes sans type indiqué sont `text`, les dates `timestamptz`. `defar_utilisateur` (annuaire de la
+  production, voir « Sécurité ») n'a ni `id` ni `rang` : sa clé est l'identifiant de connexion. Elle est
+  apparue avec la **version 2 des tables du système** (7 décembre 2026) ; `dotnet-react` tient encore son
+  annuaire en mémoire et ne la crée pas : jusqu'à ce qu'il s'aligne, les deux scripts diffèrent de cette
+  seule table (et de la ligne d'en-tête « Tables du système » des migrations).
 - **Ordre des instructions** : séquence, collation, tables (système puis entités dans l'ordre du modèle, la
   table de liaison d'une relation avant celle de son entité), index, clés étrangères.
 
@@ -296,9 +301,16 @@ La base de production est menée par **Flyway** (`classpath:db/migration`). Les 
   livrer.
 - L'historique vit dans `<sortie>/migrations` (ou `--migrations <dossier>`, à garder sous gestion de
   versions avec le projet) et est copié dans l'application à chaque assemblage.
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, 2 depuis l'annuaire persistant),
+  écrite dans l'en-tête de chaque migration (`-- Tables du système : version 2.`). La fabrication relit celle
+  de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant le 7 décembre 2026) et la
+  passe à la comparaison : une base créée par un socle plus ancien reçoit les tables qui lui manquent dans la
+  migration suivante, même si le modèle n'a pas changé (`V2__version_0_1_0.sql` ne contient alors que
+  `CREATE TABLE "defar_utilisateur"`).
 - Outil en ligne de commande, sans fabrication :
   `java -cp <classpath du socle> defar.socle.migrations.OutilMigrations initiale <modele.json> <V1.sql>` ou
-  `suivante <ancien.json> <nouveau.json> <V2.sql>` ; il affiche `{ ecrite, automatiques, aDecider }`.
+  `suivante <ancien.json> <nouveau.json> <V2.sql> [<version des tables du système de l'ancienne>]` ; il
+  affiche `{ ecrite, automatiques, aDecider, systeme }`.
 
 **Vérification au démarrage** (hors essai, `defar.base.verifier=true` par défaut) : après Flyway, le socle
 compare la base au schéma attendu (tables, colonnes et types, nullabilité, index uniques, clés étrangères et
@@ -316,6 +328,21 @@ leurs cibles, codes des énumérations, séquence, collation). Un écart arrête
 - **Identité** : identifiant de connexion lu dans la revendication `auth.user.claim` du modèle, à défaut
   `preferred_username` ; libellé dans `name` ; rôles dans `auth.rolesClaim` (chemin pointé admis), à
   défaut `roles`, sinon `realm_access.roles` (Keycloak). Seuls les rôles de l'application sont retenus.
+- **Annuaire** (`moteur.AnnuairePersistant`, table `defar_utilisateur`) : à chaque requête authentifiée,
+  l'utilisateur y est inscrit ou mis à jour (libellé `name`, rôles applicatifs retenus, dernière connexion).
+  Une instance ne réécrit pas une personne dont le jeton n'a changé ni de libellé ni de rôles avant
+  `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` (5 min) : la dernière connexion est exacte à ce délai près ; un
+  changement de rôles ou de nom est écrit tout de suite. Les membres d'un rôle (`roleMembers`, approbateurs et
+  destinataires par rôle) et le libellé d'un identifiant sans fiche (`_audit`, approbateurs,
+  `/api/meta/session`) sont **lus dans la base**, dans la transaction de l'action : toutes les instances voient
+  les mêmes personnes, y compris après un redémarrage. Seule la session de l'utilisateur de la requête vient
+  de la mémoire de l'instance (son jeton fait foi). Des personnes peuvent être **déclarées** par la
+  configuration (`defar.annuaire.personnes[n].login`, `.libelle`, `.roles`, ou `DEFAR_ANNUAIRE_PERSONNES_n_*`) :
+  connues avant de s'être présentées, elles ne sont pas écrites dans la table, et leur ligne l'emporte dès
+  qu'elles se présentent. **Utilisateur jamais vu** (ni présenté, ni déclaré) : inconnu de l'annuaire, membre
+  d'aucun rôle (un circuit dont l'étape ne trouve personne suit `onNoApprover`), libellé = son identifiant de
+  connexion. La référence (`src/execution`) ne connaît que ses personas et ne dit rien de ce cas.
+  À l'essai, l'annuaire reste en mémoire : ce sont les personas du jeu d'essai (`AnnuaireEnMemoire`).
 - **Refus** : `401` (`unauthenticated`, en-tête `WWW-Authenticate: Bearer`) sans jeton ou jeton refusé,
   avec la raison en français dans `detail` (« jeton expiré », « émetteur inattendu », « audience inattendue »,
   « signature invalide ou clé inconnue de l'émetteur », « jeton illisible », identifiant de connexion absent ;
@@ -349,6 +376,8 @@ détaillées dans le README de l'application fabriquée) :
 | `DEFAR_CORS_ORIGINES` | origines admises (liste séparée par des virgules) | aucune |
 | `DEFAR_FICHIERS_STOCKAGE`, `DEFAR_FICHIERS_DOSSIER`, `DEFAR_FICHIERS_TAILLE_MAXIMALE` | fichiers en base ou sur disque, dossier partagé, taille admise | `base`, —, `12MB` |
 | `DEFAR_REPRISE` | période du traitement des échéances et événements en attente | `PT1M` |
+| `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | délai avant de réécrire dans l'annuaire une personne inchangée | `5m` |
+| `DEFAR_ANNUAIRE_PERSONNES_<n>_LOGIN`, `_LIBELLE`, `_ROLES` | personnes connues de l'annuaire avant de s'être présentées | — |
 | `DEFAR_GESTION_PORT`, `DEFAR_GESTION_DETAILS` | port de santé et métriques, détail de la santé | `8081`, `never` |
 | `DEFAR_DELAI_ARRET` | délai de l'arrêt en douceur | `30s` |
 | `DEFAR_EN_TETES_MANDATAIRE` | `native` derrière un mandataire inverse (`X-Forwarded-*`) | `none` |
@@ -360,7 +389,7 @@ détaillées dans le README de l'application fabriquée) :
 
 ```sh
 cibles/spring-react/outils/keycloak-local.sh demarrer                 # http://127.0.0.1:18280, admin/admin
-node cibles/spring-react/outils/parcours-keycloak.mjs                  # gestion-salles en production : 42 contrôles
+node cibles/spring-react/outils/parcours-keycloak.mjs                  # gestion-salles en production : 53 contrôles
 node cibles/spring-react/outils/parcours-keycloak.mjs --garder         # puis le client web sur http://127.0.0.1:18210
 node cibles/spring-react/outils/royaume-keycloak.mjs examples/conges -c examples/catalogue --sortie royaume.json
 cibles/spring-react/outils/keycloak-local.sh importer royaume.json
@@ -399,7 +428,8 @@ fermée), aucune violation de la politique de contenu.
 - **Plusieurs instances** : la reprise périodique prend un verrou consultatif PostgreSQL
   (`pg_try_advisory_lock`, clé dérivée du nom de l'application) ; une seule instance traite les échéances à
   la fois, les autres passent leur tour. La livraison des événements se partage déjà par
-  `FOR UPDATE SKIP LOCKED`. Les fichiers sur disque demandent un dossier partagé.
+  `FOR UPDATE SKIP LOCKED`. Les fichiers sur disque demandent un dossier partagé. L'annuaire est dans la
+  base (`defar_utilisateur`), donc commun à toutes les instances.
 - **Fichiers** : en base (`defar_fichier.contenu`, par défaut) ou sur disque (`<dossier>/<2 car.>/<id>`,
   écriture dans un fichier temporaire puis renommage atomique). Au-delà de la taille admise : `413`. La taille
   des requêtes multipart est réglée sur la même limite.
@@ -443,8 +473,10 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 ## Limites connues
 
 - Repli en mémoire des listes et des agrégats sur attribut calculé borné à 10 000 candidats.
-- Annuaire : `roleMembers` et les destinataires par rôle ne connaissent que les utilisateurs déjà vus
-  (inscrits à leur premier appel authentifié, en mémoire, non persistés) ou déclarés par la configuration.
+- Annuaire : il ne connaît que les personnes qui se sont présentées au moins une fois avec un jeton (ou
+  déclarées par la configuration) ; pas de synchronisation avec le fournisseur d'identité (API
+  d'administration de Keycloak, SCIM). Les rôles retirés dans le fournisseur restent dans l'annuaire jusqu'à
+  la prochaine connexion de la personne ; une personne désactivée y reste (ligne à supprimer à la main).
 - Non éprouvés ici : l'image Docker et `compose.yaml` (pas de Docker) ; Keycloak en HTTPS derrière un
   mandataire (seulement le mode dev en HTTP sur 127.0.0.1).
 

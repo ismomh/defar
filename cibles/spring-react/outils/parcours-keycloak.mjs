@@ -10,6 +10,8 @@
 // projet, seuls les contrôles génériques sont joués). --sortie : dossier de fabrication (défaut :
 // build/keycloak/<application>) ; --port : port de l'application (défaut : 18210, l'origine du client web
 // déclarée dans le royaume) ; --garder : laisse l'application tourner à la fin (Ctrl-C pour l'arrêter).
+// L'annuaire persistant est éprouvé avec une seconde instance sur la même base (port suivant + 1, soit
+// 18212 par défaut, gestion sur 18213), le redémarrage de la première et des rôles changés dans Keycloak.
 //
 // Demande la grappe PostgreSQL locale (outils/postgres-local.sh demarrer) ; démarre Keycloak au besoin
 // (outils/keycloak-local.sh, distribution téléchargée depuis Maven Central la première fois).
