@@ -24,6 +24,12 @@ export interface OptionsDeBanc {
   conditions?: Record<string, boolean> | null;
   /** Réponses de l'API simulée, par début de chemin (« GET /api/data/atelier/Commande »). */
   reponses?: Record<string, unknown>;
+  /** Modèle d'écran (défaut : form avec un formulaire, dashboard sinon). */
+  template?: string;
+  /** Adresse de départ du routeur (« /?etape=2 »). */
+  adresse?: string;
+  /** Délai des réponses de l'API simulée, en millisecondes. */
+  delai?: number;
 }
 
 /** Formulaire factice autour d'un enregistrement : les écritures sont des espions. */
@@ -61,13 +67,14 @@ export function dessiner(contenuBrut: unknown, options: OptionsDeBanc = {}): Ren
       const cle = `${init?.method ?? 'GET'} ${decodeURIComponent(String(adresse))}`;
       appels.push(cle);
       const trouvee = Object.entries(options.reponses ?? {}).find(([debut]) => cle.startsWith(debut));
-      return Promise.resolve(new Response(JSON.stringify(trouvee ? trouvee[1] : { items: [], page: 1, size: 20, total: 0 }), { status: 200 }));
+      const reponse = () => new Response(JSON.stringify(trouvee ? trouvee[1] : { items: [], page: 1, size: 20, total: 0 }), { status: 200 });
+      return options.delai ? new Promise<Response>((ok) => setTimeout(() => ok(reponse()), options.delai)) : Promise.resolve(reponse());
     }) as typeof fetch,
   });
   const contenu = normaliserContenu(contenuBrut);
   const entite = options.entite === undefined ? 'atelier:Commande' : options.entite;
   const formulaire = options.enregistrement !== undefined || options.formulaire ? formulaireFactice(options.enregistrement ?? null, options.formulaire) : null;
-  const ecran: Ecran = { module: 'atelier', feature: 'atelier:commander', id: 'banc', title: 'Banc', template: formulaire ? 'form' : 'dashboard', entity: entite, content: [] };
+  const ecran: Ecran = { module: 'atelier', feature: 'atelier:commander', id: 'banc', title: 'Banc', template: options.template ?? (formulaire ? 'form' : 'dashboard'), entity: entite, content: [] };
   const contexte: ContexteDEcran = {
     ref: 'atelier:banc', ecran, entite, contenu, formulaire,
     conditions: options.conditions === undefined ? {} : options.conditions,
@@ -79,7 +86,7 @@ export function dessiner(contenuBrut: unknown, options: OptionsDeBanc = {}): Ren
   const arbre: ReactElement = (
     <Antd>
       <QueryClientProvider client={memoire}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[options.adresse ?? '/']}>
           <ContexteSocle.Provider value={socle}>
             <ContexteApplication.Provider value={application}>
               <ContexteEcran.Provider value={contexte}>

@@ -34,6 +34,8 @@ export default function Assistant({ c }: { c: Composant }) {
   const derniere = numeros.at(-1) ?? etapes.length;
   const estDerniere = courante === derniere;
   const [verification, setVerification] = useState(false);
+  // Verrou synchrone : un second clic arrivé avant le nouveau rendu ne relance pas de vérification.
+  const enVerification = useRef(false);
   const focaliser = useRef<'titre' | 'erreur' | null>(null);
   const titre = useRef<HTMLHeadingElement>(null);
   const panneau = useRef<HTMLDivElement>(null);
@@ -58,7 +60,8 @@ export default function Assistant({ c }: { c: Composant }) {
 
   /** Valide l'étape n ; rend true si elle est sans erreur. Une erreur ramène à la première étape en cause. */
   const valider = useCallback(async (n: number): Promise<boolean> => {
-    if (!f) return false;
+    if (!f || enVerification.current) return false;
+    enVerification.current = true;
     setVerification(true);
     try {
       const erreurs = await api.validerEtape(ecran.ref, n, f.corps());
@@ -72,6 +75,7 @@ export default function Assistant({ c }: { c: Composant }) {
       notification.error({ title: 'Vérification de l\'étape', description: estErreurApi(e) ? e.detail : "Une erreur inattendue s'est produite." });
       return false;
     } finally {
+      enVerification.current = false;
       setVerification(false);
     }
   }, [aller, api, courante, ecran.ref, f, notification, numeros, surPlace]);
@@ -92,7 +96,8 @@ export default function Assistant({ c }: { c: Composant }) {
     etapeDe: (membre) => etapes.find((e) => e.membres.includes(membre))?.numero ?? null,
     modifier: (n) => { focaliser.current = 'titre'; aller(n); },
     verifierLaFin: () => valider(etapes.length),
-  }), [aller, courante, etapes, valider]);
+    occupe: verification,
+  }), [aller, courante, etapes, valider, verification]);
 
   // Titre de la page et focus : sur le titre de l'étape après un changement d'étape, sur le premier
   // champ en erreur après une vérification refusée.

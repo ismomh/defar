@@ -44,7 +44,8 @@ export function Bouton({ c }: { c: Composant }) {
     danger: booleen(c, 'danger'),
     block: booleen(c, 'block'),
     icon: icone(texte(c, 'icon'), false),
-    disabled: booleen(c, 'disabled') || (f?.occupation !== null && f?.occupation !== undefined),
+    // Occupé : une écriture du formulaire, ou la vérification d'une étape de l'assistant (double clic).
+    disabled: booleen(c, 'disabled') || (f?.occupation !== null && f?.occupation !== undefined) || Boolean(assistant?.occupe),
     'aria-label': libelle === '' ? texte(c, 'title') ?? texte(c, 'icon') : undefined,
     title: texte(c, 'title'),
     // Repères stables pour les parcours automatisés : l'action que porte le bouton.

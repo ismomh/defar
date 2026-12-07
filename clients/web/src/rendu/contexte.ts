@@ -53,8 +53,13 @@ export interface ContexteDAssistant {
   etapeDe(membre: string): number | null;
   /** Revient à l'étape d'un membre déjà saisi, pour le modifier. */
   modifier(etape: number): void;
-  /** Valide la dernière étape (validate?step=N) ; en cas d'erreur, ramène à l'étape en cause et rend false. */
+  /**
+   * Valide la dernière étape (validate?step=N) ; en cas d'erreur, ramène à l'étape en cause et rend false.
+   * Rend aussi false, sans rien demander, si une vérification est déjà en cours (double clic).
+   */
   verifierLaFin(): Promise<boolean>;
+  /** Une vérification d'étape est en cours : les boutons de fin sont désactivés. */
+  occupe: boolean;
 }
 export const ContexteAssistant = createContext<ContexteDAssistant | null>(null);
 export const useAssistant = (): ContexteDAssistant | null => useContext(ContexteAssistant);

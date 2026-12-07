@@ -13,7 +13,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { estErreurApi } from '../api/client';
 import type { Enregistrement, ParametresDeListe, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
-import { instantVersLocal, lireInstant } from '../formats/dates';
+import { instantVersLocal, lireDate, lireInstant } from '../formats/dates';
 import { NON_RENSEIGNE } from '../modele/agregats';
 import {
   abregeDuJour, ajouterJours, BORNE_CALENDRIER, cleDeLigne, comparerElements, empiler, fenetre, heureLocale, jourDeSemaine, jourEnToutesLettres,
@@ -64,7 +64,10 @@ function useNavigation(principal: boolean, vueInitiale: Vue, aujourdhui: string)
   if (!principal) return [local.vue, local.jour, (vue, jour) => setLocal({ vue, jour })];
   const vue = vueDeNom(parametres.get('vue')) ?? vueInitiale;
   const demande = parametres.get('date');
-  const jour = demande && /^\d{4}-\d{2}-\d{2}$/.test(demande) && !Number.isNaN(Date.parse(demande)) ? demande : null;
+  // Une date impossible (31 février) ou hors des années 1000 à 9998 (an 0 que Date.UTC lirait 1900, semaine
+  // qui déborderait sur l'an 10000) est ignorée : sinon la fenêtre ne se calcule pas.
+  const annee = demande ? Number(demande.slice(0, 4)) : 0;
+  const jour = demande && lireDate(demande) && annee >= 1000 && annee <= 9998 ? demande : null;
   return [vue, jour, (v, j) => setParametres((avant) => {
     const apres = new URLSearchParams(avant);
     apres.set('vue', NOMS_DE_VUE[v]);
