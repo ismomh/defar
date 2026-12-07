@@ -51,7 +51,7 @@ La proposition rend, pour chaque ligne, l'opération, sa justification, les chan
 
 ## Moteurs
 
-Le studio fait travailler l'IA lui-même (vue « Conversation ») par un **moteur** remplaçable (`src/assistant/moteurs/`). Un moteur est un objet `{ nom, libelle, disponibilite(), lancer({ demande, suite, brouillon, dossier, catalogue, signal, evenement, limites }) }` : `lancer` rend `{ reponse, cout, tours }` et signale son avancement par `evenement` (`info`, `texte`, `outil`, `resultat`, `questions`, `cout`). Tous reçoivent la même consigne (`consigne.js` : méthode, ne jamais accepter, ne jamais trancher une hypothèse, questions par `questions_poser`, réponse courte en français) et ne disposent que des outils de l'assistant, sans `accepter`.
+Le studio fait travailler l'IA lui-même (vue « Conversation ») par un **moteur** remplaçable (`src/assistant/moteurs/`). Un moteur est un objet `{ nom, libelle, disponibilite(), lancer({ demande, suite, brouillon, element, dossier, catalogue, signal, evenement, limites }) }` : `lancer` rend `{ reponse, cout, tours }` et signale son avancement par `evenement` (`info`, `texte`, `outil`, `resultat`, `questions`, `cout`). `element` est l'élément du modèle visé depuis le groupe « Modèle » du studio (« Proposer un changement ») : retrouvé dans le modèle par le studio, son texte est ajouté au message de l'analyste après la demande (« Élément visé par l'analyste : … »). Tous reçoivent la même consigne (`consigne.js` : méthode, ne jamais accepter, ne jamais trancher une hypothèse, questions par `questions_poser`, réponse courte en français) et ne disposent que des outils de l'assistant, sans `accepter`.
 
 | Moteur | Fonctionnement | Disponible si |
 |---|---|---|

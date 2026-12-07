@@ -7,7 +7,7 @@
 // après acceptation, menu replié ; conversation avec l'assistant (moteur simulé, même proposition), vues
 // métier, brouillon, étapes du brouillon et confirmation d'un retour en arrière ; vues « écran » et
 // « droits » d'une proposition ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et
-// wf 0.11 (menu à compteurs, contrôle segmenté). La capture 8 (moteur claude-code réel) n'est pas refaite ici.
+// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 18 : groupe « Modèle » et cible de l'assistant. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -144,6 +144,29 @@ try {
   await page.getByText('Scénarios joués le').waitFor({ timeout: 30000 });
   await attendre();
   await pleinePage('7-besoin.png');
+
+  // Groupe « Modèle » : objets gérés, cycles de vie, écrans (aperçu par persona) et droits du modèle actuel ;
+  // « Proposer un changement » ouvre l'assistant avec l'élément pour cible.
+  const studio5 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-modele'), { catalogue, wf, moteur: 'simule' });
+  ouverts.push(studio5);
+  await page.goto(`${studio5.adresse}#/modele/objets`);
+  await page.locator('[data-modele-entite]').first().waitFor();
+  await pleinePage('14-modele-objets.png');
+  await page.goto(`${studio5.adresse}#/modele/cycles`);
+  await page.locator('[data-modele-cycle]').waitFor();
+  await pleinePage('15-modele-cycles.png');
+  await page.goto(`${studio5.adresse}#/modele/droits`);
+  await page.locator('[data-matrice-modele]').waitFor();
+  await pleinePage('17-modele-droits.png');
+  await page.goto(`${studio5.adresse}#/modele/ecrans/reservations/valider-reservation/reservation-validation`);
+  await page.locator('[data-modele-apercu] [data-apercu-ecran]').waitFor({ timeout: 15000 });
+  await attendre();
+  await page.screenshot({ path: join(sortie, '16-modele-ecrans.png') });
+  await page.locator('[data-modele-detail] [data-action="proposer"]').click();
+  await page.locator('[data-cible]').waitFor();
+  await page.locator('wf-input[data-conv="demande"] textarea').fill('Le valideur doit voir le motif choisi par le demandeur.');
+  await attendre();
+  await page.screenshot({ path: join(sortie, '18-proposer-un-changement.png') });
   console.log(`Captures écrites dans ${sortie}`);
 } finally {
   await navigateur.close();
