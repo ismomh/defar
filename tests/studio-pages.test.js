@@ -565,6 +565,15 @@ test('revue : « Ce que verra l\'utilisateur », par persona, avec le jeu d\'ess
     assert.equal(refs[0], 'reservations:reservation-validation', 'écran modifié directement, en premier');
     assert.ok(refs.includes('reservations:reservation-detail'), 'écran d\'une entité modifiée');
     assert.equal(await zone.locator('.studio-fenetre a[href]').count(), 0, 'liens désactivés');
+    // Aperçu inerte : aucun contrôle atteignable au clavier ni annoncé comme utilisable ; une phrase le dit.
+    const atteignables = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} :is(input, select, textarea, button, a[href], [tabindex])`)]
+      .filter((e) => !e.closest('[inert]') && !e.hasAttribute('data-defilable')).map((e) => e.outerHTML.slice(0, 80)), '[data-apercu] [data-apercu-ecran]');
+    assert.deepEqual(atteignables, [], 'contrôles de l\'aperçu hors d\'une zone inerte');
+    assert.ok(await page.locator('[data-apercu] [data-apercu-ecran] .studio-fenetre > [inert]').count() >= 1);
+    assert.match(await page.locator('[data-apercu] [data-apercu-ecran] .wf-sr').first().textContent(), /^Aperçu figé de l'écran « .+ » : ses champs et ses boutons ne sont pas utilisables ici\.$/);
+    const instantane = await page.locator('[data-apercu] [data-apercu-ecran]').first().ariaSnapshot();
+    assert.doesNotMatch(instantane, /spinbutton|textbox|combobox|checkbox|button "Supprimer"|button "Enregistrer"/, instantane);
+
     assert.equal(await zone.locator('.studio-fenetre wf-marker, .studio-fenetre wf-note, .studio-fenetre wf-specs').count(), 0, 'sans annotations de maquette');
     // Données du jeu d'essai : la réservation « Atelier budget » s'affiche dans sa fiche.
     assert.equal(await zone.locator('[data-apercu-ecran="reservations:reservation-detail"] input').first().inputValue(), 'Atelier budget');

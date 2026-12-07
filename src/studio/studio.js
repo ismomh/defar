@@ -174,7 +174,7 @@
   // au clavier (tabindex=0, flèches pour défiler) et nommées d'après leur titre ; rendues à leur état ordinaire
   // si elles ne débordent plus (fenêtre élargie). Les aperçus inertes ne sont pas concernés.
   function rendreDefilablesFocalisables() {
-    for (const z of racine.querySelectorAll('.wf-table-scroll, .wf-flow')) {
+    for (const z of racine.querySelectorAll('.wf-table-scroll, .wf-flow, .studio-fenetre')) {
       if (z.closest('[inert]')) continue;
       const deborde = z.scrollWidth > z.clientWidth + 1;
       if (deborde && !z.hasAttribute('data-defilable')) {
@@ -183,7 +183,7 @@
         const proche = titres.at(-1)?.textContent.trim();
         const carte = z.closest('.wf-card')?.querySelector('.wf-card-title')?.textContent.trim();
         const titre = carte && proche && carte !== proche ? `${carte}, ${proche}` : proche ?? carte;
-        const sorte = z.classList.contains('wf-flow') ? 'Diagramme' : 'Tableau';
+        const sorte = z.classList.contains('wf-flow') ? 'Diagramme' : z.classList.contains('studio-fenetre') ? 'Aperçu' : 'Tableau';
         z.setAttribute('data-defilable', '');
         z.setAttribute('tabindex', '0');
         z.setAttribute('role', 'region');
@@ -486,7 +486,7 @@ ${colonneLignes}
       return `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(e.ref)}">
   <h2>${echapper(`Écran « ${e.titre} »`)} <wf-badge variant="${variante}">${texte}</wf-badge></h2>
   <p class="studio-petit">${echapper(`${e.page} · tel que le voit ${persona?.label ?? a.persona}`)}</p>
-  <div class="studio-fenetre">${e.html}</div>
+  ${fenetreInerte(e.html, e.titre)}
   ${e.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${persona?.label ?? a.persona}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici. Essayez un autre persona, ou lisez les repères de l'onglet « Modèle ».`)}</p>` : ''}
   ${changements}
 </section>`;
@@ -495,7 +495,7 @@ ${colonneLignes}
     return `<div class="studio-vu-par"><wf-select data-persona label="Vu par" options="${echapper(options)}"></wf-select>${a.horloge ? `<span class="studio-petit">${echapper(`Jeu d'essai au ${String(a.horloge).replace('T', ' ')}`)}</span>` : ''}</div>
 ${ecrans || `<wf-empty title="Ce persona ne voit aucun des écrans touchés" icon="shield">Choisissez un autre persona.</wf-empty>`}
 ${caches}
-<p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ».</p>`;
+<p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ».</p>`;
   }
 
   // ---- Saisie d'une proposition -------------------------------------------------------------------
@@ -581,10 +581,10 @@ ${lignes.join('\n')}
   function carteEcran(e) {
     const versions = e.avant && e.apres
       ? `<wf-states label="Version" data-versions-ecran>
-    <wf-state label="Après le changement" active>${e.apres}</wf-state>
-    <wf-state label="Avant">${e.avant}</wf-state>
+    <wf-state label="Après le changement" active><div inert aria-hidden="true">${e.apres}</div></wf-state>
+    <wf-state label="Avant"><div inert aria-hidden="true">${e.avant}</div></wf-state>
   </wf-states>`
-      : `<p class="studio-petit">${e.nature === 'ajout' ? 'Nouvel écran :' : 'Écran retiré ; tel qu\'il était :'}</p>${e.apres ?? e.avant ?? ''}`;
+      : `<p class="studio-petit">${e.nature === 'ajout' ? 'Nouvel écran :' : 'Écran retiré ; tel qu\'il était :'}</p><div inert aria-hidden="true">${e.apres ?? e.avant ?? ''}</div>`;
     const specs = e.composants.length
       ? `<wf-specs title="Ce qui change dans l'écran">\n${e.composants.map((c) => `<wf-badge variant="${MARQUES_ECRAN[c.nature]?.variant ?? 'neutral'}">${texteSpec(MARQUES_ECRAN[c.nature]?.texte ?? c.nature)}</wf-badge> | ${texteSpec(c.resume)}`).join('\n')}\n</wf-specs>`
       : '';
@@ -668,6 +668,9 @@ ${droits.map(carteDroits).join('\n')}
   // syntaxe qui le produit (« +État », « !État », « => », « ~> »).
   const LEGENDE_DIAGRAMMES_MODELE = 'Légende des diagrammes : double contour = état final.';
   const LEGENDE_DIAGRAMMES_CHANGEMENT = 'Légende des diagrammes : contour pointillé = état nouveau, contour épais sur fond teinté = état touché par le changement, double contour = état final ; flèche épaisse = transition modifiée, flèche pointillée = transition ajoutée.';
+  // Rendu d'un écran pour le regarder : son contenu est inerte (aucun champ ni bouton atteignable ni annoncé comme
+  // utilisable), avec une phrase pour les lecteurs d'écran à la place des contrôles ; le cadre, lui, défile encore.
+  const fenetreInerte = (html, titre) => `<p class="wf-sr">${echapper(`Aperçu figé de l'écran « ${titre ?? ''} » : ses champs et ses boutons ne sont pas utilisables ici.`)}</p><div class="studio-fenetre"><div inert aria-hidden="true">${html}</div></div>`;
   const MODELES_ECRAN = { list: 'Liste', form: 'Fiche', masterDetail: 'Maître-détail', calendar: 'Calendrier', wizard: 'Assistant de saisie', dashboard: 'Tableau de bord' };
   const libelleEntite = (module, nom) => etat.modele?.entites.find((e) => e.module === module && e.entite === nom)?.label ?? nom;
   function ecranDuModele(x) {
@@ -787,7 +790,7 @@ ${v.workflows.length ? `${sections.join('\n')}<p class="studio-petit" data-legen
   function zoneApercuModele(e) {
     // Un aperçu calculé pour un autre écran (on vient d'en changer) ne vaut rien ici.
     const a = etat.modeleApercu?.pour === e.fichier ? etat.modeleApercu : null;
-    const sansDonnees = `<p class="studio-petit">Rendu sans données, tel qu'écrit (rangées fictives) :</p><div class="studio-fenetre">${e.apres ?? ''}</div>`;
+    const sansDonnees = `<p class="studio-petit">Rendu sans données, tel qu'écrit (rangées fictives) :</p>${fenetreInerte(e.apres ?? '', e.titre)}`;
     if (!a) return '<p class="studio-petit" data-apercu-chargement>Calcul de l\'aperçu : le modèle est exécuté avec le jeu d\'essai…</p>';
     if (a.erreur) return `<wf-alert variant="error" title="Aperçu impossible">${echapper(a.erreur)}</wf-alert>${sansDonnees}`;
     if (a.indisponible) return `<wf-alert variant="info" title="Aperçu avec le jeu d'essai indisponible">${echapper(a.indisponible)}.</wf-alert>${sansDonnees}`;
@@ -797,10 +800,10 @@ ${v.workflows.length ? `${sections.join('\n')}<p class="studio-petit" data-legen
     return `<div class="studio-vu-par"><wf-select data-persona-modele label="Vu par" options="${echapper(options)}"></wf-select>${a.horloge ? `<span class="studio-petit">${echapper(`Jeu d'essai au ${String(a.horloge).replace('T', ' ')}`)}</span>` : ''}</div>
 ${rendu ? `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(rendu.ref)}">
   <p class="studio-petit">${echapper(`${rendu.page} · tel que le voit ${persona?.label ?? a.persona}`)}</p>
-  <div class="studio-fenetre">${rendu.html}</div>
+  ${fenetreInerte(rendu.html, e.titre)}
   ${rendu.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${persona?.label ?? a.persona}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche n'apparaît pas ici. Essayez un autre persona.`)}</p>` : ''}
 </section>` : `<wf-empty title="${echapper(`${persona?.label ?? a.persona} ne voit pas cet écran`)}" icon="shield">Ses rôles n'ouvrent pas la fonctionnalité de cet écran. Choisissez un autre persona.</wf-empty>`}
-<p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, liens désactivés.</p>`;
+<p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés.</p>`;
   }
 
   /** Aperçu de l'écran choisi pour le persona choisi : calculé à part, après le dessin. */

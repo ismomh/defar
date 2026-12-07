@@ -282,6 +282,15 @@ test('navigateur : menu « Modèle », quatre vues, aperçu par persona, propose
     // Écrans : le premier d'office, puis un écran choisi ; persona changé ; aucun lien dans le rendu.
     await page.goto(`${studio.adresse}#/modele/ecrans`);
     await page.locator('[data-modele-apercu] [data-apercu-ecran]').waitFor({ timeout: 15000 });
+    // Aperçu inerte : aucun contrôle atteignable au clavier ni annoncé comme utilisable ; une phrase le dit.
+    const atteignables = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} :is(input, select, textarea, button, a[href], [tabindex])`)]
+      .filter((e) => !e.closest('[inert]') && !e.hasAttribute('data-defilable')).map((e) => e.outerHTML.slice(0, 80)), '[data-modele-apercu] [data-apercu-ecran]');
+    assert.deepEqual(atteignables, [], 'contrôles de l\'aperçu hors d\'une zone inerte');
+    assert.ok(await page.locator('[data-modele-apercu] [data-apercu-ecran] .studio-fenetre > [inert]').count() >= 1);
+    assert.match(await page.locator('[data-modele-apercu] [data-apercu-ecran] .wf-sr').first().textContent(), /^Aperçu figé de l'écran « .+ » : ses champs et ses boutons ne sont pas utilisables ici\.$/);
+    const instantane = await page.locator('[data-modele-apercu] [data-apercu-ecran]').first().ariaSnapshot();
+    assert.doesNotMatch(instantane, /spinbutton|textbox|combobox|checkbox|button "Supprimer"|button "Enregistrer"/, instantane);
+
     await page.locator('[data-modele-ecran="reservations:reservation-validation"]').click();
     await page.waitForFunction(() => location.hash === '#/modele/ecrans/reservations/valider-reservation/reservation-validation');
     await page.locator('[data-apercu-ecran="reservations:reservation-validation"]').waitFor({ timeout: 15000 });
