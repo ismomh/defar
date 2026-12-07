@@ -2,7 +2,7 @@
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
   Agregat, Enregistrement, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page, ParametresDeListe,
-  ParametresDAgregat, PartieNonImplementee, Persona, Reference, Tache, Valeurs,
+  ParametresDAgregat, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
 } from './types';
 
 /** « module:Nom » → { module, nom }. */
@@ -82,12 +82,14 @@ export class Api {
     return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}`, undefined, signal);
   }
 
-  defauts(entite: Reference, signal?: AbortSignal): Promise<Valeurs> {
+  /** Valeurs par défaut d'un nouvel enregistrement, et `_allowed` : ce qu'on peut faire d'un enregistrement neuf. */
+  defauts(entite: Reference, signal?: AbortSignal): Promise<Valeurs & { _allowed?: PermissionsDeCreation }> {
     return this.http.get(`${cheminDesDonnees(entite)}/defaults`, undefined, signal);
   }
 
-  creer(entite: Reference, valeurs: Valeurs): Promise<Enregistrement> {
-    return this.http.post(cheminDesDonnees(entite), valeurs);
+  /** Crée ; avec une transition, crée puis la déclenche dans la même transaction (rien n'est créé au moindre refus). */
+  creer(entite: Reference, valeurs: Valeurs, transition?: string): Promise<Enregistrement> {
+    return this.http.appeler('POST', cheminDesDonnees(entite), { corps: valeurs, requete: transition ? { transition } : undefined });
   }
 
   modifier(entite: Reference, id: string, valeurs: Valeurs): Promise<Enregistrement> {
@@ -97,6 +99,22 @@ export class Api {
   /** Valide un enregistrement sans l'enregistrer (avec id : une modification) ; rend les erreurs de validation. */
   async valider(entite: Reference, valeurs: Valeurs, signal?: AbortSignal): Promise<ErreurDeChamp[]> {
     const reponse = await this.http.post<{ errors?: ErreurDeChamp[] }>(`${cheminDesDonnees(entite)}/validate`, valeurs, signal);
+    return Array.isArray(reponse?.errors) ? reponse.errors : [];
+  }
+
+  /**
+   * Création suivie d'une transition, jouée à blanc : rend les erreurs de validation ; les autres refus
+   * (garde 409, permission 403, transition inconnue 400) sont des ErreurApi.
+   */
+  async validerCreationEtTransition(entite: Reference, valeurs: Valeurs, transition: string): Promise<ErreurDeChamp[]> {
+    const reponse = await this.http.appeler<{ errors?: ErreurDeChamp[] }>('POST', `${cheminDesDonnees(entite)}/validate`, { corps: valeurs, requete: { transition } });
+    return Array.isArray(reponse?.errors) ? reponse.errors : [];
+  }
+
+  /** Validation d'une étape d'assistant : les erreurs jugeables aux étapes 1 à n, chacune avec son étape. */
+  async validerEtape(ecran: Reference, etape: number, valeurs: Valeurs, signal?: AbortSignal): Promise<ErreurDeChamp[]> {
+    const { module, nom } = decouperReference(ecran);
+    const reponse = await this.http.appeler<{ errors?: ErreurDeChamp[] }>('POST', `/screens/${segment(module)}/${segment(nom)}/validate`, { corps: valeurs, requete: { step: etape }, signal });
     return Array.isArray(reponse?.errors) ? reponse.errors : [];
   }
 

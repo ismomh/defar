@@ -138,9 +138,15 @@ export function membresLies(contenu: Noeud[]): Set<string> {
   return membres;
 }
 
-/** Écrans auxquels l'utilisateur a accès et qui montrent un enregistrement de l'entité (formulaires d'abord). */
+/**
+ * Rang d'un écran pour ouvrir un enregistrement (docs/execution.md, « Écran d'un enregistrement ») :
+ * formulaire 0, maître-détail 1, assistant 2, liste 3, tout autre modèle (tableau de bord, calendrier) 4.
+ */
+export const rangDEcran = (e: Pick<Ecran, 'template'>): number => ({ form: 0, detail: 0, masterDetail: 1, wizard: 2, list: 3 } as Record<string, number>)[e.template] ?? 4;
+
+/** Écrans auxquels l'utilisateur a accès et qui montrent un enregistrement de l'entité, par rang (formulaires d'abord), à rang égal dans l'ordre du modèle. */
 export function ecransDeLEntite(meta: MetaApplication, entite: Reference): Reference[] {
-  const rang = (e: Ecran) => ({ form: 0, wizard: 0, masterDetail: 1, list: 3 } as Record<string, number>)[e.template] ?? 2;
+  const rang = rangDEcran;
   return Object.entries(meta.screens)
     .filter(([, e]) => e.entity === entite)
     .sort(([, a], [, b]) => rang(a) - rang(b))
@@ -149,7 +155,7 @@ export function ecransDeLEntite(meta: MetaApplication, entite: Reference): Refer
 
 /** Un écran de liste pour revenir d'un formulaire : même fonctionnalité d'abord. */
 export function ecranDeListe(meta: MetaApplication, ecran: Ecran): Reference | null {
-  const candidats = Object.entries(meta.screens).filter(([, e]) => e.entity === ecran.entity && e.template !== 'form' && e.template !== 'wizard');
+  const candidats = Object.entries(meta.screens).filter(([, e]) => e.entity === ecran.entity && (e.template === 'list' || e.template === 'masterDetail'));
   const memeFonctionnalite = candidats.find(([, e]) => e.feature === ecran.feature);
   return (memeFonctionnalite ?? candidats[0])?.[0] ?? null;
 }

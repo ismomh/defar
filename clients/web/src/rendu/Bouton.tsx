@@ -4,11 +4,11 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert, App, Button, Form, Modal, Tooltip } from 'antd';
-import type { Valeurs } from '../api/types';
+import type { Enregistrement, Valeurs } from '../api/types';
 import { adresses, useApplication } from '../contexte';
-import { ecranDeListe, estFormulaire, transitionDe } from '../modele/modele';
+import { ecranDeListe, ecransDeLEntite, estFormulaire, transitionDe } from '../modele/modele';
 import { estVide } from '../modele/valeurs';
-import { useEcran } from './contexte';
+import { useAssistant, useEcran } from './contexte';
 import { icone } from './icones';
 import { LoadingOutlined } from '@ant-design/icons';
 
@@ -24,6 +24,7 @@ import { Saisie } from './Saisie';
 export function Bouton({ c }: { c: Composant }) {
   const { meta } = useApplication();
   const ecran = useEcran();
+  const assistant = useAssistant();
   const naviguer = useNavigate();
   const { modal, message } = App.useApp();
   const [exportEnCours, setExportEnCours] = useState(false);
@@ -55,14 +56,30 @@ export function Bouton({ c }: { c: Composant }) {
     const liste = estFormulaire(ecran.ecran) ? ecranDeListe(meta, ecran.ecran) : ecran.ref;
     ecran.aller(liste ? adresses.ecran(liste) : adresses.accueil, { remplacer: true });
   };
+  /**
+   * Après une création : l'écran du bouton (screen) s'il est servi ; depuis un assistant, sinon le premier
+   * écran de l'enregistrement (formulaire d'abord) ; depuis un formulaire, l'enregistrement dans ce formulaire.
+   */
+  const apresCreation = (cree: Enregistrement) => {
+    const cible = ecranCible && meta.screens[ecranCible] ? ecranCible
+      : ecran.ecran.template === 'wizard' && f ? ecransDeLEntite(meta, f.entite).find((r) => meta.screens[r]?.template !== 'wizard') ?? ecran.ref
+        : ecran.ref;
+    ecran.aller(estFormulaire(meta.screens[cible] ?? ecran.ecran) || meta.screens[cible]?.template === 'masterDetail' ? adresses.enregistrement(cible, cree.id) : adresses.ecran(cible), { remplacer: true });
+  };
+  /** Dans un assistant, un bouton de fin fait d'abord valider la dernière étape. */
+  const finPermise = async () => (assistant ? assistant.verifierLaFin() : true);
 
   // ---- transition du workflow
   if (transition) {
-    if (!f || !enr) return null;
-    const permise = enr._allowed?.transitions.includes(transition) ?? false;
-    const motif = enr._allowed?.unavailable?.[transition];
+    if (!f || f.chargement) return null;
+    const enCreation = f.creation;
+    if (!enCreation && !enr) return null;
+    const permis = enCreation ? f.permissionsDeCreation : enr!._allowed;
+    const permise = permis?.transitions.includes(transition) ?? false;
+    const motif = permis?.unavailable?.[transition];
     // Non permise : masquée, sauf si l'utilisateur a le droit de la déclencher mais que sa condition
-    // n'est pas remplie (motif « condition ») : désactivée, le motif en infobulle.
+    // n'est pas remplie (motif « condition ») : désactivée, le motif en infobulle. En création, les
+    // transitions permises sont celles qui partent de l'état initial (GET …/defaults, _allowed).
     if (!permise && motif?.code !== 'condition') return null;
     const definition = transitionDe(meta, f.entite, transition);
     const exiges = definition?.transition.requires ?? [];
@@ -80,6 +97,16 @@ export function Bouton({ c }: { c: Composant }) {
       );
     }
     const executer = async (valeurs?: Valeurs): Promise<boolean> => {
+      if (!(await finPermise())) return false;
+      if (enCreation) {
+        // Création suivie de la transition, dans la même transaction : rien n'est créé au moindre refus.
+        const cree = await f.enregistrer({ transition, exiges: valeurs, dejaValide: assistant !== null });
+        if (!cree) return false;
+        message.success(`${nom} : action enregistrée`);
+        if (!cree._allowed) retourALaListe();
+        else apresCreation(cree);
+        return true;
+      }
       const resultat = await f.declencher(transition, valeurs);
       if (!resultat) return false;
       message.success(resultat._approval ? `${nom} : votre accord est enregistré` : `${nom} : action enregistrée`);
@@ -118,11 +145,13 @@ export function Bouton({ c }: { c: Composant }) {
   if (operation === 'save') {
     if (!f || f.chargement || !(f.creation ? f.definition.create : enr?._allowed?.update)) return null;
     const enregistrer = async () => {
-      const resultat = await f.enregistrer();
+      if (!(await finPermise())) return;
+      const resultat = await f.enregistrer({ dejaValide: assistant !== null });
       if (!resultat) return;
-      // Formulaire généré sur un écran de liste : on revient à la liste. Sinon on reste sur l'enregistrement.
+      // Formulaire généré sur un écran de liste : on revient à la liste. Sinon on reste sur l'enregistrement
+      // (depuis un assistant : l'écran du bouton, ou le formulaire de l'enregistrement).
       if (ecran.ecran.template === 'list') retourALaListe();
-      else if (f.creation) ecran.aller(adresses.enregistrement(ecran.ref, resultat.id), { remplacer: true });
+      else if (f.creation) apresCreation(resultat);
     };
     return <Button {...apparence} {...enAttente(f.occupation === 'save', apparence.icon)} disabled={apparence.disabled && f.occupation !== 'save'} onClick={() => void enregistrer()}>{contenu ?? 'Enregistrer'}</Button>;
   }

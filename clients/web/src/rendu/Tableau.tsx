@@ -14,8 +14,8 @@ import { deduireChamp } from '../modele/champs';
 import { colonnesLiees, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, telecharger, useDiffere } from '../outils';
-import { TableauDeComposition, ValeurLue } from './Champ';
-import { useEcran } from './contexte';
+import { etapeDejaSaisie, LienModifier, TableauDeComposition, ValeurLue } from './Champ';
+import { useAssistant, useEcran } from './contexte';
 import { icone } from './icones';
 import { booleen, liste, nombre, texte, type Composant } from './noeuds';
 import { SelectLien } from './Saisie';
@@ -330,6 +330,7 @@ function Panne({ d }: { d: Donnees }) {
 export function TableauDeDonnees({ c }: { c: Composant }) {
   const { meta } = useApplication();
   const ecran = useEcran();
+  const assistant = useAssistant();
   const naviguer = useNavigate();
   const relation = texte(c, 'relation') ?? null;
   const membreDeRelation = relation && ecran.entite ? meta.entities[ecran.entite]?.members[relation] : undefined;
@@ -339,16 +340,20 @@ export function TableauDeDonnees({ c }: { c: Composant }) {
     const f = ecran.formulaire;
     const champ = deduireChamp(meta, ecran.entite, relation!, { creation: f.creation, enregistrement: f.enregistrement, valeurs: f.valeurs });
     const lignes = f.valeurs[relation!];
+    const dejaSaisi = etapeDejaSaisie(assistant, relation!);
     return (
-      <TableauDeComposition
-        relation={membreDeRelation}
-        colonnes={colonnesLiees(c) ?? []}
-        lignes={Array.isArray(lignes) ? lignes : []}
-        onChange={(l) => f.definir(relation!, l)}
-        lectureSeule={champ.lectureSeule}
-        erreurs={f.erreurs}
-        vide={texte(c, 'empty')}
-      />
+      <>
+        <TableauDeComposition
+          relation={membreDeRelation}
+          colonnes={colonnesLiees(c) ?? []}
+          lignes={Array.isArray(lignes) ? lignes : []}
+          onChange={(l) => f.definir(relation!, l)}
+          lectureSeule={champ.lectureSeule || dejaSaisi !== null}
+          erreurs={f.erreurs}
+          vide={texte(c, 'empty')}
+        />
+        {dejaSaisi !== null ? <LienModifier etape={dejaSaisi} libelle={membreDeRelation.label} /> : null}
+      </>
     );
   }
   return <TableauLu c={c} naviguer={naviguer} />;

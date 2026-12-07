@@ -31,16 +31,18 @@ export function BarreDEssai() {
     await memoire.invalidateQueries({ queryKey: cles.donnees(cle) });
     await memoire.invalidateQueries({ queryKey: cles.essai('non-implementes') });
   };
+  // Ce qui dépend du jour (calendrier : « aujourd'hui ») suit l'horloge de l'essai.
+  const suivreLHorloge = (nouvel: string) => memoire.setQueryData(cles.essai('horloge'), (avant: { instant: string; reelle: boolean } | undefined) => ({ reelle: avant?.reelle ?? false, instant: nouvel }));
   const signaler = (e: unknown) => { message.error(estErreurApi(e) ? e.detail : "L'action n'a pas abouti"); };
   const avance = useMutation({
     mutationFn: (duree: string) => api.avancerHorloge(duree),
     // L'avance est faite dès la réponse : la relecture des données de la page suit sans retenir le bouton.
-    onSuccess: (nouvel) => { setInstant(nouvel); void toutRelire(); },
+    onSuccess: (nouvel) => { setInstant(nouvel); suivreLHorloge(nouvel); void toutRelire(); },
     onError: signaler,
   });
   const remise = useMutation({
     mutationFn: () => api.reinitialiser(),
-    onSuccess: async (nouvel) => { setInstant(nouvel); await toutRelire(); message.success('Les données du jeu d\'essai sont rechargées'); },
+    onSuccess: async (nouvel) => { setInstant(nouvel); suivreLHorloge(nouvel); await toutRelire(); message.success('Les données du jeu d\'essai sont rechargées'); },
     onError: signaler,
   });
 

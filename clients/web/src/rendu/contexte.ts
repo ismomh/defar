@@ -42,3 +42,19 @@ export function useEcran(): ContexteDEcran {
 export type Emplacement = 'page' | 'titre';
 export const ContexteEmplacement = createContext<Emplacement>('page');
 export const useEmplacement = (): Emplacement => useContext(ContexteEmplacement);
+
+/**
+ * Assistant (modèle wizard) : étape affichée, étape où chaque membre se saisit, et vérification de la
+ * dernière étape avant un bouton de fin. Absent hors d'un assistant.
+ */
+export interface ContexteDAssistant {
+  courante: number;
+  /** Étape où se saisit un membre (la première qui le lie), ou null. */
+  etapeDe(membre: string): number | null;
+  /** Revient à l'étape d'un membre déjà saisi, pour le modifier. */
+  modifier(etape: number): void;
+  /** Valide la dernière étape (validate?step=N) ; en cas d'erreur, ramène à l'étape en cause et rend false. */
+  verifierLaFin(): Promise<boolean>;
+}
+export const ContexteAssistant = createContext<ContexteDAssistant | null>(null);
+export const useAssistant = (): ContexteDAssistant | null => useContext(ContexteAssistant);

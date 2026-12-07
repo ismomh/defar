@@ -618,58 +618,80 @@ public sealed partial class MoteurProcessus : IProcessus
 
     // ------------------------------------------------------------------ échéances
 
+    /// <summary>
+    /// Échéances (docs/execution.md, « Échéances ») : chaque circuit ouvert est traité dans sa propre transaction, son
+    /// seul verrou tenu le temps de le traiter. Verrouiller tous les circuits d'un coup interbloquait les échéances avec
+    /// une transaction qui en verrouille plusieurs à la suite (réaction qui annule plusieurs enregistrements) ; un
+    /// circuit en échec n'empêche plus le traitement des autres (l'erreur est relevée après eux).
+    /// </summary>
     public void Echeances()
     {
-        moteur.Executer<object?>(Session.Systeme, op =>
+        var ids = moteur.Executer(Session.Systeme, op => StockCircuits.IdentifiantsOuverts(op));
+        Exception? premiere = null;
+        foreach (var id in ids)
         {
-            foreach (var circuit in StockCircuits.Ouverts(op))
+            try
             {
-                var e = Modele.Entite(circuit.Entite);
-                var vue = op.Vue(e, circuit.Enregistrement);
-                if (vue is null) continue;
-                var modele = ModeleDu(circuit);
-                var change = false;
-                for (var i = 0; i < circuit.Etapes.Count; i++)
+                moteur.Executer<object?>(Session.Systeme, op =>
                 {
-                    var etape = circuit.Etapes[i];
-                    if (!etape.EnAttente) continue;
-                    var definition = modele.Steps[i];
-                    if (etape.Approbateurs.Count == 0)
-                    {
-                        var trouves = Approbateurs(op, definition.Approver, vue, circuit, modele);
-                        if (trouves.Count > 0)
-                        {
-                            etape.Approbateurs = trouves;
-                            DemanderApprobation(op, e, vue, circuit, i, trouves);
-                            change = true;
-                        }
-                    }
-                    if (definition.Timeout is null || etape.Ouverte is null || Temps.LireDuree(definition.Timeout) is not { } delai || delai <= NodaTime.Duration.Zero)
-                        continue;
-                    var ecoules = (long)Math.Floor((op.Maintenant - etape.Ouverte.Value).TotalTicks / delai.TotalTicks);
-                    if (definition.OnTimeout == "remind")
-                    {
-                        while (etape.Relances < ecoules)
-                        {
-                            foreach (var login in etape.Approbateurs)
-                                Notifier(op, login, "approval-reminder", vue, e.Reference, vue.Id, VariablesEtape(e, circuit, i));
-                            etape.Relances++;
-                            change = true;
-                        }
-                    }
-                    else if (definition.OnTimeout == "escalate" && ecoules >= 1 && !etape.Escaladee)
-                    {
-                        var ajoutes = Approbateurs(op, definition.EscalateTo, vue, circuit, modele).Where(a => !etape.Approbateurs.Contains(a)).ToList();
-                        etape.Approbateurs.AddRange(ajoutes);
-                        etape.Escaladee = true;
-                        DemanderApprobation(op, e, vue, circuit, i, ajoutes);
-                        change = true;
-                    }
-                }
-                if (change) StockCircuits.MettreAJour(op, circuit);
+                    // Relu verrouillé : un circuit fermé ou avancé entre-temps est vu tel qu'il est maintenant.
+                    if (StockCircuits.OuvertVerrouille(op, id) is { } circuit) EcheancesDu(op, circuit);
+                    return null;
+                });
             }
-            return null;
-        });
+            catch (Exception erreur) when (erreur is not OperationCanceledException)
+            {
+                premiere ??= erreur;
+            }
+        }
         Livrer();
+        if (premiere is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(premiere);
+    }
+
+    private void EcheancesDu(Operation op, CircuitStocke circuit)
+    {
+        var e = Modele.Entite(circuit.Entite);
+        var vue = op.Vue(e, circuit.Enregistrement);
+        if (vue is null) return;
+        var modele = ModeleDu(circuit);
+        var change = false;
+        for (var i = 0; i < circuit.Etapes.Count; i++)
+        {
+            var etape = circuit.Etapes[i];
+            if (!etape.EnAttente) continue;
+            var definition = modele.Steps[i];
+            if (etape.Approbateurs.Count == 0)
+            {
+                var trouves = Approbateurs(op, definition.Approver, vue, circuit, modele);
+                if (trouves.Count > 0)
+                {
+                    etape.Approbateurs = trouves;
+                    DemanderApprobation(op, e, vue, circuit, i, trouves);
+                    change = true;
+                }
+            }
+            if (definition.Timeout is null || etape.Ouverte is null || Temps.LireDuree(definition.Timeout) is not { } delai || delai <= NodaTime.Duration.Zero)
+                continue;
+            var ecoules = (long)Math.Floor((op.Maintenant - etape.Ouverte.Value).TotalTicks / delai.TotalTicks);
+            if (definition.OnTimeout == "remind")
+            {
+                while (etape.Relances < ecoules)
+                {
+                    foreach (var login in etape.Approbateurs)
+                        Notifier(op, login, "approval-reminder", vue, e.Reference, vue.Id, VariablesEtape(e, circuit, i));
+                    etape.Relances++;
+                    change = true;
+                }
+            }
+            else if (definition.OnTimeout == "escalate" && ecoules >= 1 && !etape.Escaladee)
+            {
+                var ajoutes = Approbateurs(op, definition.EscalateTo, vue, circuit, modele).Where(a => !etape.Approbateurs.Contains(a)).ToList();
+                etape.Approbateurs.AddRange(ajoutes);
+                etape.Escaladee = true;
+                DemanderApprobation(op, e, vue, circuit, i, ajoutes);
+                change = true;
+            }
+        }
+        if (change) StockCircuits.MettreAJour(op, circuit);
     }
 }

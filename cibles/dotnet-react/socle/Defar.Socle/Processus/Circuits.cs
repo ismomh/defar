@@ -124,9 +124,13 @@ internal static class StockCircuits
         return Lire(op.Magasin, "\"statut\" = 'open' AND \"etapes\" @> @motif", [new ParametreSql("motif", motif, NpgsqlDbType.Jsonb)]);
     }
 
-    /// <summary>Tous les circuits ouverts, verrouillés (échéances).</summary>
-    public static List<CircuitStocke> Ouverts(Operation op) =>
-        Lire(op.Magasin, "\"statut\" = 'open'", [], " FOR UPDATE");
+    /// <summary>Identifiants des circuits ouverts, dans l'ordre d'ouverture, sans verrou (échéances).</summary>
+    public static List<string> IdentifiantsOuverts(Operation op) =>
+        op.Magasin.Lignes($"SELECT \"id\"::text FROM {T} WHERE \"statut\" = 'open' ORDER BY \"rang\"").Select(l => (string)l[0]!).ToList();
+
+    /// <summary>Un circuit relu verrouillé s'il est toujours ouvert, sinon <c>null</c> (échéances).</summary>
+    public static CircuitStocke? OuvertVerrouille(Operation op, string id) =>
+        Lire(op.Magasin, "\"id\" = @id AND \"statut\" = 'open'", [new ParametreSql("id", Guid.Parse(id), NpgsqlDbType.Uuid)], " FOR UPDATE").FirstOrDefault();
 
     /// <summary>
     /// Condition SQL « l'utilisateur est désigné approbateur d'un circuit, ouvert ou fermé, de cet enregistrement »

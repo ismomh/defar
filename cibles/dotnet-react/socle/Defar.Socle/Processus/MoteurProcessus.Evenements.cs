@@ -100,8 +100,8 @@ public sealed partial class MoteurProcessus
     private sealed record EvenementEmis(string Id, string Evenement, int Version, string? Entite, string? Enregistrement, object? Charge, Instant Le);
 
     /// <summary>
-    /// Livre les événements en attente, dans l'ordre d'émission, jusqu'à épuisement : chacun dans sa transaction,
-    /// verrouillé (<c>FOR UPDATE SKIP LOCKED</c> : deux livreurs ne prennent pas le même), marqué livré, ses réactions
+    /// Livre les événements en attente, dans l'ordre d'émission, jusqu'à épuisement : chacun dans sa transaction, sous
+    /// le verrou consultatif des livraisons (un livreur à la fois, même entre instances), marqué livré, ses réactions
     /// faites chacune derrière un point de reprise.
     /// </summary>
     public void Livrer()
@@ -125,6 +125,10 @@ public sealed partial class MoteurProcessus
 
     private bool LivrerUn(Operation op)
     {
+        // Un seul livreur à la fois par schéma, toutes instances confondues (verrou consultatif de transaction) : avec
+        // FOR UPDATE SKIP LOCKED seul, un second livreur sautait l'événement en cours de livraison et livrait le suivant
+        // avant lui, hors de l'ordre d'émission. Le livreur qui attend reprend au premier événement non livré.
+        op.Magasin.Modifier("SELECT pg_advisory_xact_lock(hashtext('defar_evenement'), hashtext(current_schema()))", []);
         var lignes = op.Magasin.Lignes(
             $"SELECT \"id\"::text, \"evenement\", \"version\", \"entite\", \"enregistrement\", \"charge\"::text, \"emis_le\" FROM {TableEvenements} " +
             "WHERE NOT \"livre\" ORDER BY \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED");
@@ -175,13 +179,12 @@ public sealed partial class MoteurProcessus
     {
         var charge = emis.Charge as IReadOnlyDictionary<string, object?> ?? new Objet();
         if (abonnement.When is not null && !Evaluateur.Verite(op.Evaluer(abonnement.When, charge))) return;
-        Modele.Evenements.TryGetValue(emis.Evenement, out var evenement);
         var reaction = abonnement.Reaction;
         if (reaction["notify"] is JsonObject notify)
         {
             var modele = notify["template"]!.GetValue<string>();
             foreach (var login in Destinataires(op, notify["to"], charge))
-                Notifier(op, login, modele, charge, emis.Entite, emis.Enregistrement, null, evenement);
+                Notifier(op, login, modele, charge, emis.Entite, emis.Enregistrement, null);
         }
         else if (reaction["create"] is JsonObject creation)
         {

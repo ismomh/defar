@@ -1,6 +1,7 @@
 // Registre des composants d'écran : le vocabulaire wf (« wf-heading » s'écrit « heading ») et les
 // ajouts de la plateforme (field, tableaux et listes liés, boutons d'opération et de transition).
-import { createElement } from 'react';
+import { createElement, lazy, Suspense } from 'react';
+import { Skeleton } from 'antd';
 import { estAgrege, GraphiqueAgrege, IndicateurAgrege, TableauAgrege } from './Agregat';
 import { Bouton } from './Bouton';
 import { Champ } from './Champ';
@@ -19,6 +20,13 @@ const GraphiqueDEcran = ({ c }: { c: Composant }) => createElement(estAgrege(c) 
 const saisie = (Libre: (p: { c: Composant }) => ReturnType<typeof createElement>) => ({ c }: { c: Composant }) =>
   createElement(typeof c.attributs.bind === 'string' && c.attributs.bind !== '' ? Champ : Libre, { c });
 const Liste = ({ c }: { c: Composant }) => createElement(colonnesLiees(c) ? ListeDeDonnees : s.ListeStatique, { c });
+
+// Composants lourds et propres à un modèle d'écran : chargés à la demande, la première fois qu'un écran
+// en contient un (le reste du client n'en paie pas le poids).
+const CalendrierDiffere = lazy(() => import('./Calendrier'));
+const AssistantDiffere = lazy(() => import('./Assistant'));
+const differe = (Dessin: typeof CalendrierDiffere) => ({ c }: { c: Composant }) =>
+  createElement(Suspense, { fallback: createElement(Skeleton, { active: true, paragraph: { rows: 6 } }) }, createElement(Dessin, { c }));
 
 enregistrer({
   // ajouts de la plateforme
@@ -52,6 +60,10 @@ enregistrer({
   chart: GraphiqueDEcran,
   empty: s.Vide,
   stepper: s.Etapes,
+  calendar: differe(CalendrierDiffere),
+  wizard: differe(AssistantDiffere),
+  // une étape ne se dessine qu'à l'intérieur de son assistant
+  step: s.ContenuSeul,
   progress: s.Progression,
   timeline: s.Chronologie,
   dropdown: s.Menu,

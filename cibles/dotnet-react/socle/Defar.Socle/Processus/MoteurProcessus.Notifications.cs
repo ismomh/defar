@@ -41,11 +41,11 @@ public sealed partial class MoteurProcessus
     /// (enregistrement ou charge utile d'un événement) et les variables du moteur.
     /// </summary>
     private void Notifier(Operation op, string destinataire, string reference, object? donnees, string? entite, string? enregistrement,
-        IReadOnlyDictionary<string, object?>? variables, Evenement? evenement = null)
+        IReadOnlyDictionary<string, object?>? variables)
     {
         if (!Modele.Notifications.TryGetValue(reference, out var modele))
             throw new InvalidOperationException($"modèle de notification inconnu : « {reference} »");
-        string Rendre(string gabarit) => Variable().Replace(gabarit, m => Rendu(op, m.Groups[1].Value, donnees, variables, evenement));
+        string Rendre(string gabarit) => Variable().Replace(gabarit, m => Rendu(op, m.Groups[1].Value, donnees, variables));
         op.Magasin.Modifier(
             $"INSERT INTO {TableNotifications} (\"id\", \"destinataire\", \"modele\", \"libelle\", \"canaux\", \"sujet\", \"corps\", \"entite\", \"enregistrement\", \"ecran\", \"emise_le\") " +
             "VALUES (@id, @dest, @modele, @libelle, @canaux, @sujet, @corps, @entite, @enr, @ecran, @le)",
@@ -61,23 +61,19 @@ public sealed partial class MoteurProcessus
             ]);
     }
 
-    /// <summary>Rendu d'une variable <c>{{chemin}}</c> : variable du moteur, sinon valeur lue sur les données, mise en forme selon son type.</summary>
-    private string Rendu(Operation op, string chemin, object? donnees, IReadOnlyDictionary<string, object?>? variables, Evenement? evenement)
+    /// <summary>
+    /// Rendu d'une variable <c>{{chemin}}</c> : variable du moteur, sinon valeur lue sur les données ; un code
+    /// d'énumération (chemin vers un attribut <c>enum</c>) par son libellé, toute autre valeur selon sa nature, quel que
+    /// soit le type déclaré (comme la référence : un texte qui a la forme d'une date est rendu comme une date).
+    /// </summary>
+    private string Rendu(Operation op, string chemin, object? donnees, IReadOnlyDictionary<string, object?>? variables)
     {
-        if (variables is not null && variables.TryGetValue(chemin, out var variable)) return Texte(op, variable, null);
+        if (variables is not null && variables.TryGetValue(chemin, out var variable)) return Texte(op, variable);
         var valeur = Evaluateur.LireVariable(chemin, new Portee(donnees));
-        string? type = null;
-        Enumeration? enumeration = null;
-        if (donnees is Vue vue && MembreDuChemin(vue.Entite, chemin) is Attribut a)
-        {
-            type = a.Type;
-            if (a.Enum is { } en) Modele.Enums.TryGetValue(en, out enumeration);
-        }
-        else if (evenement is not null && !chemin.Contains('.') && evenement.Payload.TryGetValue(chemin, out var champ))
-            type = champ.Type;
-        if (enumeration is not null && valeur is string code)
+        if (donnees is Vue vue && MembreDuChemin(vue.Entite, chemin) is Attribut { Enum: { } en } && valeur is string code
+            && Modele.Enums.TryGetValue(en, out var enumeration))
             return enumeration.Values.FirstOrDefault(v => v.Code == code)?.Label ?? code;
-        return Texte(op, valeur, type);
+        return Texte(op, valeur);
     }
 
     private Membre? MembreDuChemin(Entite entite, string chemin)
@@ -104,8 +100,8 @@ public sealed partial class MoteurProcessus
     private static readonly LocalDatePattern DateCourte = LocalDatePattern.CreateWithInvariantCulture("dd'/'MM'/'uuuu");
     private static readonly LocalDateTimePattern DateHeureCourte = LocalDateTimePattern.CreateWithInvariantCulture("dd'/'MM'/'uuuu HH':'mm");
 
-    /// <summary>Texte d'une valeur dans une notification (langue de l'application).</summary>
-    private string Texte(Operation op, object? valeur, string? type)
+    /// <summary>Texte d'une valeur dans une notification (langue de l'application), selon sa nature.</summary>
+    private string Texte(Operation op, object? valeur)
     {
         switch (valeur)
         {
@@ -116,17 +112,18 @@ public sealed partial class MoteurProcessus
             case IReadOnlyDictionary<string, object?> o:
                 return o.TryGetValue("_display", out var d) && d is string s ? s : o.TryGetValue("name", out var n) && n is string nom ? nom : "";
             case IReadOnlyList<object?> liste:
-                return string.Join(", ", liste.Select(x => Texte(op, x, type)));
+                return string.Join(", ", liste.Select(x => Texte(op, x)));
             case bool b:
                 return b ? "oui" : "non";
             case decimal nombre:
                 return Math.Round(nombre, 3, MidpointRounding.AwayFromZero).ToString("#,##0.###", FormatNombres);
             case string texte:
-                if (type == "date" || type is null && Temps.NatureDe(texte) == Nature.Date)
-                    return Temps.LireDate(texte) is { } date ? DateCourte.Format(date) : texte;
-                if (type == "datetime" || type is null && Temps.NatureDe(texte) == Nature.Instant)
-                    return Temps.LireInstant(texte, op.Fuseau) is { } instant ? DateHeureCourte.Format(instant.InZone(op.Fuseau).LocalDateTime) : texte;
-                return texte;
+                return Temps.NatureDe(texte) switch
+                {
+                    Nature.Date when Temps.LireDate(texte) is { } date => DateCourte.Format(date),
+                    Nature.Instant when Temps.LireInstant(texte, op.Fuseau) is { } instant => DateHeureCourte.Format(instant.InZone(op.Fuseau).LocalDateTime),
+                    _ => texte,
+                };
             default:
                 return Valeurs.Apercu(valeur);
         }

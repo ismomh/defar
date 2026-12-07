@@ -145,20 +145,36 @@ public sealed partial class ModeEssai : IAuthentification
     }
 
     /// <summary>
-    /// <c>POST /api/essai/horloge</c> <c>{ instant }</c> (<c>null</c> ou absent : libère l'horloge) ou
-    /// <c>{ avancer: "P1D" }</c>, puis traitement des échéances → <c>{ instant, frozen }</c>.
+    /// <c>POST /api/essai/horloge</c> : le corps est un objet (<c>400</c> sinon). <c>avancer</c> présent (même
+    /// <c>null</c>) : une durée ISO 8601 à composantes entières, qui ne porte pas l'horloge au-delà de l'an 9999
+    /// (<c>400</c> sinon) ; sinon <c>instant</c> : absent ou <c>null</c> libère l'horloge, un texte la fige, toute
+    /// autre valeur est refusée (<c>400</c>). Puis traitement des échéances → <c>{ instant, frozen }</c> (comme la
+    /// référence ; écart de spécification 40).
     /// </summary>
     private Reponse ReglerHorloge(Requete requete)
     {
-        var corps = Corps(requete);
-        if (corps["avancer"] is JsonValue a && a.TryGetValue<string>(out var duree))
-            moteur.Horloge.Avancer(Temps.LireDuree(duree) ?? throw ErreurMoteur.Requete($"durée illisible : {duree}"));
-        else if (corps["avancer"] is not null)
-            throw ErreurMoteur.Requete($"durée illisible : {corps["avancer"]!.ToJsonString()}");
+        var corps = requete.Objet() ?? throw ErreurMoteur.Requete("le corps de la requête est un objet JSON");
+        if (corps.ContainsKey("avancer"))
+        {
+            var avancer = corps["avancer"];
+            var duree = avancer is JsonValue a && a.TryGetValue<string>(out var texte) ? Temps.LireDuree(texte) : null;
+            if (duree is null) throw ErreurMoteur.Requete($"durée illisible : {avancer?.ToJsonString() ?? "null"}");
+            try
+            {
+                if ((moteur.Horloge.GetCurrentInstant() + duree.Value).InUtc().Year > 9999) throw new OverflowException();
+            }
+            catch (Exception e) when (e is OverflowException or ArgumentOutOfRangeException)
+            {
+                throw ErreurMoteur.Requete($"durée hors de portée : {avancer!.ToJsonString()}");
+            }
+            moteur.Horloge.Avancer(duree.Value);
+        }
+        else if (corps["instant"] is null)
+            moteur.Horloge.Figer(null);
         else if (corps["instant"] is JsonValue i && i.TryGetValue<string>(out var texte))
             moteur.Horloge.Figer(Temps.LireInstant(texte, moteur.Fuseau) ?? throw ErreurMoteur.Requete($"instant illisible : {texte}"));
         else
-            moteur.Horloge.Figer(null);
+            throw ErreurMoteur.Requete($"instant illisible : {corps["instant"]!.ToJsonString()}");
         moteur.Processus.Echeances();
         return Reponse.Json(Horloge());
     }

@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 import { ErreurApi, estErreurApi } from '../api/client';
-import type { Enregistrement, Entite, ErreurDeChamp, Reference, Valeurs } from '../api/types';
+import type { Enregistrement, Entite, ErreurDeChamp, PermissionsDeCreation, Reference, Valeurs } from '../api/types';
 import { useApplication, useSocle } from '../contexte';
 import { libelleParDefaut } from '../modele/modele';
 import { corpsDEcriture, estVide, valeursEgales } from '../modele/valeurs';
@@ -28,14 +28,31 @@ export interface Formulaire {
   alertes: string[];
   /** Écriture en cours : « save », « delete », ou le nom d'une transition. */
   occupation: string | null;
+  /** Création : ce qu'on peut faire d'un enregistrement neuf (transitions permises dès la création). */
+  permissionsDeCreation: PermissionsDeCreation | null;
   definir(nom: string, valeur: unknown): void;
-  enregistrer(): Promise<Enregistrement | null>;
+  /**
+   * Enregistre (création ou modification). En création, `transition` crée puis la déclenche dans la même
+   * transaction, avec les attributs qu'elle exige (`exiges`) ; `dejaValide` saute la validation préalable
+   * (l'assistant vient de valider sa dernière étape).
+   */
+  enregistrer(options?: OptionsDEnregistrement): Promise<Enregistrement | null>;
+  /** Corps qu'enverrait l'enregistrement : valeurs à créer, ou modifications avec id et _version. */
+  corps(): Valeurs;
+  /** Affiche des erreurs de validation : sur les champs de `affiches`, les autres dans l'alerte de tête. */
+  afficherErreurs(erreurs: ErreurDeChamp[], affiches?: ReadonlySet<string>): void;
   /** Supprime ; `ensuite` (quitter la page) s'exécute avant la relecture des données, pour que la page de l'enregistrement disparu ne le redemande pas. */
   supprimer(ensuite?: () => void): Promise<boolean>;
   /** Déclenche une transition ; rend l'enregistrement, { id } s'il n'est plus visible, null en cas d'échec. */
   declencher(transition: string, valeurs?: Valeurs): Promise<Enregistrement | null>;
   abandonner(): void;
   recharger(): Promise<void>;
+}
+
+export interface OptionsDEnregistrement {
+  transition?: string;
+  exiges?: Valeurs;
+  dejaValide?: boolean;
 }
 
 interface Saisie {
@@ -117,7 +134,13 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
   const [occupation, setOccupation] = useState<string | null>(null);
 
   const enregistrement = creation ? null : lecture.data ?? null;
-  const base: Valeurs | null = creation ? defauts.data ?? null : enregistrement;
+  // _allowed des valeurs par défaut n'est pas une valeur : ce sont les permissions d'un enregistrement neuf.
+  const [valeursParDefaut, permissionsDeCreation] = useMemo((): [Valeurs | null, PermissionsDeCreation | null] => {
+    if (!defauts.data) return [null, null];
+    const { _allowed, ...reste } = defauts.data;
+    return [reste, _allowed ?? null];
+  }, [defauts.data]);
+  const base: Valeurs | null = creation ? valeursParDefaut : enregistrement;
   const valeurs = useMemo<Valeurs>(() => ({ ...(base ?? {}), ...saisie.valeurs }), [base, saisie.valeurs]);
   const modifies = useMemo(
     () => Object.keys(saisie.valeurs).filter((nom) => !valeursEgales(saisie.valeurs[nom], base?.[nom])),
@@ -145,15 +168,15 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
    * Affiche des erreurs de validation : sur les champs affichés, sinon dans l'alerte de tête. `saisis`
    * nomme des champs montrés ailleurs que dans l'écran (fenêtre d'une transition).
    */
-  const montrerLesErreurs = useCallback((erreurs: ErreurDeChamp[], detail?: string, saisis: string[] = []) => {
-    const reparties = repartirErreurs(erreurs, definition, new Set([...(affiches ?? []), ...saisis]));
+  const montrerLesErreurs = useCallback((erreurs: ErreurDeChamp[], detail?: string, saisis: string[] = [], surPlace?: ReadonlySet<string>) => {
+    const reparties = repartirErreurs(erreurs, definition, new Set([...(surPlace ?? affiches ?? []), ...saisis]));
     if (!erreurs.length && detail) reparties.alertes.push(detail);
     setSaisie((avant) => ({ ...(avant.pour === pour ? avant : { pour, ...SAISIE_VIDE }), ...reparties }));
-    message.error(erreurs.length > 1 ? `${erreurs.length} erreurs à corriger` : 'Une erreur à corriger');
+    if (erreurs.length || detail) message.error(erreurs.length > 1 ? `${erreurs.length} erreurs à corriger` : 'Une erreur à corriger');
   }, [affiches, definition, message, pour]);
 
   /** Affiche une erreur d'écriture : sur les champs (422), en proposant de recharger (conflit), sinon en notification. */
-  const signaler = useCallback((e: unknown, action: string, saisis?: string[]) => {
+  const signaler = useCallback((e: unknown, action: string, saisis?: string[], enTete = false) => {
     if (!estErreurApi(e)) {
       notification.error({ title: action, description: "Une erreur inattendue s'est produite." });
       return;
@@ -173,8 +196,14 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
       return;
     }
     const precisions = e.erreurs.map((x) => x.message).filter((m) => m && m !== e.detail);
+    if (enTete) {
+      // Refus d'une création suivie d'une transition (garde, permission) : rien n'est créé, la saisie reste,
+      // le motif s'affiche en tête de l'écran.
+      setSaisie((avant) => ({ ...(avant.pour === pour ? avant : { pour, ...SAISIE_VIDE }), erreurs: {}, alertes: [e.detail, ...precisions] }));
+      return;
+    }
     notification.error({ title: `${action} : ${e.titre.toLowerCase()}`, description: [e.detail, ...precisions].join(' — '), duration: 8 });
-  }, [modal, montrerLesErreurs, notification, recharger]);
+  }, [modal, montrerLesErreurs, notification, pour, recharger]);
 
   /**
    * Écrit après avoir fait valider par le serveur (POST …/validate) : une saisie invalide est ainsi
@@ -189,36 +218,62 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
     return idExistant === null ? api.creer(entite, corps) : api.modifier(entite, idExistant, corps);
   }, [api, entite, montrerLesErreurs]);
 
-  const enregistrer = useCallback(async (): Promise<Enregistrement | null> => {
+  /** Corps d'écriture : en création, les membres à créer ; en modification, les modifications, id et _version. */
+  const corps = useCallback((): Valeurs => {
+    if (!definition) return {};
+    if (creation) return corpsDEcriture(meta, definition.members, valeurs, membresACreer(definition, valeurs, saisie.valeurs));
+    const envoi = corpsDEcriture(meta, definition.members, valeurs, modifies);
+    if (id !== null) envoi.id = id;
+    if (enregistrement?._version !== undefined) envoi._version = enregistrement._version;
+    return envoi;
+  }, [creation, definition, enregistrement?._version, id, meta, modifies, saisie.valeurs, valeurs]);
+
+  const enregistrer = useCallback(async (options: OptionsDEnregistrement = {}): Promise<Enregistrement | null> => {
     if (!definition || occupation) return null;
+    const { transition, exiges = {}, dejaValide = false } = creation ? options : { ...options, transition: undefined };
     if (!creation && enregistrement && modifies.length === 0) {
       message.info('Aucune modification à enregistrer');
       return enregistrement;
     }
-    setOccupation('save');
+    setOccupation(transition ?? 'save');
     setSaisie((avant) => ({ ...avant, erreurs: {}, alertes: [] }));
     try {
       let resultat: Enregistrement | null;
       if (creation) {
-        resultat = await ecrire(corpsDEcriture(meta, definition.members, valeurs, membresACreer(definition, valeurs, saisie.valeurs)), null);
+        const envoi = { ...corps(), ...corpsDEcriture(meta, definition.members, exiges, Object.keys(exiges)) };
+        if (transition) {
+          // Validation à blanc de la création, puis de la création suivie de la transition : un refus de
+          // validation s'affiche sans réponse 422, une garde fausse sans rien créer.
+          const erreurs = dejaValide ? [] : await api.valider(entite, envoi);
+          const toutes = erreurs.length ? erreurs : await api.validerCreationEtTransition(entite, envoi, transition);
+          if (toutes.length) {
+            montrerLesErreurs(toutes, undefined, Object.keys(exiges));
+            return null;
+          }
+          resultat = await api.creer(entite, envoi, transition);
+        } else resultat = dejaValide ? await api.creer(entite, envoi) : await ecrire(envoi, null);
       } else {
-        const corps = corpsDEcriture(meta, definition.members, valeurs, modifies);
-        if (enregistrement?._version !== undefined) corps._version = enregistrement._version;
-        resultat = await ecrire(corps, id!);
+        const envoi = corps();
+        delete envoi.id;
+        resultat = dejaValide ? await api.modifier(entite, id!, envoi) : await ecrire(envoi, id!);
       }
       if (!resultat) return null;
-      memoire.setQueryData(cles.enregistrement(cle, entite, resultat.id), resultat);
+      if (resultat._allowed) memoire.setQueryData(cles.enregistrement(cle, entite, resultat.id), resultat);
       if (!creation) oublierLaSaisie();
       void memoire.invalidateQueries({ queryKey: cles.donnees(cle) });
-      message.success(creation ? `${definition.label.singular} : création enregistrée` : 'Modifications enregistrées');
+      if (!transition) message.success(creation ? `${definition.label.singular} : création enregistrée` : 'Modifications enregistrées');
       return resultat;
     } catch (e) {
-      signaler(e, 'Enregistrement');
+      signaler(e, 'Enregistrement', Object.keys(exiges), Boolean(transition));
       return null;
     } finally {
       setOccupation(null);
     }
-  }, [cle, creation, definition, ecrire, enregistrement, entite, id, memoire, message, meta, modifies, occupation, oublierLaSaisie, saisie.valeurs, signaler, valeurs]);
+  }, [api, cle, corps, creation, definition, ecrire, enregistrement, entite, id, memoire, message, meta, modifies.length, montrerLesErreurs, occupation, oublierLaSaisie, signaler]);
+
+  const afficherErreurs = useCallback((erreurs: ErreurDeChamp[], surPlace?: ReadonlySet<string>) => {
+    montrerLesErreurs(erreurs, undefined, [], surPlace);
+  }, [montrerLesErreurs]);
 
   const supprimer = useCallback(async (ensuite?: () => void): Promise<boolean> => {
     if (!definition || id === null || occupation) return false;
@@ -303,12 +358,15 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
       erreurs: saisie.erreurs,
       alertes: saisie.alertes,
       occupation,
+      permissionsDeCreation,
       definir,
       enregistrer,
+      corps,
+      afficherErreurs,
       supprimer,
       declencher,
       abandonner: oublierLaSaisie,
       recharger,
     };
-  }, [actif, creation, creationInterdite, declencher, defauts.error, defauts.isPending, definir, definition, enregistrement, enregistrer, entite, id, lecture.error, lecture.isPending, modifies.length, occupation, oublierLaSaisie, recharger, saisie.alertes, saisie.erreurs, supprimer, valeurs]);
+  }, [actif, afficherErreurs, corps, creation, creationInterdite, declencher, defauts.error, defauts.isPending, definir, definition, enregistrement, enregistrer, entite, id, lecture.error, lecture.isPending, modifies.length, occupation, oublierLaSaisie, permissionsDeCreation, recharger, saisie.alertes, saisie.erreurs, supprimer, valeurs]);
 }

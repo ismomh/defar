@@ -5,6 +5,7 @@
 // voir à l'écran est fait par l'API, comme l'exécuteur de référence, et consigné comme tel : le
 // compte rendu dit, étape par étape, ce qui a été joué à l'écran et ce qui ne l'a pas été.
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { cleDeLigne, fenetre, ordonnerLignes, requeteCalendrier } from '../src/modele/calendrier';
 
 // Le modèle résolu et les scénarios sont lus tels quels : leur forme est celle de la fabrique.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -70,6 +71,73 @@ function tableauPrincipal(ecran: Objet, entite: string): Emplacement | null {
   return emplacements(ecran, (e) => (e.nom === 'table' || e.nom === 'list') && Array.isArray(e.attributs.bind) && !e.attributs.relation && (e.attributs.entity ?? ecran.entity) === entite)[0] ?? null;
 }
 
+/**
+ * Membres saisis à chaque étape d'un assistant (premier composant wizard de l'écran), comme le client
+ * (docs/contrat-api.md, « Validation d'une étape ») : premier segment de chaque bind et relation d'un
+ * tableau ; un composant qui porte entity ne lie rien ; un membre appartient à la première étape qui le lie.
+ */
+function etapesDeLAssistant(ecran: Objet): string[][] | null {
+  let assistant: Objet | null = null;
+  const chercher = (contenu: unknown): void => {
+    if (assistant) return;
+    if (Array.isArray(contenu)) { contenu.forEach(chercher); return; }
+    if (!estObjet(contenu) || Object.keys(contenu).length !== 1) return;
+    const [cle, corps] = Object.entries(contenu)[0]!;
+    if (cle.replace(/^wf-/, '') === 'wizard' && estObjet(corps)) { assistant = corps; return; }
+    if (Array.isArray(corps)) chercher(corps);
+    else if (estObjet(corps)) { chercher(corps.content); if (estObjet(corps.slots)) Object.values(corps.slots).forEach(chercher); }
+  };
+  chercher(ecran.content);
+  if (!assistant) return null;
+  const vus = new Set<string>();
+  const etapes: string[][] = [];
+  for (const n of ((assistant as Objet).content ?? []) as Objet[]) {
+    if (!estObjet(n) || Object.keys(n).length !== 1 || Object.keys(n)[0]!.replace(/^wf-/, '') !== 'step') continue;
+    const membres: string[] = [];
+    const ajouter = (m: string) => { if (m && !vus.has(m)) { vus.add(m); membres.push(m); } };
+    const visiter = (contenu: unknown): void => {
+      if (Array.isArray(contenu)) { contenu.forEach(visiter); return; }
+      if (!estObjet(contenu) || Object.keys(contenu).length !== 1) return;
+      const corps = Object.values(contenu)[0];
+      if (Array.isArray(corps)) { visiter(corps); return; }
+      if (!estObjet(corps) || corps.entity !== undefined) return;
+      if (typeof corps.relation === 'string') ajouter(corps.relation);
+      else if (typeof corps.bind === 'string') ajouter(corps.bind.split('.')[0]!);
+      else if (Array.isArray(corps.bind)) for (const b of corps.bind) if (typeof b === 'string') ajouter(b.split('.')[0]!);
+      visiter(corps.content);
+      if (estObjet(corps.slots)) Object.values(corps.slots).forEach(visiter);
+    };
+    visiter((Object.values(n)[0] as Objet | undefined)?.content);
+    etapes.push(membres);
+  }
+  return etapes;
+}
+
+/** Erreurs d'une validation d'étape : ensemble exact ; chaque erreur attendue ne compare que ce qu'elle cite. */
+function erreursDifferentes(attendues: Objet[], obtenues: Objet[]): string | null {
+  const reste = [...obtenues];
+  const manquantes: Objet[] = [];
+  const convient = (a: Objet, o: Objet) => (a.path === undefined || a.path === o.path)
+    && (a.code === undefined || a.code === o.code)
+    && (a.rule === undefined || (typeof o.rule === 'string' && (o.rule === a.rule || o.rule.split(':').pop() === a.rule)))
+    && (a.step === undefined || a.step === (o.step ?? null));
+  for (const a of attendues) {
+    const i = reste.findIndex((o) => convient(a, o));
+    if (i < 0) manquantes.push(a);
+    else reste.splice(i, 1);
+  }
+  if (!manquantes.length && !reste.length) return null;
+  const decrire = (l: Objet[]) => l.map((o) => (o.rule ? String(o.rule) : `${o.path}:${o.code}`) + (o.step !== undefined ? ` (étape ${o.step})` : '')).join(', ') || 'aucune';
+  return `erreurs attendues : ${decrire(attendues)} ; obtenues : ${decrire(obtenues)}`;
+}
+
+/** Valeur au bout d'un chemin dans un élément de liste (à travers les relations servies en objets). */
+function valeurDuChemin(element: Objet, chemin: string): unknown {
+  let v: unknown = element;
+  for (const segment of chemin.split('.')) v = estObjet(v) ? v[segment] : undefined;
+  return v ?? null;
+}
+
 /** Motifs d'un refus : code du problème, codes de ses erreurs, règles en cause (avec et sans module). */
 function motifs(probleme: Objet | null): string[] {
   const erreurs: Objet[] = Array.isArray(probleme?.errors) ? probleme.errors : [];
@@ -106,7 +174,7 @@ export class Joueur {
     page.on('response', (r) => {
       const methode = r.request().method();
       const url = new URL(r.url()).pathname;
-      if (!url.startsWith('/api/data/') || (methode === 'GET' && r.status() < 400)) return;
+      if (!(url.startsWith('/api/data/') || (url.startsWith('/api/screens/') && url.endsWith('/validate'))) || (methode === 'GET' && r.status() < 400)) return;
       const reponse: Reponse = { methode, url, status: r.status(), corps: null };
       this.reponses.push(reponse);
       r.json().then((c) => { reponse.corps = c as Objet; }, () => undefined);
@@ -245,7 +313,7 @@ export class Joueur {
 
   /** Écrans du persona qui montrent un enregistrement de l'entité, ceux qui portent le bouton voulu d'abord. */
   private ecransPour(meta: Objet, entite: string, besoin?: { transition?: string; operation?: string }): string[] {
-    const rang = (e: Objet) => ({ form: 0, wizard: 0, masterDetail: 1, list: 3 } as Objet)[e.template] ?? 2;
+    const rang = (e: Objet) => ({ form: 0, masterDetail: 1, wizard: 2, list: 3 } as Objet)[e.template] ?? 4;
     const porte = (e: Objet) => !besoin || emplacements(e, (x) => x.nom === 'button' && !x.ferme && (besoin.transition ? x.attributs.transition === besoin.transition : x.attributs.operation === besoin.operation)).length > 0;
     return Object.entries(meta.screens as Record<string, Objet>)
       .filter(([, e]) => e.entity === entite && ['form', 'wizard', 'masterDetail', 'list'].includes(e.template))
@@ -460,7 +528,7 @@ export class Joueur {
     let r: { status: number; corps: Objet | null };
     let instance: Instance | null = null;
     if (etape.create) {
-      r = await this.appel('POST', cheminDe(etape.create), { persona, corps: await this.valeursPour(etape.create, etape.with) });
+      r = await this.appel('POST', cheminDe(etape.create), { persona, corps: await this.valeursPour(etape.create, etape.with), requete: etape.transition ? { transition: etape.transition } : undefined });
       if (r.status < 300) instance = { entity: etape.create, id: r.corps!.id };
     } else if (etape.update !== undefined) {
       instance = await this.cible(etape.update);
@@ -537,6 +605,7 @@ export class Joueur {
   }
 
   private async creer(etape: Etape): Promise<Instance | null> {
+    if (etape.transition) return this.creerEtDeclencher(etape);
     const x = etape.expect ?? {};
     const entite = etape.create as string;
     const meta = await this.meta(etape.as!);
@@ -587,6 +656,324 @@ export class Joueur {
     await expect(this.page.locator('.ant-message-success').last()).toBeVisible();
     this.note('action', 'ecran', 'créé par le formulaire');
     return { entity: entite, id: enregistrement!.id };
+  }
+
+  /** Écran de l'étape (« demande-assistant » ou « achats:demande-assistant ») parmi ceux du persona, ou parmi ceux du modèle. */
+  private refEcran(meta: Objet, nom: string): string {
+    if (nom.includes(':')) return nom;
+    const connus = [...Object.keys(meta.screens ?? {}), ...Object.keys(this.modele.screens ?? {})];
+    return connus.find((ref) => ref.endsWith(`:${nom}`)) ?? nom;
+  }
+
+  /**
+   * Parcourt l'assistant affiché étape par étape : saisit à chaque étape les valeurs qu'elle lie, puis
+   * « Suivant » fait valider l'étape par le serveur. S'arrête à l'étape « jusqua » (sans la valider), à la
+   * dernière étape visible, ou à la première étape refusée.
+   */
+  private async avancerDansLAssistant(ecran: Objet, entite: string, valeurs: Objet, jusqua: number | null): Promise<{ etape: number; erreurs: Objet[] | null; restants: string[] }> {
+    const etapes = etapesDeLAssistant(ecran) ?? [];
+    const restants = new Set(Object.keys(valeurs));
+    const assistant = this.racine().locator('.df-assistant');
+    await expect(assistant).toBeVisible();
+    for (let tour = 0; tour <= etapes.length; tour += 1) {
+      const n = Number(await assistant.getAttribute('data-etape'));
+      const ici = [...restants].filter((m) => etapes[n - 1]?.includes(m));
+      if (ici.length) {
+        await this.remplir(ecran, entite, Object.fromEntries(ici.map((m) => [m, valeurs[m]])));
+        ici.forEach((m) => restants.delete(m));
+      }
+      const suivant = this.racine().locator('[data-assistant="suivant"]');
+      if ((jusqua !== null && n >= jusqua) || !(await suivant.count())) return { etape: n, erreurs: null, restants: [...restants] };
+      const reponse = this.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.startsWith('/api/screens/') && new URL(r.url()).searchParams.get('step') === String(n));
+      await suivant.click();
+      const erreurs = (((await (await reponse).json()) as Objet).errors ?? []) as Objet[];
+      if (erreurs.length) return { etape: n, erreurs, restants: [...restants] };
+      await expect(assistant).not.toHaveAttribute('data-etape', String(n));
+    }
+    throw new Error('l\'assistant ne finit pas');
+  }
+
+  /**
+   * Création suivie d'une transition, en une seule écriture (POST …?transition=t) : par le bouton de la
+   * transition d'un écran de création, l'assistant de préférence (il ne l'offre qu'à sa dernière étape).
+   */
+  private async creerEtDeclencher(etape: Etape): Promise<Instance | null> {
+    const x = etape.expect ?? {};
+    const entite = etape.create as string;
+    const transition = etape.transition as string;
+    const meta = await this.meta(etape.as!);
+    const refus = x.refused !== undefined && x.refused !== false;
+    const valeurs = (etape.with ?? {}) as Objet;
+    const porte = (e: Objet) => emplacements(e, (b) => b.nom === 'button' && !b.ferme && b.attributs.transition === transition).length > 0;
+    const candidats = Object.entries(meta.screens as Record<string, Objet>)
+      .filter(([, e]) => e.entity === entite && ['wizard', 'form', 'masterDetail'].includes(e.template))
+      .sort(([, a], [, b]) => (Number(!porte(a)) - Number(!porte(b))) || (Number(a.template !== 'wizard') - Number(b.template !== 'wizard')));
+    const definition = (this.modele.workflows as Objet[]).flatMap((w) => (w.entity === entite ? w.transitions as Objet[] : [])).find((t) => t.id === transition);
+    if (!candidats.length || meta.entities[entite]?.create !== true) return (await this.parApi(etape, 'aucun écran de création pour ce persona')).instance;
+    if ((definition?.requires ?? []).length) return (await this.parApi(etape, 'transition à saisie (requires) dès la création : non jouée à l\'écran')).instance;
+    const [ref, ecran] = candidats[0]!;
+    await this.page.goto(adresseDe(ref, '/nouveau'));
+    await expect(this.racine()).toBeVisible();
+    await this.repos();
+    const depuis = this.reponses.length;
+    const parAssistant = ecran.template === 'wizard' && etapesDeLAssistant(ecran) !== null;
+    if (parAssistant) {
+      const parcours = await this.avancerDansLAssistant(ecran, entite, valeurs, null);
+      if (parcours.erreurs) {
+        expect(refus, `l'étape ${parcours.etape} de l'assistant a été refusée : ${JSON.stringify(parcours.erreurs)}`).toBe(true);
+        await this.constaterRefus({ code: 'validation', status: 0, errors: parcours.erreurs }, x.refused, 'action');
+        this.constats[this.constats.length - 1]!.detail += ` (étape ${parcours.etape} de l'assistant)`;
+        return null;
+      }
+      if (parcours.restants.length) return (await this.parApi(etape, `l'assistant ne montre pas : ${parcours.restants.join(', ')}`)).instance;
+    } else {
+      const { absents, figes } = await this.preparerSaisie(ecran, entite, valeurs);
+      if (absents.length || figes.length) {
+        return (await this.parApi(etape, [absents.length ? `l'écran ne montre pas : ${absents.join(', ')}` : '', figes.length ? `non saisissable à l'écran : ${figes.join(', ')}` : ''].filter(Boolean).join(' ; '))).instance;
+      }
+      await this.remplir(ecran, entite, valeurs);
+    }
+    // Le bouton n'est offert que si la transition part de l'état initial (GET …/defaults, _allowed).
+    const bouton = this.racine().locator(`[data-transition="${transition}"]:visible`);
+    if (!(await bouton.count())) {
+      await this.parApi(etape, refus ? 'vérification du refus par l\'API' : 'le bouton de la transition n\'est pas proposé à la création');
+      if (refus) {
+        this.constats.pop();
+        this.note('action', 'indirect', 'le bouton de la transition n\'est pas proposé à la création');
+      }
+      return null;
+    }
+    await bouton.first().click();
+    const r = await this.issue(depuis, Joueur.estIssueDEcriture);
+    if (r!.url.endsWith('/validate') || r!.status >= 400) {
+      expect(refus, `la création a été refusée : ${JSON.stringify(r!.corps)}`).toBe(true);
+      await this.constaterRefus(r!.status >= 400 ? { ...r!.corps, status: r!.status } : { code: 'validation', status: 0, ...r!.corps }, x.refused, 'action');
+      return null;
+    }
+    expect(refus, 'la création devait être refusée, elle a réussi').toBe(false);
+    await expect(this.page.locator('.ant-message-success').last()).toBeVisible();
+    await this.repos();
+    this.note('action', 'ecran', parAssistant ? `créé et « ${transition} » par l'assistant, étape par étape` : `créé et « ${transition} » par le bouton du formulaire`);
+    return { entity: entite, id: r!.corps!.id };
+  }
+
+  /**
+   * Validation d'une étape d'assistant (POST /api/screens/{m}/{écran}/validate?step=n) : à l'écran, en
+   * parcourant l'assistant jusqu'à l'étape n puis « Suivant » (ou, à la dernière étape, le bouton de fin,
+   * quand des erreurs sont attendues : rien ne s'écrit alors) ; sinon par l'API.
+   */
+  private async validerEtape(etape: Etape): Promise<void> {
+    const v = etape.validate as Objet;
+    const n = Number(v.step);
+    const x = etape.expect ?? {};
+    const meta = await this.meta(etape.as!);
+    const ref = this.refEcran(meta, String(v.screen));
+    const ecran = (meta.screens?.[ref] ?? null) as Objet | null;
+    const entite = String(ecran?.entity ?? this.modele.screens?.[ref]?.entity);
+    const valeurs = (etape.with ?? {}) as Objet;
+    const attendues = x.errors as Objet[] | undefined;
+    const etapes = ecran ? etapesDeLAssistant(ecran) : null;
+    const jusqua = (etapes ?? []).slice(0, n).flat();
+    const parApi = async (raison: string) => {
+      const corps = await this.valeursPour(entite, valeurs);
+      if (etape.on !== undefined) corps.id = (await this.cible(etape.on)).id;
+      const r = await this.appel('POST', `/api/screens/${ref.replace(':', '/')}/validate`, { persona: etape.as, corps, requete: { step: n } });
+      expect(r.status, `validation de l'étape : ${r.corps?.detail}`).toBeLessThan(400);
+      if (attendues) {
+        expect(erreursDifferentes(attendues, (r.corps?.errors ?? []) as Objet[])).toBeNull();
+        this.note('errors', 'api', raison);
+      }
+      this.note('action', 'api', raison);
+    };
+    if (!ecran || !etapes || etape.on !== undefined) return parApi(!ecran ? 'écran inaccessible au persona' : !etapes ? 'l\'écran n\'a pas d\'assistant' : 'assistant sur un enregistrement existant');
+    const hors = Object.keys(valeurs).filter((m) => !jusqua.includes(m));
+    if (hors.length) return parApi(`valeurs d'étapes ultérieures : ${hors.join(', ')}`);
+    await this.page.goto(adresseDe(ref, '/nouveau'));
+    await expect(this.racine()).toBeVisible();
+    await this.repos();
+    const parcours = await this.avancerDansLAssistant(ecran, entite, valeurs, n);
+    if (parcours.erreurs || parcours.etape !== n || parcours.restants.length) {
+      return parApi(parcours.erreurs ? `l'étape ${parcours.etape} est refusée avant d'atteindre l'étape ${n}` : parcours.etape !== n ? `l'étape ${n} n'est pas affichée` : `l'assistant ne montre pas : ${parcours.restants.join(', ')}`);
+    }
+    const suivant = this.racine().locator('[data-assistant="suivant"]');
+    const derniere = !(await suivant.count());
+    if (derniere && (n !== etapes.length || !attendues?.length)) return parApi('dernière étape : seul le bouton de fin la fait valider, et il écrirait');
+    const assistant = this.racine().locator('.df-assistant');
+    const reponse = this.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.startsWith('/api/screens/') && new URL(r.url()).searchParams.get('step') === String(n));
+    if (derniere) await this.racine().locator('.df-assistant-pied-droite button').first().click();
+    else await suivant.click();
+    const erreurs = (((await (await reponse).json()) as Objet).errors ?? []) as Objet[];
+    this.note('action', 'ecran', derniere ? `étape ${n} : bouton de fin de l'assistant (rien ne s'écrit sur une erreur)` : `étape ${n} : bouton « Suivant » de l'assistant`);
+    if (attendues) {
+      expect(erreursDifferentes(attendues, erreurs)).toBeNull();
+      if (erreurs.length) {
+        // Erreurs montrées sur leurs champs, ou dans l'alerte de tête pour celles sans champ.
+        await expect(this.racine().locator('.ant-form-item-has-error, .df-erreur, [aria-invalid="true"], .ant-alert-error').filter({ visible: true }).first(), 'les erreurs de l\'étape sont affichées').toBeVisible();
+        this.note('errors', 'ecran', `erreurs affichées : ${erreurs.map((e) => e.message ?? e.code).join(' ; ')}`);
+      } else {
+        await expect(assistant).not.toHaveAttribute('data-etape', String(n));
+        this.note('errors', 'ecran', 'étape acceptée : l\'assistant passe à la suivante');
+      }
+    }
+  }
+
+  /**
+   * Éléments d'un calendrier sur une période : à l'écran quand la période est une semaine ou un mois civil
+   * du calendrier principal de l'écran (adresse ?vue=…&date=…) ; sinon par la liste filtrée, comme le
+   * client la demande (requeteCalendrier).
+   */
+  private async calendrier(etape: Etape): Promise<void> {
+    const c = etape.calendar as Objet;
+    const x = etape.expect ?? {};
+    const refus = x.refused !== undefined && x.refused !== false;
+    const meta = await this.meta(etape.as!);
+    const ref = this.refEcran(meta, String(c.screen));
+    const ecran = (meta.screens?.[ref] ?? null) as Objet | null;
+    const trouve = ecran ? emplacements(ecran, (e) => e.nom === 'calendar' && e.attributs.id === c.component)[0] ?? null : null;
+    if (!trouve) {
+      expect(refus, `le calendrier « ${c.component} » n'est pas servi au persona`).toBe(true);
+      if (typeof x.refused === 'string') expect(x.refused).toBe('forbidden');
+      await this.page.goto(adresseDe(ref));
+      if (ecran) {
+        await expect(this.racine()).toBeVisible();
+        await expect(this.page.locator(`[data-calendrier="${c.component}"]`)).toHaveCount(0);
+        this.note('action', 'ecran', 'calendrier absent de l\'écran');
+      } else {
+        await expect(this.page.locator('.df-erreur-de-page')).toBeVisible();
+        this.note('action', 'ecran', 'écran inaccessible : page d\'erreur affichée');
+      }
+      return;
+    }
+    expect(refus, 'le calendrier devait être refusé').toBe(false);
+    const corps = trouve.attributs;
+    const entite = String(corps.entity ?? ecran!.entity);
+    const membres = this.modele.entities[entite].members as Objet;
+    const [debut, fin] = String(c.period).split('/') as [string, string];
+    const egale = (p: { debut: string; fin: string }) => p.debut === debut && p.fin === fin;
+    const vue = egale(fenetre('week', debut)) ? 'semaine' : egale(fenetre('month', debut)) ? 'mois' : null;
+    const principal = ecran!.template === 'calendar' && emplacements(ecran!, (e) => e.nom === 'calendar')[0]?.attributs === corps;
+    // Membre au bout du chemin de lane (à travers les relations).
+    let membreLigne: Objet | null = null;
+    if (typeof corps.lane === 'string') {
+      let e: Objet | undefined = this.modele.entities[entite];
+      for (const segment of corps.lane.split('.')) { membreLigne = e?.members[segment] ?? null; e = membreLigne?.kind === 'relation' ? this.modele.entities[membreLigne.target] : undefined; }
+    }
+    const clesAttendues = async (attendues: unknown[]) => Promise.all(attendues.map(async (a) => {
+      if (a === null) return cleDeLigne(null);
+      if (estRef(a)) return `#${this.noms.get(a.ref)!.id}`;
+      if (membreLigne?.kind === 'relation') return `#${(await this.cible({ entity: membreLigne.target, key: a as string })).id}`;
+      return cleDeLigne(a);
+    }));
+    const verifierIds = async (ids: Set<string>, mode: Mode) => {
+      for (const d of (x.contains ?? []) as Designation[]) expect(ids.has((await this.cible(d)).id), `contains ${JSON.stringify(d)}`).toBe(true);
+      for (const d of (x.excludes ?? []) as Designation[]) expect(ids.has((await this.cible(d)).id), `excludes ${JSON.stringify(d)}`).toBe(false);
+      if (x.contains) this.note('contains', mode, mode === 'ecran' ? 'éléments présents dans le calendrier' : 'liste lue par l\'API');
+      if (x.excludes) this.note('excludes', mode, mode === 'ecran' ? 'éléments absents du calendrier' : 'liste lue par l\'API');
+    };
+    if (!vue || !principal) {
+      const r = requeteCalendrier(corps as never, membres as never, { debut, fin });
+      const lu = await this.exiger('GET', cheminDe(entite), { persona: etape.as, requete: { size: r.size, sort: r.sort, fields: r.fields.join(','), filter: JSON.stringify(r.filter) } }, 'liste du calendrier');
+      const items = (lu.items ?? []) as Objet[];
+      this.note('action', 'api', !principal ? 'calendrier qui n\'est pas le principal de l\'écran' : 'période qui n\'est ni une semaine ni un mois civil : liste filtrée lue par l\'API');
+      if (x.count !== undefined) { expect(lu.total, 'count').toBe(x.count); this.note('count', 'api', 'liste lue par l\'API'); }
+      await verifierIds(new Set(items.map((i) => String(i.id))), 'api');
+      if (x.lanes) {
+        const lignes = ordonnerLignes(membreLigne as never, items.map((i) => valeurDuChemin(i, String(corps.lane)))).map(cleDeLigne);
+        expect(lignes, 'lanes').toEqual(await clesAttendues(x.lanes as unknown[]));
+        this.note('lanes', 'api', 'lignes calculées depuis la liste');
+      }
+      return;
+    }
+    await this.page.goto(adresseDe(ref, `?vue=${vue}&date=${debut}`));
+    const section = this.racine().locator(`[data-calendrier="${c.component}"]`).first();
+    await expect(section).toHaveAttribute('data-periode', String(c.period));
+    await expect(section).toHaveAttribute('data-total', /^\d+$/);
+    await expect(section).not.toHaveAttribute('aria-busy', 'true');
+    this.note('action', 'ecran', `calendrier « ${c.component} », vue ${vue} du ${debut}`);
+    if (x.count !== undefined) {
+      expect(Number(await section.getAttribute('data-total')), 'count').toBe(x.count);
+      // Sous la borne, chaque élément est dessiné : la liste des éléments distincts a le même compte.
+      if (x.count <= 200) {
+        const distincts = await section.locator('.df-cal-element[data-enregistrement]').evaluateAll((l) => new Set(l.map((e) => e.getAttribute('data-enregistrement'))).size);
+        if (typeof corps.lane === 'string' || vue === 'semaine') expect(distincts, 'count : éléments dessinés').toBe(x.count);
+      }
+      this.note('count', 'ecran', 'nombre d\'éléments du calendrier');
+    }
+    if (x.lanes) {
+      const lues = await section.locator('tbody th[scope="row"][data-ligne]').evaluateAll((l) => l.map((e) => e.getAttribute('data-ligne')));
+      expect(lues, 'lanes').toEqual(await clesAttendues(x.lanes as unknown[]));
+      this.note('lanes', 'ecran', 'lignes du planning');
+    }
+    if (x.contains || x.excludes) {
+      // La vue Liste montre chaque élément de la période (la vue mois peut en replier).
+      await section.getByText('Liste', { exact: true }).click();
+      await expect(section.locator('.df-cal-liste, .df-cal-vide').first()).toBeVisible();
+      const ids = await section.locator('.df-cal-liste .df-cal-element[data-enregistrement]').evaluateAll((l) => l.map((e) => e.getAttribute('data-enregistrement')!));
+      await verifierIds(new Set(ids), 'ecran');
+    }
+  }
+
+  /**
+   * Agrégat (GET …/aggregate) : sa définition est celle du composant servi au persona (forme écran) ou
+   * celle de l'étape. Un composant absent se constate à l'écran ; les rangées se comparent par l'API.
+   */
+  private async agreger(etape: Etape): Promise<void> {
+    const a = etape.aggregate as Objet;
+    const x = etape.expect ?? {};
+    const refus = x.refused !== undefined && x.refused !== false;
+    let def: Objet = a;
+    if (a.screen) {
+      const meta = await this.meta(etape.as!);
+      const ref = this.refEcran(meta, String(a.screen));
+      const ecran = (meta.screens?.[ref] ?? null) as Objet | null;
+      const trouve = ecran ? emplacements(ecran, (e) => e.attributs.id === a.component && e.attributs.measure !== undefined)[0] ?? null : null;
+      if (!trouve) {
+        expect(refus, `le composant « ${a.component} » n'est pas servi au persona`).toBe(true);
+        await this.page.goto(adresseDe(ref));
+        if (ecran) {
+          await expect(this.racine()).toBeVisible();
+          await expect(this.page.locator(`[data-id="${a.component}"]`)).toHaveCount(0);
+          this.note('action', 'ecran', 'composant absent de l\'écran');
+        } else {
+          await expect(this.page.locator('.df-erreur-de-page')).toBeVisible();
+          this.note('action', 'ecran', 'écran inaccessible : page d\'erreur affichée');
+        }
+        return;
+      }
+      const c = trouve.attributs;
+      def = { entity: c.entity ?? ecran!.entity, group: c.group, measure: c.measure, filter: c.filter, sort: c.sort, limit: c.limit };
+    }
+    const joindre = (v: unknown) => (v === undefined || v === null ? undefined : ([] as unknown[]).concat(v).join(','));
+    const r = await this.appel('GET', `${cheminDe(String(def.entity))}/aggregate`, {
+      persona: etape.as,
+      requete: { group: joindre(def.group), measure: joindre(def.measure), sort: joindre(def.sort), limit: def.limit, filter: def.filter ? JSON.stringify({ rule: def.filter }) : undefined },
+    });
+    expect(r.status, `erreur de l'application : ${r.corps?.detail}`).toBeLessThan(500);
+    if (refus) {
+      expect(r.status, 'l\'agrégat devait être refusé').toBeGreaterThanOrEqual(400);
+      if (typeof x.refused === 'string') expect(motifs(r.corps)).toContain(x.refused);
+      this.note('action', 'api', 'refus vérifié par l\'API');
+      return;
+    }
+    expect(r.status, `l'agrégat a été refusé : ${r.corps?.code} — ${r.corps?.detail}`).toBeLessThan(400);
+    this.note('action', 'api', 'les rangées d\'un agrégat se comparent par l\'API (le rendu est vérifié par les parcours du tableau de bord)');
+    const vu = r.corps ?? {};
+    if (x.total !== undefined) expect(vu.total, 'total').toBe(x.total);
+    if (x.truncated !== undefined) expect(vu.truncated, 'truncated').toBe(x.truncated);
+    if (x.rows) {
+      const rangees = (vu.rows ?? []) as Objet[];
+      expect(rangees.length, `rangées : ${JSON.stringify(rangees)}`).toBe((x.rows as Objet[]).length);
+      const colonnes = new Map(((vu.columns ?? []) as Objet[]).map((c) => [c.key, c]));
+      for (const [i, attendue] of (x.rows as Objet[]).entries()) {
+        for (const [cle, valeur] of Object.entries(attendue)) {
+          const observe = rangees[i]![cle];
+          if (estObjet(observe) && typeof observe.id === 'string') {
+            const id = valeur === null ? null : estRef(valeur) ? this.noms.get(valeur.ref)?.id : (await this.cible({ entity: colonnes.get(cle)?.target, key: valeur as string })).id;
+            expect(observe.id, `rangée ${i + 1}, ${cle}`).toBe(id);
+          } else expect(observe ?? null, `rangée ${i + 1}, ${cle}`).toEqual(valeur);
+        }
+      }
+    }
   }
 
   private async modifier(etape: Etape, instance: Instance): Promise<void> {
@@ -1021,6 +1408,12 @@ export class Joueur {
       await this.lister(etape);
     } else if (etape.wait) {
       await this.attendre(etape.wait);
+    } else if (etape.calendar) {
+      await this.calendrier(etape);
+    } else if (etape.validate) {
+      await this.validerEtape(etape);
+    } else if (etape.aggregate) {
+      await this.agreger(etape);
     } else {
       await this.parApi(etape, 'événement d\'un tiers : il n\'a pas d\'écran');
       this.constats[this.constats.length - 1]!.mode = 'api';

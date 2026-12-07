@@ -45,8 +45,8 @@ test('awa crée une réservation, l\'enregistre et la soumet', async ({ page }) 
   // Valeurs par défaut du serveur : état initial et demandeur.
   await expect(page.locator('.df-champ-titre')).toHaveText('Brouillon');
   await expect(champ(page, 'demandeur')).toContainText('Awa Diop');
-  // Rien à soumettre tant que l'enregistrement n'existe pas.
-  await expect(page.getByRole('button', { name: 'Soumettre' })).toHaveCount(0);
+  // La transition qui part de l'état initial s'offre dès la création (GET …/defaults, _allowed).
+  await expect(page.getByRole('button', { name: 'Soumettre' })).toBeVisible();
 
   await champ(page, 'objet').locator('input').fill('Réunion d\'équipe');
   await choisirLien(page, 'salle', 'bao', 'Baobab');

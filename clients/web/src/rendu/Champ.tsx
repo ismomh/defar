@@ -10,7 +10,7 @@ import { useApplication, useSocle } from '../contexte';
 import { colonnesDeComposition, deduireChamp, saisieDe } from '../modele/champs';
 import { libelleParDefaut, resoudreChemin, tonDEtat, valeurAuChemin, workflowDeLEtat, type TonDEtat } from '../modele/modele';
 import { estVide, texteDeValeur } from '../modele/valeurs';
-import { useEcran, useEmplacement } from './contexte';
+import { useAssistant, useEcran, useEmplacement, type ContexteDAssistant } from './contexte';
 import { booleen, nombre, texte, type Composant } from './noeuds';
 import { FichierDepose, Saisie } from './Saisie';
 
@@ -90,9 +90,27 @@ function useValeurLiee(entite: Reference | null, valeurs: Valeurs | undefined, c
   return directe !== undefined ? directe : idLie === null ? null : data;
 }
 
+/**
+ * Dans un assistant, un membre déjà saisi à une étape précédente (récapitulatif) se montre en lecture,
+ * avec un lien qui ramène à son étape. Rend cette étape, ou null.
+ */
+export function etapeDejaSaisie(assistant: ContexteDAssistant | null, chemin: string): number | null {
+  if (!assistant) return null;
+  const etape = assistant.etapeDe(chemin.split('.')[0] ?? '');
+  return etape !== null && etape < assistant.courante ? etape : null;
+}
+
+/** Lien « Modifier » d'un membre saisi à une étape précédente de l'assistant. */
+export function LienModifier({ etape, libelle }: { etape: number; libelle: string }) {
+  const assistant = useAssistant();
+  if (!assistant) return null;
+  return <Button type="link" size="small" className="df-modifier" onClick={() => assistant.modifier(etape)} aria-label={`Modifier ${libelle.toLowerCase()} (étape ${etape})`}>Modifier</Button>;
+}
+
 export function Champ({ c }: { c: Composant }) {
   const { meta } = useApplication();
   const ecran = useEcran();
+  const assistant = useAssistant();
   const emplacement = useEmplacement();
   const id = useId();
   const chemin = texte(c, 'bind') ?? '';
@@ -110,6 +128,7 @@ export function Champ({ c }: { c: Composant }) {
   const valeur = useValeurLiee(ecran.entite, f?.valeurs, chemin, aTravers);
   const erreurs = f?.erreurs[chemin] ?? [];
   const membreFinal = resoudreChemin(meta, ecran.entite, chemin).membre;
+  const dejaSaisi = etapeDejaSaisie(assistant, chemin);
 
   if (emplacement === 'titre') {
     return <span className="df-champ-titre" data-champ={chemin} aria-label={champ.libelle}><ValeurLue membre={membreFinal} entite={champ.entite} valeur={valeur} /></span>;
@@ -123,11 +142,11 @@ export function Champ({ c }: { c: Composant }) {
         colonnes={colonnesDeComposition(meta, champ.membre)}
         lignes={Array.isArray(valeur) ? (valeur as Valeurs[]) : []}
         onChange={(lignes) => f?.definir(champ.nom, lignes)}
-        lectureSeule={champ.lectureSeule}
+        lectureSeule={champ.lectureSeule || dejaSaisi !== null}
         erreurs={f?.erreurs ?? {}}
       />
     );
-  } else if (champ.lectureSeule || !champ.membre || !f) {
+  } else if (champ.lectureSeule || !champ.membre || !f || dejaSaisi !== null) {
     corps = <div id={id} className="df-valeur"><ValeurLue membre={membreFinal} entite={champ.entite} valeur={valeur} /></div>;
   } else {
     corps = (
@@ -154,9 +173,10 @@ export function Champ({ c }: { c: Composant }) {
         required={champ.obligatoire}
         validateStatus={erreurs.length ? 'error' : undefined}
         help={erreurs.length ? erreurs.join(' ') : undefined}
-        extra={champ.aide ?? undefined}
+        extra={dejaSaisi === null ? champ.aide ?? undefined : undefined}
       >
         {corps}
+        {dejaSaisi !== null ? <LienModifier etape={dejaSaisi} libelle={champ.libelle} /> : null}
       </Form.Item>
     </div>
   );

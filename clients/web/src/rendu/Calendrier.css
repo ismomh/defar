@@ -1,0 +1,61 @@
+/* Calendrier (wf-calendar) : chargé avec le composant. Couleurs des séries : celles des graphiques. */
+.df-calendrier { background: #fff; border: 1px solid var(--df-bord); border-radius: 8px; padding: 12px 16px 16px; min-width: 0; }
+.df-calendrier > * + * { margin-top: 12px; }
+.df-cal-barre { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.df-cal-navigation { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.df-cal-saut { width: 210px; max-width: 100%; }
+.df-cal-titre { margin: 0; font-size: 18px; font-weight: 600; }
+.df-calendrier .df-criteres { padding: 0; border: 0; }
+.df-cal-vide { padding: 16px 0; }
+
+/* Le cadre défile horizontalement si la grille ne tient pas : jamais la page. */
+.df-cal-cadre { overflow-x: auto; max-width: 100%; }
+.df-calendrier table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.df-calendrier th, .df-calendrier td { border: 1px solid var(--df-bord); vertical-align: top; padding: 4px; }
+.df-calendrier thead th { background: #f6f8fa; font-weight: 500; font-size: 13px; text-align: left; white-space: nowrap; }
+.df-calendrier abbr { text-decoration: none; }
+.df-cal-mois td { height: 96px; }
+.df-cal-semaine td { height: 140px; }
+.df-cal-hors { background: repeating-linear-gradient(135deg, #fafbfc, #fafbfc 8px, #f3f5f7 8px, #f3f5f7 16px); }
+.df-cal-jour { font-size: 12px; color: var(--df-texte-discret); margin-bottom: 2px; }
+td.df-cal-aujourdhui, th.df-cal-aujourdhui { background: color-mix(in srgb, var(--df-primaire) 7%, #fff); }
+td.df-cal-aujourdhui .df-cal-jour, th.df-cal-aujourdhui { color: var(--df-primaire); font-weight: 600; }
+.df-cal-elements { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.df-cal-autres { padding: 0; height: auto; font-size: 12px; }
+
+/* Élément : bordure gauche et fond teinté de la couleur de sa série, texte dans la couleur du texte. */
+.df-cal-element { display: block; border-left: 3px solid var(--df-graphique-c, #8c96a3); background: color-mix(in srgb, var(--df-graphique-c, #8c96a3) 13%, #fff);
+  color: #1c2530; border-radius: 3px; padding: 2px 6px; font-size: 12px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.df-cal-element:hover { color: #1c2530; background: color-mix(in srgb, var(--df-graphique-c, #8c96a3) 24%, #fff); }
+.df-cal-neutre { --df-graphique-c: #8c96a3; }
+.df-cal-heure { font-variant-numeric: tabular-nums; font-weight: 600; }
+.df-cal-suite { color: var(--df-texte-discret); }
+.df-cal-prefixe { color: var(--df-texte-discret); }
+
+/* Planning : une rangée par ligne, les jours en colonnes. */
+.df-cal-planning th[scope="row"], .df-cal-coin { width: 130px; text-align: left; font-weight: 500; background: #f6f8fa; overflow-wrap: anywhere; }
+.df-cal-planning-mois { min-width: 900px; }
+.df-cal-planning-mois thead th:not(.df-cal-coin) { text-align: center; padding: 4px 0; }
+.df-cal-planning-mois abbr { display: block; font-size: 11px; color: var(--df-texte-discret); }
+.df-cal-numero-colonne { display: block; }
+.df-cal-planning td { height: 34px; padding: 3px; }
+.df-cal-planning tr.df-cal-sous-rangee td { border-top-style: dashed; }
+
+/* Liste : les jours non vides, puis leurs éléments. */
+.df-cal-liste { list-style: none; margin: 0; padding: 0; }
+.df-cal-liste > li + li { margin-top: 12px; }
+.df-cal-liste h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; text-transform: capitalize; }
+.df-cal-liste h3.df-cal-aujourdhui { color: var(--df-primaire); }
+.df-cal-semaine .df-cal-element, .df-cal-planning-semaine .df-cal-element { white-space: normal; }
+.df-cal-liste .df-cal-element { white-space: normal; font-size: 13px; padding: 6px 8px; }
+
+.df-cal-legende { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.df-cal-legende li { display: inline-flex; align-items: center; gap: 6px; }
+.df-cal-legende i { width: 12px; height: 12px; border-radius: 3px; background: var(--df-graphique-c, #8c96a3); }
+
+@media (max-width: 575px) {
+  .df-calendrier { padding: 12px; }
+  .df-cal-saut { width: 100%; }
+  .df-cal-navigation { width: 100%; }
+}
+@media print { .df-cal-barre { display: none; } }

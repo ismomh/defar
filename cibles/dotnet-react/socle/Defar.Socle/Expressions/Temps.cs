@@ -128,12 +128,13 @@ public static partial class Temps
 
     private static int Entier(string s) => int.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture);
 
-    [GeneratedRegex(@"^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^P(?:([0-9]+)Y)?(?:([0-9]+)M)?(?:([0-9]+)W)?(?:([0-9]+)D)?(?:T(?:([0-9]+)H)?(?:([0-9]+)M)?(?:([0-9]+)S)?)?$", RegexOptions.CultureInvariant)]
     private static partial Regex MotifDuree();
 
     /// <summary>
     /// Durée ISO 8601 en nombres entiers (années, mois, semaines, jours, heures, minutes, secondes), aux durées
-    /// fixes : un mois vaut 30 jours, une année 365 (docs/execution.md, « Horloge »). <c>null</c> si illisible.
+    /// fixes : un mois vaut 30 jours, une année 365 (docs/execution.md, « Horloge »). Chiffres ASCII seuls (<c>\d</c> de
+    /// .NET admet tous les chiffres Unicode). <c>null</c> si illisible ou hors de portée.
     /// </summary>
     public static Duration? LireDuree(string texte)
     {
@@ -145,8 +146,9 @@ public static partial class Temps
             return Duration.FromDays(checked(N(1) * 365 + N(2) * 30 + N(3) * 7 + N(4)))
                    + Duration.FromHours(N(5)) + Duration.FromMinutes(N(6)) + Duration.FromSeconds(N(7));
         }
-        catch (OverflowException)
+        catch (Exception e) when (e is OverflowException or ArgumentOutOfRangeException)
         {
+            // Au-delà de la portée d'une durée NodaTime (plus de 16 millions de jours) : illisible.
             return null;
         }
     }

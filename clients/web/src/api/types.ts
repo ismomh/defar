@@ -235,6 +235,13 @@ export interface Permis {
   unavailable?: Record<string, MotifIndisponible>;
 }
 
+/** Permissions d'un enregistrement neuf, à l'état initial (`_allowed` de GET …/defaults). */
+export interface PermissionsDeCreation {
+  create: boolean;
+  transitions: string[];
+  unavailable?: Record<string, MotifIndisponible>;
+}
+
 export interface Fichier {
   id: string;
   name: string;
@@ -350,6 +357,8 @@ export interface ErreurDeChamp {
   code: string;
   message: string;
   rule?: string;
+  /** Validation d'une étape d'assistant : l'étape où l'erreur se juge (null : à la dernière). */
+  step?: number | null;
 }
 
 export interface ProblemeJson {

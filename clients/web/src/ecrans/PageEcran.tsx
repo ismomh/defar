@@ -46,13 +46,17 @@ export function formulaireGenere(meta: MetaApplication, entite: Reference): Noeu
   ]);
 }
 
-/** Valeurs en cours de saisie, telles que le serveur les attend pour évaluer les conditions d'affichage. */
-function corpsDesConditions(meta: MetaApplication, f: Formulaire | null): Valeurs {
+/**
+ * Valeurs en cours de saisie, telles que le serveur les attend pour évaluer les conditions d'affichage :
+ * les lignes d'une composition comprises (elles remplacent celles de l'enregistrement, et les calculés
+ * comme un total sont évalués sur elles).
+ */
+export function corpsDesConditions(meta: MetaApplication, f: Pick<Formulaire, 'id' | 'definition' | 'valeurs'> | null): Valeurs {
   if (!f) return {};
   const corps: Valeurs = {};
   if (f.id) corps.id = f.id;
   for (const m of Object.values(f.definition.members)) {
-    if (m.computed || m.composition || (m.kind === 'relation' && m.relation === 'oneToMany')) continue;
+    if (m.computed || (m.kind === 'relation' && m.relation === 'oneToMany' && !m.composition)) continue;
     if (!Object.hasOwn(f.valeurs, m.name)) continue;
     corps[m.name] = versEcriture(meta, m, f.valeurs[m.name]);
   }
@@ -171,9 +175,11 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
 
   const nomDeLApplication = meta.app.label ?? meta.app.name;
   const designation = formulaire?.enregistrement?._display;
+  // Un assistant écrit lui-même le titre de la page : il y met l'étape affichée.
+  const assistant = ecran.template === 'wizard';
   useEffect(() => {
-    document.title = `${designation ? `${designation} — ` : ''}${ecran.title} — ${nomDeLApplication}`;
-  }, [designation, ecran.title, nomDeLApplication]);
+    if (!assistant) document.title = `${designation ? `${designation} — ` : ''}${ecran.title} — ${nomDeLApplication}`;
+  }, [assistant, designation, ecran.title, nomDeLApplication]);
 
   if (formulaire?.erreur) {
     // Maître-détail : la ligne choisie n'existe plus ; on revient à la liste seule.
