@@ -408,6 +408,9 @@ test('navigateur : demander une revue, télécharger la page, enregistrer un ret
     assert.equal(readFileSync(chemin, 'utf8'), readFileSync(join(dossier, '.defar/revues', telechargement.suggestedFilename()), 'utf8'));
     await page.locator('[data-revue-demandee]').getByText('Revue demandée le').waitFor();
     assert.equal(await page.getByText(`Revue demandée : proposition ${p.id} en revue`).count(), 1);
+    // Le focus n'est pas perdu (document.body) : il est sur l'encart « Revue demandée ».
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-revue-demandee')), true, 'focus sur l\'encart « Revue demandée »');
     assert.equal(await page.locator('.studio-revue-entete wf-badge', { hasText: 'en revue' }).count(), 1);
     // Toujours à décider : Accepter et Refuser restent là.
     assert.equal(await page.locator('wf-button[data-action="refuser"]').count(), 1);
@@ -425,6 +428,8 @@ test('navigateur : demander une revue, télécharger la page, enregistrer un ret
     assert.equal(await page.locator('[data-retour] b').count(), 0);
     assert.match(await page.locator('[data-retour] footer').first().textContent(), /Moussa Fall/);
     assert.equal(await page.locator('[data-retour-saisie]').count(), 0, 'saisie refermée après l\'enregistrement');
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-retour')), true, 'focus sur le retour enregistré');
     // Liste : « en revue » à côté du statut.
     await page.goto(`${studio.adresse}#/propositions`);
     await page.locator('wf-table wf-badge', { hasText: 'en revue' }).waitFor();

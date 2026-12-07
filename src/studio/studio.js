@@ -384,10 +384,10 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     if (!rv?.demandes?.length) return '';
     const derniere = rv.demandes.at(-1);
     const retours = rv.retours ?? [];
-    return `<div class="studio-revue-demandee" data-revue-demandee>
+    return `<div class="studio-revue-demandee" data-revue-demandee tabindex="-1" role="region" aria-label="${echapper(`Revue demandée le ${date(derniere.date)}`)}">
       <div class="studio-revue-demandee-tete"><wf-icon name="eye"></wf-icon><strong>${echapper(`Revue demandée le ${date(derniere.date)}`)}</strong>${rv.demandes.length > 1 ? `<span class="studio-petit">${echapper(`(${pluriel(rv.demandes.length, 'demande')})`)}</span>` : ''}<wf-button ghost icon="download" data-action="revue-telecharger" data-fichier="${echapper(derniere.fichier)}">Télécharger la page de revue</wf-button></div>
       <p class="studio-petit">${echapper(`Page autonome en lecture seule, à transmettre au relecteur : .defar/revues/${derniere.fichier}. La proposition reste à accepter ou à refuser ici.`)}</p>
-      ${retours.length ? `<div class="studio-retours" data-retours>${retours.map((x) => `<blockquote class="studio-retour" data-retour><p>${echapper(x.texte)}</p><footer class="studio-petit">${echapper(`${x.auteur} · ${date(x.date)}`)}</footer></blockquote>`).join('')}</div>` : '<p class="studio-petit" data-sans-retour>Aucun retour du relecteur enregistré.</p>'}
+      ${retours.length ? `<div class="studio-retours" data-retours>${retours.map((x) => `<blockquote class="studio-retour" data-retour tabindex="-1"><p>${echapper(x.texte)}</p><footer class="studio-petit">${echapper(`${x.auteur} · ${date(x.date)}`)}</footer></blockquote>`).join('')}</div>` : '<p class="studio-petit" data-sans-retour>Aucun retour du relecteur enregistré.</p>'}
       ${etat.saisieRetour ? `<div class="studio-retour-saisie" data-retour-saisie>
         <wf-input data-motif="retour-auteur" label="Relecteur" value="${echapper(etat.motifs['retour-auteur'] ?? '')}" placeholder="Nom du relecteur"></wf-input>
         <wf-input data-motif="retour-texte" label="Retour du relecteur" rows="3" value="${echapper(etat.motifs['retour-texte'] ?? '')}" placeholder="Ce qu'il dit de la proposition, tel qu'il l'a écrit"></wf-input>
@@ -776,7 +776,7 @@ ${v.workflows.length ? `${sections.join('\n')}<p class="studio-petit">Légende d
   /** Détail d'un écran du modèle : en-tête, persona, rendu avec le jeu d'essai (ou, à défaut, rendu sans données). */
   function detailEcranModele(e) {
     const element = { sorte: 'ecran', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.ecran, libelle: `Écran ${e.titre}` };
-    return `<div class="studio-detail-modele-tete"><div><h2>${echapper(`Écran « ${e.titre} »`)}</h2><p class="studio-petit">${echapper([e.fonctionnaliteLabel ?? e.fonctionnalite, MODELES_ECRAN[e.modele] ?? e.modele, e.entite && `objet ${libelleEntite(e.module, e.entite)}`].filter(Boolean).join(' · '))}</p></div>${boutonProposer(element)}</div>
+    return `<div class="studio-detail-modele-tete"><div><h2 tabindex="-1" data-titre-ecran>${echapper(`Écran « ${e.titre} »`)}</h2><p class="studio-petit">${echapper([e.fonctionnaliteLabel ?? e.fonctionnalite, MODELES_ECRAN[e.modele] ?? e.modele, e.entite && `objet ${libelleEntite(e.module, e.entite)}`].filter(Boolean).join(' · '))}</p></div>${boutonProposer(element)}</div>
 <div data-modele-apercu aria-live="polite">${zoneApercuModele(e)}</div>`;
   }
 
@@ -820,6 +820,10 @@ ${rendu ? `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(re
     if (a.persona) etat.personaModele = a.persona;
     const zone = document.querySelector('[data-modele-apercu]');
     if (zone) zone.innerHTML = zoneApercuModele(e);
+    if (etat.amenerEcran) {
+      etat.amenerEcran = false;
+      document.querySelector('[data-titre-ecran]')?.scrollIntoView({ block: 'start' });
+    }
   }
 
   function vueDroits() {
@@ -1171,6 +1175,15 @@ ${jeu}
     nommerReperes();
     requestAnimationFrame(nommerReperes);
     demarrerHorloge();
+    // Écran choisi dans la liste : le focus va au titre de l'écran (sur téléphone, l'aperçu est sous la liste :
+    // il vient dans la vue).
+    if (etat.focusEcran && r.vue === 'ecrans') {
+      etat.focusEcran = false;
+      const titre = document.querySelector('[data-titre-ecran]');
+      titre?.focus({ preventScroll: true });
+      // L'aperçu arrive après : le défilement est refait quand il est là (la page n'est pas encore assez haute).
+      if (titre && matchMedia('(max-width: 900px)').matches) { titre.scrollIntoView({ block: 'start' }); etat.amenerEcran = true; }
+    }
     // Arrivée par « Proposer un changement » : le focus va dans la demande, la cible est déjà posée.
     if (etat.focusDemande && r.vue === 'assistant') {
       etat.focusDemande = false;
@@ -1420,6 +1433,8 @@ ${jeu}
         etat.proposition = r.proposition;
         etat.message = { variant: 'success', titre: `Revue demandée : proposition ${p.id} en revue`, texte: `Page enregistrée sous ${r.chemin}. Transmettez-la au relecteur ; vous pourrez enregistrer son retour ici. La proposition reste à accepter ou à refuser.` };
         await charger({ garderMessage: true });
+        // Le focus va à l'encart « Revue demandée » (le bouton cliqué n'existe plus après le redessin).
+        document.querySelector('[data-revue-demandee]')?.focus();
         await telechargerRevue(r.fichier);
         return;
       }
@@ -1444,6 +1459,8 @@ ${jeu}
         delete etat.motifs['retour-texte'];
         etat.message = { variant: 'success', titre: 'Retour du relecteur enregistré', texte: `Retour de ${auteur}, gardé avec la proposition ${p.id}.` };
         await charger({ garderMessage: true });
+        // Le focus va au retour qui vient d'être enregistré (le formulaire a disparu).
+        [...document.querySelectorAll('[data-retour]')].at(-1)?.focus();
         return;
       }
       if (action === 'refuser') {
@@ -1527,6 +1544,7 @@ ${jeu}
     if (ev.target.closest('[data-apercu] .studio-fenetre a, [data-apercu] .studio-fenetre [href]')) { ev.preventDefault(); return; }
     const voir = ev.target.closest('button[data-deplier]');
     if (voir) { deplier(voir); return; }
+    if (ev.target.closest('a[data-modele-ecran]')) etat.focusEcran = true;
     const cible = ev.target.closest('[data-action]');
     if (!cible || cible.hasAttribute('disabled')) return;
     ev.preventDefault();

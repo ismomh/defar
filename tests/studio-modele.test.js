@@ -279,6 +279,13 @@ test('navigateur : menu « Modèle », quatre vues, aperçu par persona, propose
     await page.locator('[data-modele-ecran="reservations:reservation-validation"]').click();
     await page.waitForFunction(() => location.hash === '#/modele/ecrans/reservations/valider-reservation/reservation-validation');
     await page.locator('[data-apercu-ecran="reservations:reservation-validation"]').waitFor({ timeout: 15000 });
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Écran « Réservations à valider »', 'focus sur le titre de l\'écran choisi');
+    // Au clavier (Entrée sur un lien de la liste) : de même.
+    await page.locator('[data-modele-ecran="reservations:reservation-list"]').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.hasAttribute('data-titre-ecran') && document.activeElement.textContent === 'Écran « Mes réservations »');
+    await page.locator('[data-modele-ecran="reservations:reservation-validation"]').click();
+    await page.locator('[data-apercu-ecran="reservations:reservation-validation"]').waitFor({ timeout: 15000 });
     assert.equal(await page.locator('[data-modele-ecran="reservations:reservation-validation"]').getAttribute('aria-current'), 'page');
     // Contraste du texte de la ligne active (titre et sous-titre), dans les deux thèmes : 4,5:1 au moins.
     for (const theme of ['light', 'dark']) {
@@ -347,6 +354,16 @@ test('navigateur : menu « Modèle », quatre vues, aperçu par persona, propose
         assert.equal(z.tab, 0, `zone qui défile non focalisable sur ${v}`);
         assert.equal(z.role, 'region');
         assert.match(z.nom ?? '', /^(Tableau|Diagramme)( : .+)? \(défile en largeur\)$/);
+      }
+      if (v === 'ecrans') {
+        // Écran choisi sur téléphone : le titre reçoit le focus et l'aperçu vient dans la vue.
+        await page.locator('[data-modele-ecran="reservations:reservation-validation"]').click();
+        await page.waitForFunction(() => document.activeElement?.hasAttribute('data-titre-ecran'));
+        await page.waitForFunction(() => document.querySelector('[data-modele-apercu]') && !document.querySelector('[data-apercu-chargement]'), null, { timeout: 15000 });
+        await page.waitForTimeout(100);
+        // Dans la moitié haute de la fenêtre (en haut si la page est assez longue ; ici le persona ne voit pas l'écran, l'aperçu est court).
+        const haut = await page.evaluate(() => document.querySelector('[data-titre-ecran]').getBoundingClientRect().top);
+        assert.ok(haut > -2 && haut < 422, `titre de l'écran choisi à ${haut} px du haut de la fenêtre`);
       }
       if (v === 'cycles') {
         assert.ok(defilantes.some((z) => /^Tableau : Cycle de vie d'une réservation/.test(z.nom)), 'tableau des transitions atteignable');
