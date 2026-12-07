@@ -393,6 +393,8 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-modele-ecrans .studio-revue-entete p { margin: 0; }
 .studio-modele-ecrans .studio-liste + .studio-sous-titre { margin-top: var(--atelier-space-2); }
 .studio-lien-ligne.est-actif { background: var(--atelier-surface-active); }
+/* Sur surface-active, ink-secondary n'atteint pas 4,5:1 (3,97 en clair, 4,41 en sombre) : ink-tertiary, testé sur ce fond. */
+.studio-lien-ligne.est-actif .studio-petit { color: var(--atelier-ink-tertiary); }
 /* Diagrammes et tableaux larges (matrice des droits, transitions) : ils défilent dans leur carte, pas la page. */
 .studio-vues > wf-card, .studio-droits-entite { display: block; min-width: 0; }
 .studio-vues wf-flow, .studio-droits-entite wf-table, [data-matrice-modele], [data-transitions] { position: relative; display: block; max-width: 100%; overflow-x: auto; }

@@ -322,6 +322,13 @@ describe('thème « atelier » : jetons du système de design et contrastes (WCA
     ['added', 'bg'], ['added', 'added-soft'], ['changed', 'bg'], ['changed', 'surface-muted'], ['changed', 'changed-soft'], ['changed-ink', 'changed-soft'],
     ['assumption', 'bg'], ['assumption', 'surface-muted'], ['removed', 'bg'], ['removed', 'surface-detail'],
   ];
+  // Associations interdites (sous 4,5:1 dans au moins un thème) : la feuille du studio ne les emploie pas.
+  const INTERDITES = [['ink-secondary', 'surface-active']];
+  test('associations interdites : sous 4,5:1, et la ligne active (surface-active) passe son texte secondaire en ink-tertiary', () => {
+    for (const [texte, fond] of INTERDITES) assert.ok(Object.values(themes).some((j) => contraste(j[texte], j[fond]) < 4.5), `${texte} sur ${fond} n'est plus interdite`);
+    const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
+    assert.match(css, /\.studio-lien-ligne\.est-actif \.studio-petit \{ color: var\(--atelier-ink-tertiary\); \}/);
+  });
   for (const [nom, jetons] of Object.entries(themes)) {
     for (const [texte, fond] of PAIRES) {
       test(`${nom} : ${texte} sur ${fond}`, () => {

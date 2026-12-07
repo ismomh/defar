@@ -280,6 +280,20 @@ test('navigateur : menu « Modèle », quatre vues, aperçu par persona, propose
     await page.waitForFunction(() => location.hash === '#/modele/ecrans/reservations/valider-reservation/reservation-validation');
     await page.locator('[data-apercu-ecran="reservations:reservation-validation"]').waitFor({ timeout: 15000 });
     assert.equal(await page.locator('[data-modele-ecran="reservations:reservation-validation"]').getAttribute('aria-current'), 'page');
+    // Contraste du texte de la ligne active (titre et sous-titre), dans les deux thèmes : 4,5:1 au moins.
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: theme });
+      const rapports = await page.evaluate(() => {
+        const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+        const lum = ([r, g, b]) => [r, g, b].map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const fond = (e) => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (rgb(c)[3] !== 0 && c !== 'transparent') return rgb(c); } return [255, 255, 255]; };
+        const ligne = document.querySelector('.studio-lien-ligne.est-actif');
+        return [...ligne.querySelectorAll('strong, .studio-petit')].map((e) => { const a = lum(rgb(getComputedStyle(e).color)); const b = lum(fond(e)); return [e.textContent, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]; });
+      });
+      assert.equal(rapports.length, 2);
+      for (const [texte, r] of rapports) assert.ok(r >= 4.5, `${theme} : « ${texte} » à ${r.toFixed(2)}:1`);
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
     assert.match(await page.locator('wf-breadcrumb').getAttribute('items'), /Écrans@#\/modele\/ecrans\|Réservations à valider$/);
     const select = page.locator('wf-select[data-persona-modele] select');
     const options = await select.locator('option').allTextContents();
