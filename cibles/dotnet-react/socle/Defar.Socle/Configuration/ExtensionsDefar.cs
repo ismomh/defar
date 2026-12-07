@@ -225,6 +225,10 @@ public static class ExtensionsDefar
         app.Map("/api/{**reste}", (HttpContext contexte) => Servir(routeur, contexte, oidc));
         app.Map("/sante", (HttpContext contexte) => Servir(routeur, contexte, oidc));
         if (interfaceWeb) app.MapFallbackToFile("{*chemin:nonfile}", "index.html");
+        // Icône que les navigateurs demandent d'office : 204 sans contenu si l'interface n'en fournit pas (contrat-api.md,
+        // « Authentification », fichiers de l'interface web) ; tout autre fichier absent répond 404.
+        if (interfaceWeb && !app.Environment.WebRootFileProvider.GetFileInfo("favicon.ico").Exists)
+            app.MapMethods("/favicon.ico", [HttpMethods.Get, HttpMethods.Head], () => Results.NoContent());
         return app;
     }
 

@@ -422,6 +422,18 @@ async function comparerLesLectures(paire, persona, meta, tous) {
     await lister('tri', { sort: 'inconnu' });
     await lister('tri sur plusieurs clés', { sort: membres.filter(([, m]) => m.kind === 'attribute').map(([n]) => n).slice(0, 3).reverse().join(',') });
     for (const q of ['a', 'É', 'ba', 'zzz', '%', '_', ' ']) await lister('recherche', { q });
+    // Recherche sur des morceaux du texte d'affichage (enregistré ou calculé) des premiers enregistrements que voit
+    // la persona, tels quels et en capitales, sans écran puis avec chaque écran de l'entité (chemins `search`).
+    const vus = (await appel(options.reference, 'GET', chemin(ref), { persona, requete: { size: 3 } })).corps?.items ?? [];
+    const morceaux = new Set();
+    for (const d of vus.map((x) => x?._display).filter((d) => typeof d === 'string' && d.length > 3)) {
+      for (const q of [d, d.toUpperCase(), d.slice(2, -1), d.slice(Math.floor(d.length / 2)).toUpperCase()]) morceaux.add(q);
+    }
+    for (const q of morceaux) await lister('recherche sur le texte d\'affichage', { q });
+    for (const [ecran, decrit] of Object.entries(meta.ecrans)) {
+      if (decrit?.entity !== ref) continue;
+      for (const q of ['a', ...[...morceaux].slice(0, 2)]) await lister('screen et recherche', { screen: ecran, q });
+    }
     const premier = (await appel(options.reference, 'GET', chemin(ref), { persona: 'fatou', requete: { size: 1 } })).corps?.items?.[0] ?? {};
     for (const [nom, m] of membres) {
       if (m.kind === 'relation' && m.relation !== 'manyToOne') continue;

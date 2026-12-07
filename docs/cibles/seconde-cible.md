@@ -54,8 +54,8 @@ Pourquoi le mobile passe en troisième et non en second, alors que l'objectif le
 | `cibles/dotnet-react/socle/Defar.Socle/` | le socle, bibliothèque de classes (`Microsoft.AspNetCore.App`), publiée dans un dépôt NuGet local (`cibles/dotnet-react/paquets/`) |
 | `cibles/dotnet-react/socle/Defar.Socle.Tests/` | tests xUnit : vecteurs lus sur place dans `tests/vecteurs/`, base PostgreSQL par `DEFAR_TEST_PG` |
 | `cibles/dotnet-react/gabarit/` | projet d'une application fabriquée : `<Nom>.csproj` (`Microsoft.NET.Sdk.Web`, référence au paquet `Defar.Socle`), `Program.cs` (`AddDefar()`, `MapDefar()`), `appsettings.json`, `appsettings.Essai.json`, `nuget.config`, `Dockerfile`, `compose.yaml`, `README.md` |
-| `cibles/dotnet-react/outils/` | `essai-<application>.sh` (ports 18301 à 18303), `verification-ilot/` (projet de compilation d'un îlot seul) ; la grappe PostgreSQL reprend `cibles/spring-react/outils/postgres-local.sh`, à déplacer dans un `outils/` commun si besoin |
-| `cibles/dotnet-react/cible.js`, `fabriquer.js` | contrat de cible et commande de fabrication |
+| `cibles/dotnet-react/outils/` | `essai.sh <application>` (ports 18301 à 18303), `tester.sh`, `comparer-avec-reference.sh`, `parcours-client-web.sh`, `migrations/`, `verification-ilot/` (projet de compilation d'un îlot seul) ; la grappe PostgreSQL reprend `cibles/spring-react/outils/postgres-local.sh`, à déplacer dans un `outils/` commun si besoin |
+| `cibles/dotnet-react/cible.js` | contrat de cible ; la fabrication passe par `npm run fabriquer -- … --cible dotnet-react` (pas de `fabriquer.js` propre) |
 | `<module>/implementations/dotnet-react/*.cs` | îlots C# d'un module, à côté de `reference/*.js` et `spring-react/*.java` |
 
 ### Modules du socle
@@ -70,7 +70,7 @@ Chaque espace de noms a son homologue dans le socle Java. On garde ce parallèle
 | `Defar.Socle.Donnees` | Schéma PostgreSQL déduit du modèle, traduction des filtres en SQL paramétré, magasin (Npgsql seul, sans Dapper, qui n'apporte rien sans classes) | `execution.md` (« Données », « Listes »), `spring-react.md` (« Correspondance modèle → base », repris pour que la base se lise de la même façon) |
 | `Defar.Socle.Moteur` | Sessions, droits et cloisonnement (`403` ou `404`), écritures et ordre des contrôles, `422` groupées, valeurs par défaut, validation à blanc, listes, erreurs RFC 9457 | `execution.md`, `contrat-api.md` (« Enregistrement », « Données », « Erreurs ») |
 | `Defar.Socle.Api` | Table de routes indépendante d'ASP.NET (un `Routeur`), habillée par une route attrape-tout de Minimal API. Méta `defar-meta/1`, conditions `when`, OpenAPI par utilisateur produit depuis le modèle (pas par `Microsoft.AspNetCore.OpenApi`, qui part des types), sonde `/sante` | `contrat-api.md` (« Métadonnées », « Document OpenAPI ») |
-| `Defar.Socle.Processus` | Transitions et motifs `unavailable`, circuits d'approbation, échéances, tâches. Événements par journal transactionnel, livrés après la transaction (`FOR UPDATE SKIP LOCKED`). Notifications. Reprise périodique (`BackgroundService`). | `execution.md` (« Workflow », « Événements », « Notifications »), schéma du type `workflow` |
+| `Defar.Socle.Processus` | Transitions et motifs `unavailable`, circuits d'approbation, échéances, tâches. Événements par journal transactionnel, livrés après la transaction par un seul livreur à la fois (verrou consultatif). Notifications. Reprise périodique (`BackgroundService`). | `execution.md` (« Workflow », « Événements », « Notifications »), schéma du type `workflow` |
 | `Defar.Socle.Ilots` | Interfaces des parties à implémenter, attribut `[Ilot("<module>:<élément>")]`, recensement par réflexion dans l'assemblage de l'application | `execution.md` (« Parties à implémenter ») |
 | `Defar.Socle.Securite` | Serveur de ressources OIDC (`JwtBearer`), rôles lus dans le jeton, `401`, CORS, en-têtes de sécurité, garde du mode essai | `contrat-api.md` (« Authentification »), `spring-react.md` (« Sécurité ») |
 | `Defar.Socle.Migrations` | Migrations SQL écrites depuis le modèle, appliquées par un exécutant maison (table de suivi), vérification de la base au démarrage. Pas de Flyway : DbUp n'apporterait que l'exécution. | `spring-react.md` (« Migrations ») |
@@ -144,6 +144,31 @@ Le chantier tient `cibles/dotnet-react/AVANCEMENT.md` sur le modèle de celui de
 | 4. Production et assemblage | `cible.js` complet, gabarit, migrations, OIDC (`JwtBearer`, JWKS local et jetons signés en test), port des 13 îlots par l'atelier, job `dotnet-react` de l'intégration continue | `npm run fabriquer -- examples/<app> --catalogue examples/catalogue --cible dotnet-react` : rangs 0 à 5 au vert et bon de livraison pour les trois applications ; job CI au vert | 2 à 3 |
 | 5. Recette contradictoire | Comparaison à l'oracle sur les trois applications, 98 parcours Playwright du client web contre le serveur .NET, rattrapage des agrégats et de la clé date (tâches 11 à 14), `docs/cibles/dotnet-react.md` | Comparaison sans écart non classé, 98 parcours au vert, trous de la spécification reportés dans les documents de référence | 1 à 2 |
 | **Total** | | | **10,5 à 15,5** |
+
+### Avancement réel (7 décembre 2026)
+
+Le chantier a suivi le plan ; sa documentation d'usage est [`dotnet-react.md`](dotnet-react.md), son journal
+[`cibles/dotnet-react/AVANCEMENT.md`](../../cibles/dotnet-react/AVANCEMENT.md).
+
+| Étape | État | Contrôle de sortie constaté |
+|---|---|---|
+| 0. Mise en place | faite | SDK 10.0.115 par apt ; l'installation dans le script de préparation de l'environnement cloud n'est pas faite (hors du dépôt) |
+| 1. Fondations | faite et relue | 742 tests, 0 échec, 0 ignoré ; script de schéma identique octet pour octet à celui du socle Java |
+| 2. Données, moteur, API | faite et relue | scénarios hors workflow au vert, familles `droits`, `cloisonnement`, `validation`, `agregats` à 100 %, comparaison sans écart non expliqué ; agrégats et clé date déjà fixés, pas de rattrapage |
+| 3. Processus | faite et relue | scénarios 20/20, 41/41, 24/24 à l'époque ; contrôles dérivés des transitions à 100 % |
+| 4. Production et assemblage | faite | rangs 0 à 5 au vert et bon de livraison « conforme avec réserves » pour les trois applications ; 11 îlots écrits par l'atelier (13 scénarios tenus à l'écart sur 13) ; job CI écrit, **pas encore joué sur GitHub** |
+| 5. Recette contradictoire | faite | contrat du calendrier et de l'assistant rattrapé (scénarios 22/22, 45/45, 26/26) ; comparaison à l'oracle sans écart non expliqué sur les trois applications, avec et sans processus ; parcours Playwright du client web contre le serveur .NET (chiffres dans `AVANCEMENT.md`) ; `dotnet-react.md` écrit |
+
+Bilan : 52 écarts de spécification réglés dans les documents de référence (dont 5 défauts du moteur de référence
+corrigés), 22 défauts de la cible prouvés et corrigés par les relectures adverses, dont deux de concurrence (D19,
+D20) sondés ensuite sur le socle Java : D20 (livraison hors d'ordre) y était présent et y est corrigé, D19
+(interblocage des échéances) n'y existe pas (`FOR UPDATE SKIP LOCKED`). Le métamodèle, les schémas, le
+validateur et la résolution n'ont rien eu à changer pour accueillir la cible ; seuls `modele-resolu.md` (recopie
+de `auth.user.claim`) et le contrat ont été précisés.
+
+Reste, hors de ce qui est vérifiable ici : OIDC contre un vrai fournisseur, image de conteneur et Compose,
+hébergement Windows ; annuaire persistant à aligner sur le socle Java (`defar_utilisateur`) ; reprise des îlots
+de `rh-socle` par l'atelier. Le client mobile (section 6) n'est pas engagé.
 
 Ordre de démarrage : les étapes 0 et 1 peuvent commencer tout de suite, car les expressions et les filtres sont stables. L'étape 2 attend que les agrégats et la clé date soient fixés dans la référence (`conception-agregats.md`, tâches 11 et 12). Sinon, prévoir le rattrapage de l'étape 5.
 

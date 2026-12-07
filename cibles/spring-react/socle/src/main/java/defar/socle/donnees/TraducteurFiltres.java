@@ -42,7 +42,7 @@ import defar.socle.modele.Usage;
  * vide ; l'égalité de deux colonnes s'écrit {@code IS NOT DISTINCT FROM} (deux valeurs vides sont
  * égales) ;</li>
  * <li>les textes se comparent dans l'ordre des points de code ({@code COLLATE "C"}) ; la recherche d'une
- * sous-chaîne ignore la casse et échappe les jokers de {@code LIKE}.</li>
+ * sous-chaîne ignore la casse comme {@code toLowerCase} de JavaScript ({@link TexteCalcule#contient}).</li>
  * </ul>
  *
  * <p>Limites assumées, refusées plutôt que mal traduites : attribut calculé, relation vers plusieurs
@@ -275,13 +275,11 @@ public final class TraducteurFiltres {
                         && botte.toLowerCase(Locale.ROOT).contains(aiguille.toLowerCase(Locale.ROOT)));
             }
             Fragment botte = texte(dans);
-            Fragment motif = cherche instanceof Constante constante
-                    ? (constante.valeur() instanceof String aiguille ? Fragment.de("CAST(? AS text)").avec("%" + echapper(aiguille) + "%") : null)
-                    : (texte(cherche) == null ? null : Fragment.de("'%' || " + echapperSql(((Colonne) cherche).sql()) + " || '%'"));
-            if (botte == null || motif == null) {
+            Fragment aiguille = texte(cherche);
+            if (botte == null || aiguille == null) {
                 return Fragment.FAUX;
             }
-            return Fragment.assembler("(lower(", botte, ") LIKE lower(", motif, ") ESCAPE '\\')");
+            return TexteCalcule.contient(botte, aiguille);
         }
 
         /** Opérande d'une recherche de sous-chaîne, ou {@code null} si ce n'est pas un texte. */
@@ -290,15 +288,6 @@ public final class TraducteurFiltres {
                 return colonne.nature() == Nature.TEXTE ? Fragment.de(colonne.sql()) : null;
             }
             return ((Constante) operande).valeur() instanceof String texte ? Fragment.de("CAST(? AS text)").avec(texte) : null;
-        }
-
-        /** Dans un motif de LIKE, « % », « _ » et la barre oblique inverse sont des caractères ordinaires. */
-        private static String echapper(String texte) {
-            return texte.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-        }
-
-        private static String echapperSql(String colonne) {
-            return "replace(replace(replace(" + colonne + ", '\\', '\\\\'), '%', '\\%'), '_', '\\_')";
         }
 
         /**

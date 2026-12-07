@@ -61,6 +61,18 @@ L'horloge (`today`, `now`) est celle de l'application ; en mode essai elle peut 
 
 `{ "rule": "capaciteMax" }` ou `{ "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }` évalue la règle sur l'enregistrement courant, avec les paramètres donnés (eux-mêmes des expressions), et rend son résultat. Une règle « à implémenter » appelle son implémentation ; s'il n'y en a pas, l'évaluation échoue (erreur `not-implemented`), sauf en mode essai où le comportement par défaut de son usage s'applique (voir `docs/execution.md`, « Parties à implémenter »).
 
+## Erreurs d'évaluation
+
+Une expression qui ne peut pas être évaluée lève une erreur au message en français, qui porte un **code** et
+désigne l'opérateur fautif. Les trois mises en œuvre (référence, `spring-react`, `dotnet-react`) emploient les
+mêmes codes : `operateur-inconnu`, `arite-operateur` (nombre d'opérandes), `type-operande` (opérande d'un type
+inattendu), `variable-invalide` (nom de variable qui n'est ni un texte ni un rang entier positif ou nul),
+`depassement` (nombre hors de la portée de la cible), `regle-sans-registre` (appel de règle sans registre),
+`regle-en-echec` (règle dont l'évaluation a échoué ; ou le code de l'erreur de la règle, `not-implemented` par
+exemple), `contexte-invalide` (fuseau de l'application inconnu). Ni les vecteurs (`tests/vecteurs/README.md`,
+« Erreur attendue ») ni le contrat d'API ne comparent ces codes : ils servent aux journaux et aux diagnostics,
+et une cible peut refuser une expression plus tôt (à la validation, à la traduction en requête).
+
 ## Sous-ensemble traduisible en requête
 
 Un filtre (règle d'usage `filter`, filtre d'un rôle, filtre d'un écran, paramètre `filter` de l'API) doit pouvoir s'exécuter dans la base de données. Il se limite à :

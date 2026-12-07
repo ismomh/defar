@@ -13,9 +13,9 @@ import defar.socle.modele.Membre;
 import defar.socle.modele.Modele;
 
 /**
- * Texte d'un attribut calculé écrit en SQL, pour la recherche simple d'une liste : la valeur que lit le
- * moteur de référence ({@code String(valeur ?? '')} dans {@code lister}), calculée par la base au lieu de
- * l'évaluateur. Seul un sous-ensemble se traduit, celui dont le texte est certain :
+ * Texte d'un attribut (enregistré ou calculé) écrit en SQL, pour la recherche simple d'une liste : la
+ * valeur que lit le moteur de référence ({@code String(valeur ?? '')} dans {@code lister}), calculée par la
+ * base au lieu de l'évaluateur. Seul un sous-ensemble se traduit, celui dont le texte est certain :
  *
  * <ul>
  * <li>{@code cat} de textes, de nombres et de booléens écrits dans l'expression, et de variables ;</li>
@@ -55,9 +55,9 @@ public final class TexteCalcule {
     }
 
     /**
-     * Texte, en SQL, de la valeur au bout d'un chemin qui s'arrête sur un attribut calculé (« intitule »,
-     * « solde.intitule ») ; {@code null} si le calcul ne se traduit pas. Les jointures nécessaires sont
-     * ajoutées à la requête.
+     * Texte, en SQL, de la valeur au bout d'un chemin qui s'arrête sur un attribut, enregistré ou calculé
+     * (« intitule », « agent.nomComplet », « solde.intitule ») ; {@code null} si elle ne se traduit pas. Les
+     * jointures nécessaires sont ajoutées à la requête.
      */
     public static Fragment traduire(Modele modele, Jointures jointures, String chemin) {
         try {
@@ -172,6 +172,19 @@ public final class TexteCalcule {
             case DATE -> Fragment.de("to_char(" + colonne + ", 'YYYY-MM-DD')");
             case INSTANT, HEURE, REFERENCE -> throw new NonTraduisible();
         };
+    }
+
+    /**
+     * Condition « le texte {@code botte} contient {@code aiguille} sans tenir compte de la casse », comme
+     * {@code botte.toLowerCase().includes(aiguille.toLowerCase())} en JavaScript : minuscules d'Unicode
+     * complètes (collation ICU racine {@link Nommage#COLLATION_MINUSCULES}, indépendante de la locale de la
+     * base), puis recherche exacte des points de code ({@code strpos}, sans joker). Ni les accents ni la
+     * forme de normalisation (NFC, NFD) ne sont effacés : « e » ne trouve pas « é », comme dans la référence.
+     * La condition est vide (pas vraie) quand l'un des deux textes l'est.
+     */
+    public static Fragment contient(Fragment botte, Fragment aiguille) {
+        String collation = " COLLATE pg_catalog." + Nommage.citer(Nommage.COLLATION_MINUSCULES) + ")";
+        return Fragment.assembler("(strpos(lower((", botte, ")" + collation + ", lower((", aiguille, ")" + collation + ") > 0)");
     }
 
     private static Fragment constante(String texte) {

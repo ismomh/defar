@@ -44,6 +44,13 @@ public final class Nommage {
     public static final String SEQUENCE_ORDRE = "defar_ordre";
     /** Collation du tri des listes (langue de l'application, insensible à la casse et aux accents). */
     public static final String COLLATION_TRI = "defar_tri";
+    /**
+     * Collation des minuscules de la recherche ({@code q}) et de l'opérateur {@code in} sur des textes : la
+     * collation ICU racine que PostgreSQL crée avec la grappe, pour que {@code lower} suive les règles
+     * complètes d'Unicode comme {@code toLowerCase} de JavaScript (sigma final, « İ »), quels que soient
+     * la locale de la base et le réglage {@code LC_CTYPE}. Qualifiée par {@code pg_catalog}.
+     */
+    public static final String COLLATION_MINUSCULES = "und-x-icu";
     public static final String TABLE_EVENEMENTS = "defar_evenement";
     public static final String TABLE_APPROBATIONS = "defar_approbation";
     public static final String TABLE_NOTIFICATIONS = "defar_notification";

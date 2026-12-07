@@ -68,6 +68,10 @@ public record VerificationDeLaBase(List<String> ecarts, List<String> avertisseme
                 Nommage.COLLATION_TRI).isEmpty()) {
             ecarts.add("collation « " + Nommage.COLLATION_TRI + " » absente");
         }
+        if (jdbc.queryForList("SELECT 1 FROM pg_collation WHERE collnamespace = 'pg_catalog'::regnamespace AND collname = ? AND collprovider = 'i'",
+                Nommage.COLLATION_MINUSCULES).isEmpty()) {
+            ecarts.add("collation ICU « pg_catalog." + Nommage.COLLATION_MINUSCULES + " » absente (PostgreSQL sans ICU) : la recherche des listes en a besoin");
+        }
 
         for (Schema.Table table : attendu.tables().values()) {
             Map<String, String[]> presentes = colonnes.get(table.nom());

@@ -61,8 +61,13 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
   `lifecycle`, `onComplete`), livrés **après** elle, un événement par transaction, jusqu'au repos (500 au
   plus par livraison). Chaque réaction (`notify`, `create`, `callApi`, îlot `IlotReaction`) s'exécute
   derrière un point de reprise : son échec annule ses seules écritures et est consigné (`defar_echec`),
-  l'événement est tout de même tenu pour livré. Plusieurs instances se partagent la livraison (`FOR UPDATE
-  SKIP LOCKED`).
+  l'événement est tout de même tenu pour livré. Un seul livreur à la fois, toutes instances confondues
+  (verrou consultatif de transaction `pg_advisory_xact_lock`, même clé que `dotnet-react`) : celui qui attend
+  reprend au premier événement non livré, l'ordre d'émission est gardé (défaut D20 de `dotnet-react`, sondé
+  et corrigé ici, `LivraisonConcurrenteTest`). Les échéances prennent les circuits ouverts par
+  `FOR UPDATE SKIP LOCKED` : elles n'attendent jamais un circuit tenu ailleurs, le laissent au passage
+  suivant et ne peuvent donc pas s'interbloquer avec une décision ou une réaction (`EcheancesConcurrentesTest`) ;
+  tous les circuits d'un passage sont traités dans une seule transaction, qu'un échec annule entièrement.
 - **Notifications** (`defar_notification`) : rendu des gabarits avec les formats français de la référence,
   `/api/notifications`, `/count`, `/{id}/read`.
 - **API déclarées** : `/api/services/…` (opérations du modèle, et `custom` par un îlot `IlotApi`, dans une
@@ -101,8 +106,10 @@ Les noms suivent une convention sans table de correspondance : `rh-socle:Agent` 
 règles) restent au moteur, qui rend toutes les erreurs ensemble avec les messages du modèle ; la base garde
 l'intégrité (références, unicité, énumérations).
 
-La base doit être créée en UTF-8 avec un classement de caractères qui connaît les lettres accentuées
-(`C.UTF-8` ou équivalent) : la recherche sans tenir compte de la casse en dépend.
+La base doit être créée en UTF-8, sur un PostgreSQL construit avec ICU (la collation de tri `defar_tri`
+en dépend déjà). La recherche sans tenir compte de la casse (`q`, opérateur `in` sur des textes) ne dépend
+pas de la locale de la base : elle passe par la collation ICU racine `pg_catalog."und-x-icu"`, que
+PostgreSQL crée avec la grappe ; la vérification au démarrage refuse une base où elle manque.
 
 ## Filtres
 
@@ -126,6 +133,35 @@ s'exécute dans la base : `TraducteurFiltres` le traduit en condition SQL, pour 
   évalué en mémoire, comme dans la référence : la liste filtrée en SQL par le reste (droits compris) est
   chargée, le filtre et le tri sont appliqués par l'évaluateur, puis la page est découpée. Ce repli est borné
   à 10 000 enregistrements candidats ; au-delà, la liste est refusée (`400`) et invite à filtrer davantage.
+
+### Recherche simple (`q`)
+
+Mêmes chemins que la référence (`lister`) : ceux de `search` du tableau de l'écran (`screen`), sinon
+l'attribut d'affichage (**enregistré ou calculé**) et les attributs `text` enregistrés ; un chemin ne compte
+que sur les lignes où l'utilisateur lit son premier membre ; un chemin qui s'arrête sur un enregistrement ou
+un fichier n'est jamais parcouru.
+
+- **En SQL** (`donnees.TexteCalcule`) : le texte de chaque chemin, `String(valeur ?? '')` de la référence,
+  est écrit par la base. Attribut enregistré de texte (texte, adresse, téléphone, lien, énumération), entier
+  (`CAST(… AS text)`), booléen (`'true'`, `'false'`) ou date (`to_char(…, 'YYYY-MM-DD')`) ; attribut calculé
+  fait de `cat` de textes, nombres et booléens écrits dans l'expression et de variables (`var` sans valeur
+  par défaut) : attributs de l'enregistrement, chemins de relations vers un enregistrement (jointures
+  externes, sans filtre de droits, comme une vue), autres attributs calculés traduisibles ; un décimal
+  seulement dans un `cat` (`trim_scale`, l'écriture sans exposant de `ecrireNombre`). Exemple : l'intitulé
+  d'une demande de congé, `cat(agent.nomComplet, " du ", dateDebut, " au ", dateFin)`.
+- **En mémoire** dès qu'un chemin ne se traduit pas (tout autre opérateur, calcul à implémenter, décimal hors
+  d'un `cat`, date-heure, heure) : toute la recherche se fait alors sur les vues des candidats, comme le
+  repli des filtres (10 000 au plus, puis `400` « filtre, tri ou recherche sur un attribut calculé… » ; un
+  filtre sur des attributs enregistrés ramène la liste sous la borne). Les nombres y sont écrits comme
+  `String(n)` en JavaScript (`12.5`, `1e+21`).
+- **Casse** : « contient » après passage en minuscules des deux côtés, exactement `toLowerCase` de
+  JavaScript (règles complètes d'Unicode, sans locale) : en SQL
+  `strpos(lower((texte) COLLATE pg_catalog."und-x-icu"), lower((q) COLLATE pg_catalog."und-x-icu")) > 0`,
+  en mémoire `toLowerCase(Locale.ROOT)`. Ainsi « ΟΔΟΣ » donne « οδος » (sigma final) et « İ » donne « i̇ »,
+  ce que `lower()` d'une base en `C.UTF-8` (« οδοσ », « i ») ou en `C` (rien) ne donne pas. **Aucune
+  normalisation** : les accents comptent (« ete » ne trouve pas « été »), une forme décomposée (NFD) ne
+  trouve pas la forme composée (NFC), comme dans la référence ; `%`, `_` et `\` sont des caractères
+  ordinaires (pas de `LIKE`). L'opérateur `in` d'un filtre sur deux textes suit la même règle.
 
 ## Agrégats
 
@@ -427,8 +463,8 @@ fermée), aucune violation de la politique de contenu.
   reprise périodique s'arrête (30 s au plus), puis le pool de connexions se ferme.
 - **Plusieurs instances** : la reprise périodique prend un verrou consultatif PostgreSQL
   (`pg_try_advisory_lock`, clé dérivée du nom de l'application) ; une seule instance traite les échéances à
-  la fois, les autres passent leur tour. La livraison des événements se partage déjà par
-  `FOR UPDATE SKIP LOCKED`. Les fichiers sur disque demandent un dossier partagé. L'annuaire est dans la
+  la fois, les autres passent leur tour. Les événements ne sont livrés que par un livreur à la fois, sous
+  un verrou consultatif de transaction (voir « Processus »). Les fichiers sur disque demandent un dossier partagé. L'annuaire est dans la
   base (`defar_utilisateur`), donc commun à toutes les instances.
 - **Fichiers** : en base (`defar_fichier.contenu`, par défaut) ou sur disque (`<dossier>/<2 car.>/<id>`,
   écriture dans un fichier temporaire puis renommage atomique). Au-delà de la taille admise : `413`. La taille
@@ -472,7 +508,8 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 
 ## Limites connues
 
-- Repli en mémoire des listes et des agrégats sur attribut calculé borné à 10 000 candidats.
+- Repli en mémoire des listes et des agrégats sur attribut calculé borné à 10 000 candidats (et de la
+  recherche simple quand un de ses chemins ne se traduit pas en SQL, voir « Recherche simple »).
 - Annuaire : il ne connaît que les personnes qui se sont présentées au moins une fois avec un jeton (ou
   déclarées par la configuration) ; pas de synchronisation avec le fournisseur d'identité (API
   d'administration de Keycloak, SCIM). Les rôles retirés dans le fournisseur restent dans l'annuaire jusqu'à

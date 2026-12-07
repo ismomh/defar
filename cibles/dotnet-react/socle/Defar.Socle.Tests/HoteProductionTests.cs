@@ -39,6 +39,10 @@ public sealed class HoteProduction : IAsyncLifetime
         using (new BasePostgres(Schema)) { } // part d'un schéma absent : les migrations le créent
         Directory.CreateDirectory(Path.Combine(dossier, "defar"));
         Directory.CreateDirectory(Path.Combine(dossier, "migrations"));
+        // Interface web construite (wwwroot/), sans icône : contrat-api.md, fichiers de l'interface web.
+        Directory.CreateDirectory(Path.Combine(dossier, "wwwroot", "assets"));
+        File.WriteAllText(Path.Combine(dossier, "wwwroot", "index.html"), "<!doctype html><title>interface</title>");
+        File.WriteAllText(Path.Combine(dossier, "wwwroot", "assets", "app.js"), "console.log('interface');");
         var texte = Depot.ModeleResolu("gestion-salles");
         File.WriteAllText(Path.Combine(dossier, "defar", "modele.json"), texte);
         File.WriteAllText(Path.Combine(dossier, "migrations", "V1__initiale.sql"), Migration.Initiale(ChargeurModele.Charger(texte)).Sql);
@@ -188,6 +192,36 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
         Assert.Equal("Bearer", reponse.Headers.WwwAuthenticate.ToString());
         Assert.Equal("unauthenticated", json!["code"]!.GetValue<string>());
         Assert.Equal(raison, json["detail"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task L_interface_web_est_servie_hors_de_l_api()
+    {
+        async Task<(HttpStatusCode, string, string?)> Lire(string chemin)
+        {
+            var reponse = await client.GetAsync(chemin);
+            return (reponse.StatusCode, await reponse.Content.ReadAsStringAsync(), reponse.Content.Headers.ContentType?.MediaType);
+        }
+        // Routes du client (chemins sans extension) : index.html.
+        foreach (var route in new[] { "/", "/reservations/Reservation/123", "/oidc/retour" })
+        {
+            var (statut, corps, type) = await Lire(route);
+            Assert.Equal(HttpStatusCode.OK, statut);
+            Assert.Equal("text/html", type);
+            Assert.Contains("<title>interface</title>", corps);
+        }
+        var (statutJs, corpsJs, _) = await Lire("/assets/app.js");
+        Assert.Equal(HttpStatusCode.OK, statutJs);
+        Assert.Contains("interface", corpsJs);
+        // Fichier absent : 404, jamais index.html ; l'icône demandée d'office par les navigateurs : 204 sans contenu.
+        Assert.Equal(HttpStatusCode.NotFound, (await Lire("/assets/absent.js")).Item1);
+        var (statutIcone, corpsIcone, _) = await Lire("/favicon.ico");
+        Assert.Equal(HttpStatusCode.NoContent, statutIcone);
+        Assert.Equal("", corpsIcone);
+        // Sous /api/, l'API répond (document de problème), pas l'interface.
+        var (statutApi, json, _) = await Appeler("/api/inconnu");
+        Assert.Equal(HttpStatusCode.NotFound, statutApi);
+        Assert.Equal("not-found", json!["code"]!.GetValue<string>());
     }
 
     [Fact]

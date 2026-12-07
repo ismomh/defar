@@ -295,6 +295,8 @@ Un **circuit** s'ouvre quand l'enregistrement entre dans l'état de départ d'un
 - `timeout` + `onTimeout: "remind"` : une relance (`approval-reminder`, aux approbateurs) **par délai écoulé** depuis l'ouverture de l'étape (deux délais écoulés d'un coup : deux relances) ;
 - `timeout` + `onTimeout: "escalate"` : au premier délai écoulé, une fois, les approbateurs de `escalateTo` sont **ajoutés** (sans l'auteur, sauf `allowSelfApproval`) et reçoivent `approval-requested` ; ceux de départ peuvent toujours décider.
 
+Une cible où d'autres transactions peuvent tenir des circuits pendant le passage (décisions, réaction qui annule plusieurs enregistrements, autre instance) ne doit pas **s'interbloquer** avec elles : soit elle ne tient qu'un circuit à la fois (`dotnet-react` : un circuit par transaction), soit elle n'attend jamais un circuit tenu ailleurs et le laisse au passage suivant (`spring-react` : `FOR UPDATE SKIP LOCKED`). Les relances se comptent par délai écoulé depuis l'ouverture de l'étape : un circuit laissé ainsi reçoit au passage suivant toutes celles qui sont dues, sans perte ni doublon. Il est recommandé qu'un circuit dont le traitement échoue n'empêche pas celui des autres (`dotnet-react` les traite tous, puis relève l'erreur ; `spring-react` traite tous les circuits dans une seule transaction, qu'un échec annule).
+
 ### Tâches — `GET /api/tasks`
 
 Une tâche par étape `pending` dont l'utilisateur est approbateur, sur un enregistrement vivant ; `id` = `<circuit>.<rang de l'étape>` ; triées par ouverture de l'étape. `late` : délai de l'étape dépassé ; `screen` : l'écran d'une fonctionnalité de l'utilisateur qui affiche l'entité (voir « Écran d'un enregistrement »).

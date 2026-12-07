@@ -189,7 +189,7 @@ class TraducteurFiltresTest {
         Filtre filtre = expr("{\"or\":[{\"==\":[{\"var\":\"objet\"}," + Json.citer(injection) + "]},{\"in\":[" + Json.citer(injection) + ",{\"var\":\"salle.nom\"}]}]}");
         Fragment condition = condition(filtre, ANONYME);
         assertFalse(condition.sql().contains("1'='1"), condition.sql());
-        assertEquals(List.of(injection, "%" + injection + "%"), condition.parametres());
+        assertEquals(List.of(injection, injection), condition.parametres()); // sous-chaîne : strpos, sans joker ni échappement
         assertEquals(List.of(), retenus(filtre, ANONYME));
     }
 

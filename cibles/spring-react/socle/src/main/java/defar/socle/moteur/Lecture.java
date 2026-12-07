@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 
 import defar.socle.donnees.ErreurFiltre;
@@ -21,6 +22,7 @@ import defar.socle.donnees.Jointures;
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Nommage;
 import defar.socle.donnees.Requete;
+import defar.socle.donnees.TexteCalcule;
 import defar.socle.donnees.TraducteurFiltres;
 import defar.socle.donnees.TypeSql.Nature;
 import defar.socle.expressions.Contexte;
@@ -28,6 +30,7 @@ import defar.socle.expressions.ErreurEvaluation;
 import defar.socle.expressions.Expression;
 import defar.socle.expressions.SousEnsembleTraduisible;
 import defar.socle.expressions.Valeurs;
+import defar.socle.json.Nombres;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Membre;
 import defar.socle.modele.NiveauAcces;
@@ -288,8 +291,12 @@ public final class Lecture {
                 }
             }
             boolean triEnMemoire = cles.stream().anyMatch(cle -> calcule(e, cle.replaceFirst("^-", "")));
+            Recherche simple = null;
             if (params.q() != null && !params.q().isEmpty()) {
-                requete.si(rechercheSimple(e, params.q(), cheminsDeRecherche, lisibilite, traducteur, jointures));
+                simple = rechercheSimple(e, params.q(), cheminsDeRecherche, lisibilite, traducteur, jointures);
+                if (!simple.enMemoire()) {
+                    requete.si(simple.condition());
+                }
             }
             for (String cle : cles) {
                 String premier = cle.replaceFirst("^-", "").split("\\.", -1)[0];
@@ -312,8 +319,11 @@ public final class Lecture {
             int page = Math.max(nombre(params.page(), 1), 1);
             List<Magasin.Ligne> tranche;
             long total;
-            if (!enMemoire.isEmpty() || triEnMemoire) {
-                List<Magasin.Ligne> retenues = enMemoire(session, e, requete, enMemoire, triEnMemoire ? cles : List.of());
+            boolean rechercheEnMemoire = simple != null && simple.enMemoire();
+            if (!enMemoire.isEmpty() || triEnMemoire || rechercheEnMemoire) {
+                Recherche aFaire = rechercheEnMemoire ? simple : null;
+                List<Magasin.Ligne> retenues = enMemoire(session, e, requete, enMemoire, triEnMemoire ? cles : List.of(),
+                        aFaire == null ? null : (ligne, vue) -> aFaire.retient(vue, accesDeLigne(session, roles, approbateur != null, ligne.drapeaux())));
                 total = retenues.size();
                 tranche = retenues.subList((int) Math.min(total, (long) (page - 1) * taille), (int) Math.min(total, (long) page * taille));
             } else {
@@ -380,7 +390,7 @@ public final class Lecture {
 
     /** Vues des candidats retenus par les filtres en mémoire (au plus {@link #LIMITE_EN_MEMOIRE} candidats). */
     List<Vue> vues(Session session, Entite e, Candidats candidats) {
-        return enMemoire(session, e, candidats.requete(), candidats.enMemoire(), List.of()).stream()
+        return enMemoire(session, e, candidats.requete(), candidats.enMemoire(), List.of(), null).stream()
                 .map(ligne -> moteur.vue(e, ligne.enr(), session)).toList();
     }
 
@@ -525,18 +535,22 @@ public final class Lecture {
      * Lignes de la requête (droits, écran, recherche, filtre traduisible déjà appliqués par la base), puis
      * filtrées et triées en mémoire sur leurs vues, comme {@code lister} et {@code trier} du moteur de
      * référence. Refus au-delà de {@link #LIMITE_EN_MEMOIRE} candidats.
+     *
+     * @param recherche recherche simple à faire en mémoire (après les filtres), ou {@code null}
      */
-    private List<Magasin.Ligne> enMemoire(Session session, Entite e, Requete requete, List<Filtre> filtres, List<String> tri) {
+    private List<Magasin.Ligne> enMemoire(Session session, Entite e, Requete requete, List<Filtre> filtres, List<String> tri,
+            BiPredicate<Magasin.Ligne, Vue> recherche) {
         long candidats = moteur.magasin.compter(requete);
         if (candidats > LIMITE_EN_MEMOIRE) {
-            throw Probleme.mauvaiseRequete("filtre ou tri sur un attribut calculé : " + candidats + " enregistrements à examiner, au plus "
+            throw Probleme.mauvaiseRequete("filtre, tri ou recherche sur un attribut calculé : " + candidats + " enregistrements à examiner, au plus "
                     + LIMITE_EN_MEMOIRE + " ; restreignez d'abord la liste sur des attributs enregistrés");
         }
         List<Map.Entry<Magasin.Ligne, Vue>> lignes = new ArrayList<>();
         for (Magasin.Ligne ligne : moteur.magasin.lignes(requete)) {
             Vue vue = moteur.vue(e, ligne.enr(), session);
             try {
-                if (filtres.stream().allMatch(filtre -> moteur.satisfait(filtre, vue, session))) {
+                if (filtres.stream().allMatch(filtre -> moteur.satisfait(filtre, vue, session))
+                        && (recherche == null || recherche.test(ligne, vue))) {
                     lignes.add(Map.entry(ligne, vue));
                 }
             } catch (ErreurEvaluation erreur) {
@@ -597,38 +611,164 @@ public final class Lecture {
     }
 
     /**
-     * Recherche simple : « contient », sans tenir compte de la casse, sur les chemins donnés ou, à défaut,
-     * sur l'attribut d'affichage et les attributs de texte ; un chemin ne compte que sur les lignes où la
-     * session peut le lire.
+     * Recherche simple d'une liste : en SQL ({@code condition}) quand tous ses chemins se traduisent, sinon
+     * en mémoire sur les vues des candidats ({@link #retient}), avec la même sémantique.
+     *
+     * @param condition condition SQL, ou {@code null} si la recherche se fait en mémoire
+     * @param chemins   chemins où chercher (sans ceux qui s'arrêtent sur un enregistrement)
+     * @param minuscules texte cherché, en minuscules
      */
-    private Fragment rechercheSimple(Entite e, String q, List<String> chemins, Lisibilite lisibilite, TraducteurFiltres traducteur, Jointures jointures) {
+    private record Recherche(Fragment condition, List<String> chemins, String minuscules) {
+
+        boolean enMemoire() {
+            return condition == null;
+        }
+
+        /**
+         * La vue d'une ligne est-elle retenue ? Comme {@code lister} du moteur de référence : un chemin lisible
+         * sur la ligne dont le texte ({@code String(valeur ?? '')}), en minuscules, contient le texte cherché.
+         */
+        boolean retient(Vue vue, Acces acces) {
+            for (String chemin : chemins) {
+                if (acces.niveau(chemin.split("\\.", -1)[0]) == NiveauAcces.NONE) {
+                    continue;
+                }
+                Object valeur = vue;
+                try {
+                    for (String segment : chemin.split("\\.", -1)) {
+                        valeur = valeur instanceof Map<?, ?> objet ? objet.get(segment) : null;
+                    }
+                } catch (ErreurEvaluation erreur) {
+                    throw erreur.getCause() instanceof Probleme probleme ? probleme : Probleme.mauvaiseRequete("recherche : " + erreur.getMessage());
+                }
+                String texte = texteDeRecherche(valeur);
+                if (texte != null && texte.toLowerCase(Locale.ROOT).contains(minuscules)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    /**
+     * Texte d'une valeur dans la recherche simple, comme {@code String(valeur ?? '')} en JavaScript ;
+     * {@code null} pour un enregistrement, une liste ou un fichier, où rien n'est cherché (comme en SQL).
+     */
+    static String texteDeRecherche(Object valeur) {
+        if (valeur == null) {
+            return "";
+        }
+        if (valeur instanceof String texte) {
+            return texte;
+        }
+        if (valeur instanceof Boolean booleen) {
+            return booleen.toString();
+        }
+        if (valeur instanceof BigDecimal || valeur instanceof Number) {
+            return nombreEnJavaScript(Nombres.decimal(valeur).doubleValue());
+        }
+        return null;
+    }
+
+    /** Écriture d'un nombre par {@code Number.prototype.toString} (ECMAScript, Number::toString) : « 12.5 », « 1e+21 », « 1e-7 ». */
+    static String nombreEnJavaScript(double nombre) {
+        if (nombre == 0) {
+            return "0";
+        }
+        if (Double.isNaN(nombre)) {
+            return "NaN";
+        }
+        if (Double.isInfinite(nombre)) {
+            return nombre > 0 ? "Infinity" : "-Infinity";
+        }
+        // Double.toString donne les chiffres les plus courts qui relisent le même nombre (Java 19 et suivants),
+        // mais au moins deux : « 4.9E-324 » là où un seul chiffre suffit (« 5e-324 » en JavaScript).
+        double absolu = Math.abs(nombre);
+        BigDecimal exact = new BigDecimal(Double.toString(absolu)).stripTrailingZeros();
+        BigDecimal court = exact.round(new java.math.MathContext(1, java.math.RoundingMode.HALF_EVEN));
+        if (court.doubleValue() == absolu) {
+            exact = court.stripTrailingZeros();
+        }
+        String chiffres = exact.unscaledValue().toString();
+        int k = chiffres.length();
+        int n = k - exact.scale();
+        String signe = nombre < 0 ? "-" : "";
+        if (k <= n && n <= 21) {
+            return signe + chiffres + "0".repeat(n - k);
+        }
+        if (0 < n && n <= 21) {
+            return signe + chiffres.substring(0, n) + "." + chiffres.substring(n);
+        }
+        if (-6 < n && n <= 0) {
+            return signe + "0." + "0".repeat(-n) + chiffres;
+        }
+        int exposant = n - 1;
+        String mantisse = k == 1 ? chiffres : chiffres.charAt(0) + "." + chiffres.substring(1);
+        return signe + mantisse + "e" + (exposant < 0 ? "-" : "+") + Math.abs(exposant);
+    }
+
+    /**
+     * Recherche simple : « contient », sans tenir compte de la casse, sur les chemins donnés ou, à défaut,
+     * sur l'attribut d'affichage (enregistré ou calculé) et les attributs de texte enregistrés ; un chemin
+     * ne compte que sur les lignes où la session peut le lire (moteur de référence, {@code lister}).
+     *
+     * <p>Le texte d'un chemin est écrit en SQL par {@link TexteCalcule} : attribut enregistré, ou attribut
+     * calculé fait de concaténations, d'attributs et de relations vers un enregistrement. Si un seul chemin
+     * ne se traduit pas (calcul hors de ce sous-ensemble, décimal, date-heure, heure), toute la recherche
+     * se fait en mémoire ; minuscules : {@link TexteCalcule#contient} en SQL, {@code toLowerCase(Locale.ROOT)}
+     * en mémoire, les mêmes que {@code toLowerCase} de JavaScript.
+     */
+    private Recherche rechercheSimple(Entite e, String q, List<String> chemins, Lisibilite lisibilite, TraducteurFiltres traducteur, Jointures jointures) {
         Set<String> ou = new LinkedHashSet<>();
         if (chemins != null) {
             ou.addAll(chemins);
         } else {
-            // Par défaut, seuls les attributs enregistrés : un attribut calculé n'a pas de colonne où chercher.
-            if (e.affichage() != null && e.membre(e.affichage()) != null && !e.membre(e.affichage()).estCalcule()) {
+            if (e.affichage() != null && e.membre(e.affichage()) != null) {
                 ou.add(e.affichage());
             }
             e.membres().values().stream().filter(m -> m.estAttribut() && m.type() == TypeAttribut.TEXT && !m.estCalcule()).forEach(m -> ou.add(m.nom()));
         }
-        String motif = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        List<String> retenus = new ArrayList<>();
         List<Fragment> termes = new ArrayList<>();
+        boolean traduite = true;
         for (String chemin : ou) {
-            TraducteurFiltres.Colonne colonne;
-            try {
-                colonne = traducteur.colonne(chemin, jointures);
-            } catch (ErreurFiltre erreur) {
-                throw Probleme.mauvaiseRequete("recherche : " + erreur.getMessage());
+            if (!passeParUnCalcul(e, chemin)) {
+                TraducteurFiltres.Colonne colonne;
+                try {
+                    colonne = traducteur.colonne(chemin, jointures);
+                } catch (ErreurFiltre erreur) {
+                    throw Probleme.mauvaiseRequete("recherche : " + erreur.getMessage());
+                }
+                if (colonne.nature() == Nature.REFERENCE) {
+                    continue; // un enregistrement ou un fichier n'est pas un texte : rien n'y est cherché
+                }
             }
-            if (colonne.nature() == Nature.REFERENCE) {
-                continue; // un enregistrement n'est pas un texte : rien n'y est cherché
+            retenus.add(chemin);
+            Fragment texte = traduite ? TexteCalcule.traduire(moteur.modele, jointures, chemin) : null;
+            if (texte == null) {
+                traduite = false;
+                continue;
             }
-            String texte = colonne.nature() == Nature.TEXTE ? colonne.sql() : "CAST(" + colonne.sql() + " AS text)";
             termes.add(Fragment.et(List.of(lisibilite.surLaLigne(chemin.split("\\.", -1)[0]),
-                    Fragment.de("lower(" + texte + ") LIKE lower(CAST(? AS text)) ESCAPE '\\'").avec(motif))));
+                    TexteCalcule.contient(texte, Fragment.de("CAST(? AS text)").avec(q)))));
         }
-        return Fragment.ou(termes);
+        return new Recherche(traduite ? Fragment.ou(termes) : null, retenus, q.toLowerCase(Locale.ROOT));
+    }
+
+    /** Le chemin lit-il un attribut calculé, au bout ou en chemin ? */
+    private boolean passeParUnCalcul(Entite e, String chemin) {
+        Entite courante = e;
+        for (String segment : chemin.split("\\.", -1)) {
+            Membre membre = courante == null ? null : courante.membre(segment);
+            if (membre == null) {
+                return false;
+            }
+            if (membre.estCalcule()) {
+                return true;
+            }
+            courante = membre.estRelation() && membre.versUn() ? moteur.modele.entite(membre.cible()) : null;
+        }
+        return false;
     }
 
     /**
