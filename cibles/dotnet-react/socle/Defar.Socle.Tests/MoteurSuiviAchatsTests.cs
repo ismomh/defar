@@ -142,8 +142,8 @@ public class MoteurSuiviAchatsTests : IClassFixture<SuiviAchats>
         M.Ilots.OublierAppels();
         Assert.Equal(["Renouvellement de cinq ordinateurs portables", "Cartouches d'encre"], M.Lister(P("moussa"), Demande, new()).Affichages());
         Assert.Contains(M.Ilots.NonImplementees(), p => p.Element == "achats:roles.responsable.DemandeAchat" && p.Called);
-        // Fatou : ses demandes et celles qu'un acheteur voit.
-        Assert.Equal(3, M.Lister(P("fatou"), Demande, new()).Items().Count);
+        // Fatou : ses demandes, celles qu'un acheteur voit, et celle dont elle est approbatrice (référente INFO, licences).
+        Assert.Equal(4, M.Lister(P("fatou"), Demande, new()).Items().Count);
     }
 
     [Fact]

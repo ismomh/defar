@@ -6,6 +6,7 @@ using Defar.Socle.Essai;
 using Defar.Socle.Ilots;
 using Defar.Socle.Modele;
 using Defar.Socle.Moteur;
+using Defar.Socle.Processus;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -99,8 +100,14 @@ public static class ExtensionsDefar
             if (Assembly.GetEntryAssembly() is { } entree) assemblages.Add(entree);
             return RegistreIlots.Recenser(modele, assemblages, essai, [MoteurDonnees.AttenteDecision]);
         });
-        services.AddSingleton(provider => new MoteurDonnees(modele, new Magasin(modele, provider.GetRequiredService<NpgsqlDataSource>()),
-            provider.GetRequiredService<RegistreIlots>()));
+        services.AddSingleton(provider =>
+        {
+            var moteur = new MoteurDonnees(modele, new Magasin(modele, provider.GetRequiredService<NpgsqlDataSource>()),
+                provider.GetRequiredService<RegistreIlots>());
+            MoteurProcessus.Installer(moteur);
+            return moteur;
+        });
+        services.AddHostedService<ReprisePeriodique>();
         services.AddSingleton(provider =>
         {
             var moteur = provider.GetRequiredService<MoteurDonnees>();

@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Defar.Socle.Api;
 using Defar.Socle.Expressions;
 using Defar.Socle.Json;
@@ -153,7 +152,7 @@ public sealed partial class ModeEssai : IAuthentification
     {
         var corps = Corps(requete);
         if (corps["avancer"] is JsonValue a && a.TryGetValue<string>(out var duree))
-            moteur.Horloge.Avancer(LireDuree(duree) ?? throw ErreurMoteur.Requete($"durée illisible : {duree}"));
+            moteur.Horloge.Avancer(Temps.LireDuree(duree) ?? throw ErreurMoteur.Requete($"durée illisible : {duree}"));
         else if (corps["avancer"] is not null)
             throw ErreurMoteur.Requete($"durée illisible : {corps["avancer"]!.ToJsonString()}");
         else if (corps["instant"] is JsonValue i && i.TryGetValue<string>(out var texte))
@@ -164,34 +163,31 @@ public sealed partial class ModeEssai : IAuthentification
         return Reponse.Json(Horloge());
     }
 
-    [GeneratedRegex(@"^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$", RegexOptions.CultureInvariant)]
-    private static partial Regex MotifDuree();
-
     /// <summary>
-    /// Durée ISO 8601 en nombres entiers (années, mois, semaines, jours, heures, minutes, secondes), aux durées
-    /// fixes : un mois vaut 30 jours, une année 365 (docs/execution.md, « Horloge »). <c>null</c> si illisible.
+    /// <c>POST /api/essai/evenement</c> <c>{ event, payload?, record? }</c> : événement connu (<c>404</c>) ; charge utile
+    /// absente : <c>{}</c>, sinon un objet dont chaque champ est un champ de l'événement (<c>400</c>), gardée telle
+    /// quelle ; <c>record</c> : un identifiant (texte) ou rien. Comme la référence (écart de spécification 37).
     /// </summary>
-    public static Duration? LireDuree(string texte)
-    {
-        var m = MotifDuree().Match(texte);
-        if (!m.Success || texte == "P" || texte.EndsWith('T')) return null;
-        long N(int g) => m.Groups[g].Success ? long.Parse(m.Groups[g].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
-        try
-        {
-            return Duration.FromDays(checked(N(1) * 365 + N(2) * 30 + N(3) * 7 + N(4)))
-                   + Duration.FromHours(N(5)) + Duration.FromMinutes(N(6)) + Duration.FromSeconds(N(7));
-        }
-        catch (OverflowException)
-        {
-            return null;
-        }
-    }
-
     private Reponse Emettre(Requete requete)
     {
         var corps = Corps(requete);
-        var evenement = corps["event"]?.GetValue<string>() ?? throw ErreurMoteur.Requete("event est attendu");
-        var id = moteur.Processus.EmettreEssai(evenement, Valeurs.DepuisJson(corps["payload"]), corps["record"]?.GetValue<string>());
+        var evenement = corps["event"] is JsonValue e && e.TryGetValue<string>(out var nom) ? nom : null;
+        if (evenement is null || !moteur.Modele.Evenements.TryGetValue(evenement, out var modele))
+            throw ErreurMoteur.Introuvable($"événement inconnu : {evenement ?? corps["event"]?.ToJsonString() ?? "(absent)"}");
+        Objet charge;
+        if (!corps.ContainsKey("payload")) charge = new Objet();
+        else if (corps["payload"] is JsonObject o) charge = (Objet)Valeurs.DepuisJson(o)!;
+        else throw ErreurMoteur.Requete("payload : un objet JSON est attendu");
+        foreach (var champ in charge.Keys)
+            if (!modele.Payload.ContainsKey(champ))
+                throw ErreurMoteur.Requete($"« {champ} » n'est pas un champ de l'événement {evenement}");
+        string? enregistrement = corps["record"] switch
+        {
+            null => null,
+            JsonValue r when r.TryGetValue<string>(out var texte) => texte,
+            _ => throw ErreurMoteur.Requete("record : un identifiant (texte) est attendu"),
+        };
+        var id = moteur.Processus.EmettreEssai(evenement, charge, enregistrement);
         return Reponse.Json(new Objet { ["id"] = id }, 202);
     }
 

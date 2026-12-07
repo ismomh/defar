@@ -2,7 +2,7 @@
 
   <!--
     Application d'essai gestion-salles sur le socle dotnet-react : le socle, le modèle résolu (defar/modele.json et
-    defar/essai.json, produits par outils/essai-gestion-salles.sh) et les îlots C# du projet, compilés depuis
+    defar/essai.json, produits par outils/essai.sh gestion-salles) et les îlots C# du projet, compilés depuis
     examples/gestion-salles/modules/*/implementations/dotnet-react/ et ceux des modules du catalogue qu'il cite.
   -->
   <PropertyGroup>

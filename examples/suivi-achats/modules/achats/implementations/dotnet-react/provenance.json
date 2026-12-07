@@ -1,0 +1,38 @@
+{
+  "achats:roles.responsable.DemandeAchat": {
+    "auteur": "agent de code",
+    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
+    "date": "2026-12-07T14:32:39.000Z",
+    "essais": 1,
+    "empreinte": "0233ba5d6a7338b97573900d080f57d29eb0d25a40f5cc18a90728e947a788ca",
+    "relecture": null,
+    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+  },
+  "achats:entities.DemandeAchat.attributes.joursOuvresAvantBesoin": {
+    "auteur": "agent de code",
+    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
+    "date": "2026-12-07T14:32:39.000Z",
+    "essais": 1,
+    "empreinte": "0af4116b077002bdfcf593cd64dacc8134fd88dc9d7b6149568ae6d60b5fed6f",
+    "relecture": null,
+    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+  },
+  "achats:rules.lignesSansDoublon": {
+    "auteur": "agent de code",
+    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
+    "date": "2026-12-07T14:32:39.000Z",
+    "essais": 1,
+    "empreinte": "21e628d464c1c487eda1309ac10f5caebe43023e44c1d097d7fb72d0ba23720c",
+    "relecture": null,
+    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+  },
+  "achats:api.solder-demande": {
+    "auteur": "agent de code",
+    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
+    "date": "2026-12-07T14:32:39.000Z",
+    "essais": 1,
+    "empreinte": "40c57ac774b11c42ad25a6db5b6655f814cdf3cb9e9f7e3f03e045fb9fb72f03",
+    "relecture": null,
+    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+  }
+}

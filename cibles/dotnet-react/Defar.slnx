@@ -1,8 +1,11 @@
 <Solution>
   <Folder Name="/applications/">
+    <Project Path="applications/conges/Defar.Essai.Conges.csproj" />
     <Project Path="applications/gestion-salles/Defar.Essai.GestionSalles.csproj" />
+    <Project Path="applications/suivi-achats/Defar.Essai.SuiviAchats.csproj" />
   </Folder>
   <Folder Name="/socle/">
+    <Project Path="socle/Defar.Ilots.Exemples/Defar.Ilots.Exemples.csproj" />
     <Project Path="socle/Defar.Socle.Tests/Defar.Socle.Tests.csproj" />
     <Project Path="socle/Defar.Socle/Defar.Socle.csproj" />
   </Folder>

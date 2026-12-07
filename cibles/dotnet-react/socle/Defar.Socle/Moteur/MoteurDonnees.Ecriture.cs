@@ -229,6 +229,30 @@ public sealed partial class MoteurDonnees
         return Presenter(op, e, vue, Droits.Acces(op, e, id));
     }
 
+    /// <summary>
+    /// L'enregistrement tel que le voit l'utilisateur après une transition, ou <c>{ id }</c> s'il ne le voit plus
+    /// (ou s'il n'existe plus).
+    /// </summary>
+    internal Objet PresenterOuIdentifiant(Operation op, Entite e, string id)
+    {
+        op.Oublier();
+        var vue = op.Vue(e, id);
+        var acces = vue is null ? null : Droits.Acces(op, e, id);
+        return vue is not null && acces is { Visible: true } ? Presenter(op, e, vue, acces) : new Objet { ["id"] = id };
+    }
+
+    /// <summary>
+    /// Réécrit un enregistrement déjà lu (version + 1, audit), puis rend les erreurs de validation des contrôles qui
+    /// citent un membre changé (transitions, accords, actions <c>set</c>).
+    /// </summary>
+    internal List<ErreurChamp> Reecrire(Operation op, Entite e, EnregistrementStocke apres, ISet<string> changes, ISet<string>? malFormes = null)
+    {
+        apres.Version++;
+        Auditer(op, apres, creation: false);
+        MettreAJour(op, e, apres);
+        return Controler(op, e, op.VueDe(e, apres), changes, malFormes ?? new HashSet<string>(StringComparer.Ordinal));
+    }
+
     internal string CreerDans(Operation op, Entite e, JsonObject? json)
     {
         var roles = ExigerAcces(op, e);
@@ -455,7 +479,13 @@ public sealed partial class MoteurDonnees
     /// <summary><c>DELETE /api/data/{module}/{Entité}/{id}</c>.</summary>
     public void Supprimer(Session session, string entite, string id) => Executer<object?>(session, op =>
     {
-        var e = EntiteConnue(entite);
+        SupprimerDans(op, EntiteConnue(entite), id);
+        op.Magasin.ApresValidation(Processus.Livrer);
+        return null;
+    });
+
+    internal void SupprimerDans(Operation op, Entite e, string id)
+    {
         var (enregistrement, acces) = Existant(op, e, id);
         if (!acces.PeutSupprimer) throw ErreurMoteur.Interdit($"vous ne pouvez pas supprimer cet enregistrement de {Minuscule(e.Label.Plural)}");
         var affichage = op.Vue(e, id)!["_display"];
@@ -464,9 +494,7 @@ public sealed partial class MoteurDonnees
         if (op.Magasin.Utilisateur(e, id) is { } utilisateur)
             throw ErreurMoteur.Conflit("in-use", $"« {affichage} » est utilisé par des {Minuscule(utilisateur.Label.Plural)}");
         SupprimerEnCascade(op, e, enregistrement);
-        op.Magasin.ApresValidation(Processus.Livrer);
-        return null;
-    });
+    }
 
     /// <summary>Supprime un enregistrement et, d'abord, les enfants de ses compositions (logiquement si <c>softDelete</c>).</summary>
     internal void SupprimerEnCascade(Operation op, Entite e, EnregistrementStocke enregistrement)

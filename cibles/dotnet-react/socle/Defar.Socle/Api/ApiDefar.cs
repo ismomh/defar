@@ -8,8 +8,7 @@ namespace Defar.Socle.Api;
 
 /// <summary>
 /// Routes du contrat d'API (docs/contrat-api.md) servies par le moteur de données : métadonnées, document OpenAPI,
-/// données, conditions d'affichage, fichiers, API déclarées, sonde de santé. Les routes du workflow (transitions,
-/// tâches, notifications) viennent avec le moteur de processus.
+/// données, transitions, tâches, notifications, conditions d'affichage, fichiers, API déclarées, sonde de santé.
 /// </summary>
 public sealed class ApiDefar
 {
@@ -77,6 +76,27 @@ public sealed class ApiDefar
             moteur.Supprimer(q.Utilisateur, Ref(q), q.Variable("id"));
             return Reponse.Vide();
         });
+        r.Ajouter("POST", entite + "/{id}/transitions/{transition}", q =>
+        {
+            var reference = Ref(q, connue: true);
+            return Reponse.Json(moteur.Processus.Declencher(q.Utilisateur, reference, q.Variable("id"), q.Variable("transition"), CorpsTransition(q)));
+        });
+        r.Ajouter("POST", entite + "/{id}/transitions/{transition}/validate", q =>
+        {
+            var reference = Ref(q, connue: true);
+            return Reponse.Json(moteur.Processus.ValiderTransition(q.Utilisateur, reference, q.Variable("id"), q.Variable("transition"), CorpsTransition(q)));
+        });
+
+        r.Ajouter("GET", "/api/tasks", q => Reponse.Json(moteur.Processus.Taches(q.Utilisateur, q.Parametre("page"), q.Parametre("size"))));
+        r.Ajouter("GET", "/api/tasks/count", q => Reponse.Json(moteur.Processus.CompterTaches(q.Utilisateur)));
+        r.Ajouter("GET", "/api/notifications", q =>
+            Reponse.Json(moteur.Processus.Notifications(q.Utilisateur, q.Parametre("page"), q.Parametre("size"), q.Parametre("unread") == "true")));
+        r.Ajouter("GET", "/api/notifications/count", q => Reponse.Json(moteur.Processus.CompterNotifications(q.Utilisateur)));
+        r.Ajouter("POST", "/api/notifications/{id}/read", q =>
+        {
+            moteur.Processus.MarquerLue(q.Utilisateur, q.Variable("id"));
+            return Reponse.Vide();
+        });
         r.Ajouter("GET", entite + "/{id}/{relation}", q =>
             Reponse.Json(moteur.ListerRelation(q.Utilisateur, Ref(q), q.Variable("id"), q.Variable("relation"), ParametresListe.Depuis(q.Parametres))));
 
@@ -101,6 +121,17 @@ public sealed class ApiDefar
     /// <summary>Corps d'une écriture : un objet JSON (absent, ou autre chose : <c>400</c>), contrôlé avant les droits.</summary>
     private static JsonObject CorpsObjet(Requete q) =>
         q.Json() as JsonObject ?? throw ErreurMoteur.Requete("le corps de la requête est un objet JSON");
+
+    /// <summary>
+    /// Corps d'une transition : absent ou <c>null</c> vaut <c>{}</c> ; autre chose qu'un objet : <c>400</c>, contrôlé
+    /// après l'entité et avant les droits (comme la référence ; écart de spécification 36).
+    /// </summary>
+    private static JsonObject? CorpsTransition(Requete q) => q.Json() switch
+    {
+        null => null,
+        JsonObject o => o,
+        _ => throw ErreurMoteur.Requete("le corps d'une transition est un objet { values, _version }"),
+    };
 
     // ------------------------------------------------------------------ fichiers
 
@@ -203,8 +234,12 @@ public sealed class ApiDefar
             case "delete":
                 moteur.Supprimer(session, api.Entity!, recordId!);
                 return Reponse.Vide();
+            case "transition":
+                return Reponse.Json(Restreindre(moteur.Processus.Declencher(session, api.Entity!, recordId!, api.Transition!, CorpsTransition(q)), champs));
+            case "custom":
+                return Reponse.Json(moteur.Processus.AppelerApi(session, api, q.Json()));
             default:
-                throw ErreurMoteur.NonImplemente($"l'opération {api.Operation} des API déclarées n'est pas encore prise en charge par ce socle (moteur de processus)");
+                throw ErreurMoteur.NonImplemente($"opération d'API inconnue : {api.Operation}");
         }
     }
 

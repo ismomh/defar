@@ -4,11 +4,12 @@
 # salles.sh), envoie les mêmes requêtes aux deux (cibles/spring-react/outils/comparer-reference.mjs, commun aux
 # cibles), puis les arrête. Demande la grappe PostgreSQL locale (démarrée par essai-gestion-salles.sh).
 #
-#   outils/comparer-avec-reference.sh [--sans-construire] [--details] [--avec-processus]
+#   outils/comparer-avec-reference.sh [--sans-construire] [--details] [--sans-processus]
 #
 # Par défaut, la comparaison passe --messages-libres (les messages par défaut ne sont pas garantis mot pour mot,
-# docs/contrat-api.md, « Erreurs ») et --sans-processus (le moteur de processus arrive à l'étape 3) ;
-# --avec-processus retire ce dernier.
+# docs/contrat-api.md, « Erreurs ») et compare aussi le processus (transitions, circuits, tâches, notifications,
+# échéances, événements : étape 3) ; --sans-processus le laisse de côté. --avec-processus, l'ancien réglage, est
+# admis et ne change plus rien.
 set -euo pipefail
 
 CIBLE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,12 +19,13 @@ JOURNAUX="${DEFAR_JOURNAUX:-$(mktemp -d)}"
 PORT_REFERENCE="${DEFAR_PORT_REFERENCE:-18300}"
 PORT_SOCLE="${DEFAR_ESSAI_PORT:-18301}"
 ESSAI=()
-OPTIONS=(--messages-libres --sans-processus)
+OPTIONS=(--messages-libres)
 for argument in "$@"; do
   case "$argument" in
     --sans-construire) ESSAI=(--sans-construire) ;;
     --details) OPTIONS+=(--details) ;;
-    --avec-processus) OPTIONS=("${OPTIONS[@]/--sans-processus}") ;;
+    --avec-processus) ;;
+    --sans-processus) OPTIONS+=(--sans-processus) ;;
     *) echo "argument inconnu : $argument" >&2; exit 2 ;;
   esac
 done

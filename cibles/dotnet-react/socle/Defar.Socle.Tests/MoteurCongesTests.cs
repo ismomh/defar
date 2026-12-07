@@ -124,7 +124,9 @@ public class MoteurCongesTests : IClassFixture<Conges>
     [Fact]
     public void Hors_essai_une_partie_absente_est_une_erreur_500()
     {
-        using var production = new ApplicationDeTest(app.Modele, app.Essai, "defar_moteur_conges_production", modeEssai: false);
+        // Les autres parties sont là (le chargement ouvre des circuits, dont l'approbateur est rh-socle:managerOf).
+        using var production = new ApplicationDeTest(app.Modele, app.Essai, "defar_moteur_conges_production",
+            IlotsDesExemples.Pour(app.Modele, "conges:entities.DemandeConge.attributes.joursOuvres"), modeEssai: false);
         var refus = Refus(() => production.Moteur.Lister(production.Persona("khady"), Demande, new()));
         Assert.Equal((500, "not-implemented"), (refus.Statut, refus.Code));
         Assert.Contains("conges:entities.DemandeConge.attributes.joursOuvres", refus.Detail);

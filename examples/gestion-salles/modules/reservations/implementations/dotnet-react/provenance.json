@@ -7,5 +7,14 @@
     "empreinte": "20ed0fd2379fb20a53abecf0a399b1bf678f06d4e0595ef93331d8e946ec1b65",
     "relecture": null,
     "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
+  },
+  "reservations:subscriptions.liberer-salles-agent-parti": {
+    "auteur": "agent de code",
+    "commande": "à la main, hors atelier (chantier dotnet-react, étape 3)",
+    "date": "2026-12-07T14:32:39.000Z",
+    "essais": 1,
+    "empreinte": "099f2fc55dad903827e066ad722ca91556bb217212211f645235ee415d5715c9",
+    "relecture": null,
+    "note": "Portage de l'implémentation de référence (implementations/reference). Hors atelier : les scénarios tenus à l'écart n'étaient pas cachés à l'auteur ; à reprendre par npm run implementer -- --cible dotnet-react à l'étape 4."
   }
 }

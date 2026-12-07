@@ -127,4 +127,27 @@ public static partial class Temps
     }
 
     private static int Entier(string s) => int.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture);
+
+    [GeneratedRegex(@"^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex MotifDuree();
+
+    /// <summary>
+    /// Durée ISO 8601 en nombres entiers (années, mois, semaines, jours, heures, minutes, secondes), aux durées
+    /// fixes : un mois vaut 30 jours, une année 365 (docs/execution.md, « Horloge »). <c>null</c> si illisible.
+    /// </summary>
+    public static Duration? LireDuree(string texte)
+    {
+        var m = MotifDuree().Match(texte);
+        if (!m.Success || texte == "P" || texte.EndsWith('T')) return null;
+        long N(int g) => m.Groups[g].Success ? long.Parse(m.Groups[g].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
+        try
+        {
+            return Duration.FromDays(checked(N(1) * 365 + N(2) * 30 + N(3) * 7 + N(4)))
+                   + Duration.FromHours(N(5)) + Duration.FromMinutes(N(6)) + Duration.FromSeconds(N(7));
+        }
+        catch (OverflowException)
+        {
+            return null;
+        }
+    }
 }

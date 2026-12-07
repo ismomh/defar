@@ -189,6 +189,31 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
         else courant.Value.ApresValidation.Add(action);
     }
 
+    private int pointsDeReprise;
+
+    /// <summary>
+    /// Exécute <paramref name="travail"/> derrière un point de reprise de la transaction courante : une erreur annule
+    /// ses seules écritures (puis est relevée), le reste de la transaction continue (réactions aux événements).
+    /// </summary>
+    public void PointDeReprise(Action travail)
+    {
+        var etat = Actif;
+        var nom = $"reprise_{Interlocked.Increment(ref pointsDeReprise)}";
+        etat.Transaction.Save(nom);
+        var actions = etat.ApresValidation.Count;
+        try
+        {
+            travail();
+            etat.Transaction.Release(nom);
+        }
+        catch
+        {
+            etat.Transaction.Rollback(nom);
+            etat.ApresValidation.RemoveRange(actions, etat.ApresValidation.Count - actions);
+            throw;
+        }
+    }
+
     // ------------------------------------------------------------------ requêtes
 
     public NpgsqlCommand Commande(string sql, IEnumerable<ParametreSql>? parametres = null)

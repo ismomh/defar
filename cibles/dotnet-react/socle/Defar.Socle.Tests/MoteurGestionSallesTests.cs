@@ -142,7 +142,8 @@ public class MoteurGestionSallesTests : IClassFixture<GestionSalles>
         Assert.Equal(["id", "_display"], r.O("salle").Keys.ToList());
         Assert.Equal(new Objet { ["login"] = null, ["label"] = "Système" }, r.O("_audit")["createdBy"], new ComparateurJson());
         Assert.Equal("2027-01-04T08:00:00Z", r.O("_audit")["createdAt"]);
-        Assert.Equal(new List<object?>(), r.O("_allowed")["transitions"]);
+        // Fatou, gestionnaire, peut annuler la réservation validée ; aucun circuit n'est ouvert.
+        Assert.Equal(new List<object?> { "annuler" }, r.O("_allowed")["transitions"]);
         Assert.Null(r["_approval"]);
         // oneToMany sans composition : absent de l'enregistrement, lu par la liste liée.
         var salle = M.Lire(Fatou, Salle, app.Id(Salle, "nom", "Baobab"));

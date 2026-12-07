@@ -56,9 +56,14 @@ autre que le socle. Elle reprend exactement le comportement de l'implémentation
   condition: 'Implémente IIlotCondition : bool Evaluer(ContexteIlot contexte).',
   computation: 'Implémente IIlotCalcul : object? Calculer(ContexteIlot contexte) — la valeur du type de l\'attribut (decimal pour un nombre), ou null.',
   filter: 'Implémente IIlotFiltre : JsonNode? Filtre(ContexteIlot contexte) — une expression JSON Logic du sous-ensemble traduisible, ou false (ou null) pour ne rien montrer.',
-  approver: 'Usage du moteur de processus (étape 3 du chantier) : interface IIlotApprobateur à venir.',
-  reaction: 'Usage du moteur de processus (étape 3 du chantier) : interface IIlotReaction à venir.',
-  api: 'Usage du moteur de processus (étape 3 du chantier) : interface IIlotApi à venir.',
+  approver: `Implémente IIlotApprobateur : object? Approbateurs(ContexteIlot contexte) — un ou plusieurs utilisateurs : enregistrement
+de l'entité des utilisateurs (le dictionnaire reçu), identifiant de connexion, ou liste de ceux-ci ; null : personne.`,
+  reaction: `Implémente IIlotReaction : void Reagir(ContexteIlot contexte). Charge (IReadOnlyDictionary : la charge utile de
+l'événement) et Evenement ({ name, version, at, record }). Donnees écrit aussi : Creer(entité, valeurs), Modifier(entité, id,
+valeurs), Supprimer(entité, id), Transition(entité, id, transition, valeurs?), au nom du système, validés comme toute écriture,
+dans la transaction de la réaction. Une exception fait échouer la réaction : ses écritures sont annulées et l'échec consigné.`,
+  api: `Implémente IIlotApi : object? Appeler(ContexteIlot contexte). Entree : le corps de l'appel (dictionnaire). Donnees écrit
+comme pour une réaction (Creer, Modifier, Supprimer, Transition). Rend la réponse (dictionnaire, liste ou valeur JSON).`,
 };
 
 /** Lance dotnet ; sa sortie n'est montrée qu'en cas d'échec. */

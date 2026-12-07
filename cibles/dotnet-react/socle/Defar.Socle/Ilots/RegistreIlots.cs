@@ -38,13 +38,16 @@ public sealed class RegistreIlots
         Essai = essai;
     }
 
-    /// <summary>Interface attendue pour un usage, ou <c>null</c> si l'usage relève du moteur de processus (étape 3).</summary>
+    /// <summary>Interface attendue pour un usage, ou <c>null</c> pour un usage inconnu.</summary>
     public static Type? InterfaceDe(string usage) => usage switch
     {
         "validation" => typeof(IIlotValidation),
         "condition" => typeof(IIlotCondition),
         "computation" => typeof(IIlotCalcul),
         "filter" => typeof(IIlotFiltre),
+        "approver" => typeof(IIlotApprobateur),
+        "reaction" => typeof(IIlotReaction),
+        "api" => typeof(IIlotApi),
         _ => null,
     };
 

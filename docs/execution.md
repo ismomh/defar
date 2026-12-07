@@ -242,7 +242,7 @@ Contrôles, dans l'ordre (identiques à ceux du contrat) :
    - sinon : le droit de modifier l'enregistrement.
 5. `_version` (`409`, `conflict`), si fourni et si l'entité a le verrouillage optimiste.
 6. Garde `when` fausse (`409`, `transition-not-available` ; si la garde est exactement `{ "rule": réf }`, le message de la règle et `errors: [{ path: "", code: "rule", rule }]`).
-7. `values` : lecture comme une écriture (`400`, `422` `format`) ; un attribut hors de `requires` est refusé (`400`).
+7. `values` : lecture comme une écriture ; une valeur mal formée est refusée seule (`422` `format`), avant tout le reste ; puis un attribut bien formé hors de `requires` est refusé (`400`, « « x » n'est pas attendu par la transition « L » »). Le corps lui-même (absent ou `null` : `{}` ; autre chose qu'un objet : `400`) est contrôlé avant l'étape 1, après l'entité inconnue.
 8. Attributs exigés (`requires`) vides, valeur reçue ou valeur enregistrée (`422`, `required`).
 
 Puis :

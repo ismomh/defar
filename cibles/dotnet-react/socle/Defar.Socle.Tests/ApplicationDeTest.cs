@@ -36,6 +36,7 @@ public sealed class ApplicationDeTest : IDisposable
         source = constructeur.Build();
         var registre = RegistreIlots.Depuis(modele, ilots ?? new Dictionary<string, object>(), modeEssai, integrees: [MoteurDonnees.AttenteDecision]);
         Moteur = new MoteurDonnees(modele, new Magasin(modele, source), registre);
+        Processus.MoteurProcessus.Installer(Moteur);
         Reinitialiser();
     }
 

@@ -31,6 +31,9 @@ public sealed class Operation
 
     public MoteurDonnees Moteur { get; }
     public Session Session { get; }
+
+    /// <summary>Mémoire de l'appel pour le moteur de processus (circuits lus) ; vidée par <see cref="Oublier"/>.</summary>
+    internal Dictionary<string, object?> Memo { get; } = new(StringComparer.Ordinal);
     public Instant Maintenant { get; }
     public ModeleResolu Modele => Moteur.Modele;
     public Magasin Magasin => Moteur.Magasin;
@@ -120,6 +123,7 @@ public sealed class Operation
     {
         vues.Clear();
         parLogin.Clear();
+        Memo.Clear();
         utilisateurLu = false;
         utilisateur = null;
         contexte = null;
@@ -182,10 +186,11 @@ public sealed class Operation
 
     // ------------------------------------------------------------------ règles et parties à implémenter
 
-    public ContexteIlot ContexteIlot(string element, IReadOnlyDictionary<string, object?>? enregistrement, IReadOnlyDictionary<string, object?> parametres) =>
-        new(element, enregistrement, parametres, new DonneesIlot(this, element),
+    public ContexteIlot ContexteIlot(string element, IReadOnlyDictionary<string, object?>? enregistrement, IReadOnlyDictionary<string, object?> parametres,
+        bool ecriture = false, IReadOnlyDictionary<string, object?>? charge = null, IReadOnlyDictionary<string, object?>? evenement = null, object? entree = null) =>
+        new(element, enregistrement, parametres, new DonneesIlot(this, element, ecriture),
             Temps.EcrireInstant(Maintenant), Temps.EcrireDate(Aujourdhui),
-            Session.EstSysteme ? null : EnregistrementUtilisateur, Session.RolesModule);
+            Session.EstSysteme ? null : EnregistrementUtilisateur, Session.RolesModule, charge, evenement, entree);
 
     /// <summary>Appel d'une règle « à implémenter » par l'évaluateur (opérateur <c>rule</c>).</summary>
     private object? AppelerRegle(Regle regle, IReadOnlyDictionary<string, object?> parametres, object? donnees, ContexteEvaluation contexteAppel)
@@ -207,9 +212,10 @@ public sealed class Operation
                 var (expr, params_) = ExpressionDeFiltre(filtre);
                 return Evaluateur.Verite(Evaluateur.Evaluer(expr, donnees, contexteAppel, params_));
             }
+            case "approver":
+                // Absente à l'essai : personne.
+                return Moteur.Ilots.Obtenir<IIlotApprobateur>(element) is { } a ? Normaliser(a.Approbateurs(ContexteIlot(element, vue, parametres))) : null;
             default:
-                // Approbateurs (usage approver) : moteur de processus, étape 3. Sans lui, personne.
-                if (Moteur.Ilots.EstImplementee(element)) throw ErreurMoteur.NonImplemente($"la partie « {element} » (usage {regle.Usage}) demande le moteur de processus");
                 Moteur.Ilots.Obtenir<object>(element);
                 return null;
         }
@@ -256,9 +262,72 @@ public sealed class Operation
     }
 }
 
-/// <summary>Données vues par une partie à implémenter : vues sans droits, enregistrements vivants.</summary>
-internal sealed class DonneesIlot(Operation operation, string element) : IDonneesIlot
+/// <summary>
+/// Données vues par une partie à implémenter : vues sans droits, enregistrements vivants. Une réaction ou une API
+/// (<paramref name="ecriture"/>) écrit aussi, au nom du système, dans la transaction de l'appel.
+/// </summary>
+internal sealed class DonneesIlot(Operation operation, string element, bool ecriture = false) : IDonneesIlot
 {
+    private MoteurDonnees Moteur => operation.Moteur;
+
+    private T Ecrire<T>(Func<Operation, T> travail)
+    {
+        if (!ecriture) throw new InvalidOperationException("les écritures ne sont permises qu'à une réaction ou à une API");
+        try
+        {
+            return Moteur.Executer(Session.Systeme, travail);
+        }
+        finally
+        {
+            operation.Oublier();
+        }
+    }
+
+    private static JsonObject Corps(IReadOnlyDictionary<string, object?>? valeurs)
+    {
+        var corps = new JsonObject();
+        foreach (var (cle, valeur) in valeurs ?? new Dictionary<string, object?>())
+            corps[cle] = Valeurs.VersJson(valeur switch
+            {
+                Vue v => v.Id,
+                IReadOnlyList<object?> l => l.Select(x => x is Vue w ? w.Id : x).ToList(),
+                _ => Operation.Normaliser(valeur),
+            });
+        return corps;
+    }
+
+    public IReadOnlyDictionary<string, object?> Creer(string entite, IReadOnlyDictionary<string, object?> valeurs) => Ecrire(op =>
+    {
+        var e = op.EntiteDePartie(element, entite);
+        var id = Moteur.CreerDans(op, e, Corps(valeurs));
+        op.Oublier();
+        return (IReadOnlyDictionary<string, object?>)op.Vue(e, id)!;
+    });
+
+    public IReadOnlyDictionary<string, object?> Modifier(string entite, string id, IReadOnlyDictionary<string, object?> valeurs) => Ecrire(op =>
+    {
+        var e = op.EntiteDePartie(element, entite);
+        Moteur.ModifierDans(op, e, id, Corps(valeurs));
+        op.Oublier();
+        return (IReadOnlyDictionary<string, object?>)op.Vue(e, id)!;
+    });
+
+    public void Supprimer(string entite, string id) => Ecrire<object?>(op =>
+    {
+        Moteur.SupprimerDans(op, op.EntiteDePartie(element, entite), id);
+        return null;
+    });
+
+    public IReadOnlyDictionary<string, object?> Transition(string entite, string id, string transition, IReadOnlyDictionary<string, object?>? valeurs = null) => Ecrire(op =>
+    {
+        var e = op.EntiteDePartie(element, entite);
+        var corps = new JsonObject();
+        if (valeurs is not null) corps["values"] = Corps(valeurs);
+        Moteur.Processus.DeclencherDans(op, e, id, transition, corps);
+        op.Oublier();
+        return (IReadOnlyDictionary<string, object?>)op.Vue(e, id)!;
+    });
+
     public IReadOnlyDictionary<string, object?>? Lire(string entite, string id) => operation.Vue(operation.EntiteDePartie(element, entite), id);
 
     public IReadOnlyList<IReadOnlyDictionary<string, object?>> Chercher(string entite, JsonNode? filtre = null, string? tri = null, int? limite = null)

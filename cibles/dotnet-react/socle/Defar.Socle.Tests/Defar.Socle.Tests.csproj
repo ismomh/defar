@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Defar.Socle\Defar.Socle.csproj" />
+    <ProjectReference Include="..\Defar.Ilots.Exemples\Defar.Ilots.Exemples.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -193,7 +193,7 @@ Suppression : refusée (`409`, `in-use`) si un autre enregistrement vivant y fai
 | `GET /api/tasks` | Étapes d'approbation en attente pour l'utilisateur courant (`page`, `size`), les plus anciennes d'abord |
 | `GET /api/tasks/count` | `{ "count": 3 }` |
 
-Corps d'une transition : `{ "values": { "commentaire": "Salle indisponible" }, "_version": 3 }`. `values` ne porte que les attributs exigés par la transition (`requires`) ; ils sont enregistrés avec elle. Tout autre attribut est refusé (`400`).
+Corps d'une transition : `{ "values": { "commentaire": "Salle indisponible" }, "_version": 3 }`. `values` ne porte que les attributs exigés par la transition (`requires`) ; ils sont enregistrés avec elle. Tout autre attribut est refusé (`400`). Un corps absent ou `null` vaut `{}` ; un corps qui n'est pas un objet est refusé (`400`), après l'entité inconnue (`404`) et avant les droits.
 
 Contrôles, dans l'ordre : droit sur l'entité (`403`) puis enregistrement visible (`404`) ; transition connue (`404`) ; état de départ (`409`, `transition-not-available` ; le message ne nomme l'état que pour qui lit l'attribut d'état, sinon « … n'est pas possible dans l'état actuel ») ; permission (`403`, `transition-forbidden`) ; `_version` (`409`, `conflict`) ; garde `when` (`409`, `transition-not-available`, avec la règle en cause dans `errors`) ; attributs exigés renseignés (`422`) ; puis validation de l'enregistrement dans son nouvel état (`422`).
 
@@ -417,7 +417,7 @@ Un profil d'exécution réservé aux essais et à la vérification (**jamais act
 | `POST /api/essai/resoudre` `{ "entity", "key" }` | Identifiant de l'enregistrement qui a cette clé métier → `{ "entity", "id" }` (`404` sinon). La clé est comparée sous sa forme canonique (`5` et `"5"` pour un entier, `AAAA-MM-JJ` pour une date) |
 | `GET /api/essai/horloge` | Lit l'horloge sans la changer → `{ "instant", "frozen" }` (`frozen` : figée ; sinon elle suit l'heure réelle) |
 | `POST /api/essai/horloge` `{ "instant" }` ou `{ "avancer": "P1D" }` | Fige l'horloge à un instant (`null` ou absent, `{}` : la libère) ou l'avance d'une durée (composantes entières seulement : `PT1.5S` est refusé, `400`), puis traite les échéances (relances, escalades) → `{ "instant", "frozen" }` |
-| `POST /api/essai/evenement` `{ "event", "payload", "record"? }` | Émet un événement comme le ferait un tiers, et le livre → `202` `{ "id" }` |
+| `POST /api/essai/evenement` `{ "event", "payload", "record"? }` | Émet un événement comme le ferait un tiers, et le livre → `202` `{ "id" }`. Événement inconnu ou absent : `404`, d'abord ; `payload` absent vaut `{}`, `null` ou autre chose qu'un objet est refusé (`400`), un champ qui n'est pas déclaré par l'événement aussi (`400`) ; `record`, s'il est présent, est un texte (`400` sinon) |
 | `POST /api/essai/observer` `{ "entity", "id", "paths" }` | Valeurs d'un enregistrement **sans contrôle de droits** → `{ "exists", "values": { chemin: valeur }, "awaiting": [identifiants de connexion des approbateurs attendus] }` ; un enregistrement lié y figure comme `{ "id", "key", "_display" }` |
 | `GET /api/essai/evenements?depuis=n` | Événements émis depuis la réinitialisation, à partir du rang `n` → `{ "items": [{ "id", "event", "version", "entity", "record", "payload", "at" }], "total" }` |
 | `GET /api/essai/notifications?depuis=n` | Notifications produites → `{ "items": [{ "id", "to", "template", "label", "channels", "subject", "body", "entity", "record", "screen", "at" }], "total" }` (`to` : identifiant de connexion) |

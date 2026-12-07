@@ -202,7 +202,7 @@ public sealed partial class MoteurDonnees
         var o = new Objet { ["id"] = vue.Id, ["_display"] = vue["_display"] };
         Techniques(op, entite, vue, o);
         var modifiable = EtatModifiable(entite, vue.Enregistrement);
-        var (transitions, indisponibles) = Processus.Permissions(op, entite, vue, acces.PeutModifier);
+        var (transitions, indisponibles) = Processus.Permissions(op, entite, vue, acces);
         o["_allowed"] = new Objet
         {
             ["update"] = acces.PeutModifier && modifiable,
