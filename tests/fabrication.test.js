@@ -14,6 +14,7 @@ import { creerApi } from '../src/execution/api.js';
 import { chargerImplementations } from '../src/execution/implementations.js';
 import { transportLocal } from '../src/execution/scenarios.js';
 import { fabriquer, RANGS } from '../src/fabrication/chaine.js';
+import { cibleDeReference } from '../src/fabrication/cibles.js';
 import { bonEnMarkdown } from '../src/fabrication/bon.js';
 import { jouerControles, rapportControles } from '../src/fabrication/controles.js';
 import { implementer, ordonnerParDependances } from '../src/fabrication/implementer.js';
@@ -118,6 +119,22 @@ describe('chaîne de fabrication', () => {
     assert.deepEqual(statuts(bon), ['réussi', 'réussi', 'non exécuté', 'non exécuté', 'non exécuté', 'non exécuté']);
     assert.equal(bon.verdict, 'incomplet');
     assert.ok(bonEnMarkdown(bon).includes('Non vérifiées : le rang 5 n\'a pas été exécuté.'));
+  });
+
+  test('une migration de la base qui attend une décision est une réserve du bon (l\'application ne démarrerait pas en production)', async () => {
+    // Relecture adverse de dotnet-react, étape 4 : les cibles rendent les décisions en attente de la migration
+    // (assembler → { migration: { aDecider } }), que le bon taisait.
+    const decision = 'table « reservations_salle » : type de « capacite » changé (bigint → numeric)';
+    const cible = {
+      ...cibleDeReference,
+      async assembler(options) {
+        return { ...(await cibleDeReference.assembler(options)), migration: { fichier: 'V2__version_0_2_0.sql', aDecider: [decision] } };
+      },
+    };
+    const c = copie('migration-a-decider');
+    const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue, cible, sortie: c.sortie, jusquA: 2 });
+    assert.equal(bon.rangs[2].statut, 'réussi');
+    assert.ok(bon.reserves.some((r) => r.includes('V2__version_0_2_0.sql') && r.includes(decision) && r.includes('À DÉCIDER')), bon.reserves.join('\n'));
   });
 
   test('une cible inconnue échoue au rang 2', async () => {

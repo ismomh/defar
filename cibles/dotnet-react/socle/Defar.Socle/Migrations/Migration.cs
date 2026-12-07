@@ -16,7 +16,7 @@ public sealed record BilanMigration(bool Ecrite, string Sql, int Automatiques, I
 /// dotnet-react) : la première version crée le schéma complet ; une version suivante compare le schéma déduit du
 /// modèle de la dernière migration à celui du modèle courant. Ce qui ajoute ou relâche est appliqué d'office
 /// (tables, colonnes, index, clés étrangères, codes d'énumération ajoutés, obligation retirée) ; ce qui pourrait
-/// détruire ou refuser des données reste en commentaire <c>-- À DÉCIDER : …</c> avec le SQL proposé, pour qu'un
+/// détruire ou refuser des données (dont un index unique posé sur une colonne qui existait) reste en commentaire <c>-- À DÉCIDER : …</c> avec le SQL proposé, pour qu'un
 /// humain le tranche en éditant la migration avant de la livrer (l'exécutant refuse une migration non tranchée).
 /// </summary>
 public static class Migration
@@ -152,10 +152,24 @@ public static class Migration
 
         var indexAvant = avant.Index.ToDictionary(i => i.Nom, StringComparer.Ordinal);
         var indexApres = apres.Index.ToDictionary(i => i.Nom, StringComparer.Ordinal);
+        // Un index unique posé sur une colonne qui existait (attribut devenu unique, filtre des vivants changé) serait
+        // refusé si des lignes portent la même valeur, comme un code retiré : à décider, avec le retrait de l'index qu'il
+        // remplace sous le même nom. Sur une colonne nouvelle (vide), il s'applique d'office.
+        bool UniqueSurColonneExistante(IndexSql i) => i.Unique && anciennes.ContainsKey(i.Colonne);
         foreach (var i in avant.Index.Where(i => !indexApres.TryGetValue(i.Nom, out var n) || n != i))
-            if (nouvelles.ContainsKey(i.Colonne)) index.Add($"DROP INDEX {G(i.Nom)}");
+            if (nouvelles.ContainsKey(i.Colonne) && !(indexApres.TryGetValue(i.Nom, out var n) && UniqueSurColonneExistante(n)))
+                index.Add($"DROP INDEX {G(i.Nom)}");
         foreach (var i in apres.Index.Where(i => !indexAvant.TryGetValue(i.Nom, out var a) || a != i))
-            index.Add(SchemaSql.CreationIndex(apres.Nom, i));
+        {
+            if (!UniqueSurColonneExistante(i))
+            {
+                index.Add(SchemaSql.CreationIndex(apres.Nom, i));
+                continue;
+            }
+            var remplace = indexAvant.ContainsKey(i.Nom);
+            decider($"table « {apres.Nom} » : « {i.Colonne} » devient unique (refusé si des lignes portent la même valeur)",
+                remplace ? [$"DROP INDEX {G(i.Nom)}", SchemaSql.CreationIndex(apres.Nom, i)] : [SchemaSql.CreationIndex(apres.Nom, i)]);
+        }
 
         var clesAvant = avant.ClesEtrangeres.ToDictionary(k => k.Nom, StringComparer.Ordinal);
         var clesApres = apres.ClesEtrangeres.ToDictionary(k => k.Nom, StringComparer.Ordinal);

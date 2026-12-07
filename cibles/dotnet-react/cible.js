@@ -170,7 +170,29 @@ function ecrireMigrations({ historique, modeleResolu }) {
     : outilMigrations(['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier]);
   if (bilan.ecrite) copyFileSync(modeleResolu, join(historique, `V${numero}.modele.json`));
   const versions = readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
-  return { fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: bilan.aDecider, versions };
+  // Les décisions en attente de tout l'historique, pas seulement de la migration écrite à l'instant : une migration
+  // d'une fabrication précédente, encore non tranchée, arrêterait de même la production.
+  return { fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: decisionsEnAttente(historique), versions };
+}
+
+/** Marque d'une décision en attente dans une migration (Defar.Socle.Migrations.ExecutantMigrations.MarqueADecider). */
+const MARQUE_A_DECIDER = '-- À DÉCIDER :';
+
+/**
+ * Décisions encore en attente dans l'historique des migrations : une ligne `<fichier> : <raison>` par marque
+ * `-- À DÉCIDER :` restante (l'exécutant du socle refuse d'appliquer une telle migration).
+ * @param {string} historique dossier des migrations
+ * @returns {string[]}
+ */
+export function decisionsEnAttente(historique) {
+  if (!existsSync(historique)) return [];
+  return readdirSync(historique)
+    .filter((f) => /^V\d+__.*\.sql$/.test(f))
+    .sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]))
+    .flatMap((f) => readFileSync(join(historique, f), 'utf8').normalize('NFC').split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith(MARQUE_A_DECIDER))
+      .map((l) => `${f} : ${l.slice(MARQUE_A_DECIDER.length).trim()}`));
 }
 
 /** Îlots C# d'un module : `<module>/implementations/dotnet-react/**.cs`. */

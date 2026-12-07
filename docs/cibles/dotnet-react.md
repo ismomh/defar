@@ -136,6 +136,7 @@ Variables d'environnement, ou section `Defar` de `appsettings.json` :
 | `DEFAR_OIDC_CLIENT_ID`, `DEFAR_OIDC_SCOPE` | —, `openid profile` | client public et portée de l'interface web (servis par `/api/meta/public`) |
 | `DEFAR_OIDC_JWK_SET_URI` | découverte OIDC | clés de l'émetteur (`https:` ou fichier JWKS `file:`) |
 | `DEFAR_OIDC_AUDIENCES` | — | audiences admises ; vide : non contrôlée |
+| `DEFAR_OIDC_TOLERANCE` | `60s` | écart d'horloge toléré sur les dates des jetons (`90s`, `2m`, `PT1M`), comme `spring-react` |
 | `DEFAR_CORS_ORIGINES` | — | origines admises hors essai |
 | `Defar__AppliquerMigrations`, `Defar__VerifierBase` | `true`, `true` | migrations au démarrage, comparaison de la base au modèle |
 | `Defar__Annuaire__<n>__Login`, `…__Libelle`, `…__Roles__<m>` | — | personnes connues de l'annuaire avant leur premier appel |
@@ -157,15 +158,21 @@ le modèle qu'elle sert (`V<n>.modele.json`, à ne pas éditer).
 - Ce qui ajoute ou relâche est appliqué d'office : tables, colonnes facultatives ou à défaut, index, clés
   étrangères, codes d'énumération ajoutés, obligation retirée.
 - Ce qui pourrait détruire ou refuser des données reste en commentaire `-- À DÉCIDER : <raison>`, avec le SQL
-  proposé : colonne ou table retirée (avec l'indice d'un renommage), type changé, obligation ajoutée, code retiré,
-  défaut ou collation changés. On tranche **avant** de livrer, en remplaçant chaque ligne par le SQL retenu ou
-  par `-- DÉCIDÉ : …`. Une migration qui porte encore une ligne `-- À DÉCIDER :` n'est pas appliquée : le
-  démarrage est refusé (proposition de cette cible, pas encore reprise par `spring-react`, voir
-  `AVANCEMENT.md`).
+  proposé : colonne ou table retirée (avec l'indice d'un renommage), type changé, code retiré, attribut existant
+  devenu unique (refusé si des lignes portent la même valeur ; un index unique sur une colonne nouvelle s'applique
+  d'office), défaut ou collation changés, obligation ajoutée à une table du système (les colonnes du modèle restent
+  facultatives en base : l'obligation est jugée par le moteur). On tranche **avant** de livrer, en remplaçant
+  chaque ligne par le SQL retenu ou par `-- DÉCIDÉ : …`. Une migration qui porte encore une ligne `-- À DÉCIDER :`
+  n'est pas appliquée : le démarrage est refusé (proposition de cette cible, pas encore reprise par `spring-react`,
+  voir `AVANCEMENT.md`).
 - Au démarrage (hors essai), l'exécutant applique les migrations en attente dans l'ordre, sous verrou
   consultatif, dans la table `defar_migration` (empreinte SHA-256) : une migration modifiée après application,
   manquante ou hors d'ordre arrête le démarrage. Puis la base est comparée au modèle (tables, colonnes, types,
   obligation, codes, index uniques, clés étrangères, collation) ; un écart arrête le démarrage avec sa liste.
+- La fabrication liste les décisions en attente de tout l'historique (`fabrication.json`, `aDecider`) et le bon de
+  livraison en fait des réserves (`docs/fabrication.md`, « Cibles »).
+- Le mode essai, qui recrée son schéma à chaque démarrage, refuse un schéma qui porte la table `defar_migration`
+  (celui d'une base de production).
 
 L'historique tient dans `defar_migration` (le socle Java emploie la table de Flyway) : une base ne passe donc pas
 d'une cible à l'autre sans reprise de cette table ; le reste du schéma est le même.
@@ -226,7 +233,7 @@ Chiffres du 7 décembre 2026 (détail et commandes : `AVANCEMENT.md`) :
 
 | Vérification | Commande | Résultat |
 |---|---|---|
-| Tests du socle (vecteurs d'expressions, de filtres en mémoire et sur PostgreSQL, d'agrégats, de calendrier ; moteur, API, processus, migrations, hôte de production OIDC, concurrence) | `cibles/dotnet-react/outils/tester.sh` | 1023 tests, 0 échec, 0 ignoré |
+| Tests du socle (vecteurs d'expressions, de filtres en mémoire et sur PostgreSQL, d'agrégats, de calendrier ; moteur, API, processus, migrations, hôte de production OIDC dont jetons forgés, concurrence) | `cibles/dotnet-react/outils/tester.sh` | 1048 tests, 0 échec, 0 ignoré |
 | Scénarios des trois exemples | `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` | gestion-salles 22/22, suivi-achats 45/45, conges 26/26 |
 | Chaîne de fabrication, rangs 0 à 5 | `npm run fabriquer -- examples/<app> --catalogue examples/catalogue --cible dotnet-react --sortie …` | « conforme avec réserves » sur les trois ; rang 4 : 591/591, 1407/1407, 889/889 ; réserves venues des projets (catalogue, hypothèses de `conges`) |
 | Comparaison différentielle avec l'oracle, avec et sans processus | `outils/comparer-avec-reference.sh <app> [--sans-processus]` | aucun écart non expliqué sur les six passes : 4991, 12803 et 6784 requêtes avec processus ; écarts expliqués : messages par défaut (non garantis mot pour mot), tris sur l'identifiant (opaque) |

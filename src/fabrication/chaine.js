@@ -3,7 +3,7 @@
 // non exécuté compte comme non vérifié, et le bon le dit.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { chargerProjet } from '../projet.js';
 import { verifierProjet } from '../validateur.js';
 import { resoudreProjet } from '../resolution.js';
@@ -161,6 +161,16 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     const chrono = async (nom, fn) => { const t = performance.now(); const r = await fn(); etapes[nom] = Math.round(performance.now() - t); return r; };
     const dossier = sortie ? join(sortie, 'application') : null;
     const assemble = sortie ? await chrono('assemblage', () => cible.assembler({ dossierProjet, catalogue, sortie: dossier, essai: true })) : { dossier: null };
+    // Migration de la base de production qui attend une décision humaine (« À DÉCIDER ») : l'application livrée ne
+    // la passera pas telle quelle ; le bon le dit (docs/fabrication.md, contrat des cibles).
+    const aDecider = assemble.migration?.aDecider ?? [];
+    if (aDecider.length) {
+      const fichier = assemble.migration.fichier ? `${basename(assemble.migration.fichier)} : ` : '';
+      for (const d of aDecider) {
+        const ou = /^V\d+__\S+\.sql : /.test(d) ? '' : fichier; // une cible peut nommer elle-même le fichier de chaque décision
+        bon.reserves.push(`Migration de la base de production : décision « À DÉCIDER » en attente, à trancher avant de livrer — ${ou}${d}`);
+      }
+    }
     const construit = await chrono('construction', () => cible.construire({ dossier: assemble.dossier }));
     application = await chrono('demarrage', () => cible.demarrer({ dossier: assemble.dossier, dossierProjet, catalogue, port: 0, essai: true }));
     return {

@@ -233,6 +233,174 @@ public class MigrationsTests
         }
     }
 
+    /// <summary>
+    /// Relecture adverse de l'étape 4 : une relation et un attribut obligatoires (et unique) ajoutés à une table qui a
+    /// des lignes. Les colonnes du modèle restent facultatives en base (l'obligation est jugée par le moteur) : tout
+    /// s'applique d'office, données gardées.
+    /// </summary>
+    [Fact]
+    public void Une_relation_obligatoire_ajoutee_s_applique_d_office_sur_une_table_qui_a_des_lignes()
+    {
+        const string schema = "defar_migrations_relation";
+        using var nettoyage = new BasePostgres(schema);
+        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
+        try
+        {
+            var source = Source();
+            var v1 = Charger(source);
+            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), Migration.Initiale(v1).Sql);
+            Assert.Equal(["V1__initiale.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+            nettoyage.Executer($"INSERT INTO \"reservations_type_salle\" (\"id\", \"code\", \"libelle\") VALUES ('{Guid.NewGuid()}', 'REU', 'Réunion'), ('{Guid.NewGuid()}', 'FOR', 'Formation')");
+
+            var v2 = Charger(Version(source, "0.2.0", m =>
+            {
+                Membres(m, "reservations:TypeSalle")["parent"] = new JsonObject
+                {
+                    ["kind"] = "relation", ["relation"] = "manyToOne", ["target"] = "reservations:TypeSalle", ["name"] = "parent", ["label"] = "Parent", ["required"] = true,
+                };
+                Membres(m, "reservations:TypeSalle")["sigle"] = new JsonObject
+                {
+                    ["kind"] = "attribute", ["type"] = "text", ["name"] = "sigle", ["label"] = "Sigle", ["required"] = true, ["unique"] = true,
+                };
+            }));
+            var bilan = Migration.Suivante(v1, v2);
+            Assert.Empty(bilan.ADecider);
+            File.WriteAllText(Path.Combine(dossier, "V2__version_0_2_0.sql"), bilan.Sql);
+            Assert.Equal(["V2__version_0_2_0.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+            var apres = VerificationBase.Verifier(Chaine, schema, v2);
+            Assert.True(apres.Conforme, string.Join("\n", apres.Ecarts));
+            using var compte = new NpgsqlCommand("SELECT count(*) FROM \"reservations_type_salle\"", nettoyage.Connexion);
+            Assert.Equal(2L, compte.ExecuteScalar());
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Relecture adverse de l'étape 4 : « unique » ajouté à un attribut qui existait déjà. L'index unique serait refusé
+    /// si des lignes portent la même valeur (comme un code retiré, refusé si des lignes le portent) : appliqué d'office,
+    /// il arrêtait le démarrage de la production sur une erreur PostgreSQL. Il reste « À DÉCIDER » ; un index unique sur
+    /// une colonne nouvelle (vide) reste appliqué d'office.
+    /// </summary>
+    [Fact]
+    public void Unique_ajoute_a_un_attribut_existant_reste_a_decider()
+    {
+        const string schema = "defar_migrations_unique";
+        using var nettoyage = new BasePostgres(schema);
+        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
+        try
+        {
+            var source = Source();
+            var v1 = Charger(source);
+            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), Migration.Initiale(v1).Sql);
+            Assert.Equal(["V1__initiale.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+            nettoyage.Executer($"INSERT INTO \"reservations_type_salle\" (\"id\", \"code\", \"libelle\") VALUES ('{Guid.NewGuid()}', 'REU', 'Réunion'), ('{Guid.NewGuid()}', 'RE2', 'Réunion')");
+
+            var v2 = Charger(Version(source, "0.2.0", m => Membres(m, "reservations:TypeSalle")["libelle"]!.AsObject()["unique"] = true));
+            var bilan = Migration.Suivante(v1, v2);
+            Assert.Single(bilan.ADecider);
+            Assert.Contains("« libelle » devient unique", bilan.ADecider[0]);
+            Assert.DoesNotContain(bilan.Sql.Split('\n'), l => l.StartsWith("CREATE UNIQUE INDEX", StringComparison.Ordinal));
+            Assert.Contains("-- CREATE UNIQUE INDEX \"ux_reservations_type_salle_libelle\"", bilan.Sql);
+            var fichier = Path.Combine(dossier, "V2__version_0_2_0.sql");
+            File.WriteAllText(fichier, bilan.Sql);
+            Assert.Contains("n'est pas tranchée", Assert.Throws<ErreurMigration>(() => ExecutantMigrations.Appliquer(Chaine, schema, dossier)).Message);
+
+            // Tranchée après correction des doublons : appliquée, base conforme.
+            nettoyage.Executer("UPDATE \"reservations_type_salle\" SET \"libelle\" = 'Réunion (2)' WHERE \"code\" = 'RE2'");
+            File.WriteAllText(fichier, bilan.Sql.Replace(ExecutantMigrations.MarqueADecider, "-- DÉCIDÉ :").Replace("-- CREATE UNIQUE INDEX", "CREATE UNIQUE INDEX"));
+            Assert.Equal(["V2__version_0_2_0.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+            Assert.True(VerificationBase.Verifier(Chaine, schema, v2).Conforme);
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Relecture adverse de l'étape 4 : une marque « À DÉCIDER » réenregistrée en forme décomposée (NFD, par certains
+    /// éditeurs) n'était plus reconnue : la migration, non tranchée, aurait été appliquée (sans effet) et son empreinte
+    /// figée. La marque se reconnaît quelle que soit la forme de normalisation Unicode.
+    /// </summary>
+    [Fact]
+    public void Une_marque_a_decider_en_forme_decomposee_reste_une_marque()
+    {
+        var sql = "ALTER TABLE \"t\" ADD COLUMN \"a\" text;\n" + "-- À DÉCIDER : table « t » : type de « b » changé\n".Normalize(System.Text.NormalizationForm.FormD);
+        Assert.Equal(["-- À DÉCIDER : table « t » : type de « b » changé"], ExecutantMigrations.DecisionsEnAttente(sql));
+    }
+
+    /// <summary>
+    /// Relecture adverse de l'étape 4 : le mode essai supprime et recrée son schéma à chaque démarrage. Pointé par erreur
+    /// sur le schéma d'une base de production (menée par les migrations : table <c>defar_migration</c>), il en effaçait
+    /// toutes les données. Il refuse désormais de recréer un tel schéma.
+    /// </summary>
+    [Fact]
+    public void Le_mode_essai_ne_recree_pas_le_schema_d_une_base_de_production()
+    {
+        const string schema = "defar_migrations_essai_garde";
+        using var nettoyage = new BasePostgres(schema);
+        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
+        try
+        {
+            var v1 = Charger(Source());
+            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), Migration.Initiale(v1).Sql);
+            ExecutantMigrations.Appliquer(Chaine, schema, dossier);
+            nettoyage.Executer($"INSERT INTO \"reservations_type_salle\" (\"id\", \"code\", \"libelle\") VALUES ('{Guid.NewGuid()}', 'REU', 'Réunion')");
+            var options = new Defar.Socle.Configuration.OptionsDefar { ChaineConnexion = Chaine, Schema = schema };
+            var refus = Assert.Throws<ErreurMigration>(() => Defar.Socle.Configuration.ExtensionsDefar.RecreerSchema(v1, options));
+            Assert.Contains("defar_migration", refus.Message);
+            using var compte = new NpgsqlCommand("SELECT count(*) FROM \"reservations_type_salle\"", nettoyage.Connexion);
+            Assert.Equal(1L, compte.ExecuteScalar());
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Relecture adverse de l'étape 4 : une migration tranchée garde ses commentaires, dont certains portent une
+    /// apostrophe (« retirer alors l'ajout… ») ; le script entier part en une commande Npgsql, qui ne doit pas y voir
+    /// une chaîne ouverte. Colonne retirée tranchée par son retrait, colonne ajoutée gardée : appliquée, base conforme.
+    /// </summary>
+    [Fact]
+    public void Une_migration_tranchee_s_applique_malgre_les_apostrophes_de_ses_commentaires()
+    {
+        const string schema = "defar_migrations_apostrophes";
+        using var nettoyage = new BasePostgres(schema);
+        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
+        try
+        {
+            var source = Source();
+            var v1 = Charger(source);
+            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), Migration.Initiale(v1).Sql);
+            ExecutantMigrations.Appliquer(Chaine, schema, dossier);
+            var v2 = Charger(Version(source, "0.2.0", m =>
+            {
+                var membres = Membres(m, "reservations:TypeSalle");
+                membres.Remove("libelle");
+                membres["intitule"] = new JsonObject { ["kind"] = "attribute", ["type"] = "text", ["name"] = "intitule", ["label"] = "Intitulé" };
+                m["entities"]!["reservations:TypeSalle"]!["display"] = "code";
+            }));
+            var bilan = Migration.Suivante(v1, v2);
+            Assert.Contains("l'ajout", bilan.Sql);
+            var tranchee = bilan.Sql.Replace(ExecutantMigrations.MarqueADecider, "-- DÉCIDÉ :")
+                .Replace("-- ALTER TABLE \"reservations_type_salle\" DROP COLUMN", "ALTER TABLE \"reservations_type_salle\" DROP COLUMN");
+            File.WriteAllText(Path.Combine(dossier, "V2__version_0_2_0.sql"), tranchee);
+            Assert.Equal(["V2__version_0_2_0.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+            var apres = VerificationBase.Verifier(Chaine, schema, v2);
+            Assert.True(apres.Conforme, string.Join("\n", apres.Ecarts));
+            Assert.Empty(apres.Avertissements);
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
     [Fact]
     public void La_verification_releve_une_base_qui_ne_correspond_pas_au_modele()
     {

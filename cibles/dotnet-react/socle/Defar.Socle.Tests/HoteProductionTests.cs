@@ -194,6 +194,85 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
         Assert.Equal(raison, json["detail"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// Relecture adverse de l'étape 4 : jetons forgés qu'un serveur de ressources doit refuser (algorithme « none »,
+    /// HMAC signé avec la clé publique, charge utile modifiée après signature, sans expiration, sans audience alors
+    /// qu'une audience est exigée, clé inconnue) : toujours 401, jamais une session.
+    /// </summary>
+    [Theory]
+    [InlineData("none")]
+    [InlineData("hmac-cle-publique")]
+    [InlineData("falsifie")]
+    [InlineData("sans-expiration")]
+    [InlineData("sans-audience")]
+    [InlineData("cle-inconnue")]
+    [InlineData("signature-vide")]
+    public async Task Un_jeton_forge_vaut_401(string cas)
+    {
+        static string B64(string texte) => Base64UrlEncoder.Encode(texte);
+        var maintenant = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var charge = $$"""{"iss":"{{HoteProduction.Emetteur}}","aud":"{{HoteProduction.Audience}}","preferred_username":"A003","roles":["gestionnaire-salles"],"iat":{{maintenant - 60}},"nbf":{{maintenant - 60}},"exp":{{maintenant + 600}}}""";
+        string jeton;
+        switch (cas)
+        {
+            case "none":
+                jeton = $"{B64("""{"alg":"none","typ":"JWT"}""")}.{B64(charge)}.";
+                break;
+            case "hmac-cle-publique":
+            {
+                // Confusion d'algorithme : HS256 avec, pour secret, la clé publique publiée dans le JWKS.
+                var publique = hote.Cle.ExportSubjectPublicKeyInfo();
+                var entete = B64("""{"alg":"HS256","typ":"JWT","kid":"cle-test"}""");
+                var signe = $"{entete}.{B64(charge)}";
+                using var hmac = new HMACSHA256(publique);
+                jeton = $"{signe}.{Base64UrlEncoder.Encode(hmac.ComputeHash(Encoding.ASCII.GetBytes(signe)))}";
+                break;
+            }
+            case "falsifie":
+            {
+                var vrai = hote.Jeton(new Dictionary<string, object> { ["preferred_username"] = "A001", ["roles"] = new[] { "agent" } });
+                var morceaux = vrai.Split('.');
+                jeton = $"{morceaux[0]}.{B64(charge)}.{morceaux[2]}";
+                break;
+            }
+            case "sans-expiration":
+            {
+                var descripteur = new SecurityTokenDescriptor
+                {
+                    Issuer = HoteProduction.Emetteur, Audience = HoteProduction.Audience, Claims = new Dictionary<string, object>(Fatou),
+                    SigningCredentials = new SigningCredentials(new RsaSecurityKey(hote.Cle) { KeyId = "cle-test" }, SecurityAlgorithms.RsaSha256),
+                };
+                jeton = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(descripteur);
+                Assert.DoesNotContain("\"exp\"", Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(jeton.Split('.')[1])));
+                break;
+            }
+            case "sans-audience":
+                jeton = hote.Jeton(Fatou, audience: null);
+                break;
+            case "cle-inconnue":
+            {
+                var descripteur = new SecurityTokenDescriptor
+                {
+                    Issuer = HoteProduction.Emetteur, Audience = HoteProduction.Audience, Claims = new Dictionary<string, object>(Fatou),
+                    Expires = DateTime.UtcNow.AddMinutes(10), NotBefore = DateTime.UtcNow.AddMinutes(-1), IssuedAt = DateTime.UtcNow.AddMinutes(-1),
+                    SigningCredentials = new SigningCredentials(new RsaSecurityKey(hote.Etrangere) { KeyId = "autre-cle" }, SecurityAlgorithms.RsaSha256),
+                };
+                jeton = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(descripteur);
+                break;
+            }
+            default:
+            {
+                var morceaux = hote.Jeton(Fatou).Split('.');
+                jeton = $"{morceaux[0]}.{morceaux[1]}.";
+                break;
+            }
+        }
+        var (statut, json, reponse) = await Appeler("/api/meta/session", jeton);
+        Assert.Equal(HttpStatusCode.Unauthorized, statut);
+        Assert.Equal("unauthenticated", json!["code"]!.GetValue<string>());
+        Assert.Equal("Bearer", reponse.Headers.WwwAuthenticate.ToString());
+    }
+
     [Fact]
     public async Task L_interface_web_est_servie_hors_de_l_api()
     {
@@ -281,6 +360,54 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
         Assert.False(lignes.Read());
         lignes.Close();
         Assert.True(VerificationBase.Verifier(chaine, HoteProduction.Schema, hote.Defar.Moteur.Modele).Conforme);
+    }
+}
+
+/// <summary>
+/// Relecture adverse de l'étape 4 : les réglages OIDC se disent « les mêmes que pour la cible spring-react », mais la
+/// tolérance d'horloge (<c>DEFAR_OIDC_TOLERANCE</c>, 60 s par défaut) était figée. Elle se règle désormais, et
+/// JwtBearer l'applique.
+/// </summary>
+public class ToleranceOidcTests
+{
+    [Theory]
+    [InlineData(null, 60_000)]
+    [InlineData("", 60_000)]
+    [InlineData("60s", 60_000)]
+    [InlineData("90", 90_000)]
+    [InlineData("2m", 120_000)]
+    [InlineData("500ms", 500)]
+    [InlineData("PT1M30S", 90_000)]
+    [InlineData("0s", 0)]
+    public void La_tolerance_se_lit_comme_dans_spring(string? texte, long millisecondes) =>
+        Assert.Equal(TimeSpan.FromMilliseconds(millisecondes), Defar.Socle.Securite.OptionsOidc.LireDuree(texte));
+
+    [Theory]
+    [InlineData("une minute")]
+    [InlineData("-5s")]
+    public void Une_tolerance_illisible_arrete_le_demarrage(string texte) =>
+        Assert.Contains("DEFAR_OIDC_TOLERANCE", Assert.Throws<InvalidOperationException>(() => Defar.Socle.Securite.OptionsOidc.LireDuree(texte)).Message);
+
+    [Fact]
+    public void JwtBearer_applique_la_tolerance_configuree()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var jwks = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(jwks, """{"keys":[]}""");
+            Defar.Socle.Securite.AuthentificationOidc.Configurer(services,
+                new Defar.Socle.Securite.OptionsOidc { Emetteur = HoteProduction.Emetteur, JwkSetUri = new Uri(jwks).AbsoluteUri, Tolerance = "5m" });
+            using var fournisseur = services.BuildServiceProvider();
+            var options = fournisseur.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>>()
+                .Get(Defar.Socle.Securite.AuthentificationOidc.Schema);
+            Assert.Equal(TimeSpan.FromMinutes(5), options.TokenValidationParameters.ClockSkew);
+        }
+        finally
+        {
+            File.Delete(jwks);
+        }
     }
 }
 

@@ -499,6 +499,62 @@ Vérifié (7 décembre 2026) :
   tests, 0 échec, 0 ignoré** (un premier passage, pendant que le chantier spring-react avait des modifications non
   commises de la recherche sur un affichage calculé, avait 1 échec dans `TraducteurFiltresTest`, réglé par ce chantier).
 
+## Relecture adverse (étapes 4 et 5)
+
+Revue adverse du travail des étapes 4 et 5 (OIDC, migrations, mode essai, création suivie d'une transition,
+`_allowed` des valeurs par défaut, validation d'une étape, calendrier servi, fabrication et bon de livraison, job CI,
+affirmations de la documentation). Chaque défaut est prouvé par un test rouge avant la correction :
+
+| | Défaut prouvé | Avant | Après | Test |
+|---|---|---|---|---|
+| D23 | **index unique posé d'office sur une colonne qui existait** (attribut devenu `unique`, ou filtre des vivants changé) : refusé dès que deux lignes portent la même valeur, comme un code retiré | `CREATE UNIQUE INDEX` appliqué d'office : la production refusait de démarrer sur une erreur PostgreSQL brute, sans décision proposée | « À DÉCIDER : « x » devient unique (refusé si des lignes portent la même valeur) », avec le retrait de l'index remplacé sous le même nom ; sur une colonne nouvelle (vide), toujours d'office | `MigrationsTests.Unique_ajoute_a_un_attribut_existant_reste_a_decider` |
+| D24 | marque `-- À DÉCIDER :` réenregistrée en **forme Unicode décomposée** (NFD) par un éditeur | non reconnue : la migration non tranchée aurait été appliquée (sans effet) et son empreinte figée | reconnue quelle que soit la normalisation | `MigrationsTests.Une_marque_a_decider_en_forme_decomposee_reste_une_marque` |
+| D25 | le **mode essai** recrée son schéma (`DROP SCHEMA … CASCADE`) à chaque démarrage, sans regarder ce qu'il efface | pointé par erreur (`Defar:Schema`) sur le schéma d'une base de production, il en supprimait toutes les données | refus de démarrer si le schéma porte `defar_migration` (base menée par les migrations) | `MigrationsTests.Le_mode_essai_ne_recree_pas_le_schema_d_une_base_de_production` |
+| D26 | **bon de livraison** muet sur les migrations non tranchées : la chaîne ignorait `assembler → migration.aDecider` (les deux cibles le rendent) | « conforme avec réserves » sans un mot, alors que l'application livrée refuse de démarrer en production (dotnet-react) ou passerait une migration sans effet (Flyway) | une réserve par décision en attente (`src/fabrication/chaine.js`, contrat des cibles dans `docs/fabrication.md`) | `tests/fabrication.test.js`, « une migration de la base qui attend une décision est une réserve du bon » |
+| D27 | `cible.js` ne rendait que les décisions de la migration **écrite à l'instant** | une migration d'une fabrication précédente, encore non tranchée, disparaissait du bilan (et du bon) dès la fabrication suivante sans changement de schéma | toutes les décisions en attente de l'historique (`decisionsEnAttente`, une ligne `<fichier> : <raison>`) | `tests/cible-dotnet-react.test.js` |
+| D28 | **tolérance d'horloge OIDC** figée à 60 s, alors que les réglages se disent « les mêmes que pour la cible spring-react » (`DEFAR_OIDC_TOLERANCE`) | variable ignorée | `DEFAR_OIDC_TOLERANCE` / `Defar:Oidc:Tolerance` (`60s`, `2m`, `500ms`, `PT1M`, secondes ; illisible ou négative : démarrage refusé), appliquée par JwtBearer | `ToleranceOidcTests` (11 cas) |
+
+Sondé sans défaut (tests gardés comme garde-fous) :
+
+- **OIDC** : jeton `alg: none`, HMAC signé avec la clé publique du JWKS (confusion d'algorithme), charge utile modifiée
+  après signature, signature vide, clé inconnue (autre `kid`), jeton sans `exp`, jeton sans `aud` alors qu'une audience
+  est exigée : tous `401` (`HoteProductionTests.Un_jeton_forge_vaut_401`, 7 cas). Le socle Java, lui, admet un jeton
+  sans `exp` (`JwtTimestampValidator` seul) : la spécification exige maintenant `exp` (écart 56), à porter côté Java.
+- **Création suivie d'une transition** sur une variante de `suivi-achats` (« soumettre » réservée au directeur,
+  « viser », à approbation, possible dès le brouillon) : approbation `403`, permission `403` avant la garde, validation
+  à blanc identique, rien de créé, aucun événement ; `_allowed` des valeurs par défaut dit `forbidden`
+  (`RelectureEtapes4Et5Tests`, 2 tests). Les exemples n'atteignent pas ces refus (leur seule transition au départ de
+  l'état initial est permise au demandeur, sans approbation).
+- **Migrations** : relation et attribut obligatoires (et unique) ajoutés à une table qui a des lignes : d'office, les
+  colonnes du modèle restant facultatives en base ; migration tranchée dont les commentaires portent des apostrophes
+  (« l'ajout ») : appliquée d'une seule commande Npgsql (2 tests de `MigrationsTests`).
+- **Validation d'une étape** : les membres cités viennent du contenu servi et des erreurs de `…/validate`, rien de plus ;
+  **calendrier** : `from`/`to` « lisibles partout », `lane` selon la règle des listes, conformes au contrat ;
+  **job CI** : `npm run fabriquer` sort en erreur sur « non conforme » (« incomplet » n'arrive qu'avec `--jusqu-a` ou
+  après un rang échoué), la grappe locale est remplacée par le service PostgreSQL (`pg_isready` répond), bons en
+  artefact : il teste ce qu'il dit.
+- **Îlots** : `ManagerOf` identique à son homologue Java ; `LignesSansDoublon` suit la référence (`\s` Unicode,
+  espace insécable compris) ; l'îlot Java, lui, ne réduit que les blancs ASCII (`\s` de Java) : « Ramette A4 » écrit
+  avec une espace insécable n'est pas un doublon pour lui (signalé, non corrigé : chantier spring-react).
+
+Vérifié (7 décembre 2026, après corrections) :
+
+- `cibles/dotnet-react/outils/tester.sh` → **1048 tests, 0 échec, 0 ignoré** (1023 avant ; nouveaux : `HoteProductionTests`
+  7 jetons forgés, `ToleranceOidcTests` 11, `MigrationsTests` 5, `RelectureEtapes4Et5Tests` 2).
+- Scénarios sur les hôtes de `outils/essai.sh` (ports 18461 à 18463, bases `defar_dotnet_relecture_*`) :
+  `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url http://127.0.0.1:<port>` →
+  **gestion-salles 22 / 22, suivi-achats 45 / 45, conges 26 / 26**.
+- `npm run fabriquer -- examples/<app> --catalogue examples/catalogue --cible dotnet-react --sortie <dossier>` →
+  **rangs 0 à 5 au vert, « conforme avec réserves »** sur les trois : rangs 1 et 3 22/22, 45/45, 26/26 ; rang 4
+  591/591, 1407/1407, 889/889 ; rang 5 2 vérifiées sur 5, 6 sur 8, 5 sur 7 ; réserves 3, 2, 21 (celles des projets).
+  De bout en bout sur la vraie cible, même dossier de sortie, `gestion-salles` retouchée (`capacite` décimale, version
+  0.9.0), `--jusqu-a 2` deux fois de suite : `V2__version_0_9_0.sql` « À DÉCIDER » et la réserve « Migration de la base
+  de production : décision « À DÉCIDER » en attente… » au bon, **les deux fois** (la seconde n'écrit pas de migration).
+- `npm test` → 1885 tests, 1881 réussis, 1 ignoré, **3 échecs, tous dans le studio** (`tests/studio-interface.test.js`,
+  menu latéral, et `tests/studio-pages.test.js`) : ils viennent des modifications non commitées de l'autre chantier
+  dans `src/studio/` (menu « Modèle ») ; sur la tête commitée (arbre de travail séparé),
+  `node --test tests/studio-interface.test.js` → 77 / 77. Les deux nouveaux tests JS passent.
+
 ## Écarts de spécification
 
 Écarts constatés pendant les fondations, chacun réglé d'abord dans la documentation. Aucun vecteur n'a
@@ -777,6 +833,19 @@ OpenAPI de la validation d'une étape, « Validation d'une étape : <titre de l'
     pas les autres.
 55. **Codes d'erreur de l'évaluateur** (relecture de l'étape 1). **Correction** : `expressions.md`, « Erreurs
     d'évaluation » : les huit codes communs aux trois mises en œuvre, non comparés par les vecteurs ni par le contrat.
+56. **Dates du jeton** (relecture adverse des étapes 4 et 5). « Ses dates » ne disait pas si un jeton sans `exp` est
+    admis : la cible le refusait (JwtBearer, `RequireExpirationTime`), le socle Java l'admet. **Correction** :
+    `contrat-api.md`, « Authentification » : `exp` exigée, `nbf` contrôlé s'il est présent, jeton non signé refusé,
+    tolérance d'horloge réglable (60 s). Socle Java à aligner (point ouvert).
+57. **Décisions de migration et bon de livraison** (D26, D27). `fabrication.md` ne disait rien des migrations de la
+    base. **Correction** : contrat des cibles, `assembler` peut rendre `migration: { fichier, aDecider }` ; chaque
+    décision en attente est une réserve du bon. La chaîne est commune : `spring-react` (qui rend déjà ce bilan) en
+    bénéficie, mais ne compte que les décisions de la migration qu'il vient d'écrire (D27, côté Java).
+58. **Attribut devenu unique** (D23). `spring-react.md`, « Migrations », range « nouveaux index » parmi ce qui
+    s'applique d'office, sans distinguer l'index unique posé sur une colonne qui a déjà des lignes, refusé s'il y a
+    des doublons (comme un code retiré, lui « À DÉCIDER »). **Proposition** (dotnet-react, `dotnet-react.md`) : « À
+    DÉCIDER ». `spring-react.md` n'est pas modifié ici (chantier spring-react en cours) : à reprendre dans la
+    spécification et le socle Java.
 
 Choix de la cible (dans la lettre de `spring-react.md`, « Migrations », repris pour dotnet-react) : historique des
 migrations dans la table `defar_migration` du schéma de l'application (le socle Java emploie celle de Flyway) ;
@@ -1091,6 +1160,10 @@ Points ouverts laissés par la relecture :
   en mémoire, ses scripts de schéma diffèrent donc de cette table. À porter (table, version des tables du système
   dans `Migration`, `VerificationBase`, annuaire lu en base), une fois la spécification stabilisée par l'autre
   chantier.
+- **Relecture adverse des étapes 4 et 5, à porter côté Java** (chantier spring-react) : exiger `exp` (écart 56) ;
+  attribut devenu unique « À DÉCIDER » (écart 58) ; décisions en attente de tout l'historique dans le bilan de
+  `cible.js` (D27) ; `LignesSansDoublon` et les blancs Unicode ; garde du mode essai sur un schéma de production
+  (D25, si Flyway coupé recrée le schéma de même).
 - **À porter dans la spécification et le socle Java** (proposition de l'étape 4, non tranchée) : refuser d'appliquer
   une migration qui porte encore `-- À DÉCIDER :` (dotnet-react le fait ; Flyway l'appliquerait, sans effet, et la
   trancher ensuite ferait échouer son empreinte). `spring-react.md`, « Migrations », n'est pas modifié ici (chantier

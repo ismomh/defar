@@ -57,6 +57,7 @@ Variables d'environnement (ou `appsettings.json`, section `Defar`) :
 | `DEFAR_OIDC_SCOPE` | `openid profile` | Portée demandée par l'interface web |
 | `DEFAR_OIDC_JWK_SET_URI` | découverte OIDC | Clés de l'émetteur (`https:`, ou fichier JWKS `file:`) |
 | `DEFAR_OIDC_AUDIENCES` | — | Audiences admises (séparées par des virgules) ; vide : non contrôlée |
+| `DEFAR_OIDC_TOLERANCE` | `60s` | Écart d'horloge toléré sur les dates des jetons (`90s`, `2m`, `PT1M`) |
 | `DEFAR_CORS_ORIGINES` | — | Origines admises par CORS ; vide : aucune |
 | `Defar__AppliquerMigrations` | `true` | Appliquer les migrations en attente au démarrage |
 | `Defar__VerifierBase` | `true` | Comparer la base au modèle au démarrage (un écart l'arrête) |

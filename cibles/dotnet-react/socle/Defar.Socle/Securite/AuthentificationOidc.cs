@@ -32,6 +32,43 @@ public sealed class OptionsOidc
     /// <summary>Audiences exigées, séparées par des virgules ; aucune : l'audience n'est pas contrôlée.</summary>
     public string? Audiences { get; set; }
 
+    /// <summary>
+    /// Écart d'horloge toléré avec l'émetteur sur les dates du jeton (<c>exp</c>, <c>nbf</c>) : <c>DEFAR_OIDC_TOLERANCE</c>,
+    /// comme la cible spring-react (<c>60s</c> par défaut ; <c>90s</c>, <c>2m</c>, <c>500ms</c>, <c>PT1M</c> ou un nombre
+    /// de secondes).
+    /// </summary>
+    public string? Tolerance { get; set; }
+
+    public TimeSpan DureeTolerance => LireDuree(Tolerance);
+
+    /// <summary>Durée écrite comme dans la configuration Spring (<c>60s</c>, <c>2m</c>, <c>500ms</c>, ISO 8601 <c>PT60S</c>) ou en secondes.</summary>
+    public static TimeSpan LireDuree(string? texte)
+    {
+        var t = (texte ?? "").Trim();
+        if (t.Length == 0) return TimeSpan.FromSeconds(60);
+        TimeSpan duree;
+        var m = System.Text.RegularExpressions.Regex.Match(t, "^([0-9]+)(ms|s|m|h)?$");
+        if (m.Success)
+        {
+            var n = long.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            duree = m.Groups[2].Value switch
+            {
+                "ms" => TimeSpan.FromMilliseconds(n),
+                "m" => TimeSpan.FromMinutes(n),
+                "h" => TimeSpan.FromHours(n),
+                _ => TimeSpan.FromSeconds(n),
+            };
+        }
+        else if (t.StartsWith('P') || t.StartsWith('p'))
+        {
+            try { duree = System.Xml.XmlConvert.ToTimeSpan(t.ToUpperInvariant()); }
+            catch (FormatException) { throw new InvalidOperationException($"DEFAR_OIDC_TOLERANCE : durée illisible « {texte} »"); }
+        }
+        else throw new InvalidOperationException($"DEFAR_OIDC_TOLERANCE : durée illisible « {texte} » (60s, 2m, PT1M)");
+        if (duree < TimeSpan.Zero) throw new InvalidOperationException("DEFAR_OIDC_TOLERANCE : une durée positive est attendue");
+        return duree;
+    }
+
     public IReadOnlyList<string> ListeAudiences =>
         (Audiences ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
@@ -115,7 +152,7 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
     /// <summary>
     /// Inscrit la vérification des jetons (<c>AddJwtBearer</c>) : émetteur exigé ; clés découvertes par l'émetteur
     /// (<c>/.well-known/openid-configuration</c>), ou lues à l'adresse <c>JwkSetUri</c> (rafraîchies), ou dans un
-    /// fichier JWKS (<c>file:</c>) ; dates contrôlées (60 s de tolérance), expiration exigée ; audience contrôlée si
+    /// fichier JWKS (<c>file:</c>) ; dates contrôlées (tolérance <see cref="OptionsOidc.Tolerance"/>, 60 s par défaut), expiration exigée ; audience contrôlée si
     /// des audiences sont configurées.
     /// </summary>
     public static void Configurer(IServiceCollection services, OptionsOidc oidc)
@@ -134,7 +171,7 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
                 ValidAudiences = audiences,
                 ValidateLifetime = true,
                 RequireExpirationTime = true,
-                ClockSkew = TimeSpan.FromSeconds(60),
+                ClockSkew = oidc.DureeTolerance,
                 ValidateIssuerSigningKey = true,
                 RequireSignedTokens = true,
             };

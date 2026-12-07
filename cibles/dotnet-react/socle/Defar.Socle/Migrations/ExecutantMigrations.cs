@@ -28,9 +28,10 @@ public static partial class ExecutantMigrations
     /// <summary>Début d'une ligne de décision en attente, écrite par <see cref="Migration.Suivante"/>.</summary>
     public const string MarqueADecider = "-- À DÉCIDER :";
 
-    /// <summary>Lignes d'un script qui attendent encore une décision.</summary>
+    /// <summary>Lignes d'un script qui attendent encore une décision (forme Unicode composée, quelle que soit celle du fichier).</summary>
     public static IReadOnlyList<string> DecisionsEnAttente(string sql) =>
-        sql.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith(MarqueADecider, StringComparison.Ordinal)).ToList();
+        sql.Normalize(System.Text.NormalizationForm.FormC).Split('\n').Select(l => l.Trim())
+            .Where(l => l.StartsWith(MarqueADecider, StringComparison.Ordinal)).ToList();
 
     [GeneratedRegex(@"^V([0-9]+)__(.+)\.sql$")]
     private static partial Regex MotifFichier();

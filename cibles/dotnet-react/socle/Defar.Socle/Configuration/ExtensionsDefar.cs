@@ -97,6 +97,7 @@ public static class ExtensionsDefar
         options.Oidc.JwkSetUri ??= Variable("DEFAR_OIDC_JWK_SET_URI");
         options.Oidc.ClientId ??= Variable("DEFAR_OIDC_CLIENT_ID");
         options.Oidc.Audiences ??= Variable("DEFAR_OIDC_AUDIENCES");
+        options.Oidc.Tolerance ??= Variable("DEFAR_OIDC_TOLERANCE");
         if (Variable("DEFAR_OIDC_SCOPE") is { Length: > 0 } portee && builder.Configuration["Defar:Oidc:Scope"] is null) options.Oidc.Scope = portee;
         configurer?.Invoke(options);
         var essai = builder.Environment.IsEnvironment(EnvironnementEssai);
@@ -272,6 +273,16 @@ public static class ExtensionsDefar
             commande.ExecuteNonQuery();
         }
         var schema = NomsSql.Guillemets(options.Schema);
+        // Garde : un schéma mené par les migrations (table de suivi présente) est celui d'une base de production ; le
+        // mode essai, pointé dessus par erreur, en effacerait toutes les données.
+        using (var garde = new NpgsqlCommand("SELECT to_regclass(@t) IS NOT NULL", connexion))
+        {
+            garde.Parameters.AddWithValue("t", $"{schema}.{NomsSql.Guillemets(ExecutantMigrations.TableSuivi)}");
+            if (garde.ExecuteScalar() is true)
+                throw new ErreurMigration(
+                    $"mode essai refusé : le schéma « {options.Schema} » porte la table {ExecutantMigrations.TableSuivi}, c'est celui d'une base " +
+                    "de production menée par les migrations ; le mode essai le supprimerait (Defar:Schema désigne le schéma d'essai)");
+        }
         Executer($"DROP SCHEMA IF EXISTS {schema} CASCADE");
         Executer($"CREATE SCHEMA {schema}");
         Executer($"SET search_path TO {schema}");
