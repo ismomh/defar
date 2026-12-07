@@ -27,7 +27,7 @@ import { apercuEcran, apercuUtilisateur } from './apercu.js';
 import { decrireElement, ElementInconnu } from './modele.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
-import { pageStudio } from './page.js';
+import { pageStudio, politiqueStudio } from './page.js';
 import { nomFichierRevue, pageDeRevue, POLITIQUE } from './revue.js';
 import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
@@ -465,9 +465,9 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     throw new ErreurHttp(404, `ressource inconnue : ${methode} ${chemin}`);
   }
 
-  const envoyer = (res, status, corps, type = TYPES['.json']) => {
+  const envoyer = (res, status, corps, type = TYPES['.json'], entetes = {}) => {
     const contenu = typeof corps === 'string' || Buffer.isBuffer(corps) ? corps : JSON.stringify(corps);
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...entetes });
     res.end(contenu);
   };
 
@@ -502,7 +502,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         return envoyer(res, 200, r);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErreurHttp(405, 'méthode non permise');
-      if (chemin === '/' || chemin === '/index.html') return envoyer(res, 200, pageStudio({ baseWf }), TYPES['.html']);
+      if (chemin === '/' || chemin === '/index.html') return envoyer(res, 200, pageStudio({ baseWf }), TYPES['.html'], { 'content-security-policy': politiqueStudio({ baseWf }) });
       if (chemin === '/studio.js' || chemin === '/studio.css' || chemin === '/interface.js') return envoyer(res, 200, readFileSync(new URL(`.${chemin}`, ICI)), TYPES[extname(chemin)]);
       if (chemin.startsWith('/wf/') && libLocale) {
         const f = fichierSous(libLocale, chemin.slice(4));

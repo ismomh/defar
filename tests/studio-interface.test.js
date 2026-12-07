@@ -5,7 +5,9 @@
 // sont dans studio.test.js et studio-pages.test.js.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -350,6 +352,19 @@ describe('API servie à la page', () => {
       const version = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8')).version;
       assert.ok(html.includes(`https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.js`), 'wf.js du CDN à la version du registre');
       assert.ok(html.includes(`https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.css`));
+      // Intégrité des sous-ressources : empreintes du registre, crossorigin anonyme.
+      const { integrite } = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8'));
+      assert.match(integrite['wf.js'], /^sha384-[A-Za-z0-9+/]{64}$/);
+      assert.match(integrite['wf.css'], /^sha384-[A-Za-z0-9+/]{64}$/);
+      assert.ok(html.includes(`<script src="https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.js" integrity="${integrite['wf.js']}" crossorigin="anonymous" defer>`), 'wf.js avec son empreinte');
+      assert.ok(html.includes(`<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.css" integrity="${integrite['wf.css']}" crossorigin="anonymous">`), 'wf.css avec son empreinte');
+      // Politique de contenu : scripts du studio et du seul dossier de wf sur le CDN, requêtes vers le studio.
+      const politique = (await fetch(studio.base)).headers.get('content-security-policy');
+      assert.match(politique, new RegExp(`script-src 'self' https://cdn\\.jsdelivr\\.net/gh/ismomh/wf@${version.replace(/\./g, '\\.')}/lib/;`));
+      assert.match(politique, /default-src 'self'/);
+      assert.match(politique, /connect-src 'self'/);
+      assert.match(politique, /object-src 'none'/);
+      assert.doesNotMatch(politique.match(/script-src [^;]*/)[0], /unsafe/);
       assert.ok(html.indexOf('/interface.js') > 0 && html.indexOf('/interface.js') < html.indexOf('/studio.js'));
       const script = await fetch(`${studio.base}/interface.js`);
       assert.equal(script.status, 200);
@@ -358,6 +373,31 @@ describe('API servie à la page', () => {
     } finally {
       await studio.fermer();
     }
+  });
+
+  test('copie locale de wf : ni empreinte ni CDN dans la page, politique limitée au studio', async () => {
+    const wf = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
+    if (!existsSync(join(wf, 'lib', 'wf.js'))) return;
+    const dossier = join(temporaire, 'page-locale');
+    cpSync(join(racine, 'examples/gestion-salles'), dossier, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
+    const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf });
+    try {
+      const r = await fetch(studio.base);
+      const html = await r.text();
+      assert.ok(html.includes('<script src="/wf/wf.js" defer>'));
+      assert.doesNotMatch(html, /integrity=|jsdelivr/);
+      assert.match(r.headers.get('content-security-policy'), /script-src 'self';/);
+    } finally { await studio.fermer(); }
+  });
+
+  test('empreintes du registre : celles de lib/wf.js et lib/wf.css à l\'étiquette de la version, dans le clone de wf', (t) => {
+    const wf = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
+    const { version, integrite } = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8'));
+    const lire = (f) => { try { return execFileSync('git', ['-C', wf, 'show', `v${version}:lib/${f}`], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }); } catch { return null; } };
+    const js = lire('wf.js');
+    if (!js) { t.skip(`clone de wf (${wf}) sans l'étiquette v${version}`); return; }
+    assert.equal(integrite['wf.js'], `sha384-${createHash('sha384').update(js).digest('base64')}`);
+    assert.equal(integrite['wf.css'], `sha384-${createHash('sha384').update(lire('wf.css')).digest('base64')}`);
   });
 
   test('résumé du projet : compteurs du besoin, étapes du brouillon, cycles de vie', async () => {

@@ -33,6 +33,18 @@ const simple = await genererMaquettes({ dossier: PROJET, catalogue: CATALOGUE, w
 const fichiers = new Map(simple.fichiers.map((f) => [f.chemin, f.contenu]));
 const pagesHtml = [...fichiers.keys()].filter((c) => c.endsWith('.html'));
 
+test('wf du CDN : wf.js et wf.css avec leur empreinte (integrity, crossorigin) ; rien de tel en local ou par adresse', async () => {
+  const cdn = await genererMaquettes({ dossier: PROJET, catalogue: CATALOGUE });
+  const base = `https://cdn.jsdelivr.net/gh/ismomh/wf@${REGISTRE.version}/lib/`;
+  assert.match(REGISTRE.integrite['wf.js'], /^sha384-/);
+  for (const f of cdn.fichiers.filter((x) => x.chemin.endsWith('.html'))) {
+    assert.ok(f.contenu.includes(`<script src="${base}wf.js" integrity="${REGISTRE.integrite['wf.js']}" crossorigin="anonymous" defer>`), f.chemin);
+    assert.ok(f.contenu.includes(`<link rel="stylesheet" href="${base}wf.css" integrity="${REGISTRE.integrite['wf.css']}" crossorigin="anonymous">`), f.chemin);
+  }
+  const url = await genererMaquettes({ dossier: PROJET, catalogue: CATALOGUE, wf: { mode: 'url', base: 'https://exemple.test/wf/' } });
+  for (const f of [...simple.fichiers, ...url.fichiers].filter((x) => x.chemin.endsWith('.html'))) assert.doesNotMatch(f.contenu, /integrity=/, f.chemin);
+});
+
 test('génération sans avertissement', () => {
   assert.deepEqual(simple.avertissements, []);
   assert.ok(fichiers.has('index.html'));

@@ -12,6 +12,14 @@ import {
 
 export const REGISTRE = JSON.parse(readFileSync(new URL('../wf-registre.json', import.meta.url), 'utf8'));
 export const CDN_WF = `https://cdn.jsdelivr.net/gh/ismomh/wf@${REGISTRE.version}/lib/`;
+/**
+ * Empreintes sha384 de wf.js et wf.css à la version du registre (scripts/importer-wf.mjs) : émises en
+ * attributs integrity (avec crossorigin="anonymous") chaque fois que wf vient du CDN, pour qu'un fichier
+ * modifié (étiquette déplacée, CDN compromis) ne soit ni exécuté ni appliqué.
+ */
+export const INTEGRITE_WF = REGISTRE.integrite ?? {};
+/** Attributs d'intégrité d'un fichier de wf (« wf.js » ou « wf.css ») servi depuis `base` : vides hors du CDN. */
+export const attributsIntegrite = (base, fichier) => (base === CDN_WF && INTEGRITE_WF[fichier] ? ` integrity="${INTEGRITE_WF[fichier]}" crossorigin="anonymous"` : '');
 
 /** Source de données d'un persona : lectures de l'API du moteur, mises en cache. */
 export function creerSource(api, persona, avertir, aujourdhui = () => null) {
@@ -122,7 +130,7 @@ export async function genererMaquettes({ dossier, catalogue, personas: voulus = 
   const signaler = (chemin) => (m) => avertir(`${chemin} : ${m}`);
   const ecrire = (chemin, titre, noeuds, profondeur) => {
     const corps = serialiser(noeuds, { registre: REGISTRE, signaler: signaler(chemin) });
-    fichiers.push({ chemin, contenu: documentHtml({ titre, app, theme, wfBase: libDepuis(profondeur), corps }) });
+    fichiers.push({ chemin, contenu: documentHtml({ titre, app, theme, wfBase: libDepuis(profondeur), corps, integrite: { js: attributsIntegrite(lib, 'wf.js'), css: attributsIntegrite(lib, 'wf.css') } }) });
   };
 
   // Gabarit commun de l'accueil et des processus : menu des personas et des processus.

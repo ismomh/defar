@@ -387,8 +387,8 @@ export function menuDuPersona(pagesPersona, meta, processus) {
   return items;
 }
 
-/** Page HTML complète. */
-export function documentHtml({ titre, app, theme, wfBase, corps }) {
+/** Page HTML complète. `integrite` : attributs integrity/crossorigin de wf.css et wf.js (CDN), déjà formés. */
+export function documentHtml({ titre, app, theme, wfBase, corps, integrite = {} }) {
   return `<!doctype html>
 <!-- ${MENTION} -->
 <html lang="${echapper(app.locale?.language ?? 'fr')}" data-wf-theme="${echapper(theme)}">
@@ -396,8 +396,8 @@ export function documentHtml({ titre, app, theme, wfBase, corps }) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${echapper(titre)} — ${echapper(app.label ?? app.name)}</title>
-  <link rel="stylesheet" href="${echapper(wfBase)}wf.css">
-  <script src="${echapper(wfBase)}wf.js" defer></script>
+  <link rel="stylesheet" href="${echapper(wfBase)}wf.css"${integrite.css ?? ''}>
+  <script src="${echapper(wfBase)}wf.js"${integrite.js ?? ''} defer></script>
 </head>
 <body>
 ${corps}</body>
