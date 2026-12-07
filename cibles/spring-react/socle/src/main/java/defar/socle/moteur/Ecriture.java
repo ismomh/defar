@@ -79,7 +79,9 @@ public final class Ecriture {
             }
             List<Object> ids = new ArrayList<>();
             liste.forEach(x -> ids.add(x instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : x));
-            return ids.stream().allMatch(x -> x instanceof String) ? ids : erreur(m, "une liste d'identifiants est attendue", erreurs);
+            // Une relation à plusieurs-plusieurs est un ensemble : un identifiant répété ne compte qu'une fois.
+            return ids.stream().allMatch(x -> x instanceof String) ? new ArrayList<>(new java.util.LinkedHashSet<>(ids))
+                    : erreur(m, "une liste d'identifiants est attendue", erreurs);
         }
         if (valeur == null || "".equals(valeur)) {
             return null;
@@ -226,6 +228,16 @@ public final class Ecriture {
         return m.defaut();
     }
 
+    /** Valeur par défaut d'un membre pour un brouillon (conditions d'affichage) : {@code null} si elle n'existe pas ou échoue. */
+    Object defautOuVide(Entite e, Membre m, Map<String, Object> brouillon, Session session) {
+        try {
+            Object d = defaut(e, m, brouillon, session);
+            return d == ABSENT ? null : d;
+        } catch (RuntimeException echec) {
+            return null;
+        }
+    }
+
     private void auditer(Map<String, Object> enr, Session session, boolean creation) {
         String qui = session.systeme() ? Moteur.AUTEUR_SYSTEME : session.login();
         String quand = moteur.instant();
@@ -245,10 +257,49 @@ public final class Ecriture {
 
     /** Crée un enregistrement et le rend tel que le voit son auteur. */
     public Map<String, Object> creer(Session session, String ref, Object entree) {
+        return creer(session, ref, entree, null);
+    }
+
+    /**
+     * Crée un enregistrement, puis, si {@code transition} est donnée (ni {@code null} ni vide), la déclenche
+     * sur lui dans la même transaction ({@code POST …?transition=t}, docs/contrat-api.md, « Création suivie
+     * d'une transition ») : au moindre refus, rien n'est créé. Rend l'enregistrement tel que le voit son
+     * auteur, ou {@code { id }} s'il ne le voit plus après la transition.
+     */
+    public Map<String, Object> creer(Session session, String ref, Object entree, String transition) {
         Entite e = moteur.entite(ref);
-        Map<String, Object> cree = moteur.transaction(() -> creer(session, e, entree, Options.UTILISATEUR));
+        String t = transition == null || transition.isEmpty() ? null : transition;
+        exigerTransition(e, t);
+        Map<String, Object> cree = moteur.transaction(() -> creerPuisDeclencher(session, e, entree, t));
         moteur.processus().livrer();
-        return moteur.transaction(() -> moteur.lecture().presenter(session, e, moteur.magasin.lire(e, cree.get(Magasin.ID))));
+        Object id = cree.get(Magasin.ID);
+        return moteur.transaction(() -> {
+            Map<String, Object> enr = moteur.magasin.lire(e, id);
+            if (t == null) {
+                return moteur.lecture().presenter(session, e, enr);
+            }
+            if (enr == null || Moteur.supprime(enr)) {
+                return Map.<String, Object>of("id", id);
+            }
+            Acces acces = moteur.acces(session, e, enr);
+            return acces.visible() ? moteur.lecture().presenter(session, e, enr, acces, null, false) : Map.<String, Object>of("id", id);
+        });
+    }
+
+    /** Une transition enchaînée à une création doit appartenir à un workflow de l'entité ({@code 400}), avant le droit de créer. */
+    private void exigerTransition(Entite e, String transition) {
+        if (transition != null && !moteur.processus().estTransition(e.ref(), transition)) {
+            throw Probleme.mauvaiseRequete("« " + transition + " » n'est pas une transition de « " + e.nom() + " »");
+        }
+    }
+
+    /** Création, puis transition éventuelle, dans la transaction en cours. */
+    private Map<String, Object> creerPuisDeclencher(Session session, Entite e, Object entree, String transition) {
+        Map<String, Object> enr = creer(session, e, entree, Options.UTILISATEUR);
+        if (transition != null) {
+            moteur.processus().declencherALaCreation(session, e.ref(), enr, transition);
+        }
+        return enr;
     }
 
     /** Création dans la transaction en cours ; rend l'enregistrement tel qu'il est enregistré. */
@@ -563,7 +614,11 @@ public final class Ecriture {
 
     // ---------------------------------------------------------------- formulaires
 
-    /** Enregistrement vierge avec les valeurs par défaut, pour un formulaire de création. */
+    /**
+     * Enregistrement vierge avec les valeurs par défaut, pour un formulaire de création, et les permissions
+     * d'un enregistrement neuf à l'état initial ({@code _allowed} : {@code create}, {@code transitions},
+     * {@code unavailable}) ; les gardes ne sont pas évaluées (docs/contrat-api.md, « Valeurs par défaut »).
+     */
     public Map<String, Object> defauts(Session session, String ref) {
         Entite e = moteur.entite(ref);
         if (!session.systeme() && moteur.rolesSur(session, ref).stream().noneMatch(r -> r.droits().creer())) {
@@ -587,20 +642,39 @@ public final class Ecriture {
                     sortie.put(m.nom(), d);
                 }
             }
+            Map<String, Object> permis = new LinkedHashMap<>();
+            permis.put("create", true);
+            permis.putAll(moteur.processus().transitionsALaCreation(session, ref));
+            sortie.put("_allowed", permis);
             return sortie;
         });
     }
 
     /** Valide un enregistrement sans l'enregistrer : {@code { errors }}. Avec un {@code id} connu : une modification. */
     public Map<String, Object> verifier(Session session, String ref, Object entree) {
+        return verifier(session, ref, entree, null);
+    }
+
+    /**
+     * Valide un enregistrement sans l'enregistrer : {@code { errors }}. Avec un {@code id} connu : une
+     * modification. Avec {@code transition} : la création suivie de cette transition, jouée à blanc ; un
+     * {@code id} existant est alors refusé ({@code 400}). Les refus autres que de validation restent des refus.
+     */
+    public Map<String, Object> verifier(Session session, String ref, Object entree, String transition) {
         Entite e = moteur.entite(ref);
+        String t = transition == null || transition.isEmpty() ? null : transition;
+        Object id = entree instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : null;
+        boolean existant = id != null && !"".equals(id) && Boolean.TRUE.equals(moteur.transaction(() -> moteur.magasin.lire(e, id) != null));
+        exigerTransition(e, t);
+        if (t != null && existant) {
+            throw Probleme.mauvaiseRequete("une transition ne s'enchaîne qu'à la création : un enregistrement existant se modifie, puis sa transition se valide à part");
+        }
         List<Map<String, Object>> erreurs = moteur.transaction(() -> moteur.magasin.essayer(() -> {
             try {
-                Object id = entree instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : null;
-                if (id != null && !"".equals(id) && moteur.magasin.lire(e, id) != null) {
-                    modifier(session, e, (String) id, entree, false);
+                if (existant) {
+                    modifier(session, e, String.valueOf(id), entree, false);
                 } else {
-                    creer(session, e, entree, Options.UTILISATEUR);
+                    creerPuisDeclencher(session, e, entree, t);
                 }
                 return List.<Map<String, Object>>of();
             } catch (Probleme probleme) {
@@ -613,6 +687,69 @@ public final class Ecriture {
         Map<String, Object> sortie = new LinkedHashMap<>();
         sortie.put("errors", erreurs);
         return sortie;
+    }
+
+    // ---------------------------------------------------------------- assistants
+
+    /**
+     * Validation d'une étape d'un assistant ({@code POST /api/screens/{module}/{écran}/validate?step=n},
+     * docs/contrat-api.md, « Validation d'une étape ») : la création (ou la modification) jouée à blanc comme
+     * {@link #verifier}, puis les seules erreurs jugeables à l'étape {@code n}. Chaque erreur porte son étape
+     * {@code step} : la plus grande étape parmi les membres qu'elle cite qui sont liés dans l'écran
+     * ({@code null} s'ils sont inconnus ou qu'aucun n'est lié) ; rendues : {@code step ≤ n}, et à la dernière
+     * étape celles dont {@code step} est {@code null}.
+     */
+    public Map<String, Object> validerEtape(Session session, String refEcran, String step, Object corps) {
+        Map<String, Object> ecran = moteur.lecture().ecran(session, refEcran);
+        if (!"wizard".equals(ecran.get("template")) || !(ecran.get("entity") instanceof String ref)) {
+            throw Probleme.mauvaiseRequete("l'écran « " + ecran.get("title") + " » n'est pas un assistant : il n'a pas d'étapes");
+        }
+        List<Set<String>> etapes = Ecrans.etapesDeLAssistant(Ecrans.filtrerParRoles(ecran.get("content"), new java.util.HashSet<>(session.roles())));
+        String texte = step == null ? "" : step.strip();
+        int n = texte.matches("[0-9]{1,9}") ? Integer.parseInt(texte) : -1;
+        if (n < 1 || n > etapes.size()) {
+            throw Probleme.mauvaiseRequete("step : un numéro d'étape de 1 à " + etapes.size() + " est attendu");
+        }
+        if (!(corps instanceof Map<?, ?>)) {
+            throw Probleme.mauvaiseRequete("le corps de la requête est un objet JSON");
+        }
+        Entite e = moteur.entite(ref);
+        // Étape d'un membre : la première qui le lie.
+        Map<String, Integer> etapeDe = new LinkedHashMap<>();
+        for (int i = 0; i < etapes.size(); i++) {
+            for (String nom : etapes.get(i)) {
+                etapeDe.putIfAbsent(nom, i + 1);
+            }
+        }
+        List<Object> sortie = new ArrayList<>();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> erreurs = (List<Map<String, Object>>) verifier(session, ref, corps).get("errors");
+        for (Map<String, Object> erreur : erreurs) {
+            List<String> cites;
+            if (erreur instanceof Validation.ErreurCitee citee) {
+                cites = citee.cites();
+            } else {
+                String chemin = erreur.get("path") instanceof String texteChemin ? texteChemin : "";
+                cites = chemin.isEmpty() ? null : List.of(chemin.split("\\.", -1)[0]);
+            }
+            Integer etape = null;
+            if (cites != null) {
+                for (String nom : cites) {
+                    Integer rang = e.membre(nom) == null ? null : etapeDe.get(nom);
+                    if (rang != null && (etape == null || rang > etape)) {
+                        etape = rang;
+                    }
+                }
+            }
+            if (etape == null ? n == etapes.size() : etape <= n) {
+                Map<String, Object> rendue = new LinkedHashMap<>(erreur);
+                rendue.put("step", etape);
+                sortie.add(rendue);
+            }
+        }
+        Map<String, Object> reponse = new LinkedHashMap<>();
+        reponse.put("errors", sortie);
+        return reponse;
     }
 
     // ---------------------------------------------------------------- fichiers

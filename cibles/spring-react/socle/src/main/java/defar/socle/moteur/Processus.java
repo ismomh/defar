@@ -27,6 +27,15 @@ public interface Processus {
      */
     Map<String, Object> transitionsPermises(Session session, String entite, Map<String, Object> enr, Acces acces);
 
+    /**
+     * Permissions d'un enregistrement neuf, à l'état initial ({@code _allowed} de {@code GET …/defaults}) :
+     * {@code { transitions, unavailable }}, gardes non évaluées, transitions à approbation exclues.
+     */
+    Map<String, Object> transitionsALaCreation(Session session, String entite);
+
+    /** La transition appartient-elle à un workflow de l'entité ? */
+    boolean estTransition(String entite, String transition);
+
     /** Circuit d'approbation en cours tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */
     Map<String, Object> approbationEnCours(Session session, String entite, String id);
 
@@ -49,6 +58,12 @@ public interface Processus {
 
     /** Ferme les circuits ouverts de l'enregistrement. */
     void fermerCircuits(String entite, String id, String statut);
+
+    /**
+     * Déclenche une transition sur l'enregistrement qui vient d'être créé, dans la transaction de la
+     * création, sans livrer les événements ({@code POST …?transition=t}).
+     */
+    void declencherALaCreation(Session session, String entite, Map<String, Object> enr, String transition);
 
     /** Émet les événements du cycle de vie ({@code created}, {@code updated}, {@code deleted}). */
     void cycleDeVie(String entite, String quoi, Map<String, Object> avant, Map<String, Object> apres);

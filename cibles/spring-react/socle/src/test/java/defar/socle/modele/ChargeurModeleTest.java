@@ -108,7 +108,7 @@ class ChargeurModeleTest {
 
     @Test
     void rubriquesGardeesTellesQuelles() {
-        assertEquals(8, modele.ecrans().size());
+        assertEquals(9, modele.ecrans().size());
         assertNotNull(modele.workflows().get(0).get("transitions"));
         assertFalse(modele.fonctionnalites().isEmpty());
         assertFalse(modele.evenements().isEmpty());

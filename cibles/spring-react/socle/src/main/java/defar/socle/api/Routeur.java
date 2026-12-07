@@ -123,14 +123,14 @@ public final class Routeur {
         route("GET", "openapi.json", c -> Reponse.ok(openApi(c.session())));
 
         route("GET", "data/:module/:entite", c -> Reponse.ok(moteur.lecture().lister(c.session(), entite(c), parametresDeListe(c.requete()))));
-        route("POST", "data/:module/:entite", c -> Reponse.de(201, moteur.ecriture().creer(c.session(), entite(c), objet(c.corps()))));
+        route("POST", "data/:module/:entite", c -> Reponse.de(201, moteur.ecriture().creer(c.session(), entite(c), objet(c.corps()), c.requete().get("transition"))));
         route("GET", "data/:module/:entite/aggregate", c -> {
             String ref = entite(c);
             moteur.agregation().exigerAcces(c.session(), ref);
             return Reponse.ok(moteur.agregation().agreger(c.session(), ref, parametresDAgregat(c.requete())));
         });
         route("GET", "data/:module/:entite/defaults", c -> Reponse.ok(moteur.ecriture().defauts(c.session(), entite(c))));
-        route("POST", "data/:module/:entite/validate", c -> Reponse.ok(moteur.ecriture().verifier(c.session(), entite(c), objet(c.corps()))));
+        route("POST", "data/:module/:entite/validate", c -> Reponse.ok(moteur.ecriture().verifier(c.session(), entite(c), objet(c.corps()), c.requete().get("transition"))));
         route("GET", "data/:module/:entite/:id", c -> Reponse.ok(moteur.lecture().lire(c.session(), entite(c), c.p().get("id"))));
         route("PATCH", "data/:module/:entite/:id", c -> Reponse.ok(moteur.ecriture().modifier(c.session(), entite(c), c.p().get("id"), objet(c.corps()))));
         route("DELETE", "data/:module/:entite/:id", c -> {
@@ -144,6 +144,8 @@ public final class Routeur {
         route("GET", "data/:module/:entite/:id/:relation",
                 c -> Reponse.ok(moteur.lecture().listerLies(c.session(), entite(c), c.p().get("id"), c.p().get("relation"), parametresDeListe(c.requete()))));
 
+        route("POST", "screens/:module/:ecran/validate",
+                c -> Reponse.ok(moteur.ecriture().validerEtape(c.session(), c.p().get("module") + ":" + c.p().get("ecran"), c.requete().get("step"), c.corps())));
         route("POST", "screens/:module/:ecran/conditions",
                 c -> Reponse.ok(moteur.lecture().conditions(c.session(), c.p().get("module") + ":" + c.p().get("ecran"), c.corps() == null ? Map.of() : c.corps())));
 
@@ -236,12 +238,7 @@ public final class Routeur {
     }
 
     private static int nombre(String recu, int parDefaut) {
-        try {
-            int nombre = recu == null || recu.isBlank() ? 0 : (int) Double.parseDouble(recu.trim());
-            return nombre == 0 ? parDefaut : nombre;
-        } catch (NumberFormatException e) {
-            return parDefaut;
-        }
+        return defar.socle.moteur.Lecture.nombre(recu, parDefaut);
     }
 
     /** Horloge de l'essai : {@code { instant, frozen }}. */

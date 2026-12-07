@@ -164,6 +164,11 @@ public final class Lecture {
             for (int i = 1; i < segments.length; i++) {
                 v = v instanceof Map<?, ?> objet ? objet.get(segments[i]) : null;
             }
+            if (v instanceof List<?>) {
+                // Un chemin qui mène à plusieurs enregistrements est omis : la liste citerait des enregistrements que
+                // l'utilisateur ne voit pas.
+                continue;
+            }
             @SuppressWarnings("unchecked")
             Map<String, Object> relation = (Map<String, Object>) sortie.get(segments[0]);
             relation.put(String.join(".", Arrays.copyOfRange(segments, 1, segments.length)),
@@ -674,10 +679,17 @@ public final class Lecture {
         return Fragment.assembler("(CASE WHEN " + id + " IS NULL THEN NULL ELSE ", texte, " END)");
     }
 
-    /** Nombre reçu dans la requête ; la valeur par défaut s'il est absent, illisible ou nul. */
-    private static int nombre(String recu, int parDefaut) {
+    /** Plus grand nombre fini d'un double : au-delà, la référence lit une valeur infinie, illisible. */
+    private static final BigDecimal FINI = new BigDecimal(Double.MAX_VALUE);
+
+    /**
+     * Nombre reçu dans la requête, tronqué ; la valeur par défaut s'il est absent, illisible, non fini
+     * (au-delà des doubles, comme {@code 1e400}) ou nul une fois tronqué (docs/contrat-api.md, « Paramètres d'une liste »).
+     */
+    public static int nombre(String recu, int parDefaut) {
         try {
-            BigDecimal nombre = recu == null || recu.isBlank() ? BigDecimal.ZERO : new BigDecimal(recu.trim());
+            BigDecimal lu = recu == null || recu.isBlank() ? BigDecimal.ZERO : new BigDecimal(recu.trim());
+            BigDecimal nombre = lu.abs().compareTo(FINI) > 0 ? BigDecimal.ZERO : lu.setScale(0, java.math.RoundingMode.DOWN);
             return nombre.signum() == 0 ? parDefaut : nombre.max(BigDecimal.valueOf(Integer.MIN_VALUE)).min(BigDecimal.valueOf(Integer.MAX_VALUE)).intValue();
         } catch (NumberFormatException e) {
             return parDefaut;
@@ -690,7 +702,7 @@ public final class Lecture {
 
     // ---------------------------------------------------------------- écrans
 
-    private Map<String, Object> ecran(Session session, String refEcran) {
+    Map<String, Object> ecran(Session session, String refEcran) {
         Map<String, Object> ecran = moteur.modele.ecrans().get(refEcran);
         if (ecran == null) {
             throw Probleme.introuvable("écran inconnu : " + refEcran);
@@ -756,22 +768,8 @@ public final class Lecture {
             if (ecran.get("entity") instanceof String refEntite && !regles.isEmpty()) {
                 Entite e = moteur.entite(refEntite);
                 Object id = saisie.get(Magasin.ID);
-                Map<String, Object> brouillon = new LinkedHashMap<>();
-                if (id != null && !"".equals(id)) {
-                    brouillon.putAll(visible(session, e, String.valueOf(id)).enr());
-                } else {
-                    brouillon.put(Magasin.ID, Identifiants.nouveau());
-                }
-                for (Map.Entry<?, ?> recue : saisie.entrySet()) {
-                    String nom = String.valueOf(recue.getKey());
-                    Membre m = e.membre(nom);
-                    if (m == null || m.cache() || nom.startsWith("_") || m.estCalcule() || m.composition()
-                            || (m.estRelation() && !moteur.modele.porteLaRelation(e, m))) {
-                        continue;
-                    }
-                    brouillon.put(nom, moteur.ecriture().convertirOuVide(m, recue.getValue()));
-                }
-                donnees = moteur.vue(e, brouillon, session);
+                Map<String, Object> existant = id == null ? null : visible(session, e, String.valueOf(id)).enr();
+                donnees = brouillon(e, existant, saisie, session);
             }
             Map<String, Object> conditions = new LinkedHashMap<>();
             for (String regle : regles) {
@@ -781,6 +779,82 @@ public final class Lecture {
             sortie.put("conditions", conditions);
             return sortie;
         });
+    }
+
+    /**
+     * Vue d'un brouillon, pour évaluer des conditions d'affichage (docs/contrat-api.md, « Conditions
+     * d'affichage ») : l'enregistrement existant, ou un neuf avec les valeurs par défaut des membres non
+     * reçus, puis les valeurs reçues converties sans contrôle de droits (une valeur illisible, un membre
+     * inconnu, caché ou calculé sont ignorés). Les lignes reçues d'une composition, avec les valeurs par
+     * défaut de leurs membres non reçus, <strong>remplacent</strong> celles de l'enregistrement, et les
+     * attributs calculés sont évalués sur elles. Rien n'est écrit : le brouillon et ses lignes ne vivent
+     * qu'en mémoire (la référence les pose dans son magasin le temps de l'évaluation ; une base, elle,
+     * refuserait une valeur unique ou une énumération en cours de saisie).
+     */
+    private Vue brouillon(Entite e, Map<String, Object> existant, Map<?, ?> saisie, Session session) {
+        Map<String, Object> brouillon = new LinkedHashMap<>();
+        if (existant != null) {
+            brouillon.putAll(existant);
+        } else {
+            brouillon.put(Magasin.ID, Identifiants.nouveau());
+            parDefaut(e, brouillon, saisie, session);
+        }
+        Map<Membre, List<Map<?, ?>>> lignes = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> recue : saisie.entrySet()) {
+            String nom = String.valueOf(recue.getKey());
+            Membre m = e.membre(nom);
+            if (m == null || m.cache() || nom.startsWith("_") || m.estCalcule()) {
+                continue;
+            }
+            if (m.estRelation() && m.composition()) {
+                if (recue.getValue() instanceof List<?> liste) {
+                    lignes.put(m, liste.stream().filter(x -> x instanceof Map).<Map<?, ?>>map(x -> (Map<?, ?>) x).toList());
+                }
+                continue;
+            }
+            if (m.estRelation() && !moteur.modele.porteLaRelation(e, m)) {
+                continue;
+            }
+            brouillon.put(nom, moteur.ecriture().convertirOuVide(m, recue.getValue()));
+        }
+        Vue vue = moteur.vue(e, brouillon, session);
+        lignes.forEach((m, recues) -> {
+            Entite enfant = moteur.modele.entite(m.cible());
+            List<Object> vues = new ArrayList<>();
+            for (Map<?, ?> ligne : recues) {
+                Map<String, Object> enr = new LinkedHashMap<>();
+                enr.put(Magasin.ID, Identifiants.nouveau());
+                parDefaut(enfant, enr, ligne, session);
+                for (Map.Entry<?, ?> recue : ligne.entrySet()) {
+                    String n = String.valueOf(recue.getKey());
+                    Membre x = enfant.membre(n);
+                    if (x == null || x.cache() || n.startsWith("_") || n.equals(m.inverse()) || x.estCalcule() || (x.estRelation() && x.composition())
+                            || (x.estRelation() && !moteur.modele.porteLaRelation(enfant, x))) {
+                        continue;
+                    }
+                    enr.put(n, moteur.ecriture().convertirOuVide(x, recue.getValue()));
+                }
+                enr.put(m.inverse(), brouillon.get(Magasin.ID));
+                Vue ligneVue = moteur.vue(enfant, enr, session);
+                if (m.inverse() != null && enfant.membre(m.inverse()) != null) {
+                    ligneVue.fixer(m.inverse(), vue);
+                }
+                vues.add(ligneVue);
+            }
+            vue.fixer(m.nom(), vues);
+        });
+        return vue;
+    }
+
+    /** Valeurs par défaut des membres absents de la saisie (une valeur par défaut en échec est tenue pour vide). */
+    private void parDefaut(Entite e, Map<String, Object> enr, Map<?, ?> recus, Session session) {
+        for (Membre m : e.membres().values()) {
+            if (recus.containsKey(m.nom()) || m.estCalcule() || (m.estRelation() && !moteur.modele.porteLaRelation(e, m))) {
+                continue;
+            }
+            Object d = moteur.ecriture().defautOuVide(e, m, enr, session);
+            enr.put(m.nom(), d != null ? d : m.estRelation() && !m.versUn() ? List.of() : null);
+        }
     }
 
     // ---------------------------------------------------------------- fichiers

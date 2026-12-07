@@ -39,6 +39,26 @@ final class Validation {
 
     private final Moteur moteur;
 
+    /**
+     * Erreur de validation qui garde, hors de sa forme JSON, les membres enregistrés qu'elle cite
+     * (docs/contrat-api.md, « Validation d'une étape ») : une liste, ou {@code null} s'ils sont inconnus
+     * (règle appelée, calcul ou règle à implémenter). Une erreur qui n'est pas de cette classe (valeur mal
+     * formée, erreur d'une ligne de composition) cite le premier segment de son chemin.
+     */
+    static final class ErreurCitee extends java.util.LinkedHashMap<String, Object> {
+        private static final long serialVersionUID = 1L;
+        private final transient List<String> cites;
+
+        ErreurCitee(Map<String, Object> erreur, List<String> cites) {
+            super(erreur);
+            this.cites = cites;
+        }
+
+        List<String> cites() {
+            return cites;
+        }
+    }
+
     Validation(Moteur moteur) {
         this.moteur = moteur;
     }
@@ -174,7 +194,20 @@ final class Validation {
         }
 
         private void refus(String chemin, String code, String message) {
-            erreurs.add(Probleme.erreur(chemin, code, message));
+            refus(chemin, code, message, chemin == null || chemin.isEmpty() ? List.of() : List.of(chemin));
+        }
+
+        private void refus(String chemin, String code, String message, List<String> cites) {
+            erreurs.add(new ErreurCitee(Probleme.erreur(chemin, code, message), cites));
+        }
+
+        /** Membres enregistrés que lisent des noms cités (un attribut calculé est remplacé par ce qu'il lit) ; {@code null} si inconnus. */
+        private List<String> citer(Iterable<String> noms) {
+            Set<String> lus = new LinkedHashSet<>();
+            for (String nom : noms) {
+                lus.addAll(dependances(entite, nom, new HashSet<>()));
+            }
+            return lus.contains(TOUT) ? null : List.copyOf(lus);
         }
 
         private boolean compare(String op, Object a, Object b) {
@@ -317,28 +350,28 @@ final class Validation {
                     String op = regle.equals("after") || regle.equals("greaterThan") ? ">" : "<";
                     if (!compare(op, a, b)) {
                         refus(champ, regle, message != null ? message
-                                : libelle(champ) + " doit être " + SENS.get(regle) + " " + (autre != null ? libelle(autre) : Moteur.texte(c.get("value"))));
+                                : libelle(champ) + " doit être " + SENS.get(regle) + " " + (autre != null ? libelle(autre) : Moteur.texte(c.get("value"))), citer(cites));
                     }
                 }
                 case "between" -> {
                     if (!Moteur.vide(a) && !Valeurs.estVrai(moteur.evaluer(Map.of("<=", Arrays.asList(c.get("min"), a, c.get("max"))), Map.of(), session))) {
                         refus(champ, "between", message != null ? message
-                                : libelle(champ) + " doit être entre " + Moteur.texte(c.get("min")) + " et " + Moteur.texte(c.get("max")));
+                                : libelle(champ) + " doit être entre " + Moteur.texte(c.get("min")) + " et " + Moteur.texte(c.get("max")), citer(cites));
                     }
                 }
                 case "requiredIf" -> {
                     if (Moteur.vide(a) && Valeurs.estVrai(moteur.evaluer(c.get("when"), vue, session))) {
-                        refus(champ, "requiredIf", message != null ? message : libelle(champ) + " est obligatoire");
+                        refus(champ, "requiredIf", message != null ? message : libelle(champ) + " est obligatoire", citer(cites));
                     }
                 }
                 case "unique" -> {
                     if (champs.stream().noneMatch(nom -> Moteur.vide(apres.get(nom))) && autreAvec(champs)) {
-                        refus(champs.get(0), "unique", message);
+                        refus(champs.get(0), "unique", message, citer(cites));
                     }
                 }
                 default -> {
                     if (!Valeurs.estVrai(moteur.evaluer(c.get("expr"), vue, session))) {
-                        refus("", "expr", message);
+                        refus("", "expr", message, citer(cites));
                     }
                 }
             }
@@ -357,7 +390,7 @@ final class Validation {
             if (!Valeurs.estVrai(moteur.appelerRegle(ref, Map.of(), vue, session))) {
                 Map<String, Object> erreur = Probleme.erreur("", "rule", regle.message() != null ? regle.message() : "la règle « " + regle.libelle() + " » n'est pas respectée");
                 erreur.put("rule", ref);
-                erreurs.add(erreur);
+                erreurs.add(new ErreurCitee(erreur, regle.sorte() == Regle.Sorte.EXPRESSION ? citer(variablesDe(regle.expr().arbre())) : null));
             }
         }
     }

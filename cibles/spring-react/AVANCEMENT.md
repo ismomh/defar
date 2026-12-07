@@ -464,3 +464,54 @@ les agrégats (partout) et pour les filtres, tris et `fields` des listes. Vérif
 base, 854 tests, 0 échec (dont `AgregatsTest.cheminsATraversLesRelations`) ; `comparer-avec-reference.sh`,
 4917 requêtes (chemins à travers les relations ajoutés), aucun écart ; `fabriquer` conges en spring-react,
 rangs 0 à 5 verts.
+
+## Calendrier et assistant côté serveur (7 décembre 2026)
+
+Conception : `docs/conception-calendrier-assistant.md` ; contrat : `docs/contrat-api.md` (« Création suivie
+d'une transition », « Valeurs par défaut », « Validation d'une étape », « Conditions d'affichage »,
+« Calendrier ») et `docs/execution.md` (« Écran d'un enregistrement ») ; référence : commit 4fc55d2.
+
+- **Création suivie d'une transition** (`POST …?transition=t`, `validate?transition=t`) :
+  `Ecriture.creer`/`verifier` → `creerPuisDeclencher` dans une seule transaction (rien d'écrit si la
+  transition est refusée), `Processus.estTransition` / `declencherALaCreation` (transition inconnue 400 avant
+  les droits, état initial hors `from` 409, transition soumise à approbation 403) implémentés par
+  `MoteurDeWorkflow` (`Workflows.Workflow.initial` ajouté). Une transition sur un enregistrement existant
+  (`validate` avec `id`) : 400. Réponse : l'enregistrement présenté, ou `{ id }` s'il n'est plus visible.
+- **`_allowed` des valeurs par défaut** : `{ create, transitions, unavailable }` (transitions depuis l'état
+  initial, gardes non évaluées) par `Processus.transitionsALaCreation`.
+- **Validation d'une étape** (`POST /api/screens/{m}/{écran}/validate?step=n`, `Ecriture.validerEtape`) :
+  membres de chaque étape par `moteur.Ecrans.etapesDeLAssistant` (contenu filtré par les rôles), membres
+  cités par chaque erreur portés par `Validation.ErreurCitee` (sous-classe de carte, champ `transient` : le
+  JSON ne change pas ; calculés remplacés par leurs dépendances, `null` pour une règle à implémenter ou un
+  appel), erreurs des étapes ≤ n plus celles sans étape à la dernière.
+- **Conditions d'affichage avec les lignes en cours** : `Lecture.conditions` construit un brouillon **en
+  mémoire** (valeurs par défaut, valeurs reçues converties, lignes de composition en vues filles) au lieu
+  d'un essai en base : aucune contrainte d'unicité ni CHECK ne peut échouer. Un `id` présent mais vide : 404.
+- **Calendrier** : `moteur.Ecrans` (filtrage déplacé de `api.Meta`) retire de `/api/meta/app` un
+  `calendar` que l'utilisateur ne pourrait pas remplir (`Agregation.placable` : début et fin lisibles
+  partout, couloir lisible par la règle de liste, `suiteIllisible`). La fenêtre arrive par la liste : les
+  filtres de `tests/vecteurs/calendrier.json` restent traduisibles et se lisent dans le fuseau
+  (`expressions.VecteursCalendrierTest`, 12 tests).
+- Rang des écrans (`MoteurDeWorkflow.rang`) : assistant 2, autres modèles 4 (une tâche s'ouvre dans la fiche).
+- `api.OpenApi` : paramètre `transition`, schémas `PermissionsCreation` et `ErreursEtape`, chemins de
+  validation d'étape des assistants.
+- Reports de la relecture dotnet dans les deux moteurs : doublons d'une plusieurs-plusieurs retirés, `page`
+  et `size` tronqués (valeur non finie = défaut, `Lecture.nombre` partagé avec le routeur), chemin `fields`
+  menant à plusieurs enregistrements omis.
+- `outils/comparer-reference.mjs` (partagé avec dotnet-react) : sondes de pagination (`0.5`, `3.9`,
+  `1e400`, `-0`), `fields` vers plusieurs enregistrements, et `comparerLaCreationSuivieDUneTransition`
+  (valeurs par défaut de quatre personas, création suivie de transitions permises, vides, inconnues, gardées,
+  soumises à approbation, invalides ; `validate?transition` ; étapes sur un écran qui n'est pas un assistant,
+  inconnu ou fermé), seulement sans `--sans-processus`. dotnet-react y verra des écarts tant qu'il n'a pas
+  rattrapé ce portage.
+- Tests : `api.EcransModelesTest` (15, portage de `tests/execution-ecrans-modeles.test.js` sur suivi-achats et
+  gestion-salles), `expressions.VecteursCalendrierTest` (12), `RouteurTest` complété ; modèles de test
+  régénérés (`outils/modeles-de-test.sh`).
+- Pièges : sur suivi-achats, sans îlot pour `rh-socle:managerOf` le visa n'a pas d'approbateur
+  (`onNoApprover: skip`) et une demande soumise passe directement à `APPROUVEE` ; sans îlot pour
+  `joursOuvresAvantBesoin`, la garde `achats:soumissible` refuse la soumission (409).
+- Vérifié : `mvn -q -o test` avec la base, 891 tests, 0 échec ; scénarios contre le serveur Java
+  (`outils/essai-<app>.sh` puis `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …`) :
+  gestion-salles 22/22, suivi-achats 45/45, conges 26/26 ; `outils/comparer-avec-reference.sh`, 4973 requêtes,
+  aucun écart ; `npm run fabriquer` des trois applications, rangs 0 à 5 verts (familles calendriers et
+  assistants comprises).

@@ -221,14 +221,21 @@ class RouteurTest {
         assertEquals(200, ((Number) valeur(socle.lire(S, "awa", Map.of("size", "500")), "size")).intValue());
         // La première page est la page 1 ; 0, négatif ou illisible : page 1.
         Reponse premiere = socle.lire(S, "awa", Map.of("sort", "nom", "size", "3", "page", "1"));
-        for (String illisible : List.of("0", "-2", "x")) {
+        for (String illisible : List.of("0", "-2", "x", "0.5", "1e400")) {
             assertEquals(premiere.corps(), socle.lire(S, "awa", Map.of("sort", "nom", "size", "3", "page", illisible)).corps());
         }
+        // Taille tronquée ; nulle une fois tronquée, ou non finie (au-delà des doubles) : la taille par défaut, comme la référence.
+        assertEquals(20, ((Number) valeur(socle.lire(S, "awa", Map.of("size", "0.5")), "size")).intValue());
+        assertEquals(20, ((Number) valeur(socle.lire(S, "awa", Map.of("size", "1e400")), "size")).intValue());
+        assertEquals(3, ((Number) valeur(socle.lire(S, "awa", Map.of("size", "3.9")), "size")).intValue());
         assertEquals(1, ((Number) valeur(premiere, "page")).intValue());
 
         Map<?, ?> restreint = (Map<?, ?>) items(socle.lire(S, "awa", Map.of("sort", "nom", "fields", "nom,type.libelle"))).get(0);
         assertEquals(List.of("id", "_display", "_version", "_audit", "_allowed", "_approval", "nom", "type"), List.copyOf(restreint.keySet()));
         assertEquals("Salle de réunion", valeur(restreint, "type.libelle"));
+        // Un chemin qui mène à plusieurs enregistrements est omis (la liste citerait des enregistrements cachés).
+        Map<?, ?> reservation = (Map<?, ?>) items(socle.lire(R, "fatou", Map.of("fields", "objet,salle.reservations,salle.nom"))).get(0);
+        assertEquals(List.of("id", "_display", "nom"), List.copyOf(((Map<?, ?>) reservation.get("salle")).keySet()));
 
         refus(socle.lire(S, "awa", Map.of("sort", "inconnu")), 400, "bad-request", "tri : « inconnu » n'est pas un attribut de « Salle »");
     }

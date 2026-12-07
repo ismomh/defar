@@ -175,6 +175,42 @@ public final class Agregation {
         }
     }
 
+    /**
+     * Un calendrier est-il servi à la session (docs/contrat-api.md, « Calendrier ») ? Il lui faut un rôle sur
+     * l'entité ; le premier membre de {@code from} et de {@code to} lisible par chacun de ses rôles sur
+     * l'entité (le niveau d'un membre se juge enregistrement par enregistrement : sans cela, des éléments
+     * arriveraient sans date) ; {@code lane} lisible selon la règle des listes (premier membre par au moins
+     * un rôle, la suite comme « Chemins à travers les relations »). Portage de {@code placable} de {@code meta.js}.
+     */
+    public boolean placable(Session session, String ref, Map<?, ?> corps) {
+        if (ref == null || !moteur.modele.entites().containsKey(ref)) {
+            return false;
+        }
+        if (session.systeme()) {
+            return true;
+        }
+        if (moteur.rolesSur(session, ref).isEmpty()) {
+            return false;
+        }
+        List<String> periode = new ArrayList<>();
+        for (String cle : List.of("from", "to")) {
+            if (corps.get(cle) instanceof String chemin) {
+                periode.add(chemin.split("\\.", -1)[0]);
+            }
+        }
+        if (premierIllisible(session, ref, periode) != null) {
+            return false;
+        }
+        if (corps.get("lane") instanceof String lane) {
+            String premier = lane.split("\\.", -1)[0];
+            if (moteur.niveauEntite(session, ref, premier) == NiveauAcces.NONE) {
+                return false;
+            }
+            return moteur.suiteIllisible(session, ref, lane, false) == null;
+        }
+        return true;
+    }
+
     private static List<String> liste(Object valeur) {
         if (valeur == null) {
             return List.of();

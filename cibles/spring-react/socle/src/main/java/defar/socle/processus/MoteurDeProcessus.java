@@ -65,6 +65,16 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
+    public Map<String, Object> transitionsALaCreation(Session session, String entite) {
+        return workflow.transitionsALaCreation(session, entite);
+    }
+
+    @Override
+    public boolean estTransition(String entite, String transition) {
+        return workflow.estTransition(entite, transition);
+    }
+
+    @Override
     public Object filtreIntegre(String element, Session session) {
         if (!EN_ATTENTE_DE_DECISION.equals(element)) {
             return null;
@@ -87,6 +97,11 @@ public final class MoteurDeProcessus implements Processus {
     @Override
     public void fermerCircuits(String entite, String id, String statut) {
         workflow.fermerCircuits(id, statut, null, Session.SYSTEME);
+    }
+
+    @Override
+    public void declencherALaCreation(Session session, String entite, Map<String, Object> enr, String transition) {
+        workflow.declencherALaCreation(session, entite, enr, transition);
     }
 
     @Override

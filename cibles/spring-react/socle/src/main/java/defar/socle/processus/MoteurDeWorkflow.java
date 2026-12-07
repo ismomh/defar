@@ -282,12 +282,18 @@ final class MoteurDeWorkflow {
                 .map(Map.Entry::getKey).orElse(null);
     }
 
+    /**
+     * Rang d'un écran pour ouvrir un enregistrement (docs/execution.md, « Écran d'un enregistrement ») :
+     * {@code form} et {@code detail} 0, {@code masterDetail} 1, {@code wizard} 2, {@code list} 3, tous les
+     * autres ({@code dashboard}, {@code calendar}) 4 ; à rang égal, l'ordre du modèle.
+     */
     private static int rang(Object gabarit) {
         return switch (String.valueOf(gabarit)) {
             case "form", "detail" -> 0;
             case "masterDetail" -> 1;
+            case "wizard" -> 2;
             case "list" -> 3;
-            default -> 2;
+            default -> 4;
         };
     }
 
@@ -625,6 +631,80 @@ final class MoteurDeWorkflow {
         } else {
             franchir(session, e, enr, w, t, valeurs, false, 0, null);
         }
+    }
+
+    /** La transition appartient-elle à un workflow de l'entité ? */
+    boolean estTransition(String ref, String idTransition) {
+        return workflows.transition(ref, idTransition) != null;
+    }
+
+    /**
+     * Permissions d'un enregistrement neuf, à l'état initial ({@code _allowed} de {@code GET …/defaults}) :
+     * transitions qui partent de l'état initial de leur workflow, sans approbation (un circuit ne s'ouvre
+     * que sur un enregistrement qui existe), que les rôles de l'utilisateur permettent (un des rôles de la
+     * transition parmi ceux qu'il a sur l'entité, ou à défaut le droit de modifier l'entité). Les gardes ne
+     * sont pas évaluées. Pour chacune des autres, dans l'ordre des workflows : {@code state} ou
+     * {@code forbidden} (portage de {@code transitionsALaCreation} de la référence).
+     */
+    Map<String, Object> transitionsALaCreation(Session session, String ref) {
+        List<String> possibles = new ArrayList<>();
+        Map<String, Object> indisponibles = new LinkedHashMap<>();
+        List<Workflow> deLEntite = workflows.de(ref);
+        if (!deLEntite.isEmpty()) {
+            Entite e = moteur.modele().entite(ref);
+            List<Acces.RoleSur> roles = session.systeme() ? List.of() : moteur.rolesSur(session, ref);
+            for (Workflow w : deLEntite) {
+                boolean lisible = session.systeme() || moteur.niveauEntite(session, ref, w.champEtat()) != NiveauAcces.NONE;
+                for (Transition t : w.transitions()) {
+                    if (!t.depuis().contains(w.initial())) {
+                        Map<String, Object> motif = new LinkedHashMap<>();
+                        motif.put("code", "state");
+                        motif.put("message", lisible ? "Impossible dans l'état « " + libelleEtat(e, w, Map.of(w.champEtat(), String.valueOf(w.initial()))) + " »"
+                                : "Impossible dans l'état actuel");
+                        indisponibles.putIfAbsent(t.id(), motif);
+                        continue;
+                    }
+                    boolean permise = session.systeme() || (t.circuit() == null && (!t.roles().isEmpty()
+                            ? roles.stream().anyMatch(r -> t.roles().contains(r.role()))
+                            : roles.stream().anyMatch(r -> r.droits().modifier())));
+                    if (permise) {
+                        possibles.add(t.id());
+                    } else {
+                        Map<String, Object> motif = new LinkedHashMap<>();
+                        motif.put("code", "forbidden");
+                        motif.put("message", "Vous ne pouvez pas déclencher « " + t.libelle() + " »");
+                        indisponibles.putIfAbsent(t.id(), motif);
+                    }
+                }
+            }
+        }
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        sortie.put("transitions", possibles);
+        sortie.put("unavailable", indisponibles);
+        return sortie;
+    }
+
+    /**
+     * Transition déclenchée sur un enregistrement qui vient d'être créé, dans la transaction de la création
+     * ({@code POST …?transition=t}, docs/contrat-api.md, « Création suivie d'une transition ») : état de
+     * départ ({@code 409}), puis transition à approbation refusée ({@code 403} : son circuit ne peut pas
+     * s'ouvrir sur un enregistrement qui n'existait pas), puis les contrôles et les effets de
+     * {@link #declencher}. Les événements ne sont pas livrés ici : la création les livre après la transaction.
+     */
+    void declencherALaCreation(Session session, String ref, Map<String, Object> enr, String idTransition) {
+        TransitionDe td = workflows.transition(ref, idTransition);
+        Entite e = moteur.entite(ref);
+        if (td == null) {
+            throw Probleme.mauvaiseRequete("« " + idTransition + " » n'est pas une transition de « " + e.nom() + " »");
+        }
+        Transition t = td.transition();
+        if (!t.depuis().contains(enr.get(td.workflow().champEtat()))) {
+            throw new Probleme(409, "transition-not-available", "« " + t.libelle() + " » n'est pas possible à la création");
+        }
+        if (t.circuit() != null && !session.systeme()) {
+            throw new Probleme(403, "transition-forbidden", "« " + t.libelle() + " » est soumise à approbation : elle ne se déclenche pas à la création");
+        }
+        declencher(session, ref, (String) enr.get(Magasin.ID), idTransition, Map.of());
     }
 
     private String libelleEtat(Entite e, Workflow w, Map<String, Object> enr) {

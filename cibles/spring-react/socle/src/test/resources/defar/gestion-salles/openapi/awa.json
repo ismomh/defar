@@ -936,6 +936,22 @@
         "tags": [
           "reservations"
         ],
+        "parameters": [
+          {
+            "name": "transition",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "soumettre",
+                "valider",
+                "rejeter",
+                "annuler"
+              ]
+            },
+            "description": "Transition déclenchée sur l'enregistrement créé, dans la même transaction (création seulement)"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -948,11 +964,26 @@
         },
         "responses": {
           "201": {
-            "description": "Enregistrement créé",
+            "description": "Enregistrement créé, ou { id } s'il n'est plus visible après la transition",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/reservations.Reservation"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/reservations.Reservation"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -972,11 +1003,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Valeurs par défaut (sans id)",
+            "description": "Valeurs par défaut (sans id) et permissions d'un enregistrement neuf",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "required": [
+                    "_allowed"
+                  ],
+                  "properties": {
+                    "_allowed": {
+                      "$ref": "#/components/schemas/PermissionsCreation"
+                    }
+                  }
                 }
               }
             }
@@ -993,6 +1032,22 @@
         "summary": "Validation sans enregistrement : Réservations",
         "tags": [
           "reservations"
+        ],
+        "parameters": [
+          {
+            "name": "transition",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "soumettre",
+                "valider",
+                "rejeter",
+                "annuler"
+              ]
+            },
+            "description": "Transition déclenchée sur l'enregistrement créé, dans la même transaction (création seulement)"
+          }
         ],
         "requestBody": {
           "required": true,
@@ -1876,6 +1931,87 @@
                   "items": {
                     "$ref": "#/components/schemas/Utilisateur"
                   }
+                }
+              }
+            }
+          }
+        }
+      },
+      "PermissionsCreation": {
+        "type": "object",
+        "required": [
+          "create",
+          "transitions",
+          "unavailable"
+        ],
+        "properties": {
+          "create": {
+            "const": true
+          },
+          "transitions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unavailable": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "enum": [
+                    "state",
+                    "forbidden"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErreursEtape": {
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "code",
+                "message",
+                "step"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
                 }
               }
             }

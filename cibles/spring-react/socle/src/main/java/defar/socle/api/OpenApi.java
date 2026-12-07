@@ -2,8 +2,10 @@ package defar.socle.api;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -281,23 +283,45 @@ final class OpenApi {
         boolean modifier = Boolean.TRUE.equals(e.get("update"));
         boolean supprimer = Boolean.TRUE.equals(e.get("delete"));
 
+        // Création suivie d'une transition (docs/contrat-api.md, « Création suivie d'une transition »).
+        Set<String> transitionsDeLEntite = new LinkedHashSet<>();
+        if (meta.get("workflows") instanceof List<?> workflows) {
+            for (Object workflow : workflows) {
+                Map<?, ?> w = table(workflow);
+                if (ref.equals(w.get("entity")) && w.get("transitions") instanceof List<?> transitions) {
+                    transitions.forEach(t -> transitionsDeLEntite.add((String) table(t).get("id")));
+                }
+            }
+        }
+        List<Object> parametreTransition = transitionsDeLEntite.isEmpty() ? List.of()
+                : List.of(o("name", "transition", "in", "query", "schema", o("type", "string", "enum", List.copyOf(transitionsDeLEntite)),
+                        "description", "Transition déclenchée sur l'enregistrement créé, dans la même transaction (création seulement)"));
         Map<String, Object> liste = o("get", operation("lister." + n, "Liste : " + libelle, module, op -> {
             op.put("parameters", LISTE);
             op.put("responses", reponses(200, reponse("Liste paginée", page(lu))));
         }));
         if (creer) {
             liste.put("post", operation("creer." + n, "Création : " + libelle, module, op -> {
+                if (!parametreTransition.isEmpty()) {
+                    op.put("parameters", parametreTransition);
+                }
                 op.put("requestBody", corps);
-                op.put("responses", reponses(201, reponse("Enregistrement créé", lu)));
+                op.put("responses", parametreTransition.isEmpty() ? reponses(201, reponse("Enregistrement créé", lu))
+                        : reponses(201, reponse("Enregistrement créé, ou { id } s'il n'est plus visible après la transition",
+                                o("anyOf", List.of(lu, o("type", "object", "required", List.of("id"), "properties", o("id", o("type", "string"))))))));
             }));
         }
         chemins.put(base, liste);
         if (creer) {
             chemins.put(base + "/defaults", o("get", operation("defauts." + n, "Valeurs par défaut : " + libelle, module,
-                    op -> op.put("responses", reponses(200, reponse("Valeurs par défaut (sans id)", o("type", "object")))))));
+                    op -> op.put("responses", reponses(200, reponse("Valeurs par défaut (sans id) et permissions d'un enregistrement neuf",
+                            o("type", "object", "required", List.of("_allowed"), "properties", o("_allowed", ref("PermissionsCreation")))))))));
         }
         if (creer || modifier) {
             chemins.put(base + "/validate", o("post", operation("valider." + n, "Validation sans enregistrement : " + libelle, module, op -> {
+                if (creer && !parametreTransition.isEmpty()) {
+                    op.put("parameters", parametreTransition);
+                }
                 op.put("requestBody", corps);
                 op.put("responses", reponses(200, reponse("Erreurs de validation", ref("Erreurs"))));
             })));
@@ -358,6 +382,52 @@ final class OpenApi {
                 }
             }
         }
+    }
+
+    /** Validation d'une étape de chaque assistant servi à l'utilisateur (docs/contrat-api.md, « Validation d'une étape »). */
+    private static void cheminsAssistants(Map<?, ?> meta, Map<String, Object> chemins) {
+        table(meta.get("screens")).forEach((refEcran, ecran) -> {
+            Map<?, ?> s = table(ecran);
+            if (!"wizard".equals(s.get("template")) || !(s.get("entity") instanceof String entite) || !table(meta.get("entities")).containsKey(entite)) {
+                return;
+            }
+            int[] etapes = {0};
+            compterEtapes(s.get("content"), etapes);
+            String ref = (String) refEcran;
+            String module = ref.substring(0, ref.indexOf(':'));
+            String id = ref.substring(ref.indexOf(':') + 1);
+            chemins.put("/api/screens/" + module + "/" + id + "/validate", o("post", operation("validerEtape." + nomDe(ref),
+                    "Validation d'une étape : " + texte(s.get("title"), id), module, op -> {
+                        op.put("parameters", List.of(o("name", "step", "in", "query", "required", true,
+                                "schema", o("type", "integer", "minimum", 1, "maximum", etapes[0]),
+                                "description", "Numéro de l'étape, à partir de 1 (étapes masquées comprises)")));
+                        op.put("requestBody", o("required", true, "content", json(ref(nomDe(entite) + ".ecriture"))));
+                        op.put("responses", reponses(200, reponse("Erreurs jugeables à cette étape, chacune avec son étape", ref("ErreursEtape"))));
+                    })));
+        });
+    }
+
+    /** Nombre d'étapes du composant {@code wizard} (le dernier rencontré, en suivant les {@code content}). */
+    private static void compterEtapes(Object noeud, int[] etapes) {
+        if (noeud instanceof List<?> liste) {
+            liste.forEach(n -> compterEtapes(n, etapes));
+            return;
+        }
+        if (!(noeud instanceof Map<?, ?> objet) || objet.isEmpty()) {
+            return;
+        }
+        Map.Entry<?, ?> composant = objet.entrySet().iterator().next();
+        if (!(composant.getValue() instanceof Map<?, ?> corps)) {
+            compterEtapes(composant.getValue(), etapes);
+            return;
+        }
+        if ("wizard".equals(composant.getKey())) {
+            Object enfants = corps.get("content");
+            etapes[0] = (int) (enfants instanceof List<?> liste ? liste : enfants == null ? List.of() : List.of(enfants)).stream()
+                    .filter(x -> x instanceof Map<?, ?> m && !m.isEmpty() && "step".equals(m.keySet().iterator().next())).count();
+            return;
+        }
+        compterEtapes(corps.get("content"), etapes);
     }
 
     private static void cheminsApis(Map<?, ?> meta, List<Map<String, Object>> apis, Map<String, Object> chemins) {
@@ -459,6 +529,19 @@ final class OpenApi {
                                         "properties", o(
                                                 "label", chaine, "status", o("enum", List.of("waiting", "pending", "approved", "skipped", "rejected", "cancelled")),
                                                 "by", ref("Utilisateur"), "at", chaine, "since", chaine, "approvers", o("type", "array", "items", ref("Utilisateur"))))))));
+        s.put("PermissionsCreation", o("type", "object",
+                "required", List.of("create", "transitions", "unavailable"),
+                "properties", o(
+                        "create", o("const", true), "transitions", o("type", "array", "items", o("type", "string")),
+                        "unavailable", o("type", "object",
+                                "additionalProperties", o("type", "object", "required", List.of("code", "message"),
+                                        "properties", o("code", o("enum", List.of("state", "forbidden")), "message", o("type", "string")))))));
+        s.put("ErreursEtape", o("type", "object",
+                "required", List.of("errors"),
+                "properties", o("errors", o("type", "array",
+                        "items", o("type", "object", "required", List.of("path", "code", "message", "step"),
+                                "properties", o("path", o("type", "string"), "code", o("type", "string"), "message", o("type", "string"),
+                                        "rule", o("type", "string"), "step", o("type", List.of("integer", "null"), "minimum", 1)))))));
         s.put("CorpsTransition", o("type", "object", "properties", o("values", o("type", "object"), "_version", o("type", "integer"))));
         Map<String, Object> chaineOuNul = o("type", List.of("string", "null"));
         s.put("Tache", o("type", "object",
@@ -569,6 +652,7 @@ final class OpenApi {
             }
         });
         cheminsApis(meta, apis, chemins);
+        cheminsAssistants(meta, chemins);
         Map<?, ?> app = table(meta.get("app"));
         Map<String, Object> info = o("title", app.get("label") != null ? app.get("label") : app.get("name"), "version", app.get("version") != null ? app.get("version") : "0.0.0");
         Map<String, Object> authentification = essai

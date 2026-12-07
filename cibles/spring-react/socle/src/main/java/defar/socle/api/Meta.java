@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Predicate;
 
 import defar.socle.donnees.Magasin;
 import defar.socle.modele.Application;
@@ -15,6 +14,7 @@ import defar.socle.modele.Membre;
 import defar.socle.modele.Modele;
 import defar.socle.modele.NiveauAcces;
 import defar.socle.modele.RoleModule.Droits;
+import defar.socle.moteur.Ecrans;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.Session;
 
@@ -99,58 +99,6 @@ final class Meta {
             lien.put("_display", moteur.affichage(modele.entite(utilisateurs.entite()), enr));
         }
         sortie.put("record", lien);
-        return sortie;
-    }
-
-    /**
-     * Contenu d'un écran sans les composants réservés à des rôles que l'utilisateur n'a pas, ni les
-     * composants agrégés qu'il ne pourrait pas calculer (entité sans accès, attribut cité non lisible partout).
-     */
-    private static Object filtrerContenu(Object contenu, Set<String> roles, Predicate<Map<?, ?>> agregeable) {
-        if (contenu instanceof List<?> liste) {
-            List<Object> gardes = new ArrayList<>();
-            for (Object noeud : liste) {
-                Object filtre = filtrerNoeud(noeud, roles, agregeable);
-                if (filtre != null) {
-                    gardes.add(filtre);
-                }
-            }
-            return gardes;
-        }
-        return filtrerNoeud(contenu, roles, agregeable);
-    }
-
-    private static Object filtrerNoeud(Object noeud, Set<String> roles, Predicate<Map<?, ?>> agregeable) {
-        if (!(noeud instanceof Map<?, ?> objet) || objet.isEmpty()) {
-            return noeud;
-        }
-        Map.Entry<?, ?> composant = objet.entrySet().iterator().next();
-        Object corps = composant.getValue();
-        Map<String, Object> sortie = new LinkedHashMap<>();
-        if (corps instanceof List<?> liste) {
-            sortie.put((String) composant.getKey(), filtrerContenu(liste, roles, agregeable));
-            return sortie;
-        }
-        if (!(corps instanceof Map<?, ?> attributs)) {
-            return noeud;
-        }
-        if (attributs.get("roles") instanceof List<?> reserves && reserves.stream().noneMatch(roles::contains)) {
-            return null;
-        }
-        if (attributs.containsKey("measure") && !agregeable.test(attributs)) {
-            return null;
-        }
-        Map<String, Object> copie = new LinkedHashMap<>();
-        attributs.forEach((cle, valeur) -> copie.put((String) cle, valeur));
-        if (copie.containsKey("content")) {
-            copie.put("content", filtrerContenu(copie.get("content"), roles, agregeable));
-        }
-        if (copie.get("slots") instanceof Map<?, ?> emplacements) {
-            Map<String, Object> filtres = new LinkedHashMap<>();
-            emplacements.forEach((nom, contenu) -> filtres.put((String) nom, filtrerContenu(contenu, roles, agregeable)));
-            copie.put("slots", filtres);
-        }
-        sortie.put((String) composant.getKey(), copie);
         return sortie;
     }
 
@@ -285,8 +233,9 @@ final class Meta {
         modele.ecrans().forEach((ref, ecran) -> {
             if (fonctionnalites.contains(ecran.get("feature"))) {
                 Map<String, Object> servi = new LinkedHashMap<>(ecran);
-                servi.put("content", filtrerContenu(ecran.get("content"), roles, corps -> moteur.agregation().calculable(session,
-                        corps.get("entity") instanceof String entite ? entite : (String) ecran.get("entity"), corps)));
+                servi.put("content", Ecrans.filtrer(ecran.get("content"), roles,
+                        corps -> moteur.agregation().calculable(session, corps.get("entity") instanceof String entite ? entite : (String) ecran.get("entity"), corps),
+                        corps -> moteur.agregation().placable(session, corps.get("entity") instanceof String entite ? entite : (String) ecran.get("entity"), corps)));
                 ecrans.put(ref, servi);
             }
         });

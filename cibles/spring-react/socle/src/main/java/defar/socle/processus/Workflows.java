@@ -16,7 +16,7 @@ import defar.socle.modele.Modele;
 final class Workflows {
 
     /** Workflow d'une entité. */
-    record Workflow(String id, String entite, String champEtat, List<Transition> transitions, Map<String, Circuit> circuits) {
+    record Workflow(String id, String entite, String champEtat, String initial, List<Transition> transitions, Map<String, Circuit> circuits) {
     }
 
     /**
@@ -68,7 +68,7 @@ final class Workflows {
             Map<String, Circuit> circuits = new LinkedHashMap<>();
             objet(w.get("approvals")).forEach((id, c) -> circuits.put(id, circuit(objet(c))));
             List<Transition> liste = liste(w.get("transitions")).stream().map(t -> transition(objet(t))).toList();
-            Workflow workflow = new Workflow(texte(w.get("id")), texte(w.get("entity")), texte(w.get("stateField")), liste, circuits);
+            Workflow workflow = new Workflow(texte(w.get("id")), texte(w.get("entity")), texte(w.get("stateField")), texte(w.get("initial")), liste, circuits);
             parEntite.computeIfAbsent(workflow.entite(), ref -> new ArrayList<>()).add(workflow);
             Map<String, TransitionDe> deLEntite = transitions.computeIfAbsent(workflow.entite(), ref -> new LinkedHashMap<>());
             liste.forEach(t -> deLEntite.put(t.id(), new TransitionDe(workflow, t)));

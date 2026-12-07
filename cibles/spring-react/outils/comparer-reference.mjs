@@ -18,8 +18,8 @@
 // Les requêtes viennent du modèle (servi par /api/meta/app et /api/essai/personas) : pour chaque
 // persona, lectures, listes (tri, filtre, recherche, pagination, fields, screen), valeurs par défaut,
 // créations et modifications invalides membre par membre, suppressions ; puis, quand les entités de
-// l'exemple gestion-salles sont là, des écritures valides et le processus : transitions (permises et
-// refusées), circuits d'approbation, tâches, notifications, échéances, événements et réactions.
+// l'exemple gestion-salles sont là, des écritures valides et le processus : création suivie d'une transition,
+// transitions (permises et refusées), circuits d'approbation, tâches, notifications, échéances, événements et réactions.
 // Code de sortie : 0 sans écart non expliqué, 1 sinon.
 import { parseArgs } from 'node:util';
 
@@ -545,8 +545,49 @@ async function comparerGestionSalles(paire, meta, personas) {
   await paire.comparer('salle utilisée par des réservations', 'DELETE', `${S}/${teranga}`, { persona: 'fatou' });
   await paire.comparer('salle sans réservation', 'DELETE', `${S}/${salle.reference.corps?.id}`, { persona: 'fatou' });
   await paire.comparer('salles après suppression', 'GET', S, { persona: 'awa', requete: { sort: 'nom' } });
-  if (options['sans-processus']) console.log('Processus non comparé (--sans-processus) : transitions, circuits, tâches, notifications, échéances, événements.');
-  else await comparerLeProcessus(paire, personas, { resoudre, baobab, teranga });
+  // Paramètres de pagination tronqués ou non finis ; chemin vers plusieurs enregistrements omis de fields.
+  for (const valeur of ['0.5', '3.9', '1e400', '-0']) {
+    await paire.comparer(`taille de page ${valeur}`, 'GET', S, { persona: 'awa', requete: { sort: 'nom', size: valeur } });
+    await paire.comparer(`numéro de page ${valeur}`, 'GET', S, { persona: 'awa', requete: { sort: 'nom', size: '2', page: valeur } });
+  }
+  await paire.comparer('fields vers plusieurs enregistrements', 'GET', R, { persona: 'fatou', requete: { sort: 'debut', fields: 'objet,salle.reservations,salle.nom' } });
+  if (options['sans-processus']) console.log('Processus non comparé (--sans-processus) : transitions (création suivie d\'une transition comprise), circuits, tâches, notifications, échéances, événements.');
+  else {
+    await comparerLaCreationSuivieDUneTransition(paire, { teranga });
+    await comparerLeProcessus(paire, personas, { resoudre, baobab, teranga });
+  }
+}
+
+/**
+ * Création suivie d'une transition (POST …?transition=t, …/validate?transition=t), _allowed des valeurs par
+ * défaut et validation d'une étape sur un écran qui n'est pas un assistant (docs/contrat-api.md), sur
+ * gestion-salles : ordre des refus, atomicité, réponse.
+ */
+async function comparerLaCreationSuivieDUneTransition(paire, { teranga }) {
+  const R = '/api/data/reservations/Reservation';
+  const resa = (objet, jour, plus = {}) => ({ objet, debut: `2027-01-${jour}T09:00`, fin: `2027-01-${jour}T10:00`, participants: 4, salle: teranga, ...plus });
+  for (const persona of ['awa', 'fatou', 'ibrahima', 'moussa']) {
+    await paire.comparer(`valeurs par défaut et _allowed (${persona})`, 'GET', `${R}/defaults`, { persona });
+  }
+  await paire.comparer('création et soumission', 'POST', R, { persona: 'awa', corps: resa('Soumise d\'emblée', 18), requete: { transition: 'soumettre' } });
+  await paire.comparer('création, transition vide', 'POST', R, { persona: 'awa', corps: resa('Transition vide', 19), requete: { transition: '' } });
+  await paire.comparer('création, transition inconnue', 'POST', R, { persona: 'awa', corps: resa('Inconnue', 20), requete: { transition: 'decoller' } });
+  await paire.comparer('création, transition inconnue sans droit de créer', 'POST', '/api/data/reservations/TypeSalle', { persona: 'awa', corps: {}, requete: { transition: 'decoller' } });
+  await paire.comparer('création, transition hors de l\'état initial', 'POST', R, { persona: 'awa', corps: resa('Hors état', 20), requete: { transition: 'rejeter' } });
+  await paire.comparer('création, transition à approbation', 'POST', R, { persona: 'awa', corps: resa('Approbation', 20), requete: { transition: 'valider' } });
+  await paire.comparer('création, garde refusée', 'POST', R, { persona: 'awa', corps: resa('Trop de monde', 20, { participants: 500 }), requete: { transition: 'soumettre' } });
+  await paire.comparer('création invalide puis transition', 'POST', R, { persona: 'awa', corps: resa('', 20), requete: { transition: 'soumettre' } });
+  await paire.comparer('création, transition non permise', 'POST', R, { persona: 'fatou', corps: resa('Gestionnaire', 21), requete: { transition: 'soumettre' } });
+  await paire.comparer('réservations après les refus', 'GET', R, { persona: 'awa', requete: { sort: 'debut' } });
+  await paire.comparer('validation à blanc avec transition', 'POST', `${R}/validate`, { persona: 'awa', corps: resa('À blanc', 22), requete: { transition: 'soumettre' } });
+  await paire.comparer('validation à blanc avec transition, invalide', 'POST', `${R}/validate`, { persona: 'awa', corps: resa('', 22, { fin: '2027-01-22T08:00' }), requete: { transition: 'soumettre' } });
+  await paire.comparer('validation à blanc avec transition, garde', 'POST', `${R}/validate`, { persona: 'awa', corps: resa('Garde', 22, { participants: 500 }), requete: { transition: 'soumettre' } });
+  await paire.comparer('validation à blanc avec transition inconnue', 'POST', `${R}/validate`, { persona: 'awa', corps: resa('Inconnue', 22), requete: { transition: 'x' } });
+  const existante = (await appel(options.reference, 'GET', R, { persona: 'awa', requete: { sort: 'debut', size: 1 } })).corps.items?.[0]?.id;
+  if (existante) await paire.comparer('validation à blanc avec transition d\'un existant', 'POST', `${R}/validate`, { persona: 'awa', corps: { id: existante, objet: 'x' }, requete: { transition: 'soumettre' } });
+  await paire.comparer('étape d\'un écran qui n\'est pas un assistant', 'POST', '/api/screens/reservations/reservation-detail/validate', { persona: 'awa', corps: {}, requete: { step: '1' } });
+  await paire.comparer('étape d\'un écran inconnu', 'POST', '/api/screens/reservations/inconnu/validate', { persona: 'awa', corps: {}, requete: { step: '1' } });
+  await paire.comparer('étape d\'un écran fermé', 'POST', '/api/screens/reservations/planning-salles/validate', { persona: 'awa', corps: {}, requete: { step: '1' } });
 }
 
 /**
