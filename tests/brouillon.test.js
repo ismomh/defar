@@ -43,6 +43,26 @@ const ETAPE_1 = { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS
 const ETAPE_2 = { demande: 'Préciser le commentaire', perimetre: [{ module: 'reservations', entite: 'Reservation' }], operations: [OPERATIONS[4]] };
 const ETAPE_3 = { demande: 'Le demandeur consulte les salles', perimetre: [{ module: 'reservations', role: 'demandeur' }], operations: [OPERATIONS[5]] };
 
+describe('nom du brouillon ouvert par une acceptation', () => {
+  test('demande longue : coupée à un mot, avec des points de suspension ; courte : telle quelle', async () => {
+    assert.ok(DEMANDE.length > 80, 'la demande d\'exemple dépasse 80 caractères');
+    const dossier = copie('nom-long');
+    const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
+    const p = await session.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) });
+    await session.accepter(p.id, null, { brouillon: true });
+    const nom = brouillonOuvert(dossier).nom;
+    assert.ok(nom.endsWith('…'), nom);
+    assert.ok(nom.length <= 80, `${nom.length} caractères`);
+    assert.ok(DEMANDE.startsWith(nom.slice(0, -1)), 'début de la demande');
+    assert.doesNotMatch(nom, /[\s,;:]…$/, 'ni espace ni ponctuation avant les points de suspension');
+    const autre = copie('nom-court');
+    const s2 = ouvrirSession(autre, { catalogue: CATALOGUE, enregistrer: true });
+    const q = await s2.proposer({ ...ETAPE_2 });
+    await s2.accepter(q.id, null, { brouillon: true });
+    assert.equal(brouillonOuvert(autre).nom, 'Préciser le commentaire');
+  });
+});
+
 describe('étapes d\'un brouillon (bibliothèque)', () => {
   test('chaque acceptation est une étape ; revenir à l\'étape N rétablit exactement son état', async () => {
     const dossier = copie('etapes');

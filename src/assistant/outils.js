@@ -361,6 +361,18 @@ function abreger(p) {
   };
 }
 
+/**
+ * Nom court tiré d'une demande (nom d'un brouillon ouvert par une acceptation) : au plus `max` caractères ;
+ * au-delà, coupé à la fin d'un mot, sans espace ni ponctuation finale, suivi de « … ».
+ */
+export function nomCourt(texte, max = 80) {
+  const t = String(texte ?? '').replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const coupe = t.slice(0, max - 1);
+  const mot = coupe.lastIndexOf(' ') > max / 2 ? coupe.slice(0, coupe.lastIndexOf(' ')) : coupe;
+  return `${mot.replace(/[\s,;:.!?«(\-–—]+$/u, '')}…`;
+}
+
 /** Nombre maximal de retours de relecteurs gardés pour une proposition (la page de revue les reprend tous). */
 export const RETOURS_MAX = 50;
 
@@ -539,7 +551,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       if (indices !== null && indices.length === 0) throw new ErreurEdition('aucune ligne choisie : refusez plutôt la proposition');
       if (versBrouillon && registre && !brouillonOuvert(racine)) {
         // Le brouillon est une copie du projet : la proposition, préparée sur le projet, y reste applicable.
-        ouvrirBrouillon(racine, { nom: p.demande ? p.demande.slice(0, 80) : `Proposition ${id}`, catalogue });
+        ouvrirBrouillon(racine, { nom: p.demande ? nomCourt(p.demande) : `Proposition ${id}`, catalogue });
       }
       actualiser();
       if (p.empreinte !== empreinteEspace(espace)) {
