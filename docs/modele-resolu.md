@@ -22,6 +22,8 @@ npm run resoudre -- <projet> [--catalogue <dossier>] [--sortie <dossier>] [--san
 
 En programme : `resoudreProjet(projet)` rend `{ modele, essai }`. Le jeu d'essai **ne fait pas partie** de l'application livrée ; sa forme est décrite dans [`scenarios.md`](scenarios.md).
 
+Le modèle résolu décrit **un état**, pas un historique : il ne dit pas qu'une entité ou un attribut a été renommé. Une cible qui migre une base de production d'une version à la suivante lit cette information à côté, dans la **trace des renommages** (`defar-renommages/1`, `src/fabrication/renommages.js`) recueillie dans les propositions acceptées du projet ; `defar-modele/1` n'a pas changé pour cela (voir [`cibles/spring-react.md`](cibles/spring-react.md#renommages)).
+
 ## Principes communs
 
 - **Références qualifiées.** Tout élément d'un module se désigne par `module:nom` (`reservations:Reservation`, `reservations:reservation-list`, `reservations:pasDeChevauchement`). Les exceptions sont listées ici, et nulle part ailleurs :
@@ -409,7 +411,7 @@ Les éléments typés autres que `workflow` sont recopiés **sans réécriture**
 [ { "entity": "reservations:TypeSalle", "rows": [ { "code": "REUNION", "libelle": "Salle de réunion" }, … ] } ]
 ```
 
-Les jeux de données `kind: "seed"` de tous les modules, entité qualifiée, lignes **recopiées** : une relation s'y désigne par la clé métier de la cible ou par `{ "ref": nom }`, une composition par la liste de ses lignes. C'est ce qu'une application charge à sa mise en service (voir [`execution.md`](execution.md#chargement-des-données)). Les jeux `kind: "sample"` vont dans le jeu d'essai.
+Les jeux de données `kind: "seed"` de tous les modules, entité qualifiée, lignes **recopiées** : une relation s'y désigne par la clé métier de la cible ou par `{ "ref": nom }`, une composition par la liste de ses lignes. C'est ce qu'une application charge à sa mise en service (voir [`execution.md`](execution.md#chargement-des-données)). Une base de production en service ne les recharge pas : `spring-react` installe une fois chaque ligne qu'elle n'a pas encore (même après une nouvelle version), sans rétablir une ligne modifiée ou supprimée depuis. Les jeux `kind: "sample"` vont dans le jeu d'essai.
 
 ### `toImplement`
 

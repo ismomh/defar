@@ -15,6 +15,7 @@
 //
 // Demande la grappe PostgreSQL locale (outils/postgres-local.sh demarrer) ; démarre Keycloak au besoin
 // (outils/keycloak-local.sh, distribution téléchargée depuis Maven Central la première fois).
+import { request as httpRequest } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -54,6 +55,23 @@ function verifier(condition, message, detail) {
 const etape = (texte) => console.log(`▸ ${texte}`);
 const ok = (texte) => console.log(`  ✔ ${texte}`);
 
+/** GET avec un en-tête Host imposé (fetch ne le permet pas) : { json }. */
+function jsonAvecHote(url, hote) {
+  const adresse = new URL(url);
+  return new Promise((resoudre, rejeter) => {
+    const requete = httpRequest({ hostname: adresse.hostname, port: adresse.port, path: adresse.pathname, headers: { Host: hote } }, (reponse) => {
+      let texte = '';
+      reponse.setEncoding('utf8');
+      reponse.on('data', (morceau) => { texte += morceau; });
+      reponse.on('end', () => {
+        try { resoudre({ json: JSON.parse(texte) }); } catch { resoudre({ json: null, texte }); }
+      });
+    });
+    requete.on('error', rejeter);
+    requete.end();
+  });
+}
+
 async function appel(url, { jeton, methode = 'GET', corps } = {}) {
   const entetes = {};
   if (jeton) entetes.Authorization = `Bearer ${jeton}`;
@@ -90,10 +108,23 @@ const PG_PORT = process.env.DEFAR_PG_PORT ?? '55432';
 const PG_UTILISATEUR = process.env.DEFAR_PG_UTILISATEUR ?? 'defar';
 const PG_CONNEXION = ['-h', '127.0.0.1', '-p', PG_PORT, '-U', PG_UTILISATEUR];
 
-function baseNeuve(nom) {
+/**
+ * Base neuve servie comme par le compose de référence : le script d'initialisation assemblé
+ * (base/initdb/10-compte-application.sh) y crée le compte de l'application, sans SUPERUSER ni CREATEDB ni
+ * CREATEROLE, propriétaire du schéma public ; l'application s'y connecte avec ce compte restreint.
+ */
+function baseNeuve(nom, sortie) {
+  const compte = `${nom}_app`;
+  const motDePasse = `${compte}-secret`;
   sh(join(PG_BIN, 'dropdb'), [...PG_CONNEXION, '--if-exists', nom], { stdio: ['ignore', 'pipe', 'pipe'] });
+  sh(join(PG_BIN, 'psql'), [...PG_CONNEXION, '-d', 'postgres', '-q', '-v', 'ON_ERROR_STOP=1', '-c', `DROP ROLE IF EXISTS "${compte}"`]);
   sh(join(PG_BIN, 'createdb'), [...PG_CONNEXION, '-E', 'UTF8', '--locale=C.UTF-8', '-T', 'template0', nom]);
-  return `jdbc:postgresql://127.0.0.1:${PG_PORT}/${nom}?user=${PG_UTILISATEUR}`;
+  sh('bash', [join(sortie, 'base', 'initdb', '10-compte-application.sh')], {
+    env: { ...process.env, PATH: `${PG_BIN}:${process.env.PATH}`, PGHOST: '127.0.0.1', PGPORT: PG_PORT, POSTGRES_USER: PG_UTILISATEUR, POSTGRES_DB: nom, DEFAR_BASE_UTILISATEUR: compte, DEFAR_BASE_MOT_DE_PASSE: motDePasse },
+  });
+  const [role] = lignesSql(nom, `SELECT json_build_object('superutilisateur', rolsuper, 'creerBase', rolcreatedb, 'creerRole', rolcreaterole) FROM pg_roles WHERE rolname = '${compte}'`);
+  verifier(role && !role.superutilisateur && !role.creerBase && !role.creerRole, `le compte « ${compte} » de l'application n'est ni superutilisateur, ni CREATEDB, ni CREATEROLE`, role);
+  return `jdbc:postgresql://127.0.0.1:${PG_PORT}/${nom}?user=${compte}&password=${motDePasse}`;
 }
 
 /** Lignes d'une requête SQL (une ligne JSON par enregistrement : la requête rend une seule colonne json). */
@@ -147,7 +178,7 @@ if (!values['sans-construire']) {
 const occupe = await fetch(`${origine}/`, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false);
 verifier(!occupe, `le port ${port} doit être libre (outils/arreter-port.sh ${port})`);
 const nomBase = `defar_${nomApp.replace(/[^a-z0-9]+/g, '_')}_keycloak`;
-const base = baseNeuve(nomBase);
+const base = baseNeuve(nomBase, sortie);
 /** Une instance de l'application sur la base du parcours (le port suivant est celui de la gestion). */
 const demarrerInstance = (portInstance) => cible.demarrer({
   dossier: sortie, port: portInstance, essai: false,
@@ -155,7 +186,9 @@ const demarrerInstance = (portInstance) => cible.demarrer({
     DEFAR_BASE_URL: base,
     DEFAR_OIDC_ISSUER: emetteur,
     DEFAR_OIDC_CLIENT_ID: `${nomApp}-web`,
-    DEFAR_OIDC_AUDIENCES: nomApp,
+    // DEFAR_OIDC_AUDIENCES non renseignée, comme le compose de référence : l'audience exigée par défaut est le nom de
+    // l'application (celle que pose le royaume), éprouvée plus bas par le client sans l'audience.
+    DEFAR_ADRESSE_PUBLIQUE: origine,
     DEFAR_OIDC_TOLERANCE: `${TOLERANCE_S}s`,
     DEFAR_GESTION_PORT: String(portInstance + 1),
     DEFAR_REPRISE: 'PT1H',
@@ -191,6 +224,9 @@ async function parcours() {
     '/oidc/retour encadrable par l\'application seule (renouvellement silencieux)', retour.entetes.get('content-security-policy'));
   const metadonnees = await appel(`${application.url}/.well-known/oauth-protected-resource`);
   verifier(metadonnees.json?.authorization_servers?.[0] === emetteur, 'métadonnées de la ressource protégée (RFC 9728) : l\'émetteur', metadonnees.json);
+  const metadonneesHote = await jsonAvecHote(`${application.url}/.well-known/oauth-protected-resource`, 'attaquant.exemple');
+  verifier(metadonneesHote.json?.resource === origine && metadonneesHote.json?.tls_client_certificate_bound_access_tokens === false,
+    'métadonnées : la ressource est l\'adresse publique réglée (pas l\'en-tête Host), aucun jeton lié à un certificat annoncé', metadonneesHote.json);
   const decouverte = await appel(`${emetteur}/.well-known/openid-configuration`);
   verifier(decouverte.json?.code_challenge_methods_supported?.includes('S256'), 'Keycloak annonce PKCE S256', decouverte.json?.code_challenge_methods_supported);
   ok('publication, CSP, en-têtes de cadres, métadonnées de la ressource');
@@ -217,7 +253,8 @@ async function parcours() {
   verifier(autreRoyaume.statut === 401 && autreRoyaume.json.detail === 'jeton refusé : signature invalide ou clé inconnue de l\'émetteur',
     'jeton d\'un autre royaume (master) : 401', autreRoyaume.json);
   const sansAudience = await appel(`${API}/meta/session`, { jeton: await jetonDe(personas[0][0], `${nomApp}-sans-audience`) });
-  verifier(sansAudience.statut === 401 && sansAudience.json.detail === 'jeton refusé : audience inattendue', 'jeton sans l\'audience de l\'application : 401', sansAudience.json);
+  verifier(sansAudience.statut === 401 && sansAudience.json.detail === 'jeton refusé : audience inattendue',
+    'jeton sans l\'audience de l\'application : 401 (DEFAR_OIDC_AUDIENCES non renseignée, audience par défaut)', sansAudience.json);
   const service = await jeton({ realm: nomApp, client: nomApp, secret, grant: 'client_credentials' });
   const refusService = await appel(`${API}/meta/session`, { jeton: service });
   verifier(refusService.statut === 401 && /identifiant de connexion/.test(refusService.json.detail),
@@ -284,8 +321,8 @@ async function parcours() {
     verifier(ligne && JSON.stringify(ligne.roles) === JSON.stringify(attendus) && ligne.libelle && ligne.premiere && ligne.derniere,
       `${cle} (${persona.login}) inscrit dans defar_utilisateur avec ses rôles ${JSON.stringify(attendus)} et son nom`, ligne);
   }
-  verifier(JSON.stringify(inscrits.get('X999')?.roles) === '[]', 'l\'intrus est inscrit sans aucun rôle', inscrits.get('X999'));
-  ok(`${inscrits.size} personnes dans defar_utilisateur (personas et intrus), rôles retenus par le modèle`);
+  verifier(!inscrits.has('X999'), 'l\'intrus (aucun rôle de l\'application) n\'est pas inscrit', inscrits.get('X999'));
+  ok(`${inscrits.size} personnes dans defar_utilisateur (les personas ; pas l'intrus), rôles retenus par le modèle`);
 
   debut = performance.now();
   seconde = await demarrerInstance(port + 2);

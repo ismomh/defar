@@ -178,9 +178,11 @@
    * Zone de saisie de l'assistant : mode affiché et ce qu'il fait. `modes` vient de GET /api/moteur
    * ([{ mode, libelle, aide }]) ; `choisi` est le mode choisi par l'analyste depuis le dernier envoi (null :
    * celui de la conversation affichée, mémorisé dans sa fiche ; sans conversation, « proposer »).
-   * Rend { mode, items (attribut items de wf-segmented), aide, indication }.
+   * `brouillon` ({ id, nom } ou null) : où les propositions se préparent. Rend { mode, items (attribut items de
+   * wf-segmented), aide, indication, explication (paragraphe sous le compositeur), vide (état « Aucune
+   * conversation ») } ; en Discuter, rien n'annonce de proposition (le moteur n'en fait aucune).
    */
-  function saisieAssistant({ modes = [], choisi = null, conversation = null } = {}) {
+  function saisieAssistant({ modes = [], choisi = null, conversation = null, brouillon = null } = {}) {
     const liste = modes.length ? modes : [{ mode: 'discuter', libelle: 'Discuter' }, { mode: 'proposer', libelle: 'Proposer' }];
     const connu = (m) => liste.some((x) => x.mode === m);
     const mode = [choisi, conversation?.mode, 'proposer'].find((m) => m && connu(m)) ?? liste[0].mode;
@@ -190,6 +192,12 @@
       items: liste.map((x) => `${x.mode === mode ? '*' : ''}${x.libelle}`).join('|'),
       aide: courant.aide ?? courant.libelle,
       indication: INDICATIONS[mode] ?? '',
+      explication: mode === 'discuter'
+        ? `L'assistant lit ${brouillon ? `le brouillon ${brouillon.id}` : 'le projet'} et répond ; il ne prépare aucune proposition et ne modifie rien.`
+        : (brouillon ? `Les propositions se préparent sur le brouillon ${brouillon.id} (« ${brouillon.nom} »).` : 'Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet.'),
+      vide: mode === 'discuter'
+        ? 'Posez une question : l\'assistant lit le projet et répond ; il ne prépare aucune proposition. Rien n\'est modifié.'
+        : 'Écrivez une demande : l\'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n\'est écrit avant votre décision.',
     };
   }
 

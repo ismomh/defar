@@ -70,11 +70,20 @@ test('compose.yaml, integration.env et le royaume d\'intégration se répondent'
   assert.match(compose, /--hostname=http:\/\/localhost:\$\{DEFAR_KEYCLOAK_PORT:-8180\}/);
   assert.match(compose, /\/actuator\/health\/readiness/);
   assert.doesNotMatch(compose.replaceAll('${', ''), /\$(?!\$)/, 'aucun « $ » isolé : compose l\'interpréterait');
+  // Audience toujours exigée (par défaut le nom de l'application) ; la base n'est pas servie par un superutilisateur.
+  assert.match(compose, /DEFAR_OIDC_AUDIENCES: \$\{DEFAR_OIDC_AUDIENCES:-gestion-salles\}/);
+  assert.doesNotMatch(compose, /POSTGRES_USER/, 'le compte de l\'application n\'est pas le superutilisateur créé par l\'image');
+  assert.match(compose, /POSTGRES_PASSWORD: \$\{DEFAR_BASE_MOT_DE_PASSE_ADMIN:\?/);
+  assert.match(compose, /- \.\/base\/initdb:\/docker-entrypoint-initdb\.d:ro/);
+  const script = lireGabarit('base/initdb/10-compte-application.sh');
+  assert.match(script, /NOSUPERUSER NOCREATEDB NOCREATEROLE/);
+  assert.match(script, /ALTER SCHEMA public OWNER TO :"compte"/);
 
   const env = Object.fromEntries(rendre(lireGabarit('integration.env'), valeurs).split('\n')
     .filter((l) => l && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
   assert.equal(env.DEFAR_OIDC_ISSUER, `http://localhost:${env.DEFAR_KEYCLOAK_PORT}/realms/gestion-salles`);
   assert.equal(env.DEFAR_OIDC_JWK_SET_URI, 'http://keycloak:8080/realms/gestion-salles/protocol/openid-connect/certs');
+  assert.ok(env.DEFAR_BASE_MOT_DE_PASSE_ADMIN && env.DEFAR_BASE_MOT_DE_PASSE_ADMIN !== env.DEFAR_BASE_MOT_DE_PASSE);
   const royaume = royaumeDIntegration(resolu);
   assert.equal(royaume.realm, 'gestion-salles');
   const web = royaume.clients.find((c) => c.clientId === env.DEFAR_OIDC_CLIENT_ID);
@@ -82,6 +91,11 @@ test('compose.yaml, integration.env et le royaume d\'intégration se répondent'
   assert.deepEqual(web.redirectUris, [`http://localhost:${env.DEFAR_PORT_PUBLIC}/oidc/retour`]);
   assert.deepEqual(web.webOrigins, [`http://localhost:${env.DEFAR_PORT_PUBLIC}`]);
   assert.ok(royaume.users.length > 0, 'un utilisateur par persona');
+  // Le nom (revendication « name ») sert de libellé aux autres utilisateurs : modifiable par l'administrateur seulement.
+  const profil = JSON.parse(royaume.components['org.keycloak.userprofile.UserProfileProvider'][0].config['kc.user.profile.config'][0]);
+  for (const nom of ['firstName', 'lastName']) {
+    assert.deepEqual(profil.attributes.find((a) => a.name === nom).permissions.edit, ['admin'], nom);
+  }
 });
 
 /** Archive tar minimale (ustar) : [{ nom, donnees?, dossier?, mode?, uid?, gid? }]. */

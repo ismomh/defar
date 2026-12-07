@@ -187,7 +187,18 @@ public final class TexteCalcule {
         return Fragment.assembler("(strpos(lower((", botte, ")" + collation + ", lower((", aiguille, ")" + collation + ") > 0)");
     }
 
+    /**
+     * Le texte contient-il le caractère NUL (U+0000) ? PostgreSQL le refuse dans un texte : il ne peut donc ni
+     * être enregistré ni être lié en paramètre, et la condition qui le cherche se décide sans la base.
+     */
+    public static boolean avecNul(String texte) {
+        return texte != null && texte.indexOf('\u0000') >= 0;
+    }
+
     private static Fragment constante(String texte) {
+        if (avecNul(texte)) {
+            throw new NonTraduisible();
+        }
         return Fragment.de("CAST(? AS text)").avec(texte);
     }
 }

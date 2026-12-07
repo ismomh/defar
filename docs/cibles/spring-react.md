@@ -89,7 +89,7 @@ L'évaluateur Java (`Evaluateur`) est le portage de `src/evaluation.js` : mêmes
 Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colonnes typées, des clés
 étrangères, des index d'unicité (partiels quand l'entité a la suppression logique), une table de liaison
 par relation à plusieurs-plusieurs, et les tables du système (`defar_evenement`, `defar_approbation`,
-`defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`).
+`defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`, `defar_donnee_initiale`).
 
 | Type du modèle | Colonne |
 |---|---|
@@ -162,6 +162,21 @@ un fichier n'est jamais parcouru.
   normalisation** : les accents comptent (« ete » ne trouve pas « été »), une forme décomposée (NFD) ne
   trouve pas la forme composée (NFC), comme dans la référence ; `%`, `_` et `\` sont des caractères
   ordinaires (pas de `LIKE`). L'opérateur `in` d'un filtre sur deux textes suit la même règle.
+- **Versions d'Unicode** : l'équivalence avec `toLowerCase` tient aux tables de casse de trois logiciels,
+  celles d'ICU dans PostgreSQL (`und-x-icu`, version de la bibliothèque ICU liée au serveur, visible par
+  `SELECT collversion FROM pg_collation WHERE collname = 'und-x-icu'`), celles du JDK (repli en mémoire) et
+  celles de Node (référence). Elles ne diffèrent que pour les caractères ajoutés ou reclassés par une version
+  d'Unicode plus récente que l'une des trois (éprouvé ici : PostgreSQL 16 avec l'ICU d'Ubuntu 24.04, JDK 21,
+  Node 22, aucune différence sur les vecteurs). Une mise à jour d'ICU sur le serveur de base peut donc changer
+  le résultat d'une recherche sur ces caractères rares ; PostgreSQL le signale par l'avertissement « collation
+  version mismatch » (`ALTER COLLATION … REFRESH VERSION` une fois vérifié).
+- **Caractère NUL** (U+0000) : PostgreSQL le refuse dans un texte, et aucun texte enregistré ne peut en
+  contenir. Il n'est donc jamais lié en paramètre (ce qui donnait `500`) : `q` qui en contient ne trouve rien ;
+  dans un filtre, une constante texte qui en contient est décidée sans la base, comme la référence la calcule
+  (`==` faux, `!=` vrai, `in` d'une liste sans cette valeur, « contient » faux ; `<`, `<=`, `>`, `>=` par son
+  préfixe avant NUL, sous `COLLATE "C"`, puisque NUL est le plus petit point de code). Réponse `200`, mêmes
+  enregistrements que la référence (`CaractereNulTest`, `comparer-avec-reference`). Une **écriture** d'un
+  texte avec NUL n'est pas traitée ici (voir « Limites connues »).
 
 ## Agrégats
 
@@ -240,7 +255,7 @@ s'applique, comme dans le moteur de référence :
 
 ```sh
 node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue \
-     [--sortie build/gestion-salles] [--essai] [--packaging jar|war] [--migrations <dossier>] \
+     [--sortie build/gestion-salles] [--essai] [--packaging jar|war] [--migrations <dossier>] [--renommages <fichier>] \
      [--construire] [--image] [--image-base <image>] [--image-nom <nom:étiquette>] [--demarrer] [--port <n>]
 ```
 
@@ -261,8 +276,8 @@ et `demarrer` (rend `{ url, journal, arreter }`). L'assemblage :
    qui doit être sous `defar.ilots` ;
 5. joint l'interface web construite (`clients/web/dist`) dans `static/` : elle est servie à la racine, et
    tout chemin sans extension hors de `/api/` rend `index.html` ;
-6. écrit la migration de la version (« Migrations ») et `fabrication.json` (version du socle, îlots,
-   migration écrite, décisions en attente).
+6. écrit la migration de la version (« Migrations », renommages tracés compris) et `fabrication.json` (version
+   du socle, îlots, migration écrite, décisions en attente de tout l'historique, renommages, remarques « À SAVOIR »).
 
 Conditionnement : `jar` exécutable par défaut ; `war` par `target.options.packaging` ou `--packaging war`
 (Tomcat fourni, `SpringBootServletInitializer` ; le `war` reste exécutable par `java -jar`).
@@ -315,12 +330,15 @@ même script, octet pour octet, sur les trois applications de référence) :
   | `defar_notification` | `id`, `rang`, `destinataire`*, `modele`*, `libelle`, `canaux`* `jsonb`, `sujet`, `corps`, `entite`, `enregistrement` (texte), `ecran`, `emise_le`*, `lue` `boolean NOT NULL DEFAULT false` | `destinataire` |
   | `defar_echec` | `id`, `rang`, `abonnement`*, `evenement`*, `evenement_id`* `uuid`, `survenu_le`*, `code`*, `message`, `erreurs`* `json` | — |
   | `defar_utilisateur` | `login` (clé primaire), `libelle`, `roles`* `jsonb`, `premiere_connexion`*, `derniere_connexion`* | — |
+  | `defar_donnee_initiale` | `entite`*, `identite`* (clé primaire à deux colonnes), `enregistrement`* `uuid`, `version`*, `installee_le`*, `creee`* `boolean` | — |
 
   Les colonnes sans type indiqué sont `text`, les dates `timestamptz`. `defar_utilisateur` (annuaire de la
   production, voir « Sécurité ») n'a ni `id` ni `rang` : sa clé est l'identifiant de connexion. Elle est
   apparue avec la **version 2 des tables du système** (7 décembre 2026) ; `dotnet-react` tient encore son
-  annuaire en mémoire et ne la crée pas : jusqu'à ce qu'il s'aligne, les deux scripts diffèrent de cette
-  seule table (et de la ligne d'en-tête « Tables du système » des migrations).
+  annuaire en mémoire et ne la crée pas. `defar_donnee_initiale` (données de référence installées en
+  production, voir « Migrations ») est apparue avec la **version 3** (7 décembre 2026), pas encore dans
+  `dotnet-react` non plus : jusqu'à ce qu'il s'aligne, les deux scripts diffèrent de ces deux tables (et de la
+  ligne d'en-tête « Tables du système » des migrations).
 - **Ordre des instructions** : séquence, collation, tables (système puis entités dans l'ordre du modèle, la
   table de liaison d'une relation avant celle de son entité), index, clés étrangères.
 
@@ -332,36 +350,141 @@ La base de production est menée par **Flyway** (`classpath:db/migration`). Les 
 - **Première version** : `V1__initiale.sql`, le schéma complet du modèle.
 - **Version suivante** : comparaison du modèle résolu de la dernière migration (`V<n>.modele.json`, gardé
   dans l'historique) et du modèle courant ; `V<n+1>__version_<x_y_z>.sql` n'est écrite que si le schéma
-  change. Sont **appliqués** : nouvelles tables, nouvelles colonnes, nouveaux index et clés étrangères, codes ajoutés à une
-  énumération, contraintes relâchées. Restent **en commentaire** `-- À DÉCIDER : …`, avec le SQL proposé :
-  table ou colonne supprimée (avec l'indice d'un renommage quand une colonne apparaît dans la même table),
-  changement de type, de nullabilité ou de valeur par défaut, codes retirés, cible de relation changée,
-  langue changée. La fabrication les liste ; un humain les tranche en éditant la migration avant de la
-  livrer.
+  change. Ce qui se fait sans perte est **appliqué** ; ce qui pourrait perdre ou fausser des données reste
+  **en commentaire** `-- À DÉCIDER : …`, avec le SQL proposé (tableau ci-dessous). Ce qui ne change pas la
+  base mais mérite d'être su est écrit en `-- À SAVOIR : …`, avec les requêtes utiles.
 - L'historique vit dans `<sortie>/migrations` (ou `--migrations <dossier>`, à garder sous gestion de
-  versions avec le projet) et est copié dans l'application à chaque assemblage.
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, 2 depuis l'annuaire persistant),
-  écrite dans l'en-tête de chaque migration (`-- Tables du système : version 2.`). La fabrication relit celle
-  de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant le 7 décembre 2026) et la
-  passe à la comparaison : une base créée par un socle plus ancien reçoit les tables qui lui manquent dans la
-  migration suivante, même si le modèle n'a pas changé (`V2__version_0_1_0.sql` ne contient alors que
-  `CREATE TABLE "defar_utilisateur"`).
+  versions avec le projet) et est copié dans l'application à chaque assemblage. La fabrication
+  (`fabrication.json`, sortie de `fabriquer.js`) liste les décisions en attente de **tout** l'historique,
+  préfixées par le fichier (`V3__version_0_3_0.sql : la colonne …`), les renommages appliqués et les
+  remarques « À SAVOIR ».
+
+### Cas d'évolution
+
+Chaque cas est éprouvé sur PostgreSQL, base en version N avec des données puis migrée en N+1, et suivi de
+la vérification de la base (`MigrationTest`, un test par ligne) ; `DemarrageApresMigrationTest` enchaîne
+trois versions d'une vraie application démarrée (Spring, Flyway, vérification, données de référence).
+
+| L'analyste… | La migration | Après |
+|---|---|---|
+| ajoute une entité | `CREATE TABLE`, index, clés étrangères (après toutes les tables) | données des autres tables intactes |
+| ajoute un attribut facultatif | `ADD COLUMN` (toujours facultative pour la base) | enregistrements existants sans valeur |
+| rend un attribut obligatoire, ou en ajoute un obligatoire | rien sur la base ; « À SAVOIR » avec le nombre d'enregistrements sans valeur (`SELECT count(*) … IS NULL`) et, s'il y a une valeur par défaut, l'`UPDATE` facultatif | conforme à [`execution.md`](../execution.md), « Validation », « Moment » : les existants gardent leur valeur vide, le moteur n'exige la valeur qu'à la création et quand l'attribut est modifié. Pour un état de workflow, la remarque rappelle qu'un enregistrement sans état ne peut suivre aucune transition |
+| étend une énumération | contrainte `ck_` refaite avec les nouveaux codes | valeurs gardées |
+| réduit une énumération | **À DÉCIDER** : nouvelle contrainte, et la reprise proposée (`UPDATE … WHERE … IN (codes retirés)`, requête de décompte) | tant que ce n'est pas tranché, la vérification voit les codes en désaccord et refuse de démarrer |
+| ajoute une relation | colonne `<nom>_id`, index, clé étrangère (table de liaison pour une plusieurs-plusieurs) | existants sans valeur |
+| ajoute une liste de référence (`referenceList`, jeu de données) | `CREATE TABLE` | les lignes s'installent au démarrage suivant (« Données de référence ») |
+| ajoute ou modifie des lignes de référence | rien ; « À SAVOIR » | une ligne ajoutée s'installe au démarrage ; une ligne modifiée ou retirée du modèle ne change pas dans une base en service |
+| rend un attribut unique | garde `DO $defar$ … RAISE EXCEPTION` puis `CREATE UNIQUE INDEX` (partiel `WHERE NOT _supprime` en suppression logique) ; « À SAVOIR » avec la requête des doublons | sans doublon : appliqué. Avec doublons : la migration s'arrête, Flyway l'annule entière, l'application ne démarre pas et le message donne la requête des doublons ; on corrige les données, on redémarre |
+| active la suppression logique | `ADD COLUMN _supprime boolean NOT NULL DEFAULT false`, index uniques refaits en partiels | existants vivants |
+| retire la suppression logique | **À DÉCIDER** : `DELETE … WHERE _supprime` puis `DROP COLUMN`, ou `DROP COLUMN` pour les rendre visibles | tant qu'il reste des supprimés et que la colonne est là, la vérification refuse de démarrer : un supprimé ne redevient jamais visible sans décision |
+| renomme une entité ou un attribut **dans l'outillage** (studio, assistant) | `ALTER TABLE … RENAME TO` / `RENAME COLUMN`, index et contraintes renommés, colonne `entite` des tables du système mise à jour (voir « Renommages ») | données gardées sous le nouveau nom |
+| renomme sans trace (fichiers édités à la main) | comme une suppression plus un ajout : **À DÉCIDER**, avec l'indice « si « X » la remplace (renommage non tracé) » et le SQL de la reprise (`UPDATE … SET nouvelle = ancienne`, ou `DROP TABLE` de la nouvelle et `RENAME` de l'ancienne) | rien n'est perdu tant que ce n'est pas tranché : l'ancienne colonne ou table reste |
+| retire un attribut | **À DÉCIDER** : `DROP COLUMN` proposé ; la clé étrangère d'une relation retirée est supprimée d'office | valeurs gardées ; une fois tranchée (« gardée »), « colonne en trop » n'est qu'un avertissement |
+| retire une entité | **À DÉCIDER** : `DROP TABLE` proposé ; ses clés étrangères sont supprimées d'office (elle ne retient plus ce qu'elle désignait) | données gardées ; « table en trop » est un avertissement |
+| change un type | **À DÉCIDER** : `ALTER COLUMN … TYPE … USING …` | tant que ce n'est pas tranché, la vérification voit le type en désaccord et refuse de démarrer |
+| change la cible d'une relation, la langue | **À DÉCIDER** | idem |
+
+### Décider
+
+Une migration qui garde une marque `-- À DÉCIDER :` n'est **pas appliquée** : avant chaque migration, le
+socle (callback Flyway `DecisionsEnAttente`) relit le script, et s'il y reste une marque (forme Unicode NFC
+ou NFD), arrête le démarrage : « La migration « V3__version_0_3_0.sql » n'est pas tranchée : 2 décision(s)
+« À DÉCIDER » en attente (…). Elle n'est pas appliquée : remplacez chaque marque par l'instruction retenue,
+décommentée, ou par « -- DÉCIDÉ : … », puis relivrez l'application. » Sans ce refus, Flyway appliquerait une
+migration sans effet et figerait sa somme de contrôle.
+
+Trancher, c'est éditer la migration dans l'historique avant de la livrer : décommenter l'instruction
+retenue (ou écrire la reprise), ou remplacer la marque par `-- DÉCIDÉ (garder la colonne) : …`. La
+fabrication relit l'historique et ne liste plus que ce qui reste. Une migration déjà appliquée ne se modifie
+plus (somme de contrôle) : une décision oubliée se rattrape par une migration de plus, écrite à la main
+(`V4__decision_places.sql`), ce que rappelle le message de la vérification.
+
+La fabrication signale les décisions en attente (« ⚠ n décision(s) « À DÉCIDER » en attente… ») mais sort
+avec `0` et construit l'application, qui refusera de démarrer en production. `fabriquer.js --strict` sort
+avec `3` sans rien construire tant qu'il en reste : c'est l'option d'une chaîne de livraison.
+
+### Renommages
+
+Le renommage est une opération tracée de l'outillage ([`edition.md`](../edition.md)) ; le modèle résolu
+(`defar-modele/1`) décrit un état et n'en dit rien. La fabrication recueille la trace dans les propositions
+acceptées du projet (`<projet>/.defar/propositions/*.json`, studio ou assistant ; `src/fabrication/renommages.js`) :
+les lignes `renommer` des genres `entite` et `membre` (rôles et règles ne touchent pas la base), dans l'ordre
+des décisions, sans les lignes refusées ni celles d'un brouillon abandonné ou non publié. `--renommages
+<fichier>` y ajoute une trace écrite à part, au même format :
+
+```json
+{ "format": "defar-renommages/1", "renommages": [
+  { "genre": "entite", "module": "reservations", "ancien": "TypeSalle", "nouveau": "CategorieSalle" },
+  { "genre": "membre", "module": "reservations", "entite": "Salle", "ancien": "capacite", "nouveau": "places" } ] }
+```
+
+Le socle rejoue la trace sur le modèle de la version précédente. Un renommage n'est appliqué que s'il est
+sans ambiguïté : l'ancien nom existe dans l'ancien modèle et plus dans le nouveau, le nouveau nom existe
+dans le nouveau et pas dans l'ancien ; sinon il est écarté et le dit (« renommage tracé du membre « X » en
+« Y » écarté : « Y » existait déjà »), et le cas retombe sur « À DÉCIDER ». Le lien caché d'une composition
+(`_Entite_relation`) et la table de liaison d'une plusieurs-plusieurs suivent. Sont renommés : la table, la
+colonne, l'index de clé primaire, les index `ux_`/`ix_` et les contraintes `fk_`/`ck_` qui suivent la
+convention ; la colonne `entite` des tables du système (`defar_approbation`, `defar_evenement`,
+`defar_notification`, `defar_donnee_initiale`) est mise à jour. La trace appliquée est gardée à côté de la
+migration (`V<n>.renommages.json`).
+
+**Trace consommée** : chaque migration écrite garde à côté d'elle (`V<n>.renommages.json`) toute la trace
+connue quand elle l'a été ; son modèle (`V<n>.modele.json`) porte déjà ces renommages. Une fabrication
+suivante ne rejoue que les lignes qu'aucune de ces traces ne contient (même genre, module, entité, ancien et
+nouveau nom ; `renommagesNonConsommes` de `cible.js`). Sans cela, la trace entière, relue dans les
+propositions à chaque fabrication, était rejouée à chaque version : `remarque` renommé `note` en V3, puis
+`note` retiré et un nouveau `remarque` ajouté en V4, puis ce `remarque` retiré et un `note` sans rapport
+ajouté en V5 donnait en V5 un `RENAME COLUMN "remarque" TO "note"` (les valeurs de l'un versées dans l'autre
+sans décision). Désormais V5 garde « À DÉCIDER ». Conséquences :
+
+- La trace vient de `<projet>/.defar/propositions/`. Le `.gitignore` du dépôt écarte `.defar/` : pour qu'une
+  autre machine (ou la CI) fabrique les mêmes migrations, **versionner** `.defar/propositions/` du projet
+  (`git add -f <projet>/.defar/propositions`), ou garder une trace à part et la passer par `--renommages`.
+  Sans trace, un renommage retombe sur « À DÉCIDER » : rien n'est perdu, mais il faut trancher à la main.
+- L'historique des migrations (`<sortie>/migrations`, ou `--migrations`) se versionne lui aussi, avec ses
+  `V<n>.modele.json` et `V<n>.renommages.json`.
+
+### Données de référence
+
+Les jeux de données du modèle (`seed`, listes de référence) sont installés en production **au démarrage**,
+une fois par ligne, après Flyway et la vérification : sous un verrou consultatif (plusieurs instances), le
+socle installe les lignes que `defar_donnee_initiale` ne connaît pas encore et y note chaque ligne (entité,
+identité stable `cle:<clé métier>`, `ref:<nom>` ou `rang:<n>`, enregistrement, version du modèle, créée ou
+déjà présente). Une ligne déjà dans la base (même identifiant ou même clé métier) n'est pas doublée ; une
+ligne modifiée ou supprimée ensuite par l'exploitation n'est jamais rétablie, même après le renommage de son
+entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le profil essai a son propre jeu.
+
+### Tables du système et outil
+
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **3** depuis le 7 décembre 2026 :
+  `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration (`-- Tables du système : version 3.`).
+  La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
+  le 7 décembre 2026) et la passe à la comparaison : une base créée par un socle plus ancien reçoit les
+  tables qui lui manquent dans la migration suivante, même si le modèle n'a pas changé.
 - Outil en ligne de commande, sans fabrication :
   `java -cp <classpath du socle> defar.socle.migrations.OutilMigrations initiale <modele.json> <V1.sql>` ou
-  `suivante <ancien.json> <nouveau.json> <V2.sql> [<version des tables du système de l'ancienne>]` ; il
-  affiche `{ ecrite, automatiques, aDecider, systeme }`.
+  `suivante <ancien.json> <nouveau.json> <V2.sql> [<version des tables du système de l'ancienne>]
+  [--renommages <fichier>]` ; il affiche, en UTF-8, `{ ecrite, automatiques, aDecider, renommages, aSavoir,
+  systeme }`.
 
 **Vérification au démarrage** (hors essai, `defar.base.verifier=true` par défaut) : après Flyway, le socle
 compare la base au schéma attendu (tables, colonnes et types, nullabilité, index uniques, clés étrangères et
 leurs cibles, codes des énumérations, séquence, collation). Un écart arrête le démarrage avec la liste des
-écarts ; une table ou une colonne en trop n'est qu'un avertissement.
+écarts ; une table ou une colonne en trop n'est qu'un avertissement, sauf une colonne `_supprime` restée là
+alors qu'il y a des enregistrements supprimés logiquement (ils redeviendraient visibles) : c'est un écart.
 
 ## Sécurité
 
 - **Production** (tout profil autre que `essai`) : serveur de ressources OIDC. Chaque appel à `/api/**`
   porte un jeton `Authorization: Bearer`, vérifié par signature (JWKS de l'émetteur, ou `jwk-set-uri`
-  explicite, `file:` admis), émetteur, dates (tolérance d'horloge `DEFAR_OIDC_TOLERANCE`, 60 s), et audience
-  si `DEFAR_OIDC_AUDIENCES` est fixé. Seule
+  explicite, `file:` admis), émetteur, dates (tolérance d'horloge `DEFAR_OIDC_TOLERANCE`, 60 s) et audience.
+  L'**émetteur est obligatoire** (`DEFAR_OIDC_ISSUER`), même avec `DEFAR_OIDC_JWK_SET_URI` seul : sans lui,
+  l'application refuse de démarrer, plutôt que d'accepter un jeton de tout émetteur signé par les mêmes clés.
+  L'**audience est toujours exigée** : `DEFAR_OIDC_AUDIENCES`, à défaut le nom de l'application (l'audience
+  que pose le royaume généré) ; un jeton émis pour une autre application du même royaume est refusé. `exp`
+  est **obligatoire** (« jeton sans date d'expiration »). L'en-tête `typ` est facultatif ; s'il est présent,
+  il vaut `JWT` ou `at+jwt` (RFC 9068, `application/at+jwt` admis), sinon « type de jeton refusé ». Seule
   `/api/meta/public` est ouverte ; elle publie `auth: { mode: "oidc", issuer, clientId, scope }` pour le
   client web. Les routes `/api/essai/**` n'existent pas.
 - **Identité** : identifiant de connexion lu dans la revendication `auth.user.claim` du modèle, à défaut
@@ -369,6 +492,14 @@ leurs cibles, codes des énumérations, séquence, collation). Un écart arrête
   défaut `roles`, sinon `realm_access.roles` (Keycloak). Seuls les rôles de l'application sont retenus.
 - **Annuaire** (`moteur.AnnuairePersistant`, table `defar_utilisateur`) : à chaque requête authentifiée,
   l'utilisateur y est inscrit ou mis à jour (libellé `name`, rôles applicatifs retenus, dernière connexion).
+  Une personne **sans rôle de l'application** n'y est pas inscrite (le jeton d'un autre service du même
+  royaume ne remplit pas la table) ; si elle y était, ses rôles y sont vidés. L'écriture est un seul
+  `INSERT … ON CONFLICT DO UPDATE … WHERE` (rien n'est réécrit si libellé et rôles sont inchangés et la
+  dernière connexion récente) : plusieurs instances écrivent la même personne sans conflit ni mémoire à
+  partager, la dernière connexion ne recule jamais (`GREATEST`). `DEFAR_ANNUAIRE_CONSERVATION` (ex. `90d`,
+  sans limite par défaut) oublie les personnes qui ne se sont plus connectées depuis : elles ne sont plus
+  membres d'aucun rôle (approbateurs, destinataires) ni connues par leur libellé, et leur ligne est supprimée
+  (au plus une fois par période de rafraîchissement).
   Une instance ne réécrit pas une personne dont le jeton n'a changé ni de libellé ni de rôles avant
   `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` (5 min) : la dernière connexion est exacte à ce délai près ; un
   changement de rôles ou de nom est écrit tout de suite. Les membres d'un rôle (`roleMembers`, approbateurs et
@@ -382,12 +513,21 @@ leurs cibles, codes des énumérations, séquence, collation). Un écart arrête
   d'aucun rôle (un circuit dont l'étape ne trouve personne suit `onNoApprover`), libellé = son identifiant de
   connexion. La référence (`src/execution`) ne connaît que ses personas et ne dit rien de ce cas.
   À l'essai, l'annuaire reste en mémoire : ce sont les personas du jeu d'essai (`AnnuaireEnMemoire`).
+- **Approbateur désigné par rôle** : l'étape d'un circuit garde les approbateurs trouvés à son ouverture,
+  mais au moment d'approuver ou de rejeter, le rôle est **relu dans le jeton de la requête** : une personne
+  retirée du rôle depuis (rétrogradée dans le fournisseur d'identité) ne décide plus (`403`, et la tâche
+  disparaît de sa liste), même si l'annuaire la connaît encore. Une désignation par règle (`managerOf`…) ou
+  par personne ne dépend pas du rôle et reste acquise.
 - **Refus** : `401` (`unauthenticated`, en-tête `WWW-Authenticate: Bearer`) sans jeton ou jeton refusé,
   avec la raison en français dans `detail` (« jeton expiré », « émetteur inattendu », « audience inattendue »,
   « signature invalide ou clé inconnue de l'émetteur », « jeton illisible », identifiant de connexion absent ;
   la description anglaise de Spring reste dans `WWW-Authenticate`) ; `403`/`404` par les droits du modèle,
   comme à l'essai. `WWW-Authenticate` annonce les métadonnées de la ressource protégée (RFC 9728,
-  `/.well-known/oauth-protected-resource`), qui nomment l'émetteur (`authorization_servers`).
+  `/.well-known/oauth-protected-resource`), qui nomment l'émetteur (`authorization_servers`). Leur
+  `resource` et l'adresse annoncée viennent de `DEFAR_ADRESSE_PUBLIQUE` (recommandée) ; sans elle, Spring les
+  déduit de la requête (en-tête `Host`, ou `X-Forwarded-*` avec `DEFAR_EN_TETES_MANDATAIRE=native`), qu'un
+  appelant peut choisir. Elles annoncent `tls_client_certificate_bound_access_tokens: false` : le socle ne
+  vérifie pas de lien entre jeton et certificat client (RFC 8705).
 - **Web** : CORS fermé par défaut (`DEFAR_CORS_ORIGINES`), sans session ni cookie ni CSRF (jeton porteur),
   en-têtes `Content-Security-Policy` (origine du fournisseur d'identité admise en `connect-src`, `frame-src`
   et `form-action`), `X-Frame-Options: DENY` et `frame-ancestors 'none'` partout sauf sur `/oidc/retour`,
@@ -408,15 +548,17 @@ détaillées dans le README de l'application fabriquée) :
 |---|---|---|
 | `DEFAR_PORT` | port HTTP | `8080` |
 | `DEFAR_BASE_URL`, `DEFAR_BASE_UTILISATEUR`, `DEFAR_BASE_MOT_DE_PASSE`, `DEFAR_BASE_CONNEXIONS` | base PostgreSQL 16 (UTF-8, `C.UTF-8`) | —, —, —, `10` |
-| `DEFAR_OIDC_ISSUER` | émetteur des jetons (obligatoire hors essai) | — |
+| `DEFAR_OIDC_ISSUER` | émetteur des jetons (obligatoire hors essai, même avec `DEFAR_OIDC_JWK_SET_URI`) | — |
 | `DEFAR_OIDC_JWK_SET_URI` | clés de signature, si elles ne se découvrent pas par l'émetteur | — |
-| `DEFAR_OIDC_CLIENT_ID`, `DEFAR_OIDC_SCOPE`, `DEFAR_OIDC_AUDIENCES` | client public du navigateur, portée, audiences exigées | —, `openid profile`, — |
+| `DEFAR_OIDC_CLIENT_ID`, `DEFAR_OIDC_SCOPE`, `DEFAR_OIDC_AUDIENCES` | client public du navigateur, portée, audiences exigées | —, `openid profile`, nom de l'application |
+| `DEFAR_ADRESSE_PUBLIQUE` | adresse publique de l'application (`https://…`), pour les métadonnées RFC 9728 | déduite de `Host` |
 | `DEFAR_OIDC_TOLERANCE` | écart d'horloge toléré sur `exp` et `nbf` | `60s` |
 | `DEFAR_CORS_ORIGINES` | origines admises (liste séparée par des virgules) | aucune |
 | `DEFAR_FICHIERS_STOCKAGE`, `DEFAR_FICHIERS_DOSSIER`, `DEFAR_FICHIERS_TAILLE_MAXIMALE` | fichiers en base ou sur disque, dossier partagé, taille admise | `base`, —, `12MB` |
 | `DEFAR_REPRISE` | période du traitement des échéances et événements en attente | `PT1M` |
 | `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | délai avant de réécrire dans l'annuaire une personne inchangée | `5m` |
 | `DEFAR_ANNUAIRE_PERSONNES_<n>_LOGIN`, `_LIBELLE`, `_ROLES` | personnes connues de l'annuaire avant de s'être présentées | — |
+| `DEFAR_ANNUAIRE_CONSERVATION` | durée après la dernière connexion au-delà de laquelle une personne est oubliée | sans limite |
 | `DEFAR_GESTION_PORT`, `DEFAR_GESTION_DETAILS` | port de santé et métriques, détail de la santé | `8081`, `never` |
 | `DEFAR_DELAI_ARRET` | délai de l'arrêt en douceur | `30s` |
 | `DEFAR_EN_TETES_MANDATAIRE` | `native` derrière un mandataire inverse (`X-Forwarded-*`) | `none` |
@@ -428,7 +570,7 @@ détaillées dans le README de l'application fabriquée) :
 
 ```sh
 cibles/spring-react/outils/keycloak-local.sh demarrer                 # http://127.0.0.1:18280, admin/admin
-node cibles/spring-react/outils/parcours-keycloak.mjs                  # gestion-salles en production : 53 contrôles
+node cibles/spring-react/outils/parcours-keycloak.mjs                  # gestion-salles en production : 55 contrôles
 node cibles/spring-react/outils/parcours-keycloak.mjs --garder         # puis le client web sur http://127.0.0.1:18210
 node cibles/spring-react/outils/royaume-keycloak.mjs examples/conges -c examples/catalogue --sortie royaume.json
 cibles/spring-react/outils/keycloak-local.sh importer royaume.json
@@ -452,6 +594,13 @@ production doit reprendre :
 - **Client web** : l'origine exacte (port compris) dans les origines web du client, sinon l'échange du code
   est bloqué par CORS (Keycloak admet `http://127.0.0.1` sur tout port en retour, RFC 8252, pas en CORS).
 - Un compte de service (client credentials) n'a pas d'identifiant de connexion : `401`.
+- **Profil d'utilisateur** : `login`, `firstName` et `lastName` ne sont modifiables que par
+  l'administrateur (le libellé `name` en est tiré : un utilisateur ne peut pas se donner le nom d'un autre
+  dans les approbations et `_audit`) ; `email` reste à l'utilisateur.
+
+Le parcours crée sa base comme le compose (script `base/initdb/10-compte-application.sh`) et y connecte
+l'application avec le compte restreint : Flyway, la vérification et l'annuaire passent sans droit de
+superutilisateur.
 
 Vérifié dans Chromium (Playwright) avec le client web générique : connexion par la page de Keycloak, retour,
 appels d'API porteurs du jeton, renouvellement silencieux par cadre caché, déconnexion (session Keycloak
@@ -517,11 +666,27 @@ possible que depuis une copie de la base, à fournir. Trois replis, au choix :
 - une archive de la base (au format de `docker save`, par exemple produite là où le registre est joignable) :
   `--image-base tar:///chemin/eclipse-temurin-21-jre.tar` ; aucune connexion n'est alors faite
   (`mvn -o` accepté) ;
-- le cache de Jib, rempli lors d'une construction précédente : `mvn -o package jib:buildTar`.
+- le cache de Jib, rempli lors d'une construction précédente : `mvn -o package jib:buildTar`
+  (`fabriquer.js --image --hors-ligne`).
+
+**Limite de débit de Docker Hub** : une lecture anonyme de `eclipse-temurin` est comptée par adresse IP
+(une CI partagée l'atteint vite : `429 Too Many Requests`). Jib lit les accès de `~/.docker/config.json`
+(`docker login`, ou un `credHelper`) et accepte `-Djib.from.auth.username=… -Djib.from.auth.password=…`
+(jeton d'accès Docker Hub, passé par une variable secrète de la CI, jamais dans le pom) ; sinon, un miroir
+interne par `--image-base`, ou le cache de Jib conservé d'une construction à l'autre (cache de la CI sur
+`~/.cache/google-cloud-tools-java/jib`).
 
 Le point d'entrée de Jib remplace celui de l'image Temurin (`/__cacert_entrypoint.sh`) : les certificats
 d'une autorité interne (fournisseur d'identité en HTTPS signé par elle) passent par un magasin de confiance
 monté et `JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=…`, ou par une image de base qui les contient.
+
+### Artefact à déployer
+
+Ne jamais faire tourner l'application depuis `<sortie>/target/` : une nouvelle fabrication dans la même
+sortie réécrit le jar pendant qu'il tourne (classes chargées à la demande : `NoClassDefFoundError` ou
+`ZipException` au hasard des requêtes) et efface l'artefact de la version précédente, nécessaire pour
+revenir en arrière. Copier l'artefact dans un dossier par version (`deploiement/<version>/`, README de
+l'application fabriquée), ou déployer l'image OCI, immuable. `fabriquer.js --demarrer` ne sert qu'aux essais.
 
 ### `compose.yaml` de référence
 
@@ -535,14 +700,17 @@ docker compose --env-file integration.env --profile integration up -d  # essai d
 
 | Service | Rôle |
 |---|---|
-| `base` | `postgres:16` (`DEFAR_IMAGE_POSTGRES`), base `<application>` en UTF-8 / `C.UTF-8` (collation ICU `und-x-icu` fournie par l'image), volume `donnees`, sonde `pg_isready` |
+| `base` | `postgres:16` (`DEFAR_IMAGE_POSTGRES`), base `<application>` en UTF-8 / `C.UTF-8` (collation ICU `und-x-icu` fournie par l'image), volume `donnees`, sonde `pg_isready`. À la première initialisation du volume, `base/initdb/10-compte-application.sh` crée le compte de l'application (`DEFAR_BASE_UTILISATEUR`), **sans** SUPERUSER, CREATEDB, CREATEROLE, REPLICATION ni BYPASSRLS, propriétaire du schéma `public` ; le superutilisateur `postgres` (mot de passe `DEFAR_BASE_MOT_DE_PASSE_ADMIN`) ne sert qu'à l'administration. Une injection ou un îlot fautif ne peut donc ni lancer de commande sur le serveur (`COPY … TO PROGRAM`) ni lire ses fichiers |
 | `application` | `DEFAR_IMAGE` (défaut `<application>:<version>`, l'image de Jib), ou construite par le `Dockerfile` ; démarre quand la base est prête ; stockage des fichiers sur disque dans le volume `fichiers` ; port public `DEFAR_PORT_PUBLIC` (8080) ; 8081 reste interne |
 | `keycloak` | profil `integration` seulement : `keycloak/keycloak:26.8.2` (`DEFAR_IMAGE_KEYCLOAK`) en mode dev, royaume importé au démarrage (un utilisateur par persona, mot de passe `defar-essai`), port `DEFAR_KEYCLOAK_PORT` (8180) |
 
-Variables du compose : `DEFAR_BASE_MOT_DE_PASSE`, `DEFAR_OIDC_ISSUER` et `DEFAR_OIDC_CLIENT_ID` sont
-obligatoires (compose refuse de démarrer sans elles) ; `DEFAR_OIDC_JWK_SET_URI` quand le conteneur ne joint
-pas l'émetteur à son adresse publique ; `DEFAR_OIDC_AUDIENCES`, `DEFAR_EN_TETES_MANDATAIRE`, `DEFAR_IMAGE`,
-`DEFAR_PORT_PUBLIC`. Les autres réglages (section « Configuration ») s'ajoutent sous `environment`.
+Variables du compose : `DEFAR_BASE_MOT_DE_PASSE`, `DEFAR_BASE_MOT_DE_PASSE_ADMIN`, `DEFAR_OIDC_ISSUER` et
+`DEFAR_OIDC_CLIENT_ID` sont obligatoires (compose refuse de démarrer sans elles) ; `DEFAR_OIDC_JWK_SET_URI`
+quand le conteneur ne joint pas l'émetteur à son adresse publique ; `DEFAR_OIDC_AUDIENCES` (défaut : le nom
+de l'application), `DEFAR_ADRESSE_PUBLIQUE`, `DEFAR_EN_TETES_MANDATAIRE`, `DEFAR_IMAGE`,
+`DEFAR_PORT_PUBLIC`. Un volume `donnees` créé par une version antérieure du compose garde son compte (le
+script ne joue qu'à la première initialisation) : y créer le compte restreint à la main (mêmes instructions
+que le script) et changer `DEFAR_BASE_UTILISATEUR`. Les autres réglages (section « Configuration ») s'ajoutent sous `environment`.
 
 Essai d'intégration : l'émetteur doit être le même pour le navigateur et pour l'application. Keycloak est
 lancé avec `--hostname=http://localhost:8180` (l'émetteur écrit dans `iss`, quel que soit l'appelant) et
@@ -566,11 +734,38 @@ Chaque instance applique au démarrage les migrations Flyway qui manquent (`db/m
 vérifie que la base correspond au modèle et **refuse de démarrer** sinon (sortie 1, écarts listés) : la sonde
 `readiness` ne passe donc jamais sur une base non conforme. Flyway prend un verrou de la base pendant la
 migration : deux instances lancées ensemble sur une base neuve donnent une seule application de `V1`, la
-seconde attend puis trouve le schéma à jour. Les migrations écrites automatiquement n'ajoutent que (tables,
-colonnes, index) ; une version encore en service tolère ces ajouts (avertissement « en trop » à son
+seconde attend puis trouve le schéma à jour. Une migration qui garde une marque « À DÉCIDER » n'est pas
+appliquée et l'instance refuse de démarrer. Viennent ensuite les données de référence qui manquent (une fois
+par ligne, sous verrou consultatif). Les migrations écrites automatiquement ajoutent surtout (tables,
+colonnes, index ; renommages tracés et gardes d'unicité à part) ; une version encore en service tolère ces ajouts (avertissement « en trop » à son
 redémarrage), mais une colonne obligatoire ajoutée peut faire échouer ses écritures : en cas de doute, arrêter
-l'ancienne version avant de démarrer la nouvelle plutôt qu'une mise à jour progressive. Les décisions
-« À DÉCIDER » (suppressions, renommages) se prennent à la fabrication, jamais au démarrage.
+l'ancienne version avant de démarrer la nouvelle plutôt qu'une mise à jour progressive (un renommage, lui,
+casse l'ancienne version : l'arrêter d'abord). Les décisions « À DÉCIDER » (suppressions, types, codes
+retirés) se prennent à la fabrication, jamais au démarrage.
+
+### Revenir en arrière
+
+Les migrations ne vont que vers l'avant : le socle n'écrit pas de migration descendante. Une version
+précédente de l'application **ne démarre pas** sur une base migrée par une version plus récente quand la base
+ne lui est plus conforme : la vérification la refuse, en disant que la base a été migrée par une version plus
+récente (« La base est en version 3 (« V3__version_0_3_0.sql »), l'application « gestion-salles » 0.2.0 n'a ses
+migrations que jusqu'à la version 2 : … Redéployez la version de l'application qui a appliqué ces
+migrations, ou restaurez la sauvegarde faite avant elles ; n'écrivez pas de migration pour cela. »). Si la
+base lui reste conforme (une migration qui n'a fait qu'ajouter), elle démarre avec un avertissement.
+Revenir en arrière, c'est donc :
+
+1. **Avant** chaque mise à jour, une sauvegarde de la base (`pg_dump -Fc`), et garder l'artefact de la
+   version en service (image, ou copie du jar).
+2. Si la nouvelle version échoue **avant** d'avoir migré (migration refusée, « À DÉCIDER », doublons) :
+   Flyway a annulé la migration entière (transaction), la base est intacte, on redéploie l'ancienne version.
+3. Si la nouvelle version a migré puis doit être retirée : arrêter toutes les instances, restaurer la
+   sauvegarde (`pg_restore --clean`), redéployer l'ancienne version. Les écritures faites entre-temps sont
+   perdues, sauf à les reprendre à la main.
+4. Ne jamais supprimer à la main des lignes de `flyway_schema_history` ni écrire une migration « inverse » :
+   l'historique de la fabrication et la base divergeraient.
+
+`DemarrageApresMigrationTest.revenirALaVersionPrecedente` l'éprouve : base menée en V3, l'application de la
+V2 refuse de démarrer avec ce message.
 
 ### Deux instances ou plus
 
@@ -627,7 +822,11 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 - Annuaire : il ne connaît que les personnes qui se sont présentées au moins une fois avec un jeton (ou
   déclarées par la configuration) ; pas de synchronisation avec le fournisseur d'identité (API
   d'administration de Keycloak, SCIM). Les rôles retirés dans le fournisseur restent dans l'annuaire jusqu'à
-  la prochaine connexion de la personne ; une personne désactivée y reste (ligne à supprimer à la main).
+  la prochaine connexion de la personne (mais un approbateur désigné par rôle ne décide plus dès que son jeton
+  ne porte plus le rôle) ; une personne désactivée y reste jusqu'à `DEFAR_ANNUAIRE_CONSERVATION`, ou à la
+  main sans ce réglage.
+- Caractère NUL dans un texte **écrit** (création, modification) : non traité ici ; PostgreSQL le refuse et
+  la réponse peut être `500` au lieu d'un `400` de validation.
 - Non éprouvés ici (pas de moteur de conteneurs) : `docker load`/`podman load` de l'archive, `docker compose
   up`, le `Dockerfile`. L'image de Jib a été inspectée et lancée dépliée par `chroot` (voir AVANCEMENT.md,
   « Conditionnement ») ; le compose a été validé contre le schéma compose-spec. Keycloak en HTTPS derrière un

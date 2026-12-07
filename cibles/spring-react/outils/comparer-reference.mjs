@@ -430,6 +430,8 @@ async function comparerLesLectures(paire, persona, meta, tous) {
       for (const q of [d, d.toUpperCase(), d.slice(2, -1), d.slice(Math.floor(d.length / 2)).toUpperCase()]) morceaux.add(q);
     }
     for (const q of morceaux) await lister('recherche sur le texte d\'affichage', { q });
+    // Caractère NUL (U+0000), que PostgreSQL refuse dans un texte : la recherche ne trouve rien, sans 500.
+    for (const q of ['\u0000', `${[...morceaux][0] ?? 'a'}\u0000`]) await lister('recherche avec un caractère NUL', { q });
     for (const [ecran, decrit] of Object.entries(meta.ecrans)) {
       if (decrit?.entity !== ref) continue;
       for (const q of ['a', ...[...morceaux].slice(0, 2)]) await lister('screen et recherche', { screen: ecran, q });
@@ -441,6 +443,13 @@ async function comparerLesLectures(paire, persona, meta, tous) {
       await lister('filtre ==', { filter: JSON.stringify({ '==': [{ var: nom }, valeur] }) });
       await lister('filtre !', { filter: JSON.stringify({ '!': { var: nom } }) });
       if (m.type === 'integer' || m.type === 'datetime' || m.type === 'text') await lister('filtre <', { filter: JSON.stringify({ '<': [{ var: nom }, valeur] }) });
+      if (m.type === 'text') {
+        // Constantes texte avec un caractère NUL : jamais liées en paramètre (PostgreSQL les refuse).
+        const avecNul = `${typeof valeur === 'string' ? valeur : 'a'}\u0000`;
+        await lister('filtre == avec NUL', { filter: JSON.stringify({ '==': [{ var: nom }, avecNul] }) });
+        await lister('filtre in avec NUL', { filter: JSON.stringify({ in: ['\u0000', { var: nom }] }) });
+        await lister('filtre < avec NUL', { filter: JSON.stringify({ '<': [{ var: nom }, avecNul] }) });
+      }
       if (m.kind === 'relation') await lister('filtre à travers une relation', { filter: JSON.stringify({ '!=': [{ var: `${nom}.id` }, null] }) });
     }
     for (const filtre of ['{ illisible', JSON.stringify({ var: 'inconnu' }), JSON.stringify({ map: [[1], { var: '' }] }), JSON.stringify({ '==': [{ var: 'id' }, ids[0] ?? null] }), JSON.stringify({ in: [{ var: 'id' }, ids.slice(0, 2)] }), JSON.stringify({ '+': [1] })]) {

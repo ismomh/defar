@@ -140,17 +140,20 @@ function portees(revendicationLogin, revendicationRoles) {
 
 /**
  * Profil d'utilisateur déclaré (Keycloak 24 et suivants) : l'attribut « login » est géré, lisible et
- * modifiable par l'administrateur seulement ; prénom, nom et courriel restent ceux du profil par défaut.
+ * modifiable par l'administrateur seulement. Prénom et nom forment la revendication « name », que l'application
+ * sert aux autres utilisateurs comme nom d'un utilisateur sans fiche (_audit, approbateurs, destinataires) :
+ * l'utilisateur les voit sans pouvoir les modifier depuis la console de son compte. Courriel comme par défaut.
  */
 function profilUtilisateur() {
   const admin = { view: ['admin'], edit: ['admin'] };
   const lui = { view: ['admin', 'user'], edit: ['admin', 'user'] };
+  const nomFixe = { view: ['admin', 'user'], edit: ['admin'] };
   return {
     attributes: [
       { name: 'username', displayName: '${username}', validations: { length: { min: 1, max: 255 }, 'username-prohibited-characters': {}, 'up-username-not-idn-homograph': {} }, permissions: lui, multivalued: false },
       { name: 'email', displayName: '${email}', validations: { email: {}, length: { max: 255 } }, required: { roles: ['user'] }, permissions: lui, multivalued: false },
-      { name: 'firstName', displayName: '${firstName}', validations: { length: { max: 255 }, 'person-name-prohibited-characters': {} }, required: { roles: ['user'] }, permissions: lui, multivalued: false },
-      { name: 'lastName', displayName: '${lastName}', validations: { length: { max: 255 }, 'person-name-prohibited-characters': {} }, required: { roles: ['user'] }, permissions: lui, multivalued: false },
+      { name: 'firstName', displayName: '${firstName}', validations: { length: { max: 255 }, 'person-name-prohibited-characters': {} }, required: { roles: ['admin'] }, permissions: nomFixe, multivalued: false },
+      { name: 'lastName', displayName: '${lastName}', validations: { length: { max: 255 }, 'person-name-prohibited-characters': {} }, required: { roles: ['admin'] }, permissions: nomFixe, multivalued: false },
       { name: 'login', displayName: 'Identifiant de connexion de l\'application', validations: { length: { min: 1, max: 255 } }, permissions: admin, multivalued: false },
     ],
     groups: [{ name: 'user-metadata', displayHeader: 'User metadata', displayDescription: 'Attributes, which refer to user metadata' }],

@@ -254,10 +254,11 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
             if (version >= 3) {
                 // Données de référence installées : une ligne par enregistrement d'un jeu « seed » pris en compte (créé, ou
                 // trouvé déjà là), pour ne l'installer qu'une fois, même s'il est ensuite modifié ou supprimé.
+                // Une ligne est désignée par son identité dans le jeu (clé métier, nom ou rang), qui survit au renommage de l'entité.
                 ajouter(new Table(Nommage.TABLE_DONNEES_INITIALES, List.of(
-                        requis("entite", "text"), requis("enregistrement", "uuid"), requis("version", "text"),
+                        requis("entite", "text"), requis("identite", "text"), requis("enregistrement", "uuid"), requis("version", "text"),
                         requis("installee_le", "timestamptz"), requis("creee", "boolean")),
-                        List.of("entite", "enregistrement"), List.of(), List.of()));
+                        List.of("entite", "identite"), List.of(), List.of()));
             }
         }
 

@@ -217,6 +217,21 @@ public final class TraducteurFiltres {
             if (nature == Nature.REFERENCE || nature == Nature.BOOLEEN) {
                 return Fragment.FAUX;
             }
+            if (nature == Nature.TEXTE && !(x instanceof Colonne && y instanceof Colonne)) {
+                Constante constante = (Constante) (x instanceof Constante ? x : y);
+                if (constante.valeur() instanceof String texte && TexteCalcule.avecNul(texte)
+                        && Valeurs.nature(texte, contexte.fuseau()) == Valeurs.Nature.CHAINE) {
+                    // NUL ne se lie pas (PostgreSQL le refuse dans un texte) et aucune colonne n'en contient. NUL est
+                    // le plus petit point de code : pour « préfixe + NUL + suite », une colonne est avant le texte si
+                    // elle est avant le préfixe ou lui est égale, après sinon ; rien n'est entre les deux.
+                    String prefixe = texte.substring(0, texte.indexOf('\u0000'));
+                    boolean colonneAGauche = x instanceof Colonne;
+                    boolean colonneAvant = colonneAGauche ? op.startsWith("<") : op.startsWith(">");
+                    Colonne colonne = (Colonne) (colonneAGauche ? x : y);
+                    return Fragment.assembler("(", colonne.sql(), colonneAvant ? " <= " : " > ",
+                            Fragment.de("CAST(? AS text)").avec(prefixe), " COLLATE \"C\")");
+                }
+            }
             Fragment gauche = terme(x, nature);
             Fragment droite = terme(y, nature);
             if (gauche == null || droite == null) {
@@ -274,9 +289,23 @@ public final class TraducteurFiltres {
                 return Fragment.de(a.valeur() instanceof String aiguille && b.valeur() instanceof String botte
                         && botte.toLowerCase(Locale.ROOT).contains(aiguille.toLowerCase(Locale.ROOT)));
             }
-            Fragment botte = texte(dans);
+            if (cherche instanceof Constante a && a.valeur() instanceof String aiguille && TexteCalcule.avecNul(aiguille)) {
+                return Fragment.FAUX; // aucun texte enregistré ne contient NUL (et NUL ne se lie pas)
+            }
             Fragment aiguille = texte(cherche);
-            if (botte == null || aiguille == null) {
+            if (aiguille == null) {
+                return Fragment.FAUX;
+            }
+            if (dans instanceof Constante b && b.valeur() instanceof String botte && TexteCalcule.avecNul(botte)) {
+                // Un texte sans NUL est dans « a NUL b » s'il est dans l'un des morceaux.
+                List<Fragment> morceaux = new ArrayList<>();
+                for (String morceau : botte.split("\u0000", -1)) {
+                    morceaux.add(TexteCalcule.contient(Fragment.de("CAST(? AS text)").avec(morceau), aiguille));
+                }
+                return Fragment.ou(morceaux);
+            }
+            Fragment botte = texte(dans);
+            if (botte == null) {
                 return Fragment.FAUX;
             }
             return TexteCalcule.contient(botte, aiguille);
@@ -307,7 +336,9 @@ public final class TraducteurFiltres {
                     yield instant == null ? null : instant.atOffset(ZoneOffset.UTC);
                 }
                 case HEURE -> Temps.lireHeure(valeur);
-                case TEXTE -> valeur instanceof String texte && (!ordre || Valeurs.nature(texte, contexte.fuseau()) == Valeurs.Nature.CHAINE) ? texte : null;
+                // Un texte avec NUL ne se lie pas et n'est égal à aucune colonne (aucun texte enregistré n'en contient).
+                case TEXTE -> valeur instanceof String texte && !TexteCalcule.avecNul(texte)
+                        && (!ordre || Valeurs.nature(texte, contexte.fuseau()) == Valeurs.Nature.CHAINE) ? texte : null;
             };
             return lie == null ? null : Fragment.de("CAST(? AS " + nature.sql() + ")").avec(lie);
         }

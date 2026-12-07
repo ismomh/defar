@@ -1012,3 +1012,114 @@ réglable par `DEFAR_IMAGE_KEYCLOAK`.
   un exécuteur GitHub, qui a Docker, ajouter `docker load -i …`, puis `docker compose --env-file integration.env
   --profile integration up -d --wait` dans `build/gestion-salles` et un `curl -f http://localhost:8080/sante` :
   ce serait la première exécution réelle du compose.
+
+## Migrations d'une version du modèle à l'autre (7 décembre 2026)
+
+Les migrations Flyway ont été mises à l'épreuve sur les évolutions réelles d'un analyste, base PostgreSQL
+peuplée en version N puis migrée en N+1, et suivies de la vérification de la base au démarrage. Les manques
+trouvés sont comblés : renommages tracés devenus `ALTER … RENAME`, migration non tranchée refusée, garde
+d'unicité, données de référence installées en production, clés étrangères d'une colonne ou d'une table
+retirée, suppression logique retirée. Référence : `docs/cibles/spring-react.md`, « Migrations » (tableau des
+cas).
+
+### Fait et vérifié
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Cas d'évolution, un test par cas, sur PostgreSQL | `DEFAR_TEST_JDBC_URL=… mvn -q -f cibles/spring-react/pom.xml verify` (classe `MigrationTest`) | **27 tests** (7 avant), 0 échec, 0 ignoré : entité, attribut facultatif, attribut devenu obligatoire, énumération étendue puis réduite, relation, liste de référence, lignes de référence modifiées ou retirées, unicité avec et sans doublon, suppression logique activée puis retirée, entité renommée, attributs et relation renommés, relation (colonne, index, clé étrangère), composition (lien caché), plusieurs-plusieurs (table de liaison), renommage ambigu écarté, renommage sans trace, attribut retiré, table retirée, type changé, index ou codes manquants vus par la vérification, marque « À DÉCIDER » en NFD refusée par Flyway puis acceptée une fois « DÉCIDÉ » |
+| Trois versions d'une vraie application démarrée sur la même base | même commande (classe `DemarrageApresMigrationTest`, Spring + Flyway + vérification + données de référence) | **1 test**, 4,1 s : V1, 3 lignes de référence installées ; une ligne modifiée et une supprimée par l'exploitation ne sont pas rétablies au redémarrage ; V2 (entité et attribut renommés par trace, attribut obligatoire, liste de référence ajoutée), données gardées sous les nouveaux noms, 3 nouvelles lignes installées, la ligne supprimée ne revient pas ; V3 (attribut retiré, type changé) refusée « n'est pas tranchée : 2 décision(s) » ; à moitié tranchée, refusée par la vérification (type) ; rattrapée par une V4 écrite à la main, l'application démarre, la colonne retirée garde ses valeurs |
+| Socle complet, base comprise | `DEFAR_TEST_JDBC_URL='jdbc:postgresql://127.0.0.1:55432/postgres?user=defar' mvn -q -f cibles/spring-react/pom.xml verify` | sortie 0 en 49,3 s ; **940 tests, 0 échec, 0 erreur, 0 ignoré** (919 avant) |
+| Trace des renommages côté fabrique | `node --test tests/renommages-fabrication.test.js` | 3/3 (propositions acceptées, refusées, brouillon abandonné ; fichier mal formé ; décisions en attente dans tout l'historique, NFC et NFD) |
+| `npm test` | `npm test` | 1914 tests, 1913 réussis, 0 échec, 1 ignoré (navigateur du studio, `DEFAR_NAVIGATEUR` non demandé : préexistant) |
+| Trois applications par la fabrication | `fabriquer.js examples/<app> -c examples/catalogue --essai --construire --demarrer --port 1831x` puis `npm run scenarios -- … --url …` | gestion-salles **22/22**, suivi-achats **45/45**, conges **26/26** |
+| Parcours Keycloak (production, deux instances qui installent les données de référence ensemble) | `outils/keycloak-local.sh demarrer` puis `node cibles/spring-react/outils/parcours-keycloak.mjs` | **53 contrôles, 0 écart**, 19,6 s |
+| Bout en bout, production, par la fabrication | copie de gestion-salles, jar de production, base `defar_migr_e2e`, jeton signé par un JWKS de fichier ; V1, puis renommages faits par une proposition de l'assistant acceptée (`TypeSalle` → `CategorieSalle`, `capacite` → `places`), puis `supprimerAttribut localisation` | V1 : « Base conforme … 0.1.0 (12 tables) », « 3 ligne(s) installée(s) » ; V2 : `RENAME TO`, index renommés, `RENAME COLUMN "capacite" TO "places"`, `UPDATE` des tables du système, démarrage, données gardées, « rien à installer » ; V3 : la fabrication affiche « À DÉCIDER : V3__version_0_3_0.sql : la colonne … », démarrage refusé « n'est pas tranchée » ; après `-- DÉCIDÉ (garder la colonne et ses valeurs)` et une nouvelle fabrication : appliquée, avertissement « colonne … en trop », démarrage, valeur « Bâtiment A » gardée |
+
+### Ce qui a été ajouté ou changé
+
+- `migrations/Renommages.java` (nouveau) : trace `defar-renommages/1` (genres `entite` et `membre` ; `role` et
+  `regle` ignorés).
+- `migrations/Correspondance.java` (nouveau) : rejoue la trace sur l'ancien modèle ; un renommage n'est retenu
+  que sans ambiguïté (ancien nom absent du nouveau modèle, nouveau nom absent de l'ancien), sinon il est
+  écarté avec sa raison ; liens cachés des compositions et tables de liaison dérivés ; correspondance des
+  tables et des colonnes.
+- `migrations/Migration.java` (réécrit) : `Migration(sql, automatiques, aDecider, renommages, aSavoir)` ; bloc
+  des renommages (table, colonne, clé primaire, index `ux_`/`ix_`, contraintes `fk_`/`ck_`, colonne `entite`
+  des tables du système) ; garde d'unicité `DO $defar$ … RAISE EXCEPTION` ; clés étrangères d'une colonne ou
+  d'une table retirée supprimées d'office ; suppression logique retirée « À DÉCIDER » ; remarques « À SAVOIR »
+  (attribut devenu obligatoire, lignes de référence ajoutées, modifiées, retirées) ; en-tête qui dit comment
+  trancher ; textes de décision qui disent ce qui reste et ce qui bloque.
+- `migrations/DecisionsEnAttente.java` (nouveau, callback Flyway `BEFORE_EACH_MIGRATE`) : refuse une
+  migration qui garde une marque `-- À DÉCIDER :` (NFC ou NFD).
+- `migrations/DonneesDeReferenceAuDemarrage.java` (nouveau) et `moteur/Chargement.installerManquantes` :
+  installation des données de référence en production, au démarrage, sous verrou consultatif, ligne par ligne
+  suivie dans `defar_donnee_initiale` ; propriété `defar.donnees-de-reference.installer` (vrai par défaut),
+  hors profil essai.
+- `donnees/Schema.java` : `VERSION_SYSTEME = 3`, table `defar_donnee_initiale` (`entite`, `identite`,
+  `enregistrement`, `version`, `installee_le`, `creee`, clé (`entite`, `identite`)) ; `Nommage`
+  (`TABLE_DONNEES_INITIALES`), `SchemaSql.litteral` public.
+- `migrations/VerificationDeLaBase.java` : `_supprime` en trop avec des supprimés logiquement = écart ;
+  `VerificationAuDemarrage` idempotente (appelée aussi par l'installation des données), message qui dit
+  comment rattraper une décision oubliée.
+- `migrations/OutilMigrations.java` : `--renommages <fichier>`, bilan avec `renommages` et `aSavoir`, sortie
+  UTF-8. `SocleMoteurAutoConfiguration` : beans `DecisionsEnAttente` et `DonneesDeReferenceAuDemarrage`.
+- Fabrique : `src/fabrication/renommages.js` (nouveau : trace recueillie dans les propositions acceptées de
+  `<projet>/.defar/propositions`, plus un fichier facultatif). `cible.js` : trace passée à l'outil, copie
+  `V<n>.renommages.json`, `decisionsEnAttente(historique)` exportée (tout l'historique, préfixé par le
+  fichier), `fabrication.json` reçoit `renommages` et `aSavoir`. `fabriquer.js` : `--renommages`, affichage
+  des renommages, des remarques et des décisions.
+- Tests : `MigrationTest` (réécrit, 27), `DemarrageApresMigrationTest` (nouveau), `Versions` (nouveau :
+  versions successives d'un modèle résolu, renommage fait comme l'outillage), `SchemaSqlTest` (table du
+  système) ; `tests/renommages-fabrication.test.js` (nouveau, 3).
+- Docs : `docs/cibles/spring-react.md` (« Migrations » réécrite : cas, décider, renommages, données de
+  référence, tables du système ; « Base de données » ; « Fabriquer » ; « Migrations au démarrage »),
+  `docs/modele-resolu.md` (la trace vit à côté du modèle résolu, inchangé ; `seed` en production),
+  `docs/fabrication.md` (décisions de tout l'historique).
+
+### Choix
+
+- **La trace vient des propositions acceptées**, pas du modèle résolu : `defar-modele/1` décrit un état et reste
+  inchangé ; la trace suit au format `defar-renommages/1` (et `--renommages` pour une trace écrite à part, par
+  exemple quand `.defar/`, non versionné, n'est pas là). Un renommage ambigu (échange de deux noms, chaîne
+  A → B → A, nom réutilisé) est écarté et retombe sur « À DÉCIDER » : jamais de renommage deviné.
+- **Unicité ajoutée : garde automatique**, et non « À DÉCIDER » comme `dotnet-react` (D23) : sans doublon, il
+  n'y a rien à décider et l'index se pose ; avec doublons, la migration s'arrête dans sa transaction (Flyway
+  annule tout), l'application ne démarre pas et le message donne la requête des doublons. On corrige des
+  données, pas la migration, et la somme de contrôle ne bouge pas. À aligner entre les deux cibles.
+- **Attribut devenu obligatoire : la base ne change pas**, conformément à `docs/execution.md` (« Moment » : la
+  valeur n'est exigée qu'à la création et quand l'attribut change) ; la remarque « À SAVOIR » compte les
+  enregistrements sans valeur et propose l'`UPDATE` de la valeur par défaut, sans l'appliquer.
+- **Migration non tranchée refusée** au démarrage (callback Flyway), comme `dotnet-react` : sinon Flyway
+  l'applique sans effet et fige sa somme de contrôle, et la décision ne peut plus se prendre qu'à côté.
+- **Données de référence suivies par une identité stable** (`cle:`, `ref:`, `rang:`) et non par l'identifiant
+  de l'enregistrement : l'identifiant déterministe dépend du nom de l'entité et change à son renommage.
+- Clés étrangères d'une colonne ou d'une table retirée **supprimées d'office** : les données restent, mais
+  elles ne doivent plus empêcher de supprimer ce qu'elles désignaient (le modèle ne les connaît plus).
+
+### Pièges
+
+- Le test de bout en bout a trouvé un vrai défaut : après le renommage d'une entité, une ligne de référence
+  supprimée par l'exploitation revenait (suivi par identifiant, qui change avec le nom de l'entité) ; d'où le
+  suivi par identité stable.
+- Une migration appliquée ne se modifie plus (somme de contrôle de Flyway) : une décision oubliée se rattrape
+  par une migration de plus, écrite à la main.
+- Une marque « À DÉCIDER » saisie dans un éditeur qui écrit en NFD (macOS) échappait à une recherche naïve :
+  lecture en NFC, côté socle et côté fabrique.
+- `java -cp … OutilMigrations` écrivait les accents en « ? » sous une locale POSIX : sortie UTF-8 explicite.
+- Les lignes de `seed` lues par Jackson sont modifiables, celles des `Map.of` des tests non : copies.
+
+### Non fait
+
+- Échange de deux noms ou chaîne de renommages dans une même version : écartés (« À DÉCIDER »), pas résolus.
+- Renommer une entité peut faire changer de côté la colonne d'une relation un-à-un ou la table de liaison
+  d'une plusieurs-plusieurs portée des deux côtés (le côté porteur se décide par l'ordre des noms) : la
+  migration le traite comme retrait et ajout, à décider.
+- Les charges des événements déjà émis (`defar_evenement.charge`) et les noms de membres dans les étapes des
+  approbations ne sont pas réécrits par un renommage.
+- Une ligne de référence modifiée dans le modèle n'est pas propagée à une base en service (remarque seulement).
+- `dotnet-react` : tables du système version 3 (`defar_donnee_initiale`), installation des données de
+  référence en production, garde d'unicité (au lieu de « À DÉCIDER »), renommages tracés : à aligner.
+- Pas de job de CI ajouté (consigne). Proposition : dans le job qui a déjà PostgreSQL, rien à ajouter (les deux
+  classes tournent dans `mvn verify`) ; un job « migrations » de bout en bout pourrait fabriquer
+  gestion-salles en production, démarrer, appliquer un renommage par le registre des propositions, refabriquer
+  et redémarrer.

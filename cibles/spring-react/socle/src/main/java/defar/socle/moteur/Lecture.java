@@ -752,7 +752,9 @@ public final class Lecture {
             termes.add(Fragment.et(List.of(lisibilite.surLaLigne(chemin.split("\\.", -1)[0]),
                     TexteCalcule.contient(texte, Fragment.de("CAST(? AS text)").avec(q)))));
         }
-        return new Recherche(traduite ? Fragment.ou(termes) : null, retenus, q.toLowerCase(Locale.ROOT));
+        // Aucun texte enregistré ne contient NUL, que PostgreSQL refuse de lier : la recherche ne trouve rien.
+        Fragment condition = !traduite ? null : TexteCalcule.avecNul(q) ? Fragment.FAUX : Fragment.ou(termes);
+        return new Recherche(condition, retenus, q.toLowerCase(Locale.ROOT));
     }
 
     /** Le chemin lit-il un attribut calculé, au bout ou en chemin ? */

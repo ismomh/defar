@@ -59,6 +59,7 @@ import defar.socle.moteur.Moteur;
 class SecuriteProductionTest {
 
     private static final String PORTAIL = "https://portail.exemple.test";
+    private static final String PUBLIQUE = "https://salles.exemple.test";
     private static final JetonsDeTest EMETTEUR = JetonsDeTest.nouveau("cle-de-test");
     private static final JetonsDeTest INTRUS = JetonsDeTest.nouveau("cle-intruse");
 
@@ -116,6 +117,8 @@ class SecuriteProductionTest {
         reglages.add("defar.oidc.jwk-set-uri", () -> EMETTEUR.ecrireJwks(dossier));
         reglages.add("defar.oidc.client-id", () -> "gestion-salles");
         reglages.add("defar.web.origines-autorisees", () -> PORTAIL);
+        reglages.add("defar.web.adresse-publique", () -> PUBLIQUE + "/");
+        // Pas de defar.oidc.audiences : l'audience exigée est le nom de l'application.
         reglages.add("defar.annuaire.personnes[0].login", () -> "D900");
         reglages.add("defar.annuaire.personnes[0].libelle", () -> "Direction (déclarée)");
         reglages.add("defar.annuaire.personnes[0].roles", () -> "directeur,role-inconnu");
@@ -175,6 +178,34 @@ class SecuriteProductionTest {
     }
 
     @Test
+    void sansAudienceRegleeLAudienceExigeeEstLeNomDeLApplication() throws Exception {
+        http.perform(avec(get("/api/meta/session"), EMETTEUR.jeton(Map.of("preferred_username", "A003", "aud", "autre-app",
+                "roles", List.of("gestionnaire-salles"))))).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("jeton refusé : audience inattendue"));
+        assertTrue(jdbc.queryForList("SELECT 1 FROM defar_utilisateur WHERE login = 'A003' AND roles @> '[\"gestionnaire-salles\"]'").isEmpty(),
+                "personne n'est inscrit par un jeton refusé");
+        http.perform(avec(get("/api/meta/session"), EMETTEUR.jeton(Map.of("preferred_username", "A001", "aud", List.of("account", "gestion-salles")))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void unJetonSansDateDExpirationEstRefuse() throws Exception {
+        String jeton = EMETTEUR.signer(null, new com.nimbusds.jwt.JWTClaimsSet.Builder().issuer(JetonsDeTest.EMETTEUR).audience(JetonsDeTest.AUDIENCE)
+                .claim("preferred_username", "A004").claim("roles", List.of("directeur")).build());
+        http.perform(avec(get("/api/meta/session"), jeton)).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("jeton refusé : jeton sans date d'expiration"));
+    }
+
+    @Test
+    void unPorteurSansRoleDeLApplicationNEstPasInscrit() throws Exception {
+        http.perform(avec(get("/api/meta/session"), jeton("X1", List.of("administrateur", "reservations:gestionnaire", "admin"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.login").value("X1"))
+                .andExpect(jsonPath("$.roles.length()").value(0));
+        assertTrue(jdbc.queryForList("SELECT 1 FROM defar_utilisateur WHERE login = 'X1'").isEmpty());
+    }
+
+    @Test
     void unJetonExpireDepuisMoinsQueLaToleranceEstEncoreAccepte() throws Exception {
         // Tolérance d'horloge par défaut : 60 s (defar.oidc.tolerance).
         http.perform(avec(get("/api/meta/session"), EMETTEUR.jeton(JetonsDeTest.EMETTEUR, Instant.now().minusSeconds(20),
@@ -198,10 +229,14 @@ class SecuriteProductionTest {
 
     @Test
     void lesMetadonneesDeLaRessourceProtegeeNommentLEmetteur() throws Exception {
-        http.perform(get("/api/meta/session"))
-                .andExpect(header().string("WWW-Authenticate", containsString("resource_metadata=")));
-        http.perform(get("/.well-known/oauth-protected-resource"))
+        // L'adresse publique réglée nomme la ressource, quel que soit l'en-tête Host de la requête.
+        http.perform(get("/api/meta/session").header("Host", "attaquant.exemple"))
+                .andExpect(header().string("WWW-Authenticate",
+                        containsString("resource_metadata=\"" + PUBLIQUE + "/.well-known/oauth-protected-resource\"")));
+        http.perform(get("/.well-known/oauth-protected-resource").header("Host", "attaquant.exemple"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resource").value(PUBLIQUE))
+                .andExpect(jsonPath("$.tls_client_certificate_bound_access_tokens").value(false))
                 .andExpect(jsonPath("$.authorization_servers[0]").value(JetonsDeTest.EMETTEUR))
                 .andExpect(jsonPath("$.resource_name").value("Gestion des salles"));
     }

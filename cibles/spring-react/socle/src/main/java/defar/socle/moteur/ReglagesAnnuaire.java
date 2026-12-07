@@ -15,14 +15,20 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                         connexion
  * @param personnes        personnes connues avant de s'être présentées (approbateurs, destinataires par rôle) ;
  *                         dès qu'une personne se présente, son dernier jeton l'emporte
+ * @param conservation     durée au-delà de laquelle une personne qui ne s'est plus présentée est oubliée
+ *                         (plus membre d'aucun rôle, libellé = identifiant, ligne supprimée) ; non renseignée :
+ *                         gardée sans limite (données personnelles : nom, rôles, dates de connexion)
  */
 @ConfigurationProperties("defar.annuaire")
-public record ReglagesAnnuaire(@DefaultValue("5m") Duration rafraichissement, List<PersonneDeclaree> personnes) {
+public record ReglagesAnnuaire(@DefaultValue("5m") Duration rafraichissement, List<PersonneDeclaree> personnes, Duration conservation) {
 
     public ReglagesAnnuaire {
         personnes = personnes == null ? List.of() : List.copyOf(personnes);
         if (rafraichissement.isNegative()) {
             throw new IllegalArgumentException("defar.annuaire.rafraichissement ne peut pas être négatif : " + rafraichissement);
+        }
+        if (conservation != null && (conservation.isNegative() || conservation.isZero())) {
+            throw new IllegalArgumentException("defar.annuaire.conservation doit être positive : " + conservation);
         }
     }
 

@@ -344,7 +344,7 @@ public final class Magasin {
     /** Condition « ce membre enregistré vaut cette valeur » ; fausse si la valeur ne peut pas être dans la colonne. */
     public Fragment vaut(Requete requete, Membre membre, Object valeur) {
         Object liee = pourColonne(membre, valeur);
-        if (liee == null || liee == INENREGISTRABLE) {
+        if (liee == null || liee == INENREGISTRABLE || liee instanceof String texte && TexteCalcule.avecNul(texte)) {
             return Fragment.FAUX;
         }
         return Fragment.de(requete.colonne(Nommage.colonne(membre)) + " = CAST(? AS " + TypeSql.de(membre).sql() + ")").avec(liee);

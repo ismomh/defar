@@ -2,6 +2,7 @@ package defar.socle.processus;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -148,17 +149,60 @@ final class MoteurDeWorkflow {
         if (session.systeme()) {
             return true;
         }
-        String login = session.login();
         if (t.circuit() != null) {
-            return enCours.stream().anyMatch(a -> a.transition.equals(t.id()) && a.attend(login));
+            return enCours.stream().anyMatch(a -> a.transition.equals(t.id()) && attend(session, a));
         }
-        if (enCours.stream().anyMatch(a -> w.circuits().containsKey(a.circuit) && t.id().equals(w.circuits().get(a.circuit).refus()) && a.attend(login))) {
+        if (enCours.stream().anyMatch(a -> w.circuits().containsKey(a.circuit) && t.id().equals(w.circuits().get(a.circuit).refus()) && attend(session, a))) {
             return true;
         }
         if (!t.roles().isEmpty()) {
             return acces.roles().stream().anyMatch(r -> t.roles().contains(r.role()));
         }
         return acces.modification();
+    }
+
+    /**
+     * Le circuit attend-il une décision de l'utilisateur ? Une de ses étapes ouvertes le compte parmi ses
+     * approbateurs ({@link Approbation.Etape#attend}) <b>et</b> il porte encore un rôle qui l'y désigne.
+     */
+    private boolean attend(Session session, Approbation a) {
+        for (int i = 0; i < a.etapes.size(); i++) {
+            if (attend(session, a, i)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * L'étape {@code i} du circuit attend-elle une décision de l'utilisateur ? La liste de ses approbateurs est
+     * figée à son ouverture, et en production les membres d'un rôle viennent de l'annuaire (le dernier jeton
+     * de chacun, si ancien soit-il) : quelqu'un qui a perdu le rôle dans le fournisseur d'identité sans s'être
+     * reconnecté peut donc y figurer. Quand l'étape ne désigne ses approbateurs que par des rôles
+     * ({@code approver: { role }} et, après escalade, {@code escalateTo: { role }}), l'utilisateur doit porter
+     * l'un d'eux dans sa session (son jeton du moment) ; une désignation nominative ou par règle ne se
+     * revérifie pas. À l'essai, les rôles des personas ne changent pas : rien ne change.
+     */
+    private boolean attend(Session session, Approbation a, int i) {
+        Approbation.Etape etape = a.etapes.get(i);
+        if (!etape.attend(login(session))) {
+            return false;
+        }
+        Workflows.Etape def = definition(a).circuit().etapes().get(i);
+        boolean autreDesignation = false;
+        for (Map<String, Object> source : etape.escaladee ? Arrays.asList(def.approbateur(), def.escaladeVers()) : Arrays.asList(def.approbateur())) {
+            if (source == null) {
+                continue;
+            }
+            if (source.get("role") instanceof String role) {
+                if (session.roles().contains(role)) {
+                    return true;
+                }
+            } else {
+                autreDesignation = true;
+            }
+        }
+        return autreDesignation;
     }
 
     /**
@@ -262,7 +306,7 @@ final class MoteurDeWorkflow {
         approbation.put("label", d.circuit().libelle());
         approbation.put("since", a.ouverteLe);
         approbation.put("steps", etapes);
-        approbation.put("canDecide", !session.systeme() && a.attend(session.login()));
+        approbation.put("canDecide", !session.systeme() && attend(session, a));
         return approbation;
     }
 
@@ -307,13 +351,13 @@ final class MoteurDeWorkflow {
         for (Approbation a : approbations.toutesOuvertes(false)) {
             Entite e = moteur.modele().entite(a.entite);
             Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
-            if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME)) || !a.attend(login)) {
+            if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME)) || !attend(session, a)) {
                 continue;
             }
             Definition d = definition(a);
             for (int i = 0; i < a.etapes.size(); i++) {
                 Approbation.Etape s = a.etapes.get(i);
-                if (!s.attend(login)) {
+                if (!attend(session, a, i)) {
                     continue;
                 }
                 Map<String, Object> enregistrement = new LinkedHashMap<>();
@@ -489,7 +533,12 @@ final class MoteurDeWorkflow {
     private void approuver(Session session, Entite e, Map<String, Object> enr, Workflow w, Transition t, Map<String, Object> valeurs) {
         Approbation a = approbations.ouvertes((String) enr.get(Magasin.ID), true).stream().filter(x -> x.transition.equals(t.id())).findFirst().orElseThrow();
         Circuit circuit = w.circuits().get(a.circuit);
-        List<Approbation.Etape> siennes = a.etapes.stream().filter(s -> s.attend(session.login())).toList();
+        List<Approbation.Etape> siennes = new ArrayList<>();
+        for (int i = 0; i < a.etapes.size(); i++) {
+            if (attend(session, a, i)) {
+                siennes.add(a.etapes.get(i));
+            }
+        }
         for (Approbation.Etape etape : circuit.parallele() ? siennes : siennes.subList(0, Math.min(1, siennes.size()))) {
             etape.statut = Approbation.Etape.APPROUVEE;
             etape.par = session.login();
@@ -521,13 +570,14 @@ final class MoteurDeWorkflow {
             a.statut = issue;
             a.closePar = login;
             a.closeLe = maintenant;
-            for (Approbation.Etape s : a.etapes) {
+            for (int i = 0; i < a.etapes.size(); i++) {
+                Approbation.Etape s = a.etapes.get(i);
                 if (!s.enCours()) {
                     continue;
                 }
                 if (issue.equals(Approbation.Etape.APPROUVEE)) {
                     s.statut = Approbation.Etape.PASSEE;
-                } else if (issue.equals(Approbation.Etape.REJETEE) && s.attend(login)) {
+                } else if (issue.equals(Approbation.Etape.REJETEE) && attend(session, a, i)) {
                     s.statut = Approbation.Etape.REJETEE;
                     s.par = login;
                     s.le = maintenant;

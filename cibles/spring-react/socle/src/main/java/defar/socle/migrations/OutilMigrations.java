@@ -87,7 +87,8 @@ public final class OutilMigrations {
         bilan.put("renommages", migration.renommages());
         bilan.put("aSavoir", migration.aSavoir());
         bilan.put("systeme", Schema.VERSION_SYSTEME);
-        System.out.println(Json.ecrire(bilan));
+        // Bilan en UTF-8 quelle que soit la locale de la machine (la fabrication le lit comme tel).
+        new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, StandardCharsets.UTF_8).println(Json.ecrire(bilan));
     }
 
     private static String enteteSysteme() {

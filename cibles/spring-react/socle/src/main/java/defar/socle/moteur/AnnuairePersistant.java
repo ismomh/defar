@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,10 +26,17 @@ import defar.socle.json.Json;
  *
  * <ul>
  * <li><b>Inscription</b> : à chaque requête authentifiée, le libellé et les rôles applicatifs du jeton
- * sont écrits (insertion ou mise à jour), avec la date de la dernière connexion. Pour ne pas écrire à
- * chaque requête, une instance n'écrit que si le libellé ou les rôles ont changé depuis sa dernière
- * écriture pour cette personne, ou si cette écriture date de plus de {@code rafraichissement} : la
- * dernière connexion est donc exacte à cette durée près.</li>
+ * sont comparés à la ligne de la base, dans la même instruction ({@code INSERT … ON CONFLICT DO UPDATE …
+ * WHERE}) : la ligne n'est réécrite que si le libellé ou les rôles diffèrent de ce qu'elle porte (quelle
+ * que soit l'instance qui l'a écrite), ou si sa dernière connexion date de plus de
+ * {@code rafraichissement} ; la dernière connexion est donc exacte à cette durée près, et un changement
+ * de rôles ou de nom est écrit dès le premier jeton qui le porte.</li>
+ * <li><b>Personne sans rôle applicatif</b> (aucun rôle de son jeton n'est déclaré par le modèle) : aucune
+ * ligne n'est créée pour elle ; si elle en avait une, ses rôles y sont vidés et son libellé gardé (il sert
+ * encore à l'historique : {@code _audit}, approbations passées).</li>
+ * <li><b>Conservation</b> ({@code conservation}, facultative) : une ligne dont la dernière connexion est
+ * plus ancienne n'est plus retenue (membres d'un rôle, libellé) et elle est supprimée (au plus une fois
+ * par {@code rafraichissement}, lors d'une inscription).</li>
  * <li><b>Lecture</b> : membres d'un rôle et libellés sont toujours lus dans la base (dans la transaction
  * de l'action en cours s'il y en a une), pour voir ce qu'ont inscrit les autres instances. Seule la
  * session de l'utilisateur de la requête vient de la mémoire de l'instance ({@link #presentee}) : son
@@ -48,22 +56,30 @@ public final class AnnuairePersistant implements Annuaire {
     private final JdbcTemplate jdbc;
     private final Clock horloge;
     private final Duration rafraichissement;
+    private final Duration conservation;
     private final Map<String, Personne> declarees;
-    private final Map<String, Inscription> inscrites = new ConcurrentHashMap<>();
-
-    /** Ce que cette instance a écrit pour une personne, et quand. */
-    private record Inscription(Personne personne, Instant ecrite) {
-    }
+    /** Personne du dernier jeton vu par cette instance, pour la session de l'utilisateur de la requête. */
+    private final Map<String, Personne> presentees = new ConcurrentHashMap<>();
+    private volatile Instant dernierePurge = Instant.MIN;
 
     /**
-     * @param horloge          horloge du système (dernière connexion, fraîcheur de ce que l'instance a écrit)
-     * @param rafraichissement durée pendant laquelle une instance n'écrit pas de nouveau une personne inchangée
+     * @param horloge          horloge du système (dernière connexion)
+     * @param rafraichissement durée pendant laquelle une personne inchangée n'est pas réécrite
      * @param declarees        personnes déclarées par la configuration
      */
     public AnnuairePersistant(JdbcTemplate jdbc, Clock horloge, Duration rafraichissement, List<Personne> declarees) {
+        this(jdbc, horloge, rafraichissement, null, declarees);
+    }
+
+    /**
+     * @param conservation durée au-delà de laquelle une personne qui ne s'est pas présentée est oubliée, ou
+     *                     {@code null} : gardée sans limite
+     */
+    public AnnuairePersistant(JdbcTemplate jdbc, Clock horloge, Duration rafraichissement, Duration conservation, List<Personne> declarees) {
         this.jdbc = jdbc;
         this.horloge = horloge;
         this.rafraichissement = rafraichissement;
+        this.conservation = conservation;
         Map<String, Personne> parLogin = new LinkedHashMap<>();
         declarees.forEach(p -> parLogin.put(p.login(), p));
         this.declarees = Map.copyOf(parLogin);
@@ -72,35 +88,78 @@ public final class AnnuairePersistant implements Annuaire {
     @Override
     public void inscrire(Personne personne) {
         Instant maintenant = horloge.instant();
-        Inscription precedente = inscrites.get(personne.login());
-        if (precedente != null && precedente.personne().equals(personne) && maintenant.isBefore(precedente.ecrite().plus(rafraichissement))) {
+        presentees.put(personne.login(), personne);
+        OffsetDateTime instant = maintenant.atOffset(ZoneOffset.UTC);
+        OffsetDateTime ancienne = maintenant.minus(rafraichissement).atOffset(ZoneOffset.UTC);
+        String roles = Json.ecrire(personne.roles());
+        // La comparaison avec la ligne se fait dans la base (et non avec ce que cette instance a écrit) : une
+        // autre instance a pu l'écrire entre-temps. Deux instances qui écrivent en même temps : la dernière
+        // l'emporte, la première connexion ne bouge pas et la dernière ne recule pas.
+        String changee = " WHERE " + TABLE + ".\"roles\" IS DISTINCT FROM EXCLUDED.\"roles\" OR " + TABLE + ".\"libelle\" IS DISTINCT FROM EXCLUDED.\"libelle\""
+                + " OR " + TABLE + ".\"derniere_connexion\" <= ?";
+        if (personne.roles().isEmpty()) {
+            // Personne sans rôle de l'application : pas de ligne pour elle ; la sienne, si elle en a une, perd ses rôles.
+            jdbc.update("UPDATE " + TABLE + " SET \"libelle\" = ?, \"roles\" = CAST(? AS jsonb), \"derniere_connexion\" = GREATEST(\"derniere_connexion\", ?)"
+                    + " WHERE \"login\" = ? AND (\"roles\" IS DISTINCT FROM CAST(? AS jsonb) OR \"libelle\" IS DISTINCT FROM ? OR \"derniere_connexion\" <= ?)",
+                    personne.libelle(), roles, instant, personne.login(), roles, personne.libelle(), ancienne);
+        } else {
+            jdbc.update("INSERT INTO " + TABLE + " (\"login\", \"libelle\", \"roles\", \"premiere_connexion\", \"derniere_connexion\")"
+                    + " VALUES (?, ?, CAST(? AS jsonb), ?, ?) ON CONFLICT (\"login\") DO UPDATE SET \"libelle\" = EXCLUDED.\"libelle\","
+                    + " \"roles\" = EXCLUDED.\"roles\", \"derniere_connexion\" = GREATEST(" + TABLE + ".\"derniere_connexion\", EXCLUDED.\"derniere_connexion\")"
+                    + changee,
+                    personne.login(), personne.libelle(), roles, instant, instant, ancienne);
+        }
+        purgerSiLeMoment(maintenant);
+    }
+
+    /** Supprime les personnes qui ne se sont pas présentées depuis la durée de conservation (au plus une fois par {@code rafraichissement}). */
+    private void purgerSiLeMoment(Instant maintenant) {
+        if (conservation == null || maintenant.isBefore(dernierePurge.plus(rafraichissement))) {
             return;
         }
-        // Deux instances peuvent inscrire la même personne en même temps : la dernière écriture l'emporte,
-        // la première connexion ne bouge pas et la dernière ne recule pas.
-        jdbc.update("INSERT INTO " + TABLE + " (\"login\", \"libelle\", \"roles\", \"premiere_connexion\", \"derniere_connexion\")"
-                + " VALUES (?, ?, CAST(? AS jsonb), ?, ?) ON CONFLICT (\"login\") DO UPDATE SET \"libelle\" = EXCLUDED.\"libelle\","
-                + " \"roles\" = EXCLUDED.\"roles\", \"derniere_connexion\" = GREATEST(" + TABLE + ".\"derniere_connexion\", EXCLUDED.\"derniere_connexion\")",
-                personne.login(), personne.libelle(), Json.ecrire(personne.roles()), maintenant.atOffset(ZoneOffset.UTC), maintenant.atOffset(ZoneOffset.UTC));
-        inscrites.put(personne.login(), new Inscription(personne, maintenant));
+        dernierePurge = maintenant;
+        jdbc.update("DELETE FROM " + TABLE + " WHERE \"derniere_connexion\" < ?", limite());
+    }
+
+    /** Dernière connexion la plus ancienne qu'on retient encore (conservation), ou {@code null}. */
+    private OffsetDateTime limite() {
+        return conservation == null ? null : horloge.instant().minus(conservation).atOffset(ZoneOffset.UTC);
+    }
+
+    /** Condition SQL sur la dernière connexion (conservation), à ajouter à une clause {@code WHERE}. */
+    private String retenue(List<Object> parametres) {
+        if (conservation == null) {
+            return "TRUE";
+        }
+        parametres.add(limite());
+        return "\"derniere_connexion\" >= ?";
     }
 
     @Override
     public Personne presentee(String login) {
-        Inscription inscrite = inscrites.get(login);
-        return inscrite != null ? inscrite.personne() : trouver(login);
+        Personne presentee = presentees.get(login);
+        return presentee != null ? presentee : trouver(login);
     }
 
     @Override
     public Personne trouver(String login) {
-        List<Personne> lues = jdbc.query("SELECT \"login\", \"libelle\", \"roles\" FROM " + TABLE + " WHERE \"login\" = ?", AnnuairePersistant::personne, login);
-        return lues.isEmpty() ? declarees.get(login) : lues.get(0);
+        List<Object> parametres = new ArrayList<>(List.of(login));
+        String condition = retenue(parametres);
+        List<Personne> lues = jdbc.query("SELECT \"login\", \"libelle\", \"roles\" FROM " + TABLE + " WHERE \"login\" = ? AND " + condition,
+                AnnuairePersistant::personne, parametres.toArray());
+        if (!lues.isEmpty()) {
+            return lues.get(0);
+        }
+        return declarees.get(login);
     }
 
     @Override
     public List<Personne> personnes() {
         Map<String, Personne> toutes = new TreeMap<>(declarees);
-        jdbc.query("SELECT \"login\", \"libelle\", \"roles\" FROM " + TABLE, AnnuairePersistant::personne).forEach(p -> toutes.put(p.login(), p));
+        List<Object> parametres = new ArrayList<>();
+        String condition = retenue(parametres);
+        jdbc.query("SELECT \"login\", \"libelle\", \"roles\" FROM " + TABLE + " WHERE " + condition, AnnuairePersistant::personne, parametres.toArray())
+                .forEach(p -> toutes.put(p.login(), p));
         return List.copyOf(toutes.values());
     }
 
@@ -115,7 +174,8 @@ public final class AnnuairePersistant implements Annuaire {
             conditions.add("\"roles\" @> CAST(? AS jsonb)");
             parametres.add(Json.ecrire(List.of(role)));
         }
-        List<String> membres = new ArrayList<>(jdbc.queryForList("SELECT \"login\" FROM " + TABLE + " WHERE " + String.join(" OR ", conditions),
+        String condition = retenue(parametres);
+        List<String> membres = new ArrayList<>(jdbc.queryForList("SELECT \"login\" FROM " + TABLE + " WHERE (" + String.join(" OR ", conditions) + ") AND " + condition,
                 String.class, parametres.toArray()));
         for (Personne declaree : declarees.values()) {
             if (declaree.roles().stream().anyMatch(rolesApplicatifs::contains) && !membres.contains(declaree.login())

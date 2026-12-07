@@ -3,7 +3,7 @@
 // Flyway, les îlots Java des parties à implémenter et l'interface web construite. Rien n'y est engendré
 // par entité ni par écran : le socle exécute le modèle.
 //
-//   assembler({ dossierProjet, catalogue, sortie, essai, packaging, migrations }) → { dossier, migration }
+//   assembler({ dossierProjet, catalogue, sortie, essai, packaging, migrations, renommages }) → { dossier, migration }
 //   construire({ dossier, image }) → { artefact, image? }   image : archive OCI produite par Jib (sans démon Docker)
 //   demarrer({ dossier, port, essai, environnement }) → { url, arreter() }
 //   verifierIlot({ fichier }) → { ok, sortie }   compile un îlot Java seul contre le socle (atelier)
@@ -11,7 +11,7 @@
 // Le gabarit du projet est dans gabarit/ ; les migrations sont écrites par le socle lui-même
 // (defar.socle.migrations.OutilMigrations), pour que le schéma n'ait qu'une définition.
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../../src/projet.js';
 import { verifierProjet } from '../../src/validateur.js';
 import { resoudreProjet } from '../../src/resolution.js';
+import { traceDesRenommages } from '../../src/fabrication/renommages.js';
 import { royaume } from './outils/royaume-keycloak.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -127,12 +128,48 @@ export function versionSystemeDe(sql) {
 }
 
 /**
+ * Décisions « À DÉCIDER » encore en attente dans tout l'historique (une ligne « <fichier> : <raison> » chacune) :
+ * une migration d'une fabrication précédente, non tranchée, reste à trancher même si celle-ci n'en écrit pas.
+ * La marque est reconnue quelle que soit la forme Unicode (comme le socle, DecisionsEnAttente).
+ */
+export function decisionsEnAttente(historique) {
+  if (!existsSync(historique)) return [];
+  return readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f))
+    .sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]))
+    .flatMap((f) => [...readFileSync(join(historique, f), 'utf8').normalize('NFC').matchAll(/^\s*--\s*À DÉCIDER\s*:(.*)$/gm)]
+      .map((m) => `${f} : ${m[1].trim().replace(/\.$/, '')}`));
+}
+
+/** Identité d'une ligne de trace : ce qu'elle renomme, quand, et la proposition d'où elle vient (pas le chemin d'un fichier). */
+const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? null, r.ancien, r.nouveau, r.date ?? null,
+  /^proposition /.test(r.source ?? '') ? r.source : null]);
+
+/**
+ * Lignes de la trace des renommages que l'historique n'a pas encore consommées. Chaque migration écrite garde la
+ * trace connue à ce moment (V<n>.renommages.json) : son modèle (V<n>.modele.json) porte déjà ces renommages, qui ne
+ * doivent plus jamais être rejoués sur lui, même quand un nom revient plusieurs versions plus tard.
+ * @returns {{ format: string, renommages: object[] }}
+ */
+export function renommagesNonConsommes(historique, trace) {
+  const consommees = new Set();
+  if (existsSync(historique)) {
+    for (const f of readdirSync(historique).filter((n) => /^V\d+\.renommages\.json$/.test(n))) {
+      for (const r of JSON.parse(readFileSync(join(historique, f), 'utf8')).renommages ?? []) consommees.add(cleDeRenommage(r));
+    }
+  }
+  return { ...trace, renommages: (trace?.renommages ?? []).filter((r) => !consommees.has(cleDeRenommage(r))) };
+}
+
+/**
  * Historique des migrations (V<n>__….sql et V<n>.modele.json, le modèle résolu que chacune sert) : la
  * migration initiale, puis une nouvelle à chaque modèle qui change le schéma, ou quand le socle a ajouté
- * des tables du système depuis la dernière migration (version lue dans son en-tête).
- * @returns {{ fichier: string|null, automatiques: number, aDecider: string[], versions: string[] }}
+ * des tables du système depuis la dernière migration (version lue dans son en-tête). La trace des
+ * renommages du projet (src/fabrication/renommages.js) est passée au socle, sans les lignes déjà consommées par
+ * une migration précédente : une entité ou un attribut renommé dans le studio devient un ALTER … RENAME. Chaque
+ * migration écrite garde la trace entière connue à ce moment (V<n>.renommages.json), désormais consommée.
+ * @returns {{ fichier: string|null, automatiques: number, aDecider: string[], renommages: string[], aSavoir: string[], versions: string[] }}
  */
-function ecrireMigrations({ historique, modeleResolu, chemin }) {
+function ecrireMigrations({ historique, modeleResolu, chemin, trace }) {
   mkdirSync(historique, { recursive: true });
   const numeros = readdirSync(historique).map((f) => /^V(\d+)\.modele\.json$/.exec(f)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
   const derniere = numeros.at(-1);
@@ -141,15 +178,33 @@ function ecrireMigrations({ historique, modeleResolu, chemin }) {
   const fichier = join(historique, derniere === undefined ? `V1__initiale.sql` : `V${numero}__version_${version.replace(/[^A-Za-z0-9]+/g, '_')}.sql`);
   const versionsSql = () => readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
   let bilan;
+  const aRejouer = renommagesNonConsommes(historique, trace);
   if (derniere === undefined) {
     bilan = outilMigrations(chemin, ['initiale', modeleResolu, fichier]);
   } else {
     const derniereSql = versionsSql().find((f) => Number(/^V(\d+)/.exec(f)[1]) === derniere);
     const systeme = derniereSql ? versionSystemeDe(readFileSync(join(historique, derniereSql), 'utf8')) : 1;
-    bilan = outilMigrations(chemin, ['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier, String(systeme)]);
+    const args = ['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier, String(systeme)];
+    const fichierTrace = join(mkdtempSync(join(tmpdir(), 'defar-renommages-')), 'renommages.json');
+    try {
+      if (aRejouer.renommages.length) {
+        writeFileSync(fichierTrace, `${JSON.stringify(aRejouer, null, 2)}\n`);
+        args.push('--renommages', fichierTrace);
+      }
+      bilan = outilMigrations(chemin, args);
+    } finally {
+      rmSync(dirname(fichierTrace), { recursive: true, force: true });
+    }
   }
-  if (bilan.ecrite) copyFileSync(modeleResolu, join(historique, `V${numero}.modele.json`));
-  return { fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: bilan.aDecider, versions: versionsSql() };
+  if (bilan.ecrite) {
+    copyFileSync(modeleResolu, join(historique, `V${numero}.modele.json`));
+    // Trace connue quand cette migration est écrite : son modèle porte ces renommages, ils sont consommés.
+    if (trace?.renommages?.length) writeFileSync(join(historique, `V${numero}.renommages.json`), `${JSON.stringify(trace, null, 2)}\n`);
+  }
+  return {
+    fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: decisionsEnAttente(historique),
+    renommages: bilan.renommages ?? [], aSavoir: bilan.aSavoir ?? [], versions: versionsSql(),
+  };
 }
 
 /** Îlots Java d'un module : chaque fichier est rangé selon son paquetage. */
@@ -268,10 +323,11 @@ const cible = {
   /**
    * Écrit le projet Maven de l'application dans `sortie` : tout y est réécrit sauf `migrations/`
    * (l'historique) et `target/`.
-   * @param {{ dossierProjet: string, catalogue?: string, sortie: string, essai?: boolean, packaging?: 'jar'|'war', migrations?: string }} options
-   *   migrations : dossier de l'historique des migrations (par défaut `<sortie>/migrations`)
+   * @param {{ dossierProjet: string, catalogue?: string, sortie: string, essai?: boolean, packaging?: 'jar'|'war', migrations?: string, renommages?: string }} options
+   *   migrations : dossier de l'historique des migrations (par défaut `<sortie>/migrations`) ;
+   *   renommages : fichier de trace des renommages (defar-renommages/1) à ajouter à celle du projet (propositions acceptées)
    */
-  async assembler({ dossierProjet, catalogue, sortie, essai = false, packaging, migrations }) {
+  async assembler({ dossierProjet, catalogue, sortie, essai = false, packaging, migrations, renommages }) {
     if (!sortie) throw new Error('la cible spring-react assemble dans un dossier de sortie');
     const projet = await chargerProjet(dossierProjet, { catalogue });
     const { valide } = verifierProjet(projet);
@@ -295,6 +351,10 @@ const cible = {
     ecrire('src/main/resources/application.properties', rendre(gabarit('src/main/resources/application.properties'), valeurs));
     if (essai) ecrire('src/main/resources/application-essai.properties', rendre(gabarit('src/main/resources/application-essai.properties'), valeurs));
     for (const fichier of ['Dockerfile', 'compose.yaml', 'integration.env', 'README.md']) ecrire(fichier, rendre(gabarit(fichier), valeurs));
+    // Compte de l'application dans la base du compose (ni superutilisateur ni créateur de rôles), créé à l'initialisation.
+    const compteBase = join('base', 'initdb', '10-compte-application.sh');
+    ecrire(compteBase, gabarit(compteBase));
+    chmodSync(join(sortie, compteBase), 0o755);
     ecrire('.gitignore', gabarit('gitignore'));
     // Dossier des fichiers déposés, créé vide dans l'image OCI (Jib, extraDirectories) pour qu'un volume y
     // hérite de droits d'écriture pour l'utilisateur non privilégié.
@@ -329,7 +389,7 @@ const cible = {
     // Migrations : historique, puis copie dans les ressources.
     const chemin = preparerSocle();
     const historique = resolve(migrations ?? join(sortie, 'migrations'));
-    const migration = ecrireMigrations({ historique, modeleResolu, chemin });
+    const migration = ecrireMigrations({ historique, modeleResolu, chemin, trace: traceDesRenommages(dossierProjet, renommages) });
     for (const fichier of migration.versions) {
       ecrire(join('src', 'main', 'resources', 'db', 'migration', fichier), readFileSync(join(historique, fichier)));
     }
@@ -338,7 +398,7 @@ const cible = {
       cible: cible.nom, application: app.name, version: valeurs.version, artifactId: valeurs.artifactId, packaging: conditionnement,
       socle: VERSION_SOCLE, springBoot: VERSION_SPRING_BOOT, essai, baseEssai: valeurs.baseEssai, ilots, interfaceWeb,
       image: conditionnement === 'jar' ? { nom: valeurs.imageNom, base: valeurs.imageBase } : null,
-      migrations: migration.versions, aDecider: migration.aDecider,
+      migrations: migration.versions, aDecider: migration.aDecider, renommages: migration.renommages, aSavoir: migration.aSavoir,
     };
     ecrire(FICHE, `${JSON.stringify(fiche, null, 2)}\n`);
     return { dossier: sortie, migration, ilots, interfaceWeb };
@@ -351,7 +411,7 @@ const cible = {
    * @param {{ dossier: string, image?: boolean | { base?: string, nom?: string } }} options
    * @returns {Promise<{ artefact: string, image?: string, imageNom?: string, imageBase?: string }>}
    */
-  async construire({ dossier: dossierDonne, image = false }) {
+  async construire({ dossier: dossierDonne, image = false, horsLigne = false }) {
     const dossier = dossierDonne && resolve(dossierDonne);
     if (!dossier || !existsSync(join(dossier, FICHE))) throw new Error('rien à construire : assemblez d\'abord l\'application dans un dossier de sortie');
     const fiche = JSON.parse(readFileSync(join(dossier, FICHE), 'utf8'));
@@ -366,7 +426,7 @@ const cible = {
       if (image.base) reglages.push(`-Ddefar.image.base=${image.base}`);
       if (image.nom) reglages.push(`-Ddefar.image.nom=${image.nom}`);
     }
-    maven(['-q', '-f', join(dossier, 'pom.xml'), ...buts, '-DskipTests', ...reglages]);
+    maven(['-q', ...(horsLigne ? ['-o'] : []), '-f', join(dossier, 'pom.xml'), ...buts, '-DskipTests', ...reglages]);
     const artefact = join(dossier, 'target', `${fiche.artifactId}.${fiche.packaging}`);
     if (!image) return { artefact };
     const archive = join(dossier, 'target', `${fiche.artifactId}-image.tar`);

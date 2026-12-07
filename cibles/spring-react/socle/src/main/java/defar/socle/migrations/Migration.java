@@ -89,8 +89,9 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         StringBuilder sql = new StringBuilder(entete(entete));
         if (!comparaison.decisions.isEmpty()) {
             sql.append("--\n-- ").append(comparaison.decisions.size()).append(" décision(s) à prendre : les instructions « À DÉCIDER » sont en commentaire.\n")
-                    .append("-- Décommentez celles qui conviennent (ou écrivez la reprise des données), puis redémarrez :\n")
-                    .append("-- l'application refuse de démarrer tant que la base ne correspond pas au modèle.\n");
+                    .append("-- Trancher, avant de livrer : remplacer chaque ligne « -- À DÉCIDER : » par l'instruction retenue, décommentée\n")
+                    .append("-- (ou la reprise des données), ou par « -- DÉCIDÉ : … » (garder une colonne retirée, par exemple).\n")
+                    .append("-- Tant qu'une marque reste, l'application refuse d'appliquer cette migration et de démarrer.\n");
         }
         if (!renommage.instructions.isEmpty()) {
             sql.append("--\n-- Renommages tracés par l'outillage : les tables et colonnes sont renommées, leurs données restent.\n");

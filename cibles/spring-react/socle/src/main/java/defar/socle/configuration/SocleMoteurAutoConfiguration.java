@@ -41,6 +41,7 @@ import defar.socle.essai.AuthentificationEssai;
 import defar.socle.essai.DemarrageEssai;
 import defar.socle.ilots.Ilots;
 import defar.socle.modele.JeuDEssai;
+import defar.socle.migrations.DecisionsEnAttente;
 import defar.socle.migrations.DonneesDeReferenceAuDemarrage;
 import defar.socle.migrations.VerificationAuDemarrage;
 import defar.socle.modele.Modele;
@@ -113,9 +114,10 @@ public class SocleMoteurAutoConfiguration {
         List<Annuaire.Personne> declarees = reglages.personnes().stream()
                 .map(p -> new Annuaire.Personne(p.login(), p.login(), p.libelle(), p.roles().stream().filter(modele.roles()::containsKey).distinct().toList()))
                 .toList();
-        JOURNAL.info("Annuaire : table « {} » ; {} personne(s) déclarée(s) ; réécriture d'une personne inchangée au plus toutes les {}",
-                Nommage.TABLE_UTILISATEURS, declarees.size(), reglages.rafraichissement());
-        return new AnnuairePersistant(jdbc, Clock.systemUTC(), reglages.rafraichissement(), declarees);
+        JOURNAL.info("Annuaire : table « {} » ; {} personne(s) déclarée(s) ; réécriture d'une personne inchangée au plus toutes les {} ; {}",
+                Nommage.TABLE_UTILISATEURS, declarees.size(), reglages.rafraichissement(),
+                reglages.conservation() == null ? "conservation sans limite" : "personnes oubliées après " + reglages.conservation() + " sans connexion");
+        return new AnnuairePersistant(jdbc, Clock.systemUTC(), reglages.rafraichissement(), reglages.conservation(), declarees);
     }
 
     /**
@@ -137,8 +139,15 @@ public class SocleMoteurAutoConfiguration {
     @ConditionalOnMissingBean
     @Profile("!" + PROFIL_ESSAI)
     @ConditionalOnBooleanProperty(name = "defar.base.verifier", matchIfMissing = true)
-    VerificationAuDemarrage verificationAuDemarrage(JdbcTemplate jdbc, Modele modele) {
-        return new VerificationAuDemarrage(jdbc, modele);
+    VerificationAuDemarrage verificationAuDemarrage(JdbcTemplate jdbc, Modele modele, ObjectProvider<org.flywaydb.core.Flyway> flyway) {
+        return new VerificationAuDemarrage(jdbc, modele, flyway.getIfAvailable());
+    }
+
+    /** Flyway n'applique pas une migration qui porte encore une décision « À DÉCIDER » (elle serait jouée sans effet). */
+    @Bean
+    @ConditionalOnMissingBean
+    DecisionsEnAttente decisionsEnAttente() {
+        return new DecisionsEnAttente();
     }
 
     /**

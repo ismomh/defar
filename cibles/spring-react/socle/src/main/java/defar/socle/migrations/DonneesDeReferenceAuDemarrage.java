@@ -53,12 +53,12 @@ public final class DonneesDeReferenceAuDemarrage implements SmartInitializingSin
         String table = Nommage.citer(Nommage.TABLE_DONNEES_INITIALES);
         List<LigneInstallee> prises = moteur.transaction(() -> {
             jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?), hashtext(current_schema()))", ligne -> null, Nommage.TABLE_DONNEES_INITIALES);
-            Set<String> installees = new HashSet<>(jdbc.query("SELECT entite, enregistrement FROM " + table,
+            Set<String> installees = new HashSet<>(jdbc.query("SELECT entite, identite FROM " + table,
                     (ligne, rang) -> ligne.getString(1) + "/" + ligne.getString(2)));
             List<LigneInstallee> lignes = moteur.chargement().installerManquantes(installees, JOURNAL::warn);
             for (LigneInstallee ligne : lignes) {
-                jdbc.update("INSERT INTO " + table + " (entite, enregistrement, version, installee_le, creee) VALUES (?, ?, ?, now(), ?)",
-                        ligne.entite(), UUID.fromString(ligne.id()), moteur.modele().app().version(), ligne.creee());
+                jdbc.update("INSERT INTO " + table + " (entite, identite, enregistrement, version, installee_le, creee) VALUES (?, ?, ?, ?, now(), ?)",
+                        ligne.entite(), ligne.identite(), UUID.fromString(ligne.id()), moteur.modele().app().version(), ligne.creee());
             }
             return lignes;
         });

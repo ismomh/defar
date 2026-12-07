@@ -895,7 +895,7 @@ ${v.droits.length ? `<div class="studio-vues">${v.droits.map(carte).join('\n')}<
 
   function zoneConversation() {
     const c = etat.conversation;
-    if (!c) return `<wf-empty title="Aucune conversation" icon="message">Écrivez une demande : l'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n'est écrit avant votre décision.</wf-empty>`;
+    if (!c) return `<wf-empty title="Aucune conversation" icon="message" data-vide-mode>${echapper(S.saisieAssistant({ modes: etat.moteur?.modes, choisi: etat.conv.mode }).vide)}</wf-empty>`;
     const lignes = chronologie(c);
     const enCours = c.statut === 'en cours';
     const discuter = c.mode === 'discuter';
@@ -928,7 +928,7 @@ ${v.droits.length ? `<div class="studio-vues">${v.droits.map(carte).join('\n')}<
     const brouillon = etat.projet.brouillon;
     const mode = c && !etat.conv.element ? `<wf-segmented data-conv-mode label="Type de message" items="${etat.conv.suite ? '' : '*'}Nouvelle demande|${etat.conv.suite ? '*' : ''}Suite de la conversation"></wf-segmented>` : '';
     // Mode de l'assistant (composant Saisie) : contrôle segmenté au-dessus du champ, dont le libellé dit ce que fait le mode.
-    const saisie = S.saisieAssistant({ modes: m?.modes, choisi: etat.conv.mode, conversation: c });
+    const saisie = S.saisieAssistant({ modes: m?.modes, choisi: etat.conv.mode, conversation: c, brouillon });
     return page(`${entete('Assistant', m ? `Moteur : ${m.libelle ?? m.nom}${m.detail ? ` · ${m.detail}` : ''}` : 'Moteur : …')}
 ${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » indisponible">${echapper(m.raison ?? '')}. Relancez le studio avec --moteur (claude-code, api ou simule).</wf-alert>` : ''}
 <div class="studio-fil-conversation" data-zone-conversation>${zoneConversation()}</div>
@@ -944,7 +944,7 @@ ${indispo ? `<wf-alert variant="warning" title="Moteur « ${echapper(m.nom)} » 
       <wf-button primary icon="arrow-right" data-action="conv-envoyer"${enCours || indispo ? ' disabled' : ''}>Envoyer</wf-button>
     </div>
   </div>
-  <p class="studio-petit">${echapper(brouillon ? `Les propositions se préparent sur le brouillon ${brouillon.id} (« ${brouillon.nom} »).` : 'Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet.')} ${m ? `Limites : ${m.limites.dureeMax} s et ${m.limites.coutMax} USD par conversation, une conversation à la fois. ` : ''}L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez.</p>
+  <p class="studio-petit"><span data-aide-mode>${echapper(saisie.explication)}</span> ${m ? `Limites : ${m.limites.dureeMax} s et ${m.limites.coutMax} USD par conversation, une conversation à la fois. ` : ''}L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez.</p>
 </div>`);
   }
 
@@ -1505,9 +1505,15 @@ ${jeu}
   function changerMode(index) {
     const modes = etat.moteur?.modes?.length ? etat.moteur.modes : [{ mode: 'discuter' }, { mode: 'proposer' }];
     etat.conv.mode = modes[index]?.mode ?? null;
-    const saisie = S.saisieAssistant({ modes: etat.moteur?.modes, choisi: etat.conv.mode, conversation: etat.conversation });
+    const saisie = S.saisieAssistant({ modes: etat.moteur?.modes, choisi: etat.conv.mode, conversation: etat.conversation, brouillon: etat.projet?.brouillon ?? null });
     const compositeur = document.querySelector('.studio-compositeur');
     if (!compositeur) return;
+    // Aide sous le compositeur et état vide : ce que fait le mode, sur place.
+    const aide = compositeur.querySelector('[data-aide-mode]');
+    if (aide) aide.textContent = saisie.explication;
+    const vide = document.querySelector('wf-empty[data-vide-mode]');
+    const texteVide = vide?.querySelector('.wf-empty-text, .wf-empty-body, p');
+    if (texteVide) texteVide.textContent = saisie.vide;
     compositeur.dataset.mode = saisie.mode;
     const champ = compositeur.querySelector('wf-input[data-conv="demande"]');
     const libelle = champ?.querySelector('label');

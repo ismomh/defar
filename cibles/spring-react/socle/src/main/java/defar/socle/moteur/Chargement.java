@@ -41,43 +41,56 @@ public final class Chargement {
     }
 
     /** Ligne de données de référence prise en compte par {@link #installerManquantes} : créée, ou trouvée déjà là. */
-    public record LigneInstallee(String entite, String id, boolean creee) {
+    public record LigneInstallee(String entite, String identite, String id, boolean creee) {
     }
 
     /**
      * Production : installe, dans la transaction en cours, les lignes des données de référence qui ne l'ont
-     * jamais été ({@code installees} : identités « entité/identifiant » déjà prises en compte). Une ligne est
-     * identifiée comme sur le moteur de référence installé dans une base vide : par sa clé métier, son nom
-     * ({@code _ref}) ou son rang dans le jeu. Une ligne dont l'enregistrement existe déjà (même identifiant,
+     * jamais été ({@code installees} : « entité/identité » des lignes déjà prises en compte). L'identité d'une
+     * ligne est sa clé métier ({@code cle:…}), son nom ({@code ref:…}) ou son rang dans le jeu ({@code rang:…}) :
+     * elle survit au renommage de l'entité (l'identifiant de l'enregistrement, lui, dérive de sa référence) ;
+     * l'identifiant d'un enregistrement créé est celui du moteur de référence installé dans une base vide. Une ligne dont l'enregistrement existe déjà (même identifiant,
      * ou même clé métier : saisi à la main avant cette installation) n'est pas réécrite, seulement prise en
      * compte. Une ligne qui désigne un enregistrement introuvable est laissée de côté (journal), et retentée
      * au démarrage suivant. Rend les lignes prises en compte, à consigner par l'appelant.
      */
     public List<LigneInstallee> installerManquantes(java.util.Set<String> installees, java.util.function.Consumer<String> journal) {
         List<EnAttente> toutes = new ArrayList<>();
+        Map<EnAttente, String> identites = new HashMap<>();
         Map<String, Long> rangs = new HashMap<>();
         for (JeuDeDonnees jeu : moteur.modele.donneesDeReference()) {
             Entite e = moteur.entite(jeu.entite());
             for (Map<String, Object> ligne : jeu.lignes()) {
                 String id;
-                if ((ligne.get("_ref") instanceof String nom && !nom.isEmpty()) || (e.cle() != null && ligne.containsKey(e.cle()))) {
+                String identite;
+                if (ligne.get("_ref") instanceof String nom && !nom.isEmpty()) {
                     id = identifiant(e, ligne, rangs);
+                    identite = "ref:" + nom;
+                } else if (e.cle() != null && ligne.containsKey(e.cle())) {
+                    id = identifiant(e, ligne, rangs);
+                    String cle = Cles.de(e, ligne.get(e.cle()));
+                    identite = "cle:" + (cle != null ? cle : Moteur.texte(ligne.get(e.cle())));
                 } else {
                     // Rang dans le jeu, pas dans la table : une base en service a déjà d'autres enregistrements.
                     long rang = rangs.merge(e.ref(), 1L, Long::sum) - 1;
                     id = Identifiants.deTexte(e.ref() + "/rang:" + rang);
+                    identite = "rang:" + rang;
                 }
-                toutes.add(new EnAttente(e, ligne, id));
+                EnAttente a = new EnAttente(e, ligne, id);
+                toutes.add(a);
+                identites.put(a, identite);
             }
         }
         List<LigneInstallee> prises = new ArrayList<>();
         List<EnAttente> aCreer = new ArrayList<>();
         Map<String, Map<String, Object>> noms = new LinkedHashMap<>();
         for (EnAttente a : toutes) {
+            String identite = identites.get(a);
+            boolean dejaPrise = installees.contains(a.entite().ref() + "/" + identite);
             String reel = existant(a);
-            if (installees.contains(a.entite().ref() + "/" + a.id()) || reel != null) {
-                if (!installees.contains(a.entite().ref() + "/" + a.id())) {
-                    prises.add(new LigneInstallee(a.entite().ref(), a.id(), false));
+            if (dejaPrise || reel != null) {
+                if (!dejaPrise) {
+                    prises.add(new LigneInstallee(a.entite().ref(), identite, reel, false));
                 }
                 if (reel != null && a.ligne().get("_ref") instanceof String nom) {
                     noms.put(nom, Map.of("entity", a.entite().ref(), "id", reel));
@@ -100,7 +113,7 @@ public final class Chargement {
             }
             ecriture.creer(Session.SYSTEME, a.entite(), valeurs, new Options(true, false, true, a.id()));
             creees.add(a);
-            prises.add(new LigneInstallee(a.entite().ref(), a.id(), true));
+            prises.add(new LigneInstallee(a.entite().ref(), identites.get(a), a.id(), true));
         }
         for (EnAttente a : creees) {
             moteur.processus().ouvrirCircuits(a.entite().ref(), a.id(), Session.SYSTEME, true);

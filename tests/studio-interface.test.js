@@ -213,17 +213,28 @@ describe('assistant : mode de la zone de saisie (Discuter / Proposer)', () => {
     { mode: 'proposer', libelle: 'Proposer', aide: 'Proposer : l\'assistant prépare des changements que vous relirez' },
   ];
   test('sans conversation ni choix : Proposer, avec ce que fait le mode et une indication qui demande un cas concret', () => {
-    assert.deepEqual(json(S.saisieAssistant({ modes })), { mode: 'proposer', items: 'Discuter|*Proposer', aide: modes[1].aide, indication: 'Décrivez l\'évolution souhaitée, avec un exemple concret si possible…' });
+    const { explication, vide, ...reste } = json(S.saisieAssistant({ modes }));
+    assert.deepEqual(reste, { mode: 'proposer', items: 'Discuter|*Proposer', aide: modes[1].aide, indication: 'Décrivez l\'évolution souhaitée, avec un exemple concret si possible…' });
+    assert.equal(explication, 'Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet.');
+    assert.match(vide, /prépare une ou plusieurs propositions/);
+    assert.equal(S.saisieAssistant({ modes, brouillon: { id: 'b1', nom: 'Essai' } }).explication, 'Les propositions se préparent sur le brouillon b1 (« Essai »).');
+  });
+  test('Discuter : l\'aide et l\'état vide n\'annoncent aucune proposition', () => {
+    const d = S.saisieAssistant({ modes, choisi: 'discuter' });
+    assert.equal(d.explication, 'L\'assistant lit le projet et répond ; il ne prépare aucune proposition et ne modifie rien.');
+    assert.equal(S.saisieAssistant({ modes, choisi: 'discuter', brouillon: { id: 'b2', nom: 'x' } }).explication, 'L\'assistant lit le brouillon b2 et répond ; il ne prépare aucune proposition et ne modifie rien.');
+    assert.doesNotMatch(d.vide, /prépare une|vous les soumet/);
+    assert.match(d.vide, /il ne prépare aucune proposition/);
   });
   test('le mode de la conversation affichée est repris (mémorisé par conversation), un choix de l\'analyste l\'emporte', () => {
     const c = { id: 'c1', mode: 'discuter' };
-    assert.deepEqual(json(S.saisieAssistant({ modes, conversation: c })), { mode: 'discuter', items: '*Discuter|Proposer', aide: modes[0].aide, indication: 'Posez une question sur le modèle…' });
+    assert.deepEqual(json(S.saisieAssistant({ modes, conversation: c })).mode && (({ explication, vide, ...r }) => r)(json(S.saisieAssistant({ modes, conversation: c }))), { mode: 'discuter', items: '*Discuter|Proposer', aide: modes[0].aide, indication: 'Posez une question sur le modèle…' });
     assert.equal(S.saisieAssistant({ modes, conversation: c, choisi: 'proposer' }).mode, 'proposer', 'passer de Discuter à Proposer est permis');
     assert.equal(S.saisieAssistant({ modes, conversation: { id: 'c0' } }).mode, 'proposer', 'une fiche d\'avant les modes était en Proposer');
     assert.equal(S.saisieAssistant({ modes, choisi: 'inconnu' }).mode, 'proposer');
   });
   test('sans les modes du serveur (moteur pas encore lu) : libellés seuls', () => {
-    assert.deepEqual(json(S.saisieAssistant({ choisi: 'discuter' })), { mode: 'discuter', items: '*Discuter|Proposer', aide: 'Discuter', indication: 'Posez une question sur le modèle…' });
+    assert.deepEqual((({ explication, vide, ...r }) => r)(json(S.saisieAssistant({ choisi: 'discuter' }))), { mode: 'discuter', items: '*Discuter|Proposer', aide: 'Discuter', indication: 'Posez une question sur le modèle…' });
   });
 });
 

@@ -43,11 +43,18 @@ Production (PostgreSQL migré par Flyway au démarrage, jetons OIDC) :
 ```sh
 export DEFAR_BASE_URL=jdbc:postgresql://serveur:5432/{{nomBase}} DEFAR_BASE_UTILISATEUR=… DEFAR_BASE_MOT_DE_PASSE=…
 export DEFAR_OIDC_ISSUER=https://identite.exemple.org/realms/defar DEFAR_OIDC_CLIENT_ID={{nom}}
-java -jar target/{{artifactId}}.{{packaging}}
+mkdir -p deploiement/{{version}} && cp target/{{artifactId}}.{{packaging}} deploiement/{{version}}/
+java -jar deploiement/{{version}}/{{artifactId}}.{{packaging}}
 ```
 
+Lancez toujours une **copie** de l'artefact (ou l'image), jamais `target/` d'un dossier qu'on refabrique : une
+fabrication réécrit `target/{{artifactId}}.{{packaging}}` sous l'instance en marche, dont l'arrêt en douceur échoue
+alors (`EOFException` du chargeur de Spring Boot, « Graceful shutdown » jamais atteint).
+
 Ou, avec la base fournie (`compose.yaml`, variables documentées en tête du fichier) :
-`DEFAR_BASE_MOT_DE_PASSE=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=… docker compose up -d`.
+`DEFAR_BASE_MOT_DE_PASSE=… DEFAR_BASE_MOT_DE_PASSE_ADMIN=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=… docker compose up -d`.
+L'application s'y connecte avec un compte propriétaire du schéma, sans droit de superutilisateur ni de création
+de rôles (`base/initdb/10-compte-application.sh`, joué à la première initialisation du volume).
 
 Essai d'intégration avec Keycloak en mode dev (royaume `keycloak/{{nom}}.json` : un utilisateur par persona,
 mot de passe `defar-essai` ; **jamais sur un serveur réel**) :
@@ -76,7 +83,8 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_OIDC_CLIENT_ID` | — | Client public de l'interface web |
 | `DEFAR_OIDC_SCOPE` | `openid profile` | Portée demandée par l'interface web |
 | `DEFAR_OIDC_JWK_SET_URI` | découverte OIDC | Clés de l'émetteur (`https:`, ou fichier JWKS `file:`) |
-| `DEFAR_OIDC_AUDIENCES` | — | Audiences admises (séparées par des virgules) ; vide : non contrôlée |
+| `DEFAR_OIDC_AUDIENCES` | `{{nom}}` | Audiences admises (séparées par des virgules) ; toujours contrôlée : vide, le nom de l'application, que pose le royaume Keycloak généré |
+| `DEFAR_ADRESSE_PUBLIQUE` | — | Adresse publique de l'application : nomme la ressource dans ses métadonnées (RFC 9728) et dans `WWW-Authenticate` ; sans elle, déduite de l'en-tête `Host` |
 | `DEFAR_OIDC_TOLERANCE` | `60s` | Écart d'horloge toléré sur l'expiration des jetons |
 | `DEFAR_CORS_ORIGINES` | — | Origines admises par CORS ; vide : aucune |
 | `DEFAR_FICHIERS_STOCKAGE` | `base` | `base` ou `disque` |
@@ -85,6 +93,7 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_REPRISE` | `PT1M` | Intervalle du traitement des échéances et des événements en attente |
 | `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | `5m` | Délai avant de réécrire dans l'annuaire une personne dont le jeton n'a changé ni de nom ni de rôles (précision de la dernière connexion) |
 | `DEFAR_ANNUAIRE_PERSONNES_0_LOGIN`, `…_LIBELLE`, `…_ROLES` | — | Personnes connues de l'annuaire avant de s'être présentées (`0`, `1`… ; rôles séparés par des virgules) |
+| `DEFAR_ANNUAIRE_CONSERVATION` | — (sans limite) | Durée au-delà de laquelle une personne qui ne s'est plus connectée est oubliée (ex. `90d`) : plus approbatrice ni destinataire, ligne supprimée |
 | `DEFAR_GESTION_PORT` | `8081` | Port de gestion (santé, métriques) ; à ne pas exposer publiquement |
 | `DEFAR_GESTION_DETAILS` | `never` | Détail de la santé (`always` sur un réseau d'exploitation) |
 | `DEFAR_JOURNAUX_FORMAT` | `ecs` | Journaux JSON (`ecs`, `logstash`, `gelf`) |
@@ -93,6 +102,10 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 
 Identité : l'identifiant de connexion est lu dans la revendication {{revendicationLogin}} du jeton, les
 rôles applicatifs dans {{revendicationRoles}}. Rôles applicatifs du modèle : {{rolesApplicatifs}}.
+Le jeton doit porter `exp`, l'émetteur `DEFAR_OIDC_ISSUER` (exigé même avec `DEFAR_OIDC_JWK_SET_URI`) et l'une
+des audiences admises ; son type (`typ`) est `JWT`, `at+jwt` (RFC 9068) ou absent. Le nom affiché d'un
+utilisateur sans fiche vient de la revendication `name` : réservez sa modification à l'administrateur du
+fournisseur (le royaume généré le fait).
 
 Fournisseur d'identité : déclarer pour l'interface web un client public (code d'autorisation avec PKCE),
 dont l'adresse de retour est `<adresse de l'application>/oidc/retour`, le retour après déconnexion
@@ -102,13 +115,29 @@ les porter par un attribut rendu dans la revendication ci-dessus (exemple : `cib
 
 ## Migrations
 
-`migrations/` garde l'historique : `V<n>__….sql` et, pour chacune, le modèle résolu qu'elle sert
-(`V<n>.modele.json`). À chaque fabrication, le nouveau modèle est comparé au dernier : les ajouts
-(tables, colonnes, index, clés, codes) sont écrits dans une nouvelle migration ; les suppressions,
-renommages et changements de type y sont **en commentaire**, marqués « À DÉCIDER ». Relisez la
-migration, prenez les décisions, puis construisez. Au démarrage, Flyway applique les migrations, puis
-le socle vérifie que la base correspond au modèle et **refuse de démarrer** sinon, en disant ce qui
-manque. Ne modifiez jamais une migration déjà appliquée : écrivez la suivante.
+`migrations/` garde l'historique (à versionner avec le projet) : `V<n>__….sql`, le modèle résolu que chacune sert
+(`V<n>.modele.json`) et la trace des renommages connue quand elle a été écrite (`V<n>.renommages.json`). À chaque
+fabrication, le nouveau modèle est comparé au dernier :
+
+- les ajouts (tables, colonnes, index, clés, codes, unicité sans doublon) sont écrits dans la nouvelle migration et
+  appliqués d'office ;
+- les entités et attributs **renommés dans le studio** (propositions acceptées, `<projet>/.defar/propositions/`, ou
+  une trace donnée par `--renommages <fichier>`) deviennent `ALTER … RENAME` : données gardées. Un renommage déjà
+  consommé par une migration précédente n'est jamais rejoué. Versionnez `.defar/propositions/` (ou passez la trace
+  par `--renommages`) : sans elle, un renommage retombe sur « À DÉCIDER » ;
+- les suppressions, les renommages sans trace et les changements de type sont **en commentaire**, marqués
+  `-- À DÉCIDER : …`. Relisez la migration, jouez ou non l'instruction proposée, et remplacez la marque par
+  `-- DÉCIDÉ (votre décision) : …`, puis refabriquez. Une migration qui garde une marque « À DÉCIDER » est
+  **refusée au démarrage** (« n'est pas tranchée ») ; `fabriquer.js --strict` refuse même de construire.
+
+Au démarrage, Flyway applique les migrations, puis le socle vérifie que la base correspond au modèle et
+**refuse de démarrer** sinon, en disant ce qui manque. Ne modifiez jamais une migration déjà appliquée : écrivez
+la suivante.
+
+Revenir en arrière : sauvegardez la base avant de déployer une version qui la migre. L'ancienne version démarre
+encore sur une base migrée si la nouvelle n'a fait qu'ajouter (avertissement « la base est en version … ») ;
+après un renommage, une suppression ou un changement de type, elle refuse de démarrer et le dit : redéployez la
+version récente, ou restaurez la sauvegarde.
 
 ## Exploitation
 
@@ -124,4 +153,7 @@ manque. Ne modifiez jamais une migration déjà appliquée : écrivez la suivant
   première et dernière connexion), alimentée à chaque requête authentifiée et partagée par les instances.
   Elle sert aux membres d'un rôle (approbateurs, destinataires) et au nom affiché d'un utilisateur sans fiche.
   Une personne qui ne s'est jamais connectée n'y est pas (sauf si elle est déclarée par
-  `DEFAR_ANNUAIRE_PERSONNES_*`) ; supprimer une ligne fait oublier la personne jusqu'à sa prochaine connexion.
+  `DEFAR_ANNUAIRE_PERSONNES_*`), ni un porteur de jeton sans aucun rôle de l'application ; supprimer une ligne fait
+  oublier la personne jusqu'à sa prochaine connexion, et `DEFAR_ANNUAIRE_CONSERVATION` le fait d'office (données
+  personnelles). Une personne qui a perdu un rôle dans le fournisseur le garde dans la table jusqu'à sa prochaine
+  connexion, mais ne décide pas d'une approbation sans porter le rôle dans son jeton du moment.

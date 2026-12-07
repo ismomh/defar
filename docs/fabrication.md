@@ -124,7 +124,7 @@ export default {
 ```
 
 - `reference` est fournie par la fabrique : c'est le moteur de référence servi en HTTP, sans rien à construire. Elle vérifie le modèle et son aperçu, pas une application de production.
-- `assembler` peut rendre `migration: { fichier, aDecider }`, la migration de la base de production écrite pour cette version et ses décisions en attente (`-- À DÉCIDER :`, une ligne par décision) : chacune devient une **réserve** du bon, car l'application livrée ne passera pas cette migration telle quelle (l'exécutant de `dotnet-react` refuse une migration non tranchée).
+- `assembler` peut rendre `migration: { fichier, aDecider }`, la migration de la base de production écrite pour cette version et ses décisions en attente (`-- À DÉCIDER :`, une ligne par décision ; `spring-react` les relève dans tout l'historique des migrations, préfixées par le fichier) : chacune devient une **réserve** du bon, car l'application livrée ne passera pas cette migration telle quelle (les deux cibles refusent d'appliquer une migration non tranchée).
 - `verifierIlot` construit un fichier d'implémentation seul, vite (`spring-react` : `javac` contre le socle, quelques secondes) : c'est le premier contrôle de l'atelier, et la commande donnée à l'agent.
 - Une cible se désigne par son nom (`cibles/<nom>/cible.js`) ou par le chemin de son module (`--cible ./ma-cible.mjs`, pour une cible en cours d'écriture ou la cible d'essai des tests).
 - Les autres cibles vivent dans `cibles/<nom>/cible.js`. Ajouter une cible (une autre pile, une application mobile) ne change ni le métamodèle ni la chaîne : elle doit servir le [contrat d'API](contrat-api.md), mode essai compris, et passer les mêmes rangs.

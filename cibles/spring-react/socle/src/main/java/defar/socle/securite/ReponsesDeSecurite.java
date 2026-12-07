@@ -28,6 +28,21 @@ final class ReponsesDeSecurite implements AuthenticationEntryPoint {
 
     private final BearerTokenAuthenticationEntryPoint entete = new BearerTokenAuthenticationEntryPoint();
 
+    ReponsesDeSecurite() {
+        this(null);
+    }
+
+    /**
+     * @param adressePublique adresse publique de l'application, ou {@code null} : l'adresse des métadonnées
+     *                        annoncée par {@code WWW-Authenticate} se déduit alors de la requête
+     */
+    ReponsesDeSecurite(String adressePublique) {
+        if (adressePublique != null) {
+            String metadonnees = adressePublique + "/.well-known/oauth-protected-resource";
+            entete.setResourceMetadataParameterResolver(requete -> metadonnees);
+        }
+    }
+
     @Override
     public void commence(HttpServletRequest requete, HttpServletResponse reponse, AuthenticationException refus) throws IOException {
         entete.commence(requete, reponse, refus);
@@ -59,6 +74,9 @@ final class ReponsesDeSecurite implements AuthenticationEntryPoint {
         if (description.contains("Jwt expired at")) {
             return "jeton expiré";
         }
+        if (description.contains("exp is required")) {
+            return "jeton sans date d'expiration";
+        }
         if (description.contains("Jwt used before")) {
             return "jeton pas encore valable";
         }
@@ -73,6 +91,9 @@ final class ReponsesDeSecurite implements AuthenticationEntryPoint {
         }
         if (description.contains("Malformed") || description.contains("Invalid JWT serialization") || description.contains("Invalid unsecured")) {
             return "jeton illisible";
+        }
+        if (description.contains("the given typ value needs to be one of") || description.contains("JOSE header typ (type)")) {
+            return "type de jeton refusé";
         }
         if (description.contains("Unsupported algorithm") || description.contains("Another algorithm expected")) {
             return "algorithme de signature refusé";

@@ -73,14 +73,18 @@ public class SecuriteAutoConfiguration {
     static class Production {
 
         @Bean
-        JwtDecoder decodeurDeJetons(ReglagesOidc reglages) {
-            if (!reglages.configure()) {
-                throw new IllegalStateException("Aucun fournisseur d'identité n'est configuré : renseignez DEFAR_OIDC_ISSUER "
-                        + "(et au besoin DEFAR_OIDC_JWK_SET_URI), ou démarrez une application d'essai avec le profil « essai ».");
+        JwtDecoder decodeurDeJetons(ReglagesOidc reglagesLus, Modele modele) {
+            if (!ReglagesOidc.present(reglagesLus.issuer())) {
+                throw new IllegalStateException("Aucun émetteur de jetons n'est configuré : renseignez DEFAR_OIDC_ISSUER (exigé même avec "
+                        + "DEFAR_OIDC_JWK_SET_URI : sans lui, un jeton d'un autre émetteur signé par les mêmes clés serait accepté), "
+                        + "ou démarrez une application d'essai avec le profil « essai ».");
             }
-            JOURNAL.info("Jetons porteurs acceptés de l'émetteur {} (clés : {}){}, tolérance d'horloge {}", reglages.issuer(),
-                    ReglagesOidc.present(reglages.jwkSetUri()) ? reglages.jwkSetUri() : "découverte OIDC",
-                    reglages.audiences().isEmpty() ? "" : ", audiences " + reglages.audiences(), reglages.tolerance());
+            // Audience exigée : par défaut le nom de l'application, celle que pose le royaume Keycloak généré.
+            ReglagesOidc reglages = reglagesLus.avecAudiencesParDefaut(List.of(modele.app().nom()));
+            JOURNAL.info("Jetons porteurs acceptés de l'émetteur {} (clés : {}), audiences {}{}, tolérance d'horloge {}", reglages.issuer(),
+                    ReglagesOidc.present(reglages.jwkSetUri()) ? reglages.jwkSetUri() : "découverte OIDC", reglages.audiences(),
+                    reglagesLus.audiences().stream().anyMatch(ReglagesOidc::present) ? "" : " (par défaut : DEFAR_OIDC_AUDIENCES non renseignée)",
+                    reglages.tolerance());
             if (!ReglagesOidc.present(reglages.clientId())) {
                 JOURNAL.warn("DEFAR_OIDC_CLIENT_ID n'est pas renseigné : l'interface web ne pourra pas ouvrir de session "
                         + "(l'API reste servie aux porteurs de jetons).");
@@ -95,8 +99,8 @@ public class SecuriteAutoConfiguration {
 
         @Bean
         SecurityFilterChain filtresDeProduction(HttpSecurity http, JwtDecoder decodeur, Modele modele, ReglagesOidc reglages,
-                CorsConfigurationSource cors) throws Exception {
-            ReponsesDeSecurite refus = new ReponsesDeSecurite();
+                ReglagesWeb web, CorsConfigurationSource cors) throws Exception {
+            ReponsesDeSecurite refus = new ReponsesDeSecurite(web.adressePublique());
             communs(http, cors, reglages.issuer());
             http.oauth2ResourceServer(serveur -> serveur
                     .jwt(jwt -> jwt.decoder(decodeur).jwtAuthenticationConverter(new ConversionDuJeton(modele)))
@@ -104,6 +108,11 @@ public class SecuriteAutoConfiguration {
                     // fournisseur d'identité qui délivre les jetons acceptés.
                     .protectedResourceMetadata(metadonnees -> metadonnees.protectedResourceMetadataCustomizer(m -> {
                         m.resourceName(modele.app().libelle() != null ? modele.app().libelle() : modele.app().nom());
+                        // Aucun jeton lié à un certificat n'est exigé (RFC 8705) : ne pas l'annoncer.
+                        m.tlsClientCertificateBoundAccessTokens(false);
+                        if (web.adressePublique() != null) {
+                            m.resource(web.adressePublique());
+                        }
                         if (ReglagesOidc.present(reglages.issuer())) {
                             m.authorizationServer(reglages.issuer());
                         }

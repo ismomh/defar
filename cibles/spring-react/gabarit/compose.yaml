@@ -7,11 +7,14 @@
 #
 # Production (PostgreSQL et l'application ; le fournisseur d'identité est le vôtre) :
 #   docker compose up -d          variables dans un fichier .env à côté de celui-ci, ou dans l'environnement :
-#     DEFAR_BASE_MOT_DE_PASSE   mot de passe de la base (obligatoire)
+#     DEFAR_BASE_MOT_DE_PASSE   mot de passe du compte de l'application dans la base (obligatoire)
+#     DEFAR_BASE_MOT_DE_PASSE_ADMIN  mot de passe du superutilisateur « postgres » de la base (obligatoire ; l'application
+#                               ne s'en sert pas : son compte n'est ni superutilisateur ni créateur de rôles)
 #     DEFAR_OIDC_ISSUER         émetteur des jetons, tel qu'il est écrit dans « iss » (obligatoire)
 #     DEFAR_OIDC_CLIENT_ID      client public de l'interface web (obligatoire)
 #     DEFAR_OIDC_JWK_SET_URI    clés de l'émetteur, si le conteneur ne joint pas l'émetteur à son adresse publique
-#     DEFAR_OIDC_AUDIENCES      audiences exigées (vide : non contrôlée)
+#     DEFAR_OIDC_AUDIENCES      audiences exigées des jetons (défaut : {{nom}}, celle du royaume généré)
+#     DEFAR_ADRESSE_PUBLIQUE    adresse publique de l'application (ex. https://{{nom}}.exemple.org), recommandée
 #     DEFAR_IMAGE               image de l'application (défaut : {{imageNom}})
 #     DEFAR_PORT_PUBLIC         port de l'hôte qui sert l'application (défaut : 8080)
 #     DEFAR_EN_TETES_MANDATAIRE « native » derrière un mandataire inverse qui pose X-Forwarded-*
@@ -27,14 +30,19 @@ services:
     image: ${DEFAR_IMAGE_POSTGRES:-postgres:16}
     environment:
       POSTGRES_DB: {{nomBase}}
-      POSTGRES_USER: {{nomBase}}
-      POSTGRES_PASSWORD: ${DEFAR_BASE_MOT_DE_PASSE:?mot de passe de la base à fournir}
+      # Superutilisateur du cluster (« postgres ») : seulement pour l'initialisation et l'administration.
+      POSTGRES_PASSWORD: ${DEFAR_BASE_MOT_DE_PASSE_ADMIN:?mot de passe du superutilisateur de la base à fournir}
+      # Compte de l'application, créé à la première initialisation par base/initdb/10-compte-application.sh :
+      # propriétaire du schéma public, sans SUPERUSER, CREATEDB ni CREATEROLE.
+      DEFAR_BASE_UTILISATEUR: {{nomBase}}
+      DEFAR_BASE_MOT_DE_PASSE: ${DEFAR_BASE_MOT_DE_PASSE:?mot de passe de la base à fournir}
       # UTF-8 et LC_CTYPE UTF-8 ; la collation ICU « und-x-icu » (recherche simple) est fournie par l'image.
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
     volumes:
       - donnees:/var/lib/postgresql/data
+      - ./base/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U {{nomBase}} -d {{nomBase}}"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d {{nomBase}}"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -53,7 +61,8 @@ services:
       DEFAR_OIDC_ISSUER: ${DEFAR_OIDC_ISSUER:?émetteur OIDC à fournir}
       DEFAR_OIDC_CLIENT_ID: ${DEFAR_OIDC_CLIENT_ID:?client OIDC à fournir}
       DEFAR_OIDC_JWK_SET_URI: ${DEFAR_OIDC_JWK_SET_URI:-}
-      DEFAR_OIDC_AUDIENCES: ${DEFAR_OIDC_AUDIENCES:-}
+      DEFAR_OIDC_AUDIENCES: ${DEFAR_OIDC_AUDIENCES:-{{nom}}}
+      DEFAR_ADRESSE_PUBLIQUE: ${DEFAR_ADRESSE_PUBLIQUE:-}
       DEFAR_EN_TETES_MANDATAIRE: ${DEFAR_EN_TETES_MANDATAIRE:-none}
       DEFAR_FICHIERS_STOCKAGE: disque
       DEFAR_FICHIERS_DOSSIER: /fichiers

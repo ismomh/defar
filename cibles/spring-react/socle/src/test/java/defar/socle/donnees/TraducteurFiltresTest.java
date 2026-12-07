@@ -246,4 +246,17 @@ class TraducteurFiltresTest {
         assertEquals("arite-operateur", assertThrows(ErreurEvaluation.class, () -> condition(expr("{\"!\":[{\"var\":\"urgente\"},true]}"), ANONYME)).code());
         assertTrue(assertThrows(RuntimeException.class, () -> condition(expr("{\"rule\":\"vecteurs:inconnue\"}"), ANONYME)).getMessage().contains("règle inconnue"));
     }
+
+    @Test
+    void unTexteAvecNulNEstJamaisLieEnParametre() throws SQLException {
+        // PostgreSQL refuse NUL dans un texte ; aucun texte enregistré n'en contient. Paramètre de filtre connu
+        // avant la requête : la colonne est cherchée dans chacun des morceaux.
+        Filtre dansLeParametre = Filtre.de(Expression.de(Json.lire("{\"in\":[{\"var\":\"objet\"},{\"var\":\"p\"}]}")),
+                Map.of("p", "Séminaire\u0000Point projet"));
+        assertEquals(List.of(R1, R2), retenus(dansLeParametre, ANONYME));
+        assertEquals(List.of(), retenus(Filtre.de(Expression.de(Json.lire("{\"in\":[{\"var\":\"p\"},{\"var\":\"objet\"}]}")),
+                Map.of("p", "Point\u0000")), ANONYME));
+        assertEquals(List.of(R1, R3), retenus(Filtre.de(Expression.de(Json.lire("{\"<\":[{\"var\":\"objet\"},{\"var\":\"p\"}]}")),
+                Map.of("p", "Point projet\u0000")), ANONYME));
+    }
 }

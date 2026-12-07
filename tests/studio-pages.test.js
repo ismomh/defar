@@ -765,9 +765,16 @@ test('assistant : modes Discuter et Proposer (contrôle segmenté, ce que fait l
     assert.ok(yModes < (await champ.boundingBox()).y, 'le contrôle segmenté est au-dessus du champ');
     assert.ok(yModes < (await libelle.boundingBox()).y, 'puis la ligne qui dit ce que fait le mode');
 
-    // Discuter : le libellé et l'indication changent sur place, la saisie et le focus restent.
+    const aide = page.locator('.studio-compositeur [data-aide-mode]');
+    const vide = page.locator('wf-empty[data-vide-mode] .wf-empty-text');
+    assert.match(await aide.textContent(), /^Les propositions se préparent sur le projet/);
+    assert.match(await vide.textContent(), /prépare une ou plusieurs propositions/);
+    // Discuter : le libellé, l'indication, l'aide et l'état vide changent sur place, la saisie et le focus restent.
     await champ.fill('Qui peut rejeter une réservation ?');
     await modes.locator('button', { hasText: 'Discuter' }).click();
+    assert.equal(await aide.textContent(), 'L\'assistant lit le projet et répond ; il ne prépare aucune proposition et ne modifie rien.');
+    assert.equal(await vide.textContent(), 'Posez une question : l\'assistant lit le projet et répond ; il ne prépare aucune proposition. Rien n\'est modifié.');
+    assert.doesNotMatch(await page.locator('.studio-compositeur').textContent(), /propositions se préparent/);
     assert.equal(await libelle.textContent(), 'Discuter : questions et explications, aucune modification');
     assert.equal(await champ.getAttribute('placeholder'), 'Posez une question sur le modèle…');
     assert.equal(await champ.inputValue(), 'Qui peut rejeter une réservation ?');
@@ -784,8 +791,9 @@ test('assistant : modes Discuter et Proposer (contrôle segmenté, ce que fait l
     await page.locator('details.studio-activite summary').click();
     assert.ok((await page.locator('details.studio-activite').textContent()).includes('Prépare une proposition (refusé)'));
     assert.equal(ouvrirSession(dossier, { enregistrer: true }).propositions().length, 0, 'rien n\'est enregistré');
-    // Le mode est mémorisé par conversation : le compositeur reste en Discuter.
+    // Le mode est mémorisé par conversation : le compositeur reste en Discuter, avec son aide.
     assert.equal(await modes.locator('button[aria-checked="true"]').textContent(), 'Discuter');
+    assert.match(await aide.textContent(), /il ne prépare aucune proposition/);
     assert.equal(await libelle.textContent(), 'Discuter : questions et explications, aucune modification');
 
     // Passer à Proposer pour la suite de cette conversation : permis.

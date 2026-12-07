@@ -11,6 +11,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +29,7 @@ import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Nommage;
 import defar.socle.donnees.SchemaSql;
 import defar.socle.ilots.Ilots;
+import defar.socle.modele.JeuDEssai;
 import defar.socle.modele.Modele;
 import defar.socle.modele.Modeles;
 import defar.socle.processus.MoteurDeProcessus;
@@ -104,6 +108,19 @@ class AnnuairePersistantTest {
 
     private Moteur instance() {
         return instance(List.of());
+    }
+
+    /** Instance dont l'annuaire oublie les personnes qui ne se sont pas présentées depuis {@code conservation}. */
+    private Moteur instanceAvecConservation(Duration conservation) {
+        DriverManagerDataSource source = source();
+        JdbcTemplate jdbc = new JdbcTemplate(source);
+        Magasin magasin = new Magasin(jdbc, new DataSourceTransactionManager(source), MODELE);
+        return new Moteur(MODELE, magasin, new Ilots(List.of()), MoteurDeProcessus::new, null,
+                new AnnuairePersistant(jdbc, horloge, Duration.ofMinutes(5), conservation, List.of()));
+    }
+
+    private long lignes() {
+        return base.queryForObject("SELECT count(*) FROM " + Nommage.citer(Nommage.TABLE_UTILISATEURS), Long.class);
     }
 
     @SuppressWarnings("unchecked")
@@ -227,5 +244,106 @@ class AnnuairePersistantTest {
         assertEquals(List.of(), a.membresDuRole(DIRECTEUR));
         assertEquals(List.of("D001"), a.membresDuRole(GESTIONNAIRE));
         assertEquals("Daouda Diallo", a.transaction(() -> a.nomDe("D001")));
+    }
+
+    /**
+     * Un gestionnaire a perdu son rôle dans le fournisseur d'identité sans s'être reconnecté avant l'ouverture
+     * de l'étape « Gestionnaire des salles » : sa ligne périmée l'y fait désigner. Quand il se présente avec
+     * son jeton rétrogradé, il ne peut ni approuver ni rejeter, ne voit plus la tâche, et un gestionnaire
+     * qui a encore le rôle décide.
+     */
+    @Test
+    void unApprobateurRetrogradeAvantLOuvertureDeLEtapeNeDecidePas() {
+        DriverManagerDataSource source = source();
+        JdbcTemplate jdbc = new JdbcTemplate(source);
+        Magasin magasin = new Magasin(jdbc, new DataSourceTransactionManager(source), MODELE);
+        JeuDEssai essai;
+        try (InputStream flux = AnnuairePersistantTest.class.getResourceAsStream("/defar/gestion-salles/essai.json")) {
+            essai = JeuDEssai.charger(flux);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        Moteur m = new Moteur(MODELE, magasin, new Ilots(List.of()), MoteurDeProcessus::new, essai,
+                new AnnuairePersistant(jdbc, horloge, Duration.ofMinutes(5), List.of()));
+        Map<String, Map<String, Object>> noms = m.chargement().reinitialiser(null, List.of());
+        String id = (String) noms.get("atelier-budget").get("id");
+        String ref = "reservations:Reservation";
+        // Dernières connexions vues par l'annuaire : Fatou était encore gestionnaire des salles.
+        m.inscrire(null, "A003", "Fatou Ndiaye", List.of("agent", "gestionnaire-salles"));
+        Session gaelle = m.inscrire(null, "G001", "Gaëlle", List.of("gestionnaire-salles"));
+        Session awa = m.inscrire(null, "A001", "Awa Diop", List.of("agent"));
+        m.transition(awa, ref, id, "soumettre", Map.of());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> approbation = (Map<String, Object>) m.transaction(() -> m.lecture().lire(gaelle, ref, id)).get("_approval");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> etapes = (List<Map<String, Object>>) approbation.get("steps");
+        assertEquals(List.of("A003", "G001"), ((List<?>) etapes.get(1).get("approvers")).stream().map(u -> ((Map<?, ?>) u).get("login")).toList(),
+                "la ligne périmée de Fatou la désigne");
+
+        // Fatou se présente avec son jeton rétrogradé : agent seulement.
+        Session fatou = m.inscrire(null, "A003", "Fatou Ndiaye", List.of("agent"));
+        assertEquals(403, assertThrows(Probleme.class, () -> m.transition(fatou, ref, id, "valider", Map.of())).statut());
+        assertEquals(403, assertThrows(Probleme.class,
+                () -> m.transition(fatou, ref, id, "rejeter", Map.of("values", Map.of("commentaire", "non")))).statut());
+        assertEquals(List.of(), m.transaction(() -> m.processus().taches(fatou)), "plus de tâche pour Fatou");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> vue = (Map<String, Object>) m.transaction(() -> m.lecture().lire(fatou, ref, id)).get("_approval");
+        assertTrue(vue == null || Boolean.FALSE.equals(vue.get("canDecide")), "Fatou ne peut pas décider");
+
+        assertEquals("VALIDEE", m.transition(gaelle, ref, id, "valider", Map.of()).get("statut"));
+    }
+
+    /**
+     * Une instance compare le jeton à la ligne de la base, et non à ce qu'elle-même a écrit : un changement fait
+     * entre-temps par une autre instance ne masque pas le jeton suivant, même dans le délai de réécriture.
+     */
+    @Test
+    void unJetonQuiContreditLaLigneEcriteParUneAutreInstanceEstEcritToutDeSuite() {
+        Moteur a = instance();
+        Moteur b = instance();
+        a.inscrire(null, "A001", "Awa", List.of("agent"));
+        horloge.avancer(Duration.ofMinutes(1));
+        b.inscrire(null, "A001", "Awa", List.of("gestionnaire-salles"));
+        horloge.avancer(Duration.ofMinutes(1));
+        a.inscrire(null, "A001", "Awa", List.of("agent"));
+        assertEquals("[\"agent\"]", String.valueOf(ligne("A001").get("roles")).replace(" ", ""));
+        assertEquals(List.of("A001"), a.membresDuRole("reservations:demandeur"));
+        assertEquals(List.of(), b.membresDuRole(GESTIONNAIRE));
+    }
+
+    /** Un porteur de jeton sans aucun rôle de l'application ne laisse pas de ligne ; quelqu'un qui en avait une perd ses rôles et garde son nom. */
+    @Test
+    void unePersonneSansRoleDeLApplicationNEstPasInscriteDansLaBase() {
+        Moteur a = instance();
+        Session intrus = a.inscrire(null, "X1", "Nom X1", List.of());
+        assertEquals(List.of(), intrus.roles());
+        assertEquals(0, lignes(), "aucune ligne pour une personne sans rôle");
+        assertEquals("Nom X1", a.session("X1").label(), "sa session vient de son jeton");
+
+        a.inscrire(null, "G001", "Gaëlle", List.of("gestionnaire-salles"));
+        horloge.avancer(Duration.ofMinutes(1));
+        a.inscrire(null, "G001", "Gaëlle", List.of());
+        assertEquals(1, lignes());
+        assertEquals("[]", String.valueOf(ligne("G001").get("roles")).replace(" ", ""));
+        assertEquals("Gaëlle", a.transaction(() -> a.nomDe("G001")), "son nom reste pour l'historique");
+        assertEquals(List.of(), a.membresDuRole(GESTIONNAIRE));
+    }
+
+    /** Durée de conservation : une personne qui ne s'est plus présentée n'est plus membre de rien, puis sa ligne est supprimée. */
+    @Test
+    void uneConservationOublieLesPersonnesQuiNeSePresententPlus() {
+        Moteur a = instanceAvecConservation(Duration.ofDays(30));
+        a.inscrire(null, "G001", "Gaëlle", List.of("gestionnaire-salles"));
+        horloge.avancer(Duration.ofDays(20));
+        a.inscrire(null, "D001", "Daouda", List.of("gestionnaire-salles"));
+        assertEquals(List.of("D001", "G001"), a.membresDuRole(GESTIONNAIRE));
+
+        horloge.avancer(Duration.ofDays(11));
+        assertEquals(List.of("D001"), a.membresDuRole(GESTIONNAIRE), "G001 ne s'est pas présentée depuis 31 jours");
+        assertEquals("G001", a.transaction(() -> a.nomDe("G001")));
+        assertEquals(2, lignes(), "pas encore purgée");
+        a.inscrire(null, "D001", "Daouda", List.of("gestionnaire-salles"));
+        assertEquals(1, lignes(), "purgée à l'inscription suivante");
+        assertNull(a.annuaire().trouver("G001"));
     }
 }
