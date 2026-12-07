@@ -228,7 +228,7 @@ describe('assistant : mode de la zone de saisie (Discuter / Proposer)', () => {
   });
   test('le mode de la conversation affichée est repris (mémorisé par conversation), un choix de l\'analyste l\'emporte', () => {
     const c = { id: 'c1', mode: 'discuter' };
-    assert.deepEqual(json(S.saisieAssistant({ modes, conversation: c })).mode && (({ explication, vide, ...r }) => r)(json(S.saisieAssistant({ modes, conversation: c }))), { mode: 'discuter', items: '*Discuter|Proposer', aide: modes[0].aide, indication: 'Posez une question sur le modèle…' });
+    assert.deepEqual((({ explication, vide, ...r }) => r)(json(S.saisieAssistant({ modes, conversation: c }))), { mode: 'discuter', items: '*Discuter|Proposer', aide: modes[0].aide, indication: 'Posez une question sur le modèle…' });
     assert.equal(S.saisieAssistant({ modes, conversation: c, choisi: 'proposer' }).mode, 'proposer', 'passer de Discuter à Proposer est permis');
     assert.equal(S.saisieAssistant({ modes, conversation: { id: 'c0' } }).mode, 'proposer', 'une fiche d\'avant les modes était en Proposer');
     assert.equal(S.saisieAssistant({ modes, choisi: 'inconnu' }).mode, 'proposer');
