@@ -225,6 +225,14 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-revue-entete { display: flex; flex-direction: column; gap: 10px; padding: 22px var(--atelier-space-5) 18px; border-bottom: 1px solid var(--atelier-hairline-soft); }
 .studio-revue-entete h1 { margin: 0; font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
 .studio-revue-entete blockquote { margin: 0; color: var(--atelier-ink-tertiary); }
+.studio-revue-demandee { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border-radius: 10px; background: var(--atelier-surface-detail); border: 1px solid var(--atelier-hairline); }
+.studio-revue-demandee-tete { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2); }
+.studio-revue-demandee-tete wf-button { margin-left: auto; }
+.studio-revue-demandee p { margin: 0; }
+.studio-retours { display: flex; flex-direction: column; gap: var(--atelier-space-2); }
+.studio-revue-entete blockquote.studio-retour { margin: 0; padding: var(--atelier-space-2) var(--atelier-space-3); border-left: 2px solid var(--atelier-accent); background: var(--atelier-bg); color: var(--atelier-ink); }
+.studio-retour p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.studio-retour-saisie { display: flex; flex-direction: column; gap: var(--atelier-space-2); }
 .studio-controle { display: flex; align-items: center; gap: var(--atelier-space-2); font-weight: 500; color: var(--atelier-added); }
 .studio-controle.est-erreur { color: var(--atelier-removed); }
 .studio-revue-corps { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; padding: var(--atelier-space-2) var(--atelier-space-3) var(--atelier-space-4); }

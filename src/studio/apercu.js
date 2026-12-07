@@ -126,7 +126,7 @@ export async function apercuEcran(espace, { module, fonctionnalite, ecran }, opt
   return trouve ? r : { indisponible: `l'écran « ${ecran} » n'existe pas dans le modèle résolu` };
 }
 
-async function executer(espace, choisir, { catalogue, persona: voulu = null, quoi }) {
+async function executer(espace, choisir, { catalogue, persona: voulu = null, quoi, noeuds = false }) {
   const projet = await chargerProjet(espace.dossier, { catalogue: catalogue ?? espace.catalogue ?? undefined, fs: systemeDeFichiers(espace) });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) {
@@ -183,6 +183,8 @@ async function executer(espace, choisir, { catalogue, persona: voulu = null, quo
         // Maître-détail sans aucune ligne pour ce persona : la fiche (et ce qui y change) n'est pas montrée.
         sansEnregistrement: modele.screens[t.ref].template === 'masterDetail' && !/--/.test(fichier),
         html: serialiser(sansLiens(page.contenu), { registre: REGISTRE, signaler: avertir }),
+        // Arbre des nœuds wf (option `noeuds`) : pour un rendu statique, sans wf.js (page de revue exportée).
+        ...(noeuds ? { noeuds: sansLiens(page.contenu) } : {}),
       });
     }
   }

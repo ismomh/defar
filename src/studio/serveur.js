@@ -9,7 +9,7 @@
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,7 @@ import { ouvrirSession, resumerProjet } from '../assistant/outils.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { validerEspace } from '../espace.js';
 import { empreinteEspace } from '../assistant/propositions.js';
+import { masquerProposition } from '../assistant/scenarios.js';
 import { changementsDuBrouillon, etapeCourante, historiqueBrouillons } from '../assistant/brouillon.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
@@ -27,6 +28,7 @@ import { decrireElement, ElementInconnu } from './modele.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { pageStudio } from './page.js';
+import { nomFichierRevue, pageDeRevue, POLITIQUE } from './revue.js';
 import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
 
@@ -202,17 +204,17 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    * `indices`) et un persona du jeu d'essai. Les derniers aperçus sont gardés (même état, mêmes lignes, même persona).
    */
   const apercus = new Map();
-  async function apercuDe(id, indices, persona) {
+  async function apercuDe(id, indices, persona, { noeuds = false } = {}) {
     const p = session.proposition(id);
     if (p.statut !== 'en attente') return { indisponible: 'la proposition est décidée : l\'aperçu ne porte que sur une proposition en attente' };
     const espace = session.actualiser();
-    const cle = JSON.stringify([empreinteEspace(espace), id, indices, persona]);
+    const cle = JSON.stringify([empreinteEspace(espace), id, indices, persona, noeuds]);
     if (apercus.has(cle)) return apercus.get(cle);
     const ops = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
     let r;
     try {
       const { espace: apres } = appliquerOperations(espace, ops);
-      r = await apercuUtilisateur(apres, vuesMetier(espace, apres), { catalogue, persona });
+      r = await apercuUtilisateur(apres, vuesMetier(espace, apres), { catalogue, persona, noeuds });
     } catch (e) {
       r = { indisponible: `les lignes retenues ne s'appliquent pas à l'état courant (${e.message})` };
     }
@@ -246,6 +248,65 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     apercusModele.set(cle, r);
     if (apercusModele.size > 8) apercusModele.delete(apercusModele.keys().next().value);
     return r;
+  }
+
+  /**
+   * « Demander une revue » d'une proposition en attente : une page HTML autonome, en lecture seule (revue.js),
+   * enregistrée sous <projet>/.defar/revues/<proposition>-<horodatage>.html ; la proposition est notée « en
+   * revue » dans le registre (attribut `revue`, elle reste acceptable ou refusable). La page reprend la
+   * proposition entière : lignes (scénarios tenus à l'écart masqués), vues métier, et « Ce que verra
+   * l'utilisateur » pour chaque persona du jeu d'essai qui voit un écran touché.
+   */
+  const DOSSIER_REVUES = join(session.dossier, '.defar', 'revues');
+  const NOM_REVUE = /^p\d+-[0-9TZ-]+\.html$/;
+  async function demanderRevue(id) {
+    const p = session.proposition(id);
+    if (p.statut !== 'en attente') throw new ErreurHttp(409, `la proposition ${id} est ${p.statut} : seule une proposition en attente se met en revue`);
+    const espace = session.actualiser();
+    const { espace: apres } = appliquerOperations(espace, p.operations.map(({ pourquoi, hypothese, ...op }) => op));
+    const proposition = masquerProposition(p, espace, apres);
+    const vues = vuesDe(id, null);
+    const premier = await apercuDe(id, null, null);
+    const apercusPersonas = [];
+    let personasSansEcran = [];
+    if (!premier.indisponible && premier.touches) {
+      personasSansEcran = premier.personas.filter((x) => !x.visibles).map((x) => x.label);
+      for (const persona of premier.personas.filter((x) => x.visibles)) {
+        const apercu = await apercuDe(id, null, persona.id, { noeuds: true });
+        if (!apercu.indisponible) apercusPersonas.push({ persona, apercu });
+      }
+    }
+    const app = espace.fichiers.get('app.json') ?? {};
+    await mkdir(DOSSIER_REVUES, { recursive: true });
+    let date = new Date().toISOString();
+    let nom = nomFichierRevue(id, date);
+    let html = null;
+    for (let essai = 0; ; essai += 1) {
+      html = pageDeRevue({ app: { label: app.label ?? app.name ?? null, nom: app.name ?? null }, proposition, vues, apercus: apercusPersonas, apercuIndisponible: premier.indisponible ?? null, personasSansEcran, date });
+      try {
+        await writeFile(join(DOSSIER_REVUES, nom), html, { flag: 'wx' });
+        break;
+      } catch (e) {
+        if (e.code !== 'EEXIST' || essai > 20) throw e;
+        // Deux demandes dans la même milliseconde : l'horodatage suivant.
+        date = new Date(Date.parse(date) + 1).toISOString();
+        nom = nomFichierRevue(id, date);
+      }
+    }
+    const revue = await session.demanderRevue(id, { date, fichier: nom });
+    return { status: 201, corps: { fichier: nom, chemin: `.defar/revues/${nom}`, taille: Buffer.byteLength(html), revue, proposition: session.proposition(id) } };
+  }
+
+  /** Retour d'un relecteur (texte libre, auteur), saisi par l'analyste dans la revue. */
+  async function noterRetour(id, corps) {
+    const auteur = typeof corps.auteur === 'string' ? corps.auteur.trim() : '';
+    const texte = typeof corps.texte === 'string' ? corps.texte.trim() : '';
+    if (!auteur || !texte) throw new ErreurHttp(400, 'retour incomplet : l\'auteur et le texte du retour sont attendus');
+    if (auteur.length > 120) throw new ErreurHttp(400, 'auteur trop long (120 caractères au plus)');
+    if (texte.length > 5000) throw new ErreurHttp(400, 'retour trop long (5 000 caractères au plus)');
+    session.proposition(id);
+    const revue = await session.noterRetour(id, { auteur, texte });
+    return { revue, proposition: session.proposition(id) };
   }
 
   /** Décision de l'analyste sur une hypothèse : une proposition de source « analyste », acceptée aussitôt. */
@@ -285,6 +346,16 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && m) {
       session.proposition(m[1]);
       return apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null);
+    }
+    m = /^\/api\/propositions\/(p\d+)\/(revue|retours)$/.exec(chemin);
+    if (methode === 'POST' && m) {
+      const corps = await lireCorps(req);
+      return m[2] === 'revue' ? demanderRevue(m[1]) : noterRetour(m[1], corps);
+    }
+    m = /^\/api\/revues\/([^/]+)$/.exec(chemin);
+    if (methode === 'GET' && m) {
+      if (!NOM_REVUE.test(m[1]) || !existsSync(join(DOSSIER_REVUES, m[1]))) throw new ErreurHttp(404, 'revue introuvable');
+      return { status: 200, corps: await readFile(join(DOSSIER_REVUES, m[1])), fichier: m[1] };
     }
     m = /^\/api\/propositions\/(p\d+)\/(accepter|refuser)$/.exec(chemin);
     if (methode === 'POST' && m) {
@@ -421,6 +492,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         try { r = await api(req.method, chemin, req); } finally {
           // Une écriture du studio (même refusée en partie) : les pages abonnées en sont averties sans attendre.
           if (req.method === 'POST' && chemin !== '/api/flux/ticket') veille.verifier();
+        }
+        // Page de revue exportée : un fichier à télécharger (jamais rendue dans l'origine du studio).
+        if (r?.fichier && Buffer.isBuffer(r.corps)) {
+          res.writeHead(200, { 'content-type': TYPES['.html'], 'content-disposition': `attachment; filename="${r.fichier}"`, 'content-security-policy': POLITIQUE, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+          return res.end(r.corps);
         }
         if (r && typeof r === 'object' && 'status' in r && 'corps' in r) return envoyer(res, r.status, r.corps);
         return envoyer(res, 200, r);

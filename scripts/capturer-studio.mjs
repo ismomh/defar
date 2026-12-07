@@ -7,7 +7,7 @@
 // après acceptation, menu replié ; conversation avec l'assistant (moteur simulé, même proposition), vues
 // métier, brouillon, étapes du brouillon et confirmation d'un retour en arrière ; vues « écran » et
 // « droits » d'une proposition ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et
-// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 18 : groupe « Modèle » et cible de l'assistant ; 19 : mode Discuter de l'assistant ; 20 : ligne de traçabilité d'une exigence dépliée. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
+// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 18 : groupe « Modèle » et cible de l'assistant ; 19 : mode Discuter de l'assistant ; 20 : ligne de traçabilité d'une exigence dépliée ; 21-22 : revue demandée (retour du relecteur) et page de revue exportée. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -182,6 +182,25 @@ try {
   await page.locator('wf-input[data-conv="demande"] textarea').fill('Qui peut valider une réservation ?');
   await attendre();
   await pleinePage('19-assistant-discuter.png');
+
+  // 21-22 : « Demander une revue » : la revue notée dans le studio avec le retour du relecteur, puis la page
+  // exportée (autonome, lue sans JavaScript).
+  const dossier6 = copie('gestion-salles', 'gestion-salles-revue');
+  const studio6 = await demarrerStudio(dossier6, { catalogue, wf });
+  ouverts.push(studio6);
+  const { id: id6 } = await ouvrirSession(dossier6, { catalogue, enregistrer: true }).proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
+  const poster6 = (chemin, corps) => fetch(`${studio6.base}${chemin}`, { method: 'POST', headers: { 'x-defar-jeton': studio6.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) }).then((r) => r.json());
+  const revue = await poster6(`/api/propositions/${id6}/revue`, {});
+  await poster6(`/api/propositions/${id6}/retours`, { auteur: 'Moussa Fall', texte: 'D\'accord pour la liste des motifs et le champ du valideur. La ligne sur les droits du demandeur est à écarter : il n\'a pas à gérer les salles.' });
+  await page.goto(`${studio6.adresse}#/propositions/${id6}`);
+  await page.locator('[data-retour]').first().waitFor();
+  await apercu();
+  await attendre();
+  await page.screenshot({ path: join(sortie, '21-revue-demandee.png') });
+  const lecteur = await navigateur.newPage({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: Number(o.echelle), colorScheme: o.sombre ? 'dark' : 'light', javaScriptEnabled: false });
+  await lecteur.goto(`file://${join(dossier6, '.defar/revues', revue.fichier)}`);
+  await lecteur.screenshot({ path: join(sortie, '22-page-de-revue.png') });
+  await lecteur.close();
   console.log(`Captures écrites dans ${sortie}`);
 } finally {
   await navigateur.close();

@@ -14,7 +14,7 @@ lance le serveur sur l'entrée et la sortie standard. Pour un client comme Claud
 { "mcpServers": { "defar": { "command": "node", "args": ["bin/assistant-mcp.js", "examples/gestion-salles", "--catalogue", "examples/catalogue"] } } }
 ```
 
-Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json` : l'analyste la retrouve dans le **studio** (`npm run studio -- <projet>`, voir [`studio.md`](studio.md#ce-qui-est-fait)) et y décide ligne par ligne. Une proposition préparée sur un état du projet qui a changé depuis est périmée.
+Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json` : l'analyste la retrouve dans le **studio** (`npm run studio -- <projet>`, voir [`studio.md`](studio.md#ce-qui-est-fait)) et y décide ligne par ligne. Une proposition préparée sur un état du projet qui a changé depuis est périmée. Statuts : en attente, acceptée, refusée, périmée. Une demande de revue faite dans le studio (« Demander une revue ») n'est pas un statut : elle est notée dans l'attribut `revue` de la proposition (`{ demandes: [{ date, fichier }], retours: [{ date, auteur, texte }] }`, page de revue sous `<projet>/.defar/revues/`), et la proposition reste acceptable ou refusable, par l'analyste comme par `accepter` et `refuser`.
 
 ## Outils
 

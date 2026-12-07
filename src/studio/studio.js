@@ -32,29 +32,10 @@
   const estEtroit = () => Boolean(etroit?.matches);
   const telephone = window.matchMedia ? window.matchMedia('(max-width: 720px)') : null;
 
-  const OPERATIONS = {
-    ajouterEntite: 'Ajouter une entité', supprimerEntite: 'Supprimer une entité', ajouterAttribut: 'Ajouter un attribut',
-    modifierAttribut: 'Modifier un attribut', supprimerAttribut: 'Supprimer un attribut', ajouterRelation: 'Ajouter une relation',
-    supprimerRelation: 'Supprimer une relation', ajouterEnumeration: 'Ajouter une liste de valeurs', ajouterValeurEnumeration: 'Ajouter une valeur à une liste',
-    accorderFonctionnalite: 'Donner accès à une fonctionnalité', retirerFonctionnalite: 'Retirer l\'accès à une fonctionnalité', renommer: 'Renommer',
-    ajouter: 'Ajout dans un fichier', remplacer: 'Remplacement dans un fichier', supprimer: 'Suppression dans un fichier',
-    confirmerHypothese: 'Confirmer une hypothèse', rejeterHypothese: 'Rejeter une hypothèse', ajouterEcran: 'Ajouter un écran',
-    ajouterComposant: 'Ajouter un composant d\'écran', modifierComposant: 'Modifier un composant d\'écran', ajouterTransition: 'Ajouter une transition',
-    modifierTransition: 'Modifier une transition', ajouterEtat: 'Ajouter un état', ajouterRegle: 'Ajouter une règle', modifierRegle: 'Modifier une règle',
-    ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierDroits: 'Modifier des droits',
-  };
-  const SIGNALEMENTS = {
-    'hors périmètre': { classe: '', texte: 'Hors de la demande', aide: 'touche autre chose que ce que la demande vise' },
-    'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
-    suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
-  };
+  // Textes de la revue (opérations, signalements, origines, sortes) : partagés avec la page de revue exportée (interface.js).
+  const { OPERATIONS, SIGNALEMENTS, ORIGINES, titreLigne, sorteLigne, perimetreTexte } = S;
   const STATUTS = { 'en attente': 'warning', 'acceptée': 'success', 'refusée': 'neutral', 'périmée': 'neutral' };
   const badgeStatut = (s) => `<wf-badge variant="${STATUTS[s] ?? 'neutral'}">${echapper(s)}</wf-badge>`;
-  const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste' };
-  const SORTES = {
-    domaine: 'Objets', ecrans: 'Écran', roles: 'Droits', regles: 'Règle', besoin: 'Besoin', evenements: 'Événement', notifications: 'Notification',
-    fonctionnalites: 'Fonctionnalité', donnees: 'Données', scenarios: 'Scénario', projet: 'Projet', elements: 'Élément',
-  };
 
   const etat = {
     projet: null,
@@ -85,6 +66,7 @@
     motifs: {}, // motif saisi par hypothèse
     rejet: null, // hypothèse dont le motif de rejet est en cours de saisie
     retourDemande: null, // étape du brouillon visée, en attente de confirmation
+    saisieRetour: false, // saisie du retour d'un relecteur ouverte (revue demandée)
     tracesDepliees: new Set(), // exigences dont la ligne de traçabilité montre tous ses noms (page Besoin)
     menuEtroitDeplie: false, // menu déplié sur un écran étroit (non mémorisé)
   };
@@ -163,11 +145,22 @@
     <div class="studio-barre-actions">
       <wf-button ghost icon="image" data-action="maquettes">Maquettes</wf-button>
       <wf-button secondary icon="play" data-action="essayer">Essayer</wf-button>
+      ${boutonDemanderRevue(r)}
     </div>
   </div>
   ${menu(r)}
   ${contenu}
 </wf-layout>`;
+  }
+
+  /**
+   * « Demander une revue » (barre du haut de la maquette Revue) : sur une proposition en attente. Produit une page
+   * autonome en lecture seule pour un relecteur, et note la proposition « en revue » (elle reste à décider ici).
+   */
+  function boutonDemanderRevue(r) {
+    const p = etat.proposition;
+    if (r.vue !== 'revue' || !p || p.id !== r.id || p.statut !== 'en attente') return '';
+    return '<wf-button class="studio-confirmer" data-action="revue-demander">Demander une revue</wf-button>';
   }
 
   /** Noms des repères de navigation que wf ne nomme pas (menu sans marque, fil d'Ariane). */
@@ -262,18 +255,11 @@ ${tableAnomalies(tri, 'Aucune anomalie : le modèle est valide.')}`);
     if (!etat.propositions.length) return page(`${entete('Propositions', 'Les changements préparés par l\'assistant, à relire ligne par ligne')}<wf-empty title="Aucune proposition" icon="inbox">Écrivez une demande à l'assistant, ou saisissez une proposition.<wf-button slot="actions" icon="message" href="#/assistant">Écrire à l'assistant</wf-button></wf-empty>`);
     return page(`${entete('Propositions', pluriel(etat.propositions.length, 'proposition'), saisir)}
 <wf-table columns="Proposition|Demande|Origine|Date|Statut|Lignes|Signalements" link="1">
-${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${cellule(x.demande ?? '—')} | ${cellule(x.source ?? '—')} | ${cellule(date(x.date))} | ${badgeStatut(x.statut)} | ${x.lignes} | ${badgesAbreges(x) || '—'}`).join('\n')}
+${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${cellule(x.demande ?? '—')} | ${cellule(x.source ?? '—')} | ${cellule(date(x.date))} | ${badgeStatut(x.statut)}${x.revue && x.statut === 'en attente' ? ' <wf-badge variant="info">en revue</wf-badge>' : ''} | ${x.lignes} | ${badgesAbreges(x) || '—'}`).join('\n')}
 </wf-table>`);
   }
 
   // ---- Revue d'une proposition : lignes (périmètre, à trancher), puis ce que verra l'utilisateur ---------
-
-  const titreLigne = (l) => l.changements[0]?.resume ?? OPERATIONS[l.operation.op] ?? l.operation.op;
-  const sorteLigne = (l) => {
-    const c = l.changements[0];
-    if (!c) return OPERATIONS[l.operation.op] ? '' : l.operation.op;
-    return /workflow\.json$/.test(c.fichier ?? '') ? 'Cycle de vie' : (SORTES[c.bloc] ?? '');
-  };
 
   /** Détail d'une ligne : autres résumés (calculés par la plateforme), pourquoi (de l'assistant), détail technique replié. */
   function detailLigne(l, { pourquoi = true } = {}) {
@@ -323,15 +309,6 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
 </div>`;
   }
 
-  function perimetreTexte(perimetre) {
-    if (!perimetre?.length) return 'aucun (tout changement est hors de la demande)';
-    return perimetre.map((p) => {
-      if (p.application) return 'toute l\'application';
-      const precision = ['entite', 'fonctionnalite', 'role', 'regle', 'enumeration'].map((k) => p[k] && `${{ entite: 'entité', fonctionnalite: 'fonctionnalité', role: 'rôle', regle: 'règle', enumeration: 'liste' }[k]} ${p[k]}`).filter(Boolean).join(', ');
-      return `module ${p.module}${precision ? ` (${precision})` : ' (tout le module)'}`;
-    }).join(' ; ');
-  }
-
   /** Pied de la colonne des lignes : compte, Refuser, Accepter (inactif tant qu'un point attend ou que rien n'est retenu). */
   function boutonsRevue() {
     const r = S.etatRevue(etat.proposition, etat.selection, etat.decisions);
@@ -372,6 +349,40 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     return decision;
   }
 
+  /**
+   * Revue demandée (par « Demander une revue ») : date de la dernière demande, page à télécharger, retours du
+   * relecteur (texte libre, auteur) et saisie d'un nouveau retour. Rien de tout cela ne décide de la proposition.
+   */
+  function blocRevue(p) {
+    const rv = p.revue;
+    if (!rv?.demandes?.length) return '';
+    const derniere = rv.demandes.at(-1);
+    const retours = rv.retours ?? [];
+    return `<div class="studio-revue-demandee" data-revue-demandee>
+      <div class="studio-revue-demandee-tete"><wf-icon name="eye"></wf-icon><strong>${echapper(`Revue demandée le ${date(derniere.date)}`)}</strong>${rv.demandes.length > 1 ? `<span class="studio-petit">${echapper(`(${pluriel(rv.demandes.length, 'demande')})`)}</span>` : ''}<wf-button ghost icon="download" data-action="revue-telecharger" data-fichier="${echapper(derniere.fichier)}">Télécharger la page de revue</wf-button></div>
+      <p class="studio-petit">${echapper(`Page autonome en lecture seule, à transmettre au relecteur : .defar/revues/${derniere.fichier}. La proposition reste à accepter ou à refuser ici.`)}</p>
+      ${retours.length ? `<div class="studio-retours" data-retours>${retours.map((x) => `<blockquote class="studio-retour" data-retour><p>${echapper(x.texte)}</p><footer class="studio-petit">${echapper(`${x.auteur} · ${date(x.date)}`)}</footer></blockquote>`).join('')}</div>` : '<p class="studio-petit" data-sans-retour>Aucun retour du relecteur enregistré.</p>'}
+      ${etat.saisieRetour ? `<div class="studio-retour-saisie" data-retour-saisie>
+        <wf-input data-motif="retour-auteur" label="Relecteur" value="${echapper(etat.motifs['retour-auteur'] ?? '')}" placeholder="Nom du relecteur"></wf-input>
+        <wf-input data-motif="retour-texte" label="Retour du relecteur" rows="3" value="${echapper(etat.motifs['retour-texte'] ?? '')}" placeholder="Ce qu'il dit de la proposition, tel qu'il l'a écrit"></wf-input>
+        <div class="studio-actions"><wf-button data-action="revue-retour">Enregistrer le retour</wf-button><wf-button ghost data-action="revue-retour-annuler">Annuler</wf-button></div>
+      </div>` : '<div class="studio-actions"><wf-button ghost icon="message" data-action="revue-retour-saisir">Noter le retour du relecteur</wf-button></div>'}
+    </div>`;
+  }
+
+  /** Télécharge une page de revue (lue avec le jeton, jamais ouverte dans l'origine du studio). */
+  async function telechargerRevue(fichier) {
+    const r = await fetch(`/api/revues/${encodeURIComponent(fichier)}`, { headers: { 'x-defar-jeton': JETON } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`);
+    const lien = document.createElement('a');
+    lien.href = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'application/octet-stream' }));
+    lien.download = fichier;
+    document.body.append(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(() => URL.revokeObjectURL(lien.href), 1000);
+  }
+
   function vueRevue() {
     const p = etat.proposition;
     if (!p) return page('<wf-empty title="Proposition introuvable" icon="warning"></wf-empty>');
@@ -392,8 +403,9 @@ ${points.map(lignePoint).join('\n')}` : ''}`
       : `<div class="studio-sous-titre">Lignes de la proposition</div>${p.lignes.map((l) => ligneDecidee(l, p.statut === 'acceptée' && p.decision?.indices ? new Set(p.decision.indices) : null)).join('\n')}`;
     const colonneLignes = `<section class="studio-revue-lignes" aria-label="${echapper(`Proposition ${p.id}`)}">
   <div class="studio-revue-entete">
-    <div class="studio-petit">Proposition ${echapper(p.id)} · ${echapper(ORIGINES[p.source] ?? p.source ?? 'origine inconnue')} · ${echapper(date(p.date))}${modifiable ? '' : ` · ${badgeStatut(p.statut)}`}</div>
+    <div class="studio-petit">Proposition ${echapper(p.id)} · ${echapper(ORIGINES[p.source] ?? p.source ?? 'origine inconnue')} · ${echapper(date(p.date))}${modifiable ? '' : ` · ${badgeStatut(p.statut)}`}${p.revue?.demandes?.length && modifiable ? ' · <wf-badge variant="info">en revue</wf-badge>' : ''}</div>
     <h1>${echapper(p.demande ?? `Proposition ${p.id}`)}</h1>
+    ${blocRevue(p)}
     ${modifiable ? controle : ''}
     <details class="studio-technique"><summary>Périmètre déclaré</summary><p>${echapper(perimetreTexte(p.perimetre))}</p></details>
   </div>
@@ -1366,6 +1378,39 @@ ${jeu}
         await charger({ garderMessage: true });
         return;
       }
+      if (action === 'revue-demander') {
+        etat.message = { variant: 'info', titre: 'Préparation de la page de revue…', texte: 'Le modèle après la proposition est exécuté avec le jeu d\'essai, pour chaque persona.' };
+        dessiner();
+        const r = await appeler('POST', `/api/propositions/${p.id}/revue`, {});
+        etat.proposition = r.proposition;
+        etat.message = { variant: 'success', titre: `Revue demandée : proposition ${p.id} en revue`, texte: `Page enregistrée sous ${r.chemin}. Transmettez-la au relecteur ; vous pourrez enregistrer son retour ici. La proposition reste à accepter ou à refuser.` };
+        await charger({ garderMessage: true });
+        await telechargerRevue(r.fichier);
+        return;
+      }
+      if (action === 'revue-telecharger') {
+        await telechargerRevue(element.dataset.fichier);
+        return;
+      }
+      if (action === 'revue-retour-saisir' || action === 'revue-retour-annuler') {
+        etat.saisieRetour = action === 'revue-retour-saisir';
+        dessiner();
+        document.querySelector(etat.saisieRetour ? 'wf-input[data-motif="retour-auteur"] input' : 'wf-button[data-action="revue-retour-saisir"] button')?.focus();
+        return;
+      }
+      if (action === 'revue-retour') {
+        const auteur = (etat.motifs['retour-auteur'] ?? '').trim();
+        const texte = (etat.motifs['retour-texte'] ?? '').trim();
+        if (!auteur || !texte) throw new Error('indiquez le relecteur et son retour');
+        const r = await appeler('POST', `/api/propositions/${p.id}/retours`, { auteur, texte });
+        etat.proposition = r.proposition;
+        etat.saisieRetour = false;
+        delete etat.motifs['retour-auteur'];
+        delete etat.motifs['retour-texte'];
+        etat.message = { variant: 'success', titre: 'Retour du relecteur enregistré', texte: `Retour de ${auteur}, gardé avec la proposition ${p.id}.` };
+        await charger({ garderMessage: true });
+        return;
+      }
       if (action === 'refuser') {
         await appeler('POST', `/api/propositions/${p.id}/refuser`, {});
         etat.message = { variant: 'info', titre: `Proposition ${p.id} refusée`, texte: 'Rien n\'a été écrit dans le projet.' };
@@ -1404,7 +1449,7 @@ ${jeu}
     } catch (e) {
       etat.message = { variant: 'error', titre: 'Action impossible', texte: `${e.message}${e.indice !== undefined && e.indice !== null ? ` (opération ${e.indice + 1})` : ''}` };
       // Une décision refusée (proposition périmée, déjà décidée ailleurs) : on montre l'état réel.
-      if (['accepter', 'accepter-brouillon', 'refuser', 'brouillon-revenir-confirmer', 'brouillon-publier', 'brouillon-abandonner', 'hypothese-confirmer', 'hypothese-rejeter'].includes(action)) await charger({ garderMessage: true }).catch(() => dessiner());
+      if (['revue-demander', 'revue-retour', 'accepter', 'accepter-brouillon', 'refuser', 'brouillon-revenir-confirmer', 'brouillon-publier', 'brouillon-abandonner', 'hypothese-confirmer', 'hypothese-rejeter'].includes(action)) await charger({ garderMessage: true }).catch(() => dessiner());
       else dessiner();
     } finally {
       etat.occupe = false;
@@ -1519,6 +1564,7 @@ ${jeu}
     etat.garderMessage = false;
     etat.retourDemande = null;
     etat.rejet = null;
+    etat.saisieRetour = false;
     etat.menuEtroitDeplie = false;
     charger({ garderMessage }).catch(afficherErreur);
   });

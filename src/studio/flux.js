@@ -116,7 +116,7 @@ const typeDeStatut = (statut) => ({ 'acceptée': 'decidee', 'refusée': 'decidee
  * Veille sur l'état du projet que lit la page. `publier(type, donnees)` reçoit les différences :
  *   projet       { type: 'modifie', cible: 'projet' | 'brouillon' }
  *   brouillon    { type: 'ouvert' | 'etape' | 'retour' | 'publie' | 'abandonne', id, etape }
- *   propositions { type: 'nouvelle' | 'decidee' | 'perimee' | 'reprise', id, statut, source? }
+ *   propositions { type: 'nouvelle' | 'decidee' | 'perimee' | 'reprise' | 'revue', id, statut, source? }
  * `demarrer()` prend l'état de référence et surveille le dossier ; `verifier()` compare tout de suite ;
  * `declencher()` compare un peu plus tard (regroupe les écritures rapprochées) ; `arreter()`.
  */
@@ -133,7 +133,7 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
     return {
       cible: lecture.cible(),
       empreinte: empreinteEspace(lecture.espace),
-      propositions: new Map(propositions.map((p) => [p.id, { statut: p.statut, source: p.source }])),
+      propositions: new Map(propositions.map((p) => [p.id, { statut: p.statut, source: p.source, revue: p.revue ? `${p.revue.demandes}/${p.revue.retours}` : '' }])),
       brouillon: fiche ? { id: fiche.id, etape: etapeCourante(fiche), etapes: fiche.etapes?.length ?? 0, retours: fiche.retours?.length ?? 0, derniere: fiche.etapes?.at(-1)?.numero ?? 0 } : null,
     };
   };
@@ -154,6 +154,8 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       const q = avant.propositions.get(id);
       if (!q) sortie.push(['propositions', { type: 'nouvelle', id, statut: p.statut, source: p.source }]);
       else if (q.statut !== p.statut) sortie.push(['propositions', { type: typeDeStatut(p.statut), id, statut: p.statut }]);
+      // Revue demandée, ou retour d'un relecteur enregistré (attribut `revue`, sans changement de statut).
+      else if (q.revue !== p.revue) sortie.push(['propositions', { type: 'revue', id, statut: p.statut }]);
     }
     if (avant.cible !== apres.cible || avant.empreinte !== apres.empreinte) sortie.push(['projet', { type: 'modifie', cible: apres.cible }]);
     return sortie;

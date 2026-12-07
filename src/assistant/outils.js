@@ -355,6 +355,9 @@ function abreger(p) {
     aTrancher: p.lignes.filter((l) => l.signalements.length).length,
     valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null, preparee: p.preparee ?? null,
     annulations: p.annulations?.length ?? 0,
+    // Demande de revue (studio, « Demander une revue ») : un attribut, pas un statut ; la proposition reste
+    // acceptable ou refusable.
+    revue: p.revue?.demandes?.length ? { demandee: p.revue.demandes.at(-1).date, demandes: p.revue.demandes.length, retours: p.revue.retours?.length ?? 0 } : null,
   };
 }
 
@@ -552,6 +555,28 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
       else enMemoire.clear();
       return resultat;
+    }),
+    /**
+     * Note une demande de revue d'une proposition en attente (page de revue exportée par le studio) : elle
+     * est dite « en revue » (attribut `revue`, pas un statut : elle reste acceptable ou refusable).
+     */
+    demanderRevue: (id, { date = new Date().toISOString(), fichier }) => enFile(() => {
+      const p = trouver(id);
+      if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+      const statut = statutCourant(p, empreinteEspace(actualiser()));
+      if (statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est ${statut} : seule une proposition en attente se met en revue`);
+      const revue = { demandes: [...(p.revue?.demandes ?? []), { date, fichier }], retours: p.revue?.retours ?? [] };
+      marquer(id, { revue });
+      return revue;
+    }),
+    /** Enregistre le retour d'un relecteur (texte libre, auteur) sur une proposition dont la revue a été demandée. */
+    noterRetour: (id, { auteur, texte, date = new Date().toISOString() }) => enFile(() => {
+      const p = trouver(id);
+      if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+      if (!p.revue?.demandes?.length) throw new ErreurEdition(`la revue de la proposition ${id} n'a pas été demandée`);
+      const revue = { ...p.revue, retours: [...(p.revue.retours ?? []), { date, auteur, texte }] };
+      marquer(id, { revue });
+      return revue;
     }),
     /** Refuse une proposition en attente : rien n'est écrit dans le projet. */
     refuser: (id) => enFile(() => {

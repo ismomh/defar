@@ -65,6 +65,53 @@
     ];
   }
 
+  // ---- Textes de la revue d'une proposition (studio et page de revue exportée, src/studio/revue.js) ----
+
+  /** Libellé de chaque opération typée (docs/edition.md). */
+  const OPERATIONS = {
+    ajouterEntite: 'Ajouter une entité', supprimerEntite: 'Supprimer une entité', ajouterAttribut: 'Ajouter un attribut',
+    modifierAttribut: 'Modifier un attribut', supprimerAttribut: 'Supprimer un attribut', ajouterRelation: 'Ajouter une relation',
+    supprimerRelation: 'Supprimer une relation', ajouterEnumeration: 'Ajouter une liste de valeurs', ajouterValeurEnumeration: 'Ajouter une valeur à une liste',
+    accorderFonctionnalite: 'Donner accès à une fonctionnalité', retirerFonctionnalite: 'Retirer l\'accès à une fonctionnalité', renommer: 'Renommer',
+    ajouter: 'Ajout dans un fichier', remplacer: 'Remplacement dans un fichier', supprimer: 'Suppression dans un fichier',
+    confirmerHypothese: 'Confirmer une hypothèse', rejeterHypothese: 'Rejeter une hypothèse', ajouterEcran: 'Ajouter un écran',
+    ajouterComposant: 'Ajouter un composant d\'écran', modifierComposant: 'Modifier un composant d\'écran', ajouterTransition: 'Ajouter une transition',
+    modifierTransition: 'Modifier une transition', ajouterEtat: 'Ajouter un état', ajouterRegle: 'Ajouter une règle', modifierRegle: 'Modifier une règle',
+    ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierDroits: 'Modifier des droits',
+  };
+  /** Signalements d'une ligne à trancher : étiquette, classe et raison. */
+  const SIGNALEMENTS = {
+    'hors périmètre': { classe: '', texte: 'Hors de la demande', aide: 'touche autre chose que ce que la demande vise' },
+    'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
+    suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
+  };
+  const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste' };
+  /** Sorte d'une ligne, d'après le bloc du modèle qu'elle touche. */
+  const SORTES = {
+    domaine: 'Objets', ecrans: 'Écran', roles: 'Droits', regles: 'Règle', besoin: 'Besoin', evenements: 'Événement', notifications: 'Notification',
+    fonctionnalites: 'Fonctionnalité', donnees: 'Données', scenarios: 'Scénario', projet: 'Projet', elements: 'Élément',
+  };
+
+
+  /** Titre d'une ligne : le premier résumé calculé par la plateforme, sinon le libellé de l'opération. */
+  const titreLigne = (l) => l.changements[0]?.resume ?? OPERATIONS[l.operation.op] ?? l.operation.op;
+  /** Sorte d'une ligne (Objets, Cycle de vie, Écran, Droits…). */
+  const sorteLigne = (l) => {
+    const c = l.changements[0];
+    if (!c) return OPERATIONS[l.operation.op] ? '' : l.operation.op;
+    return /workflow\.json$/.test(c.fichier ?? '') ? 'Cycle de vie' : (SORTES[c.bloc] ?? '');
+  };
+
+  /** Périmètre déclaré d'une proposition, en une phrase. */
+  function perimetreTexte(perimetre) {
+    if (!perimetre?.length) return 'aucun (tout changement est hors de la demande)';
+    return perimetre.map((p) => {
+      if (p.application) return 'toute l\'application';
+      const precision = ['entite', 'fonctionnalite', 'role', 'regle', 'enumeration'].map((k) => p[k] && `${{ entite: 'entité', fonctionnalite: 'fonctionnalité', role: 'rôle', regle: 'règle', enumeration: 'liste' }[k]} ${p[k]}`).filter(Boolean).join(', ');
+      return `module ${p.module}${precision ? ` (${precision})` : ' (tout le module)'}`;
+    }).join(' ; ');
+  }
+
   /** Une ligne est à trancher quand elle porte un signalement (ajoutée par hypothèse, hors périmètre, suppression). */
   const aTrancher = (l) => (l.signalements ?? []).length > 0;
 
@@ -192,5 +239,5 @@
     };
   }
 
-  racine.defarStudio = { pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour, saisieAssistant, ligneTracabilite };
+  racine.defarStudio = { OPERATIONS, SIGNALEMENTS, ORIGINES, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour, saisieAssistant, ligneTracabilite };
 })(globalThis);
