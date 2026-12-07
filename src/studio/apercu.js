@@ -75,7 +75,11 @@ export function ecransTouches(modele, vues) {
   for (const e of vues.ecrans ?? []) {
     if (e.nature === 'suppression') continue;
     const ref = modele.screens[`${e.module}:${e.ecran}`] ? `${e.module}:${e.ecran}`
-      : Object.keys(modele.screens).find((r) => modele.screens[r].module === e.module && modele.screens[r].feature === e.fonctionnalite && modele.screens[r].id === e.ecran);
+      // Repli : la fonctionnalité du modèle résolu est qualifiée par le module (« module:fonctionnalité »), comme dans apercuEcran.
+      : Object.keys(modele.screens).find((r) => {
+        const s = modele.screens[r];
+        return s.module === e.module && (s.feature === `${e.module}:${e.fonctionnalite}` || s.feature === e.fonctionnalite) && s.id === e.ecran;
+      });
     if (ref && !vu.has(ref)) { vu.add(ref); refs.push({ ref, direct: true, nature: e.nature }); }
   }
   const entites = new Set((vues.entites ?? []).filter((e) => e.nature !== 'suppression').map((e) => `${e.module}:${e.entite}`));

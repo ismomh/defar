@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { ouvrirEspace } from '../src/espace.js';
 import { vuesEtat, vuesMetier } from '../src/studio/vues.js';
 import { decrireElement, ElementInconnu } from '../src/studio/modele.js';
-import { apercuEcran } from '../src/studio/apercu.js';
+import { apercuEcran, ecransTouches } from '../src/studio/apercu.js';
 import { messageAnalyste } from '../src/assistant/moteurs/consigne.js';
 import { demarrerStudio } from '../src/studio/serveur.js';
 
@@ -235,6 +235,20 @@ describe('API du studio : groupe « Modèle »', () => {
       assert.match(vus[0].message, /Élément visé par l'analyste : la transition « Rejeter » du cycle de vie « Cycle de vie d'une réservation »/);
     } finally { await studio.fermer(); }
   });
+});
+
+test('ecransTouches : repli quand la clé « module:écran » ne correspond pas (fonctionnalité qualifiée par le module)', () => {
+  const modele = { screens: {
+    'reservations:cle-autre': { module: 'reservations', feature: 'reservations:reserver-salle', id: 'reservation-list', title: 'Mes réservations' },
+    'reservations:reservation-detail': { module: 'reservations', feature: 'reservations:reserver-salle', id: 'reservation-detail', entity: 'reservations:Reservation' },
+  } };
+  const vues = { ecrans: [{ module: 'reservations', fonctionnalite: 'reserver-salle', ecran: 'reservation-list', nature: 'modification' }], entites: [{ module: 'reservations', entite: 'Reservation', nature: 'modification' }] };
+  assert.deepEqual(ecransTouches(modele, vues), [
+    { ref: 'reservations:cle-autre', direct: true, nature: 'modification' },
+    { ref: 'reservations:reservation-detail', direct: false, nature: 'indirect' },
+  ]);
+  // Une autre fonctionnalité ne correspond pas.
+  assert.deepEqual(ecransTouches(modele, { ecrans: [{ module: 'reservations', fonctionnalite: 'gerer-salles', ecran: 'reservation-list', nature: 'ajout' }] }), []);
 });
 
 async function navigateur(t) {
