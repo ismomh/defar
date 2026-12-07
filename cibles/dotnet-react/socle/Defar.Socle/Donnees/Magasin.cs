@@ -99,7 +99,7 @@ public static class ConversionsSql
                     IReadOnlyDictionary<string, object?> o when o.TryGetValue("id", out var v) => v as string,
                     _ => null,
                 };
-                return id is not null && Guid.TryParse(id, out var g) ? g : DBNull.Value;
+                return id is not null && IdentifiantRecu.Lire(id, out var g) ? g : DBNull.Value;
             case NpgsqlDbType.Bigint:
                 return valeur is decimal d && d == decimal.Truncate(d) && d >= long.MinValue && d <= long.MaxValue ? (long)d : DBNull.Value;
             case NpgsqlDbType.Numeric:
@@ -287,7 +287,7 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
     /// </summary>
     public EnregistrementStocke? Lire(Entite entite, string id, bool supprimesAussi = false, bool verrouiller = false)
     {
-        if (!Guid.TryParse(id, out var guid)) return null;
+        if (!IdentifiantRecu.Lire(id, out var guid)) return null;
         var vivants = entite.Behaviors.SoftDelete && !supprimesAussi ? " AND NOT \"_supprime\"" : "";
         var verrou = verrouiller ? " FOR UPDATE" : "";
         var lignes = Lignes($"SELECT {ColonnesLues(entite)} FROM {G(NomsSql.Table(entite))} WHERE \"id\" = @id{vivants}{verrou}",
@@ -301,7 +301,7 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
     /// <summary>Enregistrements vivants parmi <paramref name="ids"/>, dans l'ordre de création.</summary>
     public List<EnregistrementStocke> LireTous(Entite entite, IReadOnlyCollection<string> ids)
     {
-        var guids = ids.Select(i => Guid.TryParse(i, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToArray();
+        var guids = ids.Select(i => IdentifiantRecu.Lire(i, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToArray();
         if (guids.Length == 0) return [];
         var vivants = entite.Behaviors.SoftDelete ? " AND NOT \"_supprime\"" : "";
         var resultat = Lignes($"SELECT {ColonnesLues(entite)} FROM {G(NomsSql.Table(entite))} WHERE \"id\" = ANY(@ids){vivants} ORDER BY \"_ordre\"",
@@ -331,7 +331,7 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
     /// </summary>
     public List<string> Lies(Entite entite, Relation relation, string id)
     {
-        if (!Guid.TryParse(id, out var guid)) return [];
+        if (!IdentifiantRecu.Lire(id, out var guid)) return [];
         var cible = Modele.Entite(relation.Target);
         var vivants = cible.Behaviors.SoftDelete ? " AND NOT c.\"_supprime\"" : "";
         var parametre = new ParametreSql("id", guid, NpgsqlDbType.Uuid);
@@ -451,7 +451,7 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
             parametres.Add(new ParametreSql(nom, base_, ConversionsSql.TypeDe(membre)));
             conditions.Add($"{G(NomsSql.Colonne(membre))} = @{nom}");
         }
-        if (exclu is not null && Guid.TryParse(exclu, out var g))
+        if (exclu is not null && IdentifiantRecu.Lire(exclu, out var g))
         {
             parametres.Add(new ParametreSql("exclu", g, NpgsqlDbType.Uuid));
             conditions.Add("\"id\" <> @exclu");
@@ -488,7 +488,7 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
     /// <summary>Description d'un fichier déposé (<c>{ id, name, size, contentType }</c>), ou <c>null</c>.</summary>
     public Objet? Fichier(string id)
     {
-        if (!Guid.TryParse(id, out var guid)) return null;
+        if (!IdentifiantRecu.Lire(id, out var guid)) return null;
         var lignes = Lignes($"SELECT \"id\", \"nom\", \"taille\", \"type_contenu\" FROM {G(SchemaSql.TableFichiers)} WHERE \"id\" = @id",
             [new ParametreSql("id", guid, NpgsqlDbType.Uuid)]);
         if (lignes.Count == 0) return null;
@@ -513,7 +513,7 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
     /// <summary>Fichier déposé : nom, type de contenu, contenu et auteur du dépôt, ou <c>null</c>.</summary>
     public (string Nom, string TypeContenu, byte[] Contenu, string? DeposePar)? ContenuFichier(string id)
     {
-        if (!Guid.TryParse(id, out var guid)) return null;
+        if (!IdentifiantRecu.Lire(id, out var guid)) return null;
         var lignes = Lignes($"SELECT \"nom\", \"type_contenu\", \"contenu\", \"depose_par\" FROM {G(SchemaSql.TableFichiers)} WHERE \"id\" = @id",
             [new ParametreSql("id", guid, NpgsqlDbType.Uuid)]);
         if (lignes.Count == 0) return null;
@@ -523,7 +523,7 @@ public sealed class Magasin(ModeleResolu modele, NpgsqlDataSource source)
     /// <summary>Identifiants des enregistrements vivants de l'entité dont l'attribut fichier <paramref name="attribut"/> vaut <paramref name="fichier"/>.</summary>
     public List<string> ReferencesAuFichier(Entite entite, Attribut attribut, string fichier)
     {
-        if (!Guid.TryParse(fichier, out var guid)) return [];
+        if (!IdentifiantRecu.Lire(fichier, out var guid)) return [];
         var vivants = entite.Behaviors.SoftDelete ? " AND NOT \"_supprime\"" : "";
         return Lignes($"SELECT \"id\" FROM {G(NomsSql.Table(entite))} WHERE {G(NomsSql.Colonne(attribut))} = @f{vivants}",
                 [new ParametreSql("f", guid, NpgsqlDbType.Uuid)])

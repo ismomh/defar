@@ -13,8 +13,8 @@ Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. 
 - Nombres : `integer`, `decimal` et `amount` sont des nombres JSON ; le serveur les traite en décimal exact.
 - Nombres : un `integer` se range dans un entier signé de 64 bits ; au-delà, la valeur est mal formée (`format`). La référence, dont les nombres sont binaires, ne le contrôle pas (propre à la référence).
 - Textes : le caractère U+0000 n'est admis dans aucun texte enregistré (`format`) : une base PostgreSQL ne peut pas le ranger (la référence, en mémoire, ne le contrôle pas). Une recherche `q` qui le contient ne trouve rien ; tout autre texte qui le contient (nom de fichier déposé, paramètre) est refusé (`400`).
-- Corps JSON : une clé répétée dans un même objet (`{"nom": "a", "nom": "b"}`) vaut sa **dernière** valeur, comme `JSON.parse` et Jackson.
-- Identifiants : chaînes opaques (UUID).
+- Corps JSON : une clé répétée dans un même objet (`{"nom": "a", "nom": "b"}`) vaut sa **dernière** valeur, comme `JSON.parse` et Jackson. Une cible de production borne la profondeur d'imbrication d'un JSON reçu (corps, `filter`, objets et tableaux confondus) à 256 niveaux : au-delà, il est illisible (`400`) ; la référence ne la borne pas (propre à la référence).
+- Identifiants : chaînes opaques (UUID). Un identifiant reçu (chemin, relation, `id` d'un corps) se compare **tel quel** à celui qui a été servi : une autre écriture du même UUID (majuscules, sans tirets, entre accolades) ne désigne rien (`404`, ou erreur `reference` dans un corps).
 - Les propriétés techniques d'un enregistrement commencent par `_` ; aucun attribut du modèle ne peut commencer ainsi.
 
 ## Authentification
@@ -84,7 +84,7 @@ Le contrat se déduit entièrement du modèle : rien n'y est écrit à la main. 
 
   `status` d'une étape : `waiting` (pas encore ouverte), `pending` (en attente de décision), `approved`, `skipped` (condition fausse ou aucun approbateur), `rejected`, `cancelled`. `canDecide` : l'utilisateur courant est approbateur d'une étape en attente.
 
-En écriture, on envoie les seuls attributs à créer ou modifier ; une relation s'écrit `{ "id": "…" }`, `"…"` (l'identifiant) ou `null` ; une relation `manyToMany` s'écrit comme un tableau d'identifiants ou d'objets `{ "id" }`. Les propriétés `_…` sont ignorées, sauf `_version`. Un attribut inconnu est refusé (`400`).
+En écriture, on envoie les seuls attributs à créer ou modifier ; une relation s'écrit `{ "id": "…" }`, `"…"` (l'identifiant) ou `null` ; une relation `manyToMany` s'écrit comme un tableau d'identifiants ou d'objets `{ "id" }` ; c'est un ensemble : un identifiant répété n'est retenu qu'une fois, à sa première place. Les propriétés `_…` sont ignorées, sauf `_version`. Un attribut inconnu est refusé (`400`).
 
 ## Données
 
@@ -163,7 +163,7 @@ Réponse :
 
 1. Enregistrements : exactement ceux d'une liste de l'entité sans paramètre (non supprimés, visibles par un rôle ou par un circuit d'approbation dont l'utilisateur est approbateur), puis le filtre de l'appelant. Chaque enregistrement est lu par sa vue, attributs calculés compris.
 2. Clé de groupe : la valeur du chemin (`null` si une étape est vide) ; une relation se groupe par identifiant ; une granularité d'une date-heure se calcule sur la date de l'instant **dans le fuseau de l'application**.
-3. Mesures : les valeurs vides sont ignorées, sauf par `count`. `sum` d'aucune valeur vaut `0` ; `avg`, `min`, `max` valent `null` ; `countDistinct` compte les valeurs non vides distinctes. `sum` garde le type (et la devise) de l'attribut. `avg` est le quotient exact arrondi au plus proche à `s + 2` décimales (`s` : échelle de l'attribut, `0` pour un entier, `2` pour un montant sans échelle), à égale distance loin de zéro.
+3. Mesures : les valeurs vides sont ignorées, sauf par `count`. `sum` d'aucune valeur vaut `0` ; `avg`, `min`, `max` valent `null` ; `countDistinct` compte les valeurs non vides distinctes. `sum` garde le type (et la devise) de l'attribut ; pour un `decimal` ou un `amount`, c'est la somme exacte arrondie à l'échelle `s` de sa colonne, de la même façon (un attribut calculé sans échelle déclarée : 1,25 + 1,25 → 3). `avg` est le quotient exact arrondi au plus proche à `s + 2` décimales (`s` : échelle de l'attribut, `0` pour un entier, `2` pour un montant sans échelle), à égale distance loin de zéro.
 4. Tri : colonne par colonne ; valeurs vides **toujours à la fin**, quel que soit le sens ; textes à la française (insensibles à la casse et aux accents, puis par code de caractère) ; relation par son `_display` avec la même comparaison, puis par identifiant ; énumération dans l'**ordre de déclaration** de ses codes (différence voulue avec les listes : un graphique « par état » suit le workflow) ; booléen `false` avant `true` ; nombres, dates, instants et granularités dans leur ordre naturel. À égalité, les groupes restent rangés par leurs clés de regroupement croissantes.
 5. Limite : les `limit` premiers groupes après le tri.
 
@@ -178,7 +178,7 @@ Réponse :
 2. État du workflow : hors des états modifiables (`editableStates`), l'enregistrement ne se modifie ni ne se supprime (`409`, `not-editable`).
 3. Verrouillage optimiste : `409` (`conflict`) si le `_version` reçu ne correspond plus. Deux écritures simultanées avec le même `_version` ne passent pas toutes deux : la cible verrouille l'enregistrement (`SELECT … FOR UPDATE`) dès le contrôle 1 d'une modification ou d'une suppression, jusqu'à la fin de la transaction ; la seconde voit la version écrite par la première (`409`).
 4. Attributs reçus : un attribut inconnu est refusé (`400`) ; un attribut en lecture seule pour l'utilisateur, calculé, ou portant l'état du workflow est refusé (`403`, `attribute-not-writable`) s'il change de valeur (une valeur mal formée change toujours).
-5. Valeurs par défaut (création), puis validation : forme des valeurs reçues (`format`), types et options des attributs, contraintes du domaine, règles `validation` de l'entité, lignes des compositions. Toutes les erreurs sont renvoyées ensemble (`422`) : d'abord les valeurs mal formées (le membre garde alors sa valeur précédente, ou sa valeur par défaut, et aucune autre erreur n'est rendue sur lui), puis les autres erreurs de l'enregistrement, jugé avec ses lignes telles qu'elles ont été reçues, puis celles des lignes (chemin `lignes.2.quantite`).
+5. Valeurs par défaut (création), puis validation : forme des valeurs reçues (`format`), types et options des attributs, contraintes du domaine, règles `validation` de l'entité, lignes des compositions. Toutes les erreurs sont renvoyées ensemble (`422`) : d'abord les valeurs mal formées (le membre garde alors sa valeur précédente, ou sa valeur par défaut, et aucune autre erreur n'est rendue sur lui), puis les autres erreurs de l'enregistrement, jugé avec ses lignes telles qu'elles ont été reçues, puis celles des lignes (chemin `lignes.2.quantite`). Sous concurrence, une cible à base garantit l'unicité d'un attribut `unique` par un index : de deux écritures simultanées de la même valeur, la seconde est refusée par `422` avec l'erreur `unique` sur cet attribut, même quand le conflit n'apparaît qu'à l'écriture en base (cette erreur est alors la seule rendue), jamais par `500`.
 6. Périmètre : l'enregistrement modifié doit rester visible et modifiable pour son auteur ; on ne peut pas le faire sortir de son propre périmètre (`403`).
 7. Enregistrement, événements de cycle de vie, circuits d'approbation de l'état atteint ; les attributs calculés sont recalculés dans la réponse.
 

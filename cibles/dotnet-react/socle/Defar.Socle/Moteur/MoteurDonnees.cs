@@ -107,7 +107,24 @@ public sealed partial class MoteurDonnees
         {
             throw ErreurMoteur.Requete(e.Message);
         }
+        catch (Npgsql.PostgresException e) when (e.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation
+            && e.ConstraintName is { } index && AttributsUniques.Value.TryGetValue(index, out var attribut))
+        {
+            // Deux écritures simultanées de la même valeur : la seconde ne voit la première qu'à l'écriture en
+            // base (index unique). Elle est refusée comme par la validation (contrat-api.md, ordre des écritures).
+            throw ErreurMoteur.Invalide([new ErreurChamp(attribut.Name, "unique", $"« {attribut.Label} » : cette valeur est déjà utilisée")]);
+        }
     }
+
+    /// <summary>Index uniques du schéma (<see cref="SchemaSql"/>) → attribut <c>unique</c> qu'ils protègent.</summary>
+    private Lazy<Dictionary<string, Attribut>> AttributsUniques => attributsUniques ??= new(() =>
+        Modele.Entites.Values
+            .SelectMany(e => e.Attributs.Where(a => a.Options.Unique && !a.EstCalcule && a.Type is not ("file" or "image"))
+                .Select(a => (Index: NomsSql.Objet("ux", NomsSql.Table(e), NomsSql.Colonne(a)), Attribut: a)))
+            .GroupBy(x => x.Index, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Attribut, StringComparer.Ordinal));
+
+    private Lazy<Dictionary<string, Attribut>>? attributsUniques;
 
     internal Entite EntiteConnue(string reference) =>
         Modele.Entites.TryGetValue(reference, out var entite) ? entite : throw ErreurMoteur.Introuvable($"entité inconnue : {reference}");
@@ -414,7 +431,7 @@ public sealed partial class MoteurDonnees
         var traducteur = op.Traducteur();
         var conditions = new List<string> { Droits.Visibilite(op, e, requete) };
         if (restreindre is not null)
-            conditions.Add($"{requete.Alias}.\"id\" = ANY({requete.Parametre(restreindre.Select(i => Guid.TryParse(i, out var g) ? g : Guid.Empty).ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Uuid)})");
+            conditions.Add($"{requete.Alias}.\"id\" = ANY({requete.Parametre(restreindre.Select(i => IdentifiantRecu.Lire(i, out var g) ? g : Guid.Empty).ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Uuid)})");
         var filtresEnMemoire = new List<JsonNode?>();
         if (tableau?["filter"] is JsonValue regleEcran && regleEcran.TryGetValue<string>(out var regle))
             AjouterFiltre(traducteur, requete, new JsonObject { ["rule"] = regle }, conditions, filtresEnMemoire);
@@ -448,7 +465,7 @@ public sealed partial class MoteurDonnees
         foreach (var cle in cles)
         {
             var descendant = cle.StartsWith('-');
-            var chemin = descendant ? cle[1..] : cle.TrimStart('+');
+            var chemin = descendant ? cle[1..] : cle;
             ControlerChemin(op, e, roles, chemin, partout: false, "tri");
             tri.Add((chemin, descendant));
         }

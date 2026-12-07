@@ -460,7 +460,7 @@ public sealed class TraducteurFiltres(ModeleResolu modele, ContexteEvaluation co
                         _ => null,
                     };
                     // Un texte qui n'est pas un UUID ne désigne aucun enregistrement : l'égalité est fausse.
-                    return id is not null && Guid.TryParse(id, out var guid) ? requete.Parametre(guid, NpgsqlDbType.Uuid) : null;
+                    return id is not null && IdentifiantRecu.Lire(id, out var guid) ? requete.Parametre(guid, NpgsqlDbType.Uuid) : null;
                 }
                 default:
                     return null;

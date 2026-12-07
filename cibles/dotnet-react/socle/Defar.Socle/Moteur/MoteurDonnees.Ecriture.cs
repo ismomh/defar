@@ -501,7 +501,7 @@ public sealed partial class MoteurDonnees
             {
                 var e = EntiteConnue(entite);
                 var id = corps?["id"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
-                if (id is not null && Guid.TryParse(id, out _) && op.Magasin.Lire(e, id) is not null) ModifierDans(op, e, id, corps);
+                if (id is not null && IdentifiantRecu.Lire(id, out _) && op.Magasin.Lire(e, id) is not null) ModifierDans(op, e, id, corps);
                 else CreerDans(op, e, corps);
                 return null;
             }, annuler: true);

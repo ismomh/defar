@@ -67,7 +67,7 @@ public sealed partial class MoteurDonnees
     public Objet Observer(string entite, string id, IReadOnlyList<string> chemins) => Executer(Moteur.Session.Systeme, op =>
     {
         var e = EntiteConnue(entite);
-        var vue = Guid.TryParse(id, out _) ? op.Vue(e, id) : null;
+        var vue = IdentifiantRecu.Lire(id, out _) ? op.Vue(e, id) : null;
         if (vue is null) return new Objet { ["exists"] = false, ["values"] = new Objet(), ["awaiting"] = new List<object?>() };
         var valeurs = new Objet();
         foreach (var chemin in chemins) valeurs[chemin] = Observee(Evaluateur.LireVariable(chemin, new Portee(vue)));

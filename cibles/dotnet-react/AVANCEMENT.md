@@ -27,9 +27,12 @@ cibles/dotnet-react/outils/comparer-avec-reference.sh [--sans-construire] [--det
   (ignoré par git), démarre la grappe PostgreSQL locale, crée la base `defar_dotnet_gestion_salles`, construit
   l'hôte en Release et le lance au premier plan (`ASPNETCORE_ENVIRONMENT=Essai`, schéma `essai` recréé et jeu
   d'essai chargé à chaque démarrage). Port : `DEFAR_ESSAI_PORT` (18301).
-- Le même hôte sert une autre application : `Defar__Dossier=<dossier de modele.json et essai.json>`,
-  `Defar__Schema=<schéma>`, `DEFAR_PG=<chaîne Npgsql>`, `--urls http://127.0.0.1:<port>` (c'est ainsi que
-  `suivi-achats` et `conges` ont été comparés à la référence ; leurs îlots ne sont pas compilés).
+- L'hôte de `gestion-salles` ne sert plus une autre application : il compile les îlots de `gestion-salles`, et
+  `RegistreIlots` refuse au démarrage un îlot que le modèle ne déclare pas. Pour `suivi-achats` ou `conges`, on
+  assemble un hôte par `npm run fabriquer -- … --cible ./cibles/dotnet-react/cible.js`, ou un `.csproj` jetable
+  qui référence le socle et les seuls îlots voulus (`rh-socle`), lancé avec `Defar__Schema=<schéma>`,
+  `DEFAR_PG=<chaîne Npgsql>`, `--urls http://127.0.0.1:<port>` et `defar/modele.json` + `essai.json` produits par
+  `node bin/resoudre.js examples/<app> --catalogue examples/catalogue --sortie <dossier>`.
 
 - `npm run fabriquer -- … --cible ./cibles/dotnet-react/cible.js --sortie <dossier>` : `cible.js` assemble le projet
   .NET de l'application dans `<dossier>/application` (csproj qui référence le **projet** du socle, `Program.cs`,
@@ -72,7 +75,7 @@ Espaces de noms du socle (homologues des paquetages du socle Java) :
 | `Defar.Socle.Modele` | `ModeleResolu` et ses enregistrements immuables ; `ChargeurModele` (refuse un autre format que `defar-modele/1`, relève toute propriété que la spécification ne décrit pas) |
 | `Defar.Socle.Expressions` | `Evaluateur` (contrôle d'ensemble puis évaluation), `Operateurs` (bibliothèque fermée, arités), `Temps` (natures et lecture des dates, instants, heures avec NodaTime/tzdb), `ContexteEvaluation`, `RegistreReglesModele` (règles `expr`, `call`, `currentUser` ; `roleMembers` et parties à implémenter par fonctions fournies) |
 | `Defar.Socle.Donnees` | `NomsSql`, `SchemaSql` (schéma PostgreSQL déduit du modèle, tables du système comprises), `TraducteurFiltres` + `RequeteSql` (filtres en SQL paramétré, règles développées sur place, filtres de rôle), `Porteur` |
-| `Defar.Socle.Donnees` (suite) | `Magasin` : magasin Npgsql (une transaction par opération, portée par `AsyncLocal` ; actions après validation ; annulation pour la validation à blanc), `EnregistrementStocke`, `ConversionsSql` |
+| `Defar.Socle.Donnees` (suite) | `IdentifiantRecu` (identifiant reçu : forme canonique seule) ; `Magasin` : magasin Npgsql (une transaction par opération, portée par `AsyncLocal` ; actions après validation ; annulation pour la validation à blanc), `EnregistrementStocke`, `ConversionsSql` |
 | `Defar.Socle.Moteur` | `MoteurDonnees` (lecture, listes, écritures, validation, défauts, chargement, agrégats ; fichiers partiels par thème), `Session`/`Annuaire`/`Horloge`, `Droits` (droits cumulés par enregistrement, niveaux d'attribut), `Operation` + `Vue` (contexte d'une opération, vues paresseuses des enregistrements), `Comparaison`/`Cles` (tri, clés canoniques), `ErreurMoteur`/`Probleme` (RFC 9457), `IProcessus` (crochets du workflow, `SansProcessus` à l'étape 2) |
 | `Defar.Socle.Api` | `Routeur` (table des routes indépendante d'ASP.NET, ordre `404 → 405 → 401`, erreurs → RFC 9457), `Requete`/`Reponse`/`EcritureJson`, `IAuthentification`/`SansAuthentification`, `ApiDefar` (toutes les routes du contrat hors workflow), `Meta` (`/api/meta/public`, `session`, `app`), `OpenApi` (+ `OpenApiCommun.json` embarqué : chemins et schémas communs relevés sur la référence) |
 | `Defar.Socle.Essai` | `ModeEssai` : authentification Basic par persona (identifiant ou login), points `/api/essai/*` (personas, réinitialiser, resoudre, horloge, evenement, observer, journaux, non-implementes) |
@@ -116,8 +119,8 @@ Choix de la cible (écarts permis par le plan) :
 
 ## Étape 2 — Données, moteur, API (terminée)
 
-Contrôle : `cibles/dotnet-react/outils/tester.sh` → **884 tests, 0 échec, 0 ignoré** (878 avant le contrôle de
-sortie, 845 à la fin du moteur, 742 à la fin de l'étape 1) ; `npm test` → 1648 tests, 0 échec :
+Contrôle : `cibles/dotnet-react/outils/tester.sh` → **884 tests, 0 échec, 0 ignoré** (910 après la relecture, voir
+« Relecture (fin de l'étape 2) » ; 878 avant le contrôle de sortie, 845 à la fin du moteur, 742 à la fin de l'étape 1) ; `npm test` → 1648 tests, 0 échec :
 
 | Tests | Nombre | Ce qu'ils vérifient |
 |---|---|---|
@@ -338,6 +341,29 @@ observés en boîte noire avant d'ouvrir le code de la référence ou du socle J
 29. **Conditions d'affichage d'un enregistrement.** Un `id` non nul doit désigner un enregistrement visible,
     sinon `404` (comme une lecture) ; un écran sans `when` ne lit rien. **Correction** : `contrat-api.md`
     (conditions), `execution.md` (défaut D6).
+30. **Unicité sous concurrence.** Rien ne disait ce que reçoit la perdante de deux créations simultanées d'une
+    même valeur `unique` (la cible rendait `500`, l'index l'arrêtant à l'écriture). **Correction** :
+    `contrat-api.md`, ordre des écritures, point 5 : `422` avec l'erreur `unique`, jamais `500` (défaut D13).
+31. **Identifiants comparés tels quels.** La cible acceptait toute écriture du même UUID (majuscules, sans
+    tirets, accolades : `Guid.TryParse`), la référence compare les chaînes. **Correction** : `contrat-api.md`,
+    « Principes » (défaut D14).
+32. **Somme d'un décimal.** La référence arrondit `sum` d'un `decimal`/`amount` à l'échelle `s` de sa colonne
+    (1,25 + 1,25 → 3 pour `duree`, calculée, sans échelle), ce que la spécification ne disait pas (seule la
+    moyenne était arrondie) ; relevé dans `src/execution/agregats.js` après l'écart constaté. **Correction** :
+    `contrat-api.md` (« Agrégat », point 3) et `conception-agregats.md` (6.1, point 5) ; cible alignée (défaut
+    D15). **Non vérifié sur le socle Java.**
+33. **Relation à plusieurs-plusieurs : un ensemble.** La référence gardait un identifiant répété
+    (`categories: [a, a]` servi deux fois), alors qu'une table de liaison a pour clé (`source_id`, `cible_id`).
+    **Correction** : `contrat-api.md` (écriture), `execution.md` (lecture du corps) ; **défaut de la référence
+    corrigé** (`moteur.js`, `convertir` ; test dans `tests/execution-ecarts.test.js`) ; la cible retirait déjà
+    les doublons.
+34. **Dépôt d'un fichier.** Nom vide (référence `400`, cible `201`) ; `accept` comparé tel quel par la référence
+    (`IMAGE/PNG`, `image/png; charset=x` refusés), sans casse ni paramètres par la cible. **Correction** :
+    `execution.md`, « Fichiers et conditions d'affichage » (défauts D16, D17).
+35. **Profondeur d'un JSON reçu.** La cible lisait un corps jusqu'à 256 niveaux mais un `filter` jusqu'à 64
+    seulement (`400` dès 32 négations imbriquées) ; la référence ne borne rien. **Correction** :
+    `contrat-api.md`, « Principes » : une cible de production borne à 256 niveaux, corps et `filter` (défaut
+    D18).
 
 Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs) :
 
@@ -366,10 +392,22 @@ Points ouverts (non tranchés par la spécification, sans effet sur les vecteurs
 - **Oracle d'existence de la validation à blanc** : `…/validate` avec l'`id` d'un enregistrement invisible rend
   `404`, un `id` inexistant `200` (identique des deux côtés ; atténué par des identifiants v4 imprévisibles).
 - **Corps lu avant l'authentification**, borné à 30 Mo par Kestrel.
-- **Unicité et `pasDeChevauchement` sous concurrence** : deux créations simultanées peuvent passer toutes deux
-  le contrôle en mémoire (*write skew* en `READ COMMITTED`) ; l'index unique protège l'unicité en base, pas le
-  chevauchement. Non reproduit en boîte noire ; à trancher (verrou de prédicat ou `SERIALIZABLE`).
+- **`pasDeChevauchement` (et toute règle qui lit d'autres enregistrements) sous concurrence** : deux créations
+  simultanées peuvent passer toutes deux le contrôle (*write skew* en `READ COMMITTED`). L'unicité, elle, est
+  tenue par l'index (écart 30, D13 : la perdante reçoit `422 unique`). Non reproduit en boîte noire pour le
+  chevauchement ; à trancher (verrou de prédicat ou `SERIALIZABLE`).
 - Les messages de l'API des fichiers diffèrent (écart 21, non garantis).
+- **Filtre et tri d'une liste sur un membre lisible par un seul des rôles** de l'utilisateur : la spécification
+  admet « au moins un rôle » (la recherche `q`, elle, se juge par enregistrement). Un utilisateur dont un rôle lit
+  le membre sur certains enregistrements et un autre ne le lit pas sur d'autres apprend, par le filtre ou le tri,
+  quelque chose du membre caché. Aucun des trois exemples n'a ce cas (vérifié sur leurs rôles) ; à trancher.
+- **Relation vers un enregistrement invisible** : la validation n'exige que l'existence (`reference`), et le
+  `_display` de la cible est servi ensuite (limite connue, `conception-agregats.md`, section 10).
+- **`accept` par extension (`.docx`) ou générique (`image/*`)** : admis par le schéma, mais la référence compare
+  le `contentType` à la liste mot pour mot et ne les reconnaît pas ; la cible admet `image/*` (tout `image/…`
+  sans paramètre), pas les extensions. Aucun exemple ne les emploie.
+- **Somme arrondie de la référence** : elle arrondit d'abord chaque valeur à `s + 3` décimales ; la cible fait la
+  somme exacte. Identiques sauf valeurs plus fines encore dont les arrondis franchissent une demie.
 
 ## Relecture (fin de l'étape 1)
 
@@ -414,13 +452,43 @@ Vérifié sans défaut : SQL entièrement paramétré (identifiants tirés du mo
 l'essai si une configuration OIDC est présente ; `403`/`404` des listes de relation, agrégats, OpenAPI et
 métadonnées alignés sur la référence (comparaison outillée).
 
-Défauts de la **référence** corrigés dans `src/execution/` (avec tests, `tests/execution-ecarts.test.js`,
-« relecture de la cible dotnet-react (fin de l'étape 2) ») : chute du serveur sur `fields` vers plusieurs
-(écart 27), pagination non finie (écart 26).
+Seconde passe (reprise après interruption), sondes différentielles en boîte noire sur `gestion-salles`
+(référence 18300, hôte .NET 18301) et `suivi-achats` (référence 18310 ; hôte .NET 18311 assemblé à part, sans
+les îlots de `gestion-salles`) : environ 400 requêtes d'écriture et de lecture aux cas limites (nombres, dates,
+clés métier, compositions, lignes d'autrui, API déclarées, agrégats, fichiers, imbrication, charge). Écarts 30
+à 35 :
 
-Contrôle : `cibles/dotnet-react/outils/tester.sh` → **894 tests, 0 échec, 0 ignoré** ; `npm test` → **1700 tests,
-0 échec** ; scénarios `gestion-salles` contre l'hôte .NET : **7 / 20** (inchangé, les 13 échecs relèvent de
-l'étape 3) ; `comparer-avec-reference.sh` : **4552 requêtes, aucun écart non expliqué**.
+| | Défaut prouvé | Avant | Après | Test |
+|---|---|---|---|---|
+| D12 | `sort=+nom` (grammaire : seul `-` préfixe) | `200`, trié par `nom` (référence : `400`) | `400`, attribut inconnu | `ApiGestionSallesTests` |
+| D13 | 12 créations simultanées d'une salle au même `nom` | 1 × `201`, 5 × `422`, **6 × `500`** (`23505`, trace en essai) | 1 × `201`, 11 × `422 unique` (`PostgresException` 23505 → erreur `unique` sur l'attribut de l'index) | `RelectureEtape2Tests` — échoue sans la correction |
+| D14 | identifiant en majuscules, sans tirets, entre accolades | désignait l'enregistrement (`200`, relation acceptée) | `404`, `reference` (`IdentifiantRecu.Lire`, forme canonique seule) | `ApiGestionSallesTests` |
+| D15 | `sum:duree` (calculé, décimal sans échelle, colonne `scale: 0`) | `2.5` (référence : `3`) | arrondi à l'échelle, SQL (`ROUND`) et mémoire | `ApiGestionSallesTests` |
+| D16 | fichier au nom vide | `201` (référence : `400`) | `400` | `ApiGestionSallesTests` |
+| D17 | `accept [image/png]` et `IMAGE/PNG`, `image/png; charset=x` | admis (référence : `422 format`) | refusés | `ApiGestionSallesTests` |
+| D18 | filtre de plus de 31 négations imbriquées | `400` illisible (référence : `200`) | lu jusqu'à 256 niveaux, comme un corps (`Valeurs.ProfondeurMax`) | `ApiGestionSallesTests` |
+
+Vérifié sans défaut à la seconde passe : décimaux (`1e2`, `5.0`, `-0`, échelle et `precision` des lignes),
+dates et date-heures (décalages, sans décalage, fractions, 30 février, 24:00, 23:59:60, années bissextiles),
+clés uniques (casse, espaces), ordre et codes des `422` groupées (lignes `lignes.i.…` comprises), `409` sans
+contenu de l'enregistrement, `404` avant `409` pour un enregistrement invisible (lecture, modification,
+suppression, liste liée, transition, validation à blanc, conditions), ligne de composition d'autrui désignée par
+son `id` (jamais modifiée : traitée comme une nouvelle ligne, comme la référence), API déclarées (champs hors
+`fields` refusés, cloisonnement), agrégats (grammaire, `limit`, lisibilité partout), injection par `sort`,
+`filter` (`var` aux guillemets), `measure`, `group`, `q` (`%`, `_`, `\`) ; charge : 1 200 lectures et 1 400
+écritures concurrentes (erreurs comprises) sans `500` ni connexion perdue (28 connexions au repos dans le pool).
+
+Défauts de la **référence** corrigés dans `src/execution/` (avec tests, `tests/execution-ecarts.test.js`,
+« relecture de la cible dotnet-react ») : chute du serveur sur `fields` vers plusieurs (écart 27), pagination
+non finie (écart 26), doublons d'une relation à plusieurs-plusieurs (écart 33).
+
+Contrôle : `cibles/dotnet-react/outils/tester.sh` → **910 tests, 0 échec, 0 ignoré** ; `npm test` → **1784 tests,
+0 échec** ; scénarios `gestion-salles` contre l'hôte .NET : **9 / 22** (les deux scénarios du planning, ajoutés
+par le chantier du calendrier, passent ; les 13 échecs sont ceux du workflow, étape 3) ;
+`comparer-avec-reference.sh` : **4552 requêtes**, écarts expliqués (messages 879, processus 269 + 112 + 1, tri
+sur l'identifiant 15) et **12 requêtes en écart, toutes dues aux évolutions du contrat en cours dans le chantier
+du calendrier et de l'assistant** (non commises au moment de la relecture : `_allowed` des valeurs par défaut,
+`POST …?transition=`, OpenAPI correspondante), à reprendre à l'étape 3.
 
 ## Pièges
 
@@ -468,6 +536,10 @@ l'étape 3) ; `comparer-avec-reference.sh` : **4552 requêtes, aucun écart non 
 - Les îlots `PasDeChevauchement` et `SameStructureAs` sont portés à la main depuis la référence, hors atelier,
   holdouts non cachés (consigné dans `provenance.json`) : l'atelier devra les reprendre (étape 4).
 
+- Un identifiant reçu se lit par `IdentifiantRecu.Lire` (forme canonique en minuscules seule), jamais par
+  `Guid.TryParse`, qui accepte majuscules, accolades et l'écriture sans tirets (D14).
+- Une violation d'index unique (`23505`) se rend en `422 unique` dans `MoteurDonnees.Executer` ; un index unique
+  ajouté au schéma sans attribut `unique` correspondant y retomberait en `500`.
 - Toute écriture relit l'enregistrement **verrouillé** (`Magasin.Lire(…, verrouiller: true)` dans `Existant`) :
   sans lui, `_version` ne protège rien sous concurrence (D1). L'étape 3 doit faire de même pour les transitions
   et décisions.
@@ -494,10 +566,17 @@ l'étape 3) ; `comparer-avec-reference.sh` : **4552 requêtes, aucun écart non 
   l'enregistrement par `FOR UPDATE` avant une transition ou une décision (contrôle de `_version` et de l'état),
   lire tout corps par `Valeurs.LireNoeud`, servir `_allowed`/`_approval` et les conditions seulement pour un
   enregistrement visible (`404` sinon), refuser U+0000 et les entiers hors de 64 bits dans les paramètres de
-  transition, tests de concurrence comme `RelectureEtape2Tests`.
-- Points ouverts de la relecture de l'étape 2 à trancher dans la spécification : *write skew* sur l'unicité et
-  `pasDeChevauchement`, oracle d'existence de `…/validate`, lisibilité du `field` d'une règle dans un filtre,
-  laxisme de la référence (tri, filtre, fichiers) — voir « Points ouverts ».
+  transition, tests de concurrence comme `RelectureEtape2Tests`, lire tout identifiant reçu par
+  `IdentifiantRecu.Lire` (approbations, tâches, notifications).
+- **Évolutions du contrat venues du chantier du calendrier et de l'assistant** (relevées par la comparaison à la
+  fin de la relecture) : `_allowed` (`PermissionsCreation` : `create`, `transitions`, `unavailable`) dans
+  `GET …/defaults`, création suivie d'une transition (`POST …?transition=t`, `…/validate?transition=t`) et
+  leur description OpenAPI ; avec l'étape 3, une fois ce chantier commis (`contrat-api.md`).
+- Points ouverts de la relecture de l'étape 2 à trancher dans la spécification : *write skew* sur
+  `pasDeChevauchement` (l'unicité est tenue par l'index, écart 30), oracle d'existence de `…/validate`,
+  lisibilité du `field` d'une règle dans un filtre, filtre et tri sur un membre lisible par un seul rôle,
+  `accept` par extension ou générique, laxisme de la référence (tri, filtre, fichiers) — voir « Points
+  ouverts ». Somme arrondie à l'échelle (écart 32) à vérifier sur le socle Java.
 - API déclarées : opérations `transition` et `custom` (`500 not-implemented` aujourd'hui) avec l'étape 3.
 - Étape 4 : conditionnement (paquet NuGet du socle au lieu du chemin absolu, gabarit), `verifierIlot` et îlots
   par l'atelier (dont ceux de `suivi-achats` et `conges`), migrations, OIDC (le `securitySchemes` `bearer` de

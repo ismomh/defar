@@ -19,7 +19,6 @@ export function cheminsDe(expr, vus = new Set()) {
   return vus;
 }
 
-/** Valeur vide : absente, chaîne vide ou liste vide. */
 /**
  * Entier lu d'un paramètre de pagination (page, size) : nombre tronqué ; une valeur non finie (Infinity, 1e400)
  * est illisible et vaut 0, comme une valeur absente (docs/contrat-api.md, « Paramètres d'une liste »).
@@ -28,6 +27,7 @@ export const entierLu = (v) => {
   const n = Math.trunc(Number(v));
   return Number.isFinite(n) ? n : 0;
 };
+/** Valeur vide : absente, chaîne vide ou liste vide. */
 export const vide = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
 export const sansVide = (objet) => Object.fromEntries(Object.entries(objet).filter(([, v]) => v !== undefined));

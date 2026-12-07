@@ -295,3 +295,13 @@ describe('relecture de la cible dotnet-react (fin de l\'étape 2)', () => {
     }
   });
 });
+
+describe('relecture de la cible dotnet-react : relation à plusieurs-plusieurs', () => {
+  test('un identifiant répété ne compte qu\'une fois (une table de liaison a pour clé source et cible)', () => {
+    const categories = appelAchats('GET', '/api/data/achats/CategorieAchat', 'ibrahima').corps.items;
+    const [a, b] = categories.map((c) => c.id);
+    const r = appelAchats('POST', '/api/data/achats/Fournisseur', 'ibrahima', { code: 'F990', raisonSociale: 'Doublons', categories: [a, { id: b }, a, b] });
+    assert.equal(r.status, 201, JSON.stringify(r.corps));
+    assert.deepEqual(r.corps.categories.map((c) => c.id), [a, b]);
+  });
+});

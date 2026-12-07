@@ -370,7 +370,8 @@ public sealed partial class MoteurDonnees
             expressions.Add(c.Fonction switch
             {
                 "countDistinct" => $"COUNT(DISTINCT {sql})",
-                "sum" => $"COALESCE(SUM({sql}), 0)",
+                // Somme d'un décimal ou d'un montant : arrondie à l'échelle de sa colonne (contrat-api.md, « Agrégat »).
+                "sum" => c.Attribut!.Type is "decimal" or "amount" ? $"COALESCE(ROUND(SUM({sql})::numeric, {Echelle(c.Attribut)}), 0)" : $"COALESCE(SUM({sql}), 0)",
                 "avg" => $"ROUND(AVG({sql})::numeric, {Echelle(c.Attribut!) + 2})",
                 "min" => $"MIN({sql})",
                 _ => $"MAX({sql})",
@@ -432,7 +433,9 @@ public sealed partial class MoteurDonnees
                 rangee[i] = c.Fonction switch
                 {
                     "countDistinct" => (decimal)valeurs.Select(x => Valeurs.Ecrire(x)).Distinct(StringComparer.Ordinal).Count(),
-                    "sum" => valeurs.OfType<decimal>().Sum(),
+                    "sum" => c.Attribut!.Type is "decimal" or "amount"
+                        ? Math.Round(valeurs.OfType<decimal>().Sum(), Echelle(c.Attribut), MidpointRounding.AwayFromZero)
+                        : valeurs.OfType<decimal>().Sum(),
                     "avg" => valeurs.OfType<decimal>().ToList() is { Count: > 0 } nombres
                         ? Math.Round(nombres.Sum() / nombres.Count, Echelle(c.Attribut!) + 2, MidpointRounding.AwayFromZero)
                         : null,

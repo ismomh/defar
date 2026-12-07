@@ -38,13 +38,15 @@ public sealed partial class MoteurDonnees
             return op.Magasin.Deposer(nom, typeContenu, contenu, session.Login, op.Maintenant);
         });
 
-    private static bool TypeAdmis(string accepte, string type)
-    {
-        var t = type.Split(';')[0].Trim();
-        return accepte.EndsWith("/*", StringComparison.Ordinal)
-            ? t.StartsWith(accepte[..^1], StringComparison.OrdinalIgnoreCase)
-            : string.Equals(accepte, t, StringComparison.OrdinalIgnoreCase);
-    }
+    /// <summary>
+    /// Type reçu admis par une entrée de <c>accept</c> : comparé tel quel, casse et paramètres compris, comme la
+    /// référence (execution.md, « Fichiers ») ; <c>image/*</c> admet tout <c>image/…</c> sans paramètre (non
+    /// tranché par la spécification, la référence ne le reconnaît pas).
+    /// </summary>
+    private static bool TypeAdmis(string accepte, string type) =>
+        accepte.EndsWith("/*", StringComparison.Ordinal)
+            ? type.StartsWith(accepte[..^1], StringComparison.Ordinal) && !type.Contains(';') && type.Length > accepte.Length - 1
+            : string.Equals(accepte, type, StringComparison.Ordinal);
 
     /// <summary>Taille <c>maxSize</c> en octets (<c>2MB</c> → 2 × 1024 × 1024), ou <c>null</c> si illisible.</summary>
     internal static long? Octets(string taille)

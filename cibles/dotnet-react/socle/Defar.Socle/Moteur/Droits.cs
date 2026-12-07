@@ -109,7 +109,7 @@ public static class Droits
         }
         var colonnes = conditions.Select(c => $"({c})").ToList();
         colonnes.Add(approbateur is null ? "FALSE" : $"({approbateur})");
-        var guids = ids.Select(i => Guid.TryParse(i, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToArray();
+        var guids = ids.Select(i => IdentifiantRecu.Lire(i, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToArray();
         var param = requete.Parametre(guids, NpgsqlDbType.Array | NpgsqlDbType.Uuid);
         var sql = $"SELECT {requete.Alias}.\"id\", {string.Join(", ", colonnes)} FROM {requete.From()} WHERE {requete.Alias}.\"id\" = ANY({param})";
         foreach (var ligne in operation.Magasin.Lignes(sql, requete.Parametres))

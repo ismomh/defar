@@ -97,7 +97,7 @@ public sealed partial class MoteurDonnees
             string id;
             var cle = e.Key is not null && e.Membre(e.Key) is Attribut a ? Cles.Canonique(a, Valeurs.DepuisJson(ligne[e.Key])) : null;
             if (idImpose is not null) id = idImpose;
-            else if (ligne["id"] is JsonValue donne && donne.TryGetValue<string>(out var uuid) && Guid.TryParse(uuid, out _)) id = uuid;
+            else if (ligne["id"] is JsonValue donne && donne.TryGetValue<string>(out var uuid) && IdentifiantRecu.Lire(uuid, out _)) id = uuid;
             else if (ligne["_ref"] is JsonValue r0 && r0.TryGetValue<string>(out var connu) && references.TryGetValue(connu, out var d0) && d0.Entity == e.Reference)
                 id = d0.Id;
             else if (cle is not null && (cles.TryGetValue((e.Reference, cle), out var deja) || (deja = ParCle(op, e, cle)) is not null)) id = deja!;
@@ -208,7 +208,7 @@ public sealed partial class MoteurDonnees
             if (cles.TryGetValue((cible.Reference, canonique), out var trouve)) return trouve;
             if (ParCle(op, cible, canonique) is { } existant) return existant;
         }
-        if (valeur is string s && Guid.TryParse(s, out _) && (prevus.Contains((cible.Reference, s)) || op.Magasin.Lire(cible, s, true) is not null)) return s;
+        if (valeur is string s && IdentifiantRecu.Lire(s, out _) && (prevus.Contains((cible.Reference, s)) || op.Magasin.Lire(cible, s, true) is not null)) return s;
         return Echec(Valeurs.Apercu(valeur));
     }
 

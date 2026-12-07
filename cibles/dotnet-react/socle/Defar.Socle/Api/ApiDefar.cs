@@ -122,7 +122,7 @@ public sealed class ApiDefar
             var forme = ErreurMoteur.Requete("un fichier se dépose avec name, contentType et content (contenu en base64)");
             // Une propriété qui n'est pas un texte est refusée (400), jamais une erreur de conversion (500).
             static string? Texte(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var t) ? t : null;
-            if (Texte(corps?["name"]) is not { } n || Texte(corps!["content"]) is not { } base64) throw forme;
+            if (Texte(corps?["name"]) is not { Length: > 0 } n || Texte(corps!["content"]) is not { } base64) throw forme;
             if (corps["contentType"] is { } typeRecu && Texte(typeRecu) is null) throw forme;
             try
             {

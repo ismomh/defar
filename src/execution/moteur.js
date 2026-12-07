@@ -536,7 +536,8 @@ export class Moteur {
       if (!Array.isArray(valeur)) return valeur === null ? [] : erreur('une liste est attendue');
       if (m.composition) return valeur.every(estObjet) ? valeur : erreur('une liste d\'enregistrements est attendue');
       const ids = valeur.map((x) => (estObjet(x) ? x.id : x));
-      return ids.every((x) => typeof x === 'string') ? ids : erreur('une liste d\'identifiants est attendue');
+      // Une relation à plusieurs-plusieurs est un ensemble : un identifiant répété ne compte qu'une fois.
+      return ids.every((x) => typeof x === 'string') ? [...new Set(ids)] : erreur('une liste d\'identifiants est attendue');
     }
     if (valeur === null || valeur === '') return null;
     if (TEXTES.has(m.type) || m.type === 'enum') return typeof valeur === 'string' ? valeur : erreur('un texte est attendu');

@@ -12,7 +12,8 @@ public sealed class GestionSallesConcurrente : IDisposable
 
 /// <summary>
 /// Défauts trouvés à la relecture de la fin de l'étape 2, prouvés en boîte noire avant correction : écritures
-/// simultanées avec le même <c>_version</c> (toutes passaient, la dernière écrasait les autres).
+/// simultanées avec le même <c>_version</c> (toutes passaient, la dernière écrasait les autres) ; créations
+/// simultanées d'une même valeur <c>unique</c> (les perdantes recevaient <c>500</c> au lieu de <c>422 unique</c>).
 /// </summary>
 public class RelectureEtape2Tests(GestionSallesConcurrente fixture) : IClassFixture<GestionSallesConcurrente>
 {
@@ -79,5 +80,32 @@ public class RelectureEtape2Tests(GestionSallesConcurrente fixture) : IClassFixt
         Assert.Equal(200, statuts[1]);
         Assert.Contains(statuts[0], new[] { 200, 404 });
         Assert.Equal(404, Refus(() => m.Lire(fatou, "reservations:Salle", id)).Statut);
+    }
+
+    [Fact]
+    public async Task Des_creations_simultanees_d_une_meme_valeur_unique_rendent_422_unique()
+    {
+        app.Reinitialiser();
+        var m = app.Moteur;
+        var fatou = app.Persona("fatou");
+        var type = app.Id("reservations:TypeSalle", "libelle", "Salle de réunion");
+        const int n = 12;
+        using var depart = new Barrier(n);
+        var essais = Enumerable.Range(0, n).Select(_ => Task.Run(() =>
+        {
+            depart.SignalAndWait();
+            try
+            {
+                m.Creer(fatou, "reservations:Salle", J($$"""{ "nom": "Concurrente", "capacite": 3, "type": "{{type}}" }"""));
+                return (Statut: 201, Erreurs: "");
+            }
+            catch (ErreurMoteur e)
+            {
+                return (e.Statut, Erreurs: string.Join(",", e.Erreurs.Select(x => $"{x.Path}:{x.Code}")));
+            }
+        })).ToArray();
+        var resultats = await Task.WhenAll(essais);
+        Assert.Equal(1, resultats.Count(r => r.Statut == 201));
+        Assert.All(resultats.Where(r => r.Statut != 201), r => Assert.Equal((422, "nom:unique"), (r.Statut, r.Erreurs)));
     }
 }

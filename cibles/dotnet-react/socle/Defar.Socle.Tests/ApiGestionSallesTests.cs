@@ -510,4 +510,78 @@ public class ApiGestionSallesTests : IClassFixture<ApiGestionSalles>
         Probleme(Appeler("POST", "/api/files", "fatou", """{"name":"a\u0000.txt","content":"aGVsbG8="}"""), 400, "bad-request");
         Assert.Equal(201, Appeler("POST", "/api/files", "fatou", """{"name":"a.txt","content":"aGVsbG8=","contentType":"text/plain"}""").Statut);
     }
+
+    [Fact]
+    public void Un_tri_prefixe_par_plus_est_un_attribut_inconnu()
+    {
+        // Avant : « +nom » triait par nom (200) ; la grammaire n'a que « - » (contrat-api.md), la référence refuse.
+        Probleme(Appeler("GET", "/api/data/reservations/Salle", "awa", parametres: new() { ["sort"] = "+nom" }), 400, "bad-request");
+        Probleme(Appeler("GET", "/api/data/reservations/Salle", "awa", parametres: new() { ["sort"] = "nom,+capacite" }), 400, "bad-request");
+        Assert.Equal(200, Appeler("GET", "/api/data/reservations/Salle", "awa", parametres: new() { ["sort"] = " -nom" }).Statut);
+    }
+
+    [Fact]
+    public void Un_identifiant_se_compare_tel_quel()
+    {
+        // Avant : une autre écriture du même UUID (majuscules, sans tirets, accolades) désignait l'enregistrement
+        // (Guid.TryParse) ; la référence compare les chaînes (identifiants opaques, contrat-api.md).
+        var id = IdSalle("Baobab");
+        Assert.Equal(200, Appeler("GET", $"/api/data/reservations/Salle/{id}", "awa").Statut);
+        foreach (var autre in new[] { id.ToUpperInvariant(), id.Replace("-", ""), "{" + id + "}", "(" + id + ")" })
+            Probleme(Appeler("GET", $"/api/data/reservations/Salle/{Uri.EscapeDataString(autre)}", "awa"), 404, "not-found");
+        var r = Appeler("POST", "/api/data/reservations/Salle", "fatou", $$"""{"nom":"Copie","capacite":3,"type":"{{IdType().ToUpperInvariant()}}"}""");
+        Probleme(r, 422, "validation");
+        Assert.Equal("reference", r.Json!["errors"]![0]!["code"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void La_somme_d_un_decimal_se_sert_a_l_echelle_de_sa_colonne()
+    {
+        // Avant : 2.5 sous une colonne d'échelle 0 (duree, calculée, décimal sans échelle) ; la référence sert 3.
+        var salle = IdSalle("Fromager");
+        foreach (var jour in new[] { "12", "13" })
+            Assert.Equal(201, Appeler("POST", "/api/data/reservations/Reservation", "awa",
+                $$"""{"objet":"Quart d'heure","debut":"2027-04-{{jour}}T09:00:00Z","fin":"2027-04-{{jour}}T10:15:00Z","salle":"{{salle}}"}""").Statut);
+        var r = Appeler("GET", "/api/data/reservations/Reservation/aggregate", "awa", parametres: new()
+        {
+            ["measure"] = "sum:duree,avg:duree,max:duree",
+            ["filter"] = """{"==":[{"var":"objet"},"Quart d'heure"]}""",
+        });
+        Assert.Equal(200, r.Statut);
+        Assert.Equal(0, r.Json!["columns"]![0]!["scale"]!.GetValue<int>());
+        var rangee = r.Json["rows"]![0]!;
+        Assert.Equal("3", rangee["sum:duree"]!.ToJsonString());
+        Assert.Equal("1.25", rangee["avg:duree"]!.ToJsonString());
+        Assert.Equal("1.25", rangee["max:duree"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void Un_fichier_demande_un_nom_non_vide_et_un_type_admis_tel_quel()
+    {
+        // Avant : nom vide accepté (201) ; IMAGE/PNG et « image/png; charset=x » admis pour accept [image/png] ;
+        // la référence refuse les trois.
+        var png = Convert.ToBase64String(Convert.FromHexString("89504e470d0a1a0a"));
+        Probleme(Appeler("POST", "/api/files", "fatou", $$"""{"name":"","contentType":"image/png","content":"{{png}}"}"""), 400, "bad-request");
+        foreach (var type in new[] { "IMAGE/PNG", "image/png; charset=x", " image/png" })
+        {
+            var r = Appeler("POST", "/api/files", "fatou",
+                $$"""{"name":"a.png","contentType":"{{type}}","content":"{{png}}","entity":"reservations:Salle","attribute":"photo"}""");
+            Probleme(r, 422, "validation");
+            Assert.Equal("format", r.Json!["errors"]![0]!["code"]!.GetValue<string>());
+        }
+        Assert.Equal(201, Appeler("POST", "/api/files", "fatou",
+            $$"""{"name":"a.png","contentType":"image/png","content":"{{png}}","entity":"reservations:Salle","attribute":"photo"}""").Statut);
+    }
+
+    [Fact]
+    public void Un_filtre_imbrique_se_lit_jusqu_a_256_niveaux_comme_un_corps()
+    {
+        // Avant : un filtre au-delà de 64 niveaux était illisible (400), un corps jusqu'à 256 ; la référence lit les deux.
+        static string Imbrique(int n) => string.Concat(Enumerable.Repeat("""{"!":[""", n)) + "true" + string.Concat(Enumerable.Repeat("]}", n));
+        var r = Appeler("GET", "/api/data/reservations/Salle", "awa", parametres: new() { ["filter"] = Imbrique(101) });
+        Assert.Equal(200, r.Statut);
+        Assert.Equal(0, r.Json!["total"]!.GetValue<int>());
+        Assert.True(Appeler("GET", "/api/data/reservations/Salle", "awa", parametres: new() { ["filter"] = Imbrique(126) }).Json!["total"]!.GetValue<int>() > 0);
+        Probleme(Appeler("GET", "/api/data/reservations/Salle", "awa", parametres: new() { ["filter"] = Imbrique(129) }), 400, "bad-request");
+    }
 }

@@ -43,7 +43,10 @@ public static class Valeurs
     /// (docs/contrat-api.md, « Principes »). <see cref="JsonNode.Parse(string, JsonNodeOptions?, JsonDocumentOptions)"/>
     /// accepte le texte mais lève ensuite une exception à la lecture de l'objet. Texte illisible : <see cref="JsonException"/>.
     /// </summary>
-    public static JsonNode? LireNoeud(string texte, int profondeurMax = 64)
+    /// <summary>Profondeur d'imbrication admise d'un JSON reçu (objets et tableaux) : au-delà, illisible (contrat-api.md, « Principes »).</summary>
+    public const int ProfondeurMax = 256;
+
+    public static JsonNode? LireNoeud(string texte, int profondeurMax = ProfondeurMax)
     {
         using var document = JsonDocument.Parse(texte, new JsonDocumentOptions { MaxDepth = profondeurMax });
         return Noeud(document.RootElement);
