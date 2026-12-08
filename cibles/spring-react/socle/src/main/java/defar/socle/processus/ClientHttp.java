@@ -42,8 +42,15 @@ final class ClientHttp {
     private record Jeton(String valeur, long expireA) {
     }
 
-    /** Point de jeton en erreur : son statut, ou « injoignable » (à distinguer d'un jeton, qui est aussi un texte). */
-    private record EchecDuJeton(Object valeur) {
+    /**
+     * Point de jeton en erreur : son statut, ou « injoignable » (à distinguer d'un jeton, qui est aussi un texte),
+     * et un motif facultatif (sans valeur de secret).
+     */
+    private record EchecDuJeton(Object valeur, String message) {
+
+        EchecDuJeton(Object valeur) {
+            this(valeur, null);
+        }
     }
 
     private final HttpClient client;
@@ -99,30 +106,57 @@ final class ClientHttp {
             resultat.put("message", "https exigé (" + service.get("config") + "__HTTP_ADMIS=oui pour admettre http)");
             return resultat;
         }
-        HttpRequest.Builder requete = HttpRequest.newBuilder(adresse).header("Idempotency-Key", appel.cle()).header("Accept", "application/json");
-        Map<String, Object> auth = Workflows.objet(service.get("auth"));
-        String genre = String.valueOf(auth.getOrDefault("kind", "none"));
-        switch (genre) {
-            case "bearer" -> requete.header("Authorization", "Bearer " + config(service, "JETON"));
-            case "basic" -> requete.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(
-                    (config(service, "UTILISATEUR") + ":" + config(service, "MOT_DE_PASSE")).getBytes(StandardCharsets.UTF_8)));
-            case "apiKey" -> requete.header(String.valueOf(auth.get("header")), String.valueOf(config(service, "CLE")));
-            case "oauth2ClientCredentials" -> {
-                Object jeton = jeton(service, auth, fin);
-                if (jeton instanceof EchecDuJeton echec) {
-                    resultat.put("jeton", echec.valeur());
-                    return resultat;
+        // Requête construite à part : le JDK refuse une valeur d'en-tête à caractère de contrôle (secret terminé par
+        // \r d'un fichier .env) ou une adresse sans hôte en citant la valeur ; ce message n'est jamais repris.
+        HttpRequest.Builder requete;
+        String enCours = "adresse du service (" + service.get("config") + "__URL)";
+        try {
+            requete = HttpRequest.newBuilder(adresse);
+            enCours = "en-tête Idempotency-Key";
+            requete.header("Idempotency-Key", appel.cle()).header("Accept", "application/json");
+            Map<String, Object> auth = Workflows.objet(service.get("auth"));
+            String genre = String.valueOf(auth.getOrDefault("kind", "none"));
+            switch (genre) {
+                case "bearer" -> {
+                    enCours = "en-tête d'authentification (" + service.get("config") + "__JETON)";
+                    requete.header("Authorization", "Bearer " + config(service, "JETON"));
                 }
-                requete.header("Authorization", "Bearer " + jeton);
+                case "basic" -> {
+                    enCours = "en-tête d'authentification (" + service.get("config") + "__UTILISATEUR, __MOT_DE_PASSE)";
+                    requete.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(
+                            (config(service, "UTILISATEUR") + ":" + config(service, "MOT_DE_PASSE")).getBytes(StandardCharsets.UTF_8)));
+                }
+                case "apiKey" -> {
+                    enCours = "en-tête d'authentification " + auth.get("header") + " (" + service.get("config") + "__CLE)";
+                    requete.header(String.valueOf(auth.get("header")), String.valueOf(config(service, "CLE")));
+                }
+                case "oauth2ClientCredentials" -> {
+                    Object jeton = jeton(service, auth, fin);
+                    if (jeton instanceof EchecDuJeton echec) {
+                        resultat.put("jeton", echec.valeur());
+                        if (echec.message() != null) {
+                            resultat.put("message", echec.message());
+                        }
+                        return resultat;
+                    }
+                    enCours = "en-tête d'authentification (jeton rendu par le point de jeton)";
+                    requete.header("Authorization", "Bearer " + jeton);
+                }
+                default -> {
+                }
             }
-            default -> {
+            enCours = "méthode " + appel.methode();
+            if (appel.corps() != null) {
+                requete.header("Content-Type", "application/json");
+                requete.method(appel.methode(), HttpRequest.BodyPublishers.ofString(Json.ecrire(appel.corps()), StandardCharsets.UTF_8));
+            } else {
+                requete.method(appel.methode(), HttpRequest.BodyPublishers.noBody());
             }
-        }
-        if (appel.corps() != null) {
-            requete.header("Content-Type", "application/json");
-            requete.method(appel.methode(), HttpRequest.BodyPublishers.ofString(Json.ecrire(appel.corps()), StandardCharsets.UTF_8));
-        } else {
-            requete.method(appel.methode(), HttpRequest.BodyPublishers.noBody());
+        } catch (IllegalArgumentException e) {
+            resultat.clear();
+            resultat.put("reseau", true);
+            resultat.put("message", enCours + " invalide : rien n'est envoyé");
+            return resultat;
         }
         long ms = reste(fin);
         if (ms <= 0) {
@@ -221,6 +255,10 @@ final class ClientHttp {
         }
         if (url == null) {
             return new EchecDuJeton("injoignable");
+        }
+        if (!url.regionMatches(true, 0, "https:", 0, 6) && !"oui".equals(config(service, "HTTP_ADMIS"))) {
+            // Le secret du client ne part jamais en clair (conception, 8.6 : https exigé en production).
+            return new EchecDuJeton("injoignable", "https exigé pour le point de jeton (" + service.get("config") + "__HTTP_ADMIS=oui pour admettre http)");
         }
         String id = config(service, "CLIENT_ID");
         String secret = config(service, "CLIENT_SECRET");

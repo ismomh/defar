@@ -2,7 +2,7 @@
   "$schema": "https://fabrique.local/schemas/module/v1.json",
   "name": "conges",
   "label": "Congés",
-  "description": "Demandes de congés, circuit de validation, soldes de congé annuel et absences.",
+  "description": "Demandes de congés, circuit de validation, soldes de congé annuel et absences ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH.",
   "version": "0.1.0",
   "features": [
     "saisir-demandes",
@@ -27,6 +27,20 @@
       "uses": [
         "elementTypes.workflow",
         "rules.awaitingDecision"
+      ]
+    },
+    {
+      "module": "planification",
+      "version": "^1.0",
+      "uses": [
+        "elementTypes.job"
+      ]
+    },
+    {
+      "module": "integrations",
+      "version": "^1.0",
+      "uses": [
+        "elementTypes.service"
       ]
     }
   ],

@@ -2,7 +2,7 @@
   "$schema": "https://fabrique.local/schemas/app/v1.json",
   "name": "conges",
   "label": "Gestion des congés",
-  "description": "Demandes de congés des agents d'une direction : saisie, calcul des jours ouvrés, contrôle du solde de congé annuel, validation par le chef de service et, au-delà de 10 jours ouvrés, par la DRH ; tableau de bord des absences du mois.",
+  "description": "Demandes de congés des agents d'une direction : saisie, calcul des jours ouvrés, contrôle du solde de congé annuel, validation par le chef de service et, au-delà de 10 jours ouvrés, par la DRH ; tableau de bord des absences du mois ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH de la direction.",
   "version": "0.1.0",
   "target": {
     "generator": "spring-react"
@@ -23,6 +23,14 @@
       {
         "name": "business-lifecycle",
         "version": "^2.0"
+      },
+      {
+        "name": "planification",
+        "version": "^1.0"
+      },
+      {
+        "name": "integrations",
+        "version": "^1.0"
       }
     ]
   },

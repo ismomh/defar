@@ -150,6 +150,46 @@ describe('contrôles dérivés des primitives', () => {
     assert.deepEqual(ko, [`${APPEL} : « fournitures:CommandeEchouee » (onFailure) porte les valeurs de with de même nom (article, quantite)`], rapportControles(bilan));
   });
 
+  test('conges (étape 7) : le droit sur une transition à circuit d\'approbation est celui des approbateurs attendus', async () => {
+    const projet = await chargerProjet(join(racine, 'examples/conges'), { catalogue: CATALOGUE });
+    const { modele, essai } = resoudreProjet(projet);
+    const { implementations } = await chargerImplementations(projet, modele);
+    const jouer = async (alterer = () => {}) => {
+      const moteur = creerMoteur(modele, { implementations, essai });
+      const reinitialiser = moteur.reinitialiser;
+      moteur.reinitialiser = function (...args) { const r = reinitialiser.apply(this, args); alterer(this); return r; };
+      moteur.reinitialiser();
+      return jouerControles({ modele, essai, transport: transportLocal(creerApi(moteur)), familles: ['minuteurs', 'appels'] });
+    };
+    const bilan = await jouer();
+    assert.equal(bilan.ok, true, rapportControles(bilan));
+    assert.deepEqual(bilan.familles.minuteurs, { total: 10, reussis: 10 });
+    assert.deepEqual(bilan.familles.appels, { total: 22, reussis: 22 });
+    const descriptions = bilan.controles.map((c) => c.description);
+    // « valider » n'a pas de rôles : sans la règle des approbateurs, Moussa et Khady, qui ont le droit de
+    // modifier une demande (la leur), auraient dû la valider à blanc sur la demande de Moussa, qu'attend Ibrahima.
+    for (const p of ['awa', 'moussa', 'khady']) assert.ok(descriptions.includes(`${p} : « valider » (émet conges:DemandeValidee) lui est refusée et ne met aucun appel en file`), p);
+    assert.ok(descriptions.includes('ibrahima : la validation à blanc de « valider » (émet conges:DemandeValidee) répond et ne met aucun appel en file'));
+    // Mutation : la validation à blanc met l'appel en file (elle émet l'événement de la transition).
+    const aBlancQuiEmet = (moteur) => {
+      if (moteur.fausse) return;
+      moteur.fausse = true;
+      const original = moteur.verifierTransition;
+      moteur.verifierTransition = function (session, ref, id, transition, corps) {
+        const r = original.call(this, session, ref, id, transition, corps);
+        const t = this.modele.workflows.find((w) => w.entity === ref)?.transitions.find((x) => x.id === transition);
+        const enr = this.magasin.lire(ref, id);
+        if (t && enr) {
+          this.magasin.transaction(() => { for (const a of t.onComplete ?? []) if (a.emit) faits.emettreDepuis(this, a.emit, ref, enr, { profondeur: 0 }); });
+          faits.livrer(this);
+        }
+        return r;
+      };
+    };
+    const ko = echecs(await jouer(aBlancQuiEmet));
+    assert.deepEqual(ko, ['ibrahima : la validation à blanc de « valider » (émet conges:DemandeValidee) répond et ne met aucun appel en file']);
+  });
+
   test('mutation : un appel mis en file avant la validation de la transition est pris en défaut (refus et validation à blanc)', async () => {
     const avantValidation = (moteur) => {
       if (moteur.fausse) return;
@@ -264,11 +304,12 @@ describe('fabrication d\'une application à primitives', () => {
     assert.deepEqual(capacites, ['services/1', 'systemTransitions/1', 'timers/1']);
   });
 
-  test('spring-react ne déclare encore aucune capacité nouvelle : l\'application d\'épreuve y est refusée, jamais verte', async () => {
-    const bon = await fabriquer({ dossierProjet: PROJET, catalogue: CATALOGUE, cible: 'spring-react', sortie: join(temporaire, 'spring-react'), jusquA: 2 });
-    assert.equal(bon.rangs[2].statut, 'échoué');
-    assert.match(bon.rangs[2].resume, /^la cible spring-react ne sait pas exécuter services\/1, systemTransitions\/1, timers\/1/);
-    assert.equal(bon.verdict, 'non conforme');
+  test('spring-react déclare les capacités des primitives et la voie « environnement » (étape 6)', async () => {
+    // La fabrication complète de l'application d'épreuve sur spring-react (Maven, PostgreSQL) est jouée par
+    // l'intégration continue (job spring-react) ; ici, seulement ce que la chaîne lit de la cible.
+    const { default: springReact } = await import('../cibles/spring-react/cible.js');
+    assert.deepEqual(springReact.capacites, ['services/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(springReact.voiesDeConfiguration, ['environnement']);
   });
 
   test('une application qui démarre à l\'essai avec l\'adresse d\'un service est refusée au rang 2 ; une cible à services sans voie de configuration aussi', async () => {

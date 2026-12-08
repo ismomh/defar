@@ -1,9 +1,14 @@
 {
-  "format": "defar-modele/1",
+  "format": "defar-modele/2",
+  "capabilities": [
+    "services/1",
+    "systemTransitions/1",
+    "timers/1"
+  ],
   "app": {
     "name": "conges",
     "label": "Gestion des congés",
-    "description": "Demandes de congés des agents d'une direction : saisie, calcul des jours ouvrés, contrôle du solde de congé annuel, validation par le chef de service et, au-delà de 10 jours ouvrés, par la DRH ; tableau de bord des absences du mois.",
+    "description": "Demandes de congés des agents d'une direction : saisie, calcul des jours ouvrés, contrôle du solde de congé annuel, validation par le chef de service et, au-delà de 10 jours ouvrés, par la DRH ; tableau de bord des absences du mois ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH de la direction.",
     "version": "0.1.0",
     "locale": {
       "language": "fr",
@@ -26,7 +31,7 @@
     "conges": {
       "name": "conges",
       "label": "Congés",
-      "description": "Demandes de congés, circuit de validation, soldes de congé annuel et absences.",
+      "description": "Demandes de congés, circuit de validation, soldes de congé annuel et absences ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH.",
       "version": "0.1.0",
       "origin": "local"
     },
@@ -42,6 +47,20 @@
       "label": "Cycle de vie métier",
       "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
       "version": "2.1.0",
+      "origin": "catalog"
+    },
+    "planification": {
+      "name": "planification",
+      "label": "Planification",
+      "description": "Module du catalogue : type d'élément « job » (traitement planifié), traduit en minuteurs, primitive du noyau (docs/conception-primitives.md, section 7).",
+      "version": "1.0.0",
+      "origin": "catalog"
+    },
+    "integrations": {
+      "name": "integrations",
+      "label": "Intégrations",
+      "description": "Module du catalogue : type d'élément « service » (service externe appelé par l'application), traduit en service, primitive du noyau ; les appels sont faits par la réaction callService des abonnements (docs/conception-primitives.md, section 8).",
+      "version": "1.0.0",
       "origin": "catalog"
     }
   },
@@ -463,6 +482,15 @@
           "multiline": true,
           "maxLength": 1000
         },
+        "referenceSirh": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "referenceSirh",
+          "label": "Référence SIRH",
+          "description": "Référence de l'absence rendue par le SIRH de la direction quand il accepte la déclaration.",
+          "readOnly": true,
+          "maxLength": 50
+        },
         "intitule": {
           "kind": "attribute",
           "type": "text",
@@ -746,6 +774,38 @@
           },
           {
             "today": []
+          }
+        ]
+      }
+    },
+    "conges:brouillonsPerimes": {
+      "module": "conges",
+      "name": "brouillonsPerimes",
+      "feature": "conges:saisir-demandes",
+      "usage": "filter",
+      "entity": "conges:DemandeConge",
+      "label": "Brouillons dont la date de début est passée",
+      "description": "Demande en brouillon dont la date de début est strictement antérieure à aujourd'hui : un brouillon qui commence aujourd'hui n'est pas encore périmé.",
+      "kind": "expr",
+      "expr": {
+        "and": [
+          {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "BROUILLON"
+            ]
+          },
+          {
+            "<": [
+              {
+                "var": "dateDebut"
+              },
+              {
+                "today": []
+              }
+            ]
           }
         ]
       }
@@ -1150,7 +1210,7 @@
       "module": "conges",
       "name": "valider-demandes",
       "label": "Valider les demandes",
-      "description": "Valider ou refuser (avec motif) les demandes qui attendent sa décision ; suivre les demandes de son périmètre.",
+      "description": "Valider ou refuser (avec motif) les demandes qui attendent sa décision ; suivre les demandes de son périmètre ; déclarer au SIRH les demandes validées et prévenir la DRH d'une déclaration échouée.",
       "screens": [
         "conges:demande-fiche",
         "conges:demande-service-list",
@@ -1174,7 +1234,18 @@
           "feature": "conges:valider-demandes"
         }
       ],
-      "api": []
+      "api": [
+        {
+          "id": "conges:ranger-reference-sirh",
+          "label": "Ranger la référence du SIRH",
+          "operation": "update",
+          "entity": "conges:DemandeConge",
+          "fields": [
+            "referenceSirh"
+          ],
+          "visibility": "internal"
+        }
+      ]
     },
     "conges:gerer-soldes": {
       "module": "conges",
@@ -2472,6 +2543,9 @@
                 },
                 "template": "conges:demande-validee"
               }
+            },
+            {
+              "emit": "conges:DemandeValidee"
             }
           ]
         },
@@ -2516,6 +2590,19 @@
           "requires": [],
           "approval": null,
           "onComplete": []
+        },
+        {
+          "id": "classer",
+          "label": "Classer sans suite",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "ANNULEE",
+          "system": true,
+          "roles": [],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
         }
       ],
       "approvals": {
@@ -2555,6 +2642,95 @@
     }
   ],
   "events": {
+    "conges:DemandePerimee": {
+      "module": "conges",
+      "name": "DemandePerimee",
+      "label": "Demande périmée",
+      "description": "Un brouillon dont la date de début est passée, relevé par le classement de nuit.",
+      "version": 1,
+      "entity": "conges:DemandeConge",
+      "payload": {
+        "dateDebut": {
+          "type": "date",
+          "from": "dateDebut"
+        }
+      },
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    },
+    "conges:DemandeValidee": {
+      "module": "conges",
+      "name": "DemandeValidee",
+      "label": "Demande validée",
+      "description": "Une demande a franchi tout le circuit de validation.",
+      "version": 1,
+      "entity": "conges:DemandeConge",
+      "payload": {
+        "agent": {
+          "type": "text",
+          "from": "agent",
+          "required": true,
+          "description": "Matricule de l'agent (clé métier)"
+        },
+        "type": {
+          "type": "enum",
+          "from": "type",
+          "required": true
+        },
+        "dateDebut": {
+          "type": "date",
+          "from": "dateDebut",
+          "required": true
+        },
+        "dateFin": {
+          "type": "date",
+          "from": "dateFin",
+          "required": true
+        }
+      },
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    },
+    "conges:AbsenceDeclaree": {
+      "module": "conges",
+      "name": "AbsenceDeclaree",
+      "label": "Absence déclarée au SIRH",
+      "description": "Le SIRH a accepté la déclaration de l'absence et rendu sa référence.",
+      "version": 1,
+      "entity": "conges:DemandeConge",
+      "payload": {
+        "referenceSirh": {
+          "type": "text"
+        }
+      },
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    },
+    "conges:DeclarationAbsenceEchouee": {
+      "module": "conges",
+      "name": "DeclarationAbsenceEchouee",
+      "label": "Déclaration au SIRH échouée",
+      "description": "Le SIRH a refusé la déclaration, ou est resté indisponible après toutes les tentatives.",
+      "version": 1,
+      "entity": "conges:DemandeConge",
+      "payload": {
+        "matricule": {
+          "type": "text"
+        },
+        "debut": {
+          "type": "date"
+        },
+        "fin": {
+          "type": "date"
+        }
+      },
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    },
     "rh-socle:AgentParti": {
       "module": "rh-socle",
       "name": "AgentParti",
@@ -2580,7 +2756,176 @@
       "external": false
     }
   },
-  "subscriptions": [],
+  "subscriptions": [
+    {
+      "id": "conges:classer-brouillon-perime",
+      "module": "conges",
+      "feature": "conges:saisir-demandes",
+      "label": "Classer sans suite un brouillon périmé",
+      "event": "conges:DemandePerimee",
+      "reaction": {
+        "transition": "classer"
+      }
+    },
+    {
+      "id": "conges:declarer-absence-sirh",
+      "module": "conges",
+      "feature": "conges:valider-demandes",
+      "label": "Déclarer l'absence au SIRH",
+      "event": "conges:DemandeValidee",
+      "reaction": {
+        "callService": {
+          "service": "conges:sirh",
+          "operation": "declarerAbsence",
+          "with": {
+            "matricule": {
+              "var": "agent"
+            },
+            "debut": {
+              "var": "dateDebut"
+            },
+            "fin": {
+              "var": "dateFin"
+            },
+            "nature": {
+              "var": "type"
+            }
+          },
+          "onSuccess": {
+            "emit": "conges:AbsenceDeclaree",
+            "payload": {
+              "referenceSirh": "/reference"
+            }
+          },
+          "onFailure": {
+            "emit": "conges:DeclarationAbsenceEchouee"
+          }
+        }
+      }
+    },
+    {
+      "id": "conges:ranger-reference-sirh",
+      "module": "conges",
+      "feature": "conges:valider-demandes",
+      "label": "Ranger la référence du SIRH sur la demande",
+      "event": "conges:AbsenceDeclaree",
+      "reaction": {
+        "callApi": "conges:ranger-reference-sirh"
+      }
+    },
+    {
+      "id": "conges:prevenir-drh-declaration",
+      "module": "conges",
+      "feature": "conges:valider-demandes",
+      "label": "Prévenir la DRH d'une déclaration échouée",
+      "event": "conges:DeclarationAbsenceEchouee",
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "conges:drh"
+          },
+          "template": "conges:declaration-sirh-echouee"
+        }
+      }
+    }
+  ],
+  "timers": [
+    {
+      "id": "conges:saisir-demandes/classement",
+      "module": "conges",
+      "feature": "conges:saisir-demandes",
+      "label": "Classer les brouillons périmés",
+      "description": "Chaque nuit, un brouillon dont la date de début est passée est classé sans suite.",
+      "schedule": {
+        "frequency": "daily",
+        "at": "02:00"
+      },
+      "emit": "conges:DemandePerimee",
+      "forEach": {
+        "entity": "conges:DemandeConge",
+        "filter": "conges:brouillonsPerimes"
+      },
+      "fingerprint": "sha256:12817497400c88abbae8daf3cb5ebbbd9812536dd3bfb1a8864ec50c08094655",
+      "origin": {
+        "type": "planification:job",
+        "version": 1,
+        "element": "conges:saisir-demandes/classement"
+      }
+    }
+  ],
+  "services": {
+    "conges:sirh": {
+      "id": "conges:sirh",
+      "module": "conges",
+      "feature": "conges:valider-demandes",
+      "label": "SIRH de la direction",
+      "description": "Système d'information des ressources humaines : reçoit la déclaration des absences validées et rend leur référence.",
+      "config": "DEFAR_SERVICE__CONGES__SIRH",
+      "auth": {
+        "kind": "oauth2ClientCredentials",
+        "tokenUrl": "https://sirh.example/oauth/token"
+      },
+      "timeout": "PT10S",
+      "retries": 5,
+      "operations": {
+        "declarerAbsence": {
+          "method": "POST",
+          "path": "/absences",
+          "pathParams": [],
+          "queryParams": [],
+          "body": {
+            "type": "object",
+            "required": [
+              "matricule",
+              "debut",
+              "fin"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "matricule": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "debut": {
+                "type": "string",
+                "format": "date"
+              },
+              "fin": {
+                "type": "string",
+                "format": "date"
+              },
+              "nature": {
+                "type": "string",
+                "enum": [
+                  "ANNUEL",
+                  "MALADIE",
+                  "EXCEPTIONNEL"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 201,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "reference": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "origin": {
+        "type": "integrations:service",
+        "version": 1,
+        "element": "conges:valider-demandes/sirh",
+        "contract": "sha256:d199e1c1e8d27f995e5386a32244c20d72598f8e82f47211c5c27ec8e5ca386d"
+      }
+    }
+  },
   "notifications": {
     "approval-requested": {
       "id": "approval-requested",
@@ -2637,6 +2982,19 @@
       "subject": "Votre demande de congé du {{dateDebut}} au {{dateFin}} est refusée",
       "body": "Motif : {{motifRefus}}.",
       "screen": "conges:demande-detail"
+    },
+    "conges:declaration-sirh-echouee": {
+      "module": "conges",
+      "id": "declaration-sirh-echouee",
+      "label": "Déclaration au SIRH échouée",
+      "entity": null,
+      "event": "conges:DeclarationAbsenceEchouee",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "La déclaration au SIRH de l'absence de {{matricule}} a échoué",
+      "body": "La déclaration au SIRH de l'absence de {{matricule}} du {{debut}} au {{fin}} a échoué ; elle reste dans la file des appels en échec.",
+      "screen": null
     }
   },
   "elements": [],

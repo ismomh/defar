@@ -184,7 +184,7 @@ describe('nom des variables de configuration (section 8.4)', () => {
 });
 
 describe('applications de référence', () => {
-  for (const app of ['gestion-salles', 'suivi-achats', 'conges']) {
+  for (const app of ['gestion-salles', 'suivi-achats']) {
     test(`${app} : defar-modele/1, identique octet pour octet au modèle livré à spring-react`, async () => {
       const projet = await chargerProjet(join(racine, 'examples', app), { catalogue: CATALOGUE });
       const { anomalies } = verifierProjet(projet);
@@ -198,4 +198,19 @@ describe('applications de référence', () => {
       assert.equal(`${JSON.stringify(resolu, null, 2)}\n`, livre);
     });
   }
+  // Étape 7 : conges reçoit le classement nocturne et la déclaration au SIRH (section 9) et passe en
+  // defar-modele/2 ; le modèle livré à spring-react a été régénéré (outils/modeles-de-test.sh).
+  test('conges : defar-modele/2 et ses trois capacités, identique octet pour octet au modèle livré à spring-react', async () => {
+    const projet = await chargerProjet(join(racine, 'examples', 'conges'), { catalogue: CATALOGUE });
+    const { anomalies } = verifierProjet(projet);
+    assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
+    const resolu = resoudreProjet(projet).modele;
+    assert.equal(resolu.format, 'defar-modele/2');
+    assert.deepEqual(resolu.capabilities, ['services/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(resolu.timers.map((t) => t.id), ['conges:saisir-demandes/classement']);
+    assert.deepEqual(Object.keys(resolu.services), ['conges:sirh']);
+    for (const dossier of ['cibles/spring-react/applications/conges/src/main/resources/defar', 'cibles/spring-react/socle/src/test/resources/defar/conges']) {
+      assert.equal(`${JSON.stringify(resolu, null, 2)}\n`, readFileSync(join(racine, dossier, 'modele.json'), 'utf8'), dossier);
+    }
+  });
 });

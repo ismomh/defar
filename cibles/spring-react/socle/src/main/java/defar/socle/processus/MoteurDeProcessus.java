@@ -178,9 +178,13 @@ public final class MoteurDeProcessus implements Processus {
             minuteurs.passer();
             try {
                 appels.reprendreLesBauxExpires();
+            } catch (RuntimeException e) {
+                JOURNAL.warn("Appels sortants : reprise des baux expirés interrompue, reprise au passage suivant", e);
+            }
+            try {
                 appels.purger(conservationDesAppelsMs);
             } catch (RuntimeException e) {
-                JOURNAL.warn("Appels sortants : baux expirés ou purge interrompus, repris au passage suivant", e);
+                JOURNAL.warn("Appels sortants : purge interrompue, reprise au passage suivant", e);
             }
         }
         evenements.livrerTout();

@@ -1,7 +1,8 @@
 # Cible `spring-react`
 
 La cible `spring-react` est un **socle** qui exécute le modèle résolu d'une application (format
-« defar-modele/1 ») sur Spring Boot 4.2, Java 21 et PostgreSQL 16. Elle ne génère pas de code par
+« defar-modele/1 », ou « defar-modele/2 » quand le modèle requiert des primitives : minuteurs, appels sortants,
+transitions système) sur Spring Boot 4.2, Java 21 et PostgreSQL 16. Elle ne génère pas de code par
 application : une application fabriquée est un petit projet Maven qui dépend du socle et lui apporte son
 modèle, ses migrations de base, les implémentations de ses parties « à implémenter » et l'interface web
 construite. Son comportement est celui du moteur de référence (`src/execution/`), dont le socle est un
@@ -30,12 +31,13 @@ Une application fabriquée range son modèle résolu dans `src/main/resources/de
 | Paquetage | Rôle |
 |---|---|
 | `defar.socle.json` | valeurs JSON du socle : tout nombre est un décimal exact |
-| `defar.socle.modele` | modèle résolu chargé en objets immuables (`ChargeurModele`, `Modele`) |
+| `defar.socle.modele` | modèle résolu chargé en objets immuables (`ChargeurModele`, `Modele`) ; `/1` et `/2` |
+| `defar.socle.primitives` | bibliothèque pure des primitives, figée par les vecteurs `minuteurs.json` et `services.json` : échéances (`Echeances`), construction d'une requête sortante (`RequeteSortante`), simulateur, catégories et issues, conversion des réponses (`Reponses`), sous-ensemble de JSON Schema et motifs admis (`SchemaJson`) |
 | `defar.socle.expressions` | évaluateur des expressions de [`docs/expressions.md`](../expressions.md) |
 | `defar.socle.donnees` | schéma PostgreSQL déduit du modèle, traduction des filtres en SQL paramétré, magasin |
 | `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, erreurs RFC 9457 |
 | `defar.socle.api` | routes de [`docs/contrat-api.md`](../contrat-api.md) (`Routeur`), méta `defar-meta/1`, habillage HTTP (`ControleurApi`), sonde `/sante` |
-| `defar.socle.processus` | workflow (transitions, circuits d'approbation, délais, relances, escalades, tâches), événements (journal transactionnel, livraison après la transaction, réactions), notifications, reprise périodique |
+| `defar.socle.processus` | workflow (transitions, circuits d'approbation, délais, relances, escalades, tâches), événements (journal transactionnel, livraison après la transaction, réactions), notifications, reprise périodique, minuteurs (`Minuteurs`), file des appels sortants (`Appels`), expéditeur et client HTTP (`Expediteur`, `ClientHttp`), configuration des services (`ConfigurationDesServices`) |
 | `defar.socle.ilots` | interfaces des parties « à implémenter » et leur recensement |
 | `defar.socle.securite` | serveur de ressources OIDC (jeton porteur), identité lue dans le jeton, réponses `401`, CORS, en-têtes de sécurité, garde du mode essai |
 | `defar.socle.migrations` | migrations Flyway écrites depuis le modèle (`Migration`, `OutilMigrations`), vérification de la base au démarrage |
@@ -58,8 +60,17 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
   délais, relances et escalades (`POST /api/essai/horloge` à l'essai, `ReprisePeriodique` en production,
   propriété `defar.processus.reprise`, une minute par défaut). Tâches : `/api/tasks` et `/api/tasks/count`.
 - **Événements** (`defar_evenement`) : écrits dans la transaction de l'action qui les émet (`emit`,
-  `lifecycle`, `onComplete`), livrés **après** elle, un événement par transaction, jusqu'au repos (500 au
-  plus par livraison). Chaque réaction (`notify`, `create`, `callApi`, îlot `IlotReaction`) s'exécute
+  `lifecycle`, `onComplete`, minuteur, résultat d'un appel sortant), livrés **après** elle, un événement par
+  transaction. Chaque événement porte une **profondeur** (colonne `profondeur`) : 0 pour une action, un
+  minuteur ou un tiers, + 1 pour ce qu'émet une réaction ; au-delà de 32, il n'est pas livré et l'échec
+  `chaine-trop-longue` est consigné (`abonnement` nul). À l'essai, la livraison va jusqu'au repos, puis joue
+  les tentatives d'appel dues contre le simulateur (500 au plus par requête, au-delà erreur `500`, les appels
+  restant dans la file). En production, la livraison qui suit une action est **bornée** : les événements émis
+  sur ce fil, leurs descendants, et avant chacun les événements en attente plus anciens du même
+  enregistrement ; une erreur n'en remonte jamais (l'action est acquise) et la reprise périodique livre le
+  reste. Une erreur transitoire de la base (SQLSTATE `40001`, `40P01`, `57P01`, classe `08`) annule toute la
+  livraison de l'événement, qui est repris. Chaque réaction (`notify`, `create`, `callApi`, `callService`,
+  `transition`, îlot `IlotReaction`) s'exécute
   derrière un point de reprise : son échec annule ses seules écritures et est consigné (`defar_echec`),
   l'événement est tout de même tenu pour livré. Un seul livreur à la fois, toutes instances confondues
   (verrou consultatif de transaction `pg_advisory_xact_lock`, même clé que `dotnet-react`) : celui qui attend
@@ -74,6 +85,71 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
   `/api/notifications`, `/count`, `/{id}/read`.
 - **API déclarées** : `/api/services/…` (opérations du modèle, et `custom` par un îlot `IlotApi`, dans une
   transaction suivie de la livraison des événements) et `/api/external/…`.
+
+## Minuteurs et appels sortants
+
+Portage de `src/execution/minuteurs.js`, `appels.js` et de la partie primitives d'`evenements.js`
+([`docs/execution.md`](../execution.md), « Minuteurs », « Appels sortants », « Passage à l'essai ») ; la
+bibliothèque pure (`defar.socle.primitives`) rejoue les vecteurs `tests/vecteurs/minuteurs.json` et
+`services.json` (`VecteursMinuteursTest`, `VecteursServicesTest`).
+
+- **Chargement** : `ChargeurModele` accepte `defar-modele/1` et `defar-modele/2` ; en `/2`, `capabilities` est
+  obligatoire et toute capacité autre que `services/1`, `systemTransitions/1`, `timers/1` arrête le démarrage
+  (« le socle ne sait pas exécuter … ») ; une rubrique inconnue est refusée dans les deux formats, comme un
+  motif d'un schéma de service hors des motifs admis. La cible déclare ces trois capacités et la voie de
+  configuration `environnement` (`cible.js`).
+- **Minuteurs** (`defar_minuteur` : `id`, `empreinte`, `derniere`, `executions`) : initialisés au démarrage
+  en production (`InstallationDesMinuteurs`) et à chaque réinitialisation à l'essai, par
+  `INSERT … ON CONFLICT DO NOTHING` (dernière échéance passée, sans exécution) : deux instances qui démarrent
+  ensemble n'en écrivent qu'un. Le passage (reprise périodique, `POST /api/essai/horloge`) prend chaque
+  minuteur dans **sa propre transaction** par `FOR UPDATE SKIP LOCKED` : un minuteur tenu ailleurs est laissé
+  au passage suivant, si bien qu'une échéance n'est exécutée qu'une fois ; les échéances manquées sont
+  fusionnées en une exécution, une empreinte changée repart sans exécution. L'exécution (un événement, ou un
+  par enregistrement vivant retenu par la règle `forEach`, lu sans droits, 10 000 au plus) est derrière un
+  point de reprise : en échec, elle est consignée (`defar_echec.minuteur`) et consomme l'échéance ; une
+  erreur transitoire de la base annule tout et l'échéance est reprise. Horloge : celle de l'application à
+  l'essai, **celle de la base** (`now()`) en production, pour que des machines aux horloges décalées
+  s'accordent ; l'exécution entière (règle `forEach`, `from`, horodatage des événements) voit l'instant du
+  passage ainsi lu (`Moteur.aLInstant`), pas l'horloge de la machine. À l'essai seulement, une horloge ramenée en arrière recale les minuteurs.
+- **Appels sortants** : la réaction `callService` évalue `with`, construit et contrôle la requête
+  (`parametre-invalide` sinon) et l'écrit dans `defar_appel` (`a_envoyer`, clé
+  `<événement>:<abonnement>`, corps figé), dans la transaction de la réaction. À l'essai, les tentatives
+  vont au **simulateur** (simulations du jeu d'essai, remplacées par opération par `services` de
+  `POST /api/essai/reinitialiser`) ; aucun client HTTP n'est instancié. En production, l'**expéditeur**
+  (`Expediteur`, `SmartLifecycle`, `DEFAR_APPELS_PARALLELES` fils, réveillé après chaque livraison et toutes les
+  15 s) prend un appel dû par `FOR UPDATE SKIP LOCKED` (`en_cours`, tentative + 1, bail = délai du service +
+  30 s, horloge de la base), fait la requête **hors transaction**, puis écrit l'issue par une mise à jour
+  conditionnelle (`tentative` et `en_cours` inchangés) : si le bail a expiré et que l'appel a été repris
+  ailleurs, l'issue est jetée et `onSuccess`/`onFailure` n'est émis qu'une fois. La reprise périodique reprend
+  les baux expirés (tentative interrompue, transitoire ; chaque appel dans sa transaction, si bien qu'un appel en
+  échec n'arrête ni les autres ni la purge) et purge les appels réussis plus vieux que
+  `DEFAR_APPELS_CONSERVATION`. À l'arrêt, une tentative interrompue n'est pas conclue : l'appel reste
+  `en_cours` et la reprise le compte comme interrompu à l'expiration du bail. Un appel resté d'une version
+  précédente du modèle (service, opération ou événement de résultat retiré) passe `failed`
+  (`service-inconnu`, consigné dans `defar_echec`) sans être tenté. À l'essai, deux requêtes simultanées ne
+  font jamais la même tentative : l'appel est relu `FOR UPDATE SKIP LOCKED`, dû, à l'état et à la tentative lus. Chaque tentative est journalisée dans `defar_tentative` (servi par
+  `GET /api/essai/appels`). Délais entre tentatives : 1 min, 5 min, 15 min, 1 h, 4 h ; un échec définitif
+  laisse l'appel `failed` dans la file (dernière erreur, corps figé), jamais rejoué automatiquement.
+- **Client HTTP** (`ClientHttp`, `java.net.http`) : redirections non suivies, délai total de la tentative
+  (jeton compris), `https` exigé sauf `…__HTTP_ADMIS=oui` (pour le service **et** le point de jeton : le
+  secret du client ne part jamais en clair), requête construite à l'abri (un secret ou un jeton à caractère de
+  contrôle, une adresse sans hôte donnent une erreur transitoire au motif fixe, sans la valeur), en-têtes `Idempotency-Key` (la même à chaque
+  tentative) et d'authentification (`bearer`, `basic`, `apiKey`, `oauth2ClientCredentials` : jeton gardé en
+  mémoire jusqu'à 60 s avant son expiration, renouvelé sur `401` dans la même tentative, client authentifié
+  par `client_secret_basic` ou `client_secret_post`, portée facultative). Le corps n'est lu que pour un `2xx`,
+  borné à 1 Mo. Aucun en-tête ni secret n'est journalisé (`PrimitivesEnProductionTest.aucunSecretJournalise`).
+- **Configuration** (`ConfigurationDesServices`, lue par l'environnement de Spring, toutes sources) :
+  variables `DEFAR_SERVICE__<MODULE>__<SERVICE>__…` (liste du bon de livraison). En production, une variable
+  obligatoire absente, une valeur à caractère de contrôle, une adresse ou un point de jeton en `http` sans
+  `…__HTTP_ADMIS=oui` arrêtent le démarrage en nommant la variable (jamais sa valeur) ; **à l'essai, une adresse (`…__URL`) non vide arrête
+  le démarrage** : aucun appel ne doit pouvoir sortir.
+- **Transitions système** (`system: true`) : franchies par le système seul (réaction `transition`, minuteur) ;
+  absentes de `_allowed` et du document OpenAPI, refusées à tout utilisateur (`403 transition-forbidden`
+  quand l'état les permettrait).
+- **Routes d'essai** : `GET /api/essai/minuteurs` (`{ id, last, next, runs }`), `GET /api/essai/appels`
+  (une entrée par tentative), `POST /api/essai/reinitialiser` avec `services` (`400` sans rien réinitialiser
+  pour une simulation mal formée) ; `POST /api/essai/horloge` fait le passage : échéances des circuits,
+  recalage, minuteurs, puis livraison avec les tentatives dues.
 
 ## Expressions
 
@@ -471,8 +547,13 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **3** depuis le 7 décembre 2026 :
-  `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration (`-- Tables du système : version 3.`).
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **4** depuis le 8 décembre 2026 :
+  tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
+  `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
+  3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
+  (`-- Tables du système : version 4.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
+  encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
   le 7 décembre 2026) et la passe à la comparaison : une base créée par un socle plus ancien reçoit les
   tables qui lui manquent dans la migration suivante, même si le modèle n'a pas changé.
@@ -569,7 +650,10 @@ détaillées dans le README de l'application fabriquée) :
 | `DEFAR_OIDC_TOLERANCE` | écart d'horloge toléré sur `exp` et `nbf` | `60s` |
 | `DEFAR_CORS_ORIGINES` | origines admises (liste séparée par des virgules) | aucune |
 | `DEFAR_FICHIERS_STOCKAGE`, `DEFAR_FICHIERS_DOSSIER`, `DEFAR_FICHIERS_TAILLE_MAXIMALE` | fichiers en base ou sur disque, dossier partagé, taille admise | `base`, —, `12MB` |
-| `DEFAR_REPRISE` | période du traitement des échéances et événements en attente | `PT1M` |
+| `DEFAR_REPRISE` | période du traitement des échéances, des minuteurs et des événements en attente | `PT1M` |
+| `DEFAR_APPELS_PARALLELES` | fils de l'expéditeur des appels sortants, par instance | `4` |
+| `DEFAR_APPELS_CONSERVATION` | conservation des appels sortants réussis | `P30D` |
+| `DEFAR_SERVICE__<MODULE>__<SERVICE>__URL`, `__JETON`, `__UTILISATEUR`, `__MOT_DE_PASSE`, `__CLE`, `__CLIENT_ID`, `__CLIENT_SECRET`, `__JETON_URL`, `__PORTEE`, `__METHODE`, `__HTTP_ADMIS` | adresse et secrets d'un service, selon son authentification (liste du bon de livraison) ; obligatoires en production, adresse interdite à l'essai | — |
 | `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | délai avant de réécrire dans l'annuaire une personne inchangée | `5m` |
 | `DEFAR_ANNUAIRE_PERSONNES_<n>_LOGIN`, `_LIBELLE`, `_ROLES` | personnes connues de l'annuaire avant de s'être présentées | — |
 | `DEFAR_ANNUAIRE_CONSERVATION` | durée après la dernière connexion au-delà de laquelle une personne est oubliée | sans limite |
@@ -630,7 +714,9 @@ fermée), aucune violation de la politique de contenu.
 - **Plusieurs instances** : la reprise périodique prend un verrou consultatif PostgreSQL
   (`pg_try_advisory_lock`, clé dérivée du nom de l'application) ; une seule instance traite les échéances à
   la fois, les autres passent leur tour. Les événements ne sont livrés que par un livreur à la fois, sous
-  un verrou consultatif de transaction (voir « Processus »). Les fichiers sur disque demandent un dossier partagé. L'annuaire est dans la
+  un verrou consultatif de transaction (voir « Processus »). Un minuteur n'est exécuté qu'une fois par
+  échéance et un appel sortant n'est pris que par une instance (`FOR UPDATE SKIP LOCKED`, bail) : voir
+  « Minuteurs et appels sortants » ; chaque instance a son expéditeur. Les fichiers sur disque demandent un dossier partagé. L'annuaire est dans la
   base (`defar_utilisateur`), donc commun à toutes les instances.
 - **Fichiers** : en base (`defar_fichier.contenu`, par défaut) ou sur disque (`<dossier>/<2 car.>/<id>`,
   écriture dans un fichier temporaire puis renommage atomique). Au-delà de la taille admise : `413`. La taille
@@ -850,6 +936,11 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
   « Conditionnement ») ; le compose a été validé contre le schéma compose-spec. Keycloak en HTTPS derrière un
   mandataire : seulement le mode dev en HTTP sur 127.0.0.1.
 
+- Minuteurs et appels sortants : la ponctualité dépend de la reprise périodique (`DEFAR_REPRISE`, une minute)
+  et un appel est envoyé « au moins une fois » (un service qui ignore `Idempotency-Key` peut recevoir un
+  doublon). La lecture synchrone d'un service est hors du champ. Les appels en échec définitif restent dans
+  `defar_appel` sans écran d'exploitation : on les lit et les traite en SQL.
+
 ## Construire et vérifier
 
 ```sh
@@ -874,7 +965,13 @@ cibles/spring-react/outils/essai-conges.sh                    # http://127.0.0.1
 npm run scenarios -- examples/conges --catalogue examples/catalogue --url http://127.0.0.1:18203
 cibles/spring-react/outils/comparer-avec-reference.sh         # mêmes requêtes aux deux serveurs, écarts classés
 cibles/spring-react/outils/comparer-avec-reference.sh --projet conges   # idem sur conges (ou suivi-achats)
+npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --cible spring-react --sortie build/epreuve
 ```
+
+L'application d'épreuve des primitives (`examples/epreuve-primitives`, modèle `/2`) se fabrique comme les
+autres ; les tests du socle `PrimitivesEnProductionTest` (deux moteurs de production sur une base),
+`PrimitivesALEssaiTest`, `ClientHttpTest` et `MigrationTest` (mise à niveau d'une base en version 3)
+couvrent ce que la chaîne de fabrication, qui ne joue qu'une application à l'essai, ne voit pas.
 
 Migrations de bout en bout (dossier temporaire, base neuve, tout est effacé à la fin) :
 

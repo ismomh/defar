@@ -39,14 +39,14 @@ const PROPOSITION = {
 };
 
 describe('menu latéral (wf-sidebar)', () => {
-  const projet = { validation: { erreurs: 0, avertissements: 2 }, besoin: { exigences: 15, hypotheses: 19, aConfirmer: 19 }, brouillon: { id: 'b1', etapes: 2 } };
+  const projet = { validation: { erreurs: 0, avertissements: 2 }, besoin: { exigences: 18, hypotheses: 22, aConfirmer: 21 }, brouillon: { id: 'b1', etapes: 2 } };
   const propositions = [{ statut: 'en attente' }, { statut: 'en attente' }, { statut: 'acceptée' }];
 
   test('groupes, icônes, liens et compteurs réels ; l\'entrée active est marquée', () => {
     assert.deepEqual(json(S.itemsMenu({ projet, propositions, conversation: { statut: 'en cours' }, vue: 'revue' })), [
       '# Projet',
       '[grid]Vue d\'ensemble@#/',
-      '[list-check]Besoin@#/besoin{19 à confirmer}',
+      '[list-check]Besoin@#/besoin{21 à confirmer}',
       '[warning]Anomalies@#/anomalies{2}',
       '# Modèle',
       '[box]Objets gérés@#/modele/objets{0}',
@@ -429,7 +429,7 @@ describe('API servie à la page', () => {
     const { studio, appeler } = await ouvrir('resume-conges', 'conges');
     try {
       const { corps } = await appeler('GET', '/api/projet');
-      assert.deepEqual(corps.besoin, { exigences: 15, hypotheses: 19, aConfirmer: 19 });
+      assert.deepEqual(corps.besoin, { exigences: 18, hypotheses: 22, aConfirmer: 21 });
       assert.equal(corps.brouillon, null);
       assert.ok(corps.modules[0].cycles.length >= 1);
       assert.ok(corps.modules[0].cycles.every((c) => c.fonctionnalite && c.label && c.etats > 0));

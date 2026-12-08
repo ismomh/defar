@@ -1444,3 +1444,141 @@ est en pause : rien n'a été touché sous `cibles/dotnet-react/`.
 - Parcours Playwright du client web et parcours Keycloak : non rejoués (aucun changement du client ni de
   l'authentification ; le filtre désactivé touche toutes les requêtes, couvertes par les scénarios et la
   comparaison).
+
+## Primitives d'exécution : minuteurs, appels sortants, transitions système (8 décembre 2026)
+
+Étape 6 de [`docs/conception-primitives.md`](../../docs/conception-primitives.md) (section 19), d'après
+`docs/execution.md` (« Minuteurs », « Appels sortants », « Construction d'une requête sortante »,
+« Simulateur », « Passage à l'essai », profondeur, livraison bornée, SQLSTATE transitoires) et
+`docs/contrat-api.md` (routes d'essai). Décrit dans `docs/cibles/spring-react.md`, « Minuteurs et appels
+sortants ».
+
+### Fait et vérifié
+
+- **Bibliothèque pure** `defar.socle.primitives` : `Echeances` (échéances quotidiennes, hebdomadaires,
+  mensuelles en heure locale résolue comme `ZonedDateTime.of`, intervalles depuis l'époque en UTC ; état,
+  passage, recalage), `RequeteSortante` (encodage RFC 3986, ordre des paramètres, omission des `null`,
+  date-heure en UTC à la milliseconde, nombres sans exposant, dates contrôlées au calendrier), `Reponses`
+  (simulateur, catégorie et issue, table des délais, pointeurs JSON, conversions, corps de plus de 1 Mo),
+  `SchemaJson` (sous-ensemble de JSON Schema, motifs admis traduits pour `java.util.regex`). Rejouée par
+  `VecteursMinuteursTest` (42 cas) et `VecteursServicesTest` (199 cas ; la famille `contrats`, propre à la
+  résolution, n'a pas de sens pour le socle).
+- **Chargeur** : `/1` et `/2` (`capabilities` obligatoire, capacité inconnue refusée, rubrique inconnue
+  refusée, motifs hors sous-ensemble refusés) ; `ChargeurModeleTest`.
+- **Tables du système, version 4** (`Schema.VERSION_SYSTEME`) : `defar_minuteur`, `defar_appel`,
+  `defar_tentative`, `profondeur` sur `defar_evenement`, `defar_echec` aux colonnes `abonnement`, `evenement`,
+  `evenement_id` facultatives et à colonne `minuteur`. `Migration.comparerTable` écrit d'office
+  `ALTER COLUMN … DROP NOT NULL` pour une colonne devenue facultative au même défaut ;
+  `VerificationDeLaBase` signale l'inverse pour les tables du système. Test de mise à niveau
+  `MigrationTest.uneBaseEnVersion3EstMiseANiveauVersLesTablesDesPrimitives` (base en version 3 avec un
+  événement et un échec existants, migration appliquée, base conforme, profondeur 0, échec de minuteur
+  insérable).
+- **Minuteurs** (`processus/Minuteurs.java`), **file des appels** (`Appels.java`), **expéditeur** sur son pool
+  (`Expediteur.java`, `SmartLifecycle`), **client HTTP et OAuth** (`ClientHttp.java`), **configuration**
+  (`ConfigurationDesServices.java`, bean de l'auto-configuration dans tous les modes : refus de démarrer avec
+  une adresse à l'essai, variable obligatoire absente en production), installation des minuteurs au
+  démarrage en production (`InstallationDesMinuteurs.java`), simulations (`JeuEtSimulations.java`).
+- **Événements** : profondeur (32 au plus, `chaine-trop-longue`), réactions `callService` et `transition`,
+  livraison bornée en production (émis du fil, descendants, plus anciens du même enregistrement d'abord),
+  reprise une fois sur erreur transitoire (`ErreursTransitoires` : 40001, 40P01, 57P01, classe 08), boucle
+  livraison/tentatives à l'essai (500 tentatives au plus par requête).
+- **Transitions système** : refusées à toute session d'utilisateur, absentes de `_allowed` et de l'OpenAPI.
+- **Routes d'essai** : `GET /api/essai/minuteurs`, `GET /api/essai/appels`, `services` de
+  `POST /api/essai/reinitialiser` (validé, `400` sans rien réinitialiser), passage par `POST /api/essai/horloge`
+  (`MoteurDeProcessus.echeances` : circuits, recalage, minuteurs, livraison avec tentatives).
+- **Cible** : `capacites: ['services/1', 'systemTransitions/1', 'timers/1']`, `voiesDeConfiguration:
+  ['environnement']`, `demarrer` accepte `configuration.environnement` (contrat de `src/fabrication/cibles.js`) ;
+  gabarit : `DEFAR_APPELS_PARALLELES`, `DEFAR_APPELS_CONSERVATION` (propriétés et README). L'application
+  d'épreuve entre dans le job `spring-react` de `.github/workflows/ci.yml`.
+
+Tests du socle ajoutés :
+
+| Test | Ce qu'il éprouve |
+|---|---|
+| `processus/PrimitivesEnProductionTest` | deux moteurs de production sur un schéma : initialisation simultanée puis une seule exécution par échéance (cinq tours, échéances manquées fusionnées) ; horloges des machines décalées de ±2 min (échéance passée d'1 min 30 selon la base exécutée une fois, échéance à venir non exécutée par l'instance en avance) ; bail expiré pendant la requête (serveur local qui retient la première réponse, seconde instance qui reprend et réussit, réponse tardive jetée : `CommandeConfirmee` une fois, même `Idempotency-Key`) ; aucun secret dans le journal (Logback au niveau DEBUG, messages et piles) ni dans les tables, pour un `503` puis un `401` ; minuteur `forEach` de 800 enregistrements puis une écriture sur l'autre instance qui livre ses propres événements et répond sans livrer les 800, livrés ensuite par la reprise (800 demandes classées) |
+| `processus/ClientHttpTest` | jeton OAuth 2 gardé, renouvelé sur `401` dans la même tentative, second `401` définitif ; `client_secret_basic` et `client_secret_post`, portée ; point de jeton en `404` (définitif) ou injoignable (transitoire, aucune requête au service) ; redirection non suivie ; `https` exigé ; corps lu seulement pour un `2xx` et borné à 1 Mo ; corps illisible ; délai total |
+| `processus/LivraisonTransitoireTest` | erreur transitoire pendant une réaction : livraison reprise une fois ; deux de suite : rien ne remonte, l'événement reste à la reprise périodique, aucun échec consigné |
+| `api/PrimitivesALEssaiTest` | routes d'essai sur l'application d'épreuve : minuteurs initialisés sans exécution, passage, nuits fusionnées, recalage ; appel au simulateur (`503` puis `201` par `services`), journal et clé ; simulations mal formées refusées ; transitions système ni offertes, ni décrites, refusées |
+
+### Contrôles
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle | `mvn -B -o -f cibles/spring-react/pom.xml verify` (`DEFAR_TEST_JDBC_URL` défini) | **1241 tests** du socle (982 au début de l'étape), 0 échec, 0 erreur, 0 ignoré ; 2 de l'application suivi-achats ; BUILD SUCCESS en 1 min 30 |
+| Tests du dépôt | `npm test` | **2477 tests**, 2475 réussis, 0 échec, 2 ignorés |
+| Fabrication | `npm run fabriquer -- examples/<app> --catalogue examples/catalogue --cible spring-react --sortie …` | gestion-salles, suivi-achats, conges, epreuve-primitives : rangs 0 à 5 réussis ; epreuve-primitives 11/11 scénarios, 165 contrôles dont `minuteurs` 20/20, `appels` 18/18, `reference` 20/20 |
+| Comparaison différentielle | `outils/comparer-avec-reference.sh --projet <app>` ; épreuve : application fabriquée et `bin/essayer.js` puis `comparer-reference.mjs` | gestion-salles 5453 requêtes, suivi-achats 13734, conges 7432, epreuve-primitives 450 : aucun écart non expliqué |
+| Modèles `/1` | `node bin/resoudre.js examples/<app> …` puis `cmp` avec le `modele.json` livré à spring-react | octet pour octet identiques (gestion-salles, suivi-achats, conges) |
+| Après les corrections de la relecture | mêmes commandes | socle **1253 tests** (12 de plus), 0 échec, 0 ignoré ; `npm test` 2477 tests, 0 échec, 2 ignorés ; fabrication des quatre applications : rangs 0 à 5 réussis (scénarios 11/11, 22/22, 45/45, 26/26 ; épreuve : `minuteurs` 20/20, `appels` 18/18) ; comparaison différentielle sans écart non expliqué (450, 5453, 13734, 7432 requêtes) ; modèles `/1` identiques |
+
+### Choix
+
+- **Horloge de la base en production** (`SELECT now()`) pour les minuteurs, les baux et les prochaines
+  tentatives : des machines aux horloges décalées s'accordent ; l'horloge de l'application reste celle des
+  données (événements, journaux).
+- **Table `defar_tentative`** à côté de `defar_appel` : le journal des tentatives (`GET /api/essai/appels`)
+  est une ligne par tentative, l'appel une ligne par appel ; purgées ensemble.
+- **Le passage des minuteurs en production** n'a lieu que dans la reprise périodique (verrou consultatif de
+  l'application) ; le verrou de ligne (`FOR UPDATE SKIP LOCKED`) garantit seul une exécution par échéance, même
+  sans ce verrou (c'est ce qu'éprouve le test à deux moteurs).
+- **Expéditeur sans services** : il ne démarre pas de fil.
+- **Point de jeton en `2xx` au corps illisible ou sans `access_token`** : traité comme un point de jeton en
+  `502` (transitoire), la spécification ne le disant pas.
+
+### Pièges
+
+- Un jeton OAuth et le motif « injoignable » étaient tous deux des textes : un point de jeton injoignable
+  faisait envoyer `Authorization: Bearer injoignable` au service. Trouvé par `ClientHttpTest`, corrigé par un
+  type à part (`EchecDuJeton`).
+- Une javadoc contenant `\u{…}` ne compile pas (échappement Unicode de Java lu avant l'analyse) : écrire `\\u{`.
+- `emis` (événements émis sur le fil) doit être vidé quand une transaction de livraison est annulée : sinon la
+  reprise livrerait des identifiants qui n'existent pas.
+- `LivraisonConcurrenteTest` et `EcheancesConcurrentesTest` passent inchangés : le verrou consultatif de
+  livraison reste pris par transaction, la livraison bornée l'emprunte comme la livraison complète.
+
+### Corrections après la relecture de l'étape 6
+
+Chaque défaut reproduit (bancs de la relecture), puis couvert par un test rouge avant la correction et vert
+après (détail : `docs/conception-primitives.md`, section 19) :
+
+- **À l'essai, tentative en double** sous deux requêtes simultanées : `Appels.tenterALEssai` relit l'appel
+  `FOR UPDATE SKIP LOCKED` (dû, état et tentative lus) ; `AppelsALEssaiSimultanesTest`.
+- **Appel d'un service retiré du modèle** qui bloquait la file, les baux et la purge : `failed`
+  (`service-inconnu`), consigné, sans tentative ; reprise des baux appel par appel ; purge à part ;
+  `PrimitivesEnProductionTest.appelDUnServiceRetireDuModeleNeBloquePasLaFile`.
+- **Arrêt de l'expéditeur** : la tentative interrompue n'est plus conclue (l'appel reste `en_cours`, repris à
+  l'expiration du bail comme interrompu) ; `…arretDeLExpediteurPendantUneRequeteLaTentativeEstAbandonnee`.
+- **Filtre `forEach` à l'horloge de la machine** : exécution à l'instant du passage lu sur la base
+  (`Moteur.aLInstant`) ; `…filtreForEachEvalueALInstantDuPassageSelonLaBase`.
+- **Secret du client OAuth 2 vers un point de jeton en http** : refusé sans `…__HTTP_ADMIS=oui`, et refus au
+  démarrage en production (adresse ou point de jeton en http) ; `ClientHttpTest`, `ConfigurationDesServicesTest`.
+- **Secret à `\r` final journalisé** : requête construite à l'abri, motif fixe sans la valeur ; refus au
+  démarrage d'une valeur à caractère de contrôle ; `ClientHttpTest`,
+  `PrimitivesEnProductionTest.aucunSecretJournaliseMemeTermineParUnRetourChariot`.
+- Commentaire de `ci.yml` corrigé.
+
+### À reporter sur dotnet-react à sa reprise
+
+- Tables du système en version 4 (`defar_minuteur`, `defar_appel`, `defar_tentative`, `profondeur`,
+  `defar_echec` relâché et `minuteur`), et la migration automatique `DROP NOT NULL`.
+- Bibliothèque pure rejouée par les vecteurs `minuteurs.json` et `services.json` (motifs admis traduits pour
+  `System.Text.RegularExpressions` : `$` → `\z`, `\s` des blancs ECMAScript, `\v`, `\u{…}`).
+- Profondeur 32 et `chaine-trop-longue` ; livraison bornée en production, reprise une fois sur erreur
+  transitoire ; `IsTransient` aligné sur la liste fermée (40001, 40P01, 57P01, classe 08).
+- Horloge de la base pour les minuteurs et les baux ; minuteurs dans la reprise, un par transaction, `SKIP
+  LOCKED` ; initialisation `ON CONFLICT DO NOTHING`.
+- Expéditeur : prise courte, requête hors transaction, issue conditionnelle ; jeton OAuth distinct d'une
+  erreur du point de jeton ; corps lu seulement pour un `2xx`.
+- Corrections de la relecture : tentative d'essai relue sous verrou ; appel au service inconnu `failed`
+  (`service-inconnu`) sans bloquer la file ; tentative interrompue à l'arrêt non conclue ; minuteur exécuté à
+  l'instant de la base ; https exigé pour le point de jeton ; en-têtes construits à l'abri (aucun secret dans
+  un message d'exception) ; refus au démarrage des valeurs à caractère de contrôle et du http non admis.
+- Refus de démarrer avec une adresse à l'essai ; passage spontané coupé à l'essai ; transitions système hors de
+  `_allowed` et de l'OpenAPI ; les mêmes tests à deux moteurs.
+
+### Non fait
+
+- ~~`conges` ne reçoit ses primitives qu'à l'étape 7.~~ Fait à l'étape 7 (`docs/conception-primitives.md`, section 19) : `conges` passe en `defar-modele/2` (classement nocturne, déclaration au SIRH en OAuth 2, transition système) ; `modele.json` et `essai.json` de `applications/conges` et des ressources de test du socle régénérés par `outils/modeles-de-test.sh` ; aucune ligne du socle changée. Socle 1253 tests, 0 échec ; fabrication 33/33 scénarios, 1000 contrôles dérivés sur 1000 (`minuteurs` 10/10, `appels` 22/22, `reference` 106/106) ; comparaison différentielle 7606 requêtes, aucun écart non expliqué.
+- Aucun écran d'exploitation de la file des appels en échec (lecture et traitement en SQL).
+- Parcours Keycloak et migrations de bout en bout : non rejoués (ni l'authentification ni les migrations des
+  tables du modèle n'ont changé ; la migration des tables du système est couverte par `MigrationTest`).

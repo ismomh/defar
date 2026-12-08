@@ -830,6 +830,560 @@
           }
         }
       ]
+    },
+    {
+      "id": "declaration-sirh",
+      "label": "Une demande validée est déclarée au SIRH ; la référence rendue est rangée sur la demande",
+      "covers": [
+        "events.DemandeValidee",
+        "subscriptions.declarer-absence-sirh",
+        "events.AbsenceDeclaree",
+        "subscriptions.ranger-reference-sirh",
+        "api.ranger-reference-sirh",
+        "entities.DemandeConge.attributes.referenceSirh"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "demande",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-02-19"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "demande",
+          "expect": {
+            "emitted": [],
+            "called": []
+          }
+        },
+        {
+          "label": "Moussa valide : l'absence est déclarée au SIRH, qui l'accepte",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "demande",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE",
+              "referenceSirh": "ABS-2027-0001"
+            },
+            "emitted": [
+              "DemandeValidee",
+              "AbsenceDeclaree"
+            ],
+            "called": [
+              {
+                "service": "sirh",
+                "operation": "declarerAbsence",
+                "body": {
+                  "matricule": "A001",
+                  "debut": "2027-02-15",
+                  "fin": "2027-02-19",
+                  "nature": "ANNUEL"
+                },
+                "status": 201,
+                "outcome": "succeeded"
+              }
+            ],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "La référence est rangée sur la demande, que voient l'agent et la DRH",
+          "as": "awa",
+          "read": "demande",
+          "expect": {
+            "values": {
+              "referenceSirh": "ABS-2027-0001"
+            },
+            "cannot": [
+              "update"
+            ]
+          }
+        },
+        {
+          "as": "khady",
+          "read": "demande",
+          "expect": {
+            "values": {
+              "referenceSirh": "ABS-2027-0001"
+            }
+          }
+        },
+        {
+          "label": "Rien ne repart ensuite",
+          "wait": "PT1H",
+          "expect": {
+            "called": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "declaration-sirh-reprise",
+      "label": "Le SIRH est indisponible, puis ne répond pas à temps ; la déclaration est reprise une minute, puis cinq minutes plus tard, et acceptée",
+      "covers": [
+        "subscriptions.declarer-absence-sirh",
+        "subscriptions.ranger-reference-sirh"
+      ],
+      "services": {
+        "sirh": {
+          "declarerAbsence": [
+            {
+              "status": 503
+            },
+            {
+              "timeout": true
+            },
+            {
+              "status": 201,
+              "body": {
+                "reference": "ABS-2027-0042"
+              }
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "demande",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-02-01",
+            "dateFin": "2027-02-05"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "demande",
+          "expect": {
+            "emitted": [],
+            "called": []
+          }
+        },
+        {
+          "label": "Moussa valide : la déclaration part et échoue",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "demande",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE",
+              "referenceSirh": null
+            },
+            "emitted": [
+              "DemandeValidee"
+            ],
+            "called": [
+              {
+                "service": "sirh",
+                "operation": "declarerAbsence",
+                "body": {
+                  "matricule": "A001",
+                  "debut": "2027-02-01",
+                  "fin": "2027-02-05"
+                },
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Trente secondes plus tard : la reprise n'est pas encore due",
+          "wait": "PT30S",
+          "expect": {
+            "called": []
+          }
+        },
+        {
+          "label": "Une minute après la première tentative : la deuxième ne reçoit pas de réponse à temps",
+          "wait": "PT30S",
+          "expect": {
+            "called": [
+              {
+                "operation": "declarerAbsence",
+                "status": null,
+                "timeout": true,
+                "outcome": "retrying"
+              }
+            ],
+            "emitted": []
+          }
+        },
+        {
+          "label": "Cinq minutes plus tard : la troisième tentative est acceptée",
+          "wait": "PT5M",
+          "expect": {
+            "called": [
+              {
+                "operation": "declarerAbsence",
+                "status": 201,
+                "outcome": "succeeded"
+              }
+            ],
+            "emitted": [
+              "AbsenceDeclaree"
+            ],
+            "notified": []
+          }
+        },
+        {
+          "as": "khady",
+          "read": "demande",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE",
+              "referenceSirh": "ABS-2027-0042"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "declaration-sirh-echec",
+      "label": "Le SIRH reste indisponible : après six tentatives (environ cinq heures), la DRH est prévenue ; la demande reste validée",
+      "covers": [
+        "subscriptions.declarer-absence-sirh",
+        "events.DeclarationAbsenceEchouee",
+        "subscriptions.prevenir-drh-declaration"
+      ],
+      "services": {
+        "sirh": {
+          "declarerAbsence": {
+            "status": 503
+          }
+        }
+      },
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "demande",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-02-19"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "demande",
+          "expect": {
+            "emitted": [],
+            "called": []
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "demande",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "called": [
+              {
+                "operation": "declarerAbsence",
+                "body": {
+                  "matricule": "A001",
+                  "debut": "2027-02-15",
+                  "fin": "2027-02-19",
+                  "nature": "ANNUEL"
+                },
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Deuxième tentative, une minute après",
+          "wait": "PT1M",
+          "expect": {
+            "called": [
+              {
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Troisième, cinq minutes après",
+          "wait": "PT5M",
+          "expect": {
+            "called": [
+              {
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Quatrième, quinze minutes après",
+          "wait": "PT15M",
+          "expect": {
+            "called": [
+              {
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Cinquième, une heure après",
+          "wait": "PT1H",
+          "expect": {
+            "called": [
+              {
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ],
+            "notified": []
+          }
+        },
+        {
+          "label": "Sixième et dernière, quatre heures après : échec définitif, la DRH est prévenue ; la déclaration reste dans la file des appels en échec",
+          "wait": "PT4H",
+          "expect": {
+            "called": [
+              {
+                "operation": "declarerAbsence",
+                "status": 503,
+                "outcome": "failed"
+              }
+            ],
+            "emitted": [
+              "DeclarationAbsenceEchouee"
+            ],
+            "notified": [
+              {
+                "to": "khady",
+                "template": "declaration-sirh-echouee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "La demande reste validée, sans référence",
+          "as": "khady",
+          "read": "demande",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE",
+              "referenceSirh": null
+            }
+          }
+        },
+        {
+          "label": "Plus rien ne part ensuite",
+          "wait": "P1D",
+          "expect": {
+            "called": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "declaration-sirh-refus",
+      "label": "Le SIRH refuse la déclaration (422) : pas de reprise, la DRH est prévenue",
+      "covers": [
+        "subscriptions.declarer-absence-sirh",
+        "subscriptions.prevenir-drh-declaration"
+      ],
+      "services": {
+        "sirh": {
+          "declarerAbsence": {
+            "status": 422
+          }
+        }
+      },
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "demande",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-02-19"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "demande",
+          "expect": {
+            "emitted": [],
+            "called": []
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "demande",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE",
+              "referenceSirh": null
+            },
+            "emitted": [
+              "DemandeValidee",
+              "DeclarationAbsenceEchouee"
+            ],
+            "called": [
+              {
+                "service": "sirh",
+                "operation": "declarerAbsence",
+                "status": 422,
+                "outcome": "failed"
+              }
+            ],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              },
+              {
+                "to": "khady",
+                "template": "declaration-sirh-echouee"
+              }
+            ]
+          }
+        },
+        {
+          "wait": "PT1M",
+          "expect": {
+            "called": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "pas-de-declaration-sans-validation",
+      "label": "Rien n'est déclaré au SIRH tant que la demande n'est pas validée : refus de valider, refus de la demande, annulation",
+      "covers": [
+        "subscriptions.declarer-absence-sirh",
+        "roles.responsable",
+        "roles.drh"
+      ],
+      "steps": [
+        {
+          "label": "Une demande de 11 jours ouvrés, qui demande aussi la DRH",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "onze",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-15"
+          }
+        },
+        {
+          "label": "Un brouillon ne se valide pas",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "refused": true,
+            "called": [],
+            "emitted": []
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "onze",
+          "expect": {
+            "called": []
+          }
+        },
+        {
+          "label": "L'agent ne valide pas sa propre demande",
+          "as": "awa",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "refused": "transition-forbidden",
+            "called": [],
+            "emitted": []
+          }
+        },
+        {
+          "label": "La DRH n'intervient qu'après le chef de service",
+          "as": "khady",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "refused": "transition-forbidden",
+            "called": [],
+            "emitted": []
+          }
+        },
+        {
+          "label": "Le chef de service valide son étape : la demande attend encore la DRH, rien n'est déclaré",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "onze",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "khady"
+            ],
+            "called": [],
+            "emitted": []
+          }
+        },
+        {
+          "label": "La DRH refuse : rien n'est déclaré",
+          "as": "khady",
+          "transition": "refuser",
+          "on": "onze",
+          "with": {
+            "motifRefus": "Période de clôture."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "called": [],
+            "emitted": []
+          }
+        },
+        {
+          "label": "L'annulation d'une demande validée ne déclare rien non plus",
+          "as": "awa",
+          "transition": "annuler",
+          "on": "conge-fevrier",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            },
+            "called": [],
+            "emitted": []
+          }
+        }
+      ]
     }
   ]
 }

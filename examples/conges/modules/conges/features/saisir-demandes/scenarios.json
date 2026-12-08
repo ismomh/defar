@@ -668,6 +668,408 @@
           }
         }
       ]
+    },
+    {
+      "id": "classement-brouillons-perimes",
+      "label": "Chaque nuit à 02:00, les brouillons dont la date de début est passée sont classés sans suite ; les nuits manquées comptent pour une",
+      "covers": [
+        "rules.brouillonsPerimes",
+        "subscriptions.classer-brouillon-perime",
+        "events.DemandePerimee"
+      ],
+      "given": [
+        {
+          "entity": "DemandeConge",
+          "rows": [
+            {
+              "_ref": "vieux",
+              "agent": "A001",
+              "type": "ANNUEL",
+              "dateDebut": "2027-01-03",
+              "dateFin": "2027-01-08",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "prochain",
+              "agent": "A001",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-10",
+              "dateFin": "2027-01-12",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "soumise-ancienne",
+              "agent": "A005",
+              "type": "MALADIE",
+              "dateDebut": "2027-01-01",
+              "dateFin": "2027-01-03",
+              "statut": "SOUMISE",
+              "dateSoumission": "2026-12-31"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "Lundi 08:00 : le classement de la nuit est déjà passé, le brouillon d'hier attend la nuit suivante ; personne ne le classe à la main",
+          "as": "awa",
+          "read": "vieux",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "soumettre"
+            ],
+            "cannot": [
+              "classer"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "classer",
+          "on": "vieux",
+          "expect": {
+            "refused": "transition-forbidden",
+            "emitted": []
+          }
+        },
+        {
+          "label": "La DRH non plus",
+          "as": "khady",
+          "transition": "classer",
+          "on": "vieux",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Mardi 08:00 : le classement de 02:00 a classé le brouillon dont la date de début est passée",
+          "wait": "P1D",
+          "expect": {
+            "emitted": [
+              "DemandePerimee"
+            ],
+            "notified": [],
+            "called": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "vieux",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            },
+            "cannot": [
+              "soumettre",
+              "update",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "prochain",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Une heure plus tard : rien de plus",
+          "wait": "PT1H",
+          "expect": {
+            "emitted": []
+          }
+        },
+        {
+          "label": "Lundi 11 janvier 09:00 : une seule exécution pour les six nuits, le filtre est évalué le 11",
+          "wait": "P6D",
+          "expect": {
+            "emitted": [
+              "DemandePerimee"
+            ],
+            "notified": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "prochain",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Le brouillon de Fatou, qui commence le 14, n'est pas encore périmé",
+          "as": "fatou",
+          "read": "brouillon-fatou",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Une demande soumise n'est jamais classée, même périmée",
+          "as": "khady",
+          "read": "soumise-ancienne",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "primitives-limites",
+      "label": "Classement de nuit : brouillon qui commence le jour du passage, passage de minuit, échéance manquée, nuits fusionnées ; une demande validée le jour même de son début est déclarée",
+      "holdout": true,
+      "covers": [
+        "rules.brouillonsPerimes",
+        "subscriptions.classer-brouillon-perime",
+        "subscriptions.declarer-absence-sirh"
+      ],
+      "given": [
+        {
+          "entity": "DemandeConge",
+          "rows": [
+            {
+              "_ref": "lundi",
+              "agent": "A001",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-04",
+              "dateFin": "2027-01-04",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "mardi",
+              "agent": "A001",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-05",
+              "dateFin": "2027-01-05",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "mercredi",
+              "agent": "A001",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-06",
+              "dateFin": "2027-01-06",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "vendredi",
+              "agent": "A001",
+              "type": "EXCEPTIONNEL",
+              "dateDebut": "2027-01-08",
+              "dateFin": "2027-01-08",
+              "statut": "BROUILLON"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "Awa pose un congé pour aujourd'hui même",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "jour-meme",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-01-04",
+            "dateFin": "2027-01-04"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "jour-meme",
+          "expect": {
+            "called": []
+          }
+        },
+        {
+          "label": "Validée le jour même de son début, la demande est déclarée au SIRH",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "jour-meme",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE",
+              "referenceSirh": "ABS-2027-0001"
+            },
+            "emitted": [
+              "DemandeValidee",
+              "AbsenceDeclaree"
+            ],
+            "called": [
+              {
+                "service": "sirh",
+                "operation": "declarerAbsence",
+                "body": {
+                  "matricule": "A001",
+                  "debut": "2027-01-04",
+                  "fin": "2027-01-04",
+                  "nature": "ANNUEL"
+                },
+                "status": 201,
+                "outcome": "succeeded"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Mardi 00:30 : le brouillon d'aujourd'hui est périmé, mais l'échéance de 02:00 n'est pas atteinte",
+          "wait": "PT16H30M",
+          "expect": {
+            "emitted": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "lundi",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Mardi 02:30 : seul le brouillon de lundi est classé ; ni la demande validée, ni le brouillon qui commence aujourd'hui (mardi), ni celui de mercredi",
+          "wait": "PT2H",
+          "expect": {
+            "emitted": [
+              "DemandePerimee"
+            ],
+            "called": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "lundi",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "read": "jour-meme",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Un brouillon qui commence le jour du passage n'est pas encore périmé",
+          "as": "awa",
+          "read": "mardi",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Jeudi 00:30 : l'échéance de mercredi 02:00 a été manquée ; traitée maintenant, son filtre est évalué jeudi et classe les brouillons de mardi et de mercredi",
+          "wait": "PT46H",
+          "expect": {
+            "emitted": [
+              "DemandePerimee",
+              "DemandePerimee"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "mercredi",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "read": "mardi",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Mardi 12 janvier 00:30 : les nuits de jeudi à lundi donnent une seule exécution, qui classe le brouillon de vendredi",
+          "wait": "P5D",
+          "expect": {
+            "emitted": [
+              "DemandePerimee"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "vendredi",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Awa saisit après coup un brouillon déjà périmé",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "deja-perime",
+          "with": {
+            "type": "MALADIE",
+            "dateDebut": "2027-01-11",
+            "dateFin": "2027-01-11"
+          }
+        },
+        {
+          "label": "Une minute plus tard : les nuits manquées ne sont pas rattrapées",
+          "wait": "PT1M",
+          "expect": {
+            "emitted": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "deja-perime",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "À 02:00, il est classé",
+          "wait": "PT2H",
+          "expect": {
+            "emitted": [
+              "DemandePerimee"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "deja-perime",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        }
+      ]
     }
   ]
 }

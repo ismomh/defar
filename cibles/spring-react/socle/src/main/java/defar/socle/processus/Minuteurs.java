@@ -146,10 +146,11 @@ final class Minuteurs {
         Echeances.Passage passage = Echeances.apresPassage(avant, empreinte, periodicite(m), t, fuseau);
         if (passage.executer()) {
             try {
-                moteur.magasin().pointDeReprise(() -> {
+                // À l'instant du passage (horloge de la base en production) : filtre, from et horodatage compris.
+                moteur.magasin().pointDeReprise(() -> moteur.aLInstant(t, () -> {
                     executer(m);
                     return null;
-                });
+                }));
             } catch (RuntimeException e) {
                 if (ErreursTransitoires.est(e)) {
                     throw e;
@@ -168,7 +169,7 @@ final class Minuteurs {
     }
 
     /**
-     * Exécution d'un minuteur, à l'instant du passage : sans forEach, un événement sans enregistrement, chaque
+     * Exécution d'un minuteur, à l'instant du passage ({@link Moteur#aLInstant}) : sans forEach, un événement sans enregistrement, chaque
      * champ à {@code null} ; avec forEach, un événement par enregistrement vivant que retient la règle (lu sans
      * droits, au plus {@link #MAX_ENREGISTREMENTS_PAR_MINUTEUR}). Profondeur 0.
      */

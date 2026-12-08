@@ -421,6 +421,44 @@ class PrimitivesEnProductionTest {
         }
     }
 
+    /**
+     * Secret mal formé, terminé par un retour chariot (fin de ligne CRLF d'un fichier .env) : la tentative ne lève
+     * pas (le JDK refuse l'en-tête en citant sa valeur), elle est conclue en erreur transitoire au message fixe ;
+     * le secret n'apparaît ni dans le journal ni dans la base. Au démarrage en production, la variable est
+     * refusée, nommée, sans sa valeur.
+     */
+    @Test
+    void aucunSecretJournaliseMemeTermineParUnRetourChariot() throws Exception {
+        String secret = "jeton-tres-secret-" + UUID.randomUUID();
+        String url = demarrerLeFournisseur((echange, rang) -> repondre(echange, 201, "{\"numero\":\"C1\"}"));
+        Logger racine = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        Level niveau = racine.getLevel();
+        ListAppender<ILoggingEvent> journal = new ListAppender<>();
+        journal.start();
+        racine.addAppender(journal);
+        racine.setLevel(Level.DEBUG);
+        Modele modele = Modeles.epreuvePrimitives();
+        try {
+            Moteur a = instance(modele, true);
+            Map<String, String> conf = configuration(url, secret + "\r");
+            Expediteur expediteur = new Expediteur(a, conf::get, 1);
+            commander(a);
+            assertTrue(expediteur.envoyerUn(), "la tentative est faite et conclue, sans exception");
+            assertEquals(0, recues.size(), "rien n'est envoyé avec un en-tête invalide");
+            assertEquals(1, compter("SELECT count(*) FROM \"defar_appel\" WHERE \"etat\" = 'a_reprendre' AND \"tentative\" = 1"));
+            IllegalStateException refus = assertThrows(IllegalStateException.class, () -> ConfigurationDesServices.verifier(modele, conf::get, false));
+            assertTrue(refus.getMessage().contains(PREFIXE + "__JETON"), refus.getMessage());
+            JournalDesSecrets.verifier(journal.list, secret, refus.getMessage());
+        } finally {
+            racine.detachAppender(journal);
+            racine.setLevel(niveau);
+        }
+        for (String table : List.of("defar_appel", "defar_tentative", "defar_echec", "defar_evenement")) {
+            List<String> lignes = base.queryForList("SELECT row_to_json(t)::text FROM " + Nommage.citer(table) + " t", String.class);
+            assertTrue(lignes.stream().noneMatch(l -> l.contains(secret)), "secret présent dans " + table);
+        }
+    }
+
     /** Recherche d'un secret dans les événements du journal : messages, arguments et piles d'exception. */
     private static final class JournalDesSecrets {
         static void verifier(List<ILoggingEvent> evenements, String secret, String autres) {
@@ -436,6 +474,130 @@ class PrimitivesEnProductionTest {
                 assertFalse(texte.toString().contains(secret), () -> "secret journalisé par " + e.getLoggerName() + " : " + e.getFormattedMessage());
             }
         }
+    }
+
+    /**
+     * Appel resté en file d'une version précédente du modèle, dont le service a été retiré ou renommé : il passe
+     * {@code failed} (code {@code service-inconnu}), consigné dans {@code defar_echec}, sans tentative ; il
+     * n'arrête ni la file (l'appel suivant part), ni la reprise des baux expirés, ni la purge.
+     */
+    @Test
+    void appelDUnServiceRetireDuModeleNeBloquePasLaFile() throws Exception {
+        String url = demarrerLeFournisseur((echange, rang) -> repondre(echange, 201, "{\"numero\":\"C" + rang + "\",\"livraisonPrevue\":\"2027-01-20\"}"));
+        Modele modele = Modeles.epreuvePrimitives();
+        Moteur a = instance(modele, true);
+        Expediteur expediteur = new Expediteur(a, configuration(url, "jeton")::get, 1);
+        commander(a);
+        base.update("UPDATE \"defar_appel\" SET \"service\" = 'fournitures:ancien-fournisseur'");
+        String seconde = a.transaction(() -> {
+            Entite entite = a.modele().entite(DEMANDE);
+            Map<String, Object> valeurs = new LinkedHashMap<>();
+            valeurs.put("article", "Toner");
+            valeurs.put("quantite", 1);
+            valeurs.put("dateBesoin", "2027-01-15");
+            valeurs.put("service", "DAF");
+            Map<String, Object> enr = a.ecriture().creerParLeSysteme(entite, valeurs);
+            processus(a).evenements().emettreDepuis("fournitures:DemandeCommandee", entite, enr, 0);
+            return (String) enr.get(Magasin.ID);
+        });
+        processus(a).evenements().livrer();
+        assertTrue(expediteur.envoyerUn(), "l'appel valide est envoyé malgré l'appel au service inconnu en tête de file");
+        assertEquals(1, recues.size());
+        assertEquals(1, compter("SELECT count(*) FROM \"defar_appel\" WHERE \"service\" = 'fournitures:fournisseur' AND \"etat\" = 'succeeded'"));
+        assertEquals(1, compter("SELECT count(*) FROM \"defar_appel\" WHERE \"service\" = 'fournitures:ancien-fournisseur' AND \"etat\" = 'failed'"
+                + " AND \"derniere_erreur\"::jsonb ->> 'code' = 'service-inconnu' AND \"termine_le\" IS NOT NULL"));
+        assertEquals(List.of("service-inconnu"), base.queryForList("SELECT \"code\" FROM \"defar_echec\" WHERE \"abonnement\" IS NOT NULL"
+                + " AND \"evenement_id\" IS NOT NULL", String.class));
+        assertEquals(1, compter("SELECT count(*) FROM \"defar_tentative\""), "aucune tentative pour l'appel au service inconnu");
+        assertFalse(expediteur.envoyerUn(), "plus rien à envoyer");
+        assertNotNull(seconde);
+
+        // Même chose pour un bail expiré : l'appel au service inconnu échoue, l'autre est repris, la purge a lieu.
+        base.update("DELETE FROM \"defar_echec\"");
+        base.update("UPDATE \"defar_appel\" SET \"etat\" = 'en_cours', \"tentative\" = 1, \"bail\" = now() - interval '1 minute',"
+                + " \"derniere_erreur\" = NULL, \"termine_le\" = NULL");
+        base.update("INSERT INTO \"defar_appel\" (\"id\", \"service\", \"operation\", \"methode\", \"chemin\", \"cle\", \"etat\", \"tentative\", \"prochaine\","
+                + " \"profondeur\", \"evenement\", \"evenement_id\", \"abonnement\", \"valeurs\", \"cree_le\", \"termine_le\")"
+                + " SELECT gen_random_uuid(), \"service\", \"operation\", \"methode\", \"chemin\", \"cle\" || ':ancien', 'succeeded', 1, now(), 0,"
+                + " \"evenement\", \"evenement_id\", \"abonnement\", \"valeurs\", \"cree_le\", now() - interval '400 days' FROM \"defar_appel\""
+                + " WHERE \"service\" = 'fournitures:fournisseur'");
+        processus(a).echeances();
+        assertEquals(1, compter("SELECT count(*) FROM \"defar_appel\" WHERE \"service\" = 'fournitures:fournisseur' AND \"etat\" = 'a_reprendre'"),
+                "l'appel valide au bail expiré est repris");
+        assertEquals(1, compter("SELECT count(*) FROM \"defar_appel\" WHERE \"service\" = 'fournitures:ancien-fournisseur' AND \"etat\" = 'failed'"));
+        assertEquals(List.of("service-inconnu"), base.queryForList("SELECT \"code\" FROM \"defar_echec\"", String.class));
+        assertEquals(0, compter("SELECT count(*) FROM \"defar_appel\" WHERE \"cle\" LIKE '%:ancien'"), "la purge a eu lieu");
+    }
+
+    /**
+     * Arrêt de l'expéditeur pendant une requête : la tentative interrompue n'est pas conclue (ni issue, ni
+     * entrée au journal, ni reprise consommée) ; l'appel reste {@code en_cours} et la reprise des baux expirés le
+     * compte comme une tentative interrompue ({@code interrupted: true}, statut {@code null}).
+     */
+    @Test
+    void arretDeLExpediteurPendantUneRequeteLaTentativeEstAbandonnee() throws Exception {
+        CountDownLatch recue = new CountDownLatch(1);
+        CountDownLatch liberer = new CountDownLatch(1);
+        String url = demarrerLeFournisseur((echange, rang) -> {
+            recue.countDown();
+            liberer.await(20, TimeUnit.SECONDS);
+            repondre(echange, 201, "{\"numero\":\"C1\",\"livraisonPrevue\":\"2027-01-20\"}");
+        });
+        Modele modele = Modeles.epreuvePrimitives();
+        Moteur a = instance(modele, true);
+        Expediteur expediteur = new Expediteur(a, configuration(url, "jeton")::get, 1);
+        commander(a);
+        try {
+            expediteur.start();
+            expediteur.reveiller();
+            assertTrue(recue.await(20, TimeUnit.SECONDS), "la requête atteint le fournisseur");
+            expediteur.stop();
+            Thread.sleep(1000);
+            assertEquals(1, compter("SELECT count(*) FROM \"defar_appel\" WHERE \"etat\" = 'en_cours' AND \"tentative\" = 1 AND \"bail\" IS NOT NULL"),
+                    () -> "appel : " + base.queryForList("SELECT \"etat\", \"tentative\" FROM \"defar_appel\""));
+            assertEquals(0, compter("SELECT count(*) FROM \"defar_tentative\""), "la tentative interrompue n'est pas conclue");
+        } finally {
+            liberer.countDown();
+        }
+        base.update("UPDATE \"defar_appel\" SET \"bail\" = now() - interval '1 second'");
+        assertEquals(1, processus(a).appels().reprendreLesBauxExpires());
+        List<Map<String, Object>> tentatives = base.queryForList("SELECT \"tentative\", \"issue\", \"interrompue\", \"statut\" FROM \"defar_tentative\"");
+        assertEquals(1, tentatives.size());
+        assertEquals(Boolean.TRUE, tentatives.get(0).get("interrompue"));
+        assertEquals("retrying", tentatives.get(0).get("issue"));
+        assertEquals(null, tentatives.get(0).get("statut"));
+    }
+
+    /**
+     * Le filtre d'un minuteur {@code forEach} est évalué à l'instant du passage, celui de la base, et non à
+     * l'horloge de la machine (docs/execution.md, « Minuteurs » ; conception 7.4) : un brouillon dont la date de
+     * besoin est la veille selon la base est classé, même si la machine est encore la veille.
+     */
+    @Test
+    void filtreForEachEvalueALInstantDuPassageSelonLaBase() throws Exception {
+        Modele modele = Modeles.epreuvePrimitives();
+        Moteur a = instance(modele, true);
+        Entite entite = modele.entite(DEMANDE);
+        ZoneId fuseau = modele.app().fuseau();
+        Instant maintenantBase = base.queryForObject("SELECT now()", OffsetDateTime.class).toInstant();
+        String hierSelonLaBase = maintenantBase.atZone(fuseau).toLocalDate().minusDays(1).toString();
+        a.transaction(() -> {
+            Map<String, Object> valeurs = new LinkedHashMap<>();
+            valeurs.put("article", "Périmé hier");
+            valeurs.put("quantite", 1);
+            valeurs.put("dateBesoin", hierSelonLaBase);
+            return a.ecriture().creerParLeSysteme(entite, valeurs);
+        });
+        // Horloge de la machine en retard d'un jour sur la base (décalage exagéré : à ±2 min, l'effet est le même près de minuit).
+        a.figerHorloge(Instant.now().minus(1, ChronoUnit.DAYS).toString());
+        processus(a).installer();
+        base.update("UPDATE \"defar_minuteur\" SET \"derniere\" = \"derniere\" - interval '2 days'");
+        processus(a).lesMinuteurs().passer();
+        assertEquals(1, executions(CLASSEMENT));
+        assertEquals(1, evenements("fournitures:DemandePerimee"), "le brouillon de la veille (selon la base) est retenu par le filtre");
+        Instant emis = base.queryForObject("SELECT \"emis_le\" FROM \"defar_evenement\" WHERE \"evenement\" = 'fournitures:DemandePerimee'",
+                OffsetDateTime.class).toInstant();
+        assertTrue(Math.abs(emis.toEpochMilli() - maintenantBase.toEpochMilli()) < 60_000, "émis à l'instant du passage selon la base : " + emis);
     }
 
     // ---------------------------------------------------------------- livraison bornée

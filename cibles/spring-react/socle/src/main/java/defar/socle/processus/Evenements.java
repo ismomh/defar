@@ -218,11 +218,12 @@ final class Evenements {
     /**
      * Livraison qui suit une action (écriture, transition, API, événement de tiers). À l'essai : tous les
      * événements en attente, puis, tant que des tentatives d'appel sont dues, les tentatives contre le
-     * simulateur et une nouvelle livraison (au plus {@link #MAX_TENTATIVES_PAR_REQUETE} tentatives : au-delà,
+     * simulateur (chacune relue sous verrou : une requête simultanée ne refait pas une tentative déjà prise) et
+     * une nouvelle livraison (au plus {@link #MAX_TENTATIVES_PAR_REQUETE} tentatives : au-delà,
      * erreur, les appels restant dans la file). En production : livraison bornée aux événements émis sur ce
-     * fil et à leurs descendants ; une erreur n'en remonte jamais (l'action est acquise, la reprise
-     * périodique reprendra l'événement). Sans effet si une livraison est déjà en cours sur ce fil : elle
-     * prendra ces événements.
+     * fil et à leurs descendants ; une erreur transitoire de la base fait reprendre la livraison une fois, et
+     * aucune erreur n'en remonte (l'action est acquise, la reprise périodique reprendra l'événement). Sans
+     * effet si une livraison est déjà en cours sur ce fil : elle prendra ces événements.
      */
     void livrer() {
         if (livraisonEnCours.get()) {
@@ -236,25 +237,40 @@ final class Evenements {
                 while (true) {
                     livrerToutSansGarde();
                     List<Appels.Appel> dus = appels.dus();
-                    if (dus.isEmpty()) {
-                        break;
-                    }
+                    boolean tente = false;
                     for (Appels.Appel appel : dus) {
                         if (tentatives >= MAX_TENTATIVES_PAR_REQUETE) {
                             throw new IllegalStateException("plus de " + MAX_TENTATIVES_PAR_REQUETE
                                     + " tentatives d'appel en une requête : les appels restent dans la file");
                         }
-                        appels.tenterALEssai(appel);
-                        tentatives++;
+                        if (appels.tenterALEssai(appel)) {
+                            tentatives++;
+                            tente = true;
+                        }
+                    }
+                    if (!tente) {
+                        break; // rien de dû, ou tout est tenté par une requête simultanée
                     }
                 }
                 return;
             }
-            try {
-                livrerBorne();
-            } catch (RuntimeException e) {
-                JOURNAL.warn("Livraison interrompue{} : les événements restent à livrer (reprise périodique)",
-                        ErreursTransitoires.est(e) ? " par une erreur transitoire de la base" : "", e);
+            Set<String> cibles = new LinkedHashSet<>(emis.get());
+            emis.remove();
+            for (int essai = 1;; essai++) {
+                try {
+                    livrerBorne(cibles);
+                    break;
+                } catch (RuntimeException e) {
+                    emis.remove(); // émis par la transaction annulée : ils n'existent pas
+                    boolean transitoire = ErreursTransitoires.est(e);
+                    if (transitoire && essai == 1) {
+                        JOURNAL.info("Livraison interrompue par une erreur transitoire de la base : reprise", e);
+                        continue;
+                    }
+                    JOURNAL.warn("Livraison interrompue{} : les événements restent à livrer (reprise périodique)",
+                            transitoire ? " par une erreur transitoire de la base" : "", e);
+                    break;
+                }
             }
         } finally {
             livraisonEnCours.set(false);
@@ -299,9 +315,7 @@ final class Evenements {
      * Livraison bornée (production) : les événements émis sur ce fil, leurs descendants (émis sur ce fil par
      * les réactions), et avant chacun les événements en attente plus anciens du même enregistrement.
      */
-    private void livrerBorne() {
-        Set<String> cibles = new LinkedHashSet<>(emis.get());
-        emis.remove();
+    private void livrerBorne(Set<String> cibles) {
         while (!cibles.isEmpty()) {
             String livre = moteur.transaction(() -> livrerUneCible(cibles));
             if (livre == null) {

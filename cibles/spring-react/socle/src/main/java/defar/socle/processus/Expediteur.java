@@ -16,14 +16,17 @@ import defar.socle.moteur.Moteur;
  * pool de taille bornée ({@code DEFAR_APPELS_PARALLELES}, 4 par défaut), hors du verrou de reprise. Chaque fil
  * prend un appel dû (courte transaction), fait la requête hors de toute transaction, écrit l'issue par mise à
  * jour conditionnelle, puis livre les événements de résultat. La reprise périodique ne fait jamais d'appel
- * HTTP : elle réveille l'expéditeur. À l'arrêt, les appels en cours sont abandonnés et repris à l'expiration de
- * leur bail. Jamais instancié à l'essai.
+ * HTTP : elle réveille l'expéditeur. À l'arrêt, les fils sont interrompus : une tentative interrompue n'est pas
+ * conclue (ni issue, ni journal, ni reprise consommée), l'appel reste en cours et il est repris à l'expiration de
+ * son bail, comme tentative interrompue. Jamais instancié à l'essai.
  */
 public final class Expediteur implements SmartLifecycle {
 
     private static final Logger JOURNAL = LoggerFactory.getLogger(Expediteur.class);
     /** Attente d'un fil sans appel dû, entre deux regards sur la file (un réveil l'interrompt). */
     private static final long ATTENTE_MS = 15_000;
+    /** Attente de la fin de chaque fil à l'arrêt, une fois interrompu. */
+    private static final long ATTENTE_ARRET_MS = 2_000;
 
     private final Moteur moteur;
     private final Appels appels;
@@ -74,6 +77,13 @@ public final class Expediteur implements SmartLifecycle {
         }
         Map<String, Object> service = appels.definitionDuService(appel.service());
         ClientHttp.Tentative tentative = client.tenter(service, appel);
+        if (Thread.currentThread().isInterrupted()) {
+            // Arrêt de l'expéditeur pendant la tentative : elle n'a pas abouti. L'appel reste en_cours ; à
+            // l'expiration de son bail, la reprise le compte comme une tentative interrompue (conception, 8.5).
+            JOURNAL.info("Appel {} ({} {}) : tentative {} abandonnée à l'arrêt, reprise à l'expiration du bail", appel.id(), appel.service(),
+                    appel.operation(), appel.tentative());
+            return true;
+        }
         if (appels.conclure(appel, tentative.resultat(), tentative.categorie())) {
             evenements.livrer();
         } else {
@@ -131,6 +141,14 @@ public final class Expediteur implements SmartLifecycle {
         reveiller();
         for (Thread fil : fils) {
             fil.interrupt();
+        }
+        for (Thread fil : fils) {
+            try {
+                fil.join(ATTENTE_ARRET_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
         }
         fils.clear();
     }

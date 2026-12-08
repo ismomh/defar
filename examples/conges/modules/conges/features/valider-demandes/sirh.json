@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/catalogue/integrations/schemas/service/v1.json",
+  "type": "service",
+  "label": "SIRH de la direction",
+  "description": "Système d'information des ressources humaines : reçoit la déclaration des absences validées et rend leur référence.",
+  "contract": "contracts/sirh.openapi.json",
+  "timeout": "PT10S",
+  "retries": 5
+}

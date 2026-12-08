@@ -150,7 +150,7 @@ describe('bon de livraison : exigences et hypothèses (requirements.json)', () =
     const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue, sortie: c.sortie });
     assert.deepEqual(statuts(bon), RANGS.map(() => 'réussi'));
     assert.equal(bon.verdict, 'conforme avec réserves');
-    assert.equal(bon.exigences.length, 15);
+    assert.equal(bon.exigences.length, 18);
     assert.ok(bon.exigences.every((e) => e.verdict === 'couverte' && e.scenarios.every((s) => s.ok === true)), JSON.stringify(bon.exigences));
     const e5 = bon.exigences.find((e) => e.id === 'E5');
     assert.ok(e5.elements.includes('conges:rules.soldeSuffisant'));
@@ -158,16 +158,18 @@ describe('bon de livraison : exigences et hypothèses (requirements.json)', () =
     assert.ok(!bon.reserves.some((r) => r.startsWith('Exigence ')));
     assert.deepEqual(bon.tracabilite, { rang: 3 });
     // Toutes les hypothèses de l'IA sont à confirmer : chacune est une réserve, avec le scénario qui la tient.
-    assert.ok(bon.hypotheses.length >= 15);
-    assert.ok(bon.hypotheses.every((h) => h.statut === 'à confirmer' && h.origine === 'assistant'));
+    // Les trois dernières (H20 à H22) viennent de l'analyste (conception des primitives, étape 7) ; H20 est confirmée.
+    assert.equal(bon.hypotheses.length, 22);
+    assert.ok(bon.hypotheses.slice(0, 19).every((h) => h.statut === 'à confirmer' && h.origine === 'assistant'));
+    assert.deepEqual(bon.hypotheses.slice(19).map((h) => [h.id, h.statut, h.origine]), [['H20', 'confirmée', 'analyste'], ['H21', 'à confirmer', 'analyste'], ['H22', 'à confirmer', 'analyste']]);
     const h6 = bon.hypotheses.find((h) => /refuser une demande à toute étape/.test(h.texte));
     assert.deepEqual(h6.scenarios, [{ id: 'conges:refus-motive', ok: true }]);
     assert.ok(bon.reserves.some((r) => r.startsWith(`Hypothèse ${h6.id} à confirmer par l'analyste (prise par l'assistant ; tenue par conges:refus-motive)`)));
     assert.ok(bon.reserves.some((r) => /^Hypothèse H\d+ à confirmer .*aucun scénario ne la tient/.test(r)));
-    assert.equal(bon.reserves.filter((r) => r.startsWith('Hypothèse ')).length, bon.hypotheses.length);
+    assert.equal(bon.reserves.filter((r) => r.startsWith('Hypothèse ')).length, bon.hypotheses.length - 1);
     const markdown = readFileSync(join(c.sortie, 'bon-de-livraison.md'), 'utf8');
     assert.ok(markdown.includes('## Exigences du besoin'));
-    assert.ok(markdown.includes('15 exigence(s) couverte(s) sur 15'));
+    assert.ok(markdown.includes('18 exigence(s) couverte(s) sur 18'));
     assert.ok(markdown.includes('couverte par 4 scénario(s) vert(s)'));
     assert.ok(markdown.includes('## Hypothèses à confirmer'));
     assert.ok(markdown.indexOf('## Hypothèses à confirmer') < markdown.indexOf('## Réserves'));
@@ -194,7 +196,7 @@ describe('bon de livraison : exigences et hypothèses (requirements.json)', () =
     assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Hypothèse ')).map((r) => r.slice(0, 13)), ['Hypothèse H4 ', 'Hypothèse H5 ']);
     assert.match(bon.reserves.find((r) => r.startsWith('Hypothèse H5 ')), /rejetée par l'analyste mais encore mise en œuvre/);
     assert.equal(bon.hypotheses.find((h) => h.id === 'H5').motif, 'Pas voulu');
-    assert.match(bonEnMarkdown(bon), /1 hypothèse\(s\) à confirmer sur 19/);
+    assert.match(bonEnMarkdown(bon), /1 hypothèse\(s\) à confirmer sur 22/);
     assert.match(bonEnMarkdown(bon), /\| rejetée \(Pas voulu\) \|/);
   });
 

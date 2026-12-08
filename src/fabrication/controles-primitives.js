@@ -94,7 +94,8 @@ export async function controlerMinuteurs({ modele, appel, noter, reinitialiser, 
  *  - avec un 503 répété : une tentative après chaque délai de la table (et pas une seconde plus tôt),
  *    toujours la même clé, la dernière failed après retries reprises ; onFailure émis une seule fois ;
  * puis, pour chaque transition qui émet un événement écouté par un callService : refus par un persona
- * sans droit et validation à blanc par un persona qui a le droit → aucune tentative.
+ * sans droit et validation à blanc par un persona qui a le droit → aucune tentative. Le droit sur une
+ * transition à circuit d'approbation est celui des approbateurs attendus de l'enregistrement.
  */
 export async function controlerAppels({ modele, essai, appel, noter, reinitialiser, personas, lister, dire, aLeDroit, premierEcart }) {
   const F = 'appels';
@@ -267,9 +268,29 @@ export async function controlerAppels({ modele, essai, appel, noter, reinitialis
       if (!vus.size) continue; // aucun enregistrement dans l'état de départ : rien à jouer
       const quoi = `« ${t.id} » (émet ${evenements.join(', ')})`;
       const url = (x) => `/api/data/${w.entity.replace(':', '/')}/${x.id}/transitions/${t.id}`;
+      // Droit sur un enregistrement. Une transition à circuit d'approbation n'est déclenchée que par les
+      // approbateurs attendus de l'étape en cours (docs/contrat-api.md) : ils dépendent de règles
+      // d'approbateur que le modèle seul ne calcule pas ; on les lit par POST /api/essai/observer
+      // (« awaiting », comme le constat awaiting des scénarios). Sinon, le droit déduit du modèle.
+      const approbateurs = new Map();
+      const attendus = async (x) => {
+        if (!approbateurs.has(x.id)) {
+          const r = await appel('POST', '/api/essai/observer', { corps: { entity: w.entity, id: x.id, paths: [] } });
+          approbateurs.set(x.id, new Set(r.status === 200 ? r.corps?.awaiting ?? [] : []));
+        }
+        return approbateurs.get(x.id);
+      };
+      const droitSur = async (p, x) => (t.approval && !t.system ? (await attendus(x)).has(p.login ?? p.id) : aLeDroit(p, w, t));
+      const tous = [...vus.values()];
       let ecrit = false;
-      for (const p of personas.filter((x) => !aLeDroit(x, w, t))) {
-        const choisi = [...vus.values()].find((v) => v.par.has(p.id)) ?? [...vus.values()][0];
+      for (const p of personas) {
+        if (!t.approval && aLeDroit(p, w, t)) continue;
+        // De préférence un enregistrement que le persona voit, sur lequel il n'a pas le droit.
+        let choisi = null;
+        for (const v of [...tous.filter((v) => v.par.has(p.id)), ...tous.filter((v) => !v.par.has(p.id))]) {
+          if (!(await droitSur(p, v.x))) { choisi = v; break; }
+        }
+        if (!choisi) continue;
         const n = await total('appels');
         const r = await appel('POST', url(choisi.x), { persona: p.id, corps: { _version: choisi.x._version } });
         const tentatives = (await lire('appels', n)).items;
@@ -279,8 +300,11 @@ export async function controlerAppels({ modele, essai, appel, noter, reinitialis
         if (r.status >= 200 && r.status < 300) { ecrit = true; break; }
       }
       if (ecrit) continue;
-      for (const p of personas.filter((x) => aLeDroit(x, w, t))) {
-        const choisi = [...vus.values()].find((v) => v.par.has(p.id));
+      for (const p of personas) {
+        let choisi = null;
+        for (const v of tous.filter((v) => v.par.has(p.id))) {
+          if (await droitSur(p, v.x)) { choisi = v; break; }
+        }
         if (!choisi) continue;
         const n = await total('appels');
         const r = await appel('POST', `${url(choisi.x)}/validate`, { persona: p.id, corps: { _version: choisi.x._version } });

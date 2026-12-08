@@ -22,6 +22,12 @@
       "subject": "Votre demande de congé du {{dateDebut}} au {{dateFin}} est refusée",
       "body": "Motif : {{motifRefus}}.",
       "screen": "demande-detail"
+    },
+    "declaration-sirh-echouee": {
+      "label": "Déclaration au SIRH échouée",
+      "event": "DeclarationAbsenceEchouee",
+      "subject": "La déclaration au SIRH de l'absence de {{matricule}} a échoué",
+      "body": "La déclaration au SIRH de l'absence de {{matricule}} du {{debut}} au {{fin}} a échoué ; elle reste dans la file des appels en échec."
     }
   }
 }

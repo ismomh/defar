@@ -42,6 +42,34 @@
         ]
       },
       "message": "Une demande ne peut plus être annulée à partir de son premier jour"
+    },
+    "brouillonsPerimes": {
+      "label": "Brouillons dont la date de début est passée",
+      "description": "Demande en brouillon dont la date de début est strictement antérieure à aujourd'hui : un brouillon qui commence aujourd'hui n'est pas encore périmé.",
+      "usage": "filter",
+      "entity": "DemandeConge",
+      "expr": {
+        "and": [
+          {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "BROUILLON"
+            ]
+          },
+          {
+            "<": [
+              {
+                "var": "dateDebut"
+              },
+              {
+                "today": []
+              }
+            ]
+          }
+        ]
+      }
     }
   }
 }

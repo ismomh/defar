@@ -45,6 +45,8 @@ import defar.socle.primitives.RequeteSortante;
  */
 final class Appels {
 
+    private static final org.slf4j.Logger JOURNAL = org.slf4j.LoggerFactory.getLogger(Appels.class);
+
     private static final String TABLE = citer(Nommage.TABLE_APPELS);
     private static final String TENTATIVES = citer(Nommage.TABLE_TENTATIVES);
     private static final String COLONNES = "\"id\", \"service\", \"operation\", \"methode\", \"chemin\", \"corps\", \"cle\", \"etat\", \"tentative\","
@@ -167,9 +169,24 @@ final class Appels {
 
     // ---------------------------------------------------------------- essai
 
-    /** Une tentative à l'essai, contre le simulateur : réponse, issue, journal, état et résultat écrits ensemble. */
-    void tenterALEssai(Appel appel) {
-        moteur.transaction(() -> {
+    /**
+     * Une tentative à l'essai, contre le simulateur : réponse, issue, journal, état et résultat écrits ensemble.
+     * L'appel est d'abord relu sous verrou ({@code FOR UPDATE SKIP LOCKED}), dû, dans l'état et à la tentative
+     * lus : une autre requête qui le tente en même temps (le socle ne sérialise pas les requêtes à l'essai) l'a
+     * déjà pris ou tenté, et il est laissé. Rend {@code false} si la tentative n'a pas été faite.
+     */
+    boolean tenterALEssai(Appel lu) {
+        return moteur.transaction(() -> {
+            List<Appel> pris = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"id\" = ? AND \"etat\" IN ('a_envoyer', 'a_reprendre')"
+                    + " AND \"tentative\" = ? AND \"prochaine\" <= ? FOR UPDATE SKIP LOCKED", (l, n) -> appel(l), Identifiants.uuid(lu.id()),
+                    lu.tentative(), Timestamp.from(maintenant()));
+            if (pris.isEmpty()) {
+                return false;
+            }
+            Appel appel = pris.get(0);
+            if (echouerSiInconnu(appel)) {
+                return true;
+            }
             Map<String, Object> service = service(appel.service());
             Map<String, Object> operation = operation(service, appel.operation());
             int tentative = appel.tentative() + 1;
@@ -183,8 +200,49 @@ final class Appels {
                 categorie = Reponses.categorie(resultat, oauth2, true);
             }
             ecrireIssue(appel, tentative, resultat, categorie, false, false);
-            return null;
+            return true;
         });
+    }
+
+    /**
+     * Ce qui, dans un appel de la file, n'est plus dans le modèle (appel resté d'une version précédente dont le
+     * service, l'opération ou un événement de résultat a été retiré ou renommé) ; {@code null} si tout y est.
+     */
+    private String inconnuDuModele(Appel appel) {
+        Map<String, Object> service = moteur.modele().services().get(appel.service());
+        if (service == null) {
+            return "le service " + appel.service() + " n'est plus dans le modèle";
+        }
+        if (operation(service, appel.operation()) == null) {
+            return "l'opération " + appel.operation() + " du service " + appel.service() + " n'est plus dans le modèle";
+        }
+        Map<String, Object> cs = callService(appel.abonnement());
+        for (String issue : List.of("onSuccess", "onFailure")) {
+            if (cs.get(issue) instanceof Map<?, ?> resultat && !moteur.modele().evenements().containsKey(String.valueOf(resultat.get("emit")))) {
+                return "l'événement " + resultat.get("emit") + " (" + issue + ") n'est plus dans le modèle";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Appel tenu par la transaction, inconnu du modèle : il passe {@code failed} ({@code service-inconnu}), sans
+     * tentative ni événement de résultat, et l'échec est consigné ; la file continue. Rend {@code true} si c'était le cas.
+     */
+    private boolean echouerSiInconnu(Appel appel) {
+        String inconnu = inconnuDuModele(appel);
+        if (inconnu == null) {
+            return false;
+        }
+        Map<String, Object> derniere = new LinkedHashMap<>();
+        derniere.put("status", null);
+        derniere.put("code", "service-inconnu");
+        derniere.put("message", inconnu);
+        jdbc.update("UPDATE " + TABLE + " SET \"etat\" = 'failed', \"bail\" = NULL, \"derniere_erreur\" = CAST(? AS json), \"termine_le\" = ?"
+                + " WHERE \"id\" = ?", Json.ecrire(derniere), Timestamp.from(maintenant()), Identifiants.uuid(appel.id()));
+        evenements.consignerEchec(null, appel.abonnement(), appel.evenement(), appel.evenementId(), "service-inconnu",
+                "appel " + appel.id() + " abandonné : " + inconnu, List.of());
+        return true;
     }
 
     // ---------------------------------------------------------------- issue (essai et production)
@@ -264,7 +322,8 @@ final class Appels {
             return "délai dépassé";
         }
         if (resultat.get("jeton") != null) {
-            return "point de jeton : " + ("injoignable".equals(resultat.get("jeton")) ? "injoignable" : "réponse " + resultat.get("jeton"));
+            String motif = resultat.get("message") instanceof String m ? m : "injoignable";
+            return "point de jeton : " + ("injoignable".equals(resultat.get("jeton")) ? motif : "réponse " + resultat.get("jeton"));
         }
         if (Boolean.TRUE.equals(resultat.get("reseau"))) {
             return "erreur de réseau" + (resultat.get("message") == null ? "" : " : " + resultat.get("message"));
@@ -315,17 +374,22 @@ final class Appels {
      */
     Appel prendre() {
         return moteur.transaction(() -> {
-            List<Appel> lus = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"etat\" IN ('a_envoyer', 'a_reprendre') AND \"prochaine\" <= now()"
-                    + " ORDER BY \"prochaine\", \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED", (l, n) -> appel(l));
-            if (lus.isEmpty()) {
-                return null;
+            while (true) {
+                List<Appel> lus = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"etat\" IN ('a_envoyer', 'a_reprendre') AND \"prochaine\" <= now()"
+                        + " ORDER BY \"prochaine\", \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED", (l, n) -> appel(l));
+                if (lus.isEmpty()) {
+                    return null;
+                }
+                Appel a = lus.get(0);
+                if (echouerSiInconnu(a)) {
+                    continue; // passé failed dans cette transaction : il n'est plus dû
+                }
+                long bail = delai(service(a.service())) + MARGE_DU_BAIL_MS;
+                jdbc.update("UPDATE " + TABLE + " SET \"etat\" = 'en_cours', \"tentative\" = \"tentative\" + 1,"
+                        + " \"bail\" = now() + (? * interval '1 millisecond') WHERE \"id\" = ?", bail, Identifiants.uuid(a.id()));
+                return new Appel(a.id(), a.service(), a.operation(), a.methode(), a.chemin(), a.corps(), a.cle(), "en_cours", a.tentative() + 1,
+                        a.profondeur(), a.evenement(), a.evenementId(), a.abonnement(), a.entite(), a.enregistrement(), a.valeurs());
             }
-            Appel a = lus.get(0);
-            long bail = delai(service(a.service())) + MARGE_DU_BAIL_MS;
-            jdbc.update("UPDATE " + TABLE + " SET \"etat\" = 'en_cours', \"tentative\" = \"tentative\" + 1,"
-                    + " \"bail\" = now() + (? * interval '1 millisecond') WHERE \"id\" = ?", bail, Identifiants.uuid(a.id()));
-            return new Appel(a.id(), a.service(), a.operation(), a.methode(), a.chemin(), a.corps(), a.cle(), "en_cours", a.tentative() + 1,
-                    a.profondeur(), a.evenement(), a.evenementId(), a.abonnement(), a.entite(), a.enregistrement(), a.valeurs());
         });
     }
 
@@ -343,25 +407,35 @@ final class Appels {
      * délais. Rend le nombre d'appels repris.
      */
     int reprendreLesBauxExpires() {
+        List<String> expires = jdbc.queryForList("SELECT \"id\"::text FROM " + TABLE + " WHERE \"etat\" = 'en_cours' AND \"bail\" < now() ORDER BY \"rang\"",
+                String.class);
         int repris = 0;
-        while (true) {
-            Boolean un = moteur.transaction(() -> {
-                List<Appel> lus = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"etat\" = 'en_cours' AND \"bail\" < now()"
-                        + " ORDER BY \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED", (l, n) -> appel(l));
-                if (lus.isEmpty()) {
-                    return false;
+        for (String id : expires) {
+            try {
+                // Chacun dans sa transaction, relu sous verrou : un appel en échec n'empêche ni les autres ni la purge.
+                Boolean un = moteur.transaction(() -> {
+                    List<Appel> lus = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"id\" = ? AND \"etat\" = 'en_cours' AND \"bail\" < now()"
+                            + " FOR UPDATE SKIP LOCKED", (l, n) -> appel(l), Identifiants.uuid(id));
+                    if (lus.isEmpty()) {
+                        return false; // conclu entre-temps, ou repris par une autre instance
+                    }
+                    Appel a = lus.get(0);
+                    if (echouerSiInconnu(a)) {
+                        return false;
+                    }
+                    Map<String, Object> resultat = new LinkedHashMap<>();
+                    resultat.put("reseau", true);
+                    return ecrireIssue(a, a.tentative(), resultat, "transitoire", true, true);
+                });
+                if (Boolean.TRUE.equals(un)) {
+                    repris++;
                 }
-                Appel a = lus.get(0);
-                Map<String, Object> resultat = new LinkedHashMap<>();
-                resultat.put("reseau", true);
-                ecrireIssue(a, a.tentative(), resultat, "transitoire", true, true);
-                return true;
-            });
-            if (!Boolean.TRUE.equals(un)) {
-                return repris;
+            } catch (RuntimeException e) {
+                JOURNAL.warn("Appel {} au bail expiré : reprise interrompue{}, retentée au passage suivant", id,
+                        ErreursTransitoires.est(e) ? " par une erreur transitoire de la base" : "", e);
             }
-            repris++;
         }
+        return repris;
     }
 
     /** Purge des appels réussis plus anciens que la durée de conservation, et de leurs tentatives. */

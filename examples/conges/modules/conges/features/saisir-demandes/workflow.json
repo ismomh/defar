@@ -46,6 +46,9 @@
             },
             "template": "demande-validee"
           }
+        },
+        {
+          "emit": "DemandeValidee"
         }
       ]
     },
@@ -82,6 +85,13 @@
       "when": {
         "rule": "annulable"
       }
+    },
+    {
+      "id": "classer",
+      "label": "Classer sans suite",
+      "from": "BROUILLON",
+      "to": "ANNULEE",
+      "system": true
     }
   ],
   "approvals": {

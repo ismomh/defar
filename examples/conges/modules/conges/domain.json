@@ -193,6 +193,13 @@
           "maxLength": 1000,
           "label": "Motif du refus"
         },
+        "referenceSirh": {
+          "type": "text",
+          "readOnly": true,
+          "maxLength": 50,
+          "label": "Référence SIRH",
+          "description": "Référence de l'absence rendue par le SIRH de la direction quand il accepte la déclaration."
+        },
         "intitule": {
           "type": "text",
           "label": "Intitulé",

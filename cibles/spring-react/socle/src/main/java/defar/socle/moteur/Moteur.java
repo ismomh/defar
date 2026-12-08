@@ -80,6 +80,8 @@ public final class Moteur {
     private final Set<String> nonImplementes = ConcurrentHashMap.newKeySet();
     private final Map<String, List<Map<String, Object>>> workflowsDe = new LinkedHashMap<>();
     private volatile Instant horlogeFigee;
+    /** Instant fixé pour le fil courant ({@link #aLInstant}), prioritaire sur les horloges. */
+    private final ThreadLocal<Instant> instantDuFil = new ThreadLocal<>();
 
     private final Validation validation = new Validation(this);
     private final Ecriture ecriture = new Ecriture(this, validation);
@@ -160,10 +162,36 @@ public final class Moteur {
 
     // ---------------------------------------------------------------- horloge
 
-    /** Instant courant, à la milliseconde : l'horloge figée du mode essai, sinon celle du système. */
+    /**
+     * Instant courant, à la milliseconde : celui fixé pour le fil par {@link #aLInstant} (exécution d'un
+     * minuteur), sinon l'horloge figée du mode essai, sinon celle du système.
+     */
     public Instant maintenant() {
+        Instant fixe = instantDuFil.get();
+        if (fixe != null) {
+            return fixe;
+        }
         Instant figee = horlogeFigee;
         return figee != null ? figee : Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    /**
+     * Exécute une action sur ce fil avec un instant fixé : tout ce qu'elle évalue (règles, {@code today},
+     * {@code now}, horodatage des événements) voit cet instant. Sert à exécuter un minuteur à l'instant du passage,
+     * lu sur l'horloge de la base en production (docs/execution.md, « Minuteurs »).
+     */
+    public <T> T aLInstant(Instant instant, Supplier<T> action) {
+        Instant avant = instantDuFil.get();
+        instantDuFil.set(instant.truncatedTo(ChronoUnit.MILLIS));
+        try {
+            return action.get();
+        } finally {
+            if (avant == null) {
+                instantDuFil.remove();
+            } else {
+                instantDuFil.set(avant);
+            }
+        }
     }
 
     public String instant() {

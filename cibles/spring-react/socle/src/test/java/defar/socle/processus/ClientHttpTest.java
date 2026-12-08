@@ -223,4 +223,65 @@ class ClientHttpTest {
         assertEquals("transitoire", lente.categorie());
         assertTrue(ms < 2500, "délai dépassé après 1 s : " + ms + " ms");
     }
+
+    @Test
+    void pointDeJetonEnHttpSansHttpAdmisAucuneRequete() {
+        // Service en https, point de jeton en http, sans HTTP_ADMIS : le secret du client ne doit pas partir en clair.
+        Map<String, String> conf = configuration(false);
+        conf.put("DEFAR_SERVICE__M__FOURNISSEUR__URL", "https://127.0.0.1:1/api");
+        for (String methode : List.of("client_secret_basic", "client_secret_post")) {
+            conf.put("DEFAR_SERVICE__M__FOURNISSEUR__METHODE", methode);
+            ClientHttp.Tentative t = new ClientHttp(conf::get).tenter(service(Map.of("kind", "oauth2ClientCredentials"), "PT5S"), appel("/commandes"));
+            assertTrue(requetesDeJeton.isEmpty(), methode + " : aucune demande de jeton en http sans HTTP_ADMIS=oui");
+            assertEquals("injoignable", t.resultat().get("jeton"), () -> t.resultat().toString());
+            assertTrue(String.valueOf(t.resultat().get("message")).contains("https"), () -> t.resultat().toString());
+            assertEquals("transitoire", t.categorie());
+        }
+        // tokenUrl du contrat en http : même refus.
+        conf.remove("DEFAR_SERVICE__M__FOURNISSEUR__JETON_URL");
+        ClientHttp.Tentative t = new ClientHttp(conf::get).tenter(service(Map.of("kind", "oauth2ClientCredentials", "tokenUrl", base + "/jeton"), "PT5S"),
+                appel("/commandes"));
+        assertTrue(requetesDeJeton.isEmpty());
+        assertEquals("injoignable", t.resultat().get("jeton"));
+        // Avec HTTP_ADMIS=oui, le point de jeton en http est admis.
+        conf.put("DEFAR_SERVICE__M__FOURNISSEUR__HTTP_ADMIS", "oui");
+        new ClientHttp(conf::get).tenter(service(Map.of("kind", "oauth2ClientCredentials", "tokenUrl", base + "/jeton"), "PT5S"), appel("/commandes"));
+        assertEquals(1, requetesDeJeton.size());
+    }
+
+    @Test
+    void secretOuAdresseMalFormesSansExceptionNiSecretDansLeMessage() {
+        // Fin de ligne CRLF d'un fichier .env : la valeur se termine par \r.
+        Map<String, String> conf = configuration(true);
+        conf.put("DEFAR_SERVICE__M__FOURNISSEUR__JETON", "JETON-SECRET\r");
+        conf.put("DEFAR_SERVICE__M__FOURNISSEUR__CLE", "CLE-SECRETE\r");
+        conf.put("DEFAR_SERVICE__M__FOURNISSEUR__MOT_DE_PASSE", "MOT-SECRET");
+        conf.put("DEFAR_SERVICE__M__FOURNISSEUR__UTILISATEUR", "moi\n");
+        ClientHttp client = new ClientHttp(conf::get);
+        for (Map<String, Object> auth : List.<Map<String, Object>>of(Map.of("kind", "bearer"), Map.of("kind", "apiKey", "header", "X-Api-Key"),
+                Map.of("kind", "apiKey", "header", "En-tête invalide"))) {
+            ClientHttp.Tentative t = client.tenter(service(auth, "PT5S"), appel("/commandes"));
+            String texte = t.resultat().toString();
+            assertEquals(Boolean.TRUE, t.resultat().get("reseau"), texte);
+            assertTrue(String.valueOf(t.resultat().get("message")).contains("en-tête"), texte);
+            assertFalse(texte.contains("SECRET") || texte.contains("SECRETE"), texte);
+            assertEquals("transitoire", t.categorie());
+        }
+        assertTrue(autorisations.isEmpty(), "rien n'est envoyé avec un en-tête invalide");
+        // Adresse sans hôte : pas d'exception non plus.
+        conf.put("DEFAR_SERVICE__M__FOURNISSEUR__URL", "http:///sans-hote");
+        ClientHttp.Tentative sansHote = new ClientHttp(conf::get).tenter(service(Map.of("kind", "none"), "PT5S"), appel("/commandes"));
+        assertEquals(Boolean.TRUE, sansHote.resultat().get("reseau"), sansHote.resultat().toString());
+    }
+
+    @Test
+    void jetonMalFormeRenduParLePointDeJetonSansException() {
+        serveur.removeContext("/jeton");
+        serveur.createContext("/jeton", e -> repondre(e, 200, "{\"access_token\":\"JETON-RENDU\\r\",\"expires_in\":3600}"));
+        Map<String, String> conf = configuration(true);
+        ClientHttp.Tentative t = new ClientHttp(conf::get).tenter(service(Map.of("kind", "oauth2ClientCredentials"), "PT5S"), appel("/commandes"));
+        assertFalse(t.resultat().toString().contains("JETON-RENDU"), t.resultat().toString());
+        assertEquals("transitoire", t.categorie());
+        assertTrue(autorisations.isEmpty());
+    }
 }

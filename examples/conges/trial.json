@@ -80,5 +80,15 @@
         }
       ]
     }
-  ]
+  ],
+  "services": {
+    "conges:sirh": {
+      "declarerAbsence": {
+        "status": 201,
+        "body": {
+          "reference": "ABS-2027-0001"
+        }
+      }
+    }
+  }
 }

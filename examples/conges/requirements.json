@@ -92,6 +92,27 @@
       "text": "Un calendrier montre, agent par agent, les absences soumises ou validées, pour voir les chevauchements avant de valider.",
       "realizedBy": ["conges:screens.calendrier-absences", "conges:rules.absencesPrevues"],
       "verifiedBy": ["conges:calendrier-absences", "conges:calendrier-fin-incluse"]
+    },
+    {
+      "id": "E16",
+      "text": "Chaque nuit, une demande restée en brouillon dont la date de début est passée est classée sans suite ; personne ne la classe à la main.",
+      "realizedBy": ["conges:rules.brouillonsPerimes", "conges:events.DemandePerimee", "conges:subscriptions.classer-brouillon-perime"],
+      "verifiedBy": ["conges:classement-brouillons-perimes", "conges:primitives-limites"],
+      "note": "Ajout du 8 décembre 2026, hors du besoin initial : exemple de traitement planifié de la conception des primitives (docs/conception-primitives.md, section 9.1). Le traitement (élément job saisir-demandes/classement) et la transition système « classer » ne sont pas des références d'exigence ; ils sont cités par la règle, l'événement et l'abonnement."
+    },
+    {
+      "id": "E17",
+      "text": "Une demande validée est déclarée au SIRH de la direction ; la référence qu'il rend est rangée sur la demande. Si le SIRH est indisponible, la déclaration est reprise plus tard.",
+      "realizedBy": ["conges:events.DemandeValidee", "conges:subscriptions.declarer-absence-sirh", "conges:events.AbsenceDeclaree", "conges:subscriptions.ranger-reference-sirh", "conges:api.ranger-reference-sirh", "conges:entities.DemandeConge.attributes.referenceSirh"],
+      "verifiedBy": ["conges:declaration-sirh", "conges:declaration-sirh-reprise", "conges:pas-de-declaration-sans-validation"],
+      "note": "Ajout du 8 décembre 2026, hors du besoin initial : exemple d'appel sortant de la conception des primitives (section 9.2). Le service (élément service valider-demandes/sirh) et son contrat réduit ne sont pas des références d'exigence."
+    },
+    {
+      "id": "E18",
+      "text": "Si le SIRH refuse la déclaration ou reste indisponible, la DRH est prévenue.",
+      "realizedBy": ["conges:events.DeclarationAbsenceEchouee", "conges:subscriptions.prevenir-drh-declaration"],
+      "verifiedBy": ["conges:declaration-sirh-echec", "conges:declaration-sirh-refus"],
+      "note": "Ajout du 8 décembre 2026 (section 9.3 de la conception des primitives)."
     }
   ],
   "assumptions": [
@@ -233,6 +254,30 @@
       "requirements": ["E14"],
       "realizedBy": ["conges:screens.tableau-absences"],
       "verifiedBy": ["conges:absences-par-service", "conges:agregats-limites"]
+    },
+    {
+      "id": "H20",
+      "text": "Un brouillon classé sans suite passe à l'état Annulée, sans état nouveau : il ne compte dans aucun calcul (solde, tableau de bord, calendrier).",
+      "origin": "analyst", "status": "confirmed",
+      "requirements": ["E16"],
+      "realizedBy": ["conges:subscriptions.classer-brouillon-perime"],
+      "verifiedBy": ["conges:classement-brouillons-perimes"]
+    },
+    {
+      "id": "H21",
+      "text": "Le classement passe chaque nuit à 02:00, heure de Dakar ; une demande qui commence le jour même n'est pas encore périmée.",
+      "origin": "analyst", "status": "toConfirm",
+      "requirements": ["E16"],
+      "realizedBy": ["conges:rules.brouillonsPerimes"],
+      "verifiedBy": ["conges:classement-brouillons-perimes", "conges:primitives-limites"]
+    },
+    {
+      "id": "H22",
+      "text": "La déclaration est reprise cinq fois (après 1 min, 5 min, 15 min, 1 h et 4 h), soit environ cinq heures, avant que la DRH soit prévenue ; la demande reste validée même si la déclaration échoue.",
+      "origin": "analyst", "status": "toConfirm",
+      "requirements": ["E17", "E18"],
+      "realizedBy": ["conges:subscriptions.declarer-absence-sirh"],
+      "verifiedBy": ["conges:declaration-sirh-echec", "conges:declaration-sirh-refus"]
     }
   ]
 }
