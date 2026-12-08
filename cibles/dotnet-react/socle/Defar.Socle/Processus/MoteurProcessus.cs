@@ -71,7 +71,8 @@ public sealed partial class MoteurProcessus : IProcessus
         if (element != MoteurDonnees.AttenteDecision) return null;
         var ids = new JsonArray();
         if (!operation.Session.EstSysteme && operation.Session.Login is { } login)
-            foreach (var id in StockCircuits.EnAttenteDe(operation, login).Select(c => c.Enregistrement).Distinct(StringComparer.Ordinal))
+            foreach (var id in StockCircuits.EnAttenteDe(operation, login).Where(c => c.Attend(operation.Session))
+                         .Select(c => c.Enregistrement).Distinct(StringComparer.Ordinal))
                 ids.Add(id);
         return new JsonObject { ["in"] = new JsonArray(new JsonObject { ["var"] = "id" }, ids) };
     }
@@ -114,7 +115,7 @@ public sealed partial class MoteurProcessus : IProcessus
             ["label"] = modele.Label,
             ["since"] = Temps.EcrireInstantServi(circuit.OuverteLe),
             ["steps"] = etapes,
-            ["canDecide"] = !operation.Session.EstSysteme && circuit.Attend(operation.Session.Login),
+            ["canDecide"] = circuit.Attend(operation.Session),
         };
     }
 
@@ -184,7 +185,7 @@ public sealed partial class MoteurProcessus : IProcessus
         }
         if (!op.Session.EstSysteme && transition.Approval is not null
             && circuits.FirstOrDefault(c => c.Workflow == workflow.Id && c.Transition == transition.Id) is { } circuit
-            && !circuit.Attend(op.Session.Login))
+            && !circuit.Attend(op.Session))
         {
             var modele = ModeleDu(workflow, circuit);
             var etapes = circuit.Etapes.Select((e, i) => (e, i)).Where(x => x.e.EnAttente).Select(x => $"« {modele.Steps[x.i].Label} »");
@@ -210,10 +211,10 @@ public sealed partial class MoteurProcessus : IProcessus
     private bool PeutDeclencher(Operation op, Workflow workflow, Transition transition, AccesEnregistrement acces, List<CircuitStocke> circuits)
     {
         if (op.Session.EstSysteme) return true;
-        var login = op.Session.Login;
+        var session = op.Session;
         if (transition.Approval is not null)
-            return circuits.Any(c => c.Workflow == workflow.Id && c.Transition == transition.Id && c.Attend(login));
-        if (circuits.Any(c => c.Workflow == workflow.Id && ModeleDu(workflow, c).OnReject == transition.Id && c.Attend(login))) return true;
+            return circuits.Any(c => c.Workflow == workflow.Id && c.Transition == transition.Id && c.Attend(session));
+        if (circuits.Any(c => c.Workflow == workflow.Id && ModeleDu(workflow, c).OnReject == transition.Id && c.Attend(session))) return true;
         if (transition.Roles.Count > 0) return acces.Roles.Any(r => transition.Roles.Contains(r.Role));
         return acces.PeutModifier;
     }
@@ -416,7 +417,7 @@ public sealed partial class MoteurProcessus : IProcessus
         var circuit = StockCircuits.DeLEnregistrement(op, e.Reference, avant.Id, ouverts: true, verrouiller: true)
             .First(c => c.Workflow == workflow.Id && c.Transition == transition.Id);
         var modele = ModeleDu(workflow, circuit);
-        foreach (var etape in circuit.Etapes.Where(x => x.EnAttente && x.Approbateurs.Contains(login)))
+        foreach (var etape in circuit.Etapes.Where(x => x.EnAttente && x.Designe(op.Session)))
         {
             etape.Statut = "approved";
             etape.Par = login;
@@ -605,14 +606,14 @@ public sealed partial class MoteurProcessus : IProcessus
             etape.Statut = "skipped";
             return;
         }
-        var approbateurs = Approbateurs(op, definition.Approver, vue, circuit, modele);
+        var (approbateurs, parRole) = Approbateurs(op, definition.Approver, vue, circuit, modele);
         if (approbateurs.Count == 0)
         {
             etape.Statut = modele.OnNoApprover == "skip" ? "skipped" : "pending";
             return;
         }
         etape.Statut = "pending";
-        etape.Approbateurs = approbateurs;
+        etape.Designer(approbateurs, parRole);
         if (notifier) DemanderApprobation(op, e, vue, circuit, rang, approbateurs);
     }
 
@@ -629,11 +630,19 @@ public sealed partial class MoteurProcessus : IProcessus
         ["_since"] = circuit.Etapes[rang].Ouverte is { } o ? Temps.EcrireInstantServi(o) : null,
     };
 
-    /// <summary>Approbateurs d'une étape (ou de <c>escalateTo</c>) : identifiants de connexion, sans l'auteur de la demande sauf <c>allowSelfApproval</c>.</summary>
-    private List<string> Approbateurs(Operation op, JsonObject? approbateur, Vue vue, CircuitStocke circuit, Circuit modele)
+    /// <summary>
+    /// Approbateurs d'une étape (ou de <c>escalateTo</c>) : identifiants de connexion, sans l'auteur de la demande sauf
+    /// <c>allowSelfApproval</c> ; et le rôle de module qui les désigne, pour une désignation <c>{ role }</c> (sinon <c>null</c>).
+    /// </summary>
+    private (List<string> Logins, string? ParRole) Approbateurs(Operation op, JsonObject? approbateur, Vue vue, CircuitStocke circuit, Circuit modele)
     {
         var logins = new List<string>();
-        if (approbateur?["role"] is JsonValue role && role.TryGetValue<string>(out var r)) logins.AddRange(MembresDuRole(op, r));
+        string? parRole = null;
+        if (approbateur?["role"] is JsonValue role && role.TryGetValue<string>(out var r))
+        {
+            parRole = r;
+            logins.AddRange(MembresDuRole(op, r));
+        }
         else if (approbateur?["user"] is JsonValue user && user.TryGetValue<string>(out var u)) logins.Add(u);
         else if (approbateur?["rule"] is JsonValue regle && regle.TryGetValue<string>(out var reference))
         {
@@ -642,14 +651,12 @@ public sealed partial class MoteurProcessus : IProcessus
         }
         var resultat = logins.Distinct(StringComparer.Ordinal).ToList();
         if (!modele.AllowSelfApproval && circuit.OuvertePar is { } auteur) resultat.Remove(auteur);
-        return resultat;
+        return (resultat, parRole);
     }
 
     /// <summary>Identifiants de connexion des utilisateurs qui ont un rôle de module (annuaire), triés.</summary>
     private List<string> MembresDuRole(Operation op, string role) =>
-        moteur.Annuaire.Personnes()
-            .Where(p => Session.Utilisateur(Modele, p.Login, p.Libelle, p.Roles).RolesModule.Contains(role))
-            .Select(p => p.Login).ToList();
+        moteur.Annuaire.Membres(Modele, role).Select(p => p.Login).ToList();
 
     /// <summary>
     /// Ramène une valeur à des identifiants de connexion (docs/execution.md, « Désigner un utilisateur ») :
@@ -676,7 +683,7 @@ public sealed partial class MoteurProcessus : IProcessus
                     return;
                 case string s:
                     if (s.Length == 0) return;
-                    if (moteur.Annuaire.Trouver(s) is not null || op.ParLogin(s) is not null) logins.Add(s);
+                    if (op.DansLAnnuaire(s) is not null || op.ParLogin(s) is not null) logins.Add(s);
                     else if (Modele.App.Auth.User is { } auth && Modele.Entites.TryGetValue(auth.Entity, out var entite)
                              && IdentifiantRecu.Lire(s, out _) && op.Vue(entite, s) is { } fiche && LoginDe(fiche) is { } login)
                         logins.Add(login);
@@ -740,10 +747,10 @@ public sealed partial class MoteurProcessus : IProcessus
             var definition = modele.Steps[i];
             if (etape.Approbateurs.Count == 0)
             {
-                var trouves = Approbateurs(op, definition.Approver, vue, circuit, modele);
+                var (trouves, parRole) = Approbateurs(op, definition.Approver, vue, circuit, modele);
                 if (trouves.Count > 0)
                 {
-                    etape.Approbateurs = trouves;
+                    etape.Designer(trouves, parRole);
                     DemanderApprobation(op, e, vue, circuit, i, trouves);
                     change = true;
                 }
@@ -763,8 +770,9 @@ public sealed partial class MoteurProcessus : IProcessus
             }
             else if (definition.OnTimeout == "escalate" && ecoules >= 1 && !etape.Escaladee)
             {
-                var ajoutes = Approbateurs(op, definition.EscalateTo, vue, circuit, modele).Where(a => !etape.Approbateurs.Contains(a)).ToList();
-                etape.Approbateurs.AddRange(ajoutes);
+                var (escalade, parRole) = Approbateurs(op, definition.EscalateTo, vue, circuit, modele);
+                var ajoutes = escalade.Where(a => !etape.Approbateurs.Contains(a)).ToList();
+                etape.Designer(escalade, parRole);
                 etape.Escaladee = true;
                 DemanderApprobation(op, e, vue, circuit, i, ajoutes);
                 change = true;

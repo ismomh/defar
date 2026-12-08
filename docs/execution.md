@@ -283,6 +283,8 @@ Un **circuit** s'ouvre quand l'enregistrement entre dans l'état de départ d'un
 
 **Refus** : en déclenchant la transition `onReject`, un approbateur en attente ferme le circuit en `rejected`.
 
+**Approbateur désigné par rôle** : une étape garde les approbateurs trouvés à son ouverture (ou ajoutés par l'escalade), mais une personne désignée **seulement** par un rôle de module (`approver: { role }`, ou `escalateTo: { role }`) n'est approbateur en attente que si la session de la requête porte encore ce rôle : sinon elle ne peut ni accorder ni refuser (`403`), `canDecide` est faux, ses `_allowed` le reflètent (`approval`) et l'étape disparaît de ses tâches. Une désignation par personne (`{ user }`) ou par règle (`{ rule }`) ne dépend pas du rôle et reste acquise. En production, la session vient du jeton : une personne retirée du rôle dans le fournisseur d'identité ne décide plus, même si l'annuaire la connaît encore avec ses anciens rôles. À l'essai, les rôles d'un persona ne changent pas : la règle est sans effet sur la référence.
+
 **Suppression** de l'enregistrement : circuits `cancelled`.
 
 **Le système** franchit une transition soumise à approbation sans attendre les approbateurs.
@@ -295,7 +297,7 @@ Un **circuit** s'ouvre quand l'enregistrement entre dans l'état de départ d'un
 - `timeout` + `onTimeout: "remind"` : une relance (`approval-reminder`, aux approbateurs) **par délai écoulé** depuis l'ouverture de l'étape (deux délais écoulés d'un coup : deux relances) ;
 - `timeout` + `onTimeout: "escalate"` : au premier délai écoulé, une fois, les approbateurs de `escalateTo` sont **ajoutés** (sans l'auteur, sauf `allowSelfApproval`) et reçoivent `approval-requested` ; ceux de départ peuvent toujours décider.
 
-Une cible où d'autres transactions peuvent tenir des circuits pendant le passage (décisions, réaction qui annule plusieurs enregistrements, autre instance) ne doit pas **s'interbloquer** avec elles : soit elle ne tient qu'un circuit à la fois (`dotnet-react` : un circuit par transaction), soit elle n'attend jamais un circuit tenu ailleurs et le laisse au passage suivant (`spring-react` : `FOR UPDATE SKIP LOCKED`). Les relances se comptent par délai écoulé depuis l'ouverture de l'étape : un circuit laissé ainsi reçoit au passage suivant toutes celles qui sont dues, sans perte ni doublon. Il est recommandé qu'un circuit dont le traitement échoue n'empêche pas celui des autres (`dotnet-react` les traite tous, puis relève l'erreur ; `spring-react` traite tous les circuits dans une seule transaction, qu'un échec annule).
+Une cible où d'autres transactions peuvent tenir des circuits pendant le passage (décisions, réaction qui annule plusieurs enregistrements, autre instance) ne doit pas **s'interbloquer** avec elles : soit elle ne tient qu'un circuit à la fois (`dotnet-react` : un circuit par transaction), soit elle n'attend jamais un circuit tenu ailleurs et le laisse au passage suivant (`spring-react` : `FOR UPDATE SKIP LOCKED`). Les relances se comptent par délai écoulé depuis l'ouverture de l'étape : un circuit laissé ainsi reçoit au passage suivant toutes celles qui sont dues, sans perte ni doublon. Il est recommandé qu'un circuit dont le traitement échoue n'empêche pas celui des autres (`dotnet-react` et `spring-react`, un circuit par transaction, les traitent tous, puis relèvent la première erreur ; le circuit en échec est laissé au passage suivant).
 
 ### Tâches — `GET /api/tasks`
 

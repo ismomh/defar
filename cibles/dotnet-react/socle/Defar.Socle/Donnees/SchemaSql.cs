@@ -85,12 +85,26 @@ public static class SchemaSql
     public const string TableApprobations = "defar_approbation";
     public const string TableNotifications = "defar_notification";
     public const string TableEchecs = "defar_echec";
+    public const string TableUtilisateurs = "defar_utilisateur";
+
+    /// <summary>
+    /// Version des tables du système (docs/cibles/spring-react.md, « Tables du système et outil ») : 1, les tables du
+    /// moteur de référence (fichiers, événements, approbations, notifications, échecs) ; 2, plus l'annuaire de la
+    /// production <c>defar_utilisateur</c>. Écrite dans l'en-tête de chaque migration : une base créée par un socle plus
+    /// ancien reçoit les tables qui lui manquent dans la migration suivante, même si le modèle n'a pas changé.
+    /// </summary>
+    public const int VersionSysteme = 2;
 
     private static readonly string[] ColonnesTechniques =
         ["id", "_ordre", "_version", "_supprime", "_cree_par", "_cree_le", "_modifie_par", "_modifie_le"];
 
-    public static SchemaBase Schema(ModeleResolu modele)
+    public static SchemaBase Schema(ModeleResolu modele) => Schema(modele, VersionSysteme);
+
+    /// <summary>Schéma du modèle avec les tables du système d'une version donnée (1 à <see cref="VersionSysteme"/>).</summary>
+    public static SchemaBase Schema(ModeleResolu modele, int versionSysteme)
     {
+        if (versionSysteme < 1 || versionSysteme > VersionSysteme)
+            throw new ArgumentOutOfRangeException(nameof(versionSysteme), $"version des tables du système inconnue : {versionSysteme} (1 à {VersionSysteme})");
         var tables = new OrderedDictionary<string, TableSql>(StringComparer.Ordinal);
         void Ajouter(TableSql table)
         {
@@ -98,7 +112,7 @@ public static class SchemaSql
                 throw new ErreurModele($"deux tables portent le nom « {table.Nom} » : la convention de nommage confond deux éléments du modèle");
         }
 
-        foreach (var table in TablesDuSysteme()) Ajouter(table);
+        foreach (var table in TablesDuSysteme(versionSysteme)) Ajouter(table);
         foreach (var entite in modele.Entites.Values)
         {
             var table = NomsSql.Table(entite);
@@ -170,8 +184,11 @@ public static class SchemaSql
             [Cle(table, "source_id", NomsSql.Table(entite), true), Cle(table, "cible_id", NomsSql.Table(relation.Target), false)]);
     }
 
-    /// <summary>Tables du système (fichiers, journal des événements, circuits d'approbation, notifications, échecs des réactions).</summary>
-    private static IEnumerable<TableSql> TablesDuSysteme()
+    /// <summary>
+    /// Tables du système (fichiers, journal des événements, circuits d'approbation, notifications, échecs des réactions ;
+    /// depuis la version 2, l'annuaire de la production).
+    /// </summary>
+    private static IEnumerable<TableSql> TablesDuSysteme(int version)
     {
         ColonneSql id = new("id", "uuid", true);
         ColonneSql rang = new("rang", "bigint", true, $"nextval('{Sequence}')");
@@ -198,6 +215,13 @@ public static class SchemaSql
             [id, rang, R("abonnement", "text"), R("evenement", "text"), R("evenement_id", "uuid"), R("survenu_le", "timestamptz"),
              R("code", "text"), F("message", "text"), R("erreurs", "json")],
             ["id"], [], []);
+        if (version >= 2)
+            // Annuaire : une ligne par identifiant de connexion (pas d'id ni de rang), libellé et rôles applicatifs du
+            // dernier jeton (jsonb, cherchés par appartenance), première et dernière connexion.
+            yield return new TableSql(TableUtilisateurs,
+                [R("login", "text"), F("libelle", "text"), R("roles", "jsonb"), R("premiere_connexion", "timestamptz"),
+                 R("derniere_connexion", "timestamptz")],
+                ["login"], [], []);
     }
 
     private static IndexSql Index(string table, string colonne, bool unique, string condition) =>
@@ -210,6 +234,8 @@ public static class SchemaSql
 
     /// <summary>Instructions qui créent le schéma complet, dans l'ordre d'exécution.</summary>
     public static IReadOnlyList<string> Instructions(ModeleResolu modele) => Instructions(Schema(modele));
+
+    public static IReadOnlyList<string> Instructions(ModeleResolu modele, int versionSysteme) => Instructions(Schema(modele, versionSysteme));
 
     public static IReadOnlyList<string> Instructions(SchemaBase schema)
     {

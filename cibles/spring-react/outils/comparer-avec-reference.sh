@@ -5,6 +5,9 @@
 # Demande la grappe PostgreSQL locale.
 #
 #   outils/comparer-avec-reference.sh [--projet gestion-salles|suivi-achats|conges] [--sans-construire] [--details]
+#
+# Ports et base réglables (pour ne pas gêner un autre essai) : DEFAR_PORT_REFERENCE (18209), DEFAR_ESSAI_PORT
+# (celui de l'exemple), DEFAR_ESSAI_JDBC_URL (base de l'application d'essai, voir outils/essai-<exemple>.sh).
 set -euo pipefail
 
 CIBLE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,6 +31,9 @@ case "$PROJET" in
   conges) PORT_SOCLE=18203 ;;
   *) echo "exemple inconnu : $PROJET (gestion-salles, suivi-achats ou conges)" >&2; exit 2 ;;
 esac
+PORT_SOCLE="${DEFAR_ESSAI_PORT:-$PORT_SOCLE}"
+PORT_REFERENCE="${DEFAR_PORT_REFERENCE:-18209}"
+export DEFAR_ESSAI_PORT="$PORT_SOCLE"
 
 attendre() {
   for _ in $(seq 1 120); do
@@ -39,7 +45,7 @@ attendre() {
 }
 
 arreter() {
-  "$CIBLE/outils/arreter-port.sh" 18209 >/dev/null || true
+  "$CIBLE/outils/arreter-port.sh" "$PORT_REFERENCE" >/dev/null || true
   "$CIBLE/outils/arreter-port.sh" "$PORT_SOCLE" >/dev/null || true
 }
 trap arreter EXIT
@@ -47,8 +53,8 @@ trap arreter EXIT
 if [ "$CONSTRUIRE" -eq 1 ]; then
   mvn -q -f "$CIBLE/pom.xml" -pl "applications/$PROJET" -am package -DskipTests
 fi
-(cd "$DEPOT" && node bin/essayer.js "examples/$PROJET" -c examples/catalogue --port 18209 >"$JOURNAUX/reference.log" 2>&1 &)
+(cd "$DEPOT" && node bin/essayer.js "examples/$PROJET" -c examples/catalogue --port "$PORT_REFERENCE" >"$JOURNAUX/reference.log" 2>&1 &)
 "$CIBLE/outils/essai-$PROJET.sh" --sans-construire >"$JOURNAUX/socle.log" 2>&1 &
-attendre http://127.0.0.1:18209/sante
+attendre "http://127.0.0.1:$PORT_REFERENCE/sante"
 attendre "http://127.0.0.1:$PORT_SOCLE/sante"
-node "$CIBLE/outils/comparer-reference.mjs" --reference http://127.0.0.1:18209 --socle "http://127.0.0.1:$PORT_SOCLE" "${DETAILS[@]}"
+node "$CIBLE/outils/comparer-reference.mjs" --reference "http://127.0.0.1:$PORT_REFERENCE" --socle "http://127.0.0.1:$PORT_SOCLE" "${DETAILS[@]}"

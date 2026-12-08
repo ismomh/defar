@@ -70,6 +70,20 @@ final class Approbations {
                 + (verrouiller ? " FOR UPDATE" : ""), (ligne, n) -> approbation(ligne), Identifiants.uuid(enregistrement));
     }
 
+    /** Identifiants des circuits ouverts, dans l'ordre d'ouverture, sans verrou. */
+    List<String> identifiantsOuverts() {
+        return jdbc.query("SELECT \"id\" FROM " + TABLE + " WHERE " + OUVERTE + " ORDER BY \"rang\"", (ligne, n) -> ligne.getString(1));
+    }
+
+    /**
+     * Circuit d'un identifiant s'il est encore ouvert, verrouillé jusqu'à la fin de la transaction ; {@code null}
+     * s'il est clos, ou si une autre transaction le tient (il est laissé au passage suivant, sans attente).
+     */
+    Approbation ouverteSansAttente(String id) {
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"id\" = ? AND " + OUVERTE + " FOR UPDATE SKIP LOCKED",
+                lignes -> lignes.next() ? approbation(lignes) : null, Identifiants.uuid(id));
+    }
+
     /**
      * Tous les circuits ouverts, dans l'ordre d'ouverture.
      *

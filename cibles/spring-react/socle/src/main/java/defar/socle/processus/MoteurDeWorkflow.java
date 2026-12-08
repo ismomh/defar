@@ -777,63 +777,69 @@ final class MoteurDeWorkflow {
 
     // ---------------------------------------------------------------- échéances
 
+    /** Identifiants des circuits ouverts, dans l'ordre d'ouverture : chacun se traite à part ({@link #echeance}). */
+    List<String> circuitsOuverts() {
+        return approbations.identifiantsOuverts();
+    }
+
     /**
-     * Traite les échéances des étapes en attente, dans la transaction en cours : relances ({@code remind})
-     * à chaque délai écoulé, escalade ({@code escalate}) au premier, et nouvelle recherche d'approbateurs
-     * pour une étape qui n'en avait trouvé aucun. Les circuits qu'une autre transaction tient sont laissés
-     * au passage suivant.
+     * Traite les échéances d'un circuit, dans la transaction en cours : relances ({@code remind}) à chaque délai
+     * écoulé, escalade ({@code escalate}) au premier, et nouvelle recherche d'approbateurs pour une étape qui n'en
+     * avait trouvé aucun. Un circuit clos depuis, ou qu'une autre transaction tient, est laissé (au passage suivant).
      */
-    void echeances() {
+    void echeance(String id) {
+        Approbation a = approbations.ouverteSansAttente(id);
+        if (a == null) {
+            return;
+        }
         long maintenant = moteur.maintenant().toEpochMilli();
-        for (Approbation a : approbations.toutesOuvertes(true)) {
-            Entite e = moteur.modele().entite(a.entite);
-            Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
-            if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME))) {
+        Entite e = moteur.modele().entite(a.entite);
+        Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
+        if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME))) {
+            return;
+        }
+        Circuit circuit = definition(a).circuit();
+        Vue vue = moteur.vue(e, enr, Session.SYSTEME);
+        boolean change = false;
+        for (int i = 0; i < a.etapes.size(); i++) {
+            Approbation.Etape etape = a.etapes.get(i);
+            if (!Approbation.Etape.OUVERTE.equals(etape.statut)) {
                 continue;
             }
-            Circuit circuit = definition(a).circuit();
-            Vue vue = moteur.vue(e, enr, Session.SYSTEME);
-            boolean change = false;
-            for (int i = 0; i < a.etapes.size(); i++) {
-                Approbation.Etape etape = a.etapes.get(i);
-                if (!Approbation.Etape.OUVERTE.equals(etape.statut)) {
-                    continue;
-                }
-                Workflows.Etape def = circuit.etapes().get(i);
-                if (etape.approbateurs.isEmpty()) {
-                    List<String> trouves = approbateursDe(circuit, def, a, vue);
-                    if (!trouves.isEmpty()) {
-                        etape.approbateurs = new ArrayList<>(trouves);
-                        change = true;
-                        demander(a, etape, enr, trouves, DEMANDE);
-                    }
-                    continue;
-                }
-                Long delai = Temps.dureeEnMs(def.delai());
-                if (delai == null || delai == 0) {
-                    continue;
-                }
-                long ecoulees = Math.floorDiv(maintenant - Instant.parse(etape.ouverteLe).toEpochMilli(), delai);
-                if ("remind".equals(def.aEcheance())) {
-                    while (etape.relances < ecoulees) {
-                        etape.relances++;
-                        change = true;
-                        demander(a, etape, enr, etape.approbateurs, RELANCE);
-                    }
-                } else if ("escalate".equals(def.aEcheance()) && ecoulees >= 1 && !etape.escaladee) {
-                    // L'escalade ajoute des approbateurs : ceux de départ peuvent toujours décider.
-                    Set<String> deja = new LinkedHashSet<>(etape.approbateurs);
-                    List<String> ajoutes = resoudreApprobateurs(def.escaladeVers(), vue).stream()
-                            .filter(login -> !deja.contains(login) && (circuit.autoApprobation() || !Objects.equals(login, a.ouvertePar))).toList();
-                    etape.escaladee = true;
-                    etape.approbateurs.addAll(ajoutes);
+            Workflows.Etape def = circuit.etapes().get(i);
+            if (etape.approbateurs.isEmpty()) {
+                List<String> trouves = approbateursDe(circuit, def, a, vue);
+                if (!trouves.isEmpty()) {
+                    etape.approbateurs = new ArrayList<>(trouves);
                     change = true;
-                    demander(a, etape, enr, ajoutes, DEMANDE);
+                    demander(a, etape, enr, trouves, DEMANDE);
                 }
+                continue;
             }
-            if (change) {
-                approbations.enregistrer(a);
+            Long delai = Temps.dureeEnMs(def.delai());
+            if (delai == null || delai == 0) {
+                continue;
             }
+            long ecoulees = Math.floorDiv(maintenant - Instant.parse(etape.ouverteLe).toEpochMilli(), delai);
+            if ("remind".equals(def.aEcheance())) {
+                while (etape.relances < ecoulees) {
+                    etape.relances++;
+                    change = true;
+                    demander(a, etape, enr, etape.approbateurs, RELANCE);
+                }
+            } else if ("escalate".equals(def.aEcheance()) && ecoulees >= 1 && !etape.escaladee) {
+                // L'escalade ajoute des approbateurs : ceux de départ peuvent toujours décider.
+                Set<String> deja = new LinkedHashSet<>(etape.approbateurs);
+                List<String> ajoutes = resoudreApprobateurs(def.escaladeVers(), vue).stream()
+                        .filter(login -> !deja.contains(login) && (circuit.autoApprobation() || !Objects.equals(login, a.ouvertePar))).toList();
+                etape.escaladee = true;
+                etape.approbateurs.addAll(ajoutes);
+                change = true;
+                demander(a, etape, enr, ajoutes, DEMANDE);
+            }
+        }
+        if (change) {
+            approbations.enregistrer(a);
         }
     }
 }

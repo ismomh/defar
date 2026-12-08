@@ -64,10 +64,12 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
   l'événement est tout de même tenu pour livré. Un seul livreur à la fois, toutes instances confondues
   (verrou consultatif de transaction `pg_advisory_xact_lock`, même clé que `dotnet-react`) : celui qui attend
   reprend au premier événement non livré, l'ordre d'émission est gardé (défaut D20 de `dotnet-react`, sondé
-  et corrigé ici, `LivraisonConcurrenteTest`). Les échéances prennent les circuits ouverts par
+  et corrigé ici, `LivraisonConcurrenteTest`). Les échéances traitent **un circuit par transaction**, pris par
   `FOR UPDATE SKIP LOCKED` : elles n'attendent jamais un circuit tenu ailleurs, le laissent au passage
-  suivant et ne peuvent donc pas s'interbloquer avec une décision ou une réaction (`EcheancesConcurrentesTest`) ;
-  tous les circuits d'un passage sont traités dans une seule transaction, qu'un échec annule entièrement.
+  suivant et ne peuvent donc pas s'interbloquer avec une décision ou une réaction ; un circuit dont le
+  traitement échoue est annulé seul et journalisé, les autres passent, puis la première erreur est relevée
+  (`500` pour `POST /api/essai/horloge`, journal pour la reprise périodique) et le circuit en échec est repris
+  au passage suivant (`EcheancesConcurrentesTest`).
 - **Notifications** (`defar_notification`) : rendu des gabarits avec les formats français de la référence,
   `/api/notifications`, `/count`, `/{id}/read`.
 - **API déclarées** : `/api/services/…` (opérations du modèle, et `custom` par un îlot `IlotApi`, dans une
@@ -377,7 +379,8 @@ trois versions d'une vraie application démarrée (Spring, Flyway, vérification
 | ajoute une relation | colonne `<nom>_id`, index, clé étrangère (table de liaison pour une plusieurs-plusieurs) | existants sans valeur |
 | ajoute une liste de référence (`referenceList`, jeu de données) | `CREATE TABLE` | les lignes s'installent au démarrage suivant (« Données de référence ») |
 | ajoute ou modifie des lignes de référence | rien ; « À SAVOIR » | une ligne ajoutée s'installe au démarrage ; une ligne modifiée ou retirée du modèle ne change pas dans une base en service |
-| rend un attribut unique | garde `DO $defar$ … RAISE EXCEPTION` puis `CREATE UNIQUE INDEX` (partiel `WHERE NOT _supprime` en suppression logique) ; « À SAVOIR » avec la requête des doublons | sans doublon : appliqué. Avec doublons : la migration s'arrête, Flyway l'annule entière, l'application ne démarre pas et le message donne la requête des doublons ; on corrige les données, on redémarre |
+| rend un attribut unique (colonne qui existait), ou retire le filtre des vivants d'un index unique (suppression logique retirée) | **À DÉCIDER** : l'index unique est refusé dès que deux enregistrements portent la même valeur, comme un code retiré. En commentaire : le retrait de l'index remplacé (même nom) s'il y en a un, une garde `DO $defar$ … RAISE EXCEPTION` qui donne la requête des doublons, puis `CREATE UNIQUE INDEX` (partiel `WHERE NOT _supprime` en suppression logique) ; la requête des doublons en dernière ligne | rien n'est posé d'office. Trancher : corriger les doublons, décommenter la garde et l'index. Si des doublons restent, la garde arrête la migration, Flyway l'annule entière et le message donne la requête des doublons ; on corrige les données, on redémarre. Tant que l'index manque, la vérification refuse de démarrer |
+| ajoute un attribut unique, ou restreint aux vivants un index unique sans filtre (suppression logique activée) | `CREATE UNIQUE INDEX` d'office : une colonne nouvelle est vide, un index restreint ne refuse rien | appliqué |
 | active la suppression logique | `ADD COLUMN _supprime boolean NOT NULL DEFAULT false`, index uniques refaits en partiels | existants vivants |
 | retire la suppression logique | **À DÉCIDER** : `DELETE … WHERE _supprime` puis `DROP COLUMN`, ou `DROP COLUMN` pour les rendre visibles | tant qu'il reste des supprimés et que la colonne est là, la vérification refuse de démarrer : un supprimé ne redevient jamais visible sans décision |
 | renomme une entité ou un attribut **dans l'outillage** (studio, assistant) | `ALTER TABLE … RENAME TO` / `RENAME COLUMN`, index et contraintes renommés, colonne `entite` des tables du système mise à jour (voir « Renommages ») | données gardées sous le nouveau nom |
@@ -739,11 +742,17 @@ migration : deux instances lancées ensemble sur une base neuve donnent une seul
 seconde attend puis trouve le schéma à jour. Une migration qui garde une marque « À DÉCIDER » n'est pas
 appliquée et l'instance refuse de démarrer. Viennent ensuite les données de référence qui manquent (une fois
 par ligne, sous verrou consultatif). Les migrations écrites automatiquement ajoutent surtout (tables,
-colonnes, index ; renommages tracés et gardes d'unicité à part) ; une version encore en service tolère ces ajouts (avertissement « en trop » à son
+colonnes, index ; renommages tracés à part) ; une version encore en service tolère ces ajouts (avertissement « en trop » à son
 redémarrage), mais une colonne obligatoire ajoutée peut faire échouer ses écritures : en cas de doute, arrêter
 l'ancienne version avant de démarrer la nouvelle plutôt qu'une mise à jour progressive (un renommage, lui,
 casse l'ancienne version : l'arrêter d'abord). Les décisions « À DÉCIDER » (suppressions, types, codes
-retirés) se prennent à la fabrication, jamais au démarrage.
+retirés, unicité posée sur une colonne existante) se prennent à la fabrication, jamais au démarrage.
+
+Le **mode essai** n'applique pas de migration : il recrée son schéma à chaque démarrage, ce qui en efface les
+données. Il refuse donc de démarrer sur une base qui porte l'historique des migrations d'une base de production
+(la table de Flyway, `spring.flyway.table`, `flyway_schema_history` par défaut, ou `defar_migration` de la cible
+`dotnet-react`) : « Le profil « essai » refuse de démarrer : la base porte la table « flyway_schema_history »… »
+(`DemarrageEssai`). Pointé par erreur sur une base réelle, il s'arrête sans rien toucher.
 
 ### Revenir en arrière
 

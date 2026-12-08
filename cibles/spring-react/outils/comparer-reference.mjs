@@ -336,6 +336,14 @@ async function comparerLeGeneral(paire) {
   await paire.comparer('entité inconnue', 'GET', '/api/data/reservations/Inconnue', { persona: 'awa' });
   await paire.comparer('corps illisible', 'POST', '/api/data/reservations/Salle', { persona: 'fatou', corps: '{ pas du json' });
   await paire.comparer('corps qui n\'est pas un objet', 'POST', '/api/data/reservations/Salle', { persona: 'fatou', corps: [1, 2] });
+  // Le corps se lit avant toute résolution (docs/contrat-api.md, « Authentification », écart 42 de dotnet-react) :
+  // illisible ou fait de blancs, il vaut 400 même sur un chemin inconnu, une méthode non admise ou sans authentification.
+  await paire.comparer('corps fait de blancs', 'POST', '/api/data/reservations/Salle', { persona: 'fatou', corps: ' \n\t ' });
+  await paire.comparer('corps illisible sur un chemin inconnu', 'POST', '/api/inconnu', { persona: 'awa', corps: '{ pas du json' });
+  await paire.comparer('corps fait de blancs sur un chemin inconnu', 'POST', '/api/inconnu', { persona: 'awa', corps: '  ' });
+  await paire.comparer('corps illisible, méthode non admise', 'PUT', '/api/data/reservations/Salle', { persona: 'awa', corps: '{' });
+  await paire.comparer('corps illisible sans authentification', 'POST', '/api/data/reservations/Salle', { corps: '{ pas du json' });
+  await paire.comparer('corps vide sur un chemin inconnu', 'POST', '/api/inconnu', { persona: 'awa', corps: '' });
   await paire.comparer('écran inconnu', 'POST', '/api/screens/reservations/inconnu/conditions', { persona: 'awa', corps: {} });
   await paire.comparer('résoudre une clé inconnue', 'POST', '/api/essai/resoudre', { corps: { entity: 'reservations:Salle', key: 'Inconnue' } });
   await paire.comparer('observer un enregistrement absent', 'POST', '/api/essai/observer', { corps: { entity: 'reservations:Salle', id: '00000000-0000-4000-8000-00000000ffff', paths: ['nom'] } });
@@ -378,13 +386,15 @@ async function apparierLesDonnees(paire, meta, tous) {
     }
   }
   // Lignes des compositions (sans clé ni `_ref`) : appariées par leur rang sous un parent apparié, lues sans
-  // contrôle de droits des deux côtés (`/api/essai/observer`, enregistrements liés dans l'ordre de création).
+  // contrôle de droits des deux côtés (`/api/essai/observer`, enregistrements liés dans l'ordre de création). Un
+  // parent qui a le même identifiant des deux côtés n'est pas dans `apparies` (rien à traduire) : ses lignes
+  // s'apparient aussi (sinon, celles d'un jeu d'essai dont la cible ne dérive pas les identifiants comme la
+  // référence restaient en écart, `lignes.N.id` de suivi-achats).
   for (const [ref, ids] of tous) {
     const compositions = Object.entries(meta.toutes[ref]?.members ?? {})
       .filter(([, m]) => m.kind === 'relation' && m.composition).map(([nom]) => nom);
     if (!compositions.length) continue;
     for (const id of ids) {
-      if (!paire.apparies.has(id)) continue;
       const idSocle = paire.fixes.versSocle.get(id) ?? id;
       const lire = (base, ident) => appel(base, 'POST', '/api/essai/observer', { corps: { entity: ref, id: ident, paths: compositions } });
       const [a, b] = [await lire(options.reference, id), await lire(options.socle, idSocle)];

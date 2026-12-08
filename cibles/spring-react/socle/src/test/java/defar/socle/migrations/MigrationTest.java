@@ -293,29 +293,66 @@ class MigrationTest {
 
     // ---------------------------------------------------------------- unicité
 
+    /**
+     * Attribut devenu unique (écart 58, D23 de dotnet-react) : l'index peut être refusé par les lignes existantes,
+     * il est donc « À DÉCIDER » ; l'instruction proposée, décommentée, garde la migration (message et requête
+     * des doublons) avant de poser l'index.
+     */
     @Test
-    void uneUniciteAjouteeSAppliqueSansDoublonEtArreteLaMigrationSinon() {
+    void uneUniciteAjouteeAUnAttributExistantEstADeciderEtGardeeUneFoisDecommentee() {
         Modele v1 = gs().charger();
         Modele v2 = gs().version("0.2.0").modifierMembre("reservations:TypeSalle", "libelle", Map.of("unique", true))
                 .ajouterMembre("reservations:Salle", "etage", Map.of("type", "integer")).charger();
         Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
         donneesGestionSalles();
-        assertEquals(List.of(), migration.aDecider());
-        assertTrue(migration.sql().contains("DO $defar$ BEGIN\n  IF EXISTS (SELECT \"libelle\", count(*) FROM \"reservations_type_salle\" WHERE \"libelle\" IS NOT NULL "
-                + "AND NOT \"_supprime\" GROUP BY \"libelle\" HAVING count(*) > 1) THEN"), migration.sql());
-        assertTrue(migration.aSavoir().get(0).startsWith("unicité posée sur « reservations_type_salle.libelle »"), migration.aSavoir().toString());
+        assertEquals(1, migration.aDecider().size(), migration.aDecider().toString());
+        assertTrue(migration.aDecider().get(0).startsWith("« reservations_type_salle.libelle » devient unique (refusé si des enregistrements existants portent la même valeur)"),
+                migration.aDecider().toString());
+        String garde = "-- DO $defar$ BEGIN IF EXISTS (SELECT \"libelle\", count(*) FROM \"reservations_type_salle\" WHERE \"libelle\" IS NOT NULL "
+                + "AND NOT \"_supprime\" GROUP BY \"libelle\" HAVING count(*) > 1) THEN RAISE EXCEPTION";
+        String index = "-- CREATE UNIQUE INDEX \"ux_reservations_type_salle_libelle\" ON \"reservations_type_salle\" (\"libelle\") WHERE NOT \"_supprime\";";
+        assertTrue(migration.sql().contains(garde), migration.sql());
+        assertTrue(migration.sql().contains(index), migration.sql());
+        assertFalse(migration.sql().lines().anyMatch(l -> l.startsWith("CREATE UNIQUE INDEX")), "aucun index unique posé d'office : " + migration.sql());
 
-        // Doublon parmi les vivants : la migration s'arrête, avec le message, et rien n'est appliqué.
+        // Non tranchée : le reste s'applique (sans effet sur l'unicité) ; la vérification voit l'index manquant.
         jdbc.update("INSERT INTO reservations_type_salle (id, code, libelle) VALUES (gen_random_uuid(), 'R2', 'Réunion')");
-        Exception arret = assertThrows(Exception.class, () -> jdbc.execute(migration.sql()));
-        assertTrue(arret.getMessage().contains("Unicité de « reservations_type_salle.libelle » : des enregistrements existants ont la même valeur"), arret.getMessage());
-        assertTrue(verifier(v2).ecarts().contains("colonne « reservations_salle.etage » absente (bigint)"), "rien n'a été appliqué");
-
-        // Un doublon supprimé logiquement ne compte pas (index partiel).
-        jdbc.update("UPDATE reservations_type_salle SET _supprime = true WHERE code = 'R2'");
         jdbc.execute(migration.sql());
+        assertTrue(verifier(v2).ecarts().stream().anyMatch(e -> e.contains("ux_reservations_type_salle_libelle")), verifier(v2).ecarts().toString());
+
+        // Tranchée (garde et index décommentés), avec un doublon parmi les vivants : la garde arrête, rien n'est posé.
+        String tranchee = migration.sql().replace(garde, garde.substring(3)).replace(index, index.substring(3))
+                .replaceAll("(?m)^-- À DÉCIDER : (.*)$", "-- DÉCIDÉ : $1");
+        String decision = tranchee.substring(tranchee.indexOf("-- DÉCIDÉ : « reservations_type_salle.libelle"));
+        Exception arret = assertThrows(Exception.class, () -> jdbc.execute(decision));
+        assertTrue(arret.getMessage().contains("Unicité de « reservations_type_salle.libelle » : des enregistrements existants ont la même valeur"), arret.getMessage());
+
+        // Un doublon supprimé logiquement ne compte pas (index partiel) : la décision passe, la base est conforme.
+        jdbc.update("UPDATE reservations_type_salle SET _supprime = true WHERE code = 'R2'");
+        jdbc.execute(decision);
         conforme(v2);
         assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM reservations_type_salle", Integer.class));
+    }
+
+    @Test
+    void uneUniciteSurUneColonneNouvelleOuRestreinteAuxVivantsSAppliqueDOffice() {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0").ajouterMembre("reservations:Salle", "inventaire", Map.of("type", "text", "unique", true)).charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        donneesGestionSalles();
+        assertEquals(List.of(), migration.aDecider());
+        assertTrue(migration.sql().contains("\nCREATE UNIQUE INDEX \"ux_reservations_salle_inventaire\""), migration.sql());
+        jdbc.execute(migration.sql());
+        conforme(v2);
+    }
+
+    @Test
+    void lUniciteRendueAToutesLesLignesParLeRetraitDeLaSuppressionLogiqueEstADecider() {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0").comportement("reservations:Salle", "softDelete", false).charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        assertTrue(migration.aDecider().stream().anyMatch(d -> d.startsWith("« reservations_salle.nom » devient unique")), migration.aDecider().toString());
+        assertTrue(migration.sql().contains("-- DROP INDEX \"ux_reservations_salle_nom\";\n-- DO $defar$"), migration.sql());
     }
 
     // ---------------------------------------------------------------- suppression logique
@@ -344,8 +381,10 @@ class MigrationTest {
         donneesGestionSalles();
         jdbc.update("INSERT INTO reservations_salle (id, nom, type_id, capacite, _supprime) VALUES "
                 + "(gen_random_uuid(), 'Ancienne', '00000000-0000-0000-0000-000000000001', 3, true)");
-        assertEquals(1, migration.aDecider().size(), migration.aDecider().toString());
+        // Deux décisions : les supprimés, et l'unicité du nom étendue à toutes les lignes (index sans filtre des vivants).
+        assertEquals(2, migration.aDecider().size(), migration.aDecider().toString());
         assertTrue(migration.aDecider().get(0).startsWith("la suppression logique est retirée de « reservations_salle »"), migration.aDecider().toString());
+        assertTrue(migration.aDecider().get(1).startsWith("« reservations_salle.nom » devient unique"), migration.aDecider().toString());
         assertTrue(migration.sql().contains("-- DELETE FROM \"reservations_salle\" WHERE \"_supprime\";\n-- ALTER TABLE \"reservations_salle\" DROP COLUMN \"_supprime\";"),
                 migration.sql());
         jdbc.execute(migration.sql());
@@ -355,6 +394,8 @@ class MigrationTest {
         jdbc.update("DELETE FROM reservations_salle WHERE _supprime");
         assertEquals(List.of("colonne « reservations_salle._supprime » en trop (absente du modèle)"), verifier(v2).avertissements());
         jdbc.execute("ALTER TABLE reservations_salle DROP COLUMN _supprime");
+        // L'index partiel est parti avec la colonne : la seconde décision pose l'unicité sur toutes les lignes.
+        jdbc.execute("CREATE UNIQUE INDEX \"ux_reservations_salle_nom\" ON \"reservations_salle\" (\"nom\")");
         conforme(v2);
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM reservations_salle", Integer.class));
     }

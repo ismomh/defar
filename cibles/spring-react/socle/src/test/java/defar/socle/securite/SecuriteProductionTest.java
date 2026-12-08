@@ -132,6 +132,16 @@ class SecuriteProductionTest {
         return EMETTEUR.jeton(Map.of("preferred_username", login, "name", "Agent " + login, "roles", roles));
     }
 
+    /**
+     * Hors de l'API, sans jeton (docs/contrat-api.md, « Fichiers de l'interface web », écart 53 de dotnet-react) :
+     * l'icône absente répond 204 sans contenu, pas 404 ni 401.
+     */
+    @Test
+    void lIconeAbsenteRepond204SansJeton() throws Exception {
+        http.perform(get("/favicon.ico")).andExpect(status().isNoContent());
+        http.perform(get("/sante")).andExpect(status().isOk());
+    }
+
     @Test
     void lesMetadonneesPubliquesDonnentLeFournisseurDIdentite() throws Exception {
         http.perform(get("/api/meta/public"))

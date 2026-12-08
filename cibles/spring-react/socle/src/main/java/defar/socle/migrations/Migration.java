@@ -442,11 +442,12 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                 if (precedent != null && precedent.equals(index)) {
                     continue;
                 }
+                if (plusStricte(avant, precedent, index)) {
+                    deciderUnicite(t, precedent, index);
+                    continue;
+                }
                 if (precedent != null) {
                     automatiques.add("DROP INDEX " + citer(index.nom()));
-                }
-                if (index.unique() && avant.colonne(index.colonne()) != null) {
-                    garde(t, index);
                 }
                 automatiques.add(SchemaSql.index(t, index));
             }
@@ -458,20 +459,40 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         }
 
         /**
-         * Unicité posée sur une colonne qui a déjà des valeurs : la migration s'arrête (Flyway annule toute la
-         * migration, rien n'est appliqué) si des doublons existent, avec un message qui dit lesquels chercher.
+         * Un index unique qui peut être refusé par les lignes existantes : posé sur une colonne qui existait déjà
+         * (attribut devenu unique), ou qui remplace un index unique plus lâche (filtre des vivants retiré). Un
+         * index unique sur une colonne nouvelle (vide), ou qui ne fait que restreindre un index unique sans
+         * filtre aux vivants, ne peut rien refuser.
          */
-        private void garde(String table, Schema.Index index) {
+        private static boolean plusStricte(Schema.Table avant, Schema.Index precedent, Schema.Index index) {
+            if (!index.unique() || avant.colonne(index.colonne()) == null) {
+                return false;
+            }
+            return precedent == null || !precedent.unique() || !precedent.condition().isEmpty();
+        }
+
+        /**
+         * Unicité posée sur une colonne qui a déjà des valeurs (docs/cibles/spring-react.md, « Migrations ») : à
+         * décider, comme un code retiré, car l'index est refusé dès que deux enregistrements portent la même
+         * valeur. L'instruction proposée commence par une garde qui arrête la migration (Flyway l'annule entière)
+         * avec un message qui dit quels doublons chercher, plutôt qu'une erreur brute de PostgreSQL.
+         */
+        private void deciderUnicite(String table, Schema.Index precedent, Schema.Index index) {
             String t = citer(table);
             String c = citer(index.colonne());
             String requete = "SELECT " + c + ", count(*) FROM " + t + " WHERE " + c + " IS NOT NULL" + (index.condition().isEmpty() ? "" : " AND " + index.condition())
                     + " GROUP BY " + c + " HAVING count(*) > 1";
             String message = "Unicité de « " + table + "." + index.colonne() + " » : des enregistrements existants ont la même valeur ; corrigez les doublons ("
                     + requete + ") puis redémarrez.";
-            automatiques.add("DO $defar$ BEGIN\n  IF EXISTS (" + requete + ") THEN\n    RAISE EXCEPTION '%', " + SchemaSql.litteral(message)
-                    + ";\n  END IF;\nEND $defar$");
-            remarques.add(new Remarque("unicité posée sur « " + table + "." + index.colonne() + " », qui a déjà des valeurs : la migration s'arrête sans rien appliquer si "
-                    + "des enregistrements existants ont la même valeur ; les doublons se cherchent ainsi", List.of(requete)));
+            List<String> instructions = new ArrayList<>();
+            if (precedent != null) {
+                instructions.add("DROP INDEX " + citer(precedent.nom()));
+            }
+            instructions.add("DO $defar$ BEGIN IF EXISTS (" + requete + ") THEN RAISE EXCEPTION '%', " + SchemaSql.litteral(message) + "; END IF; END $defar$");
+            instructions.add(SchemaSql.index(table, index));
+            decider("« " + table + "." + index.colonne() + " » devient unique (refusé si des enregistrements existants portent la même valeur) : "
+                    + "corriger d'abord les doublons, puis décommenter la garde et l'index (l'application refuse de démarrer d'ici là)",
+                    String.join(";\n-- ", instructions), "doublons : " + requete);
         }
 
         private void comparerCles(Schema.Table avant, Schema.Table apres) {

@@ -56,8 +56,9 @@ public sealed class Meta(MoteurDonnees moteur, JsonObject source)
     public Objet Session(Session session) => moteur.Executer(session, op =>
     {
         var fiche = op.EnregistrementUtilisateur;
-        var annuaire = session.Login is null ? null : moteur.Annuaire.Trouver(session.Login);
-        var description = annuaire?.Libelle ?? session.Libelle;
+        // Le libellé de l'annuaire pour l'utilisateur de la requête : celui de sa session (persona à l'essai, revendication
+        // « name » du jeton en production), qui fait foi même si l'annuaire partagé n'a pas encore sa dernière écriture.
+        var description = session.Libelle;
         return new Objet
         {
             ["id"] = session.Identifiant ?? session.Login,

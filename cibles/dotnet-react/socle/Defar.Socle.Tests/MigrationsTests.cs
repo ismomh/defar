@@ -441,4 +441,95 @@ public class MigrationsTests
         var verification = VerificationBase.Verifier(Chaine, "defar_schema_qui_n_existe_pas", Charger(Source()));
         Assert.Equal(["le schéma « defar_schema_qui_n_existe_pas » n'existe pas (aucune migration appliquée ?)"], verification.Ecarts);
     }
+
+    [Fact]
+    public void Les_migrations_disent_la_version_des_tables_du_systeme()
+    {
+        var modele = Charger(Source());
+        var initiale = Migration.Initiale(modele).Sql;
+        Assert.Contains($"-- Tables du système : version {SchemaSql.VersionSysteme}.\n", initiale);
+        Assert.Equal(SchemaSql.VersionSysteme, Migration.VersionSystemeDe(initiale));
+        Assert.Equal(2, SchemaSql.VersionSysteme);
+        Assert.Equal(1, Migration.VersionSystemeDe("-- Migration initiale de « gestion-salles » 0.1.0\nCREATE SEQUENCE \"defar_ordre\";\n"));
+        Assert.Contains($"CREATE TABLE \"{SchemaSql.TableUtilisateurs}\" (\n  \"login\" text PRIMARY KEY,\n  \"libelle\" text,\n  \"roles\" jsonb NOT NULL,\n" +
+                        "  \"premiere_connexion\" timestamptz NOT NULL,\n  \"derniere_connexion\" timestamptz NOT NULL\n)", initiale);
+        Assert.DoesNotContain(SchemaSql.TableUtilisateurs, string.Join("\n", SchemaSql.Instructions(modele, 1)));
+        // Même modèle, même version des tables du système : rien à écrire.
+        Assert.False(Migration.Suivante(modele, modele).Ecrite);
+    }
+
+    [Fact]
+    public void Une_base_aux_tables_du_systeme_en_version_1_recoit_l_annuaire_dans_la_migration_suivante()
+    {
+        const string schema = "defar_migrations_systeme";
+        using var nettoyage = new BasePostgres(schema);
+        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
+        try
+        {
+            var v1 = Charger(Source());
+            // Migration initiale écrite par un socle d'avant l'annuaire persistant : sans en-tête de version, sans la table.
+            var ancienne = "-- Migration initiale de « gestion-salles » 0.1.0\n" + string.Concat(SchemaSql.Instructions(v1, 1).Select(i => i + ";\n"));
+            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), ancienne);
+            ExecutantMigrations.Appliquer(Chaine, schema, dossier);
+            nettoyage.Executer($"INSERT INTO \"reservations_type_salle\" (\"id\", \"code\", \"libelle\") VALUES ('{Guid.NewGuid()}', 'ANCIEN', 'Ancien')");
+            var avant = VerificationBase.Verifier(Chaine, schema, v1);
+            Assert.False(avant.Conforme);
+            Assert.Contains(avant.Ecarts, e => e.Contains(SchemaSql.TableUtilisateurs, StringComparison.Ordinal));
+
+            // Le modèle n'a pas changé ; la version des tables du système de la base (1) suffit à écrire la migration.
+            var bilan = Migration.Suivante(v1, v1, Migration.VersionSystemeDe(ancienne));
+            Assert.True(bilan.Ecrite);
+            Assert.Empty(bilan.ADecider);
+            Assert.Equal(1, bilan.Automatiques);
+            Assert.Contains("-- Tables du système mises à jour depuis la version 1.\n-- Tables du système : version 2.\n", bilan.Sql);
+            File.WriteAllText(Path.Combine(dossier, "V2__version_0_1_0.sql"), bilan.Sql);
+            Assert.Equal(["V2__version_0_1_0.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
+            var apres = VerificationBase.Verifier(Chaine, schema, v1);
+            Assert.True(apres.Conforme, string.Join("\n", apres.Ecarts));
+            using var compte = new NpgsqlCommand("SELECT count(*) FROM \"reservations_type_salle\" WHERE \"code\" = 'ANCIEN'", nettoyage.Connexion);
+            Assert.Equal(1L, compte.ExecuteScalar());
+            Assert.False(Migration.Suivante(v1, v1, Migration.VersionSystemeDe(bilan.Sql)).Ecrite);
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Une_base_migree_par_une_version_plus_recente_le_dit_au_lieu_de_refuser_sans_explication()
+    {
+        const string schema = "defar_migrations_retour";
+        using var nettoyage = new BasePostgres(schema);
+        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
+        try
+        {
+            var source = Source();
+            var v1 = Charger(source);
+            var v2 = Charger(Version(source, "0.2.0", m =>
+                Membres(m, "reservations:TypeSalle")["couleur"] = new JsonObject { ["kind"] = "attribute", ["type"] = "text", ["name"] = "couleur", ["label"] = "Couleur" }));
+            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), Migration.Initiale(v1).Sql);
+            File.WriteAllText(Path.Combine(dossier, "V2__version_0_2_0.sql"), Migration.Suivante(v1, v2).Sql);
+            ExecutantMigrations.Appliquer(Chaine, schema, dossier);
+
+            // L'application 0.1.0 est redéployée sur la base migrée en 0.2.0 : V2 n'est plus dans son dossier.
+            File.Delete(Path.Combine(dossier, "V2__version_0_2_0.sql"));
+            Assert.Empty(ExecutantMigrations.Appliquer(Chaine, schema, dossier, out var futures));
+            Assert.Equal([2], futures);
+            var options = new Defar.Socle.Configuration.OptionsDefar { ChaineConnexion = Chaine, Schema = schema, Migrations = dossier };
+            // Colonne en trop seulement : la base peut servir l'ancienne version (avertissement).
+            Defar.Socle.Configuration.ExtensionsDefar.PreparerBase(v1, options, dossier, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+
+            // Une base que l'ancienne version ne peut pas servir : le refus dit pourquoi et quoi faire.
+            nettoyage.Executer("ALTER TABLE \"reservations_type_salle\" ALTER COLUMN \"libelle\" TYPE varchar(40)");
+            var refus = Assert.Throws<ErreurMigration>(() =>
+                Defar.Socle.Configuration.ExtensionsDefar.PreparerBase(v1, options, dossier, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
+            Assert.StartsWith("la base a été migrée par une version plus récente de l'application (migration(s) V2", refus.Message);
+            Assert.Contains("restaurez la sauvegarde", refus.Message);
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
+    }
 }

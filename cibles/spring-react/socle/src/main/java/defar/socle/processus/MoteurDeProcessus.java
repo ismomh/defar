@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import defar.socle.donnees.Fragment;
 import defar.socle.donnees.Requete;
 import defar.socle.moteur.Acces;
@@ -19,6 +22,8 @@ import defar.socle.moteur.Session;
  * traitement des échéances ouvrent les leurs.
  */
 public final class MoteurDeProcessus implements Processus {
+
+    private static final Logger JOURNAL = LoggerFactory.getLogger(MoteurDeProcessus.class);
 
     /** Règle de filtre que le moteur de workflow fournit : les enregistrements qui attendent une décision de l'utilisateur. */
     public static final String EN_ATTENTE_DE_DECISION = "business-lifecycle:rules.awaitingDecision";
@@ -116,13 +121,34 @@ public final class MoteurDeProcessus implements Processus {
         evenements.livrer();
     }
 
+    /**
+     * Échéances (docs/execution.md, « Échéances ») : un circuit par transaction, pris sans attendre
+     * ({@code SKIP LOCKED}). Un circuit dont le traitement échoue est annulé seul et journalisé ; les autres
+     * passent, leurs événements sont livrés, puis la première erreur est relevée (la reprise périodique la
+     * journalise, le passage suivant réessaie le circuit).
+     */
     @Override
     public void echeances() {
-        moteur.transaction(() -> {
-            workflow.echeances();
-            return null;
-        });
+        RuntimeException premiere = null;
+        for (String circuit : moteur.transaction(workflow::circuitsOuverts)) {
+            try {
+                moteur.transaction(() -> {
+                    workflow.echeance(circuit);
+                    return null;
+                });
+            } catch (RuntimeException e) {
+                JOURNAL.error("Échéances : le circuit {} est en échec, il est laissé au passage suivant ; les autres suivent", circuit, e);
+                if (premiere == null) {
+                    premiere = e;
+                } else {
+                    premiere.addSuppressed(e);
+                }
+            }
+        }
         evenements.livrer();
+        if (premiere != null) {
+            throw premiere;
+        }
     }
 
     // ---------------------------------------------------------------- API

@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -57,6 +58,28 @@ public class ControleurApi {
     @GetMapping("/sante")
     public void sante(HttpServletResponse reponse) throws IOException {
         ecrire(reponse, 200, Reponse.JSON, Map.of("status", "UP"));
+    }
+
+    /**
+     * Icône que les navigateurs demandent d'office (docs/contrat-api.md, « Fichiers de l'interface web ») :
+     * celle de l'interface web si elle en fournit une ({@code classpath:/static/favicon.ico}), sinon {@code 204}
+     * sans contenu, pour qu'une page n'affiche aucune erreur de ressource. Tout autre fichier absent reste
+     * {@code 404} ({@link InterfaceWeb}).
+     */
+    @GetMapping("/favicon.ico")
+    public void icone(HttpServletResponse reponse) throws IOException {
+        ClassPathResource icone = new ClassPathResource(InterfaceWeb.DOSSIER + "favicon.ico");
+        if (!icone.isReadable()) {
+            reponse.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return;
+        }
+        try (InputStream flux = icone.getInputStream()) {
+            byte[] octets = flux.readAllBytes();
+            reponse.setStatus(200);
+            reponse.setContentType("image/x-icon");
+            reponse.setContentLength(octets.length);
+            reponse.getOutputStream().write(octets);
+        }
     }
 
     @RequestMapping("/api/**")
@@ -122,10 +145,14 @@ public class ControleurApi {
         return parametres;
     }
 
-    /** Corps de la requête : JSON lu, dépôt de fichier, ou {@code null} (GET, DELETE, corps vide). */
+    /**
+     * Corps de la requête, lu avant toute résolution (docs/contrat-api.md, « Authentification ») : JSON lu,
+     * dépôt de fichier, ou {@code null} (GET, HEAD, DELETE, OPTIONS, corps vide). Un corps fait de blancs
+     * n'est pas du JSON : {@code 400}.
+     */
     private Object corps(HttpServletRequest requete) throws IOException {
         String methode = requete.getMethod().toUpperCase(Locale.ROOT);
-        if (methode.equals("GET") || methode.equals("DELETE")) {
+        if (methode.equals("GET") || methode.equals("HEAD") || methode.equals("DELETE") || methode.equals("OPTIONS")) {
             return null;
         }
         String type = requete.getContentType() == null ? "" : requete.getContentType().toLowerCase(Locale.ROOT);
@@ -136,8 +163,13 @@ public class ControleurApi {
         if (brut.length == 0) {
             return null;
         }
+        String texte = new String(brut, StandardCharsets.UTF_8);
+        if (texte.isBlank()) {
+            // Jackson lit un texte fait de blancs comme un document absent ; JSON.parse le refuse.
+            throw Probleme.mauvaiseRequete("corps JSON illisible");
+        }
         try {
-            return Json.lire(new String(brut, StandardCharsets.UTF_8));
+            return Json.lire(texte);
         } catch (ErreurJson e) {
             throw Probleme.mauvaiseRequete("corps JSON illisible");
         }

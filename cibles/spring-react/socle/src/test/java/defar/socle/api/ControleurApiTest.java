@@ -121,4 +121,30 @@ class ControleurApiTest {
     void laSondeDeSanteRepondSansAuthentification() throws Exception {
         http.perform(get("/sante")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
     }
+
+    /** docs/contrat-api.md, « Fichiers de l'interface web » (écart 53 de dotnet-react) : sans icône, 204 sans contenu. */
+    @Test
+    void lIconeAbsenteRepond204SansContenu() throws Exception {
+        MvcResult icone = http.perform(get("/favicon.ico")).andExpect(status().isNoContent()).andReturn();
+        assertEquals(0, icone.getResponse().getContentAsByteArray().length);
+    }
+
+    /**
+     * docs/contrat-api.md, « Authentification », résolution d'une requête (écart 42 de dotnet-react) : le corps
+     * est lu avant tout, un corps illisible ou fait de blancs vaut 400 même sur un chemin inconnu ou sans
+     * authentification.
+     */
+    @Test
+    void unCorpsIllisibleOuBlancVaut400AvantLaResolution() throws Exception {
+        for (String corps : List.of("{ pas du json", "   ", "\n\t ")) {
+            http.perform(post("/api/inconnu").header(HttpHeaders.AUTHORIZATION, basic("fatou")).contentType(MediaType.APPLICATION_JSON).content(corps))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("corps JSON illisible"));
+            http.perform(post("/api/data/reservations/TypeSalle").contentType(MediaType.APPLICATION_JSON).content(corps))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("corps JSON illisible"));
+            http.perform(post("/api/meta/public").contentType(MediaType.APPLICATION_JSON).content(corps))
+                    .andExpect(status().isBadRequest());
+        }
+        // Un corps vide reste un corps absent : la résolution suit son cours.
+        http.perform(post("/api/inconnu").header(HttpHeaders.AUTHORIZATION, basic("fatou"))).andExpect(status().isNotFound());
+    }
 }

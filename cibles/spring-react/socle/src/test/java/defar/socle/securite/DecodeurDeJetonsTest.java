@@ -90,6 +90,41 @@ class DecodeurDeJetonsTest {
         assertEquals("audience inattendue", raisonDuRefus(EMETTEUR.signer(null, contenu().audience("autre-app").build())));
     }
 
+    /**
+     * docs/contrat-api.md, « Authentification » (écart 56 de dotnet-react) : jeton non signé refusé, {@code nbf}
+     * contrôlé s'il est présent ; et les falsifications sondées par la relecture adverse de dotnet-react.
+     */
+    @Test
+    void unJetonForgeOuPasEncoreValableEstRefuse() throws Exception {
+        String valable = EMETTEUR.signer(null, contenu().build());
+        assertEquals("A003", decodeur().decode(valable).getClaimAsString("preferred_username"));
+        String[] parties = valable.split("\\.");
+        java.util.Base64.Encoder base64 = java.util.Base64.getUrlEncoder().withoutPadding();
+        // Non signé (alg: none).
+        String nonSigne = new com.nimbusds.jwt.PlainJWT(contenu().build()).serialize();
+        // Charge utile changée après la signature (autre identifiant de connexion).
+        String modifie = parties[0] + "." + base64.encodeToString(contenu().claim("preferred_username", "D900").build().toString()
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "." + parties[2];
+        // Signature vide.
+        String sansSignature = parties[0] + "." + parties[1] + ".";
+        // Signé par une autre clé (autre kid), ou par la même identité de clé mais une autre clé.
+        String autreCle = JetonsDeTest.nouveau("cle-inconnue").signer(null, contenu().build());
+        String usurpe = JetonsDeTest.nouveau("cle-decodeur").signer(null, contenu().build());
+        // Confusion d'algorithme : HMAC dont le secret est la clé publique (lue dans le JWKS).
+        String jwks = java.nio.file.Files.readString(java.nio.file.Path.of(java.net.URI.create(EMETTEUR.ecrireJwks(dossier))));
+        com.nimbusds.jose.JWSObject hmac = new com.nimbusds.jwt.SignedJWT(new com.nimbusds.jose.JWSHeader.Builder(com.nimbusds.jose.JWSAlgorithm.HS256)
+                .keyID("cle-decodeur").build(), contenu().build());
+        hmac.sign(new com.nimbusds.jose.crypto.MACSigner(jwks.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        // Pas encore valable : nbf dans dix minutes (au-delà de la tolérance de 60 s).
+        String plusTard = EMETTEUR.signer(null, contenu().notBeforeTime(Date.from(Instant.now().plusSeconds(600))).build());
+        for (String jeton : List.of(nonSigne, modifie, sansSignature, autreCle, usurpe, hmac.serialize(), plusTard)) {
+            assertThrows(JwtException.class, () -> decodeur().decode(jeton), jeton);
+        }
+        // nbf dans la tolérance : accepté.
+        String bientot = EMETTEUR.signer(null, contenu().notBeforeTime(Date.from(Instant.now().plusSeconds(20))).build());
+        assertEquals("A003", decodeur().decode(bientot).getClaimAsString("preferred_username"));
+    }
+
     @Test
     void unJetonSansEmetteurEstRefuse() {
         assertEquals("émetteur inattendu", raisonDuRefus(EMETTEUR.signer(null, contenu().issuer(null).build())));

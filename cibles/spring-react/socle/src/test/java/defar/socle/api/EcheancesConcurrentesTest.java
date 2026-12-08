@@ -117,4 +117,28 @@ class EcheancesConcurrentesTest {
         assertTrue(ensuite.contains(ancien) && ensuite.contains(nouveau), () -> "relances : " + ensuite);
         assertEquals(2, ensuite.size(), () -> "une relance par circuit : " + ensuite);
     }
+
+    /**
+     * Recommandation de docs/execution.md, « Échéances » (écart 54 de dotnet-react) : un circuit dont le
+     * traitement échoue n'empêche pas celui des autres. Le circuit le plus ancien (premier traité) est rendu
+     * illisible (date d'ouverture de son étape) : avant, sa panne annulait la transaction unique des échéances, et
+     * aucune relance ne partait.
+     */
+    @Test
+    void unCircuitEnEchecNEmpechePasLesEcheancesDesAutres() throws Exception {
+        String nouveau = soumise("Revue de sécurité");
+        try (Connection autre = DriverManager.getConnection(BaseDeTest.adresseOuIgnorer()); Statement s = autre.createStatement()) {
+            s.execute("SET search_path TO " + Nommage.citer(socle.schema()));
+            s.execute("UPDATE \"defar_approbation\" SET \"etapes\" = jsonb_set(\"etapes\", '{0,openedAt}', '\"illisible\"') "
+                    + "WHERE \"enregistrement\" = '" + ancien + "'::uuid AND \"statut\" = 'open'");
+        }
+        Reponse echeances = socle.appeler("POST", "/api/essai/horloge", null, Map.of("avancer", "P2DT1H"));
+        // L'erreur est relevée une fois tous les circuits passés.
+        assertEquals(500, echeances.statut(), () -> Json.ecrire(echeances.corps()));
+        List<Object> relances = relancees();
+        assertEquals(List.of(nouveau), relances, () -> "relances : " + relances);
+        // Le circuit sain n'est pas relancé deux fois au passage suivant ; le circuit en panne reste à traiter.
+        socle.appeler("POST", "/api/essai/horloge", null, Map.of("avancer", "PT1M"));
+        assertEquals(List.of(nouveau), relancees());
+    }
 }

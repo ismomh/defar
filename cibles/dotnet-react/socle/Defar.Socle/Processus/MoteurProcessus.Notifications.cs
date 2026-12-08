@@ -198,7 +198,7 @@ public sealed partial class MoteurProcessus
         {
             if (!Modele.Entites.TryGetValue(circuit.Entite, out var e) || op.Vue(e, circuit.Enregistrement) is null) continue;
             for (var i = 0; i < circuit.Etapes.Count; i++)
-                if (circuit.Etapes[i] is { EnAttente: true } etape && etape.Approbateurs.Contains(login))
+                if (circuit.Etapes[i] is { EnAttente: true } etape && etape.Designe(op.Session))
                     taches.Add(new Tache(circuit, i, etape.Ouverte ?? circuit.OuverteLe));
         }
         return taches.OrderBy(t => t.Ouverte).ThenBy(t => t.Circuit.Rang).ThenBy(t => t.Rang).ToList();

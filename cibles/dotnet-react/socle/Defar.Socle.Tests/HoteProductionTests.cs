@@ -25,6 +25,8 @@ public sealed class HoteProduction : IAsyncLifetime
     public const string Emetteur = "https://identite.exemple.test/realms/defar";
     public const string Audience = "gestion-salles";
     public const string Schema = "defar_hote_production";
+    public const string AdressePublique = "https://salles.exemple.test";
+    public const string Defi = "Bearer resource_metadata=\"https://salles.exemple.test/.well-known/oauth-protected-resource\"";
 
     private WebApplication? app;
     private readonly string dossier = Path.Combine(Path.GetTempPath(), $"defar-production-{Environment.ProcessId}-{Guid.NewGuid():N}");
@@ -59,6 +61,7 @@ public sealed class HoteProduction : IAsyncLifetime
         builder.Configuration["Defar:Oidc:JwkSetUri"] = new Uri(Path.Combine(dossier, "jwks.json")).AbsoluteUri;
         builder.Configuration["Defar:Oidc:ClientId"] = "gestion-salles-web";
         builder.Configuration["Defar:Oidc:Audiences"] = Audience;
+        builder.Configuration["Defar:AdressePublique"] = AdressePublique;
         builder.Configuration["Defar:Annuaire:0:Login"] = "A009";
         builder.Configuration["Defar:Annuaire:0:Libelle"] = "Khady Sarr";
         builder.Configuration["Defar:Annuaire:0:Roles:0"] = "gestionnaire-salles";
@@ -73,7 +76,7 @@ public sealed class HoteProduction : IAsyncLifetime
 
     /// <summary>Jeton RS256 signé par la clé de test (ou une autre), revendications complétées par défaut.</summary>
     public string Jeton(Dictionary<string, object> revendications, RSA? cle = null, string? emetteur = Emetteur, string? audience = Audience,
-        DateTime? expire = null, DateTime? avant = null)
+        DateTime? expire = null, DateTime? avant = null, string? typ = null)
     {
         var maintenant = DateTime.UtcNow;
         var descripteur = new SecurityTokenDescriptor
@@ -86,6 +89,7 @@ public sealed class HoteProduction : IAsyncLifetime
             Expires = expire ?? maintenant.AddMinutes(10),
             SigningCredentials = new SigningCredentials(new RsaSecurityKey(cle ?? Cle) { KeyId = "cle-test" }, SecurityAlgorithms.RsaSha256),
         };
+        if (typ is not null) descripteur.TokenType = typ;
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(descripteur);
     }
 
@@ -189,7 +193,7 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
         };
         var (statut, json, reponse) = await Appeler("/api/meta/app", jeton, schema);
         Assert.Equal(HttpStatusCode.Unauthorized, statut);
-        Assert.Equal("Bearer", reponse.Headers.WwwAuthenticate.ToString());
+        Assert.Equal(HoteProduction.Defi, reponse.Headers.WwwAuthenticate.ToString());
         Assert.Equal("unauthenticated", json!["code"]!.GetValue<string>());
         Assert.Equal(raison, json["detail"]!.GetValue<string>());
     }
@@ -270,7 +274,7 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
         var (statut, json, reponse) = await Appeler("/api/meta/session", jeton);
         Assert.Equal(HttpStatusCode.Unauthorized, statut);
         Assert.Equal("unauthenticated", json!["code"]!.GetValue<string>());
-        Assert.Equal("Bearer", reponse.Headers.WwwAuthenticate.ToString());
+        Assert.Equal(HoteProduction.Defi, reponse.Headers.WwwAuthenticate.ToString());
     }
 
     [Fact]
@@ -361,6 +365,94 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
         lignes.Close();
         Assert.True(VerificationBase.Verifier(chaine, HoteProduction.Schema, hote.Defar.Moteur.Modele).Conforme);
     }
+    // ------------------------------------------------------------------ portage de la mise en production Java (7 décembre 2026)
+
+    [Theory]
+    [InlineData("at+jwt", HttpStatusCode.OK)]
+    [InlineData("application/at+jwt", HttpStatusCode.OK)]
+    [InlineData("JWT", HttpStatusCode.OK)]
+    [InlineData("JOSE", HttpStatusCode.Unauthorized)]
+    public async Task Le_type_du_jeton_est_facultatif_mais_JWT_ou_at_jwt(string typ, HttpStatusCode attendu)
+    {
+        var (statut, json, _) = await Appeler("/api/meta/session", hote.Jeton(Fatou, typ: typ));
+        Assert.Equal(attendu, statut);
+        if (attendu == HttpStatusCode.Unauthorized) Assert.Equal("type de jeton refusé", json!["detail"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void L_audience_est_toujours_exigee_a_defaut_le_nom_de_l_application()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var jwks = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(jwks, """{"keys":[]}""");
+            Defar.Socle.Securite.AuthentificationOidc.Configurer(services,
+                new Defar.Socle.Securite.OptionsOidc { Emetteur = HoteProduction.Emetteur, JwkSetUri = new Uri(jwks).AbsoluteUri }, "conges");
+            using var fournisseur = services.BuildServiceProvider();
+            var parametres = fournisseur.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>>()
+                .Get(Defar.Socle.Securite.AuthentificationOidc.Schema).TokenValidationParameters;
+            Assert.True(parametres.ValidateAudience);
+            Assert.Equal(["conges"], parametres.ValidAudiences);
+            Assert.True(parametres.ValidateIssuer);
+        }
+        finally
+        {
+            File.Delete(jwks);
+        }
+    }
+
+    [Fact]
+    public async Task Les_metadonnees_de_la_ressource_protegee_viennent_de_l_adresse_publique()
+    {
+        using var requete = new HttpRequestMessage(HttpMethod.Get, "/.well-known/oauth-protected-resource");
+        requete.Headers.Host = "attaquant.test"; // un en-tête Host forgé ne change rien
+        var reponse = await client.SendAsync(requete);
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        var json = JsonNode.Parse(await reponse.Content.ReadAsStringAsync())!;
+        Assert.Equal(HoteProduction.AdressePublique, json["resource"]!.GetValue<string>());
+        Assert.Equal($"[\"{HoteProduction.Emetteur}\"]", json["authorization_servers"]!.ToJsonString());
+        Assert.Equal("gestion-salles", json["resource_name"]!.GetValue<string>());
+        Assert.False(json["tls_client_certificate_bound_access_tokens"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Seul_le_retour_oidc_est_encadrable_et_par_l_application_seule()
+    {
+        using var retour = await client.GetAsync("/oidc/retour");
+        Assert.Equal("SAMEORIGIN", retour.Headers.GetValues("X-Frame-Options").Single());
+        var politique = retour.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("frame-ancestors 'self'", politique);
+        Assert.Contains("frame-src 'self' https://identite.exemple.test;", politique);
+        foreach (var chemin in new[] { "/", "/oidc/retour/autre", "/api/meta/public" })
+        {
+            using var autre = await client.GetAsync(chemin);
+            Assert.Equal("DENY", autre.Headers.GetValues("X-Frame-Options").Single());
+            Assert.Contains("frame-ancestors 'none'", autre.Headers.GetValues("Content-Security-Policy").Single());
+        }
+    }
+
+    [Fact]
+    public async Task L_annuaire_est_dans_la_base_et_un_porteur_sans_role_n_y_entre_pas()
+    {
+        var jeton = hote.Jeton(new Dictionary<string, object> { ["preferred_username"] = "A005", ["name"] = "Ousmane Ba", ["roles"] = new[] { "agent" } });
+        Assert.Equal(HttpStatusCode.OK, (await Appeler("/api/meta/session", jeton)).Statut);
+        var intrus = hote.Jeton(new Dictionary<string, object> { ["preferred_username"] = "X666", ["name"] = "Intrus", ["roles"] = new[] { "admin-du-royaume" } });
+        var (statut, json, _) = await Appeler("/api/meta/session", intrus);
+        Assert.Equal(HttpStatusCode.OK, statut); // authentifié, sans aucun rôle de l'application
+        Assert.Equal("[]", json!["roles"]!.ToJsonString());
+
+        using var connexion = new Npgsql.NpgsqlConnection(Environment.GetEnvironmentVariable("DEFAR_TEST_PG")!);
+        connexion.Open();
+        using var commande = new Npgsql.NpgsqlCommand(
+            $"SELECT \"login\", \"libelle\", \"roles\"::text FROM \"{HoteProduction.Schema}\".\"defar_utilisateur\" WHERE \"login\" IN ('A005', 'X666')", connexion);
+        using var lignes = commande.ExecuteReader();
+        Assert.True(lignes.Read());
+        Assert.Equal(("A005", "Ousmane Ba", "[\"agent\"]"), (lignes.GetString(0), lignes.GetString(1), lignes.GetString(2)));
+        Assert.False(lignes.Read());
+        Assert.Null(hote.Defar.Moteur.Annuaire.Trouver("X666"));
+    }
 }
 
 /// <summary>
@@ -398,7 +490,7 @@ public class ToleranceOidcTests
         {
             File.WriteAllText(jwks, """{"keys":[]}""");
             Defar.Socle.Securite.AuthentificationOidc.Configurer(services,
-                new Defar.Socle.Securite.OptionsOidc { Emetteur = HoteProduction.Emetteur, JwkSetUri = new Uri(jwks).AbsoluteUri, Tolerance = "5m" });
+                new Defar.Socle.Securite.OptionsOidc { Emetteur = HoteProduction.Emetteur, JwkSetUri = new Uri(jwks).AbsoluteUri, Tolerance = "5m" }, "gestion-salles");
             using var fournisseur = services.BuildServiceProvider();
             var options = fournisseur.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>>()
                 .Get(Defar.Socle.Securite.AuthentificationOidc.Schema);

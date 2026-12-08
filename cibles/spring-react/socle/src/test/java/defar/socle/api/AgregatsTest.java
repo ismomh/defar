@@ -162,6 +162,32 @@ class AgregatsTest {
         assertEquals(attendus, comptes);
     }
 
+    /**
+     * docs/contrat-api.md, « Agrégat », point 3 (écart 32 de dotnet-react, non vérifié jusque-là sur ce socle) :
+     * la somme d'un décimal est arrondie à l'échelle de sa colonne, ici un attribut calculé sans échelle
+     * (1,25 + 1,25 → 3) ; la moyenne garde deux décimales de plus.
+     */
+    @Test
+    void laSommeDUnDecimalEstArrondieALEchelleDeSaColonne() {
+        try (SocleDeTest salles = SocleDeTest.gestionSalles(new Ilots(List.of()))) {
+            for (String objet : List.of("Somme A", "Somme B")) {
+                Map<String, Object> corps = new java.util.LinkedHashMap<>();
+                corps.put("objet", objet);
+                corps.put("debut", "2027-03-01T09:00");
+                corps.put("fin", "2027-03-01T10:15");
+                corps.put("salle", salles.id("reservations:Salle", objet.endsWith("A") ? "Baobab" : "Teranga"));
+                Reponse creee = salles.appeler("POST", "/api/data/reservations/Reservation", "awa", corps);
+                assertEquals(201, creee.statut(), () -> Json.ecrire(creee.corps()));
+            }
+            Reponse r = agreger(salles, "/api/data/reservations/Reservation/aggregate", "awa", Map.of("measure", "sum:duree,avg:duree",
+                    "filter", Json.ecrire(Map.of("in", List.of(Map.of("var", "objet"), List.of("Somme A", "Somme B"))))));
+            assertEquals(200, r.statut(), () -> Json.ecrire(r.corps()));
+            Map<?, ?> rangee = (Map<?, ?>) ((List<?>) valeur(r, "rows")).get(0);
+            assertEquals("3", rangee.get("sum:duree").toString());
+            assertEquals("1.25", rangee.get("avg:duree").toString());
+        }
+    }
+
     @Test
     void metaRetireLesComposantsIncalculables() {
         assertNotNull(composant(ecran(socle, "moussa"), "absences-par-service"));

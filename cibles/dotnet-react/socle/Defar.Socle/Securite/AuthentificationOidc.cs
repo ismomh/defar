@@ -29,8 +29,14 @@ public sealed class OptionsOidc
     public string? ClientId { get; set; }
     public string Scope { get; set; } = "openid profile";
 
-    /// <summary>Audiences exigées, séparées par des virgules ; aucune : l'audience n'est pas contrôlée.</summary>
+    /// <summary>
+    /// Audiences admises, séparées par des virgules (<c>DEFAR_OIDC_AUDIENCES</c>) ; aucune : le nom de l'application.
+    /// L'audience est toujours exigée (contrat-api.md, « Authentification »).
+    /// </summary>
     public string? Audiences { get; set; }
+
+    /// <summary>Types admis dans l'en-tête <c>typ</c> d'un jeton, quand il est présent (RFC 9068 pour <c>at+jwt</c>).</summary>
+    public static readonly IReadOnlyList<string> TypesAdmis = ["JWT", "at+jwt", "application/at+jwt"];
 
     /// <summary>
     /// Écart d'horloge toléré avec l'émetteur sur les dates du jeton (<c>exp</c>, <c>nbf</c>) : <c>DEFAR_OIDC_TOLERANCE</c>,
@@ -71,6 +77,9 @@ public sealed class OptionsOidc
 
     public IReadOnlyList<string> ListeAudiences =>
         (Audiences ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>Audiences exigées : celles de la configuration, à défaut le nom de l'application.</summary>
+    public IReadOnlyList<string> AudiencesExigees(string nomApplication) => ListeAudiences.Count > 0 ? ListeAudiences : [nomApplication];
 }
 
 /// <summary>Une personne déclarée par la configuration (<c>Defar:Annuaire</c>) : connue de l'annuaire avant de s'être présentée.</summary>
@@ -90,11 +99,35 @@ public sealed class PersonneConfiguree
 /// seuls ceux de l'application sont gardés. Le jeton identifie ; le modèle autorise. Chaque utilisateur authentifié est
 /// inscrit dans l'annuaire (libellé et rôles du dernier jeton).
 /// </summary>
-public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentification
+public sealed class AuthentificationOidc(MoteurDonnees moteur, string? adresseMetadonnees = null) : IAuthentification
 {
     public const string Schema = JwtBearerDefaults.AuthenticationScheme;
 
-    public string Defi => "Bearer";
+    /// <summary>Chemin des métadonnées de la ressource protégée (RFC 9728).</summary>
+    public const string CheminMetadonnees = "/.well-known/oauth-protected-resource";
+
+    /// <summary>
+    /// Défi du <c>401</c> : <c>Bearer</c>, avec l'adresse des métadonnées de la ressource protégée (RFC 9728) quand l'adresse
+    /// publique de l'application est configurée (jamais déduite de l'en-tête <c>Host</c> d'une requête).
+    /// </summary>
+    public string Defi => adresseMetadonnees is null ? "Bearer" : $"Bearer resource_metadata=\"{adresseMetadonnees}\"";
+
+    /// <summary>Adresse des métadonnées RFC 9728 d'après l'adresse publique (<c>https://app.exemple.org</c>) ; <c>null</c> sans elle.</summary>
+    public static string? AdresseDesMetadonnees(string? adressePublique) =>
+        string.IsNullOrWhiteSpace(adressePublique) ? null : adressePublique.Trim().TrimEnd('/') + CheminMetadonnees;
+
+    /// <summary>
+    /// Métadonnées de la ressource protégée (RFC 9728) : la ressource (adresse publique, à défaut l'origine de la requête),
+    /// l'émetteur, le nom de l'application ; jeton porté par l'en-tête seulement, sans lien avec un certificat client.
+    /// </summary>
+    public static JsonObject Metadonnees(string ressource, string emetteur, string nomApplication) => new()
+    {
+        ["resource"] = ressource,
+        ["authorization_servers"] = new JsonArray(emetteur),
+        ["resource_name"] = nomApplication,
+        ["bearer_methods_supported"] = new JsonArray("header"),
+        ["tls_client_certificate_bound_access_tokens"] = false,
+    };
 
     public Session? Authentifier(Requete requete)
     {
@@ -116,7 +149,7 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
             _ => [],
         };
         var roles = lus.Where(modele.Roles.ContainsKey).Distinct(StringComparer.Ordinal).ToList();
-        moteur.Annuaire.Inscrire(new PersonneAnnuaire(login, libelle, roles));
+        moteur.Annuaire.Presenter(new PersonneAnnuaire(login, libelle, roles));
         return moteur.Session(login, libelle, roles);
     }
 
@@ -152,13 +185,13 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
     /// <summary>
     /// Inscrit la vérification des jetons (<c>AddJwtBearer</c>) : émetteur exigé ; clés découvertes par l'émetteur
     /// (<c>/.well-known/openid-configuration</c>), ou lues à l'adresse <c>JwkSetUri</c> (rafraîchies), ou dans un
-    /// fichier JWKS (<c>file:</c>) ; dates contrôlées (tolérance <see cref="OptionsOidc.Tolerance"/>, 60 s par défaut), expiration exigée ; audience contrôlée si
-    /// des audiences sont configurées.
+    /// fichier JWKS (<c>file:</c>) ; dates contrôlées (tolérance <see cref="OptionsOidc.Tolerance"/>, 60 s par défaut), expiration exigée ; audience toujours
+    /// exigée (configurée, à défaut le nom de l'application) ; en-tête <c>typ</c> facultatif, sinon <c>JWT</c> ou <c>at+jwt</c>.
     /// </summary>
-    public static void Configurer(IServiceCollection services, OptionsOidc oidc)
+    public static void Configurer(IServiceCollection services, OptionsOidc oidc, string nomApplication)
     {
         var emetteur = oidc.Emetteur ?? throw new InvalidOperationException("émetteur OIDC absent (DEFAR_OIDC_ISSUER)");
-        var audiences = oidc.ListeAudiences;
+        var audiences = oidc.AudiencesExigees(nomApplication);
         services.AddAuthentication(Schema).AddJwtBearer(Schema, o =>
         {
             o.MapInboundClaims = false;
@@ -167,8 +200,12 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
             {
                 ValidateIssuer = true,
                 ValidIssuer = emetteur,
-                ValidateAudience = audiences.Count > 0,
+                ValidateAudience = true,
                 ValidAudiences = audiences,
+                // typ facultatif ; présent, il vaut JWT ou at+jwt (RFC 9068).
+                TypeValidator = (type, _, _) => string.IsNullOrEmpty(type) || OptionsOidc.TypesAdmis.Contains(type, StringComparer.OrdinalIgnoreCase)
+                    ? type
+                    : throw new SecurityTokenInvalidTypeException($"type de jeton refusé : {type}") { InvalidType = type },
                 ValidateLifetime = true,
                 RequireExpirationTime = true,
                 ClockSkew = oidc.DureeTolerance,
@@ -210,6 +247,7 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
         SecurityTokenNoExpirationException => "jeton sans date d'expiration",
         SecurityTokenInvalidIssuerException => "émetteur du jeton refusé",
         SecurityTokenInvalidAudienceException => "audience du jeton refusée",
+        SecurityTokenInvalidTypeException => "type de jeton refusé",
         SecurityTokenSignatureKeyNotFoundException or SecurityTokenInvalidSignatureException => "signature du jeton invalide",
         SecurityTokenMalformedException or ArgumentException => "jeton illisible",
         InvalidOperationException => "clés de l'émetteur indisponibles",
