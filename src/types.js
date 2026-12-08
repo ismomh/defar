@@ -29,7 +29,7 @@ export function validateurCharge(chemin) {
 export const traducteurCharge = validateurCharge;
 
 /** Chemin réel d'un fichier du module, ou null s'il sort du dossier du module (lien, « .. »). */
-function confiner(dossier, relatif) {
+export function confiner(dossier, relatif) {
   let racine;
   let reel;
   try {
