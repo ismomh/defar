@@ -43,6 +43,7 @@ Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signa
 - Une application se livre avec son **bon de livraison** (`defar-bon/1`) : rangs de vérification 0 à 5, réserves, hors champ. C'est lui qu'on signe.
 - Conditions d'affichage (`when`) évaluées par le serveur ; événements livrés après la transaction ; `_audit` et approbateurs servis comme `{ login, label }`.
 - **Primitives d'exécution** (validé le 8 décembre 2026, `docs/conception-primitives.md`) : minuteurs et appels sortants sont des primitives du noyau ; les types `job` et `service` vivent dans les modules du catalogue `planification` et `integrations` et se traduisent en primitives par un `resolver` pur ; un `job` émet un événement (une fois ou par enregistrement d'un filtre) ; `defar-modele/2` avec `capabilities` seulement quand une capacité est requise ; échec définitif d'un appel : file d'erreurs et `onFailure.emit` ; lecture synchrone d'un service hors champ ; `spring-react` seul, `dotnet-react` à sa reprise.
+- **Capacités activables** (validé le 8 décembre 2026, `docs/conception-capacites.md`, réalisation après l'étape 8 des primitives) : le projet active sous `activations` (noyau) ou par `modules.catalog` (modules du catalogue porteurs d'un bloc `activation`), jamais sous `capabilities`, réservé aux capacités d'exécution du modèle résolu ; trois niveaux (cœur, par défaut, au besoin) ; capacité activée et inutilisée ou notion sans effet : `releve`, pas une anomalie ; notion acceptée sans effet : table fermée du différé, erreur `notion-differee` si elle promet une restriction (`dataScope`) ; activation toujours soumise à l'analyste ; désactiver ne retire pas de routes de l'application fabriquée.
 - Identifiants de code en **français sans accents** (JavaScript, Java, TypeScript), comme dans `src/`.
 
 ## Conventions
@@ -82,7 +83,7 @@ Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèl
 
 0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous (codes, états, transitions, `job`, `service`, trace versionnée) passent au chantier 8.
 1. Primitives d'exécution (`docs/conception-primitives.md`, section 19) : étapes 1 à 3 faites, 4 à 8 à suivre ; pendant ce temps, conceptions de 15, 5 et 4 et projet d'épreuve du 14, sans toucher aux fichiers des primitives.
-2. Capacités activables par projet (15) : conception tout de suite, réalisation après l'étape 8.
+2. Capacités activables par projet (15) : conception validée le 8 décembre 2026 (`docs/conception-capacites.md`), réalisation après l'étape 8.
 3. Studio à l'échelle (14), puis édition directe (13), après l'étape 8 ; y vont aussi la revue d'un brouillon entier, les écrans touchés indirectement, `when` et rôles dans le rendu, la sérialisation avec un serveur MCP lancé à part.
 4. Découper `src/fabrication/controles.js` en un module par famille, avant les familles nouvelles.
 5. Paramètres applicatifs (5), après l'étape 6 des primitives.

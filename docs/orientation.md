@@ -167,7 +167,7 @@ Le premier pilote (`conges`) a montré que la chaîne fonctionne, mais aussi que
 
 0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous passent au chantier 8.
 1. Primitives d'exécution (chantier 1), étapes 3 à 8. Pendant ce temps, on écrit les conceptions de 15, 5 et 4 et on construit le projet d'épreuve du 14.
-2. Capacités activables par projet (15) : la réalisation vient après l'étape 8 des primitives.
+2. Capacités activables par projet (15) : conception validée le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.md)) ; la réalisation vient après l'étape 8 des primitives.
 3. Studio à l'échelle (14), puis édition directe par l'analyste (13), après l'étape 8.
 4. Découpage de `src/fabrication/controles.js` en un module par famille, préalable aux familles nouvelles.
 5. Paramètres applicatifs (5), après l'étape 6 des primitives.

@@ -1,8 +1,10 @@
 # Conception : capacités activables par projet
 
-Document de conception du 8 décembre 2026, **à valider avant tout code**. Il traite le chantier 15 de la note « seize chantiers », dont l'ordre et les six décisions de [`programme-version-utilisable.md`](programme-version-utilisable.md) ont été validés le même jour. Il se **réalise après l'étape 8** des primitives ([`conception-primitives.md`](conception-primitives.md), section 19), qui touche les mêmes fichiers ; la section 3 dit l'état attendu alors. Les numéros de ligne datent du 8 décembre 2026 (commit `6bc6471`).
+Document de conception du 8 décembre 2026. **Validé par Ismaël le 8 décembre 2026 : les neuf décisions de la section 1 sont retenues telles que recommandées.** Il traite le chantier 15 de la note « seize chantiers », dont l'ordre et les six décisions de [`programme-version-utilisable.md`](programme-version-utilisable.md) ont été validés le même jour. Il se **réalise après l'étape 8** des primitives ([`conception-primitives.md`](conception-primitives.md), section 19), qui touche les mêmes fichiers ; la section 3 dit l'état attendu alors. Les numéros de ligne datent du 8 décembre 2026 (commit `6bc6471`).
 
 ## 1. Décisions qui reviennent à Ismaël
+
+Décision du 8 décembre 2026 : les neuf recommandations sont retenues.
 
 1. **Vocabulaire : un mot par sens.** Une **capacité** est ce que le projet active ; une **capacité d'exécution** est une entrée versionnée de `capabilities` du modèle résolu (`timers/1`), inchangée. Le projet écrit ses activations sous une clé distincte, `activations: { "<capacité>": true | false }`, jamais recopiée dans le modèle résolu.
    Raison : sinon le même mot désignerait dans `app.json` un choix du projet et dans le modèle résolu une exigence envers la cible (`moteur.js`:46-49, `chaine.js`:166-171) ; la séparation évite la confusion à la relecture et dans l'outillage (aucun socle ne lit `app.json`, `resolution.js`:72-85). Écarté : `capabilities.enabled` (note).
