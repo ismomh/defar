@@ -1,11 +1,11 @@
 // Famille « validation » : contraintes des attributs (une valeur fautive par contrainte, refusée en 422
 // avec son code) et membres obligatoires réclamés par une création vide.
-import { cheminDe, droitsSur, niveauMaximal } from './contexte.js';
+import { cheminDe, droitsSur, niveauMaximal, dire } from './contexte.js';
 
 const TEXTES = new Set(['text', 'longText', 'richText', 'email', 'phone', 'url']);
 const NOMBRES = new Set(['integer', 'decimal', 'amount', 'percent']);
 
-export async function controlerValidation({ modele, personas, entites, appel, noter, dire, reinitialiser }) {
+export async function controlerValidation({ modele, personas, entites, appel, noter, reinitialiser }) {
   await reinitialiser();
   for (const ref of entites) {
     const e = modele.entities[ref];
@@ -34,7 +34,7 @@ export async function controlerValidation({ modele, personas, entites, appel, no
     for (const [nom, valeur, code, quoi] of fautes) {
       const r = await appel('POST', cheminDe(ref), { persona: persona.id, corps: { [nom]: valeur } });
       const trouvee = r.status === 422 && (r.corps?.errors ?? []).some((x) => x.path === nom && x.code === code);
-      noter('validation', `${ref}.${nom} : ${quoi} est refusé (422, ${code})`, trouvee, `réponse : ${dire(r)}${r.status === 422 ? ` — erreurs : ${JSON.stringify((r.corps.errors ?? []).map((x) => `${x.path}:${x.code}`))}` : ''}`);
+      noter(`${ref}.${nom} : ${quoi} est refusé (422, ${code})`, trouvee, `réponse : ${dire(r)}${r.status === 422 ? ` — erreurs : ${JSON.stringify((r.corps.errors ?? []).map((x) => `${x.path}:${x.code}`))}` : ''}`);
       if (r.status >= 200 && r.status < 300) await reinitialiser();
     }
     // Création vide : chaque membre obligatoire, saisissable et sans valeur par défaut est réclamé.
@@ -43,7 +43,7 @@ export async function controlerValidation({ modele, personas, entites, appel, no
       const r = await appel('POST', cheminDe(ref), { persona: persona.id, corps: {} });
       const reclames = new Set((r.corps?.errors ?? []).filter((x) => x.code === 'required').map((x) => x.path));
       const oublies = obligatoires.filter((nom) => !reclames.has(nom));
-      noter('validation', `${ref} : une création vide réclame tous les membres obligatoires (${obligatoires.join(', ')})`, r.status === 422 && oublies.length === 0, `réponse : ${dire(r)}${oublies.length ? ` — non réclamés : ${oublies.join(', ')}` : ''}`);
+      noter(`${ref} : une création vide réclame tous les membres obligatoires (${obligatoires.join(', ')})`, r.status === 422 && oublies.length === 0, `réponse : ${dire(r)}${oublies.length ? ` — non réclamés : ${oublies.join(', ')}` : ''}`);
       if (r.status >= 200 && r.status < 300) await reinitialiser();
     }
   }

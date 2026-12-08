@@ -1,8 +1,8 @@
 // Famille « cloisonnement » : accès direct refusé à ce qu'une liste ne montre pas (lire, modifier,
 // déclencher une transition, supprimer un enregistrement qu'un autre persona voit).
-import { cheminDe } from './contexte.js';
+import { cheminDe, dire } from './contexte.js';
 
-export async function controlerCloisonnement({ modele, personas, entites, appel, noter, dire, reinitialiser, lister }) {
+export async function controlerCloisonnement({ modele, personas, entites, appel, noter, reinitialiser, lister }) {
   await reinitialiser();
   for (const ref of entites) {
     const vus = new Map();
@@ -25,7 +25,7 @@ export async function controlerCloisonnement({ modele, personas, entites, appel,
         let ecrit = false;
         for (const [methode, chemin, corps, verbe] of essais) {
           const r = await appel(methode, chemin, { persona: persona.id, corps });
-          noter('cloisonnement', `${persona.id} ne peut pas ${verbe} un enregistrement de ${ref} qu'il ne voit pas (${attendu})`, r.status === attendu, `enregistrement ${tous.get(id)?._display ?? id} — réponse : ${dire(r)}`);
+          noter(`${persona.id} ne peut pas ${verbe} un enregistrement de ${ref} qu'il ne voit pas (${attendu})`, r.status === attendu, `enregistrement ${tous.get(id)?._display ?? id} — réponse : ${dire(r)}`);
           if (r.status >= 200 && r.status < 300 && methode !== 'GET') ecrit = true;
         }
         // Une écriture passée à tort a changé les données : on repart du jeu d'essai, et les identifiants relevés ne valent plus.

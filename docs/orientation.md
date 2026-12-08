@@ -170,7 +170,7 @@ Le premier pilote (`conges`) a montré que la chaîne fonctionne, mais aussi que
 1. Primitives d'exécution (chantier 1) : faites (étapes 1 à 8). Les conceptions de 15 et 5 sont validées, celle du 4 est écrite ; le projet d'épreuve du 14 se construit.
 2. Capacités activables par projet (15) : faites (conception validée et réalisée le 8 décembre 2026, [`conception-capacites.md`](conception-capacites.md), étapes 1 à 7).
 3. Studio à l'échelle (14), puis édition directe par l'analyste (13), après l'étape 8.
-4. Découpage de `src/fabrication/controles.js` en un module par famille, préalable aux familles nouvelles.
+4. Découpage de `src/fabrication/controles.js` en un module par famille, préalable aux familles nouvelles : fait le 8 décembre 2026 (`src/fabrication/controles/`, [`fabrication.md`](fabrication.md)).
 5. Paramètres applicatifs (5) : conception validée le 8 décembre 2026 ([`conception-parametres.md`](conception-parametres.md)) ; réalisation après les capacités et le découpage de `controles.js`.
 6. Cloisonnement par structure (4), qui ne dépend plus du 5 (décision 10 des paramètres), avec le site comme niveau de la hiérarchie et la condition de rattachement `for` d'un rôle.
 7. Historique des circuits clos (18), puis rapports (2, amendé par le second pilote) et reprise de données (3), conçus ensemble, avec les jetons minimaux du thème (16) ; référence séquentielle (19) avec le 2.

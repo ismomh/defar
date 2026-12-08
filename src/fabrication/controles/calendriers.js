@@ -1,7 +1,7 @@
 // Famille « calendriers » : calendriers servis selon les droits ; la fenêtre d'une période retient
 // exactement les éléments qui la touchent.
 import { fenetre, requeteCalendrier, joursDElement } from '../../calendrier.js';
-import { cheminDe, droitsSur, composantsNommes, taille } from './contexte.js';
+import { cheminDe, droitsSur, composantsNommes, taille, dire } from './contexte.js';
 
 /**
  * Raison pour laquelle un calendrier n'est pas servi à un persona, déduite du modèle (docs/execution.md,
@@ -33,7 +33,7 @@ function calendrierRetire(modele, roles, ref, corps) {
   return null;
 }
 
-export async function controlerCalendriers({ modele, personas, appel, noter, dire, reinitialiser }) {
+export async function controlerCalendriers({ modele, personas, appel, noter, reinitialiser }) {
   await reinitialiser();
   const ecrans = Object.entries(modele.screens ?? {}).map(([ref, e]) => ({ ref, ecran: e, calendriers: composantsNommes(e.content, (n) => n === 'calendar') })).filter((x) => x.calendriers.length);
   const horloge = ecrans.length ? await appel('GET', '/api/essai/horloge', {}) : null;
@@ -52,14 +52,14 @@ export async function controlerCalendriers({ modele, personas, appel, noter, dir
         const retrait = calendrierRetire(modele, persona.module, entite, corps);
         const attendu = parRoles && !retrait;
         const trouve = servis.find((x) => (x.corps.id ?? null) === (corps.id ?? null) && x.corps.from === corps.from);
-        noter('calendriers', `${persona.id} : ${nomComposant} est ${attendu ? 'servi' : 'retiré'} dans /api/meta/app${retrait ? ` (${retrait})` : ''}`, attendu === Boolean(trouve));
+        noter(`${persona.id} : ${nomComposant} est ${attendu ? 'servi' : 'retiré'} dans /api/meta/app${retrait ? ` (${retrait})` : ''}`, attendu === Boolean(trouve));
         if (!attendu || !trouve || !jour) continue;
         // La liste de la période (règle filter et fenêtre) : les éléments de la règle seule qui touchent la période.
         const periode = fenetre(corps.view ?? 'month', jour);
         const membres = modele.entities[entite].members;
         const r = requeteCalendrier(trouve.corps, membres, periode);
         const fenetree = await appel('GET', cheminDe(entite), { persona: persona.id, requete: { size: r.size, sort: r.sort, fields: r.fields.join(','), filter: JSON.stringify(r.filter) } });
-        if (!noter('calendriers', `${persona.id} : ${nomComposant}, la liste de la période ${periode.debut}/${periode.fin} répond`, fenetree.status === 200 && Array.isArray(fenetree.corps?.items), `réponse : ${dire(fenetree)}`)) continue;
+        if (!noter(`${persona.id} : ${nomComposant}, la liste de la période ${periode.debut}/${periode.fin} répond`, fenetree.status === 200 && Array.isArray(fenetree.corps?.items), `réponse : ${dire(fenetree)}`)) continue;
         const parRegle = await appel('GET', cheminDe(entite), { persona: persona.id, requete: { size: taille, fields: r.fields.join(','), filter: trouve.corps.filter ? JSON.stringify({ rule: trouve.corps.filter }) : undefined } });
         if (parRegle.status !== 200 || (parRegle.corps.total ?? 0) > taille) continue;
         const type = membres[corps.from]?.type;
@@ -68,7 +68,7 @@ export async function controlerCalendriers({ modele, personas, appel, noter, dir
         const attendus = parRegle.corps.items.filter(touche).map((x) => x.id).sort();
         const recus = fenetree.corps.items.map((x) => x.id).sort();
         const ordonnee = fenetree.corps.items.every((x, k, l) => k === 0 || String(l[k - 1][corps.from]) <= String(x[corps.from]) || type === 'datetime');
-        noter('calendriers', `${persona.id} : ${nomComposant}, la fenêtre retient exactement les éléments qui touchent la période (${attendus.length})`, JSON.stringify(attendus) === JSON.stringify(recus) && ordonnee, `attendus ${attendus.length}, reçus ${recus.length}${ordonnee ? '' : ', non triés par début'}`);
+        noter(`${persona.id} : ${nomComposant}, la fenêtre retient exactement les éléments qui touchent la période (${attendus.length})`, JSON.stringify(attendus) === JSON.stringify(recus) && ordonnee, `attendus ${attendus.length}, reçus ${recus.length}${ordonnee ? '' : ', non triés par début'}`);
       }
     }
   }

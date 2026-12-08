@@ -1,7 +1,10 @@
 // Contexte commun des familles de contrôles dérivés (docs/fabrication.md, rang 4) : construction du
-// contexte que jouerControles (../controles.js) passe à chaque famille — transport, notation,
-// réinitialisation du jeu d'essai, personas, entités — et aides partagées par plusieurs familles, toutes
-// déduites du seul modèle résolu.
+// contexte que jouerControles (../controles.js) passe à chaque famille, et aides partagées par
+// plusieurs familles, toutes déduites du seul modèle résolu.
+//
+// Partage : le contexte porte ce qui dépend du transport et de l'essai en cours (appel, reference,
+// noter, reinitialiser, reinitialiserReference, lister, personas, entites) ; les aides pures (dire,
+// cheminDe, droitsSur, premierEcart…) s'importent de ce module.
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 export const cheminDe = (ref) => `/api/data/${ref.replace(':', '/')}`;
@@ -124,7 +127,7 @@ export function premierEcart(attendu, recu, chemin = '') {
 }
 
 /** Un transport qui ne lève pas : une application injoignable répond { status: 0 }. */
-export const vers = (t) => async (methode, chemin, options) => {
+const vers = (t) => async (methode, chemin, options) => {
   try {
     return await t(methode, chemin, options);
   } catch (e) {
@@ -136,9 +139,18 @@ export const vers = (t) => async (methode, chemin, options) => {
 export const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''}${r.corps?.detail ? ` — ${r.corps.detail}` : ''}`;
 
 /**
- * Contexte passé à chaque famille : { modele, essai, oracle, personas, entites, controles, noter, appel,
- * dire, reinitialiser, lister }. noter(famille, description, ok, detail) consigne un contrôle dans
- * controles et rend ok ; appel est le transport de l'application, qui ne lève pas (vers).
+ * Contexte commun des familles : { modele, essai, personas, entites, controles, noter, appel, reference,
+ * reinitialiser, reinitialiserReference, lister }.
+ *  - noter(famille, description, ok, detail) consigne un contrôle dans controles et rend ok ; jouerControles
+ *    ne passe aux familles ni controles (réservé au bilan) ni cette forme : chacune reçoit un noter(description,
+ *    ok, detail) déjà lié au nom de sa ligne du registre ;
+ *  - appel est le transport de l'application, reference celui de l'exécution de référence (null sans oracle),
+ *    tous deux enveloppés par vers : ils ne lèvent pas, une application injoignable répond { status: 0 } ;
+ *  - reinitialiser({ services }) réinitialise le jeu d'essai de l'application, avec des simulations de services
+ *    propres au contrôle (docs/scenarios.md) ; reinitialiserReference() celui de l'exécution de référence.
+ *    Une famille qui a besoin d'un autre état initial étend reinitialiser ici ;
+ *  - lister(persona, entité[, transport]) rend tous les enregistrements que voit le persona (null s'il n'y a pas
+ *    accès), chez l'application par défaut, ou par le transport donné (reference).
  */
 export function creerContexte({ modele, essai, transport, oracle = null }) {
   const controles = [];
@@ -150,12 +162,15 @@ export function creerContexte({ modele, essai, transport, oracle = null }) {
     return Boolean(ok);
   };
   const appel = vers(transport);
-  /** Réinitialise le jeu d'essai, avec des simulations de services propres au contrôle (docs/scenarios.md). */
-  const reinitialiser = async (services = null) => {
+  const reference = oracle ? vers(oracle) : null;
+  const reinitialiser = async ({ services = null } = {}) => {
     const r = await appel('POST', '/api/essai/reinitialiser', { corps: services ? { services } : {} });
     if (r.status >= 400 || r.status === 0) throw new Error(`réinitialisation du jeu d'essai impossible : ${dire(r)}`);
   };
-  /** Tous les enregistrements d'une entité que voit un persona (null s'il n'y a pas accès). */
+  const reinitialiserReference = async () => {
+    const r = await reference('POST', '/api/essai/reinitialiser', { corps: {} });
+    if (r.status >= 400 || r.status === 0) throw new Error(`réinitialisation de l'exécution de référence impossible : ${dire(r)}`);
+  };
   const lister = async (persona, ref, par = appel) => {
     const items = [];
     for (let page = 1; page <= 25; page += 1) {
@@ -167,5 +182,5 @@ export function creerContexte({ modele, essai, transport, oracle = null }) {
     return items;
   };
 
-  return { modele, essai, oracle, personas, entites, controles, noter, appel, dire, reinitialiser, lister };
+  return { modele, essai, personas, entites, controles, noter, appel, reference, reinitialiser, reinitialiserReference, lister };
 }

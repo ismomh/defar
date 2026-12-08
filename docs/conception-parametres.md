@@ -51,7 +51,7 @@ Décision du 8 décembre 2026 : les dix recommandations sont retenues.
 
 - **Des primitives** (faites jusqu'à l'étape 7) : `formatMinimal` (`resolution.js`:445-455) ; `capacitesRequises` (`primitives.js`:284) ; les rubriques connues (`moteur.js`:29-31 ; `ChargeurModele.java`:111) et `Modele.CAPACITES` (`Modele.java`:52) ; `VERSION_SYSTEME` (`Schema.java`:93) avec insertion sans écrasement (l. 283) ; la table dynamique des opérations de l'assistant (étape 8).
 - **Des capacités** (réalisées avant) : `CAPACITES_DU_NOYAU`, le relevé, `capacite-non-activee`, `activations`, `NOTIONS_DIFFEREES`, et le renommage de `CAPACITES` (`primitives.js`:278) en `CAPACITES_D_EXECUTION` (`conception-capacites.md`:64). Une notion acceptée avant d'être exécutée s'inscrit au différé dans le même commit (l. 162). On l'évite parce que l'étape 1 livre ensemble le schéma, le validateur et la référence.
-- **Du découpage de `controles.js`** : la famille nouvelle a son module (`FAMILLES`, `controles.js`:676).
+- **Du découpage de `controles.js`** : la famille nouvelle a son module (`FAMILLES`, `controles.js`:676). *Depuis le découpage (8 décembre 2026) : un module dans `src/fabrication/controles/` et une ligne au registre `FAMILLES_JOUEES` de `controles.js`, dont `FAMILLES` est dérivé ; voir [`fabrication.md`](fabrication.md), « Ajouter une famille ».*
 
 ## 4. Ce qu'est un paramètre
 

@@ -1,6 +1,6 @@
 // Famille « assistants » : validation par étape d'un écran wizard, erreurs rendues à leur étape, toutes à
 // la dernière.
-import { cheminDe, droitsSur, composantsNommes, sansIdentifiants } from './contexte.js';
+import { cheminDe, droitsSur, composantsNommes, sansIdentifiants, dire } from './contexte.js';
 
 /**
  * Étape de chaque membre d'un assistant (docs/metamodele.md, « Assistant ») : la première étape qui le lie,
@@ -28,7 +28,7 @@ function etapesDesMembres(wizard, roles) {
 /** Membre dont la valeur « ? » est mal formée quel que soit le modèle : nombre, date, heure, composition. */
 const malForme = (m) => Boolean(m) && !m.computed && ((m.kind === 'attribute' && ['date', 'datetime', 'time', 'integer', 'decimal', 'amount', 'percent'].includes(m.type)) || (m.kind === 'relation' && m.composition));
 
-export async function controlerAssistants({ modele, personas, appel, noter, dire, reinitialiser }) {
+export async function controlerAssistants({ modele, personas, appel, noter, reinitialiser }) {
   await reinitialiser();
   const assistants = Object.entries(modele.screens ?? {}).filter(([, e]) => e.template === 'wizard' && e.entity);
   for (const persona of personas) {
@@ -38,7 +38,7 @@ export async function controlerAssistants({ modele, personas, appel, noter, dire
       const servi = meta?.corps?.screens?.[ref];
       if (!servi) {
         const r = await appel('POST', chemin, { persona: persona.id, requete: { step: 1 }, corps: {} });
-        noter('assistants', `${persona.id} : ${ref}, la validation d'étape est refusée (écran hors de ses fonctionnalités)`, r.status === 403, `réponse : ${dire(r)}`);
+        noter(`${persona.id} : ${ref}, la validation d'étape est refusée (écran hors de ses fonctionnalités)`, r.status === 403, `réponse : ${dire(r)}`);
         continue;
       }
       if (!droitsSur(modele, persona.module, ecran.entity).some((d) => d.create)) continue;
@@ -46,20 +46,20 @@ export async function controlerAssistants({ modele, personas, appel, noter, dire
       const n = composantsNommes(assistant?.corps.content ?? [], (x) => x === 'step').filter((x) => x.corps !== assistant?.corps).length;
       for (const etape of [0, n + 1]) {
         const r = await appel('POST', chemin, { persona: persona.id, requete: { step: etape }, corps: {} });
-        noter('assistants', `${persona.id} : ${ref}, l'étape ${etape} n'existe pas (400)`, r.status === 400, `réponse : ${dire(r)}`);
+        noter(`${persona.id} : ${ref}, l'étape ${etape} n'existe pas (400)`, r.status === 400, `réponse : ${dire(r)}`);
       }
       const toutes = await appel('POST', `${cheminDe(ecran.entity)}/validate`, { persona: persona.id, corps: {} });
       if (toutes.status !== 200) continue;
       const sans = (l) => l.map(({ step, ...e }) => JSON.stringify(sansIdentifiants(e))).sort();
       for (let etape = 1; etape <= n; etape += 1) {
         const r = await appel('POST', chemin, { persona: persona.id, requete: { step: etape }, corps: {} });
-        if (!noter('assistants', `${persona.id} : ${ref}, l'étape ${etape} se valide`, r.status === 200 && Array.isArray(r.corps?.errors), `réponse : ${dire(r)}`)) continue;
+        if (!noter(`${persona.id} : ${ref}, l'étape ${etape} se valide`, r.status === 200 && Array.isArray(r.corps?.errors), `réponse : ${dire(r)}`)) continue;
         const erreurs = r.corps.errors;
         const horsEtape = erreurs.filter((e) => (e.step === null ? etape !== n : !(Number.isInteger(e.step) && e.step >= 1 && e.step <= etape)));
-        noter('assistants', `${persona.id} : ${ref}, l'étape ${etape} ne rend que ses erreurs et celles des étapes précédentes`, horsEtape.length === 0, `hors étape : ${horsEtape.map((e) => e.path ?? e.rule).join(', ')}`);
+        noter(`${persona.id} : ${ref}, l'étape ${etape} ne rend que ses erreurs et celles des étapes précédentes`, horsEtape.length === 0, `hors étape : ${horsEtape.map((e) => e.path ?? e.rule).join(', ')}`);
         const inclus = sans(erreurs).every((e) => sans(toutes.corps.errors).includes(e));
         const complet = etape < n || JSON.stringify(sans(erreurs)) === JSON.stringify(sans(toutes.corps.errors));
-        noter('assistants', `${persona.id} : ${ref}, les erreurs de l'étape ${etape} sont ${etape === n ? 'celles' : 'parmi celles'} de la validation à blanc`, inclus && complet, `étape : ${sans(erreurs).length}, validation à blanc : ${toutes.corps.errors.length}`);
+        noter(`${persona.id} : ${ref}, les erreurs de l'étape ${etape} sont ${etape === n ? 'celles' : 'parmi celles'} de la validation à blanc`, inclus && complet, `étape : ${sans(erreurs).length}, validation à blanc : ${toutes.corps.errors.length}`);
       }
       // Une valeur mal formée d'un membre lié pour la première fois à l'étape k : jugée à l'étape k, pas avant.
       const premiere = etapesDesMembres(assistant?.corps, persona.module);
@@ -71,7 +71,7 @@ export async function controlerAssistants({ modele, personas, appel, noter, dire
         const sur = (l) => l.filter((e) => typeof e.path === 'string' && (e.path === nom || e.path.startsWith(`${nom}.`)));
         const [avant, a] = [await appel('POST', chemin, { persona: persona.id, requete: { step: k - 1 }, corps: { [nom]: '?' } }), await appel('POST', chemin, { persona: persona.id, requete: { step: k }, corps: { [nom]: '?' } })];
         const ok = avant.status === 200 && a.status === 200 && sur(avant.corps.errors ?? []).length === 0 && sur(a.corps.errors ?? []).some((e) => e.step === k);
-        noter('assistants', `${persona.id} : ${ref}, une valeur mal formée de « ${nom} » est jugée à l'étape ${k}, pas à l'étape ${k - 1}`, ok, `étape ${k - 1} : ${dire(avant)} ${JSON.stringify(sur(avant.corps?.errors ?? []))} ; étape ${k} : ${dire(a)} ${JSON.stringify(sur(a.corps?.errors ?? []))}`);
+        noter(`${persona.id} : ${ref}, une valeur mal formée de « ${nom} » est jugée à l'étape ${k}, pas à l'étape ${k - 1}`, ok, `étape ${k - 1} : ${dire(avant)} ${JSON.stringify(sur(avant.corps?.errors ?? []))} ; étape ${k} : ${dire(a)} ${JSON.stringify(sur(a.corps?.errors ?? []))}`);
       }
     }
   }

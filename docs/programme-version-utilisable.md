@@ -13,7 +13,7 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
 | 1 | **Chantier 1, primitives** : étapes 3 à 8 de la section 19 | fait (8 décembre 2026) | conceptions de 15, 5 et 4 (des documents seulement) ; projet d'épreuve du 14 (des données seulement) |
 | 2 | **Chantier 15, capacités** | fait (8 décembre 2026 : conception validée, étapes 1 à 7 réalisées, [`conception-capacites.md`](conception-capacites.md)) | — |
 | 3 | **Chantier 14, studio à l'échelle**, puis **chantier 13, édition directe** | après l'étape 8 | 5 et 4, avec un coût de fusion sur l'outillage |
-| 4 | **Préalable technique** : découper `src/fabrication/controles.js` en un module par famille | après l'étape 5 des primitives | — |
+| 4 | **Préalable technique** : découper `src/fabrication/controles.js` en un module par famille | fait (8 décembre 2026, `src/fabrication/controles/`) | — |
 | 5 | **Chantier 5, paramètres** | réalisation après l'étape 6 | — |
 | 6 | **Chantier 4, cloisonnement**, avec la condition de rattachement d'un rôle (`for`) et le site comme niveau de la hiérarchie (second pilote, décisions 6 et 12) | conception maintenant ; réalisation après le 5 | — |
 | 7 | **Chantier 18, historique des circuits clos**, puis **chantiers 2 et 3, rapports et reprise**, conçus ensemble et réalisés dans cet ordre, avec le **chantier 19, référence séquentielle** ; le 2 est amendé et commence par le document d'un enregistrement et le PDF à champs ; les **jetons minimaux du 16** (couleurs, logo, police) sont conçus avec le 2 | après le 4 | — |
