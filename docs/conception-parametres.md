@@ -1,10 +1,12 @@
 # Conception : paramètres applicatifs
 
-Document de conception du 8 décembre 2026, **à valider par Ismaël avant tout code**. Il traite le chantier 5 de la note « seize chantiers ». Il suit l'ordre validé de [`programme-version-utilisable.md`](programme-version-utilisable.md) (rang 5, « en même temps » que le rang 3) et applique [`conception-capacites.md`](conception-capacites.md) et [`conception-primitives.md`](conception-primitives.md), tous deux validés. Les numéros de ligne sont ceux du commit `50388b4`.
+Document de conception du 8 décembre 2026. **Validé par Ismaël le 8 décembre 2026 : les dix décisions de la section 1 sont retenues telles que recommandées, dont la levée de « 4 après le 5 ».** Il traite le chantier 5 de la note « seize chantiers ». Il suit l'ordre validé de [`programme-version-utilisable.md`](programme-version-utilisable.md) (rang 5, « en même temps » que le rang 3) et applique [`conception-capacites.md`](conception-capacites.md) et [`conception-primitives.md`](conception-primitives.md), tous deux validés. Les numéros de ligne sont ceux du commit `50388b4`.
 
 **Proportion.** Le second pilote n'exige pas ce chantier : « À ne pas attendre : 3, 5 (sauf ordre gardé, décision 14), … » ([`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md):185). D'où une première version petite : une valeur par application, lue par un opérateur, modifiable par un rôle, journalisée.
 
 ## 1. Décisions qui reviennent à Ismaël
+
+Décision du 8 décembre 2026 : les dix recommandations sont retenues.
 
 1. **Déclaration : `settings.json` à la racine du module ; désignation `module:nom` ; visibilité par `exports.settings`.**
    Raison : c'est la forme d'`events.json` (`projet.js`:113-118 ; `module.schema.json`:129-133). Elle lève la contradiction « préfixe et exports ». Écartés : `app.json` (note), qui n'appartient à aucun module ; la fonctionnalité, qui n'est pas une unité de visibilité.

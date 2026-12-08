@@ -170,8 +170,8 @@ Le premier pilote (`conges`) a montré que la chaîne fonctionne, mais aussi que
 2. Capacités activables par projet (15) : conception validée le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.md)) ; la réalisation vient après l'étape 8 des primitives.
 3. Studio à l'échelle (14), puis édition directe par l'analyste (13), après l'étape 8.
 4. Découpage de `src/fabrication/controles.js` en un module par famille, préalable aux familles nouvelles.
-5. Paramètres applicatifs (5), après l'étape 6 des primitives.
-6. Cloisonnement par structure (4).
+5. Paramètres applicatifs (5) : conception validée le 8 décembre 2026 ([`conception-parametres.md`](conception-parametres.md)) ; réalisation après les capacités et le découpage de `controles.js`.
+6. Cloisonnement par structure (4), qui ne dépend plus du 5 (décision 10 des paramètres).
 7. Rapports (2) et reprise de données (3), conçus ensemble, avec les jetons minimaux du thème (16).
 8. Second essai pilote, dès que son besoin est couvert.
 9. Migration des données (8), avant la première mise à jour d'une application en service.

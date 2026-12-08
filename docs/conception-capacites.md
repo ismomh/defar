@@ -214,11 +214,13 @@ Les usages d'un module du catalogue comptent : il ne se vérifie pas dans le pro
 
 | Chantier | Capacité | Niveau | Remarque |
 |---|---|---|---|
-| 5 paramètres | `parameters` (noyau) | par défaut | `parameters/1` |
+| 5 paramètres | `settings` (noyau) | par défaut | `settings/1` |
 | 4 cloisonnement | `dataScope` (noyau) | au besoin | retire l'entrée bloquante ; `dataScope/1` |
 | 2 rapports | module ou noyau, à trancher par le 2 | au besoin | un rapport périodique passe par un `job`, pas par `requires` |
 | 3 reprise | `import` | au besoin | rôle de reprise, audit |
 | 6, 12, courriels | `customComponents`, `usageMetrics`, `emailDelivery` | au besoin | le dernier retire la ligne fixe du courriel |
+
+Amendement du 8 décembre 2026 (`conception-paramètres`, décision 8, validée) : la capacité des paramètres applicatifs s'appelle `settings` (capacité d'exécution `settings/1`), et non `parameters`.
 
 ## 13. Tests attendus
 

@@ -44,6 +44,7 @@ Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signa
 - Conditions d'affichage (`when`) évaluées par le serveur ; événements livrés après la transaction ; `_audit` et approbateurs servis comme `{ login, label }`.
 - **Primitives d'exécution** (validé le 8 décembre 2026, `docs/conception-primitives.md`) : minuteurs et appels sortants sont des primitives du noyau ; les types `job` et `service` vivent dans les modules du catalogue `planification` et `integrations` et se traduisent en primitives par un `resolver` pur ; un `job` émet un événement (une fois ou par enregistrement d'un filtre) ; `defar-modele/2` avec `capabilities` seulement quand une capacité est requise ; échec définitif d'un appel : file d'erreurs et `onFailure.emit` ; lecture synchrone d'un service hors champ ; `spring-react` seul, `dotnet-react` à sa reprise.
 - **Capacités activables** (validé le 8 décembre 2026, `docs/conception-capacites.md`, réalisation après l'étape 8 des primitives) : le projet active sous `activations` (noyau) ou par `modules.catalog` (modules du catalogue porteurs d'un bloc `activation`), jamais sous `capabilities`, réservé aux capacités d'exécution du modèle résolu ; trois niveaux (cœur, par défaut, au besoin) ; capacité activée et inutilisée ou notion sans effet : `releve`, pas une anomalie ; notion acceptée sans effet : table fermée du différé, erreur `notion-differee` si elle promet une restriction (`dataScope`) ; activation toujours soumise à l'analyste ; désactiver ne retire pas de routes de l'application fabriquée.
+- **Paramètres applicatifs** (validé le 8 décembre 2026, `docs/conception-parametres.md`) : `settings.json` à la racine du module, `module:nom` et `exports.settings` ; droit d'écriture par une rubrique `settings` de `roles.json`, valeurs lisibles par tout utilisateur connecté ; page générique `/parametres` ; opérateur `{ "setting": "nom" }` lu au moment de l'action, interdit dans les droits ; pas de `timers/2` ; une valeur pour toute l'application, d'effet immédiat, journalisée ; types bornés ; capacité `settings` (`settings/1`), par défaut ; valeur devenue invalide après une mise à jour : retour au défaut, annoncé.
 - Identifiants de code en **français sans accents** (JavaScript, Java, TypeScript), comme dans `src/`.
 
 ## Conventions
@@ -86,8 +87,8 @@ Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèl
 2. Capacités activables par projet (15) : conception validée le 8 décembre 2026 (`docs/conception-capacites.md`), réalisation après l'étape 8.
 3. Studio à l'échelle (14), puis édition directe (13), après l'étape 8 ; y vont aussi la revue d'un brouillon entier, les écrans touchés indirectement, `when` et rôles dans le rendu, la sérialisation avec un serveur MCP lancé à part.
 4. Découper `src/fabrication/controles.js` en un module par famille, avant les familles nouvelles.
-5. Paramètres applicatifs (5), après l'étape 6 des primitives.
-6. Cloisonnement par structure (4), après le 5.
+5. Paramètres applicatifs (5) : conception validée le 8 décembre 2026 (`docs/conception-parametres.md`) ; réalisation après les capacités et le découpage de `controles.js`.
+6. Cloisonnement par structure (4) : ne dépend plus du 5 (décision 10 des paramètres, validée) ; sa conception suit.
 7. Rapports (2) et reprise de données (3), conçus ensemble avec les jetons minimaux du thème (16).
 8. Second essai pilote, dès que son besoin est couvert.
 9. Migration des données (8), avant la première mise à jour d'une application en service.
