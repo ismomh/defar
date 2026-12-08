@@ -7,7 +7,7 @@
 // du studio ; lecteur YAML ; table des opérations ouverte aux types disponibles (capacités, décision 6).
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -590,4 +590,241 @@ describe('lecteur YAML restreint (src/yaml.js)', () => {
 test('les fichiers de conges d\'avant l\'étape 7 sont ceux du commit fa5c5ac^ (copie gardée pour les tests)', () => {
   assert.ok(existsSync(join(ICI, 'conges-avant-etape-7/app.json')));
   assert.equal(JSON.parse(readFileSync(join(ICI, 'conges-avant-etape-7/modules/conges/module.json'), 'utf8')).dependsOn.length, 2);
+});
+
+// ---------------------------------------------------------------- corrections après la relecture de l'étape 8
+
+describe('corrections après la relecture de l\'étape 8', () => {
+  const M = 'conges';
+  const planifierSous = (nom, x = {}) => ({
+    op: 'job.planifier', module: M, fonctionnalite: 'saisir-demandes', element: nom, label: 'X',
+    periodicite: { daily: '03:00' }, evenement: 'DemandePerimee', pourChaque: { entite: 'DemandeConge', filtre: 'brouillonsPerimes' }, ...x,
+  });
+
+  describe('une opération de type ne crée pas son élément sous un nom de fichier réservé', () => {
+    for (const nom of ['feature', 'rules', 'scenarios', 'subscriptions', 'workflow']) {
+      test(`nom-reserve : ${nom}`, () => assert.equal(codeDe(conges(), [planifierSous(nom)]), 'nom-reserve'));
+    }
+    test('nom-reserve : épreuve des primitives, fonctionnalité sans workflow ni abonnement', () => {
+      const e = ouvrirEspace(join(racine, 'examples/epreuve-primitives'), { catalogue: CATALOGUE });
+      for (const nom of ['feature', 'rules', 'subscriptions', 'scenarios']) {
+        const op = { op: 'job.planifier', module: 'fournitures', element: nom, fonctionnalite: 'demander-fournitures', label: 'X', periodicite: { daily: '02:00' }, evenement: 'RappelHebdomadaire' };
+        assert.equal(codeDe(e, [op]), 'nom-reserve', nom);
+      }
+    });
+    test('element-existant : un fichier non typé déjà présent sous ce nom n\'est pas remplacé', () => {
+      const e = appliquerOperations(conges(), [{ op: 'ajouter', fichier: 'modules/conges/features/saisir-demandes/notes.json', chemin: '', valeur: { texte: 'à garder' } }]).espace;
+      assert.equal(codeDe(e, [planifierSous('notes')]), 'element-existant');
+    });
+  });
+
+  describe('noms des opérations de type : stables, résolus par la dépendance déclarée', () => {
+    let homonymes;
+    before(async () => {
+      // Catalogue des exemples augmenté d'un module « ordonnanceur » qui fournit lui aussi un type « job ».
+      homonymes = join(temporaire, 'catalogue-homonymes');
+      cpSync(CATALOGUE, homonymes, { recursive: true });
+      cpSync(join(CATALOGUE, 'planification'), join(homonymes, 'ordonnanceur'), { recursive: true });
+      const desc = JSON.parse(readFileSync(join(homonymes, 'ordonnanceur/module.json'), 'utf8'));
+      writeFileSync(join(homonymes, 'ordonnanceur/module.json'), JSON.stringify({ ...desc, name: 'ordonnanceur', label: 'Ordonnanceur (tests)' }, null, 2));
+      const cheminSchema = join(homonymes, 'ordonnanceur', desc.elementTypes.job.schema);
+      const schema = JSON.parse(readFileSync(cheminSchema, 'utf8'));
+      writeFileSync(cheminSchema, JSON.stringify({ ...schema, $id: schema.$id.replace('/planification/', '/ordonnanceur/') }, null, 2));
+      await chargerTableDesTypes(homonymes);
+    });
+    test('un module du catalogue non déclaré ne renomme pas « job.modifierPlanification »', () => {
+      const e = ouvrirEspace(join(racine, 'examples/conges'), { catalogue: homonymes });
+      const op = { op: 'job.modifierPlanification', module: M, element: 'classement', changements: { label: 'Classer' } };
+      assert.equal(codeDe(e, [op]), null);
+      assert.equal(codeDe(e, [{ ...op, op: 'planification:job.modifierPlanification' }]), null);
+      // Le nom qualifié par un module que conges ne déclare pas est refusé à l'application.
+      assert.equal(codeDe(e, [{ ...op, op: 'ordonnanceur:job.modifierPlanification' }]), 'module-du-type-non-declare');
+    });
+    test('schéma de proposer : le nom court reste offert, les noms qualifiés s\'y ajoutent pour lever l\'ambiguïté', async () => {
+      const noms = schemaOperations(await chargerTableDesTypes(homonymes)).oneOf.map((s) => s.properties.op.const);
+      for (const n of ['job.planifier', 'job.modifierPlanification', 'planification:job.planifier', 'ordonnanceur:job.planifier']) assert.ok(noms.includes(n), n);
+      assert.equal(new Set(noms).size, noms.length, 'chaque nom une seule fois');
+      verifierEntree({ demande: 'x', perimetre: [], operations: [{ op: 'job.modifierPlanification', module: M, element: 'classement', changements: { label: 'X' }, pourquoi: 'p' }] }, await chargerTableDesTypes(homonymes));
+    });
+    test('operation-ambigue : seulement si le module visé déclare lui-même deux fournisseurs', () => {
+      const e = ouvrirEspace(join(racine, 'examples/conges'), { catalogue: homonymes });
+      const declarer = { op: 'ajouterDependance', module: M, dependance: 'ordonnanceur', version: '^1.0', utilise: ['elementTypes.job'] };
+      const op = { op: 'job.modifierPlanification', module: M, element: 'classement', changements: { label: 'Classer' } };
+      assert.equal(codeDe(e, [declarer, op]), 'operation-ambigue');
+      assert.equal(codeDe(e, [declarer, { ...op, op: 'planification:job.modifierPlanification' }]), null);
+    });
+  });
+
+  test('renommer l\'attribut rangé par une API appelée sur un événement : le validateur le signale', async () => {
+    const p = await proposer(conges(), [{ op: 'renommer', genre: 'membre', module: M, entite: 'DemandeConge', ancien: 'referenceSirh', nouveau: 'refSirh' }]);
+    assert.equal(p.valide, false);
+    const a = p.introduites.find((x) => x.code === 'champ-hors-charge');
+    assert.ok(a, JSON.stringify(p.introduites));
+    assert.equal(a.fichier, 'modules/conges/features/valider-demandes/subscriptions.json');
+    assert.match(a.message, /« refSirh » n'est pas un champ de la charge utile de « AbsenceDeclaree »/);
+  });
+
+  test('détails en phrase d\'une ligne : calculés sur l\'état final de la proposition (9.2)', async () => {
+    const dossier = congesAvantEtape7('phrases-finales');
+    for (const script of [SCRIPT_9_1, SCRIPT_9_2]) {
+      await moteurSimule({ script }).lancer({ demande: 'cadrage', dossier, catalogue: CATALOGUE });
+      const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'analyste' });
+      const [resume] = session.propositions();
+      if (script === SCRIPT_9_2) {
+        const p = session.proposition(resume.id);
+        const ligne = p.lignes.find((l) => l.operation.op === 'ajouterAbonnement' && l.operation.abonnement === 'declarer-absence-sirh');
+        assert.deepEqual(ligne.changements[0].details, ['Quand « Demande validée » survient : déclarer l\'absence au SIRH ; si l\'appel réussit : ranger la référence du SIRH sur la demande ; si « SIRH de la direction » refuse ou reste indisponible environ cinq heures : prévenir la DRH d\'une déclaration échouée.']);
+      }
+      await session.accepter(resume.id);
+    }
+  });
+
+  describe('refus des nouvelles opérations du noyau : toujours un code', () => {
+    const cas = {
+      'ajouterAbonnement position-invalide': [{ op: 'ajouterAbonnement', module: M, fonctionnalite: 'saisir-demandes', abonnement: 'x-y', evenement: 'DemandePerimee', reaction: { transition: 'classer' }, position: 99 }, 'position-invalide'],
+      'ajouterApi position-invalide': [{ op: 'ajouterApi', module: M, fonctionnalite: 'valider-demandes', api: { id: 'zz', operation: 'update', entity: 'DemandeConge', fields: ['statut'] }, position: -1 }, 'position-invalide'],
+      'ajouterApi api-invalide': [{ op: 'ajouterApi', module: M, fonctionnalite: 'valider-demandes', api: 'pas un objet' }, 'api-invalide'],
+      'definirSimulation simulation-invalide (__proto__)': [{ op: 'definirSimulation', module: M, service: 'sirh', operation: '__proto__', reponse: { status: 500 } }, 'simulation-invalide'],
+      'definirSimulation simulation-invalide (constructor)': [{ op: 'definirSimulation', module: M, service: 'sirh', operation: 'constructor', reponse: { status: 500 } }, 'simulation-invalide'],
+    };
+    for (const [nom, [op, code]] of Object.entries(cas)) test(nom, () => assert.equal(codeDe(conges(), [op]), code));
+  });
+
+  describe('fichiers annexes : jamais ceux d\'un autre élément', () => {
+    const preparer = () => appliquerOperations(ouvrirEspace(join(racine, 'examples/conges'), { catalogue: CATALOGUE_FAUTIF }), [
+      { op: 'ajouterDependance', module: M, dependance: 'fautif', version: '^1.0', utilise: ['elementTypes.essai'] },
+      { op: 'essai.creer', module: M, fonctionnalite: 'saisir-demandes', element: 'premier', valeur: 1 },
+      { op: 'essai.creer', module: M, fonctionnalite: 'saisir-demandes', element: 'second', valeur: 2 },
+      { op: 'essai.annexer', module: M, element: 'premier', chemin: 'annexes/commun.json' },
+    ]).espace;
+    test('le contrat du service d\'un autre élément, cité dans un label', () => {
+      assert.equal(codeDe(preparer(), [{ op: 'essai.annoncer', module: M, element: 'second', chemin: 'contracts/sirh.openapi.json' }]), 'fichier-d-un-autre-element');
+    });
+    test('l\'annexe d\'un autre élément du même type', () => {
+      assert.equal(codeDe(preparer(), [{ op: 'essai.annexer', module: M, element: 'second', chemin: 'annexes/commun.json' }]), 'fichier-d-un-autre-element');
+    });
+    test('un fichier existant que la version précédente de l\'élément ne citait pas', () => {
+      const e = appliquerOperations(preparer(), [{ op: 'ajouter', fichier: 'modules/conges/annexes/orphelin.json', chemin: '', valeur: { a: 1 } }]).espace;
+      assert.equal(codeDe(e, [{ op: 'essai.annexer', module: M, element: 'second', chemin: 'annexes/orphelin.json' }]), 'fichier-d-un-autre-element');
+    });
+    test('service.declarerService ne remplace pas le contrat d\'un autre service', () => {
+      const e = ouvrirEspace(join(racine, 'examples/epreuve-primitives'), { catalogue: CATALOGUE });
+      const contrat = e.fichiers.get('modules/fournitures/features/commander-fournitures/fournisseur.json').contract;
+      const deplace = appliquerOperations(e, [{ op: 'remplacer', fichier: 'modules/fournitures/features/commander-fournitures/fournisseur.json', chemin: '/contract', valeur: 'contracts/stock.openapi.json' },
+        { op: 'ajouter', fichier: 'modules/fournitures/contracts/stock.openapi.json', chemin: '', valeur: e.fichiers.get(`modules/fournitures/${contrat}`) }]).espace;
+      const op = { op: 'service.declarerService', module: 'fournitures', fonctionnalite: 'commander-fournitures', element: 'stock', label: 'Stock', contrat: CONTRAT_FOURNISSEUR, operations: ['declarerAbsence'] };
+      assert.equal(codeDe(deplace, [op]), 'fichier-d-un-autre-element');
+    });
+    test('l\'élément qui cite déjà son annexe peut la réécrire', () => {
+      assert.equal(codeDe(preparer(), [{ op: 'essai.annexer', module: M, element: 'premier', chemin: 'annexes/commun.json' }]), null);
+    });
+  });
+
+  test('table des types : paramètres mal déclarés écartés au chargement, avec une anomalie', async () => {
+    const table = await chargerTableDesTypes(CATALOGUE_FAUTIF);
+    const noms = [...table.operations.values()].map((o) => o.nom);
+    assert.ok(!noms.includes('essai.schemaFaux') && !noms.includes('essai.redefinir'), noms.join(', '));
+    assert.ok(table.anomalies.some((a) => a.module === 'fautif' && /schemaFaux/.test(a.message) && /paramètres invalides/.test(a.message)), JSON.stringify(table.anomalies));
+    assert.ok(table.anomalies.some((a) => a.module === 'fautif' && /redefinir/.test(a.message) && /« module »/.test(a.message)), JSON.stringify(table.anomalies));
+    // Le schéma de proposer reste compilable (il part tel quel vers l'API et le serveur MCP).
+    const Ajv = createRequire(import.meta.url)('ajv/dist/2020.js');
+    assert.doesNotThrow(() => new (Ajv.default ?? Ajv)({ strict: false }).compile(schemaOperations(table)));
+  });
+
+  test('acceptation : le contenu écrit est celui qui a été relu (opération non pure refusée)', async () => {
+    const dossier = copier(join(racine, 'examples/conges'), 'non-pure');
+    const s = ouvrirSession(dossier, { catalogue: CATALOGUE_FAUTIF, enregistrer: true });
+    const operations = [
+      { op: 'ajouterDependance', module: M, dependance: 'fautif', version: '^1.0', utilise: ['elementTypes.essai'], pourquoi: 'p' },
+      { op: 'essai.creer', module: M, fonctionnalite: 'saisir-demandes', element: 'horloge', valeur: 1, pourquoi: 'p' },
+      { op: 'essai.horodater', module: M, element: 'horloge', pourquoi: 'p' },
+    ];
+    await assert.rejects(s.proposer({ demande: 'x', perimetre: [{ module: M }, { application: true }], operations }), (e) => e.code === 'operation-non-deterministe');
+    // Une proposition enregistrée avant ce contrôle (ou rejouée autrement) est refusée à l'acceptation.
+    const pure = operations.slice(0, 2);
+    const { id } = await s.proposer({ demande: 'x', perimetre: [{ module: M }, { application: true }], operations: pure });
+    const chemin = join(dossier, '.defar/propositions', `${id}.json`);
+    const enregistree = JSON.parse(readFileSync(chemin, 'utf8'));
+    writeFileSync(chemin, JSON.stringify({ ...enregistree, operations }, null, 2));
+    await assert.rejects(s.accepter(id), (e) => e.code === 'operation-non-deterministe');
+    assert.ok(!existsSync(join(dossier, 'modules/conges/features/saisir-demandes/horloge.json')), 'rien n\'est écrit');
+  });
+
+  test('table des types relue quand le catalogue change (migration sans redémarrer)', async () => {
+    const catalogue = join(temporaire, 'catalogue-qui-change');
+    cpSync(CATALOGUE, catalogue, { recursive: true });
+    const dossier = copier(join(racine, 'examples/conges'), 'catalogue-qui-change-projet');
+    const s = ouvrirSession(dossier, { catalogue, enregistrer: true });
+    await s.types();
+    // Pendant que la session tourne : planification 2.0.0 (type job en version 2), dépendance passée à ^2.0.
+    cpSync(join(ICI, 'catalogue-v2'), catalogue, { recursive: true });
+    for (const f of ['app.json', 'modules/conges/module.json']) {
+      const chemin = join(dossier, f);
+      writeFileSync(chemin, readFileSync(chemin, 'utf8').replace(/("(?:name|module)": "planification",\s*"version": ")\^1\.0/, '$1^2.0'));
+    }
+    const codes = (await s.valider()).anomalies.map((a) => a.code);
+    assert.ok(codes.includes('type-element-perime'), codes.join(', '));
+    const { id, valide } = await s.proposer({ demande: 'migrer', perimetre: [{ module: M }], operations: [{ op: 'migrerElements', module: M, type: 'job', pourquoi: 'p' }] });
+    assert.equal(valide, true);
+    await s.accepter(id);
+    const migre = JSON.parse(readFileSync(join(dossier, 'modules/conges/features/saisir-demandes/classement.json'), 'utf8'));
+    assert.match(migre.$schema, /\/v2\.json$/);
+    assert.deepEqual(migre.schedule, { daily: { at: '02:00' } });
+  });
+});
+
+describe('import d\'un contrat : temps borné (relecture de l\'étape 8)', () => {
+  const declarer = (texte) => ({ op: 'service.declarerService', module: 'fournitures', element: 'essai', fonctionnalite: 'commander-fournitures', label: 'E', contrat: texte, operations: ['faire'] });
+  const epreuve = () => ouvrirEspace(join(racine, 'examples/epreuve-primitives'), { catalogue: CATALOGUE });
+  const mesurer = (texte) => {
+    const t0 = Date.now();
+    const code = codeDe(epreuve(), [declarer(texte)]);
+    return { code, ms: Date.now() - t0 };
+  };
+  test('corps en graphe de références sur 30 niveaux : refusé ou réduit en moins d\'une seconde', () => {
+    const schemas = {};
+    for (let i = 0; i < 30; i += 1) schemas[`S${i}`] = { type: 'object', properties: { a: { $ref: `#/components/schemas/S${i + 1}` }, b: { $ref: `#/components/schemas/S${i + 1}` } } };
+    schemas.S30 = { type: 'object', properties: { z: { type: 'string' } } };
+    const texte = JSON.stringify({ openapi: '3.0.3', info: { title: 't', version: '1' }, paths: { '/x': { post: { operationId: 'faire', requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/S0' } } } }, responses: { 200: { description: 'ok' } } } } }, components: { schemas } });
+    const { ms } = mesurer(texte);
+    assert.ok(ms < 1000, `${ms} ms`);
+  });
+  test('composant inutilisé en allOf de références sur 30 niveaux : en moins d\'une seconde', () => {
+    const schemas = {};
+    for (let i = 0; i < 30; i += 1) schemas[`S${i}`] = { type: 'object', properties: { p: { allOf: [{ $ref: `#/components/schemas/S${i + 1}` }, { $ref: `#/components/schemas/S${i + 1}` }, { format: 'x' }] } } };
+    schemas.S30 = { type: 'object', properties: { z: { type: 'string' } } };
+    const texte = JSON.stringify({ openapi: '3.0.3', info: { title: 't', version: '1' }, paths: { '/x': { post: { operationId: 'faire', responses: { 200: { description: 'ok' } } } } }, components: { schemas } });
+    const { ms } = mesurer(texte);
+    assert.ok(ms < 1000, `${ms} ms`);
+  });
+  test('contrat trop long : refusé sans être lu', () => {
+    const texte = JSON.stringify({ openapi: '3.0.3', info: { title: 't', version: '1', description: 'x'.repeat(2_100_000) }, paths: { '/x': { post: { operationId: 'faire', responses: { 200: { description: 'ok' } } } } } });
+    assert.equal(mesurer(texte).code, 'contrat-illisible');
+  });
+  test('une propriété « __proto__ » du contrat est gardée comme une propriété', () => {
+    const texte = '{"openapi":"3.0.3","info":{"title":"t","version":"1"},"paths":{"/x":{"post":{"operationId":"faire","requestBody":{"content":{"application/json":{"schema":{"type":"object","properties":{"__proto__":{"type":"string"},"nom":{"type":"string"}}}}}},"responses":{"200":{"description":"ok"}}}}}}';
+    const { espace } = appliquerOperations(epreuve(), [declarer(texte)]);
+    const reduit = espace.fichiers.get('modules/fournitures/contracts/essai.openapi.json');
+    const proprietes = reduit.paths['/x'].post.requestBody.content['application/json'].schema.properties;
+    assert.deepEqual(Object.keys(proprietes), ['__proto__', 'nom']);
+    assert.equal(Object.getPrototypeOf(proprietes), Object.prototype);
+  });
+});
+
+describe('lecteur YAML : jamais une lecture approximative (relecture de l\'étape 8)', () => {
+  test('« a: b: c » est refusé', () => assert.throws(() => lireYaml('a: b: c'), ErreurYaml));
+  test('« - a: b: c » est refusé', () => assert.throws(() => lireYaml('- a: b: c'), ErreurYaml));
+  test('une clé « __proto__ » est une clé comme une autre', () => {
+    const v = lireYaml('__proto__:\n  swagger: "2.0"\nopenapi: 3.0.3');
+    assert.deepEqual(Object.keys(v), ['__proto__', 'openapi']);
+    assert.equal(v.swagger, undefined);
+    assert.equal(Object.getPrototypeOf(v), Object.prototype);
+    const w = lireYaml('x: 1\n__proto__: 2');
+    assert.deepEqual(Object.keys(w), ['x', '__proto__']);
+    assert.deepEqual(Object.keys(lireYaml('{ __proto__: 1, y: 2 }')), ['__proto__', 'y']);
+  });
+  test('entiers octaux et hexadécimaux du schéma core ; .inf et .nan refusés (pas de JSON)', () => {
+    assert.deepEqual(lireYaml('a: 0x1F\nc: 0o17\nd: -0x10'), { a: 31, c: 15, d: '-0x10' });
+    for (const t of ['b: .inf', 'b: -.Inf', 'b: .NaN']) assert.throws(() => lireYaml(t), ErreurYaml, t);
+  });
 });

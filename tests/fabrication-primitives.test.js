@@ -270,8 +270,9 @@ describe('fabrication d\'une application à primitives', () => {
     assert.match(service.empreinte, /^sha256:[0-9a-f]{64}$/);
     assert.deepEqual(service.operations.map((o) => [o.operation, o.methode, o.chemin, o.abonnements.map((a) => a.id)]), [['passerCommande', 'POST', '/commandes', ['fournitures:passer-commande']]]);
     assert.deepEqual(service.variables.filter((v) => v.obligatoire).map((v) => v.nom), [URL_FOURNISSEUR, 'DEFAR_SERVICE__FOURNITURES__FOURNISSEUR__JETON']);
+    // Même phrase que le studio (section 9.4 ; relecture de l'étape 8) : celle du type, réactions recomposées.
     assert.equal(bon.primitives.minuteurs.find((t) => t.id === CLASSEMENT).phrase,
-      'Chaque jour à 02:00 (heure de Europe/Paris), pour chaque enregistrement « Demande de fournitures » retenu par la règle « Brouillons dont la date de besoin est passée », l\'événement « Demande périmée » est émis ; il déclenche : Classer sans suite une demande périmée.');
+      'Chaque nuit à 02:00 (heure de Paris), pour chaque demande de fournitures parmi les brouillons dont la date de besoin est passée : classer sans suite une demande périmée.');
 
     for (const debut of ['Garantie « au moins une fois »', 'Appels en échec conservés', 'Changement de périodicité d\'un minuteur', 'Identité tirée du nom de fichier']) {
       assert.ok(bon.reserves.some((r) => r.startsWith(debut)), debut);
@@ -361,6 +362,17 @@ describe('fabrication d\'une application à primitives', () => {
     await assert.rejects(demarrer(PROJET, { catalogue: CATALOGUE, environnement: { [URL_FOURNISSEUR]: 'https://exemple.invalid' } }), new RegExp(URL_FOURNISSEUR));
     await demarrer(PROJET, { catalogue: CATALOGUE, environnement: { [URL_FOURNISSEUR]: '' } });
     await demarrer(PROJET, { catalogue: CATALOGUE, essai: false, environnement: { [URL_FOURNISSEUR]: 'https://exemple.invalid' } });
+  });
+
+  test('bon de conges : la chaîne minuteur → événement → abonnements → réactions dite comme dans le studio (9.4)', async () => {
+    const bon = await fabriquer({ dossierProjet: join(racine, 'examples/conges'), catalogue: CATALOGUE, jusquA: 0 });
+    const [minuteur] = bon.primitives.minuteurs;
+    assert.equal(minuteur.phrase, 'Chaque nuit à 02:00 (heure de Dakar), pour chaque demande de congé parmi les brouillons dont la date de début est passée : classer sans suite un brouillon périmé.');
+    const [service] = bon.primitives.services;
+    assert.equal(service.phrase, 'Service externe « SIRH de la direction » : l\'application lui demande de déclarer une absence ; un appel qui échoue est retenté 5 fois, environ cinq heures, avant l\'échec définitif.');
+    assert.deepEqual(service.appels, ['Quand « Demande validée » survient : déclarer l\'absence au SIRH ; si l\'appel réussit : ranger la référence du SIRH sur la demande ; si « SIRH de la direction » refuse ou reste indisponible environ cinq heures : prévenir la DRH d\'une déclaration échouée.']);
+    const markdown = bonEnMarkdown(bon);
+    for (const attendu of [`- **Classer les brouillons périmés** (\`conges:saisir-demandes/classement\`) — ${minuteur.phrase}`, service.phrase, `- ${service.appels[0]}`]) assert.ok(markdown.includes(attendu), attendu);
   });
 
   test('bon d\'une application sans primitive : ni section ni hors du champ nouveaux ; les options d\'événement sans effet sont une réserve', async () => {
