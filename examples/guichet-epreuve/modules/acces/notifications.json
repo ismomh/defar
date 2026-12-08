@@ -1,0 +1,105 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "niveau-acces-traitee": {
+      "label": "Demande traitée",
+      "entity": "NiveauAcces",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "niveau-acces-detail"
+    },
+    "niveau-acces-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "NiveauAcces",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "niveau-acces-detail"
+    },
+    "repertoire-partage-traitee": {
+      "label": "Demande traitée",
+      "entity": "RepertoirePartage",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "repertoire-partage-detail"
+    },
+    "repertoire-partage-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "RepertoirePartage",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "repertoire-partage-detail"
+    },
+    "courrier-partage-traitee": {
+      "label": "Demande traitée",
+      "entity": "BoiteCourrierPartagee",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "courrier-partage-detail"
+    },
+    "courrier-partage-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "BoiteCourrierPartagee",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "courrier-partage-detail"
+    },
+    "badge-visiteur-traitee": {
+      "label": "Demande traitée",
+      "entity": "BadgeVisiteur",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "badge-visiteur-detail"
+    },
+    "badge-visiteur-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "BadgeVisiteur",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "badge-visiteur-detail"
+    },
+    "restitution-badge-traitee": {
+      "label": "Demande traitée",
+      "entity": "RestitutionBadge",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "restitution-badge-detail"
+    },
+    "restitution-badge-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "RestitutionBadge",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "restitution-badge-detail"
+    }
+  }
+}

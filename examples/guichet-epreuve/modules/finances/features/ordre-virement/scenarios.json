@@ -1,0 +1,91 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "ordre-vise",
+      "label": "Un ordre de virement validé par le chef attend le visa du contrôle, puis il est exécuté par le Service trésorerie",
+      "steps": [
+        {
+          "as": "chef-site-sud",
+          "transition": "valider",
+          "on": "ordre-virement-agent-sud-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "montantTotal": 420000
+            },
+            "awaiting": [
+              "controleur-1",
+              "chef-controle"
+            ]
+          }
+        },
+        {
+          "as": "controleur-1",
+          "transition": "valider",
+          "on": "ordre-virement-agent-sud-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-finances-1",
+          "transition": "prendre-en-charge",
+          "on": "ordre-virement-agent-sud-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "GF-1"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-finances-1",
+          "transition": "traiter",
+          "on": "ordre-virement-agent-sud-1-soumise",
+          "with": {
+            "observations": "Virement exécuté."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-sud-1",
+                "template": "ordre-virement-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "compte-fictif-attendu",
+      "label": "Un compte qui ne suit pas le format attendu est refusé",
+      "steps": [
+        {
+          "as": "agent-est-2",
+          "create": "OrdreVirement",
+          "with": {
+            "compteDebite": "123456",
+            "dateExecution": "2027-01-20",
+            "lignes": [
+              {
+                "beneficiaire": "Établissement A",
+                "compteBeneficiaire": "FICTIF-200001",
+                "montant": 10000
+              }
+            ]
+          },
+          "expect": {
+            "refused": "xx-code"
+          }
+        }
+      ]
+    }
+  ]
+}

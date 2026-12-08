@@ -1,0 +1,105 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "aptitude-rejet",
+      "label": "Le Service santé prend en charge une demande de visite validée puis la rejette en la motivant ; l'agent est notifié",
+      "steps": [
+        {
+          "as": "chef-sante",
+          "transition": "prendre-en-charge",
+          "on": "visite-aptitude-agent-logistique-sud-validee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-SANTE"
+            }
+          }
+        },
+        {
+          "as": "chef-sante",
+          "transition": "rejeter",
+          "on": "visite-aptitude-agent-logistique-sud-validee",
+          "with": {
+            "motifRefus": "Permis de conduire à présenter avant la visite."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "notified": [
+              {
+                "to": "agent-logistique-sud",
+                "template": "visite-aptitude-rejetee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "aptitude-avis-confidentiel",
+      "label": "Le chef valide la demande de visite ; l'avis d'aptitude rendu ensuite est lu par l'agent mais pas par le pilotage",
+      "steps": [
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "visite-aptitude-agent-nord-2-soumise",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "referent-sante-1",
+          "transition": "prendre-en-charge",
+          "on": "visite-aptitude-agent-nord-2-soumise"
+        },
+        {
+          "as": "referent-sante-1",
+          "transition": "traiter",
+          "on": "visite-aptitude-agent-nord-2-soumise",
+          "with": {
+            "observations": "Visite réalisée.",
+            "avisAptitude": "APTE_AVEC_RESERVES",
+            "dateVisite": "2027-01-04"
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "visite-aptitude-traitee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "read": "visite-aptitude-agent-nord-2-soumise",
+          "expect": {
+            "values": {
+              "avisAptitude": "APTE_AVEC_RESERVES"
+            },
+            "cannot": [
+              "update"
+            ]
+          }
+        },
+        {
+          "as": "pilote",
+          "read": "visite-aptitude-agent-nord-2-soumise",
+          "expect": {
+            "hidden": [
+              "avisAptitude",
+              "piece"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

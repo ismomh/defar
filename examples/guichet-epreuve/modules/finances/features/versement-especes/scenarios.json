@@ -1,0 +1,51 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "origine-a-preciser",
+      "label": "Une autre origine des fonds doit être précisée ; le bordereau soumis est validé par le chef du déposant",
+      "steps": [
+        {
+          "as": "agent-logistique-nord",
+          "update": "versement-especes-agent-logistique-nord-brouillon",
+          "with": {
+            "origineFonds": "AUTRE"
+          },
+          "expect": {
+            "refused": "xx-code"
+          }
+        },
+        {
+          "as": "agent-logistique-nord",
+          "transition": "soumettre",
+          "on": "versement-especes-agent-logistique-nord-brouillon",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "versement-especes-agent-logistique-nord-brouillon",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "pilote",
+          "list": "VersementEspeces",
+          "expect": {
+            "count": 3
+          }
+        }
+      ]
+    }
+  ]
+}

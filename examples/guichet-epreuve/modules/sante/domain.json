@@ -1,0 +1,779 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise au chef"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée par le chef"
+        },
+        {
+          "code": "EN_COURS",
+          "label": "En cours de traitement"
+        },
+        {
+          "code": "TRAITEE",
+          "label": "Traitée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    },
+    "Site": {
+      "label": "Site",
+      "values": [
+        {
+          "code": "NORD",
+          "label": "Site Nord"
+        },
+        {
+          "code": "SUD",
+          "label": "Site Sud"
+        },
+        {
+          "code": "EST",
+          "label": "Site Est"
+        }
+      ]
+    },
+    "MotifAbsence": {
+      "label": "Motif de l'absence",
+      "values": [
+        {
+          "code": "MALADIE",
+          "label": "Maladie"
+        },
+        {
+          "code": "ACCIDENT",
+          "label": "Accident"
+        },
+        {
+          "code": "MATERNITE",
+          "label": "Maternité"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre motif"
+        }
+      ]
+    },
+    "AvisReprise": {
+      "label": "Avis de reprise",
+      "values": [
+        {
+          "code": "REPRISE_SANS_RESERVE",
+          "label": "Reprise sans réserve"
+        },
+        {
+          "code": "REPRISE_AMENAGEE",
+          "label": "Reprise avec aménagement"
+        },
+        {
+          "code": "VISITE_NECESSAIRE",
+          "label": "Visite médicale nécessaire"
+        }
+      ]
+    },
+    "TypeAptitude": {
+      "label": "Type de visite d'aptitude",
+      "values": [
+        {
+          "code": "EMBAUCHE",
+          "label": "Visite d'embauche"
+        },
+        {
+          "code": "POSTE_A_RISQUE",
+          "label": "Poste à risque"
+        },
+        {
+          "code": "TRAVAIL_EN_HAUTEUR",
+          "label": "Travail en hauteur"
+        },
+        {
+          "code": "CONDUITE",
+          "label": "Conduite de véhicule"
+        }
+      ]
+    },
+    "AvisAptitude": {
+      "label": "Avis d'aptitude",
+      "values": [
+        {
+          "code": "APTE",
+          "label": "Apte"
+        },
+        {
+          "code": "APTE_AVEC_RESERVES",
+          "label": "Apte avec réserves"
+        },
+        {
+          "code": "INAPTE",
+          "label": "Inapte"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "QuestionnaireReprise": {
+      "label": {
+        "singular": "Questionnaire de reprise",
+        "plural": "Questionnaires de reprise"
+      },
+      "description": "Questionnaire rempli par l'agent avant sa reprise après une absence : durée et motif de l'absence, état de santé déclaré, besoin d'aménagement du poste. Validé par le chef, puis examiné par le Service santé qui rend un avis de reprise.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Questionnaire de reprise et demandeur.",
+            "expr": {
+              "cat": [
+                "Questionnaire de reprise — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "dateReprise": {
+          "type": "date",
+          "required": true,
+          "label": "Date de reprise"
+        },
+        "dureeAbsenceJours": {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "label": "Durée de l'absence (jours)"
+        },
+        "motifAbsence": {
+          "type": "enum",
+          "enum": "MotifAbsence",
+          "required": true,
+          "label": "Motif de l'absence"
+        },
+        "symptomesPersistants": {
+          "type": "boolean",
+          "default": false,
+          "label": "Symptômes persistants"
+        },
+        "traitementEnCours": {
+          "type": "boolean",
+          "default": false,
+          "label": "Traitement médical en cours"
+        },
+        "besoinAmenagement": {
+          "type": "boolean",
+          "default": false,
+          "label": "Besoin d'aménagement du poste"
+        },
+        "precisionsAmenagement": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Aménagement souhaité"
+        },
+        "avisReprise": {
+          "type": "enum",
+          "enum": "AvisReprise",
+          "label": "Avis du Service santé"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "precisionsAmenagement",
+          "when": {
+            "==": [
+              {
+                "var": "besoinAmenagement"
+              },
+              true
+            ]
+          },
+          "message": "Précisez l'aménagement souhaité"
+        }
+      ]
+    },
+    "QuestionnaireAccesSite": {
+      "label": {
+        "singular": "Questionnaire d'accès au site",
+        "plural": "Questionnaires d'accès au site"
+      },
+      "description": "Questionnaire de santé rempli par l'agent avant d'accéder à un autre site que le sien : fièvre, contact récent, symptômes. Validé par le chef, puis enregistré par le Service santé.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Accès au site et demandeur.",
+            "expr": {
+              "cat": [
+                "Accès au site — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "siteVisite": {
+          "type": "enum",
+          "enum": "Site",
+          "required": true,
+          "label": "Site visité"
+        },
+        "dateAcces": {
+          "type": "date",
+          "required": true,
+          "label": "Date d'accès"
+        },
+        "fievre": {
+          "type": "boolean",
+          "default": false,
+          "label": "Fièvre ces sept derniers jours"
+        },
+        "contactRecent": {
+          "type": "boolean",
+          "default": false,
+          "label": "Contact récent avec une personne malade"
+        },
+        "symptomes": {
+          "type": "boolean",
+          "default": false,
+          "label": "Autres symptômes"
+        },
+        "aRisque": {
+          "type": "boolean",
+          "label": "Situation à risque",
+          "computed": {
+            "description": "Vrai si l'agent déclare de la fièvre, un contact récent ou d'autres symptômes.",
+            "expr": {
+              "!!": [
+                {
+                  "or": [
+                    {
+                      "var": "fievre"
+                    },
+                    {
+                      "var": "contactRecent"
+                    },
+                    {
+                      "var": "symptomes"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "QuestionnaireVisiteur": {
+      "label": {
+        "singular": "Questionnaire visiteur",
+        "plural": "Questionnaires visiteurs"
+      },
+      "description": "Déclaration par l'agent hôte des visiteurs attendus sur un site, avec pour chacun ses réponses au questionnaire de santé. Validée par le chef, puis enregistrée par le Service santé.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Questionnaire visiteur et demandeur.",
+            "expr": {
+              "cat": [
+                "Questionnaire visiteur — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "siteVisite": {
+          "type": "enum",
+          "enum": "Site",
+          "required": true,
+          "label": "Site visité"
+        },
+        "dateVisite": {
+          "type": "date",
+          "required": true,
+          "label": "Date de la visite"
+        },
+        "objetVisite": {
+          "type": "text",
+          "required": true,
+          "maxLength": 200,
+          "label": "Objet de la visite"
+        },
+        "nombreVisiteurs": {
+          "type": "integer",
+          "label": "Nombre de visiteurs",
+          "computed": {
+            "description": "Nombre de visiteurs déclarés.",
+            "expr": {
+              "reduce": [
+                {
+                  "var": "visiteurs"
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    1
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "visiteurs": {
+          "kind": "oneToMany",
+          "target": "VisiteurDeclare",
+          "composition": true,
+          "label": "Visiteurs déclarés"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "VisiteurDeclare": {
+      "label": {
+        "singular": "Visiteur déclaré",
+        "plural": "Visiteurs déclarés"
+      },
+      "display": "nomComplet",
+      "attributes": {
+        "nomComplet": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Nom complet"
+        },
+        "organisme": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Organisme"
+        },
+        "fievre": {
+          "type": "boolean",
+          "default": false,
+          "label": "Fièvre ces sept derniers jours"
+        },
+        "contactRecent": {
+          "type": "boolean",
+          "default": false,
+          "label": "Contact récent avec une personne malade"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "VisiteAptitude": {
+      "label": {
+        "singular": "Demande de visite d'aptitude",
+        "plural": "Demandes de visite d'aptitude"
+      },
+      "description": "Demande d'une visite d'aptitude (embauche, poste à risque, travail en hauteur, conduite). Validée par le chef, puis le Service santé fixe la visite et rend l'avis d'aptitude.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Visite d'aptitude et demandeur.",
+            "expr": {
+              "cat": [
+                "Visite d'aptitude — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "typeAptitude": {
+          "type": "enum",
+          "enum": "TypeAptitude",
+          "required": true,
+          "label": "Type d'aptitude"
+        },
+        "dateSouhaitee": {
+          "type": "date",
+          "required": true,
+          "label": "Date souhaitée"
+        },
+        "disponibilites": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 500,
+          "label": "Disponibilités",
+          "help": "Jours et créneaux où l'agent peut se rendre à la visite."
+        },
+        "avisAptitude": {
+          "type": "enum",
+          "enum": "AvisAptitude",
+          "label": "Avis d'aptitude"
+        },
+        "dateVisite": {
+          "type": "date",
+          "label": "Date de la visite"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    }
+  }
+}

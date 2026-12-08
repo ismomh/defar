@@ -1,0 +1,156 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "niveau-acces-list",
+  "title": "Niveau d'accès",
+  "template": "list",
+  "entity": "NiveauAcces",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Accès",
+          "Niveau d'accès"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demandes de niveau d'accès",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle demande",
+              "operation": "create",
+              "screen": "niveau-acces-detail",
+              "roles": [
+                "demandeur-nord"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur-nord"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "niveauDemande",
+                      "dateDebut",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesNiveauAcces",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "niveau-acces-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur",
+                "securite"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission"
+                    ],
+                    "filter": "aValiderNiveauAcces",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "niveau-acces-detail",
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesNiveauAcces",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "niveau-acces-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "niveau-acces-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

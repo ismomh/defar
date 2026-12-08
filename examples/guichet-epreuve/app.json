@@ -1,0 +1,245 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "guichet-epreuve",
+  "label": "Guichet de formulaires (épreuve)",
+  "description": "Projet d'épreuve fictif du chantier 14 (studio à l'échelle) : guichet de trente formulaires internes d'une organisation inventée à trois sites, répartis en six familles. Chaque formulaire est saisi par un agent, validé par son chef, puis traité par la structure destinataire. Tout est générique et fictif.",
+  "version": "0.1.0",
+  "target": {
+    "generator": "spring-react"
+  },
+  "locale": {
+    "language": "fr",
+    "timezone": "UTC"
+  },
+  "modules": {
+    "local": [
+      "guichet",
+      "personnel",
+      "sante",
+      "finances",
+      "acces",
+      "moyens",
+      "monetique"
+    ],
+    "catalog": [
+      {
+        "name": "rh-socle",
+        "version": "^1.4"
+      },
+      {
+        "name": "business-lifecycle",
+        "version": "^2.0"
+      }
+    ]
+  },
+  "customizations": {
+    "rh-socle": {
+      "hide": [
+        "screens.agent-carriere"
+      ]
+    }
+  },
+  "roles": {
+    "agent": {
+      "label": "Agent",
+      "description": "Tout agent consulte le catalogue des formulaires, sa fiche et son spécimen, et saisit ses demandes dans les six familles.",
+      "includes": [
+        "guichet:usager",
+        "personnel:demandeur",
+        "sante:demandeur",
+        "finances:demandeur",
+        "acces:demandeur",
+        "moyens:demandeur",
+        "monetique:demandeur"
+      ]
+    },
+    "agent-site-nord": {
+      "label": "Agent du Site Nord",
+      "description": "Complément du rôle Agent pour les agents rattachés au Site Nord : seul à ouvrir la demande de niveau d'accès, réservée à ce site (en attendant la condition de rattachement du chantier 4).",
+      "includes": [
+        "acces:demandeur-nord"
+      ]
+    },
+    "responsable-structure": {
+      "label": "Responsable de structure",
+      "description": "Responsable d'une structure : valide en premier niveau les demandes des agents qu'il encadre, dans les six familles.",
+      "includes": [
+        "personnel:valideur",
+        "sante:valideur",
+        "finances:valideur",
+        "acces:valideur",
+        "moyens:valideur",
+        "monetique:valideur"
+      ]
+    },
+    "gestionnaire-personnel": {
+      "label": "Gestionnaire du personnel",
+      "description": "Agent du Service du personnel ou d'une antenne personnel : traite les formulaires de la famille Personnel, tient les fiches des agents et le registre des spécimens de signature.",
+      "includes": [
+        "personnel:traitant",
+        "guichet:gestionnaire-fiches",
+        "guichet:registre",
+        "rh-socle:lecteur"
+      ]
+    },
+    "agent-traitant": {
+      "label": "Agent traitant",
+      "description": "Agent d'une structure destinataire (logistique, sécurité, cartes) : prend en charge et traite les demandes des familles Moyens, Accès et Monétique.",
+      "includes": [
+        "moyens:traitant",
+        "acces:traitant",
+        "monetique:traitant"
+      ]
+    },
+    "referent-sante": {
+      "label": "Référent santé",
+      "description": "Agent du Service santé : traite les questionnaires et les visites de la famille Santé.",
+      "includes": [
+        "sante:traitant"
+      ]
+    },
+    "gestionnaire-finances": {
+      "label": "Gestionnaire finances",
+      "description": "Agent du Service trésorerie ou du Service budget : traite les formulaires de la famille Finances.",
+      "includes": [
+        "finances:traitant"
+      ]
+    },
+    "responsable-budget": {
+      "label": "Responsable budget",
+      "description": "Donne l'accord budgétaire sur les autorisations de dépense au-delà du seuil.",
+      "includes": [
+        "finances:budget"
+      ]
+    },
+    "controleur": {
+      "label": "Contrôleur",
+      "description": "Agent du Service contrôle : vise les ordres de virement, les déclarations d'endettement, les oppositions et les mainlevées.",
+      "includes": [
+        "finances:controleur",
+        "monetique:controleur"
+      ]
+    },
+    "chef-securite": {
+      "label": "Chef sécurité",
+      "description": "Chef du Service sécurité ou d'une antenne sécurité : donne l'accord de sécurité sur les niveaux d'accès et les badges visiteurs.",
+      "includes": [
+        "acces:securite"
+      ]
+    },
+    "pilotage": {
+      "label": "Pilotage",
+      "description": "Suit l'activité du guichet : catalogue, fiches et demandes de toutes les familles, en lecture.",
+      "includes": [
+        "guichet:pilote",
+        "personnel:lecteur",
+        "sante:lecteur",
+        "finances:lecteur",
+        "acces:lecteur",
+        "moyens:lecteur",
+        "monetique:lecteur"
+      ]
+    },
+    "administrateur-guichet": {
+      "label": "Administrateur du guichet",
+      "description": "Tient le catalogue des formulaires, l'annuaire des agents et les structures.",
+      "includes": [
+        "guichet:administrateur",
+        "rh-socle:administrateur"
+      ]
+    }
+  },
+  "auth": {
+    "provider": "keycloak",
+    "user": {
+      "entity": "rh-socle:Agent",
+      "login": "matricule",
+      "email": "email"
+    }
+  },
+  "menu": [
+    {
+      "group": "Guichet",
+      "items": [
+        "guichet:catalogue",
+        "guichet:mon-dossier"
+      ]
+    },
+    {
+      "group": "Personnel",
+      "items": [
+        "personnel:declaration-honneur",
+        "personnel:situation-famille",
+        "personnel:titres-transport",
+        "personnel:designation-beneficiaires",
+        "personnel:parcours-professionnel"
+      ]
+    },
+    {
+      "group": "Santé",
+      "items": [
+        "sante:questionnaire-reprise",
+        "sante:questionnaire-acces-site",
+        "sante:questionnaire-visiteur",
+        "sante:visite-aptitude"
+      ]
+    },
+    {
+      "group": "Finances",
+      "items": [
+        "finances:ordre-virement",
+        "finances:virement-salaire",
+        "finances:versement-especes",
+        "finances:reclamation-financiere",
+        "finances:autorisation-depense",
+        "finances:declaration-endettement"
+      ]
+    },
+    {
+      "group": "Accès",
+      "items": [
+        "acces:niveau-acces",
+        "acces:repertoire-partage",
+        "acces:courrier-partage",
+        "acces:badge-visiteur",
+        "acces:restitution-badge"
+      ]
+    },
+    {
+      "group": "Moyens",
+      "items": [
+        "moyens:expedition-courrier",
+        "moyens:demande-impression",
+        "moyens:demande-photocopie",
+        "moyens:vol-hotel",
+        "moyens:demande-intervention",
+        "moyens:coordination-deplacements"
+      ]
+    },
+    {
+      "group": "Monétique",
+      "items": [
+        "monetique:assistance-monetique",
+        "monetique:personnalisation-cartes",
+        "monetique:opposition-carte",
+        "monetique:mainlevee-opposition"
+      ]
+    },
+    {
+      "group": "Pilotage",
+      "items": [
+        "guichet:tableau-de-bord"
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        "guichet:formulaires",
+        "guichet:fiches-agents",
+        "guichet:specimens",
+        "rh-socle:agents",
+        "rh-socle:structures"
+      ]
+    }
+  ]
+}

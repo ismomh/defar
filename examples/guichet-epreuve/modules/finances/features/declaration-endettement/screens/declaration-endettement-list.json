@@ -1,0 +1,157 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "declaration-endettement-list",
+  "title": "Déclaration d'endettement",
+  "template": "list",
+  "entity": "DeclarationEndettement",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Finances",
+          "Déclaration d'endettement"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Déclarations d'endettement",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle déclaration",
+              "operation": "create",
+              "screen": "declaration-endettement-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "dateDeclaration",
+                      "tauxEndettement",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesDeclarationEndettement",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "declaration-endettement-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À viser",
+              "roles": [
+                "controleur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "tauxEndettement"
+                    ],
+                    "filter": "aValiderDeclarationEndettement",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "declaration-endettement-detail",
+                    "empty": "Aucune demande en attente de votre décision"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesDeclarationEndettement",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "declaration-endettement-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "declaration-endettement-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

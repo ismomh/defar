@@ -1,0 +1,61 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "VirementSalaire",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "virement-salaire-agent-sud-1-brouillon",
+      "demandeur": "AG-SUD-1",
+      "fiche": {
+        "ref": "fiche-agent-sud-1"
+      },
+      "etablissement": "Établissement B",
+      "nouveauCompte": "FICTIF-300011",
+      "ancienCompte": "FICTIF-300010",
+      "dateEffet": "2027-02-01"
+    },
+    {
+      "_ref": "virement-salaire-agent-sud-2-soumise",
+      "demandeur": "AG-SUD-2",
+      "fiche": {
+        "ref": "fiche-agent-sud-2"
+      },
+      "etablissement": "Établissement A",
+      "nouveauCompte": "FICTIF-300021",
+      "ancienCompte": "FICTIF-300020",
+      "dateEffet": "2027-01-01",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-15"
+    },
+    {
+      "_ref": "virement-salaire-agent-est-2-en-cours",
+      "demandeur": "AG-EST-2",
+      "fiche": {
+        "ref": "fiche-agent-est-2"
+      },
+      "etablissement": "Établissement C",
+      "nouveauCompte": "FICTIF-300031",
+      "dateEffet": "2027-01-01",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-05",
+      "agentTraitant": "GF-1",
+      "observations": "Relevé d'identité du compte reçu ; changement prévu pour la paie de janvier."
+    },
+    {
+      "_ref": "virement-salaire-agent-nord-1-traitee",
+      "demandeur": "AG-NORD-1",
+      "fiche": {
+        "ref": "fiche-agent-nord-1"
+      },
+      "etablissement": "Établissement A",
+      "nouveauCompte": "FICTIF-300041",
+      "ancienCompte": "FICTIF-300040",
+      "dateEffet": "2026-12-01",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-02",
+      "agentTraitant": "CH-TRES",
+      "observations": "Nouveau compte pris en compte dès la paie de décembre.",
+      "dateTraitement": "2026-12-09"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "finances",
+  "label": "Finances",
+  "description": "Famille Finances du guichet de formulaires (fictif) : ordre de virement, virement de salaire, versement d'espèces, réclamation financière, autorisation de dépense et déclaration d'endettement. Chaque demande est validée par le chef du demandeur (sauf la déclaration d'endettement), visée au besoin par le Service contrôle ou le Service budget, puis traitée par un gestionnaire finances.",
+  "version": "0.1.0",
+  "dependsOn": [
+    {
+      "module": "guichet",
+      "uses": [
+        "entities.FicheAgent"
+      ]
+    },
+    {
+      "module": "rh-socle",
+      "version": "^1.4",
+      "uses": [
+        "entities.Agent",
+        "rules.managerOf"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "version": "^2.0",
+      "uses": [
+        "elementTypes.workflow",
+        "rules.awaitingDecision"
+      ]
+    }
+  ],
+  "exports": {
+    "roles": [
+      "demandeur",
+      "valideur",
+      "traitant",
+      "lecteur",
+      "budget",
+      "controleur"
+    ]
+  },
+  "features": [
+    "ordre-virement",
+    "virement-salaire",
+    "versement-especes",
+    "reclamation-financiere",
+    "autorisation-depense",
+    "declaration-endettement"
+  ]
+}

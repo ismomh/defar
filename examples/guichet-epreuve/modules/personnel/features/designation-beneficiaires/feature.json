@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "designation-beneficiaires",
+  "label": "Désignation de bénéficiaires",
+  "description": "Désignation des bénéficiaires d'un capital décès ou d'une épargne salariale, avec leur quote-part, validée par le chef puis enregistrée par le Service du personnel.",
+  "menu": [
+    {
+      "id": "designation-beneficiaires",
+      "label": "Bénéficiaires",
+      "icon": "user",
+      "category": "Personnel",
+      "screen": "designation-beneficiaires-list"
+    }
+  ]
+}

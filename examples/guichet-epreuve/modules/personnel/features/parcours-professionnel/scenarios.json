@@ -1,0 +1,41 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "traitement-en-cours",
+      "label": "Le gestionnaire qui a pris en charge un parcours le clôt",
+      "steps": [
+        {
+          "as": "referent-sante-1",
+          "transition": "traiter",
+          "on": "parcours-professionnel-referent-sante-1-en-cours",
+          "with": {
+            "observations": "Essai."
+          },
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "gestionnaire-personnel-1",
+          "transition": "traiter",
+          "on": "parcours-professionnel-referent-sante-1-en-cours",
+          "with": {
+            "observations": "Diplôme authentifié, parcours mis à jour."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE"
+            },
+            "notified": [
+              {
+                "to": "referent-sante-1",
+                "template": "parcours-professionnel-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

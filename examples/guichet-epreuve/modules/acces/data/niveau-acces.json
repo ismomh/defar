@@ -1,0 +1,90 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "NiveauAcces",
+  "kind": "sample",
+  "description": "Demandes fictives du jeu d'essai (niveau-acces).",
+  "rows": [
+    {
+      "_ref": "niveau-acces-agent-nord-1-soumise",
+      "demandeur": "AG-NORD-1",
+      "fiche": {
+        "ref": "fiche-agent-nord-1"
+      },
+      "niveauDemande": "N2",
+      "dateDebut": "2027-01-11",
+      "dateFin": "2027-06-30",
+      "motif": "Interventions régulières sur les locaux techniques du Bâtiment B.",
+      "zones": [
+        {
+          "zone": "Bâtiment B — local technique",
+          "plageHoraire": "JOUR",
+          "justification": "Maintenance des équipements"
+        },
+        {
+          "zone": "Zone A",
+          "plageHoraire": "JOUR"
+        }
+      ],
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-18"
+    },
+    {
+      "_ref": "niveau-acces-agent-nord-2-brouillon",
+      "demandeur": "AG-NORD-2",
+      "fiche": {
+        "ref": "fiche-agent-nord-2"
+      },
+      "niveauDemande": "N1",
+      "dateDebut": "2027-01-18",
+      "zones": [
+        {
+          "zone": "Zone A",
+          "plageHoraire": "JOUR"
+        }
+      ],
+      "statut": "BROUILLON"
+    },
+    {
+      "_ref": "niveau-acces-gestionnaire-personnel-nord-traitee",
+      "demandeur": "GP-NORD",
+      "fiche": {
+        "ref": "fiche-gestionnaire-personnel-nord"
+      },
+      "niveauDemande": "N2",
+      "dateDebut": "2026-12-16",
+      "dateFin": "2027-06-30",
+      "motif": "Accès aux archives du personnel situées en zone technique.",
+      "zones": [
+        {
+          "zone": "Zone C — archives",
+          "plageHoraire": "JOUR",
+          "justification": "Consultation des dossiers"
+        }
+      ],
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-03",
+      "agentTraitant": "AS-1",
+      "observations": "Niveau 2 ouvert sur le badge de l'agent jusqu'au 30 juin 2027.",
+      "dateTraitement": "2026-12-15"
+    },
+    {
+      "_ref": "niveau-acces-agent-logistique-nord-refusee",
+      "demandeur": "AL-NORD",
+      "fiche": {
+        "ref": "fiche-agent-logistique-nord"
+      },
+      "niveauDemande": "N3",
+      "dateDebut": "2027-01-04",
+      "motif": "Livraisons de matériel en zone protégée.",
+      "zones": [
+        {
+          "zone": "Zone D — salle protégée",
+          "plageHoraire": "PERMANENTE"
+        }
+      ],
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-10",
+      "motifRefus": "Le niveau 3 n'est pas justifié par la fonction ; refaire une demande de niveau 2."
+    }
+  ]
+}

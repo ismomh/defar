@@ -1,0 +1,155 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "visiteur-circuit-nominal",
+      "label": "Un agent du Site Est déclare deux visiteurs, son chef valide, le Service santé enregistre la déclaration et l'agent est notifié",
+      "steps": [
+        {
+          "as": "agent-est-1",
+          "create": "QuestionnaireVisiteur",
+          "name": "qv",
+          "with": {
+            "siteVisite": "EST",
+            "dateVisite": "2027-01-14",
+            "objetVisite": "Audit annuel par l'Organisme B",
+            "visiteurs": [
+              {
+                "nomComplet": "Visiteur 7",
+                "organisme": "Organisme B",
+                "fievre": false,
+                "contactRecent": false
+              },
+              {
+                "nomComplet": "Visiteur 8",
+                "organisme": "Organisme B",
+                "fievre": false,
+                "contactRecent": false
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1",
+              "nombreVisiteurs": 2
+            },
+            "can": [
+              "soumettre",
+              "annuler"
+            ],
+            "cannot": [
+              "valider",
+              "prendre-en-charge"
+            ]
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "qv",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "qv",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "referent-sante-1",
+          "transition": "prendre-en-charge",
+          "on": "qv",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "RS-1"
+            }
+          }
+        },
+        {
+          "as": "referent-sante-1",
+          "transition": "traiter",
+          "on": "qv",
+          "with": {
+            "observations": "Visiteurs enregistrés à l'accueil du Site Est."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "questionnaire-visiteur-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "visiteur-sans-visiteur",
+      "label": "Un questionnaire visiteur sans aucun visiteur ne peut pas être soumis",
+      "steps": [
+        {
+          "as": "agent-sud-2",
+          "create": "QuestionnaireVisiteur",
+          "name": "vide",
+          "with": {
+            "siteVisite": "SUD",
+            "dateVisite": "2027-01-14",
+            "objetVisite": "Visite à confirmer"
+          },
+          "expect": {
+            "values": {
+              "nombreVisiteurs": 0
+            },
+            "can": [
+              "annuler"
+            ],
+            "cannot": [
+              "soumettre"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "visiteur-pilote-sans-lignes",
+      "label": "Le pilotage voit le nombre de visiteurs mais pas la liste nominative et ses réponses de santé",
+      "steps": [
+        {
+          "as": "pilote",
+          "read": "questionnaire-visiteur-agent-nord-1-traitee",
+          "expect": {
+            "hidden": [
+              "visiteurs",
+              "piece"
+            ]
+          }
+        },
+        {
+          "as": "pilote",
+          "list": "QuestionnaireVisiteur",
+          "expect": {
+            "count": 4
+          }
+        }
+      ]
+    }
+  ]
+}

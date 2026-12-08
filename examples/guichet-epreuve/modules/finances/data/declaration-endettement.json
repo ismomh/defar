@@ -1,0 +1,73 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DeclarationEndettement",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "declaration-endettement-agent-est-1-brouillon",
+      "demandeur": "AG-EST-1",
+      "fiche": {
+        "ref": "fiche-agent-est-1"
+      },
+      "dateDeclaration": "2027-01-04",
+      "revenuMensuel": 650000,
+      "dettes": [
+        {
+          "creancier": "Créancier A",
+          "nature": "CONSOMMATION",
+          "capitalRestant": 900000,
+          "mensualite": 75000,
+          "echeanceFinale": "2028-01-31"
+        }
+      ]
+    },
+    {
+      "_ref": "declaration-endettement-agent-nord-2-soumise",
+      "demandeur": "AG-NORD-2",
+      "fiche": {
+        "ref": "fiche-agent-nord-2"
+      },
+      "dateDeclaration": "2026-12-19",
+      "revenuMensuel": 720000,
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-19",
+      "dettes": [
+        {
+          "creancier": "Créancier A",
+          "nature": "IMMOBILIER",
+          "capitalRestant": 18000000,
+          "mensualite": 210000,
+          "echeanceFinale": "2036-06-30"
+        },
+        {
+          "creancier": "Créancier B",
+          "nature": "CONSOMMATION",
+          "capitalRestant": 400000,
+          "mensualite": 50000,
+          "echeanceFinale": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "_ref": "declaration-endettement-agent-sud-1-traitee",
+      "demandeur": "AG-SUD-1",
+      "fiche": {
+        "ref": "fiche-agent-sud-1"
+      },
+      "dateDeclaration": "2026-12-02",
+      "revenuMensuel": 580000,
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-02",
+      "agentTraitant": "GF-1",
+      "observations": "Déclaration enregistrée ; taux d'endettement sous le plafond.",
+      "dateTraitement": "2026-12-09",
+      "dettes": [
+        {
+          "creancier": "Créancier C",
+          "nature": "AUTRE",
+          "mensualite": 40000
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "acces",
+  "label": "Accès",
+  "description": "Famille Accès du guichet (fictive) : niveau d'accès aux zones du Site Nord, répertoire et courrier partagés, badges visiteurs et restitution de badge. Chaque demande est validée par le chef du demandeur (puis par la sécurité pour les niveaux d'accès et les badges visiteurs) et traitée par le Service sécurité ou l'Antenne sécurité Nord.",
+  "version": "0.1.0",
+  "dependsOn": [
+    {
+      "module": "guichet",
+      "uses": [
+        "entities.FicheAgent"
+      ]
+    },
+    {
+      "module": "rh-socle",
+      "version": "^1.4",
+      "uses": [
+        "entities.Agent",
+        "rules.managerOf"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "version": "^2.0",
+      "uses": [
+        "elementTypes.workflow",
+        "rules.awaitingDecision"
+      ]
+    }
+  ],
+  "exports": {
+    "roles": [
+      "demandeur",
+      "demandeur-nord",
+      "valideur",
+      "traitant",
+      "lecteur",
+      "securite"
+    ]
+  },
+  "features": [
+    "niveau-acces",
+    "repertoire-partage",
+    "courrier-partage",
+    "badge-visiteur",
+    "restitution-badge"
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "situation-famille-list",
+  "title": "Situation de famille",
+  "template": "list",
+  "entity": "SituationFamille",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Personnel",
+          "Situation de famille"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Déclarations de situation de famille",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "situation-famille-detail",
+              "roles": [
+                "demandeur"
+              ],
+              "content": "Nouvelle déclaration"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "situationMatrimoniale",
+                      "dateEvenement",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesSituationFamille",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "situation-famille-detail",
+                    "paged": true,
+                    "empty": "Aucune déclaration"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission"
+                    ],
+                    "filter": "aValiderSituationFamille",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "situation-famille-detail",
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesSituationFamille",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "situation-famille-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "situation-famille-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

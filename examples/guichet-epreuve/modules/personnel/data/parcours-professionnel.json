@@ -1,0 +1,66 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "ParcoursProfessionnel",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "parcours-professionnel-agent-nord-2-soumise",
+      "demandeur": "AG-NORD-2",
+      "fiche": {
+        "ref": "fiche-agent-nord-2"
+      },
+      "niveauEtudes": "MASTER",
+      "dernierDiplome": "Master de gestion",
+      "anneeObtention": 2015,
+      "etablissement": "Établissement A",
+      "langues": "Langue A, langue B",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-19"
+    },
+    {
+      "_ref": "parcours-professionnel-agent-sud-1-brouillon",
+      "demandeur": "AG-SUD-1",
+      "fiche": {
+        "ref": "fiche-agent-sud-1"
+      },
+      "niveauEtudes": "LICENCE",
+      "dernierDiplome": "Licence de comptabilité",
+      "anneeObtention": 2012,
+      "etablissement": "Établissement B",
+      "statut": "BROUILLON"
+    },
+    {
+      "_ref": "parcours-professionnel-referent-sante-1-en-cours",
+      "demandeur": "RS-1",
+      "fiche": {
+        "ref": "fiche-referent-sante-1"
+      },
+      "niveauEtudes": "DOCTORAT",
+      "dernierDiplome": "Doctorat en santé publique",
+      "anneeObtention": 2010,
+      "etablissement": "Établissement C",
+      "experiencesAnterieures": "Cinq ans dans un centre de soins de la Ville A.",
+      "formationsSuivies": "Secourisme (2024), gestion de crise (2025).",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-09",
+      "agentTraitant": "GP-1",
+      "observations": "Diplôme à authentifier auprès de l'Établissement C."
+    },
+    {
+      "_ref": "parcours-professionnel-agent-est-2-traitee",
+      "demandeur": "AG-EST-2",
+      "fiche": {
+        "ref": "fiche-agent-est-2"
+      },
+      "niveauEtudes": "BAC",
+      "dernierDiplome": "Baccalauréat",
+      "anneeObtention": 2008,
+      "formationsSuivies": "Bureautique (2023).",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-01",
+      "agentTraitant": "GP-EST",
+      "observations": "Parcours mis à jour dans le dossier de l'agent.",
+      "dateTraitement": "2026-12-07"
+    }
+  ]
+}

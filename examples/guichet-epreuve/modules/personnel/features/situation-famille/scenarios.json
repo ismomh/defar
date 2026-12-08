@@ -1,0 +1,174 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "circuit-nominal",
+      "label": "Un agent du Site Nord déclare une naissance : son chef valide, l'antenne personnel traite",
+      "steps": [
+        {
+          "as": "agent-nord-2",
+          "create": "SituationFamille",
+          "name": "sf",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "situationMatrimoniale": "MARIE",
+            "dateEvenement": "2026-12-01",
+            "membres": [
+              {
+                "nomComplet": "Conjoint de l'Agent Nord 2",
+                "lienParente": "CONJOINT"
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Nord 2",
+                "lienParente": "ENFANT",
+                "aCharge": true
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2",
+              "fiche.site": "NORD",
+              "nombreACharge": 1
+            },
+            "can": [
+              "soumettre",
+              "annuler"
+            ],
+            "cannot": [
+              "valider",
+              "prendre-en-charge"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "sf",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-sud",
+          "transition": "valider",
+          "on": "sf",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "sf",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-personnel-nord",
+          "transition": "prendre-en-charge",
+          "on": "sf",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "GP-NORD"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-personnel-nord",
+          "transition": "traiter",
+          "on": "sf",
+          "with": {
+            "observations": "Situation de famille mise à jour."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "situation-famille-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "fiche-autre",
+      "label": "Un agent ne peut pas joindre la fiche d'un autre agent",
+      "steps": [
+        {
+          "as": "agent-nord-2",
+          "create": "SituationFamille",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "situationMatrimoniale": "MARIE",
+            "dateEvenement": "2026-12-01"
+          },
+          "expect": {
+            "refused": "ficheDuDemandeurSituationFamille"
+          }
+        }
+      ]
+    },
+    {
+      "id": "refus-chef",
+      "label": "Le chef du Site Nord refuse une déclaration ; elle n'arrive pas au Service du personnel",
+      "steps": [
+        {
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "situation-famille-agent-nord-1-soumise",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "situation-famille-agent-nord-1-soumise",
+          "with": {
+            "motifRefus": "L'acte de mariage n'est pas joint."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-personnel-1",
+          "list": "SituationFamille",
+          "expect": {
+            "count": 2
+          }
+        },
+        {
+          "as": "pilote",
+          "list": "SituationFamille",
+          "expect": {
+            "count": 4
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Tout agent : saisit ses demandes de la famille Finances, les soumet et suit leur traitement.",
+      "features": [
+        "ordre-virement",
+        "virement-salaire",
+        "versement-especes",
+        "reclamation-financiere",
+        "autorisation-depense",
+        "declaration-endettement"
+      ],
+      "entities": {
+        "OrdreVirement": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesOrdreVirement"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "VirementSalaire": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesVirementSalaire"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "VersementEspeces": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesVersementEspeces"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "ReclamationFinanciere": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesReclamationFinanciere"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read",
+            "suiteDonnee": "read"
+          }
+        },
+        "AutorisationDepense": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesAutorisationDepense"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "DeclarationEndettement": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesDeclarationEndettement"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        }
+      }
+    },
+    "valideur": {
+      "label": "Chef valideur",
+      "description": "Chef du demandeur : valide ou refuse les demandes qui attendent sa décision (la déclaration d'endettement ne passe pas par le chef).",
+      "features": [
+        "ordre-virement",
+        "virement-salaire",
+        "versement-especes",
+        "reclamation-financiere",
+        "autorisation-depense"
+      ],
+      "entities": {
+        "OrdreVirement": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderOrdreVirement"
+          }
+        },
+        "VirementSalaire": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderVirementSalaire"
+          }
+        },
+        "VersementEspeces": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderVersementEspeces"
+          }
+        },
+        "ReclamationFinanciere": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderReclamationFinanciere"
+          }
+        },
+        "AutorisationDepense": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderAutorisationDepense"
+          }
+        }
+      }
+    },
+    "budget": {
+      "label": "Accord budgétaire",
+      "description": "Responsable budget : donne ou refuse l'accord budgétaire sur les autorisations de dépense au-delà du seuil.",
+      "features": [
+        "autorisation-depense"
+      ],
+      "entities": {
+        "AutorisationDepense": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderAutorisationDepense"
+          }
+        }
+      }
+    },
+    "controleur": {
+      "label": "Contrôleur",
+      "description": "Service contrôle : vise ou refuse les ordres de virement et les déclarations d'endettement qui attendent sa décision.",
+      "features": [
+        "ordre-virement",
+        "declaration-endettement"
+      ],
+      "entities": {
+        "OrdreVirement": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderOrdreVirement"
+          }
+        },
+        "DeclarationEndettement": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDeclarationEndettement"
+          }
+        }
+      }
+    },
+    "traitant": {
+      "label": "Gestionnaire finances (traitant)",
+      "description": "Gestionnaire du Service trésorerie ou du Service budget : prend en charge et traite toutes les demandes Finances validées. Pas de cloisonnement par service destinataire (chantier 4).",
+      "features": [
+        "ordre-virement",
+        "virement-salaire",
+        "versement-especes",
+        "reclamation-financiere",
+        "autorisation-depense",
+        "declaration-endettement"
+      ],
+      "entities": {
+        "OrdreVirement": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesOrdreVirement"
+          }
+        },
+        "VirementSalaire": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesVirementSalaire"
+          }
+        },
+        "VersementEspeces": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesVersementEspeces"
+          }
+        },
+        "ReclamationFinanciere": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesReclamationFinanciere"
+          }
+        },
+        "AutorisationDepense": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesAutorisationDepense"
+          }
+        },
+        "DeclarationEndettement": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesDeclarationEndettement"
+          }
+        }
+      }
+    },
+    "lecteur": {
+      "label": "Lecteur (pilotage)",
+      "description": "Pilotage : suit toutes les demandes de la famille Finances, sans le revenu ni le taux d'endettement déclarés.",
+      "features": [
+        "ordre-virement",
+        "virement-salaire",
+        "versement-especes",
+        "reclamation-financiere",
+        "autorisation-depense",
+        "declaration-endettement"
+      ],
+      "entities": {
+        "OrdreVirement": "read",
+        "VirementSalaire": "read",
+        "VersementEspeces": "read",
+        "ReclamationFinanciere": "read",
+        "AutorisationDepense": "read",
+        "DeclarationEndettement": {
+          "access": "read",
+          "attributes": {
+            "revenuMensuel": "none",
+            "tauxEndettement": "none"
+          }
+        }
+      }
+    }
+  }
+}

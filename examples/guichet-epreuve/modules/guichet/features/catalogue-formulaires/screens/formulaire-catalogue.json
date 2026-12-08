@@ -1,0 +1,56 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "formulaire-catalogue",
+  "title": "Catalogue des formulaires",
+  "template": "list",
+  "entity": "Formulaire",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Guichet",
+          "Catalogue des formulaires"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Catalogue des formulaires",
+        "subtitle": "Les formulaires ouverts à la saisie ; chacun se saisit depuis le menu de sa famille"
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "code",
+          "libelle",
+          "famille",
+          "structureDestinataire.libelle",
+          "siteReserve",
+          "version"
+        ],
+        "filter": "formulairesOuverts",
+        "sort": [
+          "famille",
+          "code"
+        ],
+        "search": [
+          "libelle",
+          "description"
+        ],
+        "filters": [
+          "famille",
+          "siteReserve"
+        ],
+        "paged": true,
+        "empty": "Aucun formulaire ouvert"
+      }
+    },
+    {
+      "note": {
+        "label": "Site réservé",
+        "content": "Un formulaire réservé à un site n'est proposé qu'aux agents de ce site ; la demande de niveau d'accès est réservée au Site Nord."
+      }
+    }
+  ]
+}

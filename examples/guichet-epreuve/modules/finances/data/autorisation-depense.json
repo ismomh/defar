@@ -1,0 +1,74 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "AutorisationDepense",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "autorisation-depense-chef-logistique-soumise",
+      "demandeur": "CH-LOGI",
+      "objetDepense": "Renouvellement du mobilier du Bâtiment B",
+      "imputation": "LB-04",
+      "dateBesoin": "2027-03-01",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-17",
+      "lignes": [
+        {
+          "designation": "Bureau",
+          "quantite": 12,
+          "prixUnitaire": 95000
+        },
+        {
+          "designation": "Fauteuil",
+          "quantite": 12,
+          "prixUnitaire": 45000
+        }
+      ]
+    },
+    {
+      "_ref": "autorisation-depense-agent-nord-1-validee",
+      "demandeur": "AG-NORD-1",
+      "objetDepense": "Fournitures de bureau du Site Nord",
+      "imputation": "LB-02",
+      "dateBesoin": "2027-01-20",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-14",
+      "lignes": [
+        {
+          "designation": "Ramette de papier",
+          "quantite": 50,
+          "prixUnitaire": 3500
+        },
+        {
+          "designation": "Classeur",
+          "quantite": 40,
+          "prixUnitaire": 1500
+        }
+      ]
+    },
+    {
+      "_ref": "autorisation-depense-agent-sud-2-traitee",
+      "demandeur": "AG-SUD-2",
+      "objetDepense": "Petit outillage de l'antenne logistique Sud",
+      "imputation": "LB-03",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-04",
+      "agentTraitant": "CH-BUDG",
+      "observations": "Dépense engagée sur la ligne LB-03.",
+      "dateTraitement": "2026-12-11",
+      "lignes": [
+        {
+          "designation": "Caisse à outils",
+          "quantite": 2,
+          "prixUnitaire": 38000
+        }
+      ]
+    },
+    {
+      "_ref": "autorisation-depense-agent-est-2-brouillon",
+      "demandeur": "AG-EST-2",
+      "objetDepense": "Abonnement documentaire",
+      "imputation": "LB-01",
+      "lignes": []
+    }
+  ]
+}

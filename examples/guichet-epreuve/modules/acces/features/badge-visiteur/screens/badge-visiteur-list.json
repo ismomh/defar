@@ -1,0 +1,156 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "badge-visiteur-list",
+  "title": "Badges visiteurs",
+  "template": "list",
+  "entity": "BadgeVisiteur",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Accès",
+          "Badges visiteurs"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demandes de badges visiteurs",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle demande",
+              "operation": "create",
+              "screen": "badge-visiteur-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "siteVisite",
+                      "dateVisite",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesBadgeVisiteur",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "badge-visiteur-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur",
+                "securite"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission"
+                    ],
+                    "filter": "aValiderBadgeVisiteur",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "badge-visiteur-detail",
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesBadgeVisiteur",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "badge-visiteur-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "badge-visiteur-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

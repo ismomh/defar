@@ -1,0 +1,156 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "designation-beneficiaires-list",
+  "title": "Bénéficiaires",
+  "template": "list",
+  "entity": "DesignationBeneficiaires",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Personnel",
+          "Bénéficiaires"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Désignations de bénéficiaires",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "designation-beneficiaires-detail",
+              "roles": [
+                "demandeur"
+              ],
+              "content": "Nouvelle désignation"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "objet",
+                      "dateEffet",
+                      "totalQuoteParts",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesDesignationBeneficiaires",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "designation-beneficiaires-detail",
+                    "paged": true,
+                    "empty": "Aucune désignation"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission"
+                    ],
+                    "filter": "aValiderDesignationBeneficiaires",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "designation-beneficiaires-detail",
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesDesignationBeneficiaires",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "designation-beneficiaires-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "designation-beneficiaires-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

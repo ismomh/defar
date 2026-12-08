@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "reclamation-financiere",
+  "label": "Réclamation financière",
+  "description": "Réclamation d'un agent sur une retenue, un remboursement ou une opération : validée par son chef, puis instruite par le Service trésorerie, qui dit si elle est fondée.",
+  "menu": [
+    {
+      "id": "reclamation-financiere",
+      "label": "Réclamation financière",
+      "icon": "message",
+      "category": "Finances",
+      "screen": "reclamation-financiere-list"
+    }
+  ]
+}

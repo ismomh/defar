@@ -1,0 +1,899 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise au chef"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée par le chef"
+        },
+        {
+          "code": "EN_COURS",
+          "label": "En cours de traitement"
+        },
+        {
+          "code": "TRAITEE",
+          "label": "Traitée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    },
+    "Site": {
+      "label": "Site",
+      "values": [
+        {
+          "code": "NORD",
+          "label": "Site Nord"
+        },
+        {
+          "code": "SUD",
+          "label": "Site Sud"
+        },
+        {
+          "code": "EST",
+          "label": "Site Est"
+        }
+      ]
+    },
+    "NiveauHabilitation": {
+      "label": "Niveau d'accès",
+      "values": [
+        {
+          "code": "N1",
+          "label": "Niveau 1 — zones communes"
+        },
+        {
+          "code": "N2",
+          "label": "Niveau 2 — zones techniques"
+        },
+        {
+          "code": "N3",
+          "label": "Niveau 3 — zones protégées"
+        }
+      ]
+    },
+    "PlageHoraire": {
+      "label": "Plage horaire",
+      "values": [
+        {
+          "code": "JOUR",
+          "label": "Jour"
+        },
+        {
+          "code": "NUIT",
+          "label": "Nuit"
+        },
+        {
+          "code": "PERMANENTE",
+          "label": "Permanente"
+        }
+      ]
+    },
+    "DroitRepertoire": {
+      "label": "Droit sur un répertoire",
+      "values": [
+        {
+          "code": "LECTURE",
+          "label": "Lecture"
+        },
+        {
+          "code": "ECRITURE",
+          "label": "Lecture et écriture"
+        },
+        {
+          "code": "CONTROLE_TOTAL",
+          "label": "Contrôle total"
+        }
+      ]
+    },
+    "DroitBoite": {
+      "label": "Droit sur une boîte partagée",
+      "values": [
+        {
+          "code": "LECTURE",
+          "label": "Lecture"
+        },
+        {
+          "code": "ENVOI_AU_NOM",
+          "label": "Envoi au nom de la boîte"
+        }
+      ]
+    },
+    "MotifRestitution": {
+      "label": "Motif de restitution",
+      "values": [
+        {
+          "code": "FIN_AFFECTATION",
+          "label": "Fin d'affectation"
+        },
+        {
+          "code": "FIN_MISSION",
+          "label": "Fin de mission"
+        },
+        {
+          "code": "PERTE",
+          "label": "Perte"
+        },
+        {
+          "code": "REMPLACEMENT",
+          "label": "Remplacement"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "NiveauAcces": {
+      "label": {
+        "singular": "Demande de niveau d'accès",
+        "plural": "Demandes de niveau d'accès"
+      },
+      "description": "Demande d'un niveau d'accès aux zones du Site Nord (zones communes, techniques ou protégées), réservée aux agents de ce site : validée par le chef, puis par la sécurité, et traitée par l'Antenne sécurité Nord.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Niveau d'accès et demandeur.",
+            "expr": {
+              "cat": [
+                "Niveau d'accès — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "niveauDemande": {
+          "type": "enum",
+          "enum": "NiveauHabilitation",
+          "required": true,
+          "label": "Niveau d'accès demandé"
+        },
+        "dateDebut": {
+          "type": "date",
+          "required": true,
+          "label": "Début de l'accès"
+        },
+        "dateFin": {
+          "type": "date",
+          "label": "Fin de l'accès",
+          "help": "Laisser vide pour un accès sans échéance."
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        },
+        "zones": {
+          "kind": "oneToMany",
+          "target": "ZoneDemandee",
+          "composition": true,
+          "label": "Zones demandées"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "La fin de l'accès n'est pas antérieure à son début.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "dateFin"
+                  }
+                ]
+              },
+              {
+                "!": [
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "dateFin"
+                  },
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La fin de l'accès ne peut pas précéder son début"
+        }
+      ]
+    },
+    "ZoneDemandee": {
+      "label": {
+        "singular": "Zone demandée",
+        "plural": "Zones demandées"
+      },
+      "display": "zone",
+      "attributes": {
+        "zone": {
+          "type": "text",
+          "required": true,
+          "maxLength": 100,
+          "label": "Zone",
+          "help": "Par exemple « Zone A » ou « Bâtiment B — local technique »."
+        },
+        "plageHoraire": {
+          "type": "enum",
+          "enum": "PlageHoraire",
+          "required": true,
+          "label": "Plage horaire"
+        },
+        "justification": {
+          "type": "text",
+          "maxLength": 300,
+          "label": "Justification"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "RepertoirePartage": {
+      "label": {
+        "singular": "Demande d'accès à un répertoire partagé",
+        "plural": "Demandes d'accès à un répertoire partagé"
+      },
+      "description": "Demande d'ouverture de droits sur un répertoire partagé du réseau interne, validée par le chef puis traitée par le Service sécurité.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Répertoire partagé et demandeur.",
+            "expr": {
+              "cat": [
+                "Répertoire partagé — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "nomRepertoire": {
+          "type": "text",
+          "required": true,
+          "maxLength": 200,
+          "label": "Répertoire",
+          "help": "Par exemple « Partage Direction 2 »."
+        },
+        "droitDemande": {
+          "type": "enum",
+          "enum": "DroitRepertoire",
+          "required": true,
+          "label": "Droit demandé"
+        },
+        "dateFin": {
+          "type": "date",
+          "label": "Fin de l'accès",
+          "help": "Laisser vide pour un accès sans échéance."
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "responsableRepertoire": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Responsable du répertoire"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "BoiteCourrierPartagee": {
+      "label": {
+        "singular": "Demande d'accès à une boîte de courrier partagée",
+        "plural": "Demandes d'accès à une boîte de courrier partagée"
+      },
+      "description": "Demande d'accès à une boîte de courrier électronique partagée, validée par le chef puis traitée par le Service sécurité.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Courrier partagé et demandeur.",
+            "expr": {
+              "cat": [
+                "Courrier partagé — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "adresseBoite": {
+          "type": "email",
+          "required": true,
+          "label": "Adresse de la boîte partagée",
+          "help": "Par exemple courrier.direction2@exemple.test."
+        },
+        "droitDemande": {
+          "type": "enum",
+          "enum": "DroitBoite",
+          "required": true,
+          "label": "Droit demandé"
+        },
+        "dateFin": {
+          "type": "date",
+          "label": "Fin de l'accès",
+          "help": "Laisser vide pour un accès sans échéance."
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "BadgeVisiteur": {
+      "label": {
+        "singular": "Demande de badges visiteurs",
+        "plural": "Demandes de badges visiteurs"
+      },
+      "description": "Demande de badges pour des visiteurs attendus sur un site, validée par le chef puis par la sécurité, et traitée par le Service sécurité qui remet les badges.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Badges visiteurs et demandeur.",
+            "expr": {
+              "cat": [
+                "Badges visiteurs — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "siteVisite": {
+          "type": "enum",
+          "enum": "Site",
+          "required": true,
+          "label": "Site de la visite"
+        },
+        "dateVisite": {
+          "type": "date",
+          "required": true,
+          "label": "Date de la visite"
+        },
+        "heureArrivee": {
+          "type": "time",
+          "label": "Heure d'arrivée"
+        },
+        "heureDepart": {
+          "type": "time",
+          "label": "Heure de départ"
+        },
+        "objetVisite": {
+          "type": "text",
+          "required": true,
+          "maxLength": 300,
+          "label": "Objet de la visite"
+        },
+        "numeroBadges": {
+          "type": "text",
+          "maxLength": 300,
+          "label": "Numéros des badges remis",
+          "help": "Renseignés par la sécurité à la clôture (ex. BDG-00012, BDG-00013)."
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "visiteurs": {
+          "kind": "oneToMany",
+          "target": "VisiteurBadge",
+          "composition": true,
+          "label": "Visiteurs"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "after",
+          "field": "heureDepart",
+          "than": "heureArrivee",
+          "message": "Le départ doit être après l'arrivée"
+        }
+      ]
+    },
+    "VisiteurBadge": {
+      "label": {
+        "singular": "Visiteur",
+        "plural": "Visiteurs"
+      },
+      "display": "nomComplet",
+      "attributes": {
+        "nomComplet": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Nom complet",
+          "help": "Par exemple « Visiteur 1 »."
+        },
+        "organisme": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Organisme"
+        },
+        "pieceIdentiteVerifiee": {
+          "type": "boolean",
+          "default": false,
+          "label": "Pièce d'identité vérifiée"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "RestitutionBadge": {
+      "label": {
+        "singular": "Restitution de badge",
+        "plural": "Restitutions de badge"
+      },
+      "description": "Déclaration de restitution (ou de perte) d'un badge d'accès, validée par le chef puis traitée par le Service sécurité.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Restitution de badge et demandeur.",
+            "expr": {
+              "cat": [
+                "Restitution de badge — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "numeroBadge": {
+          "type": "text",
+          "required": true,
+          "maxLength": 9,
+          "pattern": "BDG-[0-9]{5}",
+          "label": "Numéro du badge",
+          "help": "BDG suivi d'un tiret et de cinq chiffres (ex. BDG-00012)."
+        },
+        "motifRestitution": {
+          "type": "enum",
+          "enum": "MotifRestitution",
+          "required": true,
+          "label": "Motif de la restitution"
+        },
+        "dateRestitution": {
+          "type": "date",
+          "required": true,
+          "label": "Date de restitution"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    }
+  }
+}

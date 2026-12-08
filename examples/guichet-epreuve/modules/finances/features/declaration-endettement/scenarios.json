@@ -1,0 +1,151 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "endettement-vise",
+      "label": "Une déclaration d'endettement va droit au Service contrôle : le contrôleur la vise, un gestionnaire finances l'enregistre ; le pilotage ne voit ni revenu ni taux",
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "DeclarationEndettement",
+          "name": "de",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "revenuMensuel": 800000,
+            "dettes": [
+              {
+                "creancier": "Créancier A",
+                "nature": "IMMOBILIER",
+                "capitalRestant": 12000000,
+                "mensualite": 200000,
+                "echeanceFinale": "2035-12-31"
+              },
+              {
+                "creancier": "Créancier B",
+                "nature": "CONSOMMATION",
+                "mensualite": 80000
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "dateDeclaration": "2027-01-04",
+              "fiche.site": "NORD",
+              "totalMensualites": 280000,
+              "tauxEndettement": 35
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "de",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "controleur-1",
+              "chef-controle"
+            ]
+          }
+        },
+        {
+          "label": "Le chef du Site Nord n'intervient pas dans ce circuit",
+          "as": "chef-site-nord",
+          "read": "de",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "controleur-1",
+          "transition": "valider",
+          "on": "de",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "as": "gestionnaire-finances-1",
+          "transition": "prendre-en-charge",
+          "on": "de",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "GF-1"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-finances-1",
+          "transition": "traiter",
+          "on": "de",
+          "with": {
+            "observations": "Déclaration enregistrée."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "declaration-endettement-traitee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "pilote",
+          "read": "de",
+          "expect": {
+            "hidden": [
+              "revenuMensuel",
+              "tauxEndettement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "endettement-refuse",
+      "label": "Le contrôleur refuse une déclaration incomplète ; une fiche qui n'est pas celle du demandeur est refusée",
+      "steps": [
+        {
+          "as": "controleur-1",
+          "transition": "refuser",
+          "on": "declaration-endettement-agent-nord-2-soumise",
+          "with": {
+            "motifRefus": "Le tableau d'amortissement du prêt immobilier n'est pas joint."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "create": "DeclarationEndettement",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-1"
+            },
+            "revenuMensuel": 500000
+          },
+          "expect": {
+            "refused": "ficheDuDemandeurDeclarationEndettement"
+          }
+        }
+      ]
+    }
+  ]
+}

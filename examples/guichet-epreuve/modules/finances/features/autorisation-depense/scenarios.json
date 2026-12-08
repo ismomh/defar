@@ -1,0 +1,229 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "au-dela-du-seuil",
+      "label": "Une autorisation de dépense au-delà du seuil est validée par le chef du demandeur, puis par le responsable budget, et engagée par le Service budget",
+      "steps": [
+        {
+          "label": "L'Agent Est 1 chiffre sa dépense : le total dépasse le seuil de 1 000 000",
+          "as": "agent-est-1",
+          "create": "AutorisationDepense",
+          "name": "ad",
+          "with": {
+            "objetDepense": "Équipement de la salle de réunion du Site Est",
+            "imputation": "LB-05",
+            "dateBesoin": "2027-02-15",
+            "lignes": [
+              {
+                "designation": "Écran de projection",
+                "quantite": 2,
+                "prixUnitaire": 450000
+              },
+              {
+                "designation": "Table de réunion",
+                "quantite": 1,
+                "prixUnitaire": 380000
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1",
+              "montantTotal": 1280000
+            },
+            "can": [
+              "soumettre",
+              "annuler"
+            ],
+            "cannot": [
+              "valider",
+              "prendre-en-charge"
+            ]
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "ad",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "label": "Le responsable budget ne peut pas décider avant le chef",
+          "as": "chef-budget",
+          "read": "ad",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "ad",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-budget"
+            ]
+          }
+        },
+        {
+          "as": "chef-budget",
+          "transition": "valider",
+          "on": "ad",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "as": "gestionnaire-finances-1",
+          "transition": "prendre-en-charge",
+          "on": "ad",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "GF-1"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-finances-1",
+          "transition": "traiter",
+          "on": "ad",
+          "with": {
+            "observations": "Dépense engagée sur la ligne LB-05."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "autorisation-depense-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sous-le-seuil",
+      "label": "Sous le seuil, la validation du chef suffit ; une autorisation sans ligne ne peut pas être soumise",
+      "steps": [
+        {
+          "as": "agent-sud-2",
+          "create": "AutorisationDepense",
+          "name": "vide",
+          "with": {
+            "objetDepense": "Abonnement documentaire",
+            "imputation": "LB-01"
+          },
+          "expect": {
+            "values": {
+              "montantTotal": 0
+            },
+            "cannot": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "create": "AutorisationDepense",
+          "name": "ad",
+          "with": {
+            "objetDepense": "Consommables d'impression",
+            "imputation": "LB-02",
+            "lignes": [
+              {
+                "designation": "Cartouche d'encre",
+                "quantite": 10,
+                "prixUnitaire": 18000
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "montantTotal": 180000
+            },
+            "can": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "ad",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-sud"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-sud",
+          "transition": "valider",
+          "on": "ad",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "refus-budgetaire",
+      "label": "Le directeur valide l'autorisation du chef logistique, le responsable budget la refuse en la motivant",
+      "steps": [
+        {
+          "as": "directeur-2",
+          "transition": "valider",
+          "on": "autorisation-depense-chef-logistique-soumise",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-budget"
+            ]
+          }
+        },
+        {
+          "as": "chef-budget",
+          "transition": "refuser",
+          "on": "autorisation-depense-chef-logistique-soumise",
+          "with": {
+            "motifRefus": "Crédits de la ligne LB-04 insuffisants pour cet exercice."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

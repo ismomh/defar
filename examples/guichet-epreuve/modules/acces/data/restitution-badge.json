@@ -1,0 +1,60 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "RestitutionBadge",
+  "kind": "sample",
+  "description": "Demandes fictives du jeu d'essai (restitution-badge).",
+  "rows": [
+    {
+      "_ref": "restitution-badge-agent-sud-2-soumise",
+      "demandeur": "AG-SUD-2",
+      "fiche": {
+        "ref": "fiche-agent-sud-2"
+      },
+      "numeroBadge": "BDG-00031",
+      "motifRestitution": "FIN_MISSION",
+      "dateRestitution": "2026-12-31",
+      "motif": "Fin de la mission au Site Sud.",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-23"
+    },
+    {
+      "_ref": "restitution-badge-agent-est-1-traitee",
+      "demandeur": "AG-EST-1",
+      "fiche": {
+        "ref": "fiche-agent-est-1"
+      },
+      "numeroBadge": "BDG-00045",
+      "motifRestitution": "REMPLACEMENT",
+      "dateRestitution": "2026-12-03",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-01",
+      "agentTraitant": "AS-1",
+      "observations": "Badge désactivé et restitué au Service sécurité.",
+      "dateTraitement": "2026-12-04"
+    },
+    {
+      "_ref": "restitution-badge-agent-nord-1-brouillon",
+      "demandeur": "AG-NORD-1",
+      "fiche": {
+        "ref": "fiche-agent-nord-1"
+      },
+      "numeroBadge": "BDG-00027",
+      "motifRestitution": "PERTE",
+      "dateRestitution": "2027-01-04",
+      "motif": "Badge perdu le 2 janvier 2027.",
+      "statut": "BROUILLON"
+    },
+    {
+      "_ref": "restitution-badge-agent-logistique-est-validee",
+      "demandeur": "AL-EST",
+      "fiche": {
+        "ref": "fiche-agent-logistique-est"
+      },
+      "numeroBadge": "BDG-00052",
+      "motifRestitution": "FIN_AFFECTATION",
+      "dateRestitution": "2026-12-30",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-19"
+    }
+  ]
+}

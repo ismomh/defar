@@ -1,0 +1,1248 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise au chef"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée par le chef"
+        },
+        {
+          "code": "EN_COURS",
+          "label": "En cours de traitement"
+        },
+        {
+          "code": "TRAITEE",
+          "label": "Traitée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    },
+    "OrigineFonds": {
+      "label": "Origine des fonds",
+      "values": [
+        {
+          "code": "CAISSE_SERVICE",
+          "label": "Caisse du service"
+        },
+        {
+          "code": "REGIE",
+          "label": "Régie d'avances"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre origine"
+        }
+      ]
+    },
+    "ObjetReclamation": {
+      "label": "Objet d'une réclamation",
+      "values": [
+        {
+          "code": "RETENUE",
+          "label": "Retenue sur salaire"
+        },
+        {
+          "code": "REMBOURSEMENT",
+          "label": "Remboursement non perçu"
+        },
+        {
+          "code": "OPERATION_CONTESTEE",
+          "label": "Opération contestée"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre objet"
+        }
+      ]
+    },
+    "SuiteReclamation": {
+      "label": "Suite donnée à une réclamation",
+      "values": [
+        {
+          "code": "FONDEE",
+          "label": "Fondée"
+        },
+        {
+          "code": "PARTIELLEMENT_FONDEE",
+          "label": "Partiellement fondée"
+        },
+        {
+          "code": "NON_FONDEE",
+          "label": "Non fondée"
+        }
+      ]
+    },
+    "NatureDette": {
+      "label": "Nature d'une dette",
+      "values": [
+        {
+          "code": "IMMOBILIER",
+          "label": "Prêt immobilier"
+        },
+        {
+          "code": "CONSOMMATION",
+          "label": "Crédit à la consommation"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre dette"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "OrdreVirement": {
+      "label": {
+        "singular": "Ordre de virement",
+        "plural": "Ordres de virement"
+      },
+      "description": "Ordre de virement d'un service, détaillé bénéficiaire par bénéficiaire : validé par le chef du demandeur, visé par le Service contrôle, puis exécuté par le Service trésorerie.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "compteDebite": {
+          "type": "text",
+          "maxLength": 13,
+          "pattern": "^FICTIF-[0-9]{6}$",
+          "label": "Compte à débiter",
+          "help": "Compte fictif au format FICTIF-000123",
+          "required": true
+        },
+        "dateExecution": {
+          "type": "date",
+          "required": true,
+          "label": "Date d'exécution souhaitée"
+        },
+        "montantTotal": {
+          "type": "amount",
+          "label": "Montant total",
+          "computed": {
+            "description": "Somme des montants des lignes de virement.",
+            "expr": {
+              "reduce": [
+                {
+                  "map": [
+                    {
+                      "var": "lignes"
+                    },
+                    {
+                      "var": "montant"
+                    }
+                  ]
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    {
+                      "var": "current"
+                    }
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Ordre de virement et demandeur.",
+            "expr": {
+              "cat": [
+                "Ordre de virement — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "lignes": {
+          "kind": "oneToMany",
+          "target": "LigneVirement",
+          "composition": true,
+          "label": "Lignes de virement"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "LigneVirement": {
+      "label": {
+        "singular": "Ligne de virement",
+        "plural": "Lignes de virement"
+      },
+      "display": "beneficiaire",
+      "attributes": {
+        "beneficiaire": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Bénéficiaire"
+        },
+        "compteBeneficiaire": {
+          "type": "text",
+          "maxLength": 13,
+          "pattern": "^FICTIF-[0-9]{6}$",
+          "label": "Compte du bénéficiaire",
+          "help": "Compte fictif au format FICTIF-000123",
+          "required": true
+        },
+        "montant": {
+          "type": "amount",
+          "required": true,
+          "label": "Montant"
+        },
+        "libelleOperation": {
+          "type": "text",
+          "maxLength": 200,
+          "label": "Libellé de l'opération"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "greaterThan",
+          "field": "montant",
+          "value": 0,
+          "message": "Le montant d'une ligne doit être positif"
+        }
+      ],
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "VirementSalaire": {
+      "label": {
+        "singular": "Demande de virement de salaire",
+        "plural": "Demandes de virement de salaire"
+      },
+      "description": "Demande de virement du salaire sur un nouveau compte, à partir de la fiche de l'agent : validée par son chef, puis traitée par le Service trésorerie.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "etablissement": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Établissement teneur du nouveau compte",
+          "help": "Ex. Établissement A"
+        },
+        "nouveauCompte": {
+          "type": "text",
+          "maxLength": 13,
+          "pattern": "^FICTIF-[0-9]{6}$",
+          "label": "Nouveau compte",
+          "help": "Compte fictif au format FICTIF-000123",
+          "required": true
+        },
+        "ancienCompte": {
+          "type": "text",
+          "maxLength": 13,
+          "pattern": "^FICTIF-[0-9]{6}$",
+          "label": "Ancien compte",
+          "help": "Compte fictif au format FICTIF-000123"
+        },
+        "dateEffet": {
+          "type": "date",
+          "required": true,
+          "label": "Date d'effet"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Virement de salaire et demandeur.",
+            "expr": {
+              "cat": [
+                "Virement de salaire — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "Le nouveau compte diffère de l'ancien.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "ancienCompte"
+                  }
+                ]
+              },
+              {
+                "!=": [
+                  {
+                    "var": "nouveauCompte"
+                  },
+                  {
+                    "var": "ancienCompte"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "Le nouveau compte doit différer de l'ancien"
+        }
+      ]
+    },
+    "VersementEspeces": {
+      "label": {
+        "singular": "Bordereau de versement d'espèces",
+        "plural": "Bordereaux de versement d'espèces"
+      },
+      "description": "Bordereau accompagnant un versement d'espèces à la caisse : validé par le chef du déposant, puis enregistré par le Service trésorerie.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "dateVersement": {
+          "type": "date",
+          "required": true,
+          "label": "Date du versement"
+        },
+        "montant": {
+          "type": "amount",
+          "required": true,
+          "label": "Montant versé"
+        },
+        "origineFonds": {
+          "type": "enum",
+          "enum": "OrigineFonds",
+          "required": true,
+          "label": "Origine des fonds"
+        },
+        "precisionOrigine": {
+          "type": "text",
+          "maxLength": 200,
+          "label": "Précision sur l'origine"
+        },
+        "compteCredite": {
+          "type": "text",
+          "maxLength": 13,
+          "pattern": "^FICTIF-[0-9]{6}$",
+          "label": "Compte à créditer",
+          "help": "Compte fictif au format FICTIF-000123"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Versement d'espèces et demandeur.",
+            "expr": {
+              "cat": [
+                "Versement d'espèces — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "greaterThan",
+          "field": "montant",
+          "value": 0,
+          "message": "Le montant versé doit être positif"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "precisionOrigine",
+          "when": {
+            "==": [
+              {
+                "var": "origineFonds"
+              },
+              "AUTRE"
+            ]
+          },
+          "message": "Une autre origine des fonds doit être précisée"
+        }
+      ]
+    },
+    "ReclamationFinanciere": {
+      "label": {
+        "singular": "Réclamation financière",
+        "plural": "Réclamations financières"
+      },
+      "description": "Réclamation d'un agent sur une retenue, un remboursement ou une opération : validée par son chef, puis instruite par le Service trésorerie, qui dit si elle est fondée.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "objetReclamation": {
+          "type": "enum",
+          "enum": "ObjetReclamation",
+          "required": true,
+          "label": "Objet de la réclamation"
+        },
+        "dateOperation": {
+          "type": "date",
+          "required": true,
+          "label": "Date de l'opération"
+        },
+        "montantConteste": {
+          "type": "amount",
+          "label": "Montant contesté"
+        },
+        "description": {
+          "type": "text",
+          "multiline": true,
+          "required": true,
+          "maxLength": 2000,
+          "label": "Description"
+        },
+        "suiteDonnee": {
+          "type": "enum",
+          "enum": "SuiteReclamation",
+          "label": "Suite donnée"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Réclamation financière et demandeur.",
+            "expr": {
+              "cat": [
+                "Réclamation financière — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "greaterThan",
+          "field": "montantConteste",
+          "value": 0,
+          "message": "Le montant contesté doit être positif"
+        }
+      ]
+    },
+    "AutorisationDepense": {
+      "label": {
+        "singular": "Autorisation de dépense",
+        "plural": "Autorisations de dépense"
+      },
+      "description": "Demande d'autorisation d'une dépense, chiffrée ligne par ligne : validée par le chef du demandeur, soumise à l'accord budgétaire au-delà du seuil, puis engagée par le Service budget.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "objetDepense": {
+          "type": "text",
+          "required": true,
+          "maxLength": 200,
+          "label": "Objet de la dépense"
+        },
+        "imputation": {
+          "type": "text",
+          "required": true,
+          "maxLength": 10,
+          "pattern": "^LB-[0-9]{2}$",
+          "label": "Imputation budgétaire",
+          "help": "Ligne budgétaire fictive, ex. LB-01"
+        },
+        "dateBesoin": {
+          "type": "date",
+          "label": "Date du besoin"
+        },
+        "montantTotal": {
+          "type": "amount",
+          "label": "Montant total",
+          "computed": {
+            "description": "Somme des montants des lignes de dépense.",
+            "expr": {
+              "reduce": [
+                {
+                  "map": [
+                    {
+                      "var": "lignes"
+                    },
+                    {
+                      "var": "montant"
+                    }
+                  ]
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    {
+                      "var": "current"
+                    }
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Autorisation de dépense et demandeur.",
+            "expr": {
+              "cat": [
+                "Autorisation de dépense — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "lignes": {
+          "kind": "oneToMany",
+          "target": "LigneDepense",
+          "composition": true,
+          "label": "Lignes de dépense"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "LigneDepense": {
+      "label": {
+        "singular": "Ligne de dépense",
+        "plural": "Lignes de dépense"
+      },
+      "display": "designation",
+      "attributes": {
+        "designation": {
+          "type": "text",
+          "required": true,
+          "maxLength": 200,
+          "label": "Désignation"
+        },
+        "quantite": {
+          "type": "integer",
+          "required": true,
+          "label": "Quantité"
+        },
+        "prixUnitaire": {
+          "type": "amount",
+          "required": true,
+          "min": 0,
+          "label": "Prix unitaire"
+        },
+        "montant": {
+          "type": "amount",
+          "label": "Montant",
+          "computed": {
+            "description": "Quantité × prix unitaire.",
+            "expr": {
+              "*": [
+                {
+                  "var": "quantite"
+                },
+                {
+                  "var": "prixUnitaire"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "constraints": [
+        {
+          "rule": "greaterThan",
+          "field": "quantite",
+          "value": 0,
+          "message": "La quantité doit être positive"
+        }
+      ],
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "DeclarationEndettement": {
+      "label": {
+        "singular": "Déclaration d'endettement",
+        "plural": "Déclarations d'endettement"
+      },
+      "description": "Déclaration par l'agent de ses dettes en cours et de son revenu, à partir de sa fiche : visée par le Service contrôle (sans validation du chef), puis enregistrée par un gestionnaire finances.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "dateDeclaration": {
+          "type": "date",
+          "required": true,
+          "default": {
+            "expr": {
+              "today": []
+            }
+          },
+          "label": "Date de la déclaration"
+        },
+        "revenuMensuel": {
+          "type": "amount",
+          "required": true,
+          "label": "Revenu mensuel net"
+        },
+        "totalMensualites": {
+          "type": "amount",
+          "label": "Total des mensualités",
+          "computed": {
+            "description": "Somme des mensualités des dettes déclarées.",
+            "expr": {
+              "reduce": [
+                {
+                  "map": [
+                    {
+                      "var": "dettes"
+                    },
+                    {
+                      "var": "mensualite"
+                    }
+                  ]
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    {
+                      "var": "current"
+                    }
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        },
+        "tauxEndettement": {
+          "type": "decimal",
+          "scale": 2,
+          "label": "Taux d'endettement (%)",
+          "computed": {
+            "description": "Total des mensualités rapporté au revenu mensuel, en pour cent ; vide si le revenu n'est pas renseigné.",
+            "expr": {
+              "*": [
+                {
+                  "/": [
+                    {
+                      "reduce": [
+                        {
+                          "map": [
+                            {
+                              "var": "dettes"
+                            },
+                            {
+                              "var": "mensualite"
+                            }
+                          ]
+                        },
+                        {
+                          "+": [
+                            {
+                              "var": "accumulator"
+                            },
+                            {
+                              "var": "current"
+                            }
+                          ]
+                        },
+                        0
+                      ]
+                    },
+                    {
+                      "var": "revenuMensuel"
+                    }
+                  ]
+                },
+                100
+              ]
+            }
+          }
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Déclaration d'endettement et demandeur.",
+            "expr": {
+              "cat": [
+                "Déclaration d'endettement — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        },
+        "dettes": {
+          "kind": "oneToMany",
+          "target": "DetteDeclaree",
+          "composition": true,
+          "label": "Dettes déclarées"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "greaterThan",
+          "field": "revenuMensuel",
+          "value": 0,
+          "message": "Le revenu mensuel doit être positif"
+        }
+      ]
+    },
+    "DetteDeclaree": {
+      "label": {
+        "singular": "Dette déclarée",
+        "plural": "Dettes déclarées"
+      },
+      "display": "creancier",
+      "attributes": {
+        "creancier": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Créancier",
+          "help": "Ex. Créancier A"
+        },
+        "nature": {
+          "type": "enum",
+          "enum": "NatureDette",
+          "label": "Nature de la dette"
+        },
+        "capitalRestant": {
+          "type": "amount",
+          "min": 0,
+          "label": "Capital restant dû"
+        },
+        "mensualite": {
+          "type": "amount",
+          "required": true,
+          "label": "Mensualité"
+        },
+        "echeanceFinale": {
+          "type": "date",
+          "label": "Échéance finale"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "greaterThan",
+          "field": "mensualite",
+          "value": 0,
+          "message": "La mensualité doit être positive"
+        }
+      ],
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    }
+  }
+}

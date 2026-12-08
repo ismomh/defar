@@ -1,0 +1,125 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesDesignationBeneficiaires": {
+      "label": "Mes désignations de bénéficiaires",
+      "usage": "filter",
+      "entity": "DesignationBeneficiaires",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderDesignationBeneficiaires": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "DesignationBeneficiaires",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesDesignationBeneficiaires": {
+      "label": "Transmises au Service du personnel",
+      "usage": "filter",
+      "entity": "DesignationBeneficiaires",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefDesignationBeneficiaires": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "DesignationBeneficiaires",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "ficheDuDemandeurDesignationBeneficiaires": {
+      "label": "La fiche est celle du demandeur",
+      "usage": "validation",
+      "entity": "DesignationBeneficiaires",
+      "expr": {
+        "or": [
+          {
+            "!": [
+              {
+                "var": "fiche"
+              }
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "fiche.agent.matricule"
+              },
+              {
+                "var": "demandeur.matricule"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "La fiche choisie n'est pas celle du demandeur"
+    },
+    "quotePartsCompletes": {
+      "label": "Quotes-parts complètes",
+      "usage": "validation",
+      "entity": "DesignationBeneficiaires",
+      "description": "Dès la soumission, les quotes-parts des bénéficiaires totalisent 100 %.",
+      "expr": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "BROUILLON"
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "totalQuoteParts"
+              },
+              100
+            ]
+          }
+        ]
+      },
+      "message": "Les quotes-parts doivent totaliser 100 %"
+    }
+  }
+}

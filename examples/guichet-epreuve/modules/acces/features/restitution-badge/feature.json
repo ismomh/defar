@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "restitution-badge",
+  "label": "Restitution de badge",
+  "description": "Déclaration de restitution (ou de perte) d'un badge d'accès, validée par le chef puis traitée par le Service sécurité.",
+  "menu": [
+    {
+      "id": "restitution-badge",
+      "label": "Restitution de badge",
+      "icon": "arrow-left",
+      "category": "Accès",
+      "screen": "restitution-badge-list"
+    }
+  ]
+}

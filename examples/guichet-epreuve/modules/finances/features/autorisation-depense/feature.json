@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "autorisation-depense",
+  "label": "Autorisation de dépense",
+  "description": "Demande d'autorisation d'une dépense, chiffrée ligne par ligne : validée par le chef du demandeur, soumise à l'accord budgétaire au-delà du seuil, puis engagée par le Service budget.",
+  "menu": [
+    {
+      "id": "autorisation-depense",
+      "label": "Autorisation de dépense",
+      "icon": "check",
+      "category": "Finances",
+      "screen": "autorisation-depense-list"
+    }
+  ]
+}

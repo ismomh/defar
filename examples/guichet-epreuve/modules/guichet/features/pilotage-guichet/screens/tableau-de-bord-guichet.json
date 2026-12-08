@@ -1,0 +1,122 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "tableau-de-bord-guichet",
+  "title": "Tableau de bord du guichet",
+  "template": "dashboard",
+  "content": [
+    {
+      "heading": {
+        "title": "Tableau de bord du guichet",
+        "subtitle": "Catalogue des formulaires et agents par site"
+      }
+    },
+    {
+      "columns": {
+        "cols": 4,
+        "content": [
+          {
+            "kpi": {
+              "label": "Formulaires ouverts",
+              "icon": "folder",
+              "entity": "Formulaire",
+              "filter": "formulairesOuverts"
+            }
+          },
+          {
+            "kpi": {
+              "label": "Réservés à un site",
+              "icon": "map-pin",
+              "entity": "Formulaire",
+              "filter": "formulairesReserves"
+            }
+          },
+          {
+            "kpi": {
+              "label": "Avec tableau",
+              "icon": "grid",
+              "entity": "Formulaire",
+              "filter": "formulairesATableau"
+            }
+          },
+          {
+            "kpi": {
+              "label": "Fiches agents",
+              "icon": "users",
+              "entity": "FicheAgent"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "card": {
+              "title": "Formulaires par famille",
+              "content": [
+                {
+                  "table": {
+                    "id": "formulaires-par-famille",
+                    "entity": "Formulaire",
+                    "group": "famille",
+                    "measure": [
+                      "count"
+                    ],
+                    "columns": [
+                      "Famille",
+                      "Formulaires"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "card": {
+              "title": "Agents par site",
+              "content": [
+                {
+                  "table": {
+                    "id": "agents-par-site",
+                    "entity": "FicheAgent",
+                    "group": "site",
+                    "measure": [
+                      "count"
+                    ],
+                    "columns": [
+                      "Site",
+                      "Agents"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "Formulaires par structure destinataire",
+        "content": [
+          {
+            "table": {
+              "id": "formulaires-par-structure",
+              "entity": "Formulaire",
+              "group": "structureDestinataire",
+              "measure": [
+                "count"
+              ],
+              "columns": [
+                "Structure destinataire",
+                "Formulaires"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

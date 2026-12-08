@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "questionnaire-reprise",
+  "label": "Questionnaire de reprise",
+  "description": "Questionnaire rempli par l'agent avant sa reprise après une absence : durée et motif de l'absence, état de santé déclaré, besoin d'aménagement du poste. Validé par le chef, puis examiné par le Service santé qui rend un avis de reprise.",
+  "menu": [
+    {
+      "id": "questionnaire-reprise",
+      "label": "Questionnaire de reprise",
+      "icon": "user",
+      "category": "Santé",
+      "screen": "questionnaire-reprise-list"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "questionnaire-reprise-traitee": {
+      "label": "Demande traitée",
+      "entity": "QuestionnaireReprise",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "questionnaire-reprise-detail"
+    },
+    "questionnaire-reprise-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "QuestionnaireReprise",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "questionnaire-reprise-detail"
+    },
+    "questionnaire-acces-site-traitee": {
+      "label": "Demande traitée",
+      "entity": "QuestionnaireAccesSite",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "questionnaire-acces-site-detail"
+    },
+    "questionnaire-acces-site-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "QuestionnaireAccesSite",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "questionnaire-acces-site-detail"
+    },
+    "questionnaire-visiteur-traitee": {
+      "label": "Demande traitée",
+      "entity": "QuestionnaireVisiteur",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "questionnaire-visiteur-detail"
+    },
+    "questionnaire-visiteur-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "QuestionnaireVisiteur",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "questionnaire-visiteur-detail"
+    },
+    "visite-aptitude-traitee": {
+      "label": "Demande traitée",
+      "entity": "VisiteAptitude",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "visite-aptitude-detail"
+    },
+    "visite-aptitude-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "VisiteAptitude",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "visite-aptitude-detail"
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "formulaire-list",
+  "title": "Formulaires du catalogue",
+  "template": "list",
+  "entity": "Formulaire",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Administration",
+          "Formulaires"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Formulaires du catalogue",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouveau formulaire",
+              "operation": "create",
+              "screen": "formulaire-detail"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "icon": "download",
+              "content": "Exporter",
+              "operation": "export"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "code",
+          "libelle",
+          "famille",
+          "structureDestinataire.libelle",
+          "siteReserve",
+          "version",
+          "comporteTableau",
+          "actif"
+        ],
+        "sort": [
+          "code"
+        ],
+        "search": [
+          "libelle"
+        ],
+        "filters": [
+          "famille",
+          "actif"
+        ],
+        "screen": "formulaire-detail",
+        "paged": true,
+        "empty": "Aucun formulaire"
+      }
+    }
+  ]
+}

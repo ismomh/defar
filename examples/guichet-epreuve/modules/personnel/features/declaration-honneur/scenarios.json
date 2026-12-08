@@ -1,0 +1,60 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "non-certifiee",
+      "label": "Une déclaration sur l'honneur non certifiée est refusée",
+      "steps": [
+        {
+          "as": "agent-sud-1",
+          "create": "DeclarationHonneur",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-1"
+            },
+            "objetDeclaration": "NON_CUMUL",
+            "texteDeclaration": "Je déclare n'exercer aucune autre activité rémunérée.",
+            "certifie": false
+          },
+          "expect": {
+            "refused": "expr"
+          }
+        }
+      ]
+    },
+    {
+      "id": "chef-du-chef",
+      "label": "La déclaration d'un directeur est validée par le directeur général",
+      "steps": [
+        {
+          "as": "directeur-1",
+          "create": "DeclarationHonneur",
+          "name": "dh",
+          "with": {
+            "fiche": {
+              "ref": "fiche-directeur-1"
+            },
+            "objetDeclaration": "ABSENCE_CONFLIT",
+            "texteDeclaration": "Je déclare n'avoir aucun conflit d'intérêts.",
+            "certifie": true
+          },
+          "expect": {
+            "values": {
+              "faitLe": "2027-01-04"
+            }
+          }
+        },
+        {
+          "as": "directeur-1",
+          "transition": "soumettre",
+          "on": "dh",
+          "expect": {
+            "awaiting": [
+              "directeur-general"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

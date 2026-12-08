@@ -1,0 +1,99 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesAutorisationDepense": {
+      "label": "Mes autorisations de dépense",
+      "usage": "filter",
+      "entity": "AutorisationDepense",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderAutorisationDepense": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "AutorisationDepense",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesAutorisationDepense": {
+      "label": "Transmises au Service budget",
+      "usage": "filter",
+      "entity": "AutorisationDepense",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefAutorisationDepense": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "AutorisationDepense",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "soumissibleAutorisationDepense": {
+      "label": "Au moins une ligne chiffrée",
+      "usage": "condition",
+      "entity": "AutorisationDepense",
+      "description": "Une demande sans ligne (montant total nul) ne peut pas être soumise.",
+      "expr": {
+        ">": [
+          {
+            "var": "montantTotal"
+          },
+          0
+        ]
+      }
+    },
+    "depasseSeuilAutorisationDepense": {
+      "label": "Au-delà du seuil d'accord budgétaire",
+      "usage": "condition",
+      "entity": "AutorisationDepense",
+      "description": "Le montant total dépasse 1 000 000 : l'accord budgétaire est requis après la validation du chef.",
+      "expr": {
+        ">": [
+          {
+            "var": "montantTotal"
+          },
+          1000000
+        ]
+      }
+    }
+  }
+}

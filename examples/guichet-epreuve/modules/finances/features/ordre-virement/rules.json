@@ -1,0 +1,85 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesOrdreVirement": {
+      "label": "Mes ordres de virement",
+      "usage": "filter",
+      "entity": "OrdreVirement",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderOrdreVirement": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "OrdreVirement",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesOrdreVirement": {
+      "label": "Transmises au Service trésorerie",
+      "usage": "filter",
+      "entity": "OrdreVirement",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefOrdreVirement": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "OrdreVirement",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "soumissibleOrdreVirement": {
+      "label": "Au moins une ligne chiffrée",
+      "usage": "condition",
+      "entity": "OrdreVirement",
+      "description": "Une demande sans ligne (montant total nul) ne peut pas être soumise.",
+      "expr": {
+        ">": [
+          {
+            "var": "montantTotal"
+          },
+          0
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "specimen-list",
+  "title": "Registre des spécimens",
+  "template": "list",
+  "entity": "Specimen",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Administration",
+          "Spécimens de signature"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Registre des spécimens de signature",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Déposer un spécimen",
+              "operation": "create",
+              "screen": "specimen-detail"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "En vigueur",
+              "active": true,
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "titulaire.nomComplet",
+                      "titulaire.structure.libelle",
+                      "dateDepot",
+                      "deposant.nomComplet"
+                    ],
+                    "filter": "specimensEnVigueur",
+                    "sort": [
+                      "-dateDepot"
+                    ],
+                    "screen": "specimen-detail",
+                    "paged": true,
+                    "empty": "Aucun spécimen en vigueur"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Tous",
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "titulaire.nomComplet",
+                      "dateDepot",
+                      "actif",
+                      "observations"
+                    ],
+                    "sort": [
+                      "-dateDepot"
+                    ],
+                    "filters": [
+                      "actif"
+                    ],
+                    "screen": "specimen-detail",
+                    "paged": true,
+                    "empty": "Aucun spécimen"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "declaration-honneur",
+  "label": "Déclaration sur l'honneur",
+  "description": "Déclaration sur l'honneur d'un agent (non-cumul d'emplois, exactitude des informations, absence de conflit d'intérêts), validée par son chef puis enregistrée par le Service du personnel.",
+  "menu": [
+    {
+      "id": "declaration-honneur",
+      "label": "Déclaration sur l'honneur",
+      "icon": "edit",
+      "category": "Personnel",
+      "screen": "declaration-honneur-list"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "questionnaire-acces-site",
+  "label": "Questionnaire d'accès au site",
+  "description": "Questionnaire de santé rempli par l'agent avant d'accéder à un autre site que le sien : fièvre, contact récent, symptômes. Validé par le chef, puis enregistré par le Service santé.",
+  "menu": [
+    {
+      "id": "questionnaire-acces-site",
+      "label": "Accès au site",
+      "icon": "map-pin",
+      "category": "Santé",
+      "screen": "questionnaire-acces-site-list"
+    }
+  ]
+}

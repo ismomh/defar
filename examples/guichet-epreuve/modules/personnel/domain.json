@@ -1,0 +1,1096 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise au chef"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée par le chef"
+        },
+        {
+          "code": "EN_COURS",
+          "label": "En cours de traitement"
+        },
+        {
+          "code": "TRAITEE",
+          "label": "Traitée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    },
+    "ObjetDeclaration": {
+      "label": "Objet de la déclaration",
+      "values": [
+        {
+          "code": "NON_CUMUL",
+          "label": "Non-cumul d'emplois"
+        },
+        {
+          "code": "EXACTITUDE",
+          "label": "Exactitude des informations fournies"
+        },
+        {
+          "code": "ABSENCE_CONFLIT",
+          "label": "Absence de conflit d'intérêts"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre"
+        }
+      ]
+    },
+    "SituationMatrimoniale": {
+      "label": "Situation matrimoniale",
+      "values": [
+        {
+          "code": "CELIBATAIRE",
+          "label": "Célibataire"
+        },
+        {
+          "code": "MARIE",
+          "label": "Marié(e)"
+        },
+        {
+          "code": "DIVORCE",
+          "label": "Divorcé(e)"
+        },
+        {
+          "code": "VEUF",
+          "label": "Veuf ou veuve"
+        },
+        {
+          "code": "SEPARE",
+          "label": "Séparé(e)"
+        }
+      ]
+    },
+    "LienParente": {
+      "label": "Lien de parenté",
+      "values": [
+        {
+          "code": "CONJOINT",
+          "label": "Conjoint"
+        },
+        {
+          "code": "ENFANT",
+          "label": "Enfant"
+        },
+        {
+          "code": "ASCENDANT",
+          "label": "Ascendant"
+        }
+      ]
+    },
+    "MotifVoyage": {
+      "label": "Motif du voyage",
+      "values": [
+        {
+          "code": "CONGE_ANNUEL",
+          "label": "Congé annuel"
+        },
+        {
+          "code": "MISSION",
+          "label": "Mission"
+        },
+        {
+          "code": "EVENEMENT_FAMILIAL",
+          "label": "Événement familial"
+        }
+      ]
+    },
+    "ClasseTransport": {
+      "label": "Classe de transport",
+      "values": [
+        {
+          "code": "ECONOMIQUE",
+          "label": "Économique"
+        },
+        {
+          "code": "AFFAIRES",
+          "label": "Affaires"
+        }
+      ]
+    },
+    "QualiteVoyageur": {
+      "label": "Qualité du voyageur",
+      "values": [
+        {
+          "code": "AGENT",
+          "label": "Agent"
+        },
+        {
+          "code": "CONJOINT",
+          "label": "Conjoint"
+        },
+        {
+          "code": "ENFANT",
+          "label": "Enfant"
+        }
+      ]
+    },
+    "ObjetDesignation": {
+      "label": "Objet de la désignation",
+      "values": [
+        {
+          "code": "CAPITAL_DECES",
+          "label": "Capital décès"
+        },
+        {
+          "code": "EPARGNE",
+          "label": "Épargne salariale"
+        }
+      ]
+    },
+    "NiveauEtudes": {
+      "label": "Niveau d'études",
+      "values": [
+        {
+          "code": "BAC",
+          "label": "Baccalauréat"
+        },
+        {
+          "code": "LICENCE",
+          "label": "Licence"
+        },
+        {
+          "code": "MASTER",
+          "label": "Master"
+        },
+        {
+          "code": "DOCTORAT",
+          "label": "Doctorat"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "DeclarationHonneur": {
+      "label": {
+        "singular": "Déclaration sur l'honneur",
+        "plural": "Déclarations sur l'honneur"
+      },
+      "description": "Formulaire PER1. Déclaration sur l'honneur d'un agent (non-cumul d'emplois, exactitude des informations, absence de conflit d'intérêts), validée par son chef puis enregistrée par le Service du personnel.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Déclaration sur l'honneur et demandeur.",
+            "expr": {
+              "cat": [
+                "Déclaration sur l'honneur — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "objetDeclaration": {
+          "type": "enum",
+          "enum": "ObjetDeclaration",
+          "required": true,
+          "label": "Objet de la déclaration"
+        },
+        "texteDeclaration": {
+          "type": "text",
+          "multiline": true,
+          "required": true,
+          "maxLength": 2000,
+          "label": "Texte de la déclaration"
+        },
+        "faitLe": {
+          "type": "date",
+          "required": true,
+          "default": {
+            "expr": {
+              "today": []
+            }
+          },
+          "label": "Fait le"
+        },
+        "certifie": {
+          "type": "boolean",
+          "default": false,
+          "label": "Je certifie sur l'honneur l'exactitude de cette déclaration"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "La déclaration est certifiée sur l'honneur par son auteur.",
+          "expr": {
+            "==": [
+              {
+                "var": "certifie"
+              },
+              true
+            ]
+          },
+          "message": "La déclaration doit être certifiée sur l'honneur"
+        }
+      ]
+    },
+    "SituationFamille": {
+      "label": {
+        "singular": "Déclaration de situation de famille",
+        "plural": "Déclarations de situation de famille"
+      },
+      "description": "Formulaire PER2. Déclaration d'un changement de situation de famille (mariage, naissance, séparation…) avec la liste des membres de la famille, validée par le chef puis enregistrée par le Service du personnel.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Situation de famille et demandeur.",
+            "expr": {
+              "cat": [
+                "Situation de famille — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "situationMatrimoniale": {
+          "type": "enum",
+          "enum": "SituationMatrimoniale",
+          "required": true,
+          "label": "Situation matrimoniale"
+        },
+        "dateEvenement": {
+          "type": "date",
+          "required": true,
+          "label": "Date de l'événement",
+          "help": "Mariage, naissance, séparation…"
+        },
+        "nombreACharge": {
+          "type": "integer",
+          "label": "Personnes à charge",
+          "computed": {
+            "description": "Nombre de membres de la famille déclarés à charge.",
+            "expr": {
+              "reduce": [
+                {
+                  "filter": [
+                    {
+                      "var": "membres"
+                    },
+                    {
+                      "var": "aCharge"
+                    }
+                  ]
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    1
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        },
+        "membres": {
+          "kind": "oneToMany",
+          "target": "MembreFamille",
+          "composition": true,
+          "label": "Membres de la famille"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "MembreFamille": {
+      "label": {
+        "singular": "Membre de la famille",
+        "plural": "Membres de la famille"
+      },
+      "display": "nomComplet",
+      "attributes": {
+        "nomComplet": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Nom complet"
+        },
+        "lienParente": {
+          "type": "enum",
+          "enum": "LienParente",
+          "required": true,
+          "label": "Lien de parenté"
+        },
+        "dateNaissance": {
+          "type": "date",
+          "label": "Date de naissance"
+        },
+        "aCharge": {
+          "type": "boolean",
+          "default": false,
+          "label": "À charge"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "DemandeTitresTransport": {
+      "label": {
+        "singular": "Demande de titres de transport",
+        "plural": "Demandes de titres de transport"
+      },
+      "description": "Formulaire PER3. Demande de titres de transport pour l'agent et sa famille (congé annuel, mission, événement familial), validée par le chef puis traitée par le Service du personnel.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Titres de transport et demandeur.",
+            "expr": {
+              "cat": [
+                "Titres de transport — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "motifVoyage": {
+          "type": "enum",
+          "enum": "MotifVoyage",
+          "required": true,
+          "label": "Motif du voyage"
+        },
+        "lieuDepart": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Lieu de départ"
+        },
+        "lieuDestination": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Lieu de destination"
+        },
+        "dateDepart": {
+          "type": "date",
+          "required": true,
+          "label": "Date de départ"
+        },
+        "dateRetour": {
+          "type": "date",
+          "label": "Date de retour"
+        },
+        "classe": {
+          "type": "enum",
+          "enum": "ClasseTransport",
+          "default": "ECONOMIQUE",
+          "label": "Classe"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        },
+        "voyageurs": {
+          "kind": "oneToMany",
+          "target": "VoyageurTitre",
+          "composition": true,
+          "label": "Voyageurs"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "Le retour n'est pas antérieur au départ.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "dateRetour"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "dateRetour"
+                  },
+                  {
+                    "var": "dateDepart"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La date de retour ne peut pas précéder la date de départ"
+        }
+      ]
+    },
+    "VoyageurTitre": {
+      "label": {
+        "singular": "Voyageur",
+        "plural": "Voyageurs"
+      },
+      "display": "nomComplet",
+      "attributes": {
+        "nomComplet": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Nom complet"
+        },
+        "qualite": {
+          "type": "enum",
+          "enum": "QualiteVoyageur",
+          "required": true,
+          "label": "Qualité"
+        },
+        "dateNaissance": {
+          "type": "date",
+          "label": "Date de naissance"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "DesignationBeneficiaires": {
+      "label": {
+        "singular": "Désignation de bénéficiaires",
+        "plural": "Désignations de bénéficiaires"
+      },
+      "description": "Formulaire PER4. Désignation des bénéficiaires d'un capital décès ou d'une épargne salariale, avec leur quote-part, validée par le chef puis enregistrée par le Service du personnel.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Désignation de bénéficiaires et demandeur.",
+            "expr": {
+              "cat": [
+                "Désignation de bénéficiaires — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "objet": {
+          "type": "enum",
+          "enum": "ObjetDesignation",
+          "required": true,
+          "label": "Objet de la désignation"
+        },
+        "dateEffet": {
+          "type": "date",
+          "required": true,
+          "label": "Date d'effet"
+        },
+        "totalQuoteParts": {
+          "type": "decimal",
+          "scale": 2,
+          "label": "Total des quotes-parts (%)",
+          "computed": {
+            "description": "Somme des quotes-parts des bénéficiaires désignés.",
+            "expr": {
+              "reduce": [
+                {
+                  "map": [
+                    {
+                      "var": "beneficiaires"
+                    },
+                    {
+                      "var": "quotePart"
+                    }
+                  ]
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    {
+                      "var": "current"
+                    }
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        },
+        "beneficiaires": {
+          "kind": "oneToMany",
+          "target": "BeneficiaireDesigne",
+          "composition": true,
+          "label": "Bénéficiaires désignés"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "BeneficiaireDesigne": {
+      "label": {
+        "singular": "Bénéficiaire désigné",
+        "plural": "Bénéficiaires désignés"
+      },
+      "display": "nomComplet",
+      "attributes": {
+        "nomComplet": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Nom complet"
+        },
+        "lienParente": {
+          "type": "enum",
+          "enum": "LienParente",
+          "label": "Lien de parenté"
+        },
+        "dateNaissance": {
+          "type": "date",
+          "label": "Date de naissance"
+        },
+        "quotePart": {
+          "type": "decimal",
+          "scale": 2,
+          "required": true,
+          "label": "Quote-part (%)"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "between",
+          "field": "quotePart",
+          "min": 0,
+          "max": 100,
+          "message": "Une quote-part est comprise entre 0 et 100 %"
+        }
+      ],
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "ParcoursProfessionnel": {
+      "label": {
+        "singular": "Parcours académique et professionnel",
+        "plural": "Parcours académiques et professionnels"
+      },
+      "description": "Formulaire PER5. Mise à jour du parcours académique et professionnel d'un agent (diplômes, expériences, formations, langues), validée par le chef puis enregistrée par le Service du personnel. La pièce justificative porte le dernier diplôme.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Parcours et demandeur.",
+            "expr": {
+              "cat": [
+                "Parcours — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "niveauEtudes": {
+          "type": "enum",
+          "enum": "NiveauEtudes",
+          "required": true,
+          "label": "Niveau d'études"
+        },
+        "dernierDiplome": {
+          "type": "text",
+          "required": true,
+          "maxLength": 200,
+          "label": "Dernier diplôme obtenu"
+        },
+        "anneeObtention": {
+          "type": "integer",
+          "min": 1970,
+          "max": 2030,
+          "label": "Année d'obtention"
+        },
+        "etablissement": {
+          "type": "text",
+          "maxLength": 200,
+          "label": "Établissement"
+        },
+        "experiencesAnterieures": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Expériences antérieures"
+        },
+        "formationsSuivies": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Formations suivies"
+        },
+        "langues": {
+          "type": "text",
+          "maxLength": 200,
+          "label": "Langues pratiquées"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    }
+  }
+}

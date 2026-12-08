@@ -1,0 +1,80 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "usager": {
+      "label": "Usager du guichet",
+      "description": "Tout agent : consulte le catalogue des formulaires ouverts, sa propre fiche et son propre spécimen de signature.",
+      "features": [
+        "catalogue-formulaires",
+        "mon-dossier"
+      ],
+      "entities": {
+        "Formulaire": {
+          "access": "read",
+          "filter": {
+            "rule": "formulairesOuverts",
+            "description": "Seuls les formulaires ouverts à la saisie"
+          }
+        },
+        "FicheAgent": {
+          "access": "read",
+          "filter": {
+            "rule": "maFiche",
+            "description": "Sa propre fiche"
+          }
+        },
+        "Specimen": {
+          "access": "read",
+          "filter": {
+            "rule": "mesSpecimens",
+            "description": "Ses propres spécimens"
+          }
+        }
+      }
+    },
+    "gestionnaire-fiches": {
+      "label": "Gestionnaire des fiches agents",
+      "description": "Service du personnel : tient les fiches des agents (fonction, poste, dates, site).",
+      "features": [
+        "tenir-fiches"
+      ],
+      "entities": {
+        "FicheAgent": "write"
+      }
+    },
+    "registre": {
+      "label": "Teneur du registre des spécimens",
+      "description": "Service qui tient le registre : dépose, remplace et retire les spécimens de signature.",
+      "features": [
+        "registre-specimens"
+      ],
+      "entities": {
+        "Specimen": "write"
+      }
+    },
+    "administrateur": {
+      "label": "Administrateur du catalogue",
+      "description": "Tient le catalogue des formulaires : libellés, structure destinataire, site réservé, version.",
+      "features": [
+        "catalogue-formulaires",
+        "administrer-formulaires"
+      ],
+      "entities": {
+        "Formulaire": "write",
+        "FicheAgent": "read"
+      }
+    },
+    "pilote": {
+      "label": "Pilote du guichet",
+      "description": "Suit le catalogue et la répartition des agents par site.",
+      "features": [
+        "catalogue-formulaires",
+        "pilotage-guichet"
+      ],
+      "entities": {
+        "Formulaire": "read",
+        "FicheAgent": "read"
+      }
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "BadgeVisiteur",
+  "kind": "sample",
+  "description": "Demandes fictives du jeu d'essai (badge-visiteur).",
+  "rows": [
+    {
+      "_ref": "badge-visiteur-agent-est-2-soumise",
+      "demandeur": "AG-EST-2",
+      "siteVisite": "EST",
+      "dateVisite": "2027-01-12",
+      "heureArrivee": "09:00",
+      "heureDepart": "12:00",
+      "objetVisite": "Réunion de travail avec l'Organisme B.",
+      "visiteurs": [
+        {
+          "nomComplet": "Visiteur 1",
+          "organisme": "Organisme B"
+        },
+        {
+          "nomComplet": "Visiteur 2",
+          "organisme": "Organisme B"
+        }
+      ],
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-22"
+    },
+    {
+      "_ref": "badge-visiteur-agent-sud-1-traitee",
+      "demandeur": "AG-SUD-1",
+      "siteVisite": "SUD",
+      "dateVisite": "2026-12-15",
+      "heureArrivee": "08:30",
+      "heureDepart": "17:00",
+      "objetVisite": "Audit des installations par l'Établissement A.",
+      "numeroBadges": "BDG-00012, BDG-00013",
+      "visiteurs": [
+        {
+          "nomComplet": "Visiteur 3",
+          "organisme": "Établissement A",
+          "pieceIdentiteVerifiee": true
+        },
+        {
+          "nomComplet": "Visiteur 4",
+          "organisme": "Établissement A",
+          "pieceIdentiteVerifiee": true
+        }
+      ],
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-05",
+      "agentTraitant": "CH-SECU-SUD",
+      "observations": "Badges remis à l'accueil du Site Sud.",
+      "dateTraitement": "2026-12-12"
+    },
+    {
+      "_ref": "badge-visiteur-agent-nord-2-en-cours",
+      "demandeur": "AG-NORD-2",
+      "siteVisite": "NORD",
+      "dateVisite": "2027-01-07",
+      "heureArrivee": "14:00",
+      "heureDepart": "16:00",
+      "objetVisite": "Présentation d'un équipement par le Fournisseur A.",
+      "visiteurs": [
+        {
+          "nomComplet": "Visiteur 5",
+          "organisme": "Fournisseur A"
+        }
+      ],
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-16",
+      "agentTraitant": "CH-SECU-NORD",
+      "observations": "Badges en préparation."
+    },
+    {
+      "_ref": "badge-visiteur-chef-site-est-refusee",
+      "demandeur": "CH-EST",
+      "siteVisite": "EST",
+      "dateVisite": "2026-12-18",
+      "heureArrivee": "10:00",
+      "heureDepart": "11:00",
+      "objetVisite": "Visite de courtoisie de l'Organisme C.",
+      "visiteurs": [
+        {
+          "nomComplet": "Visiteur 6",
+          "organisme": "Organisme C"
+        }
+      ],
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-09",
+      "motifRefus": "Visite à reprogrammer : la salle de réunion n'est pas disponible ce jour-là."
+    }
+  ]
+}

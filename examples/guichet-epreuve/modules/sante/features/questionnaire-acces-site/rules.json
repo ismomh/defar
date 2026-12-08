@@ -1,0 +1,94 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesQuestionnaireAccesSite": {
+      "label": "Mes questionnaires d'accès au site",
+      "usage": "filter",
+      "entity": "QuestionnaireAccesSite",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderQuestionnaireAccesSite": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "QuestionnaireAccesSite",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesQuestionnaireAccesSite": {
+      "label": "Transmises au Service santé",
+      "usage": "filter",
+      "entity": "QuestionnaireAccesSite",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefQuestionnaireAccesSite": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "QuestionnaireAccesSite",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "sansRisqueQuestionnaireAccesSite": {
+      "label": "Aucun signe de risque déclaré",
+      "usage": "condition",
+      "entity": "QuestionnaireAccesSite",
+      "description": "Ni fièvre, ni contact récent, ni autre symptôme : l'accès pourra être confirmé dès la validation.",
+      "expr": {
+        "!": [
+          {
+            "or": [
+              {
+                "var": "fievre"
+              },
+              {
+                "var": "contactRecent"
+              },
+              {
+                "var": "symptomes"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

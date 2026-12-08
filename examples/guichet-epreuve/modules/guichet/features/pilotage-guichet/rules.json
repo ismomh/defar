@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "formulairesReserves": {
+      "label": "Formulaires réservés à un site",
+      "usage": "filter",
+      "entity": "Formulaire",
+      "expr": {
+        "!!": [
+          {
+            "var": "siteReserve"
+          }
+        ]
+      }
+    },
+    "formulairesATableau": {
+      "label": "Formulaires à tableau",
+      "usage": "filter",
+      "entity": "Formulaire",
+      "expr": {
+        "==": [
+          {
+            "var": "comporteTableau"
+          },
+          true
+        ]
+      }
+    }
+  }
+}

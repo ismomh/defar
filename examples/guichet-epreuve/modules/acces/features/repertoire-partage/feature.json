@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "repertoire-partage",
+  "label": "Accès à un répertoire partagé",
+  "description": "Demande d'ouverture de droits sur un répertoire partagé du réseau interne, validée par le chef puis traitée par le Service sécurité.",
+  "menu": [
+    {
+      "id": "repertoire-partage",
+      "label": "Répertoire partagé",
+      "icon": "folder",
+      "category": "Accès",
+      "screen": "repertoire-partage-list"
+    }
+  ]
+}

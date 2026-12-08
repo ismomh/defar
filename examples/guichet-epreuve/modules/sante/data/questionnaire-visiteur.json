@@ -1,0 +1,89 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "QuestionnaireVisiteur",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "questionnaire-visiteur-agent-sud-1-soumise",
+      "demandeur": "AG-SUD-1",
+      "siteVisite": "SUD",
+      "dateVisite": "2027-01-13",
+      "objetVisite": "Réunion de lancement avec l'Organisme B",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-29",
+      "visiteurs": [
+        {
+          "nomComplet": "Visiteur 1",
+          "organisme": "Organisme B",
+          "fievre": false,
+          "contactRecent": false
+        },
+        {
+          "nomComplet": "Visiteur 2",
+          "organisme": "Organisme B",
+          "fievre": false,
+          "contactRecent": false
+        }
+      ]
+    },
+    {
+      "_ref": "questionnaire-visiteur-agent-nord-1-traitee",
+      "demandeur": "AG-NORD-1",
+      "siteVisite": "NORD",
+      "dateVisite": "2026-12-17",
+      "objetVisite": "Maintenance des équipements par l'Établissement A",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-08",
+      "agentTraitant": "RS-1",
+      "observations": "Visiteurs enregistrés, aucune réserve.",
+      "dateTraitement": "2026-12-12",
+      "visiteurs": [
+        {
+          "nomComplet": "Visiteur 3",
+          "organisme": "Établissement A",
+          "fievre": false,
+          "contactRecent": false
+        },
+        {
+          "nomComplet": "Visiteur 4",
+          "organisme": "Établissement A",
+          "fievre": false,
+          "contactRecent": false
+        }
+      ]
+    },
+    {
+      "_ref": "questionnaire-visiteur-agent-logistique-est-en-cours",
+      "demandeur": "AL-EST",
+      "siteVisite": "EST",
+      "dateVisite": "2027-01-08",
+      "objetVisite": "Livraison et installation de mobilier",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-21",
+      "agentTraitant": "CH-SANTE",
+      "observations": "Contact récent déclaré pour un visiteur : appel prévu avant la visite.",
+      "visiteurs": [
+        {
+          "nomComplet": "Visiteur 5",
+          "organisme": "Établissement B",
+          "fievre": false,
+          "contactRecent": true
+        }
+      ]
+    },
+    {
+      "_ref": "questionnaire-visiteur-agent-est-2-brouillon",
+      "demandeur": "AG-EST-2",
+      "siteVisite": "EST",
+      "dateVisite": "2027-01-21",
+      "objetVisite": "Entretien de recrutement",
+      "visiteurs": [
+        {
+          "nomComplet": "Visiteur 6",
+          "fievre": false,
+          "contactRecent": false
+        }
+      ]
+    }
+  ]
+}

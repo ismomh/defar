@@ -1,0 +1,98 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesParcoursProfessionnel": {
+      "label": "Mes parcours académiques et professionnels",
+      "usage": "filter",
+      "entity": "ParcoursProfessionnel",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderParcoursProfessionnel": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "ParcoursProfessionnel",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesParcoursProfessionnel": {
+      "label": "Transmises au Service du personnel",
+      "usage": "filter",
+      "entity": "ParcoursProfessionnel",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefParcoursProfessionnel": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "ParcoursProfessionnel",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "ficheDuDemandeurParcoursProfessionnel": {
+      "label": "La fiche est celle du demandeur",
+      "usage": "validation",
+      "entity": "ParcoursProfessionnel",
+      "expr": {
+        "or": [
+          {
+            "!": [
+              {
+                "var": "fiche"
+              }
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "fiche.agent.matricule"
+              },
+              {
+                "var": "demandeur.matricule"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "La fiche choisie n'est pas celle du demandeur"
+    }
+  }
+}

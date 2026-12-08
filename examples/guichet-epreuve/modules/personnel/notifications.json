@@ -1,0 +1,105 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "declaration-honneur-traitee": {
+      "label": "Déclaration sur l'honneur : demande traitée",
+      "entity": "DeclarationHonneur",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "declaration-honneur-detail"
+    },
+    "declaration-honneur-rejetee": {
+      "label": "Déclaration sur l'honneur : demande rejetée",
+      "entity": "DeclarationHonneur",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "declaration-honneur-detail"
+    },
+    "situation-famille-traitee": {
+      "label": "Situation de famille : demande traitée",
+      "entity": "SituationFamille",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "situation-famille-detail"
+    },
+    "situation-famille-rejetee": {
+      "label": "Situation de famille : demande rejetée",
+      "entity": "SituationFamille",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "situation-famille-detail"
+    },
+    "titres-transport-traitee": {
+      "label": "Titres de transport : demande traitée",
+      "entity": "DemandeTitresTransport",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "titres-transport-detail"
+    },
+    "titres-transport-rejetee": {
+      "label": "Titres de transport : demande rejetée",
+      "entity": "DemandeTitresTransport",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "titres-transport-detail"
+    },
+    "designation-beneficiaires-traitee": {
+      "label": "Désignation de bénéficiaires : demande traitée",
+      "entity": "DesignationBeneficiaires",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "designation-beneficiaires-detail"
+    },
+    "designation-beneficiaires-rejetee": {
+      "label": "Désignation de bénéficiaires : demande rejetée",
+      "entity": "DesignationBeneficiaires",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "designation-beneficiaires-detail"
+    },
+    "parcours-professionnel-traitee": {
+      "label": "Parcours : demande traitée",
+      "entity": "ParcoursProfessionnel",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "parcours-professionnel-detail"
+    },
+    "parcours-professionnel-rejetee": {
+      "label": "Parcours : demande rejetée",
+      "entity": "ParcoursProfessionnel",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "parcours-professionnel-detail"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "VersementEspeces",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "versement-especes-agent-logistique-nord-brouillon",
+      "demandeur": "AL-NORD",
+      "dateVersement": "2027-01-04",
+      "montant": 75000,
+      "origineFonds": "CAISSE_SERVICE",
+      "compteCredite": "FICTIF-100004"
+    },
+    {
+      "_ref": "versement-especes-agent-est-1-validee",
+      "demandeur": "AG-EST-1",
+      "dateVersement": "2026-12-21",
+      "montant": 32000,
+      "origineFonds": "AUTRE",
+      "precisionOrigine": "Remboursement d'un trop-perçu de frais de mission",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-21"
+    },
+    {
+      "_ref": "versement-especes-agent-sud-2-traitee",
+      "demandeur": "AG-SUD-2",
+      "dateVersement": "2026-12-11",
+      "montant": 140000,
+      "origineFonds": "REGIE",
+      "compteCredite": "FICTIF-100002",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-11",
+      "agentTraitant": "GF-1",
+      "observations": "Versement rapproché du relevé de caisse.",
+      "dateTraitement": "2026-12-14"
+    }
+  ]
+}

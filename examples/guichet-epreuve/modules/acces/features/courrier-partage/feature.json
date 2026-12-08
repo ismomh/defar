@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "courrier-partage",
+  "label": "Accès à un courrier partagé",
+  "description": "Demande d'accès à une boîte de courrier électronique partagée, validée par le chef puis traitée par le Service sécurité.",
+  "menu": [
+    {
+      "id": "courrier-partage",
+      "label": "Courrier partagé",
+      "icon": "mail",
+      "category": "Accès",
+      "screen": "courrier-partage-list"
+    }
+  ]
+}

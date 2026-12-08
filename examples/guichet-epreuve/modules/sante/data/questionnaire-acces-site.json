@@ -1,0 +1,51 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "QuestionnaireAccesSite",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "questionnaire-acces-site-agent-nord-2-soumise",
+      "demandeur": "AG-NORD-2",
+      "siteVisite": "SUD",
+      "dateAcces": "2027-01-12",
+      "fievre": false,
+      "contactRecent": false,
+      "symptomes": false,
+      "motif": "Réunion de coordination au Site Sud.",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-30"
+    },
+    {
+      "_ref": "questionnaire-acces-site-agent-est-1-validee",
+      "demandeur": "AG-EST-1",
+      "siteVisite": "NORD",
+      "dateAcces": "2027-01-07",
+      "fievre": false,
+      "contactRecent": true,
+      "symptomes": false,
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-22"
+    },
+    {
+      "_ref": "questionnaire-acces-site-agent-sud-2-refusee",
+      "demandeur": "AG-SUD-2",
+      "siteVisite": "EST",
+      "dateAcces": "2026-12-18",
+      "fievre": false,
+      "contactRecent": false,
+      "symptomes": false,
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-11",
+      "motifRefus": "Déplacement au Site Est reporté : la réunion a lieu à distance."
+    },
+    {
+      "_ref": "questionnaire-acces-site-gestionnaire-personnel-nord-brouillon",
+      "demandeur": "GP-NORD",
+      "siteVisite": "EST",
+      "dateAcces": "2027-01-20",
+      "fievre": false,
+      "contactRecent": false,
+      "symptomes": false
+    }
+  ]
+}

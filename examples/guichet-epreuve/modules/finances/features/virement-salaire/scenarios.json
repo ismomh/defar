@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "rejet-par-la-tresorerie",
+      "label": "Une demande de virement de salaire en cours est rejetée par la trésorerie ; le nouveau compte doit différer de l'ancien",
+      "steps": [
+        {
+          "as": "gestionnaire-finances-1",
+          "transition": "rejeter",
+          "on": "virement-salaire-agent-est-2-en-cours",
+          "with": {
+            "motifRefus": "Le relevé d'identité du compte ne porte pas le nom de l'agent."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-2",
+                "template": "virement-salaire-rejetee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "create": "VirementSalaire",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-1"
+            },
+            "etablissement": "Établissement A",
+            "nouveauCompte": "FICTIF-300050",
+            "ancienCompte": "FICTIF-300050",
+            "dateEffet": "2027-02-01"
+          },
+          "expect": {
+            "refused": "xx-code"
+          }
+        }
+      ]
+    }
+  ]
+}

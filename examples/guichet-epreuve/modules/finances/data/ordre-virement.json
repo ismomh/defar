@@ -1,0 +1,85 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "OrdreVirement",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "ordre-virement-agent-nord-1-brouillon",
+      "demandeur": "AG-NORD-1",
+      "compteDebite": "FICTIF-100001",
+      "dateExecution": "2027-01-15",
+      "motif": "Règlement de prestations de l'antenne du Site Nord.",
+      "lignes": [
+        {
+          "beneficiaire": "Établissement A",
+          "compteBeneficiaire": "FICTIF-200001",
+          "montant": 180000,
+          "libelleOperation": "Prestation de nettoyage"
+        },
+        {
+          "beneficiaire": "Établissement B",
+          "compteBeneficiaire": "FICTIF-200002",
+          "montant": 95000,
+          "libelleOperation": "Fournitures"
+        }
+      ]
+    },
+    {
+      "_ref": "ordre-virement-agent-sud-1-soumise",
+      "demandeur": "AG-SUD-1",
+      "compteDebite": "FICTIF-100002",
+      "dateExecution": "2027-01-10",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-18",
+      "lignes": [
+        {
+          "beneficiaire": "Établissement C",
+          "compteBeneficiaire": "FICTIF-200003",
+          "montant": 420000,
+          "libelleOperation": "Maintenance des équipements"
+        }
+      ]
+    },
+    {
+      "_ref": "ordre-virement-agent-est-1-traitee",
+      "demandeur": "AG-EST-1",
+      "compteDebite": "FICTIF-100003",
+      "dateExecution": "2026-12-20",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-08",
+      "agentTraitant": "GF-1",
+      "observations": "Virements exécutés le 20 décembre 2026.",
+      "dateTraitement": "2026-12-20",
+      "lignes": [
+        {
+          "beneficiaire": "Établissement A",
+          "compteBeneficiaire": "FICTIF-200001",
+          "montant": 60000,
+          "libelleOperation": "Abonnement annuel"
+        },
+        {
+          "beneficiaire": "Organisme B",
+          "compteBeneficiaire": "FICTIF-200004",
+          "montant": 35000,
+          "libelleOperation": "Cotisation"
+        }
+      ]
+    },
+    {
+      "_ref": "ordre-virement-agent-nord-2-refusee",
+      "demandeur": "AG-NORD-2",
+      "compteDebite": "FICTIF-100001",
+      "dateExecution": "2026-12-22",
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-10",
+      "motifRefus": "Le bon de commande correspondant n'est pas joint.",
+      "lignes": [
+        {
+          "beneficiaire": "Établissement D",
+          "compteBeneficiaire": "FICTIF-200005",
+          "montant": 150000
+        }
+      ]
+    }
+  ]
+}

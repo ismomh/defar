@@ -1,0 +1,1384 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "directeur-general": {
+      "label": "Directeur général (agent A004 du jeu d'essai de rh-socle)",
+      "login": "A004",
+      "roles": [
+        "agent",
+        "responsable-structure"
+      ]
+    },
+    "directeur-1": {
+      "label": "Directeur 1",
+      "login": "DIR-1",
+      "roles": [
+        "agent",
+        "responsable-structure"
+      ]
+    },
+    "directeur-2": {
+      "label": "Directeur 2",
+      "login": "DIR-2",
+      "roles": [
+        "agent",
+        "responsable-structure"
+      ]
+    },
+    "directeur-3": {
+      "label": "Directeur 3",
+      "login": "DIR-3",
+      "roles": [
+        "agent",
+        "responsable-structure"
+      ]
+    },
+    "chef-personnel": {
+      "label": "Chef du Service du personnel",
+      "login": "CH-PERS",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "gestionnaire-personnel"
+      ]
+    },
+    "gestionnaire-personnel-1": {
+      "label": "Gestionnaire personnel 1",
+      "login": "GP-1",
+      "roles": [
+        "agent",
+        "gestionnaire-personnel"
+      ]
+    },
+    "chef-sante": {
+      "label": "Chef du Service santé",
+      "login": "CH-SANTE",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "referent-sante"
+      ]
+    },
+    "referent-sante-1": {
+      "label": "Référent santé 1",
+      "login": "RS-1",
+      "roles": [
+        "agent",
+        "referent-sante"
+      ]
+    },
+    "chef-logistique": {
+      "label": "Chef du Service logistique et moyens",
+      "login": "CH-LOGI",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "agent-traitant"
+      ]
+    },
+    "agent-logistique-1": {
+      "label": "Agent logistique 1",
+      "login": "AL-1",
+      "roles": [
+        "agent",
+        "agent-traitant"
+      ]
+    },
+    "chef-securite": {
+      "label": "Chef du Service sécurité",
+      "login": "CH-SECU",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "chef-securite",
+        "agent-traitant"
+      ]
+    },
+    "agent-securite-1": {
+      "label": "Agent sécurité 1",
+      "login": "AS-1",
+      "roles": [
+        "agent",
+        "agent-traitant"
+      ]
+    },
+    "chef-budget": {
+      "label": "Chef du Service budget",
+      "login": "CH-BUDG",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "responsable-budget",
+        "gestionnaire-finances"
+      ]
+    },
+    "chef-tresorerie": {
+      "label": "Chef du Service trésorerie",
+      "login": "CH-TRES",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "gestionnaire-finances"
+      ]
+    },
+    "gestionnaire-finances-1": {
+      "label": "Gestionnaire finances 1",
+      "login": "GF-1",
+      "roles": [
+        "agent",
+        "gestionnaire-finances"
+      ]
+    },
+    "chef-cartes": {
+      "label": "Chef du Service cartes",
+      "login": "CH-CART",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "agent-traitant"
+      ]
+    },
+    "agent-cartes-1": {
+      "label": "Agent cartes 1",
+      "login": "AC-1",
+      "roles": [
+        "agent",
+        "agent-traitant"
+      ]
+    },
+    "chef-controle": {
+      "label": "Chef du Service contrôle",
+      "login": "CH-CTRL",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "controleur"
+      ]
+    },
+    "controleur-1": {
+      "label": "Contrôleur 1",
+      "login": "CT-1",
+      "roles": [
+        "agent",
+        "controleur"
+      ]
+    },
+    "administrateur": {
+      "label": "Administrateur du guichet",
+      "login": "ADM-1",
+      "roles": [
+        "agent",
+        "administrateur-guichet"
+      ]
+    },
+    "pilote": {
+      "label": "Pilote du guichet",
+      "login": "PIL-1",
+      "roles": [
+        "agent",
+        "pilotage"
+      ]
+    },
+    "chef-site-nord": {
+      "label": "Chef du Site Nord",
+      "login": "CH-NORD",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "agent-site-nord"
+      ]
+    },
+    "agent-nord-1": {
+      "label": "Agent Nord 1",
+      "login": "AG-NORD-1",
+      "roles": [
+        "agent",
+        "agent-site-nord"
+      ]
+    },
+    "agent-nord-2": {
+      "label": "Agent Nord 2",
+      "login": "AG-NORD-2",
+      "roles": [
+        "agent",
+        "agent-site-nord"
+      ]
+    },
+    "gestionnaire-personnel-nord": {
+      "label": "Gestionnaire personnel Nord",
+      "login": "GP-NORD",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "gestionnaire-personnel",
+        "agent-site-nord"
+      ]
+    },
+    "agent-logistique-nord": {
+      "label": "Agent logistique Nord",
+      "login": "AL-NORD",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "agent-traitant",
+        "agent-site-nord"
+      ]
+    },
+    "chef-securite-nord": {
+      "label": "Chef sécurité Nord",
+      "login": "CH-SECU-NORD",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "chef-securite",
+        "agent-traitant",
+        "agent-site-nord"
+      ]
+    },
+    "chef-site-sud": {
+      "label": "Chef du Site Sud",
+      "login": "CH-SUD",
+      "roles": [
+        "agent",
+        "responsable-structure"
+      ]
+    },
+    "agent-sud-1": {
+      "label": "Agent Sud 1",
+      "login": "AG-SUD-1",
+      "roles": [
+        "agent"
+      ]
+    },
+    "agent-sud-2": {
+      "label": "Agent Sud 2",
+      "login": "AG-SUD-2",
+      "roles": [
+        "agent"
+      ]
+    },
+    "gestionnaire-personnel-sud": {
+      "label": "Gestionnaire personnel Sud",
+      "login": "GP-SUD",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "gestionnaire-personnel"
+      ]
+    },
+    "agent-logistique-sud": {
+      "label": "Agent logistique Sud",
+      "login": "AL-SUD",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "agent-traitant"
+      ]
+    },
+    "chef-securite-sud": {
+      "label": "Chef sécurité Sud",
+      "login": "CH-SECU-SUD",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "chef-securite",
+        "agent-traitant"
+      ]
+    },
+    "chef-site-est": {
+      "label": "Chef du Site Est",
+      "login": "CH-EST",
+      "roles": [
+        "agent",
+        "responsable-structure"
+      ]
+    },
+    "agent-est-1": {
+      "label": "Agent Est 1",
+      "login": "AG-EST-1",
+      "roles": [
+        "agent"
+      ]
+    },
+    "agent-est-2": {
+      "label": "Agent Est 2",
+      "login": "AG-EST-2",
+      "roles": [
+        "agent"
+      ]
+    },
+    "gestionnaire-personnel-est": {
+      "label": "Gestionnaire personnel Est",
+      "login": "GP-EST",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "gestionnaire-personnel"
+      ]
+    },
+    "agent-logistique-est": {
+      "label": "Agent logistique Est",
+      "login": "AL-EST",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "agent-traitant"
+      ]
+    },
+    "chef-securite-est": {
+      "label": "Chef sécurité Est",
+      "login": "CH-SECU-EST",
+      "roles": [
+        "agent",
+        "responsable-structure",
+        "chef-securite",
+        "agent-traitant"
+      ]
+    }
+  },
+  "data": [
+    {
+      "description": "Structures fictives du guichet : trois directions et leurs services, deux services rattachés à la Direction générale (DG, du jeu d'essai de rh-socle), trois sites et une antenne personnel, logistique et sécurité par site.",
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "DIR1",
+          "libelle": "Direction 1",
+          "parent": "DG",
+          "responsable": "DIR-1"
+        },
+        {
+          "code": "PERS",
+          "libelle": "Service du personnel",
+          "parent": "DIR1",
+          "responsable": "CH-PERS"
+        },
+        {
+          "code": "SANTE",
+          "libelle": "Service santé",
+          "parent": "DIR1",
+          "responsable": "CH-SANTE"
+        },
+        {
+          "code": "DIR2",
+          "libelle": "Direction 2",
+          "parent": "DG",
+          "responsable": "DIR-2"
+        },
+        {
+          "code": "LOGI",
+          "libelle": "Service logistique et moyens",
+          "parent": "DIR2",
+          "responsable": "CH-LOGI"
+        },
+        {
+          "code": "SECU",
+          "libelle": "Service sécurité",
+          "parent": "DIR2",
+          "responsable": "CH-SECU"
+        },
+        {
+          "code": "DIR3",
+          "libelle": "Direction 3",
+          "parent": "DG",
+          "responsable": "DIR-3"
+        },
+        {
+          "code": "BUDG",
+          "libelle": "Service budget",
+          "parent": "DIR3",
+          "responsable": "CH-BUDG"
+        },
+        {
+          "code": "TRES",
+          "libelle": "Service trésorerie",
+          "parent": "DIR3",
+          "responsable": "CH-TRES"
+        },
+        {
+          "code": "CART",
+          "libelle": "Service cartes",
+          "parent": "DG",
+          "responsable": "CH-CART"
+        },
+        {
+          "code": "CTRL",
+          "libelle": "Service contrôle",
+          "parent": "DG",
+          "responsable": "CH-CTRL"
+        },
+        {
+          "code": "SITE-NORD",
+          "libelle": "Site Nord",
+          "parent": "DG",
+          "responsable": "CH-NORD"
+        },
+        {
+          "code": "PERS-NORD",
+          "libelle": "Antenne personnel Nord",
+          "parent": "SITE-NORD",
+          "responsable": "GP-NORD"
+        },
+        {
+          "code": "LOGI-NORD",
+          "libelle": "Antenne logistique Nord",
+          "parent": "SITE-NORD",
+          "responsable": "AL-NORD"
+        },
+        {
+          "code": "SECU-NORD",
+          "libelle": "Antenne sécurité Nord",
+          "parent": "SITE-NORD",
+          "responsable": "CH-SECU-NORD"
+        },
+        {
+          "code": "SITE-SUD",
+          "libelle": "Site Sud",
+          "parent": "DG",
+          "responsable": "CH-SUD"
+        },
+        {
+          "code": "PERS-SUD",
+          "libelle": "Antenne personnel Sud",
+          "parent": "SITE-SUD",
+          "responsable": "GP-SUD"
+        },
+        {
+          "code": "LOGI-SUD",
+          "libelle": "Antenne logistique Sud",
+          "parent": "SITE-SUD",
+          "responsable": "AL-SUD"
+        },
+        {
+          "code": "SECU-SUD",
+          "libelle": "Antenne sécurité Sud",
+          "parent": "SITE-SUD",
+          "responsable": "CH-SECU-SUD"
+        },
+        {
+          "code": "SITE-EST",
+          "libelle": "Site Est",
+          "parent": "DG",
+          "responsable": "CH-EST"
+        },
+        {
+          "code": "PERS-EST",
+          "libelle": "Antenne personnel Est",
+          "parent": "SITE-EST",
+          "responsable": "GP-EST"
+        },
+        {
+          "code": "LOGI-EST",
+          "libelle": "Antenne logistique Est",
+          "parent": "SITE-EST",
+          "responsable": "AL-EST"
+        },
+        {
+          "code": "SECU-EST",
+          "libelle": "Antenne sécurité Est",
+          "parent": "SITE-EST",
+          "responsable": "CH-SECU-EST"
+        }
+      ]
+    },
+    {
+      "description": "Agents fictifs, désignés par leur fonction.",
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "DIR-1",
+          "nomComplet": "Directeur 1",
+          "email": "directeur.1@exemple.test",
+          "structure": "DIR1"
+        },
+        {
+          "matricule": "DIR-2",
+          "nomComplet": "Directeur 2",
+          "email": "directeur.2@exemple.test",
+          "structure": "DIR2"
+        },
+        {
+          "matricule": "DIR-3",
+          "nomComplet": "Directeur 3",
+          "email": "directeur.3@exemple.test",
+          "structure": "DIR3"
+        },
+        {
+          "matricule": "CH-PERS",
+          "nomComplet": "Chef du Service du personnel",
+          "email": "chef.personnel@exemple.test",
+          "structure": "PERS"
+        },
+        {
+          "matricule": "GP-1",
+          "nomComplet": "Gestionnaire personnel 1",
+          "email": "gestionnaire.personnel.1@exemple.test",
+          "structure": "PERS"
+        },
+        {
+          "matricule": "CH-SANTE",
+          "nomComplet": "Chef du Service santé",
+          "email": "chef.sante@exemple.test",
+          "structure": "SANTE"
+        },
+        {
+          "matricule": "RS-1",
+          "nomComplet": "Référent santé 1",
+          "email": "referent.sante.1@exemple.test",
+          "structure": "SANTE"
+        },
+        {
+          "matricule": "CH-LOGI",
+          "nomComplet": "Chef du Service logistique et moyens",
+          "email": "chef.logistique@exemple.test",
+          "structure": "LOGI"
+        },
+        {
+          "matricule": "AL-1",
+          "nomComplet": "Agent logistique 1",
+          "email": "agent.logistique.1@exemple.test",
+          "structure": "LOGI"
+        },
+        {
+          "matricule": "CH-SECU",
+          "nomComplet": "Chef du Service sécurité",
+          "email": "chef.securite@exemple.test",
+          "structure": "SECU"
+        },
+        {
+          "matricule": "AS-1",
+          "nomComplet": "Agent sécurité 1",
+          "email": "agent.securite.1@exemple.test",
+          "structure": "SECU"
+        },
+        {
+          "matricule": "CH-BUDG",
+          "nomComplet": "Chef du Service budget",
+          "email": "chef.budget@exemple.test",
+          "structure": "BUDG"
+        },
+        {
+          "matricule": "CH-TRES",
+          "nomComplet": "Chef du Service trésorerie",
+          "email": "chef.tresorerie@exemple.test",
+          "structure": "TRES"
+        },
+        {
+          "matricule": "GF-1",
+          "nomComplet": "Gestionnaire finances 1",
+          "email": "gestionnaire.finances.1@exemple.test",
+          "structure": "TRES"
+        },
+        {
+          "matricule": "CH-CART",
+          "nomComplet": "Chef du Service cartes",
+          "email": "chef.cartes@exemple.test",
+          "structure": "CART"
+        },
+        {
+          "matricule": "AC-1",
+          "nomComplet": "Agent cartes 1",
+          "email": "agent.cartes.1@exemple.test",
+          "structure": "CART"
+        },
+        {
+          "matricule": "CH-CTRL",
+          "nomComplet": "Chef du Service contrôle",
+          "email": "chef.controle@exemple.test",
+          "structure": "CTRL"
+        },
+        {
+          "matricule": "CT-1",
+          "nomComplet": "Contrôleur 1",
+          "email": "controleur.1@exemple.test",
+          "structure": "CTRL"
+        },
+        {
+          "matricule": "ADM-1",
+          "nomComplet": "Administrateur du guichet",
+          "email": "administrateur@exemple.test",
+          "structure": "DG"
+        },
+        {
+          "matricule": "PIL-1",
+          "nomComplet": "Pilote du guichet",
+          "email": "pilote@exemple.test",
+          "structure": "DG"
+        },
+        {
+          "matricule": "CH-NORD",
+          "nomComplet": "Chef du Site Nord",
+          "email": "chef.site.nord@exemple.test",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "AG-NORD-1",
+          "nomComplet": "Agent Nord 1",
+          "email": "agent.nord.1@exemple.test",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "AG-NORD-2",
+          "nomComplet": "Agent Nord 2",
+          "email": "agent.nord.2@exemple.test",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "GP-NORD",
+          "nomComplet": "Gestionnaire personnel Nord",
+          "email": "gestionnaire.personnel.nord@exemple.test",
+          "structure": "PERS-NORD"
+        },
+        {
+          "matricule": "AL-NORD",
+          "nomComplet": "Agent logistique Nord",
+          "email": "agent.logistique.nord@exemple.test",
+          "structure": "LOGI-NORD"
+        },
+        {
+          "matricule": "CH-SECU-NORD",
+          "nomComplet": "Chef sécurité Nord",
+          "email": "chef.securite.nord@exemple.test",
+          "structure": "SECU-NORD"
+        },
+        {
+          "matricule": "CH-SUD",
+          "nomComplet": "Chef du Site Sud",
+          "email": "chef.site.sud@exemple.test",
+          "structure": "SITE-SUD"
+        },
+        {
+          "matricule": "AG-SUD-1",
+          "nomComplet": "Agent Sud 1",
+          "email": "agent.sud.1@exemple.test",
+          "structure": "SITE-SUD"
+        },
+        {
+          "matricule": "AG-SUD-2",
+          "nomComplet": "Agent Sud 2",
+          "email": "agent.sud.2@exemple.test",
+          "structure": "SITE-SUD"
+        },
+        {
+          "matricule": "GP-SUD",
+          "nomComplet": "Gestionnaire personnel Sud",
+          "email": "gestionnaire.personnel.sud@exemple.test",
+          "structure": "PERS-SUD"
+        },
+        {
+          "matricule": "AL-SUD",
+          "nomComplet": "Agent logistique Sud",
+          "email": "agent.logistique.sud@exemple.test",
+          "structure": "LOGI-SUD"
+        },
+        {
+          "matricule": "CH-SECU-SUD",
+          "nomComplet": "Chef sécurité Sud",
+          "email": "chef.securite.sud@exemple.test",
+          "structure": "SECU-SUD"
+        },
+        {
+          "matricule": "CH-EST",
+          "nomComplet": "Chef du Site Est",
+          "email": "chef.site.est@exemple.test",
+          "structure": "SITE-EST"
+        },
+        {
+          "matricule": "AG-EST-1",
+          "nomComplet": "Agent Est 1",
+          "email": "agent.est.1@exemple.test",
+          "structure": "SITE-EST"
+        },
+        {
+          "matricule": "AG-EST-2",
+          "nomComplet": "Agent Est 2",
+          "email": "agent.est.2@exemple.test",
+          "structure": "SITE-EST"
+        },
+        {
+          "matricule": "GP-EST",
+          "nomComplet": "Gestionnaire personnel Est",
+          "email": "gestionnaire.personnel.est@exemple.test",
+          "structure": "PERS-EST"
+        },
+        {
+          "matricule": "AL-EST",
+          "nomComplet": "Agent logistique Est",
+          "email": "agent.logistique.est@exemple.test",
+          "structure": "LOGI-EST"
+        },
+        {
+          "matricule": "CH-SECU-EST",
+          "nomComplet": "Chef sécurité Est",
+          "email": "chef.securite.est@exemple.test",
+          "structure": "SECU-EST"
+        }
+      ]
+    },
+    {
+      "description": "Fiche de chaque agent du jeu d'essai : le siège (Direction générale, directions et services centraux) est installé sur le Site Est.",
+      "entity": "guichet:FicheAgent",
+      "rows": [
+        {
+          "_ref": "fiche-directeur-general",
+          "agent": "A004",
+          "fonction": "Directeur général",
+          "poste": "Direction générale",
+          "dateEmbauche": "2010-09-01",
+          "datePriseService": "2021-01-04",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-directeur-1",
+          "agent": "DIR-1",
+          "fonction": "Directeur",
+          "poste": "Direction 1",
+          "dateEmbauche": "2008-03-03",
+          "datePriseService": "2020-07-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-directeur-2",
+          "agent": "DIR-2",
+          "fonction": "Directeur",
+          "poste": "Direction 2",
+          "dateEmbauche": "2009-10-01",
+          "datePriseService": "2019-01-02",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-directeur-3",
+          "agent": "DIR-3",
+          "fonction": "Directeur",
+          "poste": "Direction 3",
+          "dateEmbauche": "2011-02-01",
+          "datePriseService": "2022-03-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-personnel",
+          "agent": "CH-PERS",
+          "fonction": "Chef de service",
+          "poste": "Service du personnel",
+          "dateEmbauche": "2012-05-02",
+          "datePriseService": "2023-01-02",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-gestionnaire-personnel-1",
+          "agent": "GP-1",
+          "fonction": "Gestionnaire du personnel",
+          "poste": "Gestion administrative",
+          "dateEmbauche": "2016-09-01",
+          "datePriseService": "2016-09-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-sante",
+          "agent": "CH-SANTE",
+          "fonction": "Chef de service",
+          "poste": "Service santé",
+          "dateEmbauche": "2013-01-07",
+          "datePriseService": "2021-09-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-referent-sante-1",
+          "agent": "RS-1",
+          "fonction": "Référent santé",
+          "poste": "Accueil santé",
+          "dateEmbauche": "2018-04-03",
+          "datePriseService": "2018-04-03",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-logistique",
+          "agent": "CH-LOGI",
+          "fonction": "Chef de service",
+          "poste": "Service logistique et moyens",
+          "dateEmbauche": "2010-06-01",
+          "datePriseService": "2020-02-03",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-agent-logistique-1",
+          "agent": "AL-1",
+          "fonction": "Agent logistique",
+          "poste": "Moyens généraux",
+          "dateEmbauche": "2019-01-02",
+          "datePriseService": "2019-01-02",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-securite",
+          "agent": "CH-SECU",
+          "fonction": "Chef de service",
+          "poste": "Service sécurité",
+          "dateEmbauche": "2011-11-02",
+          "datePriseService": "2022-06-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-agent-securite-1",
+          "agent": "AS-1",
+          "fonction": "Agent de sécurité",
+          "poste": "Contrôle des accès",
+          "dateEmbauche": "2020-03-02",
+          "datePriseService": "2020-03-02",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-budget",
+          "agent": "CH-BUDG",
+          "fonction": "Chef de service",
+          "poste": "Service budget",
+          "dateEmbauche": "2012-09-03",
+          "datePriseService": "2021-01-04",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-tresorerie",
+          "agent": "CH-TRES",
+          "fonction": "Chef de service",
+          "poste": "Service trésorerie",
+          "dateEmbauche": "2014-02-03",
+          "datePriseService": "2023-09-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-gestionnaire-finances-1",
+          "agent": "GF-1",
+          "fonction": "Gestionnaire financier",
+          "poste": "Opérations de trésorerie",
+          "dateEmbauche": "2017-10-02",
+          "datePriseService": "2017-10-02",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-cartes",
+          "agent": "CH-CART",
+          "fonction": "Chef de service",
+          "poste": "Service cartes",
+          "dateEmbauche": "2013-06-03",
+          "datePriseService": "2022-01-03",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-agent-cartes-1",
+          "agent": "AC-1",
+          "fonction": "Agent monétique",
+          "poste": "Personnalisation des cartes",
+          "dateEmbauche": "2021-02-01",
+          "datePriseService": "2021-02-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-controle",
+          "agent": "CH-CTRL",
+          "fonction": "Chef de service",
+          "poste": "Service contrôle",
+          "dateEmbauche": "2009-04-01",
+          "datePriseService": "2020-10-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-controleur-1",
+          "agent": "CT-1",
+          "fonction": "Contrôleur",
+          "poste": "Contrôle des opérations",
+          "dateEmbauche": "2015-01-05",
+          "datePriseService": "2015-01-05",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-administrateur",
+          "agent": "ADM-1",
+          "fonction": "Administrateur fonctionnel",
+          "poste": "Guichet de formulaires",
+          "dateEmbauche": "2016-01-04",
+          "datePriseService": "2024-01-02",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-pilote",
+          "agent": "PIL-1",
+          "fonction": "Chargé de pilotage",
+          "poste": "Pilotage des services",
+          "dateEmbauche": "2017-05-02",
+          "datePriseService": "2024-01-02",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-site-nord",
+          "agent": "CH-NORD",
+          "fonction": "Chef de site",
+          "poste": "Site Nord",
+          "dateEmbauche": "2010-01-04",
+          "datePriseService": "2021-07-01",
+          "site": "NORD"
+        },
+        {
+          "_ref": "fiche-agent-nord-1",
+          "agent": "AG-NORD-1",
+          "fonction": "Agent administratif",
+          "poste": "Secrétariat du Site Nord",
+          "dateEmbauche": "2018-09-03",
+          "datePriseService": "2022-01-03",
+          "site": "NORD"
+        },
+        {
+          "_ref": "fiche-agent-nord-2",
+          "agent": "AG-NORD-2",
+          "fonction": "Agent technique",
+          "poste": "Exploitation du Site Nord",
+          "dateEmbauche": "2020-02-03",
+          "datePriseService": "2020-02-03",
+          "site": "NORD"
+        },
+        {
+          "_ref": "fiche-gestionnaire-personnel-nord",
+          "agent": "GP-NORD",
+          "fonction": "Responsable d'antenne",
+          "poste": "Antenne personnel Nord",
+          "dateEmbauche": "2014-03-03",
+          "datePriseService": "2022-09-01",
+          "site": "NORD"
+        },
+        {
+          "_ref": "fiche-agent-logistique-nord",
+          "agent": "AL-NORD",
+          "fonction": "Responsable d'antenne",
+          "poste": "Antenne logistique Nord",
+          "dateEmbauche": "2015-06-01",
+          "datePriseService": "2023-03-01",
+          "site": "NORD"
+        },
+        {
+          "_ref": "fiche-chef-securite-nord",
+          "agent": "CH-SECU-NORD",
+          "fonction": "Chef d'antenne sécurité",
+          "poste": "Antenne sécurité Nord",
+          "dateEmbauche": "2012-10-01",
+          "datePriseService": "2021-11-02",
+          "site": "NORD"
+        },
+        {
+          "_ref": "fiche-chef-site-sud",
+          "agent": "CH-SUD",
+          "fonction": "Chef de site",
+          "poste": "Site Sud",
+          "dateEmbauche": "2010-01-04",
+          "datePriseService": "2021-07-01",
+          "site": "SUD"
+        },
+        {
+          "_ref": "fiche-agent-sud-1",
+          "agent": "AG-SUD-1",
+          "fonction": "Agent administratif",
+          "poste": "Secrétariat du Site Sud",
+          "dateEmbauche": "2018-09-03",
+          "datePriseService": "2022-01-03",
+          "site": "SUD"
+        },
+        {
+          "_ref": "fiche-agent-sud-2",
+          "agent": "AG-SUD-2",
+          "fonction": "Agent technique",
+          "poste": "Exploitation du Site Sud",
+          "dateEmbauche": "2020-02-03",
+          "datePriseService": "2020-02-03",
+          "site": "SUD"
+        },
+        {
+          "_ref": "fiche-gestionnaire-personnel-sud",
+          "agent": "GP-SUD",
+          "fonction": "Responsable d'antenne",
+          "poste": "Antenne personnel Sud",
+          "dateEmbauche": "2014-03-03",
+          "datePriseService": "2022-09-01",
+          "site": "SUD"
+        },
+        {
+          "_ref": "fiche-agent-logistique-sud",
+          "agent": "AL-SUD",
+          "fonction": "Responsable d'antenne",
+          "poste": "Antenne logistique Sud",
+          "dateEmbauche": "2015-06-01",
+          "datePriseService": "2023-03-01",
+          "site": "SUD"
+        },
+        {
+          "_ref": "fiche-chef-securite-sud",
+          "agent": "CH-SECU-SUD",
+          "fonction": "Chef d'antenne sécurité",
+          "poste": "Antenne sécurité Sud",
+          "dateEmbauche": "2012-10-01",
+          "datePriseService": "2021-11-02",
+          "site": "SUD"
+        },
+        {
+          "_ref": "fiche-chef-site-est",
+          "agent": "CH-EST",
+          "fonction": "Chef de site",
+          "poste": "Site Est",
+          "dateEmbauche": "2010-01-04",
+          "datePriseService": "2021-07-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-agent-est-1",
+          "agent": "AG-EST-1",
+          "fonction": "Agent administratif",
+          "poste": "Secrétariat du Site Est",
+          "dateEmbauche": "2018-09-03",
+          "datePriseService": "2022-01-03",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-agent-est-2",
+          "agent": "AG-EST-2",
+          "fonction": "Agent technique",
+          "poste": "Exploitation du Site Est",
+          "dateEmbauche": "2020-02-03",
+          "datePriseService": "2020-02-03",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-gestionnaire-personnel-est",
+          "agent": "GP-EST",
+          "fonction": "Responsable d'antenne",
+          "poste": "Antenne personnel Est",
+          "dateEmbauche": "2014-03-03",
+          "datePriseService": "2022-09-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-agent-logistique-est",
+          "agent": "AL-EST",
+          "fonction": "Responsable d'antenne",
+          "poste": "Antenne logistique Est",
+          "dateEmbauche": "2015-06-01",
+          "datePriseService": "2023-03-01",
+          "site": "EST"
+        },
+        {
+          "_ref": "fiche-chef-securite-est",
+          "agent": "CH-SECU-EST",
+          "fonction": "Chef d'antenne sécurité",
+          "poste": "Antenne sécurité Est",
+          "dateEmbauche": "2012-10-01",
+          "datePriseService": "2021-11-02",
+          "site": "EST"
+        }
+      ]
+    },
+    {
+      "description": "Catalogue des trente formulaires fictifs du guichet.",
+      "entity": "guichet:Formulaire",
+      "rows": [
+        {
+          "code": "PER1",
+          "libelle": "Déclaration sur l'honneur",
+          "famille": "PERSONNEL",
+          "description": "Attestation, sur l'honneur, d'une situation personnelle ou de l'exactitude d'informations fournies.",
+          "structureDestinataire": "PERS",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "PER2",
+          "libelle": "Déclaration de situation de famille",
+          "famille": "PERSONNEL",
+          "description": "Déclaration d'un changement de situation de famille, avec les membres de la famille (F1).",
+          "structureDestinataire": "PERS",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "PER3",
+          "libelle": "Demande de titres de transport",
+          "famille": "PERSONNEL",
+          "description": "Demande de titres de transport pour l'agent et ses ayants droit, trajet par trajet (F2).",
+          "structureDestinataire": "PERS",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "PER4",
+          "libelle": "Désignation de bénéficiaires",
+          "famille": "PERSONNEL",
+          "description": "Désignation des bénéficiaires d'un capital et de leur quote-part.",
+          "structureDestinataire": "PERS",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "PER5",
+          "libelle": "Parcours académique et professionnel",
+          "famille": "PERSONNEL",
+          "description": "Mise à jour des diplômes et des expériences professionnelles de l'agent.",
+          "structureDestinataire": "PERS",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "SAN1",
+          "libelle": "Questionnaire de reprise",
+          "famille": "SANTE",
+          "description": "Questionnaire rempli par l'agent avant sa reprise du travail après une absence.",
+          "structureDestinataire": "SANTE",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "SAN2",
+          "libelle": "Questionnaire d'accès au site",
+          "famille": "SANTE",
+          "description": "Questionnaire préalable à l'accès d'un agent à un site, pendant une période de vigilance sanitaire.",
+          "structureDestinataire": "SANTE",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "SAN3",
+          "libelle": "Questionnaire visiteur",
+          "famille": "SANTE",
+          "description": "Questionnaire sanitaire des visiteurs reçus par un agent.",
+          "structureDestinataire": "SANTE",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "SAN4",
+          "libelle": "Demande de visite d'aptitude",
+          "famille": "SANTE",
+          "description": "Demande de visite d'aptitude à un poste ou à une activité particulière.",
+          "structureDestinataire": "SANTE",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "FIN1",
+          "libelle": "Ordre de virement",
+          "famille": "FINANCES",
+          "description": "Ordre de virements à exécuter, bénéficiaire par bénéficiaire, visé par le Service contrôle.",
+          "structureDestinataire": "TRES",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "FIN2",
+          "libelle": "Demande de virement de salaire",
+          "famille": "FINANCES",
+          "description": "Changement du compte sur lequel le salaire de l'agent est versé.",
+          "structureDestinataire": "TRES",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "FIN3",
+          "libelle": "Bordereau de versement d'espèces",
+          "famille": "FINANCES",
+          "description": "Versement d'espèces à la caisse, par coupure.",
+          "structureDestinataire": "TRES",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "FIN4",
+          "libelle": "Réclamation financière",
+          "famille": "FINANCES",
+          "description": "Réclamation sur une retenue, un remboursement ou une opération.",
+          "structureDestinataire": "TRES",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "FIN5",
+          "libelle": "Autorisation de dépense",
+          "famille": "FINANCES",
+          "description": "Autorisation préalable d'une dépense, ligne par ligne ; accord du responsable budget au-delà du seuil.",
+          "structureDestinataire": "BUDG",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "FIN6",
+          "libelle": "Déclaration d'endettement",
+          "famille": "FINANCES",
+          "description": "Déclaration des dettes en cours de l'agent, visée par le Service contrôle.",
+          "structureDestinataire": "CTRL",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "ACC1",
+          "libelle": "Demande de niveau d'accès",
+          "famille": "ACCES",
+          "description": "Demande d'accès à des zones protégées, zone par zone ; réservée aux agents du Site Nord (F3).",
+          "structureDestinataire": "SECU-NORD",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true,
+          "siteReserve": "NORD"
+        },
+        {
+          "code": "ACC2",
+          "libelle": "Accès à un répertoire partagé",
+          "famille": "ACCES",
+          "description": "Demande de droits sur un répertoire partagé.",
+          "structureDestinataire": "SECU",
+          "version": 2,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "ACC3",
+          "libelle": "Accès à un courrier partagé",
+          "famille": "ACCES",
+          "description": "Demande d'accès à une boîte de courrier partagée.",
+          "structureDestinataire": "SECU",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "ACC4",
+          "libelle": "Demande de badges visiteurs",
+          "famille": "ACCES",
+          "description": "Demande de badges pour des visiteurs, visiteur par visiteur, avec accord sécurité.",
+          "structureDestinataire": "SECU",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "ACC5",
+          "libelle": "Restitution de badge",
+          "famille": "ACCES",
+          "description": "Restitution d'un badge à la fin d'une affectation ou d'une mission.",
+          "structureDestinataire": "SECU",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "MOY1",
+          "libelle": "Expédition de courrier",
+          "famille": "MOYENS",
+          "description": "Demande d'expédition de plis, pli par pli.",
+          "structureDestinataire": "LOGI",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "MOY2",
+          "libelle": "Demande d'impression",
+          "famille": "MOYENS",
+          "description": "Demande d'impression de documents par l'atelier.",
+          "structureDestinataire": "LOGI",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "MOY3",
+          "libelle": "Demande de photocopie",
+          "famille": "MOYENS",
+          "description": "Demande de reproduction de documents.",
+          "structureDestinataire": "LOGI",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "MOY4",
+          "libelle": "Réservation de vol et d'hôtel",
+          "famille": "MOYENS",
+          "description": "Réservation d'un vol et d'un hébergement pour une mission.",
+          "structureDestinataire": "LOGI",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "MOY5",
+          "libelle": "Demande d'intervention",
+          "famille": "MOYENS",
+          "description": "Demande d'intervention technique dans un local.",
+          "structureDestinataire": "LOGI",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "MOY6",
+          "libelle": "Coordination des déplacements",
+          "famille": "MOYENS",
+          "description": "Organisation des déplacements d'une mission, étape par étape.",
+          "structureDestinataire": "LOGI",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "MON1",
+          "libelle": "Demande d'assistance monétique",
+          "famille": "MONETIQUE",
+          "description": "Signalement d'un incident sur une carte ou un terminal.",
+          "structureDestinataire": "CART",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "MON2",
+          "libelle": "Demande de personnalisation de cartes",
+          "famille": "MONETIQUE",
+          "description": "Personnalisation de cartes, carte par carte.",
+          "structureDestinataire": "CART",
+          "version": 1,
+          "comporteTableau": true,
+          "actif": true
+        },
+        {
+          "code": "MON3",
+          "libelle": "Mise en opposition d'une carte",
+          "famille": "MONETIQUE",
+          "description": "Mise en opposition d'une carte perdue, volée ou compromise, visée par le Service contrôle.",
+          "structureDestinataire": "CART",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        },
+        {
+          "code": "MON4",
+          "libelle": "Mainlevée d'opposition",
+          "famille": "MONETIQUE",
+          "description": "Levée d'une opposition sur une carte retrouvée, visée par le Service contrôle.",
+          "structureDestinataire": "CART",
+          "version": 1,
+          "comporteTableau": false,
+          "actif": true
+        }
+      ]
+    }
+  ]
+}

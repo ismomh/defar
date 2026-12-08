@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "questionnaire-visiteur",
+  "label": "Questionnaire visiteur",
+  "description": "Déclaration par l'agent hôte des visiteurs attendus sur un site, avec pour chacun ses réponses au questionnaire de santé. Validée par le chef, puis enregistrée par le Service santé.",
+  "menu": [
+    {
+      "id": "questionnaire-visiteur",
+      "label": "Questionnaire visiteur",
+      "icon": "users",
+      "category": "Santé",
+      "screen": "questionnaire-visiteur-list"
+    }
+  ]
+}

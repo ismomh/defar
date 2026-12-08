@@ -1,0 +1,106 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "Famille": {
+      "label": "Famille de formulaires",
+      "values": [
+        { "code": "PERSONNEL", "label": "Personnel" },
+        { "code": "SANTE", "label": "Santé" },
+        { "code": "FINANCES", "label": "Finances" },
+        { "code": "ACCES", "label": "Accès" },
+        { "code": "MOYENS", "label": "Moyens" },
+        { "code": "MONETIQUE", "label": "Monétique" }
+      ]
+    },
+    "Site": {
+      "label": "Site",
+      "values": [
+        { "code": "NORD", "label": "Site Nord" },
+        { "code": "SUD", "label": "Site Sud" },
+        { "code": "EST", "label": "Site Est" }
+      ]
+    }
+  },
+  "entities": {
+    "Formulaire": {
+      "label": { "singular": "Formulaire", "plural": "Formulaires" },
+      "description": "Formulaire du catalogue du guichet : sa famille, la structure qui le traite, le site auquel il est éventuellement réservé et sa version en vigueur.",
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "attributes": {
+        "code": { "type": "text", "required": true, "unique": true, "maxLength": 10, "pattern": "[A-Z]{3}[0-9]{1,2}", "help": "Trois lettres de la famille suivies d'un numéro (ex. PER2)." },
+        "libelle": { "type": "text", "required": true, "maxLength": 150, "label": "Libellé" },
+        "famille": { "type": "enum", "enum": "Famille", "required": true },
+        "description": { "type": "text", "multiline": true, "maxLength": 1000, "label": "Description" },
+        "siteReserve": { "type": "enum", "enum": "Site", "label": "Site réservé", "help": "Vide : le formulaire est ouvert aux agents de tous les sites." },
+        "version": { "type": "integer", "required": true, "min": 1, "default": 1, "label": "Version en vigueur" },
+        "comporteTableau": { "type": "boolean", "default": false, "label": "Comporte un tableau" },
+        "actif": { "type": "boolean", "default": true, "label": "Ouvert à la saisie" }
+      },
+      "relations": {
+        "structureDestinataire": { "kind": "manyToOne", "target": "rh-socle:Structure", "required": true, "label": "Structure destinataire", "description": "Structure qui traite les demandes, une fois validées par le chef du demandeur." }
+      },
+      "behaviors": { "softDelete": false }
+    },
+    "FicheAgent": {
+      "label": { "singular": "Fiche agent", "plural": "Fiches agents" },
+      "description": "Données du personnel qu'il manque à l'annuaire (rh-socle) : fonction, poste, dates d'embauche et de prise de service, site d'affectation. Tenue par le Service du personnel.",
+      "display": "intitule",
+      "attributes": {
+        "fonction": { "type": "text", "required": true, "maxLength": 150, "label": "Fonction" },
+        "poste": { "type": "text", "maxLength": 150, "label": "Poste" },
+        "dateEmbauche": { "type": "date", "required": true, "label": "Date d'embauche" },
+        "datePriseService": { "type": "date", "label": "Date de prise de service", "help": "Prise de service dans le poste actuel." },
+        "site": { "type": "enum", "enum": "Site", "required": true, "label": "Site d'affectation" },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Nom de l'agent et fonction.",
+            "expr": { "cat": [{ "var": "agent.nomComplet" }, " — ", { "var": "fonction" }] }
+          }
+        }
+      },
+      "relations": {
+        "agent": { "kind": "manyToOne", "target": "rh-socle:Agent", "required": true, "label": "Agent" }
+      },
+      "constraints": [
+        {
+          "rule": "expr",
+          "description": "La prise de service dans le poste n'est pas antérieure à l'embauche.",
+          "expr": { "or": [
+            { "!": [{ "var": "datePriseService" }] },
+            { "!": [{ "var": "dateEmbauche" }] },
+            { ">=": [{ "var": "datePriseService" }, { "var": "dateEmbauche" }] }
+          ] },
+          "message": "La prise de service ne peut pas précéder l'embauche"
+        }
+      ]
+    },
+    "Specimen": {
+      "label": { "singular": "Spécimen de signature", "plural": "Spécimens de signature" },
+      "description": "Image de la signature d'un agent, déposée par le service qui tient le registre ; lisible par son seul titulaire et par ce service.",
+      "display": "intitule",
+      "attributes": {
+        "image": { "type": "image", "required": true, "accept": ["image/png", "image/jpeg"], "maxSize": "200KB", "label": "Image de la signature" },
+        "dateDepot": { "type": "date", "required": true, "readOnly": true, "default": { "expr": { "today": [] } }, "label": "Date de dépôt" },
+        "actif": { "type": "boolean", "default": true, "label": "En vigueur", "help": "Décoché : spécimen remplacé ou retiré." },
+        "observations": { "type": "text", "multiline": true, "maxLength": 500, "label": "Observations" },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Titulaire et date de dépôt.",
+            "expr": { "cat": ["Spécimen de ", { "var": "titulaire.nomComplet" }, " du ", { "var": "dateDepot" }] }
+          }
+        }
+      },
+      "relations": {
+        "titulaire": { "kind": "manyToOne", "target": "rh-socle:Agent", "required": true, "label": "Titulaire" },
+        "deposant": { "kind": "manyToOne", "target": "rh-socle:Agent", "readOnly": true, "label": "Déposé par", "default": { "expr": { "currentUser": [] } } }
+      },
+      "behaviors": { "softDelete": false }
+    }
+  }
+}

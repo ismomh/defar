@@ -1,0 +1,158 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "questionnaire-acces-site-list",
+  "title": "Questionnaire d'accès au site",
+  "template": "list",
+  "entity": "QuestionnaireAccesSite",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Santé",
+          "Accès au site"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Questionnaires d'accès au site",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouveau questionnaire",
+              "operation": "create",
+              "screen": "questionnaire-acces-site-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "siteVisite",
+                      "dateAcces",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesQuestionnaireAccesSite",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "empty": "Aucun questionnaire",
+                    "screen": "questionnaire-acces-site-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "siteVisite"
+                    ],
+                    "filter": "aValiderQuestionnaireAccesSite",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "empty": "Aucun questionnaire à valider",
+                    "screen": "questionnaire-acces-site-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "siteVisite",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesQuestionnaireAccesSite",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "empty": "Aucun questionnaire transmis",
+                    "screen": "questionnaire-acces-site-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "siteVisite",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "screen": "questionnaire-acces-site-detail"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

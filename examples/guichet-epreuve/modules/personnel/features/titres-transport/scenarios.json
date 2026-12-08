@@ -1,0 +1,65 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "sans-voyageur",
+      "label": "Une demande de titres de transport sans voyageur ne peut pas être soumise",
+      "steps": [
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "titres-transport-agent-est-1-brouillon",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rejet-traitant",
+      "label": "L'antenne personnel Est rejette une demande validée : le demandeur est prévenu",
+      "steps": [
+        {
+          "as": "gestionnaire-personnel-est",
+          "transition": "prendre-en-charge",
+          "on": "titres-transport-chef-site-est-validee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "GP-EST"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-personnel-est",
+          "transition": "rejeter",
+          "on": "titres-transport-chef-site-est-validee",
+          "with": {
+            "motifRefus": "Un événement familial ouvre droit au seul titre de l'agent."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "chef-site-est",
+                "template": "titres-transport-rejetee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "chef-site-est",
+          "read": "titres-transport-chef-site-est-validee",
+          "expect": {
+            "values": {
+              "motifRefus": "Un événement familial ouvre droit au seul titre de l'agent."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

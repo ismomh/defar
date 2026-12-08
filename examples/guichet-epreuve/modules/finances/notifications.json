@@ -1,0 +1,125 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "ordre-virement-traitee": {
+      "label": "Demande traitée",
+      "entity": "OrdreVirement",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "ordre-virement-detail"
+    },
+    "ordre-virement-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "OrdreVirement",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "ordre-virement-detail"
+    },
+    "virement-salaire-traitee": {
+      "label": "Demande traitée",
+      "entity": "VirementSalaire",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "virement-salaire-detail"
+    },
+    "virement-salaire-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "VirementSalaire",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "virement-salaire-detail"
+    },
+    "versement-especes-traitee": {
+      "label": "Demande traitée",
+      "entity": "VersementEspeces",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "versement-especes-detail"
+    },
+    "versement-especes-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "VersementEspeces",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "versement-especes-detail"
+    },
+    "reclamation-financiere-traitee": {
+      "label": "Demande traitée",
+      "entity": "ReclamationFinanciere",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "reclamation-financiere-detail"
+    },
+    "reclamation-financiere-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "ReclamationFinanciere",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "reclamation-financiere-detail"
+    },
+    "autorisation-depense-traitee": {
+      "label": "Demande traitée",
+      "entity": "AutorisationDepense",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "autorisation-depense-detail"
+    },
+    "autorisation-depense-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "AutorisationDepense",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "autorisation-depense-detail"
+    },
+    "declaration-endettement-traitee": {
+      "label": "Demande traitée",
+      "entity": "DeclarationEndettement",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "declaration-endettement-detail"
+    },
+    "declaration-endettement-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "DeclarationEndettement",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "declaration-endettement-detail"
+    }
+  }
+}
