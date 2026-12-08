@@ -1,104 +1,95 @@
 # Conception : capacités activables par projet
 
-Document de conception du 8 décembre 2026, **à valider avant tout code**. Il traite le chantier 15 de la note « Vers une première version utilisable : seize chantiers ». L'ordre et les six décisions de [`programme-version-utilisable.md`](programme-version-utilisable.md) ont été validés le même jour. Ce chantier se **réalise après l'étape 8** des primitives d'exécution ([`conception-primitives.md`](conception-primitives.md), section 19), qui modifie les mêmes fichiers (`src/validateur.js`, `src/edition.js`, `src/assistant/outils.js`, le studio).
-
-Les numéros de ligne datent du 8 décembre 2026. `src/fabrication/chaine.js`, `cibles.js`, `controles.js` et `bon.js` sont en cours de modification par les étapes 4 et 5, et `bon-primitives.js` n'est pas encore suivi par git : pour eux, les lignes citées sont celles de l'arbre de travail et peuvent bouger.
+Document de conception du 8 décembre 2026, **à valider avant tout code**. Il traite le chantier 15 de la note « seize chantiers », dont l'ordre et les six décisions de [`programme-version-utilisable.md`](programme-version-utilisable.md) ont été validés le même jour. Il se **réalise après l'étape 8** des primitives ([`conception-primitives.md`](conception-primitives.md), section 19), qui touche les mêmes fichiers ; la section 3 dit l'état attendu alors. Les numéros de ligne datent du 8 décembre 2026 (commit `6bc6471`).
 
 ## 1. Décisions qui reviennent à Ismaël
 
-1. **Vocabulaire : un mot par sens.** Une **capacité** est ce que le projet active. Une **capacité d'exécution** est une entrée versionnée de `capabilities` du modèle résolu (`timers/1`) ; celle-ci ne change pas. Le projet déclare ses activations sous une clé distincte, `activations`, de forme `{ "<capacité>": true | false }`, qui n'est jamais recopiée dans le modèle résolu.
-   Raison : `capabilities` est déjà lu au sens « requis » par `moteur.js`:46-49 et par `chaine.js`:139 et 166-171. La forme de la note (`capabilities.enabled`) mettrait `planification` à l'endroit où un socle attend `timers/1`. Un objet de booléens rend impossible l'état « activée et désactivée à la fois ».
-2. **Granularité : une notion du noyau, ou un module du catalogue qui se déclare capacité.** Une capacité du catalogue s'active par sa seule présence dans `modules.catalog`, comme aujourd'hui. `activations` ne porte que les capacités du noyau.
-   Raison : une capacité par module ferait doublon avec `modules.catalog` et `dependsOn`, et ne couvrirait ni les notifications, ni les agrégats, ni `dataScope`. De plus, un module de contenu comme `rh-socle` n'est pas une capacité : il ajoute ses entités et ses écrans même quand rien ne s'en sert.
-3. **Classement (section 5) : le cycle de vie est « par défaut », pas « cœur ».** Cœur : domaine, écrans, rôles, règles, événements et abonnements. Par défaut : `business-lifecycle`, notifications, agrégats, fichiers, API externes. Au besoin : `planification`, `integrations`, puis les capacités des chantiers suivants.
-   Raison : `CLAUDE.md` fait du workflow un type fourni par un module du catalogue. Le classer au cœur entérinerait son câblage dans le noyau (`resolution.js`:329). Les trois applications le déclarent déjà, donc ce classement ne leur coûte rien.
-4. **Un relevé, à côté des anomalies.** Une capacité activée mais inutilisée, et une notion sans effet, ne sont **pas** des avertissements. Le validateur rend un relevé (`releve`), que le studio affiche comme information et que le bon reprend.
-   Raison : tout avertissement devient une réserve du bon (`chaine.js`:125), et l'exemple de référence doit rester à zéro anomalie (`tests/validateur.test.js`:59-63). C'est cette même impasse qui a empêché d'émettre `option-sans-effet` (`docs/validateur.md`:216).
-5. **Signaler le différé, sans tolérer le silence (section 8).** Une table fermée de la plateforme liste les notions acceptées mais non exécutées. Si la notion promet une restriction (`dataScope`), le validateur émet l'**erreur** `notion-differee`. Sinon, elle va au relevé et devient une réserve du bon. Une entrée est retirée quand la référence exécute la notion, avec une capacité d'exécution versionnée (`dataScope/1`) si la notion vit dans un objet déjà présent dans `/1`.
-   Raison : une entité « cloisonnée » servie sans cloisonnement est une fuite de données. Les socles ignorent les clés inconnues à l'intérieur des objets (`moteur.js`:41-53 ne contrôle que le premier niveau ; `Meta.java`:164-165), donc seule une capacité d'exécution fait refuser un socle qui ne sait pas faire.
-6. **L'assistant propose toujours une activation comme une ligne soumise à l'analyste** (point 4 de la note), avec ce qu'elle implique. En revanche, et contrairement à la note, son schéma d'opérations **n'est pas filtré** : sa consigne nomme les capacités activées et disponibles, et le validateur refuse l'usage d'une capacité non activée sur l'état cumulé. Le studio, lui, masque les vues et les opérations concernées.
-   Raison : le schéma est calculé une fois (`outils.js`:107-113), et le serveur MCP sert une liste fixe (`bin/assistant-mcp.js`:44, 50). Un schéma filtré serait périmé dès la première activation acceptée, et il empêcherait d'activer et d'utiliser dans une même proposition.
-7. **Pas de politique d'organisation pour l'instant** (point 2 de la note). Est « disponible » une capacité du catalogue présente dans le dossier du catalogue. Toutes les capacités du noyau sont disponibles.
-   Raison : il n'existe ni index du catalogue ni fichier propre à une organisation (`projet.js`:12, 278-282). Pour interdire une capacité, une organisation retire le module de son catalogue, ce qui suffit au pilote.
-8. **Le descripteur vit chez son fournisseur.** Pour le catalogue, c'est un bloc `activation` du `module.json`. Pour le noyau, c'est une table de la plateforme dans un nouveau `src/capacites.js`. Le descripteur ne porte pas de version propre.
-   Raison : c'est le fournisseur qui sait ce que sa capacité exige, comme pour `elementTypes`. Une version de plus ferait double emploi avec la version du module (ou de la plateforme) et avec celles des capacités d'exécution.
+1. **Vocabulaire : un mot par sens.** Une **capacité** est ce que le projet active ; une **capacité d'exécution** est une entrée versionnée de `capabilities` du modèle résolu (`timers/1`), inchangée. Le projet écrit ses activations sous une clé distincte, `activations: { "<capacité>": true | false }`, jamais recopiée dans le modèle résolu.
+   Raison : sinon le même mot désignerait dans `app.json` un choix du projet et dans le modèle résolu une exigence envers la cible (`moteur.js`:46-49, `chaine.js`:166-171) ; la séparation évite la confusion à la relecture et dans l'outillage (aucun socle ne lit `app.json`, `resolution.js`:72-85). Écarté : `capabilities.enabled` (note).
+2. **Granularité : une notion du noyau, ou un module du catalogue qui porte un bloc `activation`.** Celle du catalogue s'active par sa présence dans `modules.catalog`, comme aujourd'hui ; `activations` ne porte que le noyau.
+   Raison : couvre notifications, agrégats et `dataScope` sans doubler `modules.catalog`. Écarté : une capacité par module (note), qui ferait d'un module de contenu comme `rh-socle` une capacité.
+3. **Effet de « par défaut », et classement (section 5).** Noyau : activée si le projet ne dit rien. Catalogue : deux états seulement, déclarée ou non ; le niveau ne règle que la consigne de l'assistant et l'affichage. Cycle de vie : catalogue, `default`. Fichiers et API externes : noyau, par défaut, car le critère porte sur les ressources à fournir, non sur ce qui est exposé.
+   Raison : aucune autre lecture n'évite de changer `creerApplication` (`edition.js`:318-327) ou de câbler le workflow au noyau (`resolution.js`:329). Écarté : `creerApplication` ou l'assistant déclarent d'office les capacités du catalogue ; `externalApi` au besoin, qui forcerait `activations.externalApi: true` dans gestion-salles et suivi-achats.
+4. **Un relevé, à côté des anomalies.** Une capacité activée et inutilisée, ou une notion sans effet, ne sont **pas** des avertissements : `verifierProjet` rend un `releve`, que le studio affiche comme information et que le bon reprend.
+   Raison : tout avertissement autre qu'`exigence-sans-scenario` devient une réserve (`chaine.js`:122-125), et l'exemple de référence reste à zéro anomalie (`tests/validateur.test.js`:59-63). Écarté : une gravité `information`, que le code compte partout comme avertissement (`chaine.js`:122 ; `outils.js`:473).
+5. **Signaler le différé (section 8).** Une table fermée liste les notions acceptées sans effet observable dans l'application de référence. Si la notion promet une restriction (`dataScope`) : erreur `notion-differee` ; sinon : relevé, puis réserve.
+   Raison : un cloisonnement accepté mais non appliqué est une fuite. Écarté : tout en erreur (casse gestion-salles et suivi-achats, qui déclarent `retries`) ; tout en « Hors du champ » (ligne fixe, qui ne dit pas où).
+6. **Assistant : l'activation est toujours une ligne soumise à l'analyste, et le schéma des opérations n'est pas filtré par l'activation.** Il offre les opérations des types de toute capacité **disponible**. Une telle opération échoue, en nommant `activerCapacite`, si son module n'est pas déclaré dans l'état cumulé. Le studio masque les vues et opérations d'une capacité non activée.
+   Raison : seul moyen d'« activer puis utiliser » dans une proposition sans `ajouter` générique (`conception-primitives.md`:812), puisque le chargement ne lit le code que des modules déclarés (`projet.js`:278-284). Écarté : schéma filtré (note), soit deux propositions successives.
+7. **Pas de politique d'organisation.** Est disponible une capacité du catalogue présente dans le dossier du catalogue, et toute capacité du noyau. Une organisation interdit en retirant le module ; un projet qui s'en sert tombe alors sur `module-catalogue-introuvable` (`projet.js`:88-95), sans mention de capacité.
+   Raison : il n'existe aucun fichier propre à une organisation, et ce message suffit au pilote. Écarté : un fichier de politique à côté du catalogue.
+8. **Le descripteur vit chez son fournisseur, sans version propre, et ne se durcit pas en silence.** Catalogue : bloc `activation` du `module.json`. Noyau : `CAPACITES_DU_NOYAU` (`src/capacites.js`). Une capacité du noyau ne devient jamais plus stricte (niveau, `requires`) ; pour un module, c'est un changement majeur.
+   Raison : le fournisseur sait ce qu'il exige, comme pour `elementTypes`, et les contraintes de `modules.catalog` protègent alors les projets (`validateur.js`:138-140). Écarté : un registre central, séparé des modules.
+9. **Désactiver est un interdit de conception.** Le modèle ne peut plus se servir de la capacité, mais l'application fabriquée garde ses routes (`POST /files`, `/notifications` : `api.js`:169-177) et sa page des notifications (`App.tsx`:162). Le bon le dit en toutes lettres.
+   Raison : retirer des routes demanderait une information ou une capacité d'exécution dans `/1`, contraire à la décision 1. Écarté : « désactivée = retirée de l'application », à reprendre si un pilote le demande.
 
-## 2. Contradictions et affirmations de la note à corriger
+## 2. Contradictions et corrections
 
-> **Affirmations fausses de la note (chantier 15 et règles communes).**
-> - « Le validateur signale l'usage d'une notion différée » : c'est faux. Aucun code ne le fait, et `option-sans-effet` n'est pas émis (`docs/validateur.md`:216). `docs/orientation.md`:121 le reconnaît. Il n'y a donc rien à « retirer » aujourd'hui, et ce chantier crée le mécanisme.
-> - « Un module l'utilise en déclarant une dépendance avec `uses` » : c'est `dependsOn` qui donne l'accès. Sans dépendance, l'usage est une erreur (`dependance-non-declaree`, `validateur.js`:341, 855, 996 ; `type-element-inconnu`, `validateur.js`:701). `uses` ne fait qu'avertir (`absent-de-uses`, `validateur.js`:346, 706), et seulement si la dépendance déclare un `uses`.
-> - « Export de liste », capacité activée par défaut : cette notion n'existe pas dans le modèle. On a seulement la valeur `export` d'un bouton (`schemas/screen.schema.json`:97), exécutée par le client (`clients/web/src/rendu/Bouton.tsx`:184-200 ; `Tableau.tsx`:26, 225), sans route ni scénario. Le validateur ne peut pas en faire une capacité. Le sujet appartient au chantier 2.
-> - « Capacité activée et inutilisée : point d'attention, pas une erreur » : dans le code, un point d'attention **est** un avertissement (`src/studio/studio.js`:279 ; `revue.js`:84), et il devient une réserve. D'où la décision 4.
-> - « L'assistant ne voit pas leurs opérations » : ce n'est pas tenable techniquement (décision 6).
->
-> **Contradictions avec `CLAUDE.md` ou un document existant.**
-> - Le double sens de `capabilities` (décision 1). Le mot désigne déjà autre chose : les capacités MCP dans `bin/assistant-mcp.js`:44.
-> - Le workflow est « fourni par un module du catalogue » (`CLAUDE.md`), mais il est câblé dans le noyau : aiguillage par nom (`validateur.js`:644 ; `resolution.js`:329), rubrique `workflows` de `/1`, schéma par défaut (`edition.js`:78), notifications intégrées ajoutées à tout modèle (`resolution.js`:18-30, 106-108). Ce chantier ne lève pas ce câblage (`conception-primitives.md`, section 17) ; il range le cycle de vie en « par défaut » (décision 3).
-> - `docs/conception-agregats.md`:371 écrit « le cloisonnement par `dataScope` reste différé et signalé ». C'est faux : il n'est pas signalé (`validateur.js`:448-450 ne contrôle que la référence).
-> - `docs/orientation.md`:121 range les « API externes » parmi les notions à différer. Elles sont exécutées (`src/execution/api.js`:181-182).
-> - `conception-primitives.md`, section 16, retient `option-sans-effet` ⚠ pour `retries` et `deadLetter`, mais il n'est pas émis. La décision 4 le remplace par une entrée au relevé et une réserve. C'est déjà ce que fait l'étape 5 (`bon-primitives.js`:89-94).
-> - « Ce qui dit qu'une cible exécute un type est le socle, pas le module » (`schemas/module.schema.json`:175). Le descripteur (décision 8) le respecte : il dit ce que la capacité **requiert**, et la cible dit ce qu'elle **sait** faire (`cibles.js`:13).
+Les constats validés (`dependsOn` et non `uses`, export de liste, différé non signalé, double sens de `capabilities`, granularité) sont dans [`programme-version-utilisable.md`](programme-version-utilisable.md), section 15, « Affirmations de la note à corriger » et « Contradictions ». Ce document ne les répète pas. S'y ajoutent :
 
-## 3. Point de départ
+> - **`CLAUDE.md`** : le workflow est « fourni par un module du catalogue », mais il est câblé dans le noyau : aiguillage par nom (`validateur.js`:644 ; `resolution.js`:329), schéma par défaut (`edition.js`:78), notifications intégrées ajoutées à tout modèle (`resolution.js`:18-30, 106-108). Ce chantier ne lève pas ce câblage (`conception-primitives.md`, section 17).
+> - **`CLAUDE.md`** fait d'`external` une visibilité, et la section 16 des primitives le confirme. Pourtant, `schemas/events.schema.json`:32 promet « Publié vers des systèmes tiers ».
+> - `docs/conception-agregats.md`:371 : le cloisonnement par `dataScope` y est dit « signalé », ce qui est faux (`validateur.js`:448-450 ne contrôle que la référence).
+> - `docs/orientation.md`:121 range les API externes parmi les notions à différer. Elles sont exécutées (`src/execution/api.js`:181-182).
+> - `option-sans-effet` (`retries`, `deadLetter`) est annoncé par `metamodele.md`:667, dit à décider par `validateur.md`:216 et retenu par la section 16 des primitives (l. 645), mais aucun code ne l'émet. La décision 4 le remplace par le relevé ; la section 8 garde le retrait de ces options « au prochain changement du schéma `events` ».
 
-- **Activation.** La racine d'`app.json` est fermée (`schemas/app.schema.json`:140) ; `modules.catalog` est une liste `{ name, version }` (l. 56-68). Seuls les modules déclarés sont chargés (`projet.js`:261-264, 278-282), puis un usage exige `dependsOn` (section 2). Un module du catalogue dont personne ne dépend n'est pas signalé. `ajouterDependance` écrit aussi `modules.catalog` (`edition.js`:356-357) : c'est déjà une activation implicite par opération typée.
-- **Usage.** `capacitesRequises` déduit les capacités d'exécution du modèle résolu (`primitives.js`:284-292), et `formatMinimal` passe en `defar-modele/2` dès qu'il y en a une (`resolution.js`:445-455). La résolution échoue sur un projet invalide : le validateur a besoin de son propre relevé, sur le projet chargé.
-- **Pas de correspondance un pour un.** `services/1` vient du type `service` **et** de la réaction `callService` du noyau ; `systemTransitions/1` de la réaction `transition` **et** du champ `system` du workflow ; le workflow lui-même est dans `/1`.
-- **Moteurs.** `spring-react` ne lit que `/1` (`Modele.java`:43 ; `ChargeurModele.java`:55-56) et ne lit pas `dataScope` (`ChargeurModele.java`:117-118), alors que la référence sert `behaviors` tel quel (`src/execution/meta.js`:120) : leurs métadonnées divergent déjà.
+## 3. Point de départ, et état attendu après l'étape 8
+
+- **Activation.** La racine d'`app.json` est fermée (`app.schema.json`:140). Seuls les modules de `modules.catalog` sont chargés, types fournis compris (`projet.js`:278-284), et un usage exige `dependsOn`. `ajouterDependance` écrit aussi `modules.catalog` (`edition.js`:356-357) : c'est déjà une activation implicite.
+- **Usage.** `capacitesRequises` déduit les capacités d'exécution du modèle résolu (`primitives.js`:284-292), sans correspondance un pour un avec les capacités (section 4) ; `formatMinimal` passe en `/2` dès qu'il y en a une (`resolution.js`:445-455). La résolution échoue sur un projet invalide : le validateur a besoin de son propre relevé.
+- **Après l'étape 8**, quand ce chantier commence :
+  - `spring-react` lit `/2` (chargeur « v2 », étape 6, `conception-primitives.md`:808). Aucune étape ne lui fait lire `dataScope`, qu'il ignore aujourd'hui (`ChargeurModele.java`:117-118).
+  - `conges` passe en `/2` (étape 7, l. 126 et 810) et déclare `planification` et `integrations` (l. 483) : deux capacités au besoin, activées sans rien changer. L'argument de la note (« ce qu'elles utilisent est du cœur ou par défaut ») ne vaut donc plus pour `conges`, ni pour `epreuve-primitives`.
+  - L'invariance octet pour octet de `/1` (`tests/primitives-resolution.test.js`:187-193) ne vaut plus que pour gestion-salles et suivi-achats, à la version de `business-lifecycle` près (section 6). Pour `conges`, c'est son `/2` de l'étape 7 qui sert de référence.
 
 ## 4. Disponible, activée, utilisée
 
 | Notion | Qui la fixe | Où | Comment on la connaît |
 |---|---|---|---|
-| **Disponible** | la plateforme ; le dossier du catalogue | `src/capacites.js` ; les `module.json` qui portent `activation` | le chargement indexe tout le dossier du catalogue sans charger les modules (comme `resumerCatalogue`, `outils.js`:265-279) |
-| **Activée** | le projet | `activations` (noyau) ; `modules.catalog` (catalogue) | l'état d'`app.json` fait foi ; pas d'historique, la trace n'est pas versionnée (`.gitignore`:11) |
-| **Utilisée** | le modèle | relevé sur le projet chargé ; `capabilities` du modèle résolu pour la cible | `releverCapacites(projet)`, recoupé par un test avec `capacitesRequises` |
+| **Disponible** | plateforme ; dossier du catalogue | `src/capacites.js` ; `module.json` portant `activation` | **lecture des descripteurs** du dossier du catalogue, comme `resumerCatalogue` (`outils.js`:265-279) ; seul code lu : les opérations de types (décision 6) |
+| **Activée** | le projet | `activations` (noyau) ; `modules.catalog` (catalogue) | l'état d'`app.json` fait foi ; pas d'historique (`.gitignore`:11) |
+| **Utilisée** | le modèle | relevé sur le projet chargé ; `capabilities` du résolu pour la cible | `releverCapacites(projet)` |
 
 | Capacité | Fournie par | Capacités d'exécution que son usage peut requérir |
 |---|---|---|
-| `business-lifecycle` (cycle de vie, approbations) | catalogue | aucune (`/1`) ; `systemTransitions/1` si une transition porte `system` ou qu'une réaction `transition` l'appelle |
-| `planification` (traitements planifiés) | catalogue | `timers/1` |
-| `integrations` (appels sortants) | catalogue | `services/1` (type `service`, réaction `callService`) |
-| module fournissant un type sans traducteur | catalogue | `element:<module>:<type>/<version>` |
-| `notifications`, `aggregates`, `files`, `externalApi` | noyau | aucune (`/1`) |
+| `business-lifecycle` (cycle de vie, approbations) | catalogue | aucune ; `systemTransitions/1` pour une transition `system` ou une réaction `transition` |
+| `planification` | catalogue | `timers/1` |
+| `integrations` | catalogue | `services/1` (type `service`, réaction `callService`) |
+| `notifications`, `aggregates`, `files`, `externalApi` | noyau | aucune |
 
-Une réaction du noyau compte comme usage de la capacité dont elle vise l'élément (`callService` → `integrations`, `transition` → `business-lifecycle`). **Cohérence**, vérifiée par un test sur les quatre applications : toute capacité d'exécution requise est couverte par le descripteur d'une capacité utilisée ; sinon c'est un défaut de la plateforme.
+Une réaction du noyau compte comme usage de la capacité de l'élément visé (`callService` → `integrations`, `transition` → `business-lifecycle`). **Cohérence**, testée sur les quatre projets : toute capacité d'exécution requise est couverte par le descripteur d'une capacité utilisée, sauf `element:<module>:<type>/<version>` (`primitives.js`:290), qui naît d'un type sans traducteur de n'importe quel module.
 
-**Noms dans le code** : `CAPACITES_DU_NOYAU`, `releverCapacites` ; `CAPACITES` de `primitives.js`:278 devient `CAPACITES_D_EXECUTION` (renommage mécanique, une fois l'étape 8 faite).
+**Noms dans le code** : `CAPACITES_DU_NOYAU`, `releverCapacites` ; `CAPACITES` (`primitives.js`:278) devient `CAPACITES_D_EXECUTION`.
 
 ## 5. Classement
 
 **Principe.**
 - **Cœur** : sans quoi aucune application de gestion n'existe ; jamais désactivable (le schéma refuse son nom dans `activations`).
-- **Par défaut** : fréquente, exécutée dans `/1` par toutes les cibles, sans exigence d'exploitation **hors de l'application** (ni réseau, ni secret, ni tiers). Activée si le projet ne dit rien ; désactivable si rien ne l'utilise.
-- **Au besoin** : exigence d'exploitation hors de l'application (réseau, secrets, ponctualité, instance unique, tiers), restriction sensible, ou usage rare.
+- **Par défaut** : fréquente, et son usage ordinaire s'exécute dans `/1` sur les cibles en service. Aucune ressource à fournir hors de l'application (hôte à joindre, secret, ponctualité, instance unique). Ce qu'elle expose ou stocke est dit au bon.
+- **Au besoin** : une telle ressource à fournir, une restriction sensible, ou un usage rare.
 
-Pour une capacité du catalogue, « par défaut » ne peut pas signifier « activée sans rien écrire », puisque le module doit être déclaré pour être chargé. Cela signifie : proposée d'office à la création d'un projet, comme ligne d'une proposition (décision 6).
+Exceptions dites : `systemTransitions/1` de `business-lifecycle` est une capacité d'exécution, pas une ressource. Les fichiers vont en base par défaut (`application.properties`:33 du gabarit), le dossier partagé (`spring-react.md`:666) n'est qu'une option. `externalApi` s'expose sans rien demander à l'exploitation.
 
 | Notion | Preuve | Niveau | Pourquoi |
 |---|---|---|---|
-| Domaine (entités, relations, énumérations, clés, contraintes, calculés, `audit`/`softDelete`/`optimisticLock`), `referenceList` | `domain.schema.json`:111-115 ; `resolution.js`:184 | cœur | pas d'application sans objets |
-| Fonctionnalités, menu, écrans (six gabarits dont `calendar` et `wizard`), `field`, `button`, `table`, `kpi` compté, `export`, `print` | `screen.schema.json`:14, 97 | cœur | vocabulaire d'écran, sans exigence d'exploitation |
-| Rôles, filtres de rôle, règles nommées, opérateurs, règles de la plateforme | `src/regles.js`:9-20 | cœur | partout |
-| Événements (`emit`, `lifecycle`, `external`), abonnements (`create`, `callApi`, `toImplement`), personnalisation `hide` | `subscriptions.schema.json`:35-78 ; `resolution.js`:113-114 | cœur | la colle des traitements ; `external` n'est qu'une visibilité |
-| **Cycle de vie et approbations** | `business-lifecycle` | **par défaut** (catalogue) | décision 3 |
-| **Notifications** : `notifications.json`, réaction `notify`, `notify` d'un workflow | `subscriptions.schema.json`:41 | **par défaut** (noyau) | les trois applications ; les modèles intégrés des approbations (`resolution.js`:18-30) relèvent de `business-lifecycle` |
-| **Agrégats** : `measure`, `group`, `chart` | `screen.schema.json`:129, 136 | **par défaut** (noyau) | bloc de vocabulaire avec sa route ; seule `conges` |
-| **Fichiers** : `file`, `image` | `domain.schema.json`:144 | **par défaut** (noyau) | exigence **dans** l'application, à dire au bon : stockage, `DEFAR_FICHIERS_*`, volume (`docs/cibles/spring-react.md`:571, 666) ; gestion-salles, suivi-achats |
-| **API externes** (`visibility: "external"`) | `src/execution/api.js`:181-182 | **par défaut** (noyau) | exposition à des tiers, à dire au bon ; gestion-salles, suivi-achats |
-| **Traitements planifiés** | `planification` | **au besoin** (catalogue) | ponctualité, instance unique, `timers/1` |
-| **Appels sortants** | `integrations` | **au besoin** (catalogue) | réseau, secrets, `services/1` |
-| `dataScope` | `domain.schema.json`:445 | pas encore une capacité : différé bloquant (section 8) | le chantier 4 en fera une capacité au besoin |
+| Domaine (entités, relations, énumérations, clés, contraintes, calculés, comportements sauf `history` et `dataScope`), `referenceList` | `domain.schema.json`:111-115 | cœur | pas d'application sans objets |
+| Fonctionnalités, menu, écrans, `kpi` compté, `export`, `print` | `screen.schema.json`:14, 97 | cœur | vocabulaire d'écran |
+| Rôles, filtres, règles nommées, opérateurs, règles de la plateforme | `src/regles.js`:9-20 | cœur | partout |
+| Événements (`emit`, `lifecycle`, `external`), abonnements (`create`, `callApi`, `toImplement`), `hide` | `subscriptions.schema.json`:35-78 | cœur | `external` est une visibilité (`CLAUDE.md` ; primitives, section 16) |
+| **Cycle de vie et approbations** | `business-lifecycle` | **par défaut** (catalogue) | décision 3 ; `requires: ["notifications"]` (section 6) |
+| **Notifications** : `notifications.json`, `notify` | `subscriptions.schema.json`:41 | **par défaut** (noyau) | les trois applications |
+| **Agrégats** : `measure`, `group`, `chart` | `screen.schema.json`:129, 136 | **par défaut** (noyau) | seule `conges` |
+| **Fichiers** : `file`, `image` | `domain.schema.json`:144 | **par défaut** (noyau) | stockage au bon ; gestion-salles, suivi-achats |
+| **API externes** (`visibility: "external"`) | `api.js`:181-182 | **par défaut** (noyau) | exposition au bon ; gestion-salles, suivi-achats |
+| **Traitements planifiés** | `planification` | **au besoin** (catalogue) | ponctualité, instance unique |
+| **Appels sortants** | `integrations` | **au besoin** (catalogue) | réseau, secrets |
+| `dataScope` | `domain.schema.json`:445 | différé bloquant (section 8) | le chantier 4 en fera une capacité au besoin |
 
 `rh-socle` ne porte pas de descripteur : c'est un module de contenu.
 
 ## 6. Déclaration et descripteurs
 
-**`app.json`** (facultatif) : `"activations": { "notifications": false }`.
-- Clés : les capacités du noyau hors cœur, en énumération fermée (`propertyNames`) ; valeurs booléennes.
-- Clé absente : la capacité suit son niveau. `false` sur une capacité au besoin est redondant, mais permis.
-- Jamais de module du catalogue : son activation reste `modules.catalog`.
+**`app.json`** (facultatif) : `"activations": { "notifications": false }`. Les clés sont les capacités du noyau hors cœur, en énumération fermée (`propertyNames`), et les valeurs des booléens. Une clé absente laisse la capacité à son niveau. `false` sur une capacité au besoin est redondant, mais permis. Jamais de module du catalogue.
 
 **`module.json` d'un module du catalogue** (facultatif) :
 
@@ -113,152 +104,141 @@ Pour une capacité du catalogue, « par défaut » ne peut pas signifier « acti
 ```
 
 - `level` : `default` ou `onDemand` (`core` est réservé au noyau).
-- `execution` : ce que l'usage **peut** requérir ; le requis réel reste calculé par `capacitesRequises`.
-- `exploitation` : des phrases pour le bon et l'assistant, non interprétées.
-- `requires` : d'autres capacités, par leur nom.
+- `execution` : ce que l'usage **peut** requérir (le requis réel vient de `capacitesRequises`) ; `exploitation` : des phrases pour le bon et l'assistant, non interprétées.
+- `requires` : d'autres capacités, **sans condition**. Un besoin conditionnel passe par l'usage : un rapport périodique suppose `planification` s'il s'écrit avec un `job`, non par un `requires` du module des rapports.
 - Refusé dans un module local, comme le code (`types.js`:101-109).
 
-**Plateforme** : `src/capacites.js` porte `CAPACITES_DU_NOYAU` (mêmes champs, plus les chemins qui détectent un usage), `NOTIONS_DIFFEREES` (section 8) et `releverCapacites`. C'est du JavaScript, comme `REGLES_PLATEFORME`, parce que détecter un usage demande du code. `business-lifecycle` (`default`), `planification` et `integrations` (`onDemand`) reçoivent leur descripteur.
+**Versions.** Le descripteur s'ajoute en version mineure : `business-lifecycle` 2.2.0 (`requires: ["notifications"]`), `planification` et `integrations` 1.1.0. Les contraintes `^2.0` et `^1.0` des exemples restent satisfaites. Une version antérieure, sans bloc, est un module de contenu. La version du module entre dans le modèle résolu (`resolution.js`:119). Le commit régénère donc les modèles embarqués par `spring-react`, dont le test exige l'égalité (`tests/primitives-resolution.test.js`:197-198).
+
+**Plateforme** : `src/capacites.js` porte `CAPACITES_DU_NOYAU` (mêmes champs, plus les chemins qui détectent un usage), `NOTIONS_DIFFEREES` et `releverCapacites`, en JavaScript comme `REGLES_PLATEFORME`.
 
 ## 7. Règles de validation
 
 | Code | Gravité | Lieu | Quand |
 |---|---|---|---|
 | (schéma) | erreur | `/activations/<c>` | capacité inconnue ou du cœur, valeur non booléenne |
-| `capacite-non-activee` | erreur | premier usage | capacité du noyau utilisée sans être activée ; une anomalie par capacité, qui liste jusqu'à cinq usages et nomme `activerCapacite` |
-| `type-element-inconnu` (existant) | erreur | élément, `/type` | inchangé ; message enrichi quand le type vient d'un module disponible au catalogue mais non déclaré (« capacité « Traitements planifiés », non activée ») |
-| `dependance-de-capacite` | erreur | `/activations/<c>` ou `/modules/catalog/<i>` | une capacité **utilisée** en requiert (`requires`) une non activée |
+| `capacite-non-activee` | erreur | premier usage dans le projet ; `/activations/<c>` d'`app.json` si l'usage est dans un module du catalogue, qu'il nomme | capacité du noyau utilisée sans être activée ; une anomalie par capacité, jusqu'à cinq usages cités, `activerCapacite` nommée |
+| `type-element-inconnu` (existant) | erreur | élément, `/type` | inchangé ; message enrichi quand le type vient d'une capacité disponible non déclarée |
+| `dependance-de-capacite` | erreur | `/activations/<c>` ou `/modules/catalog/<i>` | une capacité **activée** en requiert une qui ne l'est pas |
 | `activation-hors-catalogue` | erreur | `module.json` `/activation` | bloc `activation` dans un module local |
-| `notion-differee` | erreur | lieu de la notion | différé bloquant (section 8) ; pas de cascade : la mutation de `tests/validateur.test.js`:96 garde sa seule erreur |
+| `notion-differee` | erreur | lieu de la notion | différé bloquant ; pas de cascade (la mutation de `tests/validateur.test.js`:96 garde sa seule erreur) |
 
-Pour le catalogue, les codes existants suffisent : on ne change que leur message, ce qui épargne les tests par mutation. Une capacité désactivée mais utilisée retombe dans ces mêmes codes ; `desactiverCapacite` refuse avant (section 9).
+Les usages d'un module du catalogue comptent : il ne se vérifie pas dans le projet (`chaine.js`:267), et l'analyste ne peut pas le modifier. L'anomalie va donc sur ce que l'analyste a écrit. Pour le catalogue, les codes existants suffisent ; seul leur message change.
+
+**Sans catalogue** (`catalogue-non-verifie`, `validateur.js`:114-117) : les modules du catalogue ne sont pas chargés (`projet.js`:85). Le relevé marque leurs capacités `verifiee: false`, et aucune anomalie de capacité ne porte sur ce qui n'a pas été chargé.
 
 **Relevé** (décision 4), rendu par `verifierProjet` à côté de `{ valide, anomalies }` (`validateur.js`:51) :
 
 ```json
 "releve": {
   "capacites": [ { "capacite": "notifications", "level": "default", "origine": "noyau", "activee": true,
-                   "source": "niveau", "usages": [ { "fichier": "…", "chemin": "…" } ] } ],
-  "differees": [ { "notion": "events.delivery.retries", "fichier": "…", "chemin": "…", "chantier": null } ]
+                   "source": "niveau", "verifiee": true, "usages": [ { "fichier": "…", "chemin": "…" } ] } ],
+  "differees": [ { "notion": "events.delivery.retries", "fichier": "…", "chemin": "…" } ]
 }
 ```
 
-`source` vaut `niveau`, `activations` ou `modules.catalog`. « Activée et inutilisée » se lit ici (`usages` vide). Le studio ne le montre que pour une activation **écrite** (un `true` explicite, ou un module déclaré dont personne ne dépend) ; un défaut implicite ne produit rien. `npm run valider` affiche le relevé comme « Information ».
+`source` vaut `niveau`, `activations` ou `modules.catalog`. « Activée et inutilisée » (`usages` vide) n'est montrée que pour une activation **écrite**. `npm run valider` affiche le relevé comme « Information ».
 
-**Insertion.** La forme d'`activations` va dans `verifierManifeste` (`validateur.js`:122-197). Le relevé et les codes vont dans un nouveau `src/validateur-capacites.js`, appelé après les modules à côté de `verifierBesoin` (`validateur.js`:111). Il s'appuie sur ce que `resoudreType` a déjà résolu (`validateur.js`:688-709).
+**Insertion.** La forme d'`activations` va dans `verifierManifeste` (`validateur.js`:123). Le relevé et les codes vont dans un nouveau `src/validateur-capacites.js`, appelé après les modules à côté de `verifierBesoin` (`validateur.js`:111), qui s'appuie sur `resoudreType` (`validateur.js`:688-709).
 
 ## 8. Le signalement du différé
 
-**Définition.** Une notion est différée quand le schéma l'accepte et que le **moteur de référence** ne l'exécute pas. La référence est l'oracle. L'écart entre la référence et une cible relève des capacités d'exécution : refus au rang 2 (`chaine.js`:166-171) ou au démarrage.
+**Définition.** Une notion est différée quand le schéma l'accepte et que l'application de référence (moteur et client générique) n'en tire **aucun effet observable**. Servir une clé telle quelle (`behaviors`, `meta.js`:120) n'est pas un effet. L'écart entre la référence et une cible relève des capacités d'exécution.
 
-**Effets.** Une notion bloquante (elle promet une restriction ou une garantie) donne l'erreur `notion-differee`. Une notion sans effet donne une entrée au relevé, puis une réserve du bon, par notion et par lieu, qui cite le chantier qui l'exécutera.
+**Effets.** Une notion bloquante (elle promet une restriction) donne l'erreur `notion-differee`. Une notion sans effet donne une entrée au relevé puis une réserve du bon, par notion et par lieu.
 
-| Notion (`NOTIONS_DIFFEREES`) | Preuve | Effet | Exécutée par |
-|---|---|---|---|
-| `behaviors.dataScope` | absente de `src/execution/` ; retirée par `Meta.java`:164-165 | **bloquante** | chantier 4 |
-| `behaviors.history: true` | `docs/execution.md`:57 | sans effet | non planifié |
-| `delegation` d'une approbation | `workflow.schema.json`:156 ; absente de `src/execution/` | sans effet | non planifié |
-| `delivery.retries`, `deadLetter` d'un événement | `conception-primitives.md`, section 16 | sans effet | remplace le texte de `bon-primitives.js`:89-94 |
-| personnalisations autres que `hide` | `resolution.js`:113-114 | sans effet | non planifié |
-| `delivery` du manifeste | non recopié (`docs/modele-resolu.md`:112), lu par personne | sans effet | chantier 10 |
-| `designSystem` hors `primaryColor` | seul `primaryColor` est lu (`clients/web/src/App.tsx`:44-45) | sans effet | chantier 16 |
+| Notion (`NOTIONS_DIFFEREES`) | Preuve | Effet | Sonde (constate l'absence d'effet) | Exécutée par |
+|---|---|---|---|---|
+| `behaviors.dataScope` | absente de `src/execution/` ; ignorée par `ChargeurModele.java`:117-118 | **bloquante** | un utilisateur lit un enregistrement hors de son périmètre | chantier 4 |
+| `behaviors.history: true` | `docs/execution.md`:57 | sans effet | aucun historique servi | non planifié |
+| `delegation` d'une approbation | `workflow.schema.json`:156 | sans effet | aucune délégation possible | non planifié |
+| `delivery.retries`, `deadLetter` d'un événement | primitives, section 16 | sans effet | une réaction en échec est consignée une fois | jamais : l'option quitte le schéma au prochain changement d'`events` |
+| personnalisations autres que `hide` | `resolution.js`:113-114 | sans effet | résolution identique avec et sans | non planifié |
 
-Le canal `email` reste couvert par la ligne fixe de « Hors du champ » (`chaine.js`:35). Il entrera dans la table quand cette ligne dépendra du modèle.
+**Hors de la table.** `orderedByEntity` est tenu par la livraison aux abonnés (`metamodele.md`:667) ; le bon signale déjà qu'il ne s'étend pas aux appels (`bon-primitives.js`:111). `external` est une visibilité (section 2). `designSystem` (au-delà de `primaryColor`, `App.tsx`:44-45) et `delivery` du manifeste (non recopié, `modele-resolu.md`:112) ne sont pas des notions d'exécution. Le rang 0 leur ajoute une ligne à « Hors du champ » quand le manifeste les porte (chantiers 16 et 10), à côté de la ligne fixe du courriel (`chaine.js`:35).
 
-**Règle de retrait.** Une entrée se retire **dans le commit où la référence exécute la notion**. Si la notion vit dans un objet de `/1`, ce commit ajoute une capacité d'exécution versionnée (`dataScope/1`) à `capacitesRequises`, sans quoi un socle qui l'ignore la retirerait en silence. Un test vérifie que chaque entrée est bien absente de la référence ; il force le retrait. Une notion **nouvelle** acceptée par le schéma avant d'être exécutée s'inscrit dans la table dans le même commit.
+**Règle de retrait.** Chaque entrée a sa sonde : un test qui constate l'absence d'effet. Quand la notion devient exécutée, la sonde échoue : ce commit retire l'entrée et inverse la sonde. Si la notion vit dans un objet de `/1`, ce commit ajoute aussi une capacité d'exécution versionnée (`dataScope/1`), sans quoi un socle qui l'ignore la retirerait en silence. Une entrée se retire aussi quand le schéma cesse d'accepter la notion (`retries`). Une notion **nouvelle**, acceptée avant d'être exécutée, s'inscrit dans le même commit que son schéma. Un test vérifie que chaque entrée a sa sonde.
 
-**Applications de référence.** Aucune n'utilise `dataScope`. gestion-salles et suivi-achats gagnent au relevé `retries`/`deadLetter` (réserve déjà présente depuis l'étape 5), `delivery` et `designSystem.theme`. Leurs verdicts restent « conformes avec réserves », ce qu'ils sont déjà par la réserve des modules du catalogue (`chaine.js`:293).
+**Applications de référence.** Aucune n'utilise `dataScope`. gestion-salles et suivi-achats ont au relevé `retries`/`deadLetter`, dont la réserve existe depuis l'étape 5 : la table remplace le texte de `bon-primitives.js`:90-94. Ils ont aussi au « Hors du champ » `designSystem.theme` et `delivery`. Leurs verdicts restent « conformes avec réserves », ce qu'ils sont déjà (`chaine.js`:293).
 
 ## 9. Outillage
 
-**Opérations typées** (`src/edition.js`, à côté d'`ajouterDependance`, l. 340-358) :
+**Opérations typées** (`src/edition.js`, à côté d'`ajouterDependance`, l. 340) :
 - `activerCapacite { capacite, module?, version? }`.
-  - Noyau : pour une capacité par défaut mise à `false`, retire la clé ; pour une capacité au besoin, écrit `true`.
-  - Catalogue : déclare le module dans `modules.catalog` (`version` obligatoire s'il n'y est pas) et ajoute à `module` la dépendance `uses: ["elementTypes.<t>"…]`, par le code d'`ajouterDependance`.
-  - Échoue si la capacité est déjà active, ou si elle est du cœur.
-- `desactiverCapacite { capacite }`.
-  - Noyau : écrit `false`, ou retire la clé.
-  - Catalogue : retire le module de `modules.catalog` et les dépendances qui le visent.
-  - **Refuse** s'il reste des usages et les liste ; elle les trouve par la fonction de relevé du validateur, appliquée à l'espace.
-- Les effets sont rendus au journal, comme pour `renommer` (`edition.js`:315).
-- **Garde** : `ajouter`, `remplacer` et `supprimer` refusent d'écrire `/activations` d'`app.json`, sur le modèle de `refuserTypesDElements` (`edition.js`:212-224).
+  - Noyau : retire un `false`, ou écrit `true` pour une capacité au besoin.
+  - Catalogue : déclare le module (`version` obligatoire s'il ne l'est pas) et ajoute à `module` la dépendance `uses: ["elementTypes.<t>"…]`, par le code d'`ajouterDependance`.
+  - Échoue si la capacité est déjà active ou du cœur, ou si un `requires` n'est pas actif. Le message nomme la capacité à activer d'abord ; il n'y a pas de cascade.
+- `desactiverCapacite { capacite }` : écrit `false`, ou retire le module et les dépendances qui le visent. Elle ne cherche pas les usages : une opération est synchrone (`edition.js`:739), charger un projet ne l'est pas (`projet.js`:32 ; `espace.js`:91). Les usages restants sortent en `capacite-non-activee` parmi les `introduites` de `proposer` (`edition.js`:761-773). Écarté : un second relevé, synchrone, à tenir d'accord avec le premier.
+- **Garde** : `ajouter`, `remplacer` et `supprimer` refusent d'écrire `/activations` d'`app.json` et d'ajouter à `modules.catalog` un module qui porte `activation`, y compris en écrivant `app.json` entier, sur le modèle de `refuserTypesDElements` (`edition.js`:212-224). Écrire `app.json` entier reste permis quand ces deux parties ne changent pas (`pilote-conges.md`:64).
+- **Acceptation partielle.** `accepter` (`outils.js`:544-566) écrit aujourd'hui l'état choisi même invalide. Il refusera une sélection qui introduit un `capacite-non-activee` ou un `dependance-de-capacite` absent de la proposition entière, en nommant la ligne d'activation ; le studio coche ces lignes ensemble.
 
 **Assistant** (l'étape 8 rend la table des opérations dynamique) :
-- Les deux opérations entrent dans `PARAMETRES`/`OBLIGATOIRES` (`outils.js`:29, 80, contrôlés l. 104) et dans `OPERATIONS_MANIFESTE` (l. 119).
+- Les deux opérations entrent dans `PARAMETRES`/`OBLIGATOIRES` (`outils.js`:29, 80) et dans `OPERATIONS_MANIFESTE` (l. 119). Les opérations de types viennent des capacités disponibles (décision 6).
 - `catalogue_resume` montre le bloc `activation` ; le résumé du projet donne le relevé.
-- La consigne demande de n'activer une capacité au besoin qu'en citant le besoin.
-- La revue d'une ligne d'activation montre les capacités d'exécution, les phrases `exploitation`, et ce que le bon dira.
+- La consigne : une capacité au besoin ne s'active qu'en citant le besoin.
 
-**Studio** :
-- Masque les entrées et les vues d'une capacité non activée (« Cycles de vie », `src/studio/interface.js`:57) et filtre les opérations offertes : il recalcule à chaque page, il n'a donc pas le problème de l'assistant.
-- Ajoute une carte « Capacités du projet » à la vue d'ensemble. Le relevé n'entre pas dans la table des anomalies.
+**Revue et comparaison**, tirées de la différence d'état, quelle que soit l'opération (`ajouterDependance` compris) :
+- Un ajout dans `modules.catalog` d'un module qui porte `activation` se dit « capacité « Traitements planifiés » activée ». `phrasesManifeste` (`comparaison.js`:910) dit « capacité « Notifications » désactivée ». `activations` rejoint `ignorer` (l. 963), et `decrireLieu` (`src/lieux.js`:242) nomme la capacité.
+- La ligne montre les capacités d'exécution, les phrases `exploitation` et ce que dira le bon.
 
-**Comparaison métier** :
-- `phrasesManifeste` (`comparaison.js`:910) dit « capacité « Notifications » désactivée » ; `activations` rejoint `ignorer` (l. 963).
-- Pour un module qui porte `activation`, un ajout dans `modules.catalog` se dit « capacité « Traitements planifiés » activée », et non plus « modules modifiés ».
-- `decrireLieu` (`src/lieux.js`:242) nomme la capacité.
+**Studio** : il masque les vues (« Cycles de vie », `interface.js`:57) et les opérations d'une capacité non activée, puisqu'il recalcule à chaque page, et ajoute une carte « Capacités du projet ».
 
-**Renommage** : rien à ajouter à `REFERENCES_NOYAU` (`references.js`:38-43). La règle de `CLAUDE.md` vise les références vers des éléments nommés par l'analyste. Un nom de capacité, lui, est un identifiant de la plateforme ou un nom de module, et aucun genre ne renomme un module (`edition.js`:291-316).
+**Renommage** : rien à ajouter à `REFERENCES_NOYAU`. Un nom de capacité est un identifiant de la plateforme ou un nom de module, et aucun genre ne renomme un module (`edition.js`:291-316).
 
 ## 10. Chaîne et bon
 
-- **Rang 0** : le relevé passe au bon (`bon.capacites`, `bon.differees`). Les réserves du différé sont tirées de la table. Une notion bloquante fait déjà échouer le rang.
-- **Rang 2** : rien de nouveau. La cible se fie à `capabilities` du modèle résolu (`chaine.js`:166-171). Une activation inutilisée n'y change rien, puisque `activations` n'est pas recopié (`resolution.js`:72-85).
-- **`bon.js`** : chaque bon reçoit une section « Capacités du projet ». Elle donne, pour chaque capacité activée, son niveau, son origine, son usage et les capacités d'exécution requises, puis les phrases `exploitation` des capacités utilisées. La section « Services et traitements planifiés » de l'étape 5 ne change pas.
-- **Contrôles dérivés, scénarios** : pas de famille nouvelle. Une capacité n'a pas de comportement propre. Ses règles sont vérifiées par mutation du validateur, son innocuité par « résolution identique avec ou sans activation inutilisée ». Chaque notion garde ses contrôles (`agregats`, `minuteurs`, `appels`).
+- **Rang 0** : le relevé passe au bon (`bon.capacites`, `bon.differees`) ; une notion bloquante fait échouer le rang.
+- **Rang 2** : rien de nouveau ; la cible se fie à `capabilities` (`chaine.js`:166-171).
+- **`bon.js`** : une section « Capacités du projet ». Elle donne l'état, le niveau, l'origine, l'usage et les capacités d'exécution de chaque capacité, puis les phrases `exploitation` des capacités utilisées. Une capacité désactivée y est dite « interdite dans le modèle ; l'application garde ses routes » (décision 9). La section « Services et traitements planifiés » de l'étape 5 ne change pas.
+- **Contrôles dérivés, scénarios** : pas de famille nouvelle.
 
 ## 11. Compatibilité
 
-- Les trois applications de référence, `examples/gestion-salles` et `epreuve-primitives` restent valides **sans modification**, avec zéro anomalie. Elles ne déclarent pas `activations`, leurs modules du catalogue sont déjà déclarés, et aucune n'utilise `dataScope`.
-- `defar-modele/1` reste identique octet pour octet, puisque rien de ce chantier n'entre dans le modèle résolu. `tests/primitives-resolution.test.js` le vérifie déjà.
-- `defar-modele/2` ne change pas : ce chantier n'ajoute aucune capacité d'exécution (`dataScope/1` viendra avec le chantier 4). Les moteurs et `spring-react` ne changent pas non plus.
-- Les bons gagnent une section et des réserves, mais leurs verdicts ne changent pas.
+- Les trois applications de référence et `epreuve-primitives` (quatre projets) restent valides **sans modification**, avec zéro anomalie. Aucune ne déclare `activations`, leurs modules du catalogue sont déclarés, et aucune n'utilise `dataScope`.
+- Les modèles résolus ne changent que par la version des trois modules qui reçoivent un descripteur (section 6). Ce chantier n'ajoute rien d'autre au modèle résolu : ni rubrique, ni capacité d'exécution (`dataScope/1` viendra avec le chantier 4). Les moteurs ne changent pas.
+- Les bons gagnent une section, des réserves et des lignes « Hors du champ » ; leurs verdicts ne changent pas.
 
 ## 12. Ordre de réalisation, après l'étape 8
 
-1. **Spécification et schémas** : `docs/metamodele.md`, `schemas.md`, `validateur.md` ; `activations` et `activation` avec leurs cas valides et invalides ; descripteurs du catalogue d'exemple ; `CAPACITES_D_EXECUTION`. Sortie : `npm test` vert, résolutions inchangées.
-2. **Relevé et validation** : `src/capacites.js`, `src/validateur-capacites.js`, index du catalogue dans `projet.js`, messages enrichis. Sortie : tests par mutation, zéro anomalie sur les quatre applications, cohérence avec `capacitesRequises`.
-3. **Différé** : `NOTIONS_DIFFEREES`, `notion-differee`, test de retrait. Sortie : `dataScope` donne une erreur ; le relevé de gestion-salles est celui de la section 8.
+1. **Spécification et schémas** : `metamodele.md`, `schemas.md`, `validateur.md` ; `activations`, `activation` et leurs cas ; description d'`external` (`events.schema.json`:32) ; descripteurs et versions du catalogue d'exemple, modèles embarqués régénérés ; `CAPACITES_D_EXECUTION`. Sortie : `npm test` vert.
+2. **Relevé et validation** : `src/capacites.js`, `src/validateur-capacites.js`, lecture des descripteurs du catalogue dans `projet.js`, messages enrichis. Sortie : mutations, zéro anomalie sur les quatre projets, cohérence avec `capacitesRequises`.
+3. **Différé** : `NOTIONS_DIFFEREES`, sondes, `notion-differee`. Sortie : `dataScope` donne une erreur ; le relevé de gestion-salles est celui de la section 8.
 4. **Chaîne et bon**, `docs/fabrication.md`. Sortie : verdicts inchangés.
-5. **Édition et comparaison**, `docs/edition.md`.
-6. **Assistant et studio**, `docs/assistant.md`, `docs/studio.md`. Sortie : le moteur `simule` active `planification` puis ajoute un `job` dans la même proposition.
-7. **Documents** : `CLAUDE.md` ; `orientation.md`:121 ; corrections de `conception-agregats.md`:371 et de la section 16 de `conception-primitives.md`.
+5. **Édition, garde, comparaison**, `docs/edition.md`.
+6. **Assistant et studio**, acceptation partielle, `docs/assistant.md`, `docs/studio.md`. Sortie : le moteur `simule` active `planification` puis planifie un `job` par l'opération du type, dans la même proposition.
+7. **Documents** : `CLAUDE.md` ; `orientation.md`:121 ; `conception-agregats.md`:371 ; `metamodele.md`:667 ; `validateur.md`:216 ; section 16 de `conception-primitives.md`.
 
-**Chaque chantier suivant déclare** sa capacité (nom, niveau, `execution`, `exploitation`, `requires`), son entrée au différé tant que la référence ne l'exécute pas, et une capacité d'exécution versionnée s'il loge dans un objet de `/1`.
+**Chaque chantier suivant déclare** sa capacité (descripteur complet), son entrée au différé avec sa sonde tant que la référence ne l'exécute pas, et une capacité d'exécution versionnée s'il loge dans un objet de `/1`.
 
 | Chantier | Capacité | Niveau | Remarque |
 |---|---|---|---|
 | 5 paramètres | `parameters` (noyau) | par défaut | `parameters/1` |
 | 4 cloisonnement | `dataScope` (noyau) | au besoin | retire l'entrée bloquante ; `dataScope/1` |
-| 2 rapports | module `rapports` ou noyau, à trancher par le 2 | au besoin | `requires: ["planification"]` pour un rapport périodique |
+| 2 rapports | module ou noyau, à trancher par le 2 | au besoin | un rapport périodique passe par un `job`, pas par `requires` |
 | 3 reprise | `import` | au besoin | rôle de reprise, audit |
-| 6, 12 | `customComponents`, `usageMetrics` | au besoin | — |
-| envoi des courriels | `emailDelivery` | au besoin | SMTP, secrets ; retire la ligne fixe de « Hors du champ » |
+| 6, 12, courriels | `customComponents`, `usageMetrics`, `emailDelivery` | au besoin | le dernier retire la ligne fixe du courriel |
 
 ## 13. Tests attendus
 
-- **Schéma** : `tests/valides/app/` (`activations` vide ; `notifications: false`) ; `tests/invalides/app/` (capacité inconnue, du cœur, valeur non booléenne) ; `tests/invalides/module/` (`level: core`, champ inconnu) ; attendus dans `attendus.json`.
-- **Validateur, par mutation de gestion-salles** (`attendre` exige une seule anomalie, `tests/validateur.test.js`:48-56) : `notifications: false`, `files: false`, ou `aggregates: false` avec une mesure → `capacite-non-activee` ; `dataScope` valide → `notion-differee` ; sur un membre inconnu → la seule `reference-inconnue` ; `activation` dans un module local → `activation-hors-catalogue` ; `job` d'un module disponible non déclaré (`tests/projets/primitives`) → message enrichi ; `dependance-de-capacite` sur un catalogue de test.
-- **Relevé** : usages des quatre applications ; `true` explicite inutilisé sans anomalie ; cohérence avec `capacitesRequises` ; différé absent de la référence.
-- **Résolution** : identique avec et sans activation inutilisée ; `/1` inchangé.
-- **Édition** : activer puis désactiver ; refus de désactiver une capacité utilisée ; activation du catalogue ; garde des génériques ; phrases (`tests/comparaison.test.js`).
-- **Chaîne** : section et réserves du bon de gestion-salles. **Assistant** : `tests/assistant.test.js`:35-36 ; « activer puis utiliser » dans une proposition.
+- **Schéma** : valides (`activations` vide ; `notifications: false`) ; invalides (capacité inconnue ou du cœur, valeur non booléenne ; `level: core`, champ inconnu).
+- **Validateur, par mutation de gestion-salles** (`attendre` : une seule anomalie de la gravité attendue, `tests/validateur.test.js`:48-56) : `files: false`, ou `aggregates: false` avec une mesure → `capacite-non-activee` ; `dataScope` → `notion-differee`, ou seule `reference-inconnue` sur un membre inconnu ; `activation-hors-catalogue` ; capacité désactivée utilisée par un module du catalogue de test → `/activations/<c>` ; `job` d'un module non déclaré → message enrichi ; sans catalogue → seule `catalogue-non-verifie` ; `dependance-de-capacite` sur un catalogue de test.
+- **Relevé et résolution** : usages des quatre projets ; `true` inutilisé sans anomalie ; cohérence avec `capacitesRequises` ; sondes ; résolution identique avec ou sans activation inutilisée.
+- **Édition** : activer, désactiver ; refus faute d'un `requires` ; désactivation d'une capacité utilisée → `capacite-non-activee` introduite ; garde des génériques (chemin et fichier entier) ; phrases (`tests/comparaison.test.js`).
+- **Assistant** : « activer puis utiliser » dans une proposition ; opération d'un type non déclaré refusée ; acceptation partielle sans la ligne d'activation refusée.
+- **Chaîne** : section, réserves et « Hors du champ » du bon de gestion-salles.
 
 ## 14. Points douteux
 
-- « Par défaut » pour une capacité du catalogue ne change ni `creerApplication` (`edition.js`:318-327, qui ne déclare aucun module du catalogue), ni `ajouterWorkflow` (`edition.js`:497-507, qui n'ajoute pas la dépendance). Les y faire changer serait commode, mais sort du chantier.
-- Les modèles intégrés des approbations sont rattachés à `business-lifecycle`, ce qui permet de désactiver `notifications` dans un projet à approbations. Si l'on veut que les approbations supposent les notifications, il suffit d'un `requires`.
-- `files` et `externalApi` ne viennent pas de la note. Sans eux, le noyau n'aurait que `notifications` et `aggregates`.
-- Garder aussi `modules.catalog` interdirait d'écrire un `app.json` entier par une opération générique. Or les opérations génériques ont couvert, au pilote, ce que les typées ne savaient pas faire (`docs/pilote-conges.md`:64, 129-131).
-- Les réserves sur `designSystem` et `delivery` sont honnêtes, mais bavardes. Une variante les range dans « Hors du champ ».
-- Le relevé reste hors des anomalies, ce qui laisse intacts les endroits qui lisent `gravite`. En contrepartie, il n'apparaît pas dans les « anomalies introduites » d'une proposition : la revue doit le lire à part.
+- La décision 6 suppose que la table des opérations de l'étape 8 charge celles des types de modules disponibles non déclarés ; noms et coût de chargement à fixer avec elle.
+- Le relevé, hors des anomalies, laisse intacts les lecteurs de `gravite`, mais la revue doit le lire à part.
+- La garde de l'acceptation partielle ne vise que les codes de capacité. Le cas général existe déjà : une ligne qui cite un élément créé par une ligne refusée est écrite invalide (`outils.js`:563-566). Il sort de ce chantier.
+- Une capacité du noyau retirée de la plateforme, ou une capacité au besoin qui deviendrait par défaut, n'est pas traitée : la décision 8 n'interdit que le durcissement.
 
 ## 15. Hors champ
 
-- Politique d'organisation, index du catalogue, plusieurs versions d'un même module.
+- Politique d'organisation, **fichier d'index du catalogue publié**, plusieurs versions d'un même module.
 - Activation par module local, ou partielle (`uses` reste un avertissement).
 - Historique des activations (`.gitignore`:11).
-- Bascules à l'exécution : l'activation est une décision de conception, figée à la fabrication.
-- Validation de `target.options` (`app.schema.json`:20).
-- Traduction du workflow par `business-lifecycle` (`conception-primitives.md`, section 17).
+- Bascules à l'exécution ; retrait des routes d'une capacité désactivée (décision 9) ; validation de `target.options`.
+- Traduction du workflow par `business-lifecycle` (primitives, section 17).
 - `dotnet-react`, en pause.
