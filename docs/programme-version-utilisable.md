@@ -15,13 +15,13 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
 | 3 | **Chantier 14, studio à l'échelle**, puis **chantier 13, édition directe** | après l'étape 8 | 5 et 4, avec un coût de fusion sur l'outillage |
 | 4 | **Préalable technique** : découper `src/fabrication/controles.js` en un module par famille | après l'étape 5 des primitives | — |
 | 5 | **Chantier 5, paramètres** | réalisation après l'étape 6 | — |
-| 6 | **Chantier 4, cloisonnement** | après le 5 | — |
-| 7 | **Chantiers 2 et 3, rapports et reprise**, conçus ensemble et réalisés dans cet ordre ; les **jetons minimaux du 16** (couleurs, logo, police) sont conçus avec le 2 | après le 4 | — |
-| 8 | **Second essai pilote**, dès que son besoin est couvert ; on n'attend pas un chantier dont il n'a pas besoin | — | — |
+| 6 | **Chantier 4, cloisonnement**, avec la condition de rattachement d'un rôle (`for`) et le site comme niveau de la hiérarchie (second pilote, décisions 6 et 12) | conception maintenant ; réalisation après le 5 | — |
+| 7 | **Chantier 18, historique des circuits clos**, puis **chantiers 2 et 3, rapports et reprise**, conçus ensemble et réalisés dans cet ordre, avec le **chantier 19, référence séquentielle** ; le 2 est amendé et commence par le document d'un enregistrement et le PDF à champs ; les **jetons minimaux du 16** (couleurs, logo, police) sont conçus avec le 2 | après le 4 | — |
+| 8 | **Second essai pilote (guichet de formulaires)**, en deux temps : temps 1 (F1, F2, et F3 sur un seul site) dès le 13 réalisé et la version de `rh-socle` livrée ; F3 sur plusieurs sites après le 4 ; temps 2 (documents et signatures) après le 2. Conception du **chantier 22, interfaces d'entités**, pendant le pilote | temps 1 avance une partie du rang | — |
 | 9 | **Chantier 8, migration des données**, avec les trous du 7 | avant la première mise à jour d'une application en service | — |
 | 10 | **Chantiers 9 et 10**, plus ce qui reste de l'ancienne priorité 3 de `CLAUDE.md` (HTTPS derrière un mandataire, Compose éprouvé avec Docker) | avant la première mise en production réelle | — |
 | 11 | **Chantier 16** : le reste du thème (tous les jetons, maquettes et aperçu, mode sombre) | avant de montrer une application à ses utilisateurs | — |
-| 12 | **Chantiers 6, 11 et 12**, selon ce que le pilote aura montré | — | — |
+| 12 | **Chantiers 6, 11 et 12**, selon ce que le pilote aura montré ; **chantiers 20** (délégation et intérim), **21** (actions sur plusieurs lignes) et **23** (étude des données sensibles, avant d'ouvrir des familles sensibles) ; réalisation du **22** avant d'étendre le guichet au-delà de trois formulaires | — | — |
 | — | Plus tard : reprise de `dotnet-react`, puis client mobile Expo | — | — |
 
 ### Ce qui change par rapport à la section 2 de la note
@@ -44,6 +44,19 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
   Sans cela, le chantier 2 inventerait sa propre charte, qu'il faudrait reprendre ensuite.
 - **Les anciennes priorités de `CLAUDE.md` trouvent leur place.** Les écarts de `spring-react` et l'intégration continue Keycloak et migrations sont faits (commit `fedd166`) ; HTTPS et Compose vont avec les chantiers 9 et 10.
   Les points du studio vont au 14 (revue d'un brouillon entier, écrans touchés indirectement, `when` et rôles dans le rendu) et au 13 (sérialisation avec un serveur MCP lancé à part, préalable à l'édition directe).
+
+### Ajouts du second pilote (validés le 8 décembre 2026)
+
+L'analyse du second pilote ([`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md)) est validée : ses décisions 2 à 18 sont retenues. Elles n'inversent aucun rang ; elles ajoutent ceci au tableau ci-dessus.
+
+- **Six chantiers nouveaux** : 18, historique des circuits clos (rang 7, avant le 2 ; le seul que le pilote exige) ; 19, référence séquentielle (rang 7, avec le 2) ; 20, délégation et intérim (rang 12) ; 21, actions sur plusieurs lignes (rang 12) ; 22, interfaces d'entités (conception au rang 8, réalisation avant d'étendre au-delà de trois formulaires) ; 23, étude des données sensibles (rang 12). Le 17 (envoi des courriels) reste celui de la décision 4.
+- **Chantier 2 amendé** : PDF à champs obligatoire ; `.odt` converti une fois en `.docx` ; emplacements d'image liés à une étape du circuit ; rendu à la demande marqué « non définitif » ; document produit et attaché à la clôture, avec empreinte et code de vérification ; spécimen de signature déposé par un service qui tient un registre et lu par le seul rendu ; ligne du bon « l'image n'est pas une preuve ». Ordre interne : le document d'un enregistrement et le PDF à champs d'abord, puis l'export Excel et les synthèses.
+- **Chantier 4** : un seul axe, le site étant un niveau de la hiérarchie des structures, avec une portée « même site » ; condition de rattachement `for` sur un rôle de `roles.json` pour réserver une fonctionnalité à un site ; les affectations explicites « tel rôle sur telle structure » sont laissées à sa conception.
+- **Chantier 14** : le projet d'épreuve compte 30 formulaires fictifs en option A, soit environ 45 entités et 7 modules ; il se construit dès maintenant.
+- **Avant le temps 1** : une version de `rh-socle` (fonction, poste, date d'embauche, prise de service, niveau « site » sur `Structure`, filtre « structure désignée = la mienne »), tenue à la main pendant le pilote.
+- **Primitives** : `upsert/1` et l'émission par élément d'une réponse, en addendum, conçus avec le 3, réalisés après l'étape 8 si la tenue à la main ne suffit pas.
+- **Correction à une frontière d'étape** : un approbateur sans rôle sur l'entité télécharge les pièces jointes de l'enregistrement qu'il approuve, dans les deux moteurs.
+- **Demandes en cours** quand un formulaire change : elles finissent sous l'ancienne version (gabarits versionnés au 2, décision de reprise au 8).
 
 ## Décisions qui reviennent à Ismaël
 

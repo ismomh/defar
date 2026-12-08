@@ -85,14 +85,14 @@ Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèl
 0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous (codes, états, transitions, `job`, `service`, trace versionnée) passent au chantier 8.
 1. Primitives d'exécution (`docs/conception-primitives.md`, section 19) : étapes 1 à 7 faites (spring-react exécute minuteurs, appels sortants et transitions système ; `conges` en `defar-modele/2`), étape 8 (assistant et studio) à suivre ; pendant ce temps, conceptions de 15, 5 et 4 et projet d'épreuve du 14, sans toucher aux fichiers des primitives.
 2. Capacités activables par projet (15) : conception validée le 8 décembre 2026 (`docs/conception-capacites.md`), réalisation après l'étape 8.
-3. Studio à l'échelle (14), puis édition directe (13), après l'étape 8 ; y vont aussi la revue d'un brouillon entier, les écrans touchés indirectement, `when` et rôles dans le rendu, la sérialisation avec un serveur MCP lancé à part.
+3. Studio à l'échelle (14 ; projet d'épreuve de 30 formulaires fictifs, environ 45 entités et 7 modules, à construire dès maintenant), puis édition directe (13), après l'étape 8 ; y vont aussi la revue d'un brouillon entier, les écrans touchés indirectement, `when` et rôles dans le rendu, la sérialisation avec un serveur MCP lancé à part.
 4. Découper `src/fabrication/controles.js` en un module par famille, avant les familles nouvelles.
 5. Paramètres applicatifs (5) : conception validée le 8 décembre 2026 (`docs/conception-parametres.md`) ; réalisation après les capacités et le découpage de `controles.js`.
-6. Cloisonnement par structure (4) : ne dépend plus du 5 (décision 10 des paramètres, validée) ; sa conception suit.
-7. Rapports (2) et reprise de données (3), conçus ensemble avec les jetons minimaux du thème (16).
-8. Second essai pilote, dès que son besoin est couvert.
+6. Cloisonnement par structure (4) : ne dépend plus du 5 (décision 10 des paramètres, validée) ; sa conception suit, avec le site comme niveau de la hiérarchie et la condition de rattachement `for` d'un rôle (second pilote).
+7. Historique des circuits clos (18), puis rapports (2, amendé : document d'un enregistrement et PDF à champs d'abord, signature par le rendu seul) et reprise de données (3), conçus ensemble avec les jetons minimaux du thème (16) ; référence séquentielle (19) avec le 2.
+8. Second essai pilote, guichet de formulaires (`docs/analyse-pilote-formulaires.md`, validée le 8 décembre 2026 ; projet dans un dépôt privé, rien de réel ici), en deux temps : temps 1 après le 13 et une version de `rh-socle` ; temps 2 (documents) après le 2. Conception des interfaces d'entités (22) pendant le pilote.
 9. Migration des données (8), avant la première mise à jour d'une application en service.
 10. Contrôles dérivés plus larges (9), rang de charge (10), HTTPS derrière un mandataire et Compose éprouvé avec Docker, avant la première mise en production.
 11. Thème et design des cibles (16), le reste.
-12. Composant d'écran personnalisé (6), documents dérivés (11), retour de la production (12), selon le pilote.
+12. Composant d'écran personnalisé (6), documents dérivés (11), retour de la production (12), selon le pilote ; délégation et intérim (20), actions sur plusieurs lignes (21), étude des données sensibles (23).
 13. Plus tard : reprise de `dotnet-react`, puis client mobile Expo.

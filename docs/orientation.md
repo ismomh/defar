@@ -171,12 +171,12 @@ Le premier pilote (`conges`) a montré que la chaîne fonctionne, mais aussi que
 3. Studio à l'échelle (14), puis édition directe par l'analyste (13), après l'étape 8.
 4. Découpage de `src/fabrication/controles.js` en un module par famille, préalable aux familles nouvelles.
 5. Paramètres applicatifs (5) : conception validée le 8 décembre 2026 ([`conception-parametres.md`](conception-parametres.md)) ; réalisation après les capacités et le découpage de `controles.js`.
-6. Cloisonnement par structure (4), qui ne dépend plus du 5 (décision 10 des paramètres).
-7. Rapports (2) et reprise de données (3), conçus ensemble, avec les jetons minimaux du thème (16).
-8. Second essai pilote, dès que son besoin est couvert.
+6. Cloisonnement par structure (4), qui ne dépend plus du 5 (décision 10 des paramètres), avec le site comme niveau de la hiérarchie et la condition de rattachement `for` d'un rôle.
+7. Historique des circuits clos (18), puis rapports (2, amendé par le second pilote) et reprise de données (3), conçus ensemble, avec les jetons minimaux du thème (16) ; référence séquentielle (19) avec le 2.
+8. Second essai pilote, un guichet de formulaires ([`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md), validée le 8 décembre 2026), en deux temps : formulaires sans document après le 13, documents et signatures après le 2 ; conception des interfaces d'entités (22).
 9. Migration des données (8), avant la première mise à jour d'une application en service.
 10. Contrôles dérivés plus larges (9), rang de charge (10), HTTPS et Compose, avant la première mise en production réelle.
 11. Thème et design des cibles (16), pour le reste.
-12. Composant d'écran personnalisé (6), documents dérivés (11), retour de la production (12), selon le pilote.
+12. Composant d'écran personnalisé (6), documents dérivés (11), retour de la production (12), selon le pilote ; délégation et intérim (20), actions sur plusieurs lignes (21), étude des données sensibles (23).
 
 Plus tard : reprise de `dotnet-react`, puis client mobile Expo.

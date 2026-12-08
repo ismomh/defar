@@ -1,6 +1,6 @@
 # Second pilote, guichet de formulaires : constats, écart et périmètre
 
-Analyse de la note du 8 décembre 2026, « Besoin du second pilote : un guichet de formulaires ». Elle couvre les cinq points demandés et s'inscrit dans l'ordre validé de [`programme-version-utilisable.md`](programme-version-utilisable.md). Les changements d'ordre qu'elle propose sont soumis, pas appliqués. **À valider par Ismaël avant tout code.**
+Analyse de la note du 8 décembre 2026, « Besoin du second pilote : un guichet de formulaires ». Elle couvre les cinq points demandés et s'inscrit dans l'ordre validé de [`programme-version-utilisable.md`](programme-version-utilisable.md). **Validé par Ismaël le 8 décembre 2026 : les décisions 2 à 18 sont retenues telles que recommandées ; la décision 1 attend ses réponses.** Les ajouts au programme sont inscrits dans [`programme-version-utilisable.md`](programme-version-utilisable.md), section « Ajouts du second pilote ».
 
 **Confidentialité.** Le besoin vient d'une organisation réelle, mais **le projet du pilote vit hors de ce dépôt public**, dans un dépôt privé. Ici, tout est générique et fictif : familles, formulaires, sites, structures et personnes. Aucun document, gabarit ou nom réel n'entre dans ce dépôt.
 
@@ -9,6 +9,8 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Pour `cibles/spring-react`,
 ## Décisions qui reviennent à Ismaël
 
 Les décisions 1 à 8 répondent aux points de la section 10 de la note ; les décisions 9 à 18 viennent de l'analyse.
+
+Décision du 8 décembre 2026 : les recommandations 2 à 18 sont retenues ; la décision 1 (dépôt privé, analyste, structure qui valide) reste à prendre par Ismaël.
 
 1. **Dépôt du pilote, analyste et structure qui valide les trois formulaires** (points 1 et 8 de la note). Choix d'Ismaël seul. Le studio et la chaîne prennent déjà un chemin de projet en argument.
 2. **Modélisation : l'option A pour le pilote, et l'« interface d'entités » (A+I) comme trajectoire** (chantier 22). Recommandation : oui.
