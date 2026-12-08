@@ -1,0 +1,171 @@
+// Contexte commun des familles de contrôles dérivés (docs/fabrication.md, rang 4) : construction du
+// contexte que jouerControles (../controles.js) passe à chaque famille — transport, notation,
+// réinitialisation du jeu d'essai, personas, entités — et aides partagées par plusieurs familles, toutes
+// déduites du seul modèle résolu.
+
+const NIVEAUX = { none: 0, read: 1, write: 2 };
+export const cheminDe = (ref) => `/api/data/${ref.replace(':', '/')}`;
+const joindre = (v) => (v === undefined || v === null ? undefined : [].concat(v).join(','));
+export const taille = 200;
+
+/** Rôles de module d'un persona, par ses rôles applicatifs. */
+export function rolesDeModule(modele, persona) {
+  const roles = new Set();
+  for (const r of persona.roles ?? []) for (const inclus of modele.roles[r]?.includes ?? []) roles.add(inclus);
+  return [...roles];
+}
+
+/** Droits des rôles d'un persona sur une entité (ceux dont l'accès n'est pas « none »). */
+export function droitsSur(modele, roles, ref) {
+  return roles.map((r) => modele.moduleRoles[r]?.entities?.[ref]).filter((d) => d && d.access !== 'none');
+}
+
+/** Niveau le plus élevé qu'un persona peut avoir sur un membre, tous enregistrements confondus. */
+export function niveauMaximal(droits, membre) {
+  let n = 0;
+  for (const d of droits) n = Math.max(n, NIVEAUX[d.attributes?.[membre] ?? d.access]);
+  return ['none', 'read', 'write'][n];
+}
+
+/** Vrai si l'entité est la cible d'une composition d'une entité que les rôles voient (de proche en proche). */
+export function atteinteParComposition(modele, roles, ref, vues = new Set()) {
+  for (const [parent, e] of Object.entries(modele.entities)) {
+    if (vues.has(parent)) continue;
+    for (const m of Object.values(e.members)) {
+      if (m.kind !== 'relation' || !m.composition || m.target !== ref) continue;
+      if (droitsSur(modele, roles, parent).length) return true;
+      vues.add(parent);
+      if (atteinteParComposition(modele, roles, parent, vues)) return true;
+    }
+  }
+  return false;
+}
+
+/** Composants agrégés (measure) d'un contenu d'écran, dans l'ordre : [{ nom, corps }]. */
+export function composantsAgreges(contenu) {
+  const trouves = [];
+  const visiter = (n) => {
+    if (Array.isArray(n)) { n.forEach(visiter); return; }
+    if (n === null || typeof n !== 'object') return;
+    const [nom] = Object.keys(n);
+    const corps = n[nom];
+    if (Array.isArray(corps)) { visiter(corps); return; }
+    if (corps === null || typeof corps !== 'object') return;
+    if (corps.measure !== undefined) trouves.push({ nom, corps });
+    visiter(corps.content);
+    for (const c of Object.values(corps.slots ?? {})) visiter(c);
+  };
+  visiter(contenu);
+  return trouves;
+}
+
+/** Composants d'un contenu d'écran retenus par un prédicat sur leur nom, dans l'ordre : [{ nom, corps }]. */
+export function composantsNommes(contenu, retenu) {
+  const trouves = [];
+  const visiter = (n) => {
+    if (Array.isArray(n)) { n.forEach(visiter); return; }
+    if (n === null || typeof n !== 'object') return;
+    const [cle] = Object.keys(n);
+    const corps = n[cle];
+    if (Array.isArray(corps)) { visiter(corps); return; }
+    if (corps === null || typeof corps !== 'object') return;
+    const nom = cle.replace(/^wf-/, '');
+    if (retenu(nom)) trouves.push({ nom, corps });
+    visiter(corps.content);
+    for (const c of Object.values(corps.slots ?? {})) visiter(c);
+  };
+  visiter(contenu);
+  return trouves;
+}
+
+/** Requête GET …/aggregate d'un composant servi. */
+export const requeteAgregat = (corps) => ({
+  group: joindre(corps.group), measure: joindre(corps.measure), sort: joindre(corps.sort), limit: corps.limit,
+  filter: corps.filter ? JSON.stringify({ rule: corps.filter }) : undefined,
+});
+
+// Un identifiant technique, éventuellement suivi d'un rang (tâche « <uuid>.0 »).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.\d+)?$/i;
+/** Une réponse sans ses identifiants techniques, clés triées : deux applications n'attribuent pas les mêmes. */
+export function sansIdentifiants(valeur) {
+  if (Array.isArray(valeur)) return valeur.map(sansIdentifiants);
+  if (valeur === null || typeof valeur !== 'object') return valeur;
+  const copie = {};
+  for (const cle of Object.keys(valeur).sort()) {
+    if (cle === 'id' && typeof valeur[cle] === 'string' && UUID.test(valeur[cle])) continue;
+    copie[cle] = sansIdentifiants(valeur[cle]);
+  }
+  return copie;
+}
+
+/** Premier écart entre ce qui est attendu et ce qui est reçu (« chemin : attendu …, reçu … »), ou null. */
+export function premierEcart(attendu, recu, chemin = '') {
+  const ici = chemin || 'réponse';
+  const court = (v) => { const t = JSON.stringify(v) ?? 'rien'; return t.length > 80 ? `${t.slice(0, 77)}…` : t; };
+  if (Array.isArray(attendu) && Array.isArray(recu)) {
+    if (attendu.length !== recu.length) return `${ici} : ${attendu.length} élément(s) attendu(s), ${recu.length} reçu(s)`;
+    for (let i = 0; i < attendu.length; i += 1) {
+      const e = premierEcart(attendu[i], recu[i], `${chemin}[${i}]`);
+      if (e) return e;
+    }
+    return null;
+  }
+  if (attendu && recu && typeof attendu === 'object' && typeof recu === 'object' && !Array.isArray(attendu) && !Array.isArray(recu)) {
+    for (const cle of [...new Set([...Object.keys(attendu), ...Object.keys(recu)])].sort()) {
+      const suite = chemin ? `${chemin}.${cle}` : cle;
+      if (!Object.hasOwn(recu, cle)) return `${suite} : attendu ${court(attendu[cle])}, absent`;
+      if (!Object.hasOwn(attendu, cle)) return `${suite} : inattendu (${court(recu[cle])})`;
+      const e = premierEcart(attendu[cle], recu[cle], suite);
+      if (e) return e;
+    }
+    return null;
+  }
+  return Object.is(attendu, recu) ? null : `${ici} : attendu ${court(attendu)}, reçu ${court(recu)}`;
+}
+
+/** Un transport qui ne lève pas : une application injoignable répond { status: 0 }. */
+export const vers = (t) => async (methode, chemin, options) => {
+  try {
+    return await t(methode, chemin, options);
+  } catch (e) {
+    return { status: 0, corps: { code: 'injoignable', detail: e.message } };
+  }
+};
+
+/** Une réponse en clair : « statut code — détail ». */
+export const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''}${r.corps?.detail ? ` — ${r.corps.detail}` : ''}`;
+
+/**
+ * Contexte passé à chaque famille : { modele, essai, oracle, personas, entites, controles, noter, appel,
+ * dire, reinitialiser, lister }. noter(famille, description, ok, detail) consigne un contrôle dans
+ * controles et rend ok ; appel est le transport de l'application, qui ne lève pas (vers).
+ */
+export function creerContexte({ modele, essai, transport, oracle = null }) {
+  const controles = [];
+  const personas = Object.entries(essai.personas ?? {}).map(([id, p]) => ({ id, ...p, roles: p.roles ?? [], module: rolesDeModule(modele, p) }));
+  const entites = Object.keys(modele.entities);
+
+  const noter = (famille, description, ok, detail = null) => {
+    controles.push({ famille, description, ok: Boolean(ok), ...(ok || detail === null ? {} : { detail }) });
+    return Boolean(ok);
+  };
+  const appel = vers(transport);
+  /** Réinitialise le jeu d'essai, avec des simulations de services propres au contrôle (docs/scenarios.md). */
+  const reinitialiser = async (services = null) => {
+    const r = await appel('POST', '/api/essai/reinitialiser', { corps: services ? { services } : {} });
+    if (r.status >= 400 || r.status === 0) throw new Error(`réinitialisation du jeu d'essai impossible : ${dire(r)}`);
+  };
+  /** Tous les enregistrements d'une entité que voit un persona (null s'il n'y a pas accès). */
+  const lister = async (persona, ref, par = appel) => {
+    const items = [];
+    for (let page = 1; page <= 25; page += 1) {
+      const r = await par('GET', cheminDe(ref), { persona: persona.id, requete: { page, size: taille } });
+      if (r.status !== 200) return null;
+      items.push(...(r.corps.items ?? []));
+      if (items.length >= (r.corps.total ?? 0) || !(r.corps.items ?? []).length) break;
+    }
+    return items;
+  };
+
+  return { modele, essai, oracle, personas, entites, controles, noter, appel, dire, reinitialiser, lister };
+}
