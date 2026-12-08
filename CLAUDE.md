@@ -42,6 +42,7 @@ Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signa
 - Les **parties à implémenter** (`toImplement`) sont le seul code propre à une application : un fichier par partie dans `<module>/implementations/<cible>/`, écrit par un agent de code ou à la main, vérifié par des scénarios dont certains **tenus à l'écart** (`holdout`), provenance consignée dans `provenance.json`.
 - Une application se livre avec son **bon de livraison** (`defar-bon/1`) : rangs de vérification 0 à 5, réserves, hors champ. C'est lui qu'on signe.
 - Conditions d'affichage (`when`) évaluées par le serveur ; événements livrés après la transaction ; `_audit` et approbateurs servis comme `{ login, label }`.
+- **Primitives d'exécution** (validé le 8 décembre 2026, `docs/conception-primitives.md`) : minuteurs et appels sortants sont des primitives du noyau ; les types `job` et `service` vivent dans les modules du catalogue `planification` et `integrations` et se traduisent en primitives par un `resolver` pur ; un `job` émet un événement (une fois ou par enregistrement d'un filtre) ; `defar-modele/2` avec `capabilities` seulement quand une capacité est requise ; échec définitif d'un appel : file d'erreurs et `onFailure.emit` ; lecture synchrone d'un service hors champ ; `spring-react` seul, `dotnet-react` à sa reprise.
 - Identifiants de code en **français sans accents** (JavaScript, Java, TypeScript), comme dans `src/`.
 
 ## Conventions
@@ -78,7 +79,7 @@ Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèl
 
 À faire, par ordre de priorité :
 
-1. Primitives d'exécution (minuteurs, appels sortants) et types `job` et `service` : conception `docs/conception-primitives.md`, **à valider par le porteur avant tout code**.
+1. Primitives d'exécution (minuteurs, appels sortants) et types `job` et `service` : conception `docs/conception-primitives.md` validée le 8 décembre ; réalisation en cours selon sa section 19.
 2. Second essai pilote sur un besoin réel du porteur, avec un analyste aux commandes du studio ; mesurer temps et coût.
 3. `spring-react` : écarts relevés par la seconde cible (favicon, attribut devenu unique, migration non tranchée, échéances isolées, sondes 42 à 47), jobs d'intégration continue Keycloak et migrations ; ensuite HTTPS derrière un mandataire et Compose éprouvé avec Docker.
 4. Studio : revue d'un brouillon entier, vue « écran » des écrans touchés indirectement et avec le jeu d'essai, conditions `when` et rôles dans le rendu, sérialisation avec un serveur MCP lancé à part.

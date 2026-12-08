@@ -1,10 +1,10 @@
 # Conception : primitives d'exécution, tâches planifiées et appels sortants
 
-Document de conception du 7 décembre 2026, revu le 8 décembre après relecture, **à valider avant tout code**. Il répond à la note « Proposition : primitives d'exécution, tâches planifiées et appels sortants » du 7 décembre, rédigée à partir d'une discussion avec Ismaël. Deux besoins que le modèle ne sait pas décrire, rangés parmi ce qui est différé ([`orientation.md`](orientation.md):121) : **lancer un traitement à heure fixe** (clôture de nuit, relance hebdomadaire) et **appeler un service externe** (SIRH, annuaire, autre application). Derrière eux, un problème de structure : le mécanisme des types d'éléments ([`types-elements.md`](types-elements.md)) promet qu'on ajoute une notion sans toucher au noyau, mais ne tient cette promesse que pour la description et la validation.
+Document de conception du 7 décembre 2026, revu le 8 décembre après relecture. **Validé par Ismaël le 8 décembre 2026** : toutes les valeurs recommandées de la section 18 sont retenues ; la réalisation suit la section 19. Il répond à la note « Proposition : primitives d'exécution, tâches planifiées et appels sortants » du 7 décembre, rédigée à partir d'une discussion avec Ismaël. Deux besoins que le modèle ne sait pas décrire, rangés parmi ce qui est différé ([`orientation.md`](orientation.md):121) : **lancer un traitement à heure fixe** (clôture de nuit, relance hebdomadaire) et **appeler un service externe** (SIRH, annuaire, autre application). Derrière eux, un problème de structure : le mécanisme des types d'éléments ([`types-elements.md`](types-elements.md)) promet qu'on ajoute une notion sans toucher au noyau, mais ne tient cette promesse que pour la description et la validation.
 
 Le document traite : la vérification des constats de la note (section 2) ; un petit jeu de **primitives** et un format du modèle résolu qui garantit qu'une cible refuse ce qu'elle ne sait pas exécuter (sections 4 et 5) ; le **traducteur** d'un type d'élément (section 6) ; deux notions pour l'éprouver, le type **`job`** (primitive « minuteur ») et le type **`service`** (primitive « appel sortant ») (sections 7 à 9) ; leur vérification par la chaîne (sections 10 à 13) et l'outillage (sections 14 et 15).
 
-Rien n'est codé. Les décisions qui reviennent à Ismaël sont en section 18, les points douteux en section 21, le hors champ en section 22. Depuis le 8 décembre, **`dotnet-react` est en pause** (`CLAUDE.md`:77) : la conception vise `spring-react` seul, `dotnet-react` suivra à sa reprise, depuis la documentation. Les numéros de ligne sont ceux du 8 décembre ; d'autres chantiers modifient la branche, ils peuvent glisser.
+Rien n'était codé à la validation. Les décisions qui reviennent à Ismaël sont en section 18, les points douteux en section 21, le hors champ en section 22. Depuis le 8 décembre, **`dotnet-react` est en pause** (`CLAUDE.md`:77) : la conception vise `spring-react` seul, `dotnet-react` suivra à sa reprise, depuis la documentation. Les numéros de ligne sont ceux du 8 décembre ; d'autres chantiers modifient la branche, ils peuvent glisser.
 
 ## 1. Résumé des décisions
 
@@ -651,7 +651,7 @@ Hors du chantier, non planifié.
 
 ## 18. Points à trancher par Ismaël
 
-Les six points de la note, puis les autres décisions. Chaque point a une valeur par défaut recommandée.
+Les six points de la note, puis les autres décisions. Chaque point a une valeur par défaut recommandée. **Décision du 8 décembre 2026 : toutes les recommandations sont retenues.**
 
 **1. Ordre des chantiers.** La question de la note (« avant ou après la fin de `dotnet-react` ») est tranchée par la pause du 8 décembre (`CLAUDE.md`:77 ; `cibles/dotnet-react/AVANCEMENT.md`:3-9).
 
