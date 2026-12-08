@@ -212,7 +212,7 @@ Les scénarios sont indépendants : chacun repart du jeu d'essai.
 
 **Minuteurs.** Aucun minuteur ne se déclenche sans `wait` : une étape `wait` fait le passage (échéances d'approbation, minuteurs échus, livraison, tentatives dues). Les échéances manquées pendant un `wait` sont fusionnées : `{ "wait": "P6D" }` exécute un minuteur quotidien **une** fois.
 
-L'application d'épreuve `examples/epreuve-primitives` montre ces constats sur un cas lisible : classement de nuit des brouillons périmés (`forEach`, fusion des nuits manquées, cas limites tenus à l'écart), rappel du lundi (minuteur sans enregistrement), commande au fournisseur acceptée, reprise après `503` puis délai dépassé, refus `422` et échec définitif après six tentatives (`onFailure`), transitions réservées au système refusées à tous.
+L'application d'épreuve `examples/epreuve-primitives` montre ces constats sur un cas lisible : classement de nuit des brouillons périmés (`forEach`, brouillon supprimé non retenu, fusion des nuits manquées sans rattrapage, cas limites tenus à l'écart dont le filtre évalué à l'heure du passage), dans un fuseau décalé d'UTC (`Europe/Paris`), rappel du lundi (minuteur sans enregistrement), commande au fournisseur acceptée, reprise après `503` puis délai dépassé, refus `422` et échec définitif après six tentatives (`onFailure`), transitions réservées au système refusées à tous.
 
 Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état `SOUMISE` le 4 janvier à 8 h, a ouvert son circuit au chargement, sans notification ; l'étape « Chef de service » a un délai `P2D` avec relance.
 

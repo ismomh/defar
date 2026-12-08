@@ -10,9 +10,20 @@
 //   verifierIlot({ fichier, element, usage }) → { ok, sortie }   construction rapide d'un îlot seul, une
 //                                        compilation par exemple (facultatif) ; l'atelier la fait avant de
 //                                        jouer les scénarios, et la donne à l'agent
+//   capacites: [capacité…]               capacités du modèle résolu defar-modele/2 que la cible exécute
+//                                        (timers/1, services/1, systemTransitions/1, element:…) ; absent :
+//                                        aucune, la cible n'exécute que defar-modele/1. Le rang 2 refuse,
+//                                        avant d'assembler, un modèle qui requiert une capacité absente.
+//   voiesDeConfiguration: [voie…]        voies par lesquelles l'application lit sa configuration, dont les
+//                                        adresses des services (DEFAR_SERVICE__…__URL) ; « environnement » :
+//                                        variables d'environnement. Obligatoire avec services/1 : le rang 2
+//                                        démarre l'application en mode essai avec une adresse factice par
+//                                        chaque voie, et exige qu'elle refuse de démarrer.
 //   assembler({ dossierProjet, catalogue, sortie, essai }) → { dossier }
 //   construire({ dossier }) → { artefact? }
-//   demarrer({ dossier, dossierProjet, catalogue, port, essai }) → { url, arreter() }
+//   demarrer({ dossier, dossierProjet, catalogue, port, essai, configuration? }) → { url, arreter() }
+//                                        configuration : { <voie>: { VARIABLE: valeur } } ; lève (rejette)
+//                                        quand l'application refuse de démarrer
 //
 // « reference » est fournie ici : c'est le moteur de référence, sans rien à construire. Les autres
 // vivent dans cibles/<nom>/cible.js.
@@ -25,6 +36,7 @@ import { resoudreProjet } from '../resolution.js';
 import { demarrer as demarrerMoteur } from '../execution/demarrage.js';
 import { creerServeur, ecouter } from '../execution/serveur.js';
 import { ILOTS_INTEGRES } from '../execution/workflow.js';
+import { CAPACITES } from '../primitives.js';
 
 const CONTRAT_DE_REFERENCE = {
   commun: `Le fichier exporte par défaut UNE fonction, qui reçoit un seul objet. Toujours présents : donnees (accès aux
@@ -48,6 +60,10 @@ export const cibleDeReference = {
   description: 'Exécution de référence (JavaScript, données en mémoire) : l\'aperçu, pas une application de production',
   ilots: { dossier: 'reference', extensions: ['js'] },
   contratIlot: (usage) => `${CONTRAT_DE_REFERENCE.commun}\n\n${CONTRAT_DE_REFERENCE[usage] ?? ''}`.trim(),
+  // Ce que le moteur de référence exécute (minuteurs, appels sortants contre le simulateur, transitions
+  // système) ; il ne lit sa configuration que dans l'environnement du processus.
+  capacites: [...CAPACITES],
+  voiesDeConfiguration: ['environnement'],
 
   /** Écrit le modèle résolu et le jeu d'essai : ce que le moteur exécute, gardé pour la traçabilité. */
   async assembler({ dossierProjet, catalogue, sortie, essai = true }) {
@@ -65,8 +81,9 @@ export const cibleDeReference = {
     return {};
   },
 
-  async demarrer({ dossierProjet, catalogue, port = 0 }) {
-    const { api } = await demarrerMoteur(dossierProjet, { catalogue });
+  async demarrer({ dossierProjet, catalogue, port = 0, configuration = {} }) {
+    const environnement = { ...process.env, ...(configuration.environnement ?? {}) };
+    const { api } = await demarrerMoteur(dossierProjet, { catalogue, environnement });
     const { serveur, adresse } = await ecouter(creerServeur(api), { port });
     return { url: adresse, arreter: () => new Promise((fin) => { serveur.close(() => fin()); serveur.closeAllConnections?.(); }) };
   },

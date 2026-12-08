@@ -33,18 +33,23 @@
           "rows": [
             { "_ref": "vieux", "article": "Agrafes", "quantite": 10, "dateBesoin": "2027-01-03", "service": "Études", "statut": "BROUILLON" },
             { "_ref": "prochain", "article": "Surligneurs", "quantite": 12, "dateBesoin": "2027-01-10", "service": "Études", "statut": "BROUILLON" },
-            { "_ref": "soumise-ancienne", "article": "Enveloppes", "quantite": 100, "dateBesoin": "2027-01-02", "service": "Logistique", "statut": "SOUMISE" }
+            { "_ref": "soumise-ancienne", "article": "Enveloppes", "quantite": 100, "dateBesoin": "2027-01-02", "service": "Logistique", "statut": "SOUMISE" },
+            { "_ref": "abandonne", "article": "Trombones", "quantite": 3, "dateBesoin": "2027-01-02", "service": "Études", "statut": "BROUILLON" }
           ]
         }
       ],
       "steps": [
+        {
+          "label": "Awa supprime un brouillon périmé dont elle n'a plus besoin : le classement de nuit ne le verra pas",
+          "as": "awa", "delete": "abandonne", "expect": { "emitted": [] }
+        },
         {
           "label": "Lundi 08:00 → 09:00 : le classement de la nuit est déjà passé, rien n'est classé avant la nuit suivante",
           "wait": "PT1H", "expect": { "emitted": [] }
         },
         { "as": "awa", "read": "vieux", "expect": { "values": { "statut": "BROUILLON" } } },
         {
-          "label": "Mardi 09:00 : le classement de 02:00 a classé le brouillon d'hier, un seul événement",
+          "label": "Mardi 09:00 : le classement de 02:00 a classé le brouillon d'hier, un seul événement (le brouillon supprimé n'est pas retenu)",
           "wait": "P1D", "expect": { "emitted": ["DemandePerimee"], "notified": [] }
         },
         { "as": "awa", "read": "vieux", "expect": { "values": { "statut": "CLASSEE" }, "cannot": ["soumettre", "classer"] } },
@@ -77,7 +82,7 @@
     },
     {
       "id": "primitives-limites",
-      "label": "Cas limites du classement : un brouillon pour aujourd'hui n'est pas périmé, minuit ne déclenche rien, le filtre est évalué à l'heure du passage",
+      "label": "Cas limites du classement : un brouillon pour aujourd'hui n'est pas périmé, minuit ne déclenche rien, le filtre est évalué à l'heure du passage, les nuits manquées sont fusionnées et pas rattrapées",
       "holdout": true,
       "at": "2027-01-04T23:30",
       "covers": ["rules.brouillonsPerimes", "subscriptions.classer-demande-perimee"],
@@ -87,6 +92,8 @@
           "rows": [
             { "_ref": "pour-lundi", "article": "Gommes", "quantite": 5, "dateBesoin": "2027-01-04", "service": "Études", "statut": "BROUILLON" },
             { "_ref": "pour-mardi", "article": "Crayons", "quantite": 24, "dateBesoin": "2027-01-05", "service": "Études", "statut": "BROUILLON" },
+            { "_ref": "pour-mercredi", "article": "Règles", "quantite": 6, "dateBesoin": "2027-01-06", "service": "Études", "statut": "BROUILLON" },
+            { "_ref": "pour-vendredi", "article": "Pochettes", "quantite": 50, "dateBesoin": "2027-01-08", "service": "Études", "statut": "BROUILLON" },
             { "_ref": "soumise-ancienne", "article": "Enveloppes", "quantite": 100, "dateBesoin": "2027-01-02", "service": "Logistique", "statut": "SOUMISE" }
           ]
         }
@@ -104,10 +111,28 @@
         { "as": "awa", "read": "pour-lundi", "expect": { "values": { "statut": "CLASSEE" } } },
         { "as": "awa", "read": "pour-mardi", "expect": { "values": { "statut": "BROUILLON" } } },
         {
-          "label": "Lundi suivant 02:30 : six nuits fusionnées en une exécution, avant le rappel de 08:00",
-          "wait": "P6D", "expect": { "emitted": ["DemandePerimee"], "notified": [] }
+          "label": "Jeudi 00:30 : l'échéance de mercredi 02:00 a été manquée ; le passage la traite et évalue le filtre jeudi, à l'heure du passage : les brouillons pour mardi et pour mercredi sont classés (évalué mercredi, celui pour mercredi ne l'aurait pas été)",
+          "wait": "P1DT22H", "expect": { "emitted": ["DemandePerimee", "DemandePerimee"] }
         },
         { "as": "awa", "read": "pour-mardi", "expect": { "values": { "statut": "CLASSEE" } } },
+        { "as": "awa", "read": "pour-mercredi", "expect": { "values": { "statut": "CLASSEE" } } },
+        { "as": "awa", "read": "pour-vendredi", "expect": { "values": { "statut": "BROUILLON" } } },
+        {
+          "label": "Lundi suivant 02:30 : cinq nuits (jeudi à lundi) fusionnées en une exécution, avant le rappel de 08:00",
+          "wait": "P4DT2H", "expect": { "emitted": ["DemandePerimee"], "notified": [] }
+        },
+        { "as": "awa", "read": "pour-vendredi", "expect": { "values": { "statut": "CLASSEE" } } },
+        {
+          "label": "Awa saisit aussitôt un brouillon déjà périmé : il attendra la nuit prochaine",
+          "as": "awa", "create": "DemandeFourniture", "name": "tardive",
+          "with": { "article": "Agendas", "quantite": 2, "dateBesoin": "2027-01-08", "service": "Études" },
+          "expect": { "values": { "statut": "BROUILLON" }, "emitted": [] }
+        },
+        {
+          "label": "Une minute plus tard : les nuits fusionnées ne sont pas rattrapées, rien n'est exécuté",
+          "wait": "PT1M", "expect": { "emitted": [] }
+        },
+        { "as": "awa", "read": "tardive", "expect": { "values": { "statut": "BROUILLON" } } },
         { "as": "fatou", "read": "soumise-ancienne", "expect": { "values": { "statut": "SOUMISE" } } }
       ]
     }

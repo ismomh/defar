@@ -414,6 +414,8 @@ Le corps de la réponse n'est lu, donc borné à 1 Mo et analysé, **que pour un
 
 Le simulateur **contrôle d'abord le corps de la requête** contre le schéma de l'opération : non conforme, il répond `400`, quelle que soit la simulation. Il n'existe jamais hors du mode essai.
 
+À l'essai, l'application n'instancie aucun client HTTP sortant : l'expéditeur ne connaît que le simulateur. Elle **refuse de démarrer** si sa configuration, toutes sources confondues, donne l'adresse d'un service du modèle (`DEFAR_SERVICE__…__URL` non vide), en nommant la variable. La garantie est structurelle, le refus en est le témoin ; le rang 2 de la fabrication le vérifie par chaque voie de configuration que déclare la cible ([`fabrication.md`](fabrication.md)). Le moteur de référence lit l'environnement du processus (`demarrer(…, { environnement })`, `src/execution/demarrage.js`).
+
 ## Passage à l'essai
 
 Ordre des traitements, le même sur toutes les cibles :

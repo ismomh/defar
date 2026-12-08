@@ -14,6 +14,7 @@ import { jouerScenarios, transportHttp, transportLocal } from '../execution/scen
 import { chargerCible, cibleDeReference, fichiersDeLIlot } from './cibles.js';
 import { jouerControles } from './controles.js';
 import { bonEnMarkdown } from './bon.js';
+import { decrirePrimitives, variablesDuService } from './bon-primitives.js';
 import { couvertureExigence } from '../tracabilite.js';
 
 export const FORMAT_BON = 'defar-bon/1';
@@ -71,7 +72,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     rangs: [],
     ilots: [],
     reserves: [],
-    horsChamp: HORS_CHAMP,
+    horsChamp: [...HORS_CHAMP],
     verdict: 'non conforme',
   };
   let arret = null; // raison pour laquelle les rangs suivants ne sont pas exécutés
@@ -134,6 +135,8 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       workflows: modele.workflows.length,
       scenarios: essai.scenarios.length,
       partiesAImplementer: modele.toImplement.length,
+      // Primitives d'exécution (defar-modele/2) : seulement quand le modèle en requiert.
+      ...(modele.capabilities ? { capacites: modele.capabilities, minuteurs: (modele.timers ?? []).length, services: Object.keys(modele.services ?? {}).length } : {}),
     };
     return { ok: true, resume: `aucune erreur, ${avertissements.length} avertissement(s)` };
   });
@@ -157,6 +160,17 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   if (!await rang(2, async () => {
     cible = await chargerCible(nomCible);
     bon.cible.description = cible.description ?? null;
+    // Capacités requises par le modèle (defar-modele/2) : la cible doit toutes les exécuter, sinon rien
+    // n'est assemblé (docs/conception-primitives.md, section 5.2). Une cible qui n'en déclare aucune
+    // n'exécute que defar-modele/1.
+    if (modele.capabilities) {
+      const sait = new Set(cible.capacites ?? []);
+      bon.cible.capacites = [...sait].sort();
+      const manquantes = modele.capabilities.filter((c) => !sait.has(c));
+      if (manquantes.length) {
+        throw new Error(`la cible ${cible.nom} ne sait pas exécuter ${manquantes.join(', ')} : capacité${manquantes.length > 1 ? 's' : ''} requise${manquantes.length > 1 ? 's' : ''} par le modèle (${modele.format}) ; rien n'est assemblé`);
+      }
+    }
     if (cible.nom !== cibleDeReference.nom && !sortie) throw new Error('un dossier de sortie est nécessaire pour assembler l\'application (--sortie)');
     const etapes = {};
     const chrono = async (nom, fn) => { const t = performance.now(); const r = await fn(); etapes[nom] = Math.round(performance.now() - t); return r; };
@@ -173,11 +187,17 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       }
     }
     const construit = await chrono('construction', () => cible.construire({ dossier: assemble.dossier }));
+    const voies = await chrono('refus', () => refusAvecAdresse({ cible, modele, dossier: assemble.dossier, dossierProjet, catalogue }));
     application = await chrono('demarrage', () => cible.demarrer({ dossier: assemble.dossier, dossierProjet, catalogue, port: 0, essai: true }));
+    if (!voies.length) delete etapes.refus;
     return {
       ok: true,
-      resume: `application ${cible.nom} démarrée en mode essai`,
-      details: { durees: etapes, ...(construit?.artefact ? { artefact: sortie ? relative(sortie, construit.artefact) : construit.artefact } : {}) },
+      resume: `application ${cible.nom} démarrée en mode essai${voies.length ? ` ; elle refuse de démarrer avec l'adresse d'un service (voie${voies.length > 1 ? 's' : ''} ${voies.join(', ')})` : ''}`,
+      details: {
+        durees: etapes,
+        ...(construit?.artefact ? { artefact: sortie ? relative(sortie, construit.artefact) : construit.artefact } : {}),
+        ...(voies.length ? { refusAvecAdresse: voies } : {}),
+      },
     };
   }) && !arret) arret = 'l\'application n\'a pas pu être assemblée, construite ou démarrée';
 
@@ -272,6 +292,11 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       ].filter(Boolean).join(' ; ');
       bon.reserves.push(`Module du catalogue « ${module} » : il se vérifie à sa publication dans le catalogue, pas ici — ${quoi}.`);
     }
+    // Primitives d'exécution : section « Services et traitements planifiés », réserves, hors du champ.
+    const primitives = decrirePrimitives({ modele, essai, projet });
+    if (primitives.section) bon.primitives = primitives.section;
+    bon.reserves.push(...primitives.reserves);
+    bon.horsChamp.push(...primitives.horsChamp);
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }
@@ -287,6 +312,58 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     writeFileSync(join(sortie, 'bon-de-livraison.md'), bonEnMarkdown(bon));
   }
   return bon;
+}
+
+/** Adresse factice d'un service, donnée à une application à l'essai qui doit refuser de démarrer. */
+export const ADRESSE_FACTICE = 'https://service-factice.invalid';
+
+/** Valeur factice d'une variable de configuration obligatoire autre que l'adresse (jeton, clé, identifiants). */
+const valeurFactice = (nom) => (/__JETON_URL$/.test(nom) ? 'https://jeton-factice.invalid' : 'valeur-factice');
+
+/**
+ * À l'essai, une application n'appelle jamais un vrai service (docs/conception-primitives.md, section
+ * 8.7) : démarrée avec l'adresse d'un service du modèle, fournie par chacune des voies de configuration
+ * que déclare la cible, elle doit refuser de démarrer en nommant la variable. Pour que ce refus ne puisse
+ * avoir aucune autre cause (port occupé, configuration de production incomplète), chaque voie est jouée
+ * deux fois avec une configuration complète et factice : les secrets obligatoires seuls d'abord, avec
+ * lesquels l'application doit démarrer (puis elle est arrêtée) ; les mêmes avec l'adresse ensuite, qu'elle
+ * doit refuser en nommant la variable de l'adresse. Rend les voies vérifiées (aucune pour un modèle sans
+ * service) ; lève si une voie manque ou si l'un des deux démarrages ne se passe pas comme attendu.
+ */
+async function refusAvecAdresse({ cible, modele, dossier, dossierProjet, catalogue }) {
+  const services = Object.values(modele.services ?? {});
+  if (!services.length) return [];
+  const voies = cible.voiesDeConfiguration ?? [];
+  if (!voies.length) throw new Error(`la cible ${cible.nom} ne déclare aucune voie de configuration (voiesDeConfiguration) : son refus de démarrer à l'essai avec l'adresse d'un service n'est pas vérifiable`);
+  const adresses = Object.fromEntries(services.map((s) => [`${s.config}__URL`, ADRESSE_FACTICE]));
+  const secrets = Object.fromEntries(services.flatMap((s) => variablesDuService(s))
+    .filter((v) => v.obligatoire && !Object.hasOwn(adresses, v.nom)).map((v) => [v.nom, valeurFactice(v.nom)]));
+  const noms = Object.keys(adresses).join(', ');
+  const message = (e) => String(e?.message ?? e);
+  for (const voie of voies) {
+    // 1. Secrets factices, sans adresse : l'application démarre.
+    let demarree = null;
+    try {
+      demarree = await cible.demarrer({ dossier, dossierProjet, catalogue, port: 0, essai: true, configuration: { [voie]: { ...secrets } } });
+    } catch (e) {
+      throw new Error(`sans adresse de service, avec les seuls secrets factices${Object.keys(secrets).length ? ` (${Object.keys(secrets).join(', ')})` : ''} fournis par la voie « ${voie} », l'application n'a pas démarré : son refus avec une adresse ne prouverait rien — ${message(e)}`);
+    }
+    await demarree.arreter();
+    // 2. Les mêmes, avec l'adresse : l'application refuse de démarrer, en nommant la variable de l'adresse.
+    demarree = null;
+    try {
+      demarree = await cible.demarrer({ dossier, dossierProjet, catalogue, port: 0, essai: true, configuration: { [voie]: { ...secrets, ...adresses } } });
+    } catch (e) {
+      // Un refus pour une autre raison (port, construction) ne prouve rien : il doit nommer la variable.
+      if (!Object.keys(adresses).some((v) => message(e).includes(v))) {
+        throw new Error(`avec l'adresse d'un service fournie par la voie « ${voie} », l'application n'a pas démarré, mais sans nommer la variable (${noms}) : ${message(e)}`);
+      }
+      continue;
+    }
+    await demarree.arreter();
+    throw new Error(`l'application a démarré en mode essai avec l'adresse d'un service fournie par la voie « ${voie} » (${noms}), avec une configuration de production complète et factice : elle doit refuser de démarrer, aucun appel sortant ne part à l'essai`);
+  }
+  return voies;
 }
 
 const ORIGINES = { assistant: 'assistant', analyst: 'analyste' };

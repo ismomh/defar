@@ -1,5 +1,6 @@
 // Bon de livraison (docs/fabrication.md) : ce qui a été vérifié, par quoi, avec quel résultat — et ce
 // qui ne l'a pas été. Il remplace la relecture du code : c'est lui qu'on signe.
+import { primitivesEnMarkdown } from './bon-primitives.js';
 
 const MARQUES = { réussi: '✔', échoué: '✘', 'non exécuté': '—' };
 const duree = (ms) => (ms === undefined ? '' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
@@ -21,6 +22,7 @@ export function bonEnMarkdown(bon) {
   if (bon.modele) {
     l.push(`| Modèle | ${bon.modele.entites} entités, ${bon.modele.ecrans} écrans, ${bon.modele.regles} règles, ${bon.modele.workflows} workflow(s), ${bon.modele.scenarios} scénarios, ${bon.modele.partiesAImplementer} partie(s) à implémenter |`);
     l.push(`| Empreinte du modèle | \`${bon.modele.empreinte}\` |`);
+    if (bon.modele.capacites) l.push(`| Format du modèle | ${bon.modele.format} — capacités requises : ${bon.modele.capacites.map((c) => `\`${c}\``).join(', ') || 'aucune'} ; ${bon.modele.minuteurs} minuteur(s), ${bon.modele.services} service(s) |`);
   }
   l.push(`| Fabrique | ${bon.fabrique.nom} ${bon.fabrique.version} |`);
   l.push('');
@@ -71,6 +73,8 @@ export function bonEnMarkdown(bon) {
     for (const i of bon.ilots) for (const f of i.fichiers) l.push(`- \`${f.fichier}\` : \`${f.empreinte}\``);
   }
   l.push('');
+
+  if (bon.primitives) l.push(...primitivesEnMarkdown(bon.primitives));
 
   if (bon.exigences) {
     l.push('## Exigences du besoin');

@@ -21,14 +21,16 @@ export class ProjetInvalide extends Error {
  * @param {{ catalogue?: string, essai?: boolean, horlogeReelle?: boolean }} options essai : mode essai
  *   (personas, horloge figée, données d'essai) — vrai par défaut ; faux : mode production (données de
  *   référence seules). horlogeReelle : à l'essai, l'horloge est libérée et les minuteurs initialisés à
- *   l'heure réelle (essayer --horloge-reelle).
+ *   l'heure réelle (essayer --horloge-reelle). environnement : configuration lue (process.env par défaut) ;
+ *   à l'essai, l'adresse d'un service y est refusée (refuserAdressesDeServices).
  * @returns {Promise<{ projet, modele, essai, moteur, api, absentes: string[], anomalies: object[] }>}
  */
-export async function demarrer(dossier, { catalogue, essai: modeEssai = true, horlogeReelle = false } = {}) {
+export async function demarrer(dossier, { catalogue, essai: modeEssai = true, horlogeReelle = false, environnement = process.env } = {}) {
   const projet = await chargerProjet(dossier, { catalogue });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) throw new ProjetInvalide(anomalies);
   const { modele, essai } = resoudreProjet(projet);
+  if (modeEssai) refuserAdressesDeServices(modele, environnement);
   const { implementations, absentes } = await chargerImplementations(projet, modele);
   const moteur = creerMoteur(modele, { implementations, essai: modeEssai ? essai : null });
   if (modeEssai) {
@@ -36,6 +38,19 @@ export async function demarrer(dossier, { catalogue, essai: modeEssai = true, ho
     if (horlogeReelle) moteur.libererHorloge();
   } else moteur.installer();
   return { projet, modele, essai, moteur, api: creerApi(moteur), absentes, anomalies };
+}
+
+/**
+ * En mode essai, aucun appel sortant ne part : l'expéditeur ne connaît que le simulateur
+ * (docs/execution.md, « Simulateur » ; conception-primitives.md, section 8.7). Le démarrage est refusé si
+ * la configuration (ici, l'environnement du processus) donne l'adresse d'un service du modèle : la
+ * garantie est structurelle, le refus en est le témoin, et le rang 2 de la fabrication le vérifie.
+ */
+export function refuserAdressesDeServices(modele, environnement = process.env) {
+  const donnees = Object.values(modele.services ?? {}).map((s) => `${s.config}__URL`).filter((v) => (environnement?.[v] ?? '') !== '');
+  if (donnees.length) {
+    throw new Error(`mode essai : l'adresse d'un service ne doit pas être configurée, aucun appel sortant ne part à l'essai (${donnees.join(', ')})`);
+  }
 }
 
 /**

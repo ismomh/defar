@@ -5,7 +5,7 @@
   "description": "Application d'épreuve des primitives d'exécution : les agents demandent des fournitures, l'acheteur les commande auprès du fournisseur (appel d'un service externe), les brouillons dont la date de besoin est passée sont classés chaque nuit, et l'acheteur reçoit un rappel chaque lundi.",
   "version": "0.1.0",
   "target": { "generator": "spring-react" },
-  "locale": { "language": "fr", "timezone": "Africa/Dakar", "currency": "XOF" },
+  "locale": { "language": "fr", "timezone": "Europe/Paris", "currency": "EUR" },
   "modules": {
     "local": ["fournitures"],
     "catalog": [

@@ -12,6 +12,7 @@
 // que sert l'exécution de référence sur le même modèle et le même jeu d'essai (métadonnées, listes de
 // chaque persona, tâches). Elle ne se joue que si un oracle est fourni — donc pour une vraie cible.
 import { fenetre, requeteCalendrier, joursDElement } from '../calendrier.js';
+import { controlerMinuteurs, controlerAppels, comparerAppels } from './controles-primitives.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const TEXTES = new Set(['text', 'longText', 'richText', 'email', 'phone', 'url']);
@@ -248,8 +249,9 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
   };
   const appel = vers(transport);
   const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''}${r.corps?.detail ? ` — ${r.corps.detail}` : ''}`;
-  const reinitialiser = async () => {
-    const r = await appel('POST', '/api/essai/reinitialiser', { corps: {} });
+  /** Réinitialise le jeu d'essai, avec des simulations de services propres au contrôle (docs/scenarios.md). */
+  const reinitialiser = async (services = null) => {
+    const r = await appel('POST', '/api/essai/reinitialiser', { corps: services ? { services } : {} });
     if (r.status >= 400 || r.status === 0) throw new Error(`réinitialisation du jeu d'essai impossible : ${dire(r)}`);
   };
   /** Tous les enregistrements d'une entité que voit un persona (null s'il n'y a pas accès). */
@@ -594,6 +596,21 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
     }
   }
 
+  // ------------------------------------------------------------------ minuteurs : une exécution par échéance
+  if (voulue('minuteurs') && (modele.timers ?? []).length) {
+    await controlerMinuteurs({ modele, appel, noter, reinitialiser, dire });
+  }
+
+  // ------------------------------------------------------------------ appels sortants : file, reprises, résultat
+  if (voulue('appels') && (modele.subscriptions ?? []).some((a) => a.reaction?.callService)) {
+    // Droit d'un persona sur une transition, déduit du modèle : jamais pour une transition réservée au
+    // système ; sinon un de ses rôles parmi ceux de la transition, ou, sans rôles, le droit de modifier.
+    const aLeDroit = (persona, w, t) => !t.system && (t.roles?.length
+      ? t.roles.some((r) => persona.module.includes(r))
+      : droitsSur(modele, persona.module, w.entity).some((d) => d.update));
+    await controlerAppels({ modele, essai, appel, noter, reinitialiser, personas, lister, dire, aLeDroit, premierEcart });
+  }
+
   // ------------------------------------------------------------------ mêmes réponses que l'exécution de référence
   if (oracle && voulue('reference')) {
     const reference = vers(oracle);
@@ -641,6 +658,8 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
         : premierEcart(trie(attendues.corps?.items ?? []), trie(recues.corps?.items ?? []), 'tâches');
       noter('reference', `${persona.id} : ses tâches sont celles de l'exécution de référence`, !ecart, ecart);
     }
+    // Les appels sortants de chaque scénario : mêmes tentatives que l'exécution de référence.
+    if (Object.keys(modele.services ?? {}).length) await comparerAppels({ modele, essai, transport: appel, oracle: reference, noter, premierEcart });
   }
 
   await reinitialiser();
@@ -663,7 +682,9 @@ export const FAMILLES = {
   agregats: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement',
   calendriers: 'Calendriers : servis selon les droits, la fenêtre d\'une période retient exactement les éléments qui la touchent',
   assistants: 'Assistants : validation par étape, erreurs rendues à leur étape, toutes à la dernière',
-  reference: 'Mêmes métadonnées, mêmes listes, mêmes agrégats et mêmes tâches que l\'exécution de référence',
+  minuteurs: 'Minuteurs : rien à l\'initialisation, prochaine échéance calculée, une exécution par échéance, échéances manquées fusionnées',
+  appels: 'Appels sortants : envoi aussitôt, clé d\'idempotence stable, délais de reprise de la table, résultat émis une fois, aucun appel sans transition validée',
+  reference: 'Mêmes métadonnées, mêmes listes, mêmes agrégats, mêmes tâches et mêmes tentatives d\'appel que l\'exécution de référence',
 };
 
 /** Compte rendu lisible des contrôles : les échecs en détail, le reste en chiffres. */

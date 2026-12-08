@@ -130,7 +130,12 @@
           "label": "Lundi 08:00 : l'échéance est atteinte, le rappel part",
           "wait": "P1D", "expect": { "emitted": ["RappelHebdomadaire"], "notified": [ { "to": "fatou", "template": "rappel-hebdomadaire" } ] }
         },
-        { "label": "Une heure plus tard : rien de plus", "wait": "PT1H", "expect": { "emitted": [], "notified": [] } }
+        { "label": "Une heure plus tard : rien de plus", "wait": "PT1H", "expect": { "emitted": [], "notified": [] } },
+        {
+          "label": "Deux semaines plus tard : les deux lundis manqués donnent un seul rappel",
+          "wait": "P14D", "expect": { "emitted": ["RappelHebdomadaire"], "notified": [ { "to": "fatou", "template": "rappel-hebdomadaire" } ] }
+        },
+        { "label": "Une minute plus tard : le lundi manqué n'est pas rattrapé", "wait": "PT1M", "expect": { "emitted": [], "notified": [] } }
       ]
     },
     {
