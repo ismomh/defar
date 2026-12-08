@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/catalogue/planification/schemas/job/v2.json",
+  "title": "Traitement planifié (planification)",
+  "description": "Type d'élément « job » fourni par le module planification, version 2 du type : à chaque échéance d'une périodicité, émet un événement du module, une fois, ou une fois par enregistrement de forEach.entity retenu par la règle forEach.filter (fichier features/<nom>/<nom-du-job>.json, nom en kebab-case : il identifie le minuteur et son état).",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "type": {
+      "const": "job"
+    },
+    "label": {
+      "description": "Ce que fait le traitement, en quelques mots.",
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "schedule": {
+      "$ref": "#/$defs/schedule"
+    },
+    "emit": {
+      "description": "Événement du module émis à chaque exécution (déclaré dans events.json) : avec forEach, il a l'entité de forEach ; sans forEach, il n'a pas d'entité.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "message": "événement du module attendu, sans préfixe (ex. DemandePerimee)"
+    },
+    "forEach": {
+      "description": "Un événement par enregistrement vivant de l'entité retenu par la règle filter, évaluée à l'instant du passage.",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "description": "Entité du module.",
+          "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/typeName"
+        },
+        "filter": {
+          "description": "Règle filter du module, portant sur cette entité.",
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "message": "règle du module attendue, sans préfixe (ex. brouillonsPerimes)"
+        }
+      },
+      "required": [
+        "entity",
+        "filter"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "type",
+    "label",
+    "schedule",
+    "emit"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "heure": {
+      "description": "Heure locale HH:MM, dans le fuseau de l'application (app.locale.timezone).",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "message": "heure attendue au format HH:MM (ex. 02:00)"
+    },
+    "schedule": {
+      "description": "Périodicité, vocabulaire fermé : une seule clé parmi daily, weekly, monthly, every. Pas de durée ISO en jours ou en mois : un mois n'a pas de durée fixe.",
+      "type": "object",
+      "properties": {
+        "daily": {
+          "description": "Chaque jour à cette heure.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/heure"
+            }
+          },
+          "required": [
+            "at"
+          ],
+          "additionalProperties": false
+        },
+        "weekly": {
+          "description": "Chaque semaine, ce jour à cette heure.",
+          "type": "object",
+          "properties": {
+            "day": {
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ]
+            },
+            "at": {
+              "$ref": "#/$defs/heure"
+            }
+          },
+          "required": [
+            "day",
+            "at"
+          ],
+          "additionalProperties": false
+        },
+        "monthly": {
+          "description": "Chaque mois, ce jour (1 à 28, ou last pour le dernier jour) à cette heure.",
+          "type": "object",
+          "properties": {
+            "day": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 28
+                },
+                {
+                  "const": "last"
+                }
+              ],
+              "message": "jour du mois attendu de 1 à 28, ou last pour le dernier jour"
+            },
+            "at": {
+              "$ref": "#/$defs/heure"
+            }
+          },
+          "required": [
+            "day",
+            "at"
+          ],
+          "additionalProperties": false
+        },
+        "every": {
+          "description": "Toutes les n minutes ou heures, diviseur d'une journée, comptées depuis le 1er janvier 1970 à 00:00 UTC.",
+          "enum": [
+            "PT5M",
+            "PT10M",
+            "PT15M",
+            "PT20M",
+            "PT30M",
+            "PT1H",
+            "PT2H",
+            "PT3H",
+            "PT4H",
+            "PT6H",
+            "PT8H",
+            "PT12H"
+          ],
+          "message": "intervalle attendu parmi PT5M, PT10M, PT15M, PT20M, PT30M, PT1H, PT2H, PT3H, PT4H, PT6H, PT8H, PT12H (pour un jour, une semaine ou un mois : daily, weekly, monthly)"
+        }
+      },
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "message": "périodicité attendue : une seule clé parmi daily, weekly, monthly, every"
+    }
+  }
+}

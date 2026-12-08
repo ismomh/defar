@@ -297,6 +297,8 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-technique { margin-top: var(--atelier-space-1); color: var(--atelier-ink-secondary); font-size: 12px; }
 .studio-technique summary { cursor: pointer; width: fit-content; }
 .studio-technique ul { margin: var(--atelier-space-1) 0 0; padding-left: 18px; }
+.studio-technique pre { margin: var(--atelier-space-1) 0 0; padding: var(--atelier-space-2); overflow-x: auto; max-height: 320px; background: var(--atelier-surface-muted); border-radius: var(--atelier-radius-md); }
+.studio-phrase { margin: 0 0 var(--atelier-space-1); font-size: 15px; line-height: 1.5; color: var(--atelier-ink); }
 .studio-technique code { font-family: var(--atelier-mono); word-break: break-all; }
 wf-table .studio-technique { margin-top: 0; }
 

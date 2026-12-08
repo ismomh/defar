@@ -536,6 +536,15 @@ const COMPARATEURS = {
       suppression: (e, j) => emettre({ nature: 'suppression', chemin: pointeur('data', j.i), resume: `Données propres du jeu d'essai : plus aucune ligne pour ${guillemets(L.entite(null, e))}.` }),
       modification: (e, a, b) => decrireLignes(L, null, e, a.rows, b.rows, ['data', b.i, 'rows'], `des données propres du jeu d'essai (${guillemets(L.entite(null, e))})`, emettre),
     });
+    // Réponses simulées des services externes (essai : aucun appel ne sort), par service puis par opération.
+    const reponse = (r) => [].concat(r).map((x) => (x?.timeout ? 'délai dépassé' : `statut ${x?.status}`)).join(', puis ');
+    for (const service of [...new Set([...Object.keys(avant.services ?? {}), ...Object.keys(apres.services ?? {})])]) {
+      parCle(avant.services?.[service], apres.services?.[service], {
+        ajout: (op, r) => emettre({ nature: 'ajout', chemin: pointeur('services', service, op), resume: `En essai, le service ${guillemets(service)} répond à ${guillemets(op)} : ${reponse(r)}.` }),
+        suppression: (op) => emettre({ nature: 'suppression', chemin: pointeur('services', service, op), resume: `Simulation de ${guillemets(op)} du service ${guillemets(service)} retirée.` }),
+        modification: (op, a, b) => emettre({ nature: 'modification', chemin: pointeur('services', service, op), resume: `En essai, le service ${guillemets(service)} répond désormais à ${guillemets(op)} : ${reponse(b)}.`, technique: technique(a, b, 'services', service, op) }),
+      });
+    }
   },
 
   scenarios(L, module, fichier, avant, apres, sortie) {
@@ -1046,7 +1055,7 @@ export function comparer(avant, apres, { journal = [] } = {}) {
       const type = table.types.get(typeElement);
       const versions = [...new Set(liste.map((m) => m.de))].sort().join(', ');
       sortie({ nature: 'modification', bloc: 'elements', fichier: '', chemin: '',
-        resume: `Migration ${pluriel(liste.length, 'élément', 'éléments')} de type ${guillemets(type?.label ?? operation.type)} du module ${guillemets(operation.module)} vers la version ${type?.version ?? '?'} du type (depuis la version ${versions}).`,
+        resume: `Migration de ${pluriel(liste.length, 'élément', 'éléments')} de type ${guillemets(type?.label ?? operation.type)} du module ${guillemets(operation.module)} vers la version ${type?.version ?? '?'} du type (depuis la version ${versions}).`,
         details: liste.map((m) => `${decrireLieu(m.fichier, '', lecteurEspace(apres))} : version ${m.de} → ${m.vers}`),
         technique: liste.map((m) => `${m.fichier} : $schema v${m.de} → v${m.vers}`) });
     }
@@ -1056,7 +1065,8 @@ export function comparer(avant, apres, { journal = [] } = {}) {
   const annexes = new Map();
   for (const j of journal) {
     if (!j.typeElement || !j.element) continue;
-    annexes.set(j.element, { element: j.element, compteRendu: j.compteRendu });
+    // Le compte rendu va au fichier annexe écrit (contrat importé), sinon à l'élément.
+    annexes.set(j.element, { element: j.element, compteRendu: j.fichiers?.length ? [] : j.compteRendu });
     for (const f of j.fichiers ?? []) annexes.set(f, { element: j.element, compteRendu: j.compteRendu });
   }
   const ctx = { titresEnDouble: titresEnDouble(reference, apres), espace: apres, table, annexes };

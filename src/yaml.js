@@ -163,6 +163,8 @@ export function lireYaml(texte) {
       return;
     }
     if (/^%/.test(t)) throw new ErreurYaml('directives YAML non prises en charge', numero);
+    // Du contenu a commencé : un « --- » plus loin ouvrirait un second document.
+    if (sansCommentaire(t.trimStart()).trim()) commence = true;
     lignes.push({ indent: brute.length - brute.trimStart().length, contenu: sansCommentaire(t.trimStart()).trimEnd(), brute, numero });
   });
   const utiles = (i) => { while (i < lignes.length && lignes[i].contenu === '') i += 1; return i; };

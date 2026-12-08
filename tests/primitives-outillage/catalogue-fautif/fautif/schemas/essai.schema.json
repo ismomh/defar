@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/catalogue/fautif/schemas/essai/v2.json",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "type": { "const": "essai" },
+    "label": { "type": "string" },
+    "valeur": { "type": "integer" },
+    "annexe": { "type": "string" }
+  },
+  "required": ["type", "label", "valeur"],
+  "additionalProperties": false
+}

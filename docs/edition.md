@@ -68,6 +68,12 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterEntreeMenu` | `module`, `fonctionnalite`, `entree` (`id`, `label`, `icon`, `category`, `screen` existant), `position` |
 | `ajouterGroupeMenu` | `groupe`, `icone`, `depuis` (module) ou `entrees` (`module:entrée`), `position` — complète un groupe existant |
 | `definirAuthentification` | `fournisseur`, `entite` (qualifiée), `login`, `email`, `parametres` — `auth` de `app.json` |
+| `ajouterEvenement` | `module`, `evenement` (PascalCase, au passé), `label`, `description`, `entite` (sans entité : événement d'un minuteur sans `pourChaque`), `charge` (`{ champ: { type, from?, required? } }`, `from` exige l'entité), `version` (1), `externe`, `livraison` — crée `events.json` au besoin |
+| `ajouterAbonnement` | `module`, `fonctionnalite`, `abonnement` (identifiant kebab-case, unique dans le module), `label` (à l'infinitif : il compose les phrases du studio), `evenement` (`Nom` ou `module:Nom`), `quand`, `reaction` (une seule clé : `notify`, `create`, `callApi`, `transition`, `callService`, `toImplement`), `position` — crée `subscriptions.json` au besoin ; le modèle de notification, l'API, le service et la transition (du workflow de l'entité de l'événement, `system: true`) doivent exister |
+| `ajouterApi` | `module`, `fonctionnalite`, `api` (forme de `feature.json` : `id`, `label`, `operation`, `entity`, `fields`…), `position` — membres de `fields` vérifiés |
+| `definirSimulation` | `module`, `service` (élément de type `service`), `operation` (operationId), `reponse` (`{ status, body? }`, `{ timeout: true }` ou une liste) — simulation par défaut du jeu d'essai (`trial.json`, `services`) |
+| `migrerElements` | `module`, `type` — migre les éléments périmés d'un type vers sa version courante (voir « Opérations des types et migrations ») |
+| `<type>.<opération>` | `module`, `element`, `fonctionnalite` (opération qui crée) et les paramètres de l'opération — opérations apportées par les types du catalogue (`job.planifier`, `job.modifierPlanification`, `service.declarerService`, `service.importerContrat`, `service.choisirOperations`) |
 | `confirmerHypothese` | `identifiant` (`H1`) — passe l'hypothèse de `requirements.json` à `confirmed` ; refusée si elle l'est déjà |
 | `rejeterHypothese` | `identifiant`, `motif` (facultatif) — passe l'hypothèse au statut `rejected` et garde le motif dans `rejectionReason` (l'hypothèse reste dans le besoin, pour mémoire) ; refusée pour une hypothèse confirmée ou déjà rejetée. `confirmerHypothese` accepte une hypothèse rejetée (l'analyste revient sur sa décision). Ces deux opérations sont réservées à l'analyste (page « Besoin » du studio) : l'assistant ne peut pas les proposer |
 | `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour les rares cas sans opération typée. L'assistant ne peut pas s'en servir sur un fichier de scénarios (il ne voit pas les scénarios tenus à l'écart). `ajouter` et `remplacer` n'écrivent pas `elementTypes` d'un `module.json` (chemin sous `/elementTypes`, ou fichier entier dont les types changent) : ils désignent du code exécuté par l'outillage, réservé aux modules du catalogue |
@@ -82,6 +88,33 @@ const p = await proposer(espace, operations);
 ```
 
 `appliquerOperations` travaille sur une copie. À la première opération impossible (entité absente, nom déjà pris…), elle lève une `ErreurEdition` avec un message pour l'analyste et l'indice de l'opération, et rien n'est gardé. `proposer` ajoute la validation avant et après, les anomalies introduites ou corrigées par les opérations, et les changements résumés.
+
+L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes celles des primitives, et `module-inconnu`, `fonctionnalite-inconnue`, `operation-inconnue` pour tout le monde) ; il est repris par la proposition refusée de l'assistant. Codes des opérations du noyau ajoutées pour les primitives :
+
+| Opération | Codes |
+|---|---|
+| `ajouterEvenement` | `nom-invalide`, `evenement-existant`, `entite-inconnue`, `charge-invalide` |
+| `ajouterAbonnement` | `nom-invalide`, `abonnement-existant`, `evenement-inconnu`, `reaction-invalide` (forme, modèle de notification absent, transition sur un événement sans entité), `service-inconnu`, `transition-inconnue` (absente ou non réservée au système), `api-inconnue` |
+| `ajouterApi` | `nom-invalide`, `api-existante`, `entite-inconnue`, `membre-inconnu` |
+| `definirSimulation` | `service-inconnu`, `simulation-invalide` |
+
+## Opérations des types et migrations
+
+Une opération inconnue du noyau est cherchée dans la table des opérations des types (`tableDesTypes(espace.catalogue)`, `src/operations-types.js`), chargée au préalable par `chargerTableDesTypes(catalogue)` (l'assistant et le studio le font à l'ouverture) ; sinon `operation-inconnue`. Le contrat d'une opération de type (paramètres, `appliquer` pure, fichiers cités, contexte) et ses codes sont dans [`types-elements.md`](types-elements.md), « Opérations et migrations ». Le noyau charge l'élément (nommé par son fichier, cherché dans toutes les fonctionnalités du module), appelle l'opération sur des copies gelées, contrôle le résultat par le schéma du type et écrit l'élément et les fichiers annexes qu'il cite (contrat réduit d'un service). Le journal garde `{ op, typeElement, element, fichiers, compteRendu? }`.
+
+```js
+await chargerTableDesTypes('examples/catalogue');
+appliquerOperations(espace, [
+  { op: 'ajouterDependance', module: 'conges', dependance: 'planification', version: '^1.0', utilise: ['elementTypes.job'] },
+  { op: 'ajouterEvenement', module: 'conges', evenement: 'DemandePerimee', label: 'Demande périmée', entite: 'DemandeConge' },
+  { op: 'job.planifier', module: 'conges', fonctionnalite: 'saisir-demandes', element: 'classement', label: 'Classer les brouillons périmés',
+    periodicite: { daily: '02:00' }, evenement: 'DemandePerimee', pourChaque: { entite: 'DemandeConge', filtre: 'brouillonsPerimes' } },
+]);
+```
+
+Un module fournisseur non déclaré n'empêche pas l'opération d'être offerte, mais fait échouer son application (`module-du-type-non-declare`, avec l'opération qui le déclare) ; la déclaration et l'usage peuvent tenir dans la même proposition, dans cet ordre.
+
+`migrerElements { module, type }` fait passer tous les éléments périmés de ce type du module à la version courante du type, par les migrations du module fournisseur (`type-inconnu`, `module-du-type-non-declare`, `migration-manquante`, `migration-en-echec`, `aucun-element-a-migrer`). C'est une opération tracée, comme un renommage : le journal garde `{ typeElement, migrations: [{ fichier, de, vers }] }`, et la comparaison la rejoue sur l'état d'origine pour en faire **un seul changement** (« Migration de 1 élément de type « Traitement planifié » du module « conges » vers la version 2 du type (depuis la version 1). »). Démonstration éprouvée par les tests (`tests/primitives-outillage.test.js`) : un catalogue de test `planification` 2.0.0 dont le type `job` passe en version 2 (`daily: "02:00"` devient `daily: { at: "02:00" }`) ; `conges` passe sa dépendance à `^2.0` (`remplacer`, faute d'opération typée pour changer une version) puis `migrerElements { module: "conges", type: "job" }`, par une proposition acceptée et consignée dans le registre ; les minuteurs résolus ne changent que par `origin.version` et l'empreinte.
 
 ## Renommage
 
@@ -154,6 +187,14 @@ Champs :
 
 Un renommage du journal compte pour un seul changement : il est rejoué sur l'état d'origine avant la comparaison du reste.
 
+Primitives d'exécution (`src/phrases-primitives.js`) :
+
+- un abonnement ajouté ou modifié a pour détail sa phrase : « Quand « Demande validée » survient : déclarer l'absence au SIRH ; si l'appel réussit : ranger la référence du SIRH sur la demande ; si « SIRH de la direction » refuse ou reste indisponible environ cinq heures : prévenir la DRH d'une déclaration échouée. » (libellés des abonnements, réactions recomposées jusqu'à trois niveaux de `callService`) ;
+- un élément typé est nommé par son libellé et son type (« Ajout de l'élément « Classer les brouillons périmés » (traitement planifié) … ») et a pour détail la phrase de son type (`resumer`, voir [`types-elements.md`](types-elements.md)) : « Chaque nuit à 02:00 (heure de Dakar), pour chaque demande de congé parmi les brouillons dont la date de début est passée : classer sans suite un brouillon périmé. » ;
+- un fichier annexe écrit par une opération de type est un changement à part (« Ajout du fichier « contracts/sirh.openapi.json », cité par l'élément « SIRH de la direction ». »), avec le compte rendu de l'import en détail ;
+- une simulation du jeu d'essai : « En essai, le service « conges:sirh » répond à « declarerAbsence » : statut 201. » ; un événement sans entité : « …, sans entité. » ;
+- une migration tracée : un seul changement (ci-dessus), `technique` « fichier : $schema v1 → v2 ».
+
 Comparaison dédiée : domaine (entités, attributs, relations, listes), rôles (accès, droits : « lecture et écriture (création et modification, sans suppression), sauf Capacité : lecture »), jeux de données (« Ajout des données d'essai « soldes » sur « Solde de congé », 5 lignes. », une ligne ajoutée, retirée ou modifiée, données d'essai et de référence distinguées), jeu d'essai (horloge, personas, données propres par entité), règles, événements, abonnements, notifications, scénarios, fonctionnalités (menus, API), écrans (un changement par composant ajouté, retiré ou modifié, situé par le composant englobant qui porte un titre ; les listes sont alignées, de sorte qu'une insertion au milieu ne se lit pas comme une cascade de modifications ; un composant n'est apparié à sa nouvelle version que par son identité (attribut relié, transition, opération, libellé), jamais un champ avec un champ relié à un autre attribut ; un composant retiré ici et ajouté tel quel ailleurs est « déplacé » ; un composant retiré ou ajouté nomme son contenu ; un composant modifié est nommé par son ancien libellé), workflows (un changement par fait : champ exigé, rôle, état de départ ou d'arrivée, condition, circuit, actions de fin, ordre des transitions, étapes des circuits, renommage d'une étape). Une liste de valeurs simples (colonnes, rôles, états) se résume par ce qui entre et ce qui sort ; deux valeurs différentes au libellé identique ne s'affichent pas « X → X ». Deux écrans de même titre dans un module sont distingués par leur identifiant (« « Salles » (salle-archives) »). Un fichier créé vide (domaine et rôles d'un nouveau module) est une création (« fichier créé, encore vide »). Un fichier modifié dont aucun comparateur ne sait rien dire donne quand même un changement (« modification de forme (ordre ou écriture), voir le détail technique »). Les autres fichiers (manifeste, descripteur de module, éléments d'autres types, jeux de données) sont résumés propriété par propriété (« Modification du manifeste du projet : description « … » ajoutée. »).
 
 ## Lieux lisibles
@@ -166,7 +207,8 @@ Usages : `avecLieux` (`src/anomalies.js`) ajoute un champ `lieu` aux anomalies i
 
 - Renommage limité aux entités, membres, rôles et règles ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs.
 - Les fichiers des parties à implémenter (`<module>/implementations/<cible>/rules.capaciteMax.js`…) ne sont pas dans l'espace (seuls les fichiers JSON le sont) : un renommage met à jour leur clé dans `provenance.json`, mais ni le nom du fichier ni son contenu. Il faut les renommer à part.
-- Opérations typées pour les écrans, workflows, règles, scénarios, données, personas, droits, notifications, menus et authentification ; restent génériques : abonnements, événements, API d'une fonctionnalité, contraintes d'entité, suppression d'un écran, d'une règle ou d'un scénario. Les autres types d'éléments que `workflow` sont résumés propriété par propriété.
+- Opérations typées pour les écrans, workflows, règles, scénarios, données, personas, droits, notifications, menus, authentification, événements, abonnements, API d'une fonctionnalité, simulations et éléments des types qui apportent leurs opérations (`job`, `service`) ; restent génériques : contraintes d'entité, changement de la version d'une dépendance, suppression d'un écran, d'une règle, d'un scénario, d'un abonnement ou d'un élément typé. Les types sans `resumer` sont résumés propriété par propriété.
+- Pas de renommage des événements, des services ni des éléments typés (nom de fichier) : il touche l'état persistant d'un minuteur et les variables d'un service (section 14.2 de [`conception-primitives.md`](conception-primitives.md)).
 - Les résumés ne disent pas encore si un changement sort du périmètre d'une demande ni s'il a été ajouté par hypothèse : il faudra comparer les changements au périmètre annoncé par l'assistant.
 - La validation des éléments d'un type fourni par un module local reste lue sur le disque pour son validateur JavaScript.
 - La mise en forme manuelle des fichiers réécrits est perdue.

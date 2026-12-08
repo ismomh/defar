@@ -1,0 +1,673 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demande-nominale",
+      "label": "Awa saisit une demande de congé annuel, la soumet, son chef de service la valide",
+      "covers": [
+        "features.saisir-demandes",
+        "entities.DemandeConge.attributes.joursOuvres"
+      ],
+      "steps": [
+        {
+          "label": "Awa prépare sa demande : elle en est l'agent, les jours ouvrés se calculent",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "conge-janvier",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-01-11",
+            "dateFin": "2027-01-15",
+            "motif": "Voyage familial"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "agent": "A001",
+              "joursOuvres": 5
+            },
+            "can": [
+              "update",
+              "delete",
+              "soumettre"
+            ],
+            "cannot": [
+              "valider",
+              "refuser",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "label": "Soumise, elle attend son chef de service, qui est prévenu",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "conge-janvier",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ],
+            "cannot": [
+              "update",
+              "delete",
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "read": "conge-janvier",
+          "expect": {
+            "can": [
+              "valider",
+              "refuser"
+            ],
+            "cannot": [
+              "update",
+              "annuler",
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "label": "Awa ne valide pas sa propre demande",
+          "as": "awa",
+          "transition": "valider",
+          "on": "conge-janvier",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Cinq jours ouvrés : le chef de service suffit, Awa est prévenue",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "conge-janvier",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "conge-janvier",
+          "expect": {
+            "can": [
+              "annuler"
+            ],
+            "cannot": [
+              "update",
+              "delete"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dates-incoherentes",
+      "label": "Une demande dont la fin précède le début est refusée",
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-15",
+            "dateFin": "2027-01-11"
+          },
+          "expect": {
+            "refused": "expr"
+          }
+        },
+        {
+          "label": "Un congé d'un jour a la même date de début et de fin",
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-15",
+            "dateFin": "2027-01-15"
+          }
+        }
+      ]
+    },
+    {
+      "id": "jours-ouvres-et-feries",
+      "label": "Les jours ouvrés excluent les samedis, dimanches et jours fériés",
+      "covers": [
+        "entities.DemandeConge.attributes.joursOuvres"
+      ],
+      "steps": [
+        {
+          "label": "Du vendredi 26 mars au vendredi 2 avril : le lundi de Pâques ne compte pas",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "paques",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-03-26",
+            "dateFin": "2027-04-02"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 5
+            }
+          }
+        },
+        {
+          "label": "Un week-end seul ne compte aucun jour ouvré",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "week-end",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-09",
+            "dateFin": "2027-01-10"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 0
+            }
+          }
+        },
+        {
+          "label": "Un mardi seul compte un jour",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "un-jour",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-12",
+            "dateFin": "2027-01-12"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 1
+            }
+          }
+        },
+        {
+          "label": "Prolongée jusqu'au jeudi, la demande compte trois jours",
+          "as": "awa",
+          "update": "un-jour",
+          "with": {
+            "dateFin": "2027-01-14"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "jours-ouvres-cas-limites",
+      "label": "Jours ouvrés : fin d'année, férié un samedi, férié en semaine, férié ajouté après coup",
+      "covers": [
+        "entities.DemandeConge.attributes.joursOuvres"
+      ],
+      "holdout": true,
+      "steps": [
+        {
+          "label": "Du lundi 27 décembre 2027 au lundi 3 janvier 2028 : six jours, Noël et le jour de l'an tombent un samedi",
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-12-27",
+            "dateFin": "2028-01-03"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 6
+            }
+          }
+        },
+        {
+          "label": "Le 1er mai 2027 tombe un samedi : il ne retire rien",
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-04-30",
+            "dateFin": "2027-05-03"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 2
+            }
+          }
+        },
+        {
+          "label": "L'Ascension, un jeudi, ne compte pas",
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-05-03",
+            "dateFin": "2027-05-07"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 4
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "semaine",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-01-11",
+            "dateFin": "2027-01-15"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 5
+            }
+          }
+        },
+        {
+          "label": "La DRH déclare un jour férié exceptionnel le mercredi 13 janvier",
+          "as": "khady",
+          "create": "JourFerie",
+          "with": {
+            "date": "2027-01-13",
+            "libelle": "Journée de deuil national"
+          }
+        },
+        {
+          "label": "La demande existante ne compte plus que quatre jours",
+          "as": "awa",
+          "read": "semaine",
+          "expect": {
+            "values": {
+              "joursOuvres": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "solde-insuffisant",
+      "label": "Une demande de congé annuel qui ferait passer le solde sous zéro est refusée",
+      "description": "Awa a 24 jours de droits en 2027 ; 5 sont déjà pris (congé de février validé).",
+      "covers": [
+        "rules.soldeSuffisant"
+      ],
+      "steps": [
+        {
+          "label": "19 jours ouvrés : le solde tombe exactement à zéro, c'est accepté",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "longues",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-08",
+            "dateFin": "2027-04-02"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 19
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "longues",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "moussa"
+            ]
+          }
+        },
+        {
+          "label": "Une journée de plus serait de trop : la demande soumise compte déjà",
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-04-05",
+            "dateFin": "2027-04-05"
+          },
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "label": "Un arrêt maladie n'est pas pris sur le solde",
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "MALADIE",
+            "dateDebut": "2027-04-05",
+            "dateFin": "2027-04-05"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 1
+            }
+          }
+        },
+        {
+          "label": "La DRH porte les droits d'Awa à 25 jours",
+          "as": "khady",
+          "update": "solde-awa",
+          "with": {
+            "droits": 25
+          }
+        },
+        {
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-04-05",
+            "dateFin": "2027-04-05"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "solde-cas-limites",
+      "label": "Solde : demandes en attente, refusées, annulées, en brouillon, à cheval sur deux années, année sans solde",
+      "covers": [
+        "rules.soldeSuffisant",
+        "entities.SoldeConge.attributes.joursPris"
+      ],
+      "holdout": true,
+      "steps": [
+        {
+          "label": "Seul le congé annuel validé de février est pris : ni la demande refusée de mars, ni le congé exceptionnel",
+          "as": "awa",
+          "read": "solde-awa",
+          "expect": {
+            "values": {
+              "droits": 24,
+              "joursPris": 5,
+              "solde": 19
+            }
+          }
+        },
+        {
+          "label": "Le congé de Fatou commencé en décembre 2026 ne compte pas en 2027",
+          "as": "fatou",
+          "read": "solde-fatou",
+          "expect": {
+            "values": {
+              "joursPris": 0,
+              "solde": 30
+            }
+          }
+        },
+        {
+          "label": "Une demande soumise n'est pas encore prise",
+          "as": "moussa",
+          "read": "solde-moussa",
+          "expect": {
+            "values": {
+              "joursPris": 0,
+              "solde": 30
+            }
+          }
+        },
+        {
+          "label": "Mais elle compte dans le contrôle : 15 jours en attente + 16 dépassent ses 30 jours",
+          "as": "moussa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-22"
+          },
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "label": "15 + 15 = 30 : accepté",
+          "as": "moussa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-19"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 15
+            }
+          }
+        },
+        {
+          "label": "Aucun solde 2028 : un seul jour de congé annuel en 2028 est refusé",
+          "as": "awa",
+          "create": "DemandeConge",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2028-01-10",
+            "dateFin": "2028-01-10"
+          },
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "label": "Un arrêt maladie n'est jamais pris sur le solde",
+          "as": "mariama",
+          "read": "solde-mariama",
+          "expect": {
+            "values": {
+              "joursPris": 0
+            }
+          }
+        },
+        {
+          "label": "Awa annule son congé de février : ses jours lui sont rendus",
+          "as": "awa",
+          "transition": "annuler",
+          "on": "conge-fevrier",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "read": "solde-awa",
+          "expect": {
+            "values": {
+              "joursPris": 0,
+              "solde": 24
+            }
+          }
+        },
+        {
+          "label": "20 jours en février et mars : la demande refusée de mars ne gêne pas",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "vingt",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-03-12"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 20
+            }
+          }
+        },
+        {
+          "label": "Le brouillon de 20 jours ne compte pas pour une autre demande : 5 jours de plus passent",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "cinq",
+          "with": {
+            "type": "ANNUEL",
+            "dateDebut": "2027-03-15",
+            "dateFin": "2027-03-19"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 5
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "cinq",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        },
+        {
+          "label": "Une fois les 5 jours soumis, le brouillon de 20 jours ne peut plus être soumis (25 > 24)",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "vingt",
+          "expect": {
+            "refused": "soldeSuffisant"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "vingt",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "annulation-avant-debut",
+      "label": "L'agent annule une demande validée tant qu'elle n'a pas commencé",
+      "covers": [
+        "rules.annulable"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "read": "conge-fevrier",
+          "expect": {
+            "can": [
+              "annuler"
+            ],
+            "cannot": [
+              "update",
+              "delete"
+            ]
+          }
+        },
+        {
+          "label": "Une demande seulement soumise ne s'annule pas : seule une demande validée s'annule",
+          "as": "moussa",
+          "transition": "annuler",
+          "on": "conge-moussa",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        },
+        {
+          "label": "Son chef de service ne l'annule pas à sa place",
+          "as": "moussa",
+          "transition": "annuler",
+          "on": "conge-fevrier",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "L'arrêt maladie de Mariama a commencé aujourd'hui : il ne s'annule plus",
+          "as": "mariama",
+          "read": "maladie-mariama",
+          "expect": {
+            "cannot": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "annuler",
+          "on": "maladie-mariama",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "annuler",
+          "on": "conge-fevrier",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            },
+            "notified": [],
+            "cannot": [
+              "annuler",
+              "soumettre",
+              "update"
+            ]
+          }
+        },
+        {
+          "label": "Le 25 janvier, premier jour de sa formation, Awa ne peut plus l'annuler",
+          "wait": "P21D"
+        },
+        {
+          "as": "awa",
+          "read": "formation-awa",
+          "expect": {
+            "cannot": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "annuler",
+          "on": "formation-awa",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        }
+      ]
+    }
+  ]
+}

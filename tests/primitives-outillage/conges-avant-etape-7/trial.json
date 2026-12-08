@@ -1,0 +1,84 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent du service des études",
+      "login": "A001",
+      "roles": [
+        "agent"
+      ]
+    },
+    "moussa": {
+      "label": "Moussa Fall, chef du service des études",
+      "login": "A002",
+      "roles": [
+        "chef-service"
+      ]
+    },
+    "fatou": {
+      "label": "Fatou Ndiaye, cheffe du service logistique",
+      "login": "A003",
+      "roles": [
+        "chef-service"
+      ]
+    },
+    "mariama": {
+      "label": "Mariama Ba, agent du service logistique",
+      "login": "A005",
+      "roles": [
+        "agent"
+      ]
+    },
+    "ibrahima": {
+      "label": "Ibrahima Sow, directeur général, chef des chefs de service",
+      "login": "A004",
+      "roles": [
+        "chef-service"
+      ]
+    },
+    "khady": {
+      "label": "Khady Sarr, DRH, cheffe du service des ressources humaines",
+      "login": "A010",
+      "roles": [
+        "drh"
+      ]
+    }
+  },
+  "data": [
+    {
+      "description": "Service des ressources humaines et sa cheffe, la DRH : le jeu d'essai de rh-socle n'en a pas.",
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "RH",
+          "libelle": "Service des ressources humaines",
+          "parent": "DG",
+          "responsable": "A010"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "A010",
+          "nomComplet": "Khady Sarr",
+          "email": "khady.sarr@exemple.org",
+          "structure": "RH"
+        }
+      ]
+    },
+    {
+      "entity": "conges:SoldeConge",
+      "rows": [
+        {
+          "_ref": "solde-khady",
+          "agent": "A010",
+          "annee": 2027,
+          "droits": 30
+        }
+      ]
+    }
+  ]
+}

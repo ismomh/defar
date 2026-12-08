@@ -1,0 +1,27 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "demande-validee": {
+      "label": "Demande validée",
+      "entity": "DemandeConge",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre demande de congé du {{dateDebut}} au {{dateFin}} est validée",
+      "body": "{{type}} : {{joursOuvres}} jour(s) ouvré(s).",
+      "screen": "demande-detail"
+    },
+    "demande-refusee": {
+      "label": "Demande refusée",
+      "entity": "DemandeConge",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre demande de congé du {{dateDebut}} au {{dateFin}} est refusée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "demande-detail"
+    }
+  }
+}

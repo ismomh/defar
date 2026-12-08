@@ -712,7 +712,7 @@ const OPERATIONS = {
   },
 
   // ---- Événements, abonnements, API d'une fonctionnalité, simulations (docs/conception-primitives.md, 14.3).
-  // Chaque refus porte un code (ErreurEdition.code), testé un par un (tests/operations-primitives.test.js).
+  // Chaque refus porte un code (ErreurEdition.code), testé un par un (tests/primitives-outillage.test.js).
   ajouterEvenement(espace, { module, evenement, label, description, entite: nomEntite, charge, version = 1, externe, livraison }) {
     const chemin = fichierModule(espace, module, 'events.json');
     if (typeof evenement !== 'string' || !/^[A-Z][A-Za-z0-9]*$/.test(evenement)) echec(`le nom de l'événement « ${evenement} » s'écrit en PascalCase, au passé (ex. DemandeValidee)`, 'nom-invalide');

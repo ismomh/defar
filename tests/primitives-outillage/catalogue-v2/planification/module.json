@@ -1,0 +1,31 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "planification",
+  "label": "Planification",
+  "description": "Module du catalogue, version 2 de démonstration (tests de defar uniquement) : type « job » en version 2, où une périodicité quotidienne s'écrit { \"daily\": { \"at\": \"02:00\" } } ; la migration migrations/job-2.js fait passer un élément de la version 1 à la version 2 (docs/conception-primitives.md, section 15).",
+  "version": "2.0.0",
+  "elementTypes": {
+    "job": {
+      "label": "Traitement planifié",
+      "description": "À heure fixe, émet un événement du module, une fois ou une fois par enregistrement retenu par une règle filter ; les abonnements font le reste.",
+      "version": 2,
+      "schema": "schemas/job.schema.json",
+      "validator": "validators/job.js",
+      "resolver": "resolvers/job.js",
+      "references": [
+        {
+          "motif": "/forEach/entity",
+          "genre": "entite"
+        },
+        {
+          "motif": "/forEach/filter",
+          "genre": "regle",
+          "entite": "@/forEach/entity"
+        }
+      ],
+      "migrations": {
+        "2": "migrations/job-2.js"
+      }
+    }
+  }
+}

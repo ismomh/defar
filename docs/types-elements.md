@@ -28,7 +28,7 @@ Dans `module.json`, rubrique `elementTypes` :
 - `version` (facultatif, 1 par défaut) : version courante du type (voir « Version d'un type »).
 - `validator` (facultatif) : module JavaScript qui vérifie les références des éléments vers le reste du module (voir plus bas).
 - `resolver` (facultatif) : le **traducteur**, qui rend les primitives d'un élément (voir « Traducteur »). Sans traducteur, les éléments sont recopiés dans la rubrique `elements` du modèle résolu et requièrent une extension de socle.
-- `operations` (facultatif) : opérations typées apportées à l'outillage (assistant, studio), branchées à l'étape 8 du chantier des primitives.
+- `operations` (facultatif) : opérations typées apportées à l'outillage (assistant, studio) et résumé en phrase des éléments (voir « Opérations et migrations »).
 - `migrations` (facultatif) : `{ "<version atteinte>": "<module JS>" }`, à partir de 2.
 - `references` (facultatif) : où les éléments font référence aux entités, membres, rôles et règles du module, pour que l'outillage puisse les renommer ; format décrit dans [`edition.md`](edition.md).
 - `editor` : identifiant d'un éditeur graphique, sans effet aujourd'hui.
@@ -105,6 +105,40 @@ Vérifications du noyau, à la validation comme à la résolution (`traduireElem
 - `migrations` fait passer un élément de la version précédente à la version atteinte (fonction par défaut `migrer(element) → element`, pure) ; l'outillage les applique par une opération tracée (`migrerElements`), jamais à la résolution.
 - Règle de publication du catalogue (non contrôlée) : une nouvelle version d'un type impose une version majeure du module.
 
+## Opérations et migrations
+
+Un type peut apporter à l'outillage ses **opérations typées** : l'analyste (ou l'assistant) crée et modifie ses éléments par elles, sans l'opération générique `ajouter`, et le studio les résume en une phrase. Chargement, contrôles et application : `src/operations-types.js` ; cas d'emploi : [`edition.md`](edition.md) et [`assistant.md`](assistant.md).
+
+```js
+// operations/job.js (planification)
+export default {
+  planifier: {
+    label: 'Planifier un traitement',
+    description: 'Crée un traitement planifié…',
+    cree: true,                                   // l'opération crée l'élément (fonctionnalite exigée)
+    parametres: { label: { type: 'string' }, periodicite: { … }, evenement: { type: 'string' }, pourChaque: { … } },
+    obligatoires: ['label', 'periodicite', 'evenement'],
+    appliquer(element, params, ctx) { return { type: 'job', label: params.label, … }; },
+  },
+  modifierPlanification: { … },
+  resumer(job, ctx) { return 'Chaque nuit à 02:00 (heure de Dakar), pour chaque … : …'; },
+};
+```
+
+- Export par défaut : un objet `{ <opération>: { label, description?, cree?, parametres, obligatoires?, appliquer }, resumer? }`. Nom d'opération en camelCase ; l'outillage la nomme `<type>.<opération>` (`job.planifier`, `service.importerContrat`), ou `<module>:<type>.<opération>` si deux modules du catalogue fournissent un type du même nom.
+- Paramètres : JSON Schema des seuls paramètres propres à l'opération ; le noyau y ajoute `module` et `element` (nom du fichier sans `.json`, en kebab-case) et, si `cree`, `fonctionnalite`. Ils sont contrôlés avant l'appel (`parametres-invalides`).
+- `appliquer(element, params, ctx)` : **pure et synchrone**, comme un traducteur ; `element` vaut `null` à la création, sinon l'élément actuel ; arguments et contexte gelés. Elle rend l'élément, ou `{ element, fichiers?, compteRendu? }` : `fichiers` (`{ "<chemin relatif au module>": document }`) ne peut contenir que des fichiers annexes du module **cités par l'élément** (le contrat d'un service ; `fichier-hors-element` sinon, et jamais `module.json`, `domain.json`, `roles.json`, `events.json`, `notifications.json`, ni `features/`, `data/`, `implementations/`) ; `compteRendu` est une liste de phrases pour l'analyste (ce que l'import a retiré ou converti). Un refus passe par `ctx.erreur(code, message)` : le code (kebab-case) est repris par l'`ErreurEdition` ; toute autre exception donne `operation-de-type-en-echec`.
+- Contexte `ctx` : `module`, `fonctionnalite`, `element`, `type`, `version`, `schema` ; lectures gelées du module consommateur : `domaine`, `evenements` (`events.json`), `regles` (règles de toutes ses fonctionnalités), `fuseau` (`app.locale.timezone`) ; `lireFichier(chemin)` (fichier annexe du module, état courant de la proposition), `lireDocument(texte)` (JSON ou YAML, lecteur restreint de l'outillage, `src/yaml.js`), `empreinte(valeur)`, `erreur(code, message)`.
+- Contrôles du noyau sur le résultat : objet JSON du bon `type`, `$schema` de la version courante posé s'il manque, conformité au **schéma du type** (`resultat-de-type-invalide`). Le validateur du type et le traducteur passent ensuite, avec tout le projet, par la validation globale de la proposition.
+- Refus du noyau avant l'appel : `module-inconnu`, `nom-invalide`, `module-du-type-non-declare` (le module fournisseur n'est pas déclaré dans `app.json` et dans `dependsOn` du module, dans l'état cumulé de la proposition ; le message nomme `ajouterDependance`), `element-existant` (création), `fonctionnalite-inconnue`, `element-inexistant`, `element-d-un-autre-type`, `element-perime` (élément d'une version antérieure : le migrer d'abord).
+- `resumer(element, ctx)` (facultatif) : la phrase du studio et des résumés de changements. Même contexte (sans `fonctionnalite`), plus `reactions(evenement)` (les réactions des abonnements du module à cet événement, déjà en phrases à l'infinitif, chaînes `callService` comprises) et `dureeAvantEchec(tentatives)` (« environ cinq heures »). Une valeur qui n'est pas une chaîne non vide : pas de phrase ; une exception : « (résumé indisponible : <message>) » à la place de la phrase, le reste du résumé est gardé.
+
+**Disponibles, pas déclarés.** La table des opérations est celle de tous les modules du dossier du catalogue, déclarés ou non par le projet ; elle est chargée une fois par processus (import du code), puis lue sans attente. Le schéma offert à l'assistant n'est donc pas filtré par le projet, et c'est l'application qui échoue sur un module non déclaré : une proposition peut déclarer la dépendance puis utiliser l'opération, ligne après ligne. Le chantier des capacités ([`conception-capacites.md`](conception-capacites.md), décision 6) ne changera que l'opération nommée par le refus.
+
+**Migrations.** `migrations: { "2": "migrations/job-2.js" }` : chaque module exporte par défaut `migrer(element) → element`, pure, qui fait passer un élément de la version précédente à la version atteinte. L'opération tracée `migrerElements { module, type }` les enchaîne pour tous les éléments périmés de ce type dans le module, pose le `$schema` de la version courante et contrôle le résultat par le schéma du type. Codes : `type-inconnu`, `module-du-type-non-declare`, `migration-manquante` (une version intermédiaire n'a pas de migration), `migration-en-echec` (exception, résultat qui n'est pas un objet, ou non conforme), `aucun-element-a-migrer`. La résolution n'applique jamais de migration : un élément périmé reste `type-element-perime` tant qu'il n'est pas migré.
+
+Les opérations de `job` et de `service` sont décrites avec leur type ci-dessous.
+
 ## Le type `workflow` (business-lifecycle)
 
 Exemple : `examples/catalogue/business-lifecycle/` (schéma et validateur) et `examples/gestion-salles/modules/reservations/features/reserver-salle/workflow.json`.
@@ -157,6 +191,8 @@ Exemple : `examples/catalogue/planification/` (schéma, validateur, traducteur).
 | `evenement-de-minuteur-invalide` | Avec `forEach`, l'événement a l'entité de `forEach` ; sans `forEach`, il n'a pas d'entité |
 | `reference-inconnue`, `usage-regle-incompatible`, `entite-regle-incompatible` | Entité de `forEach` ; règle `filter` de cette entité |
 
+Opérations (`operations/job.js`) : `job.planifier` (crée ; `label`, `description`, `periodicite` au vocabulaire de `schedule`, `evenement`, `pourChaque { entite, filtre }`) et `job.modifierPlanification` (`changements` : les mêmes clés, `pourChaque: null` le retire). Refus : `evenement-inconnu` (à déclarer par `ajouterEvenement`), `entite-inconnue`, `regle-inconnue` (règle absente, pas `filter` ou d'une autre entité), `evenement-incoherent` (entité de l'événement contraire à `pourChaque`). Phrase (section 9.4 de la conception) : « Chaque nuit à 02:00 (heure de Dakar), pour chaque demande de congé parmi les brouillons périmés : classer la demande sans suite. » ; l'échéance est dite en clair (`phraseHoraire`, exportée), puis les réactions des abonnements à l'événement émis.
+
 ## Le type `service` (integrations)
 
 Exemple : `examples/catalogue/integrations/` (schéma, validateur, traducteur, `lib/contrat.js` partagé). Un service externe est appelé par la réaction `callService` d'un abonnement ([`conception-primitives.md`](conception-primitives.md), section 8).
@@ -185,5 +221,13 @@ Exemple : `examples/catalogue/integrations/` (schéma, validateur, traducteur, `
 | `operation-sans-identifiant` ⚠ | Chaque opération a un `operationId` (sinon elle est ignorée) |
 | `authentification-indeterminee` | Sans `auth`, l'authentification se déduit du contrat (une seule exigence, schéma pris en charge) |
 | `auth-incoherente` ⚠ | `auth` ne contredit pas le contrat |
+
+Opérations (`operations/service.js`, import dans `lib/import.js`) :
+
+- `service.declarerService` (crée ; `label`, `description`, `contrat`, `operations`, `delai`, `tentatives`, `auth`) : écrit l'élément et le contrat réduit `contracts/<élément>.openapi.json` ;
+- `service.importerContrat` (`contrat`, `operations`) : remplace le contrat réduit d'un service existant, qui garde son nom et ses réglages ;
+- `service.choisirOperations` (`operations`) : réduit le contrat actuel à certaines de ses opérations.
+
+`contrat` est le texte publié par le fournisseur, tel quel : OpenAPI 3.0 ou 3.1, JSON ou YAML (lecteur restreint : un seul document, mappings et séquences en bloc ou en ligne, scalaires simples et blocs `|` `>`, sans ancres ni étiquettes). L'import garde les seules opérations choisies, retire `x-…`, `example(s)`, `tags`, `servers`, `externalDocs`, convertit `nullable` et les bornes exclusives de 3.0, aplatit `allOf`, élague les composants et schémas de sécurité inutilisés, passe en 3.1, met en `info.description` « Contrat réduit : seule l'opération utilisée par l'application est gardée. » et garde la trace du contrat d'origine dans `x-defar-original` (`empreinte` du texte reçu, version `openapi`). Le résultat est contrôlé par le même sous-ensemble que le validateur. Refus : `contrat-illisible`, `operation-inconnue` (operationId absent du contrat), `contrat-hors-sous-ensemble` (dont `oneOf`/`anyOf`, avec un message métier). Le compte rendu de l'import (ce qui a été retiré ou converti) accompagne le changement. Phrase : « Service externe « SIRH de la direction » : l'application lui demande de déclarer une absence ; un appel qui échoue est retenté 5 fois, environ cinq heures, avant l'échec définitif. »
 
 `service-en-double` (même nom de fichier dans deux fonctionnalités du module) et la vérification des réactions `callService` contre les services traduits relèvent du noyau ([`validateur.md`](validateur.md), « Primitives d'exécution »).

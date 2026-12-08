@@ -10,7 +10,7 @@ export class ElementInconnu extends Error {
   constructor(message) { super(message); this.name = 'ElementInconnu'; }
 }
 
-const SORTES = ['entite', 'cycle', 'transition', 'ecran', 'role', 'droits'];
+const SORTES = ['entite', 'cycle', 'transition', 'ecran', 'role', 'droits', 'automatisme'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 
 /**
@@ -27,7 +27,7 @@ export function decrireElement(espace, element) {
   if (!element || typeof element !== 'object' || Array.isArray(element)) throw new ElementInconnu('élément visé illisible : un objet { sorte, module, nom } est attendu');
   const { sorte, module, nom, fonctionnalite, cycle } = element;
   if (!SORTES.includes(sorte)) throw new ElementInconnu(`sorte d'élément inconnue : ${String(sorte)} (attendu : ${SORTES.join(', ')})`);
-  for (const [cle, v] of Object.entries({ module, nom, ...(['cycle', 'transition', 'ecran'].includes(sorte) ? { fonctionnalite } : {}), ...(sorte === 'transition' ? { cycle } : {}) })) {
+  for (const [cle, v] of Object.entries({ module, nom, ...(['cycle', 'transition', 'ecran', 'automatisme'].includes(sorte) ? { fonctionnalite } : {}), ...(sorte === 'transition' ? { cycle } : {}) })) {
     if (typeof v !== 'string' || !NOM.test(v)) throw new ElementInconnu(`élément visé : « ${cle} » manquant ou illisible`);
   }
   const lire = lecteurEspace(espace);
@@ -70,6 +70,13 @@ export function decrireElement(espace, element) {
     if (!t) throw new ElementInconnu(`la transition « ${nom} » n'existe pas dans le cycle de vie « ${w.label ?? cycle} »`);
     const l = t.label ?? nom;
     return { ...base, cycle, libelle: `${l} (${w.label ?? cycle})`, texte: `la transition « ${l} » du cycle de vie « ${w.label ?? cycle} » (fichier modules/${module}/features/${fonctionnalite}/${cycle}.json, transition ${nom})` };
+  }
+  if (sorte === 'automatisme') {
+    // Élément typé autre qu'un workflow (traitement planifié, service externe…) : désigné par son fichier.
+    const d = lire(`modules/${module}/features/${fonctionnalite}/${nom}.json`);
+    if (!d || typeof d.type !== 'string' || d.type === 'workflow') throw new ElementInconnu(`l'automatisme « ${nom} » n'existe pas dans la fonctionnalité « ${fonctionnalite} »`);
+    const l = d.label ?? nom;
+    return { ...base, libelle: l, texte: `l'élément « ${l} » de type ${d.type} (fonctionnalité « ${L.fonctionnalite(module, fonctionnalite)} », fichier modules/${module}/features/${fonctionnalite}/${nom}.json ; il se modifie par les opérations de son type)` };
   }
   // ecran
   const e = lire(`modules/${module}/features/${fonctionnalite}/screens/${nom}.json`);

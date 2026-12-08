@@ -94,7 +94,7 @@
     if (m) return { vue: 'revue', id: m[1] };
     const e = /^\/modele\/ecrans\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)$/.exec(h);
     if (e) return { vue: 'ecrans', ecran: { module: e[1], fonctionnalite: e[2], ecran: e[3] } };
-    const v = /^\/modele\/(objets|cycles|ecrans|droits)$/.exec(h);
+    const v = /^\/modele\/(objets|cycles|ecrans|droits|automatismes)$/.exec(h);
     if (v) return { vue: v[1] };
     return { vue: { '/': 'accueil', '/anomalies': 'anomalies', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/besoin': 'besoin' }[h] ?? 'accueil' };
   };
@@ -103,9 +103,9 @@
 
   const PAGES = {
     accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', besoin: 'Besoin',
-    objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits',
+    objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes',
   };
-  const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits'];
+  const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes'];
 
   /** Fil d'Ariane (wf-breadcrumb) : l'application, puis la page. */
   function filAriane(r) {
@@ -764,6 +764,34 @@ ${lignes.join('\n')}
 ${v.workflows.length ? `${sections.join('\n')}<p class="studio-petit" data-legende-diagrammes>${LEGENDE_DIAGRAMMES_MODELE} « Qui » : les rôles de la transition ; sans rôle, tout rôle qui a le droit de modifier l'objet ; avec un circuit, ses approbateurs.</p>` : '<wf-empty title="Aucun cycle de vie" icon="flow">Aucune fonctionnalité ne décrit de cycle de vie.</wf-empty>'}`);
   }
 
+  /**
+   * Automatismes (docs/conception-primitives.md, 9.4) : chaque traitement planifié ou service externe lu par
+   * sa phrase, recomposée par la plateforme (échéance, enregistrements, ce que font les abonnements) ; le JSON
+   * de l'élément en dépliant. Puis les réactions aux événements des cycles de vie, une phrase chacune.
+   */
+  function vueAutomatismes() {
+    const v = etat.modele;
+    if (!v) return page('<wf-empty title="Chargement…" icon="clock"></wf-empty>');
+    const { elements = [], reactions = [] } = v.automatismes ?? {};
+    const carte = (a) => {
+      const element = { sorte: 'automatisme', module: a.module, fonctionnalite: a.fonctionnalite, nom: a.nom, libelle: a.label };
+      return `<wf-card title="${echapper(a.label)}" subtitle="${echapper(`${a.typeLabel} · ${a.fonctionnalite}`)}" data-modele-automatisme="${echapper(`${a.module}:${a.fonctionnalite}:${a.nom}`)}">
+  <div slot="actions">${boutonProposer(element)}</div>
+  <p class="studio-phrase" data-phrase>${echapper(a.phrase)}</p>
+  ${a.description ? `<p class="studio-petit">${echapper(a.description)}</p>` : ''}
+  <details class="studio-technique"><summary>${echapper(`Description technique (fichier ${a.nom}.json)`)}</summary><pre><code>${echapper(a.document)}</code></pre></details>
+</wf-card>`;
+    };
+    const reaction = (r) => `<li data-reaction="${echapper(`${r.module}:${r.id}`)}">${echapper(r.phrase)}</li>`;
+    const groupes = parModule(elements);
+    const sections = [...groupes].map(([m, es]) => sectionModule(libelleModule(m), groupes.size > 1, `<div class="studio-vues">${es.map(carte).join('\n')}</div>`));
+    const compte = pluriel(elements.length, 'automatisme', 'automatismes');
+    return page(`${enteteModele('Automatismes', compte)}
+${elements.length ? sections.join('\n') : '<wf-empty title="Aucun automatisme" icon="clock">Le modèle ne décrit ni traitement planifié ni service externe.</wf-empty>'}
+${reactions.length ? `<section class="studio-section" aria-label="Réactions aux événements"><h2>Réactions aux événements</h2><ul class="studio-regles" data-reactions>${reactions.map(reaction).join('')}</ul></section>` : ''}
+<p class="studio-petit">Phrases recomposées par la plateforme à partir du modèle (déclencheur, événement, abonnements, réactions) ; la description technique est celle que lisent le moteur et les cibles.</p>`);
+  }
+
   /** Écran choisi : celui de l'adresse, sinon le premier du modèle. */
   const ecranChoisi = (r) => (r.ecran ? ecranDuModele(r.ecran) : etat.modele?.ecrans[0] ?? null);
 
@@ -1186,7 +1214,7 @@ ${jeu}
     const r = route();
     const vue = {
       accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, besoin: vueBesoin,
-      objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits,
+      objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes,
     }[r.vue];
     etat.aRedessiner = false;
     racine.innerHTML = gabarit(r, vue());
