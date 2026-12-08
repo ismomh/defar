@@ -140,7 +140,7 @@ describe('activerCapacite', () => {
     const contenu = refus(e, [{ op: 'activerCapacite', capacite: 'rh-socle' }]);
     assert.equal(contenu.code, 'capacite-inconnue');
     assert.match(contenu.message, /« rh-socle » est un module de contenu du catalogue, pas une capacité : un module local le déclare par ajouterDependance/);
-    assert.match(refus(e, [{ op: 'activerCapacite', capacite: 'inconnue' }]).message, /capacités du noyau notifications, aggregates, files, externalApi, capacités du catalogue business-lifecycle, integrations, planification/);
+    assert.match(refus(e, [{ op: 'activerCapacite', capacite: 'inconnue' }]).message, /capacités du noyau notifications, aggregates, files, externalApi, settings, capacités du catalogue business-lifecycle, integrations, planification/);
     const sansCatalogue = ouvrirEspace(join(racine, 'examples/gestion-salles'));
     const r = refus(sansCatalogue, [{ op: 'activerCapacite', capacite: 'planification', version: '^1.1' }]);
     assert.equal(r.code, 'capacite-inconnue');

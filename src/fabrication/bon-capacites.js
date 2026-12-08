@@ -15,6 +15,7 @@ export const ROUTES_GARDEES = {
   aggregates: ['GET /api/data/{module}/{Entité}/aggregate'],
   files: ['POST /api/files', 'GET /api/files/{id}'],
   externalApi: ['/api/external/v{version}/… (aucune API n\'y est servie)'],
+  settings: ['/api/settings… (servies seulement si le modèle déclare un paramètre : aucune ne l\'est)'],
 };
 
 const NIVEAUX = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };

@@ -95,7 +95,7 @@ describe('résumés pour l\'assistant', () => {
     assert.ok(r.modules.reservations);
     assert.deepEqual(r.capacites.map((c) => [c.capacite, c.level, c.origine, c.activee, c.usages]), [
       ['notifications', 'default', 'noyau', true, 4], ['aggregates', 'default', 'noyau', true, 0], ['files', 'default', 'noyau', true, 1], ['externalApi', 'default', 'noyau', true, 1],
-      ['business-lifecycle', 'default', 'catalogue', true, 1], ['integrations', 'onDemand', 'catalogue', false, 0], ['planification', 'onDemand', 'catalogue', false, 0],
+      ['settings', 'default', 'noyau', true, 0], ['business-lifecycle', 'default', 'catalogue', true, 1], ['integrations', 'onDemand', 'catalogue', false, 0], ['planification', 'onDemand', 'catalogue', false, 0],
     ]);
     assert.deepEqual(r.capacites.find((c) => c.capacite === 'planification'), {
       capacite: 'planification', label: 'Traitements planifiés', level: 'onDemand', origine: 'catalogue', disponible: true, activee: false, source: null, verifiee: true,
@@ -358,7 +358,7 @@ describe('studio : vues et opérations d\'une capacité non activée masquées',
       let p = (await appeler('GET', '/api/projet')).corps;
       assert.deepEqual(p.vues, { cycles: true, automatismes: false });
       assert.deepEqual(p.operationsTypes, []);
-      assert.deepEqual(p.capacites.map((c) => [c.capacite, c.activee]), [['notifications', true], ['aggregates', true], ['files', true], ['externalApi', true], ['business-lifecycle', true], ['integrations', false], ['planification', false]]);
+      assert.deepEqual(p.capacites.map((c) => [c.capacite, c.activee]), [['notifications', true], ['aggregates', true], ['files', true], ['externalApi', true], ['settings', true], ['business-lifecycle', true], ['integrations', false], ['planification', false]]);
       assert.equal(p.differees, 2);
       // Proposition saisie dans le studio : liens rendus ; acceptation sans la ligne d'activation refusée (409).
       const cree = await appeler('POST', '/api/propositions', PROPOSITION);
