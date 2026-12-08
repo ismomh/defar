@@ -822,16 +822,28 @@ public final class Lecture {
         return Fragment.assembler("(CASE WHEN " + id + " IS NULL THEN NULL ELSE ", texte, " END)");
     }
 
+    /**
+     * Écriture décimale de {@code Number()} (chiffres ASCII ; le {@code \d} de Java n'en prend pas d'autres) :
+     * {@code BigDecimal} lit aussi les chiffres des autres écritures (« ١٢ », « ５ »), que la référence tient pour
+     * illisibles.
+     */
+    private static final java.util.regex.Pattern DECIMAL_ASCII = java.util.regex.Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
+
     /** Plus grand nombre fini d'un double : au-delà, la référence lit une valeur infinie, illisible. */
     private static final BigDecimal FINI = new BigDecimal(Double.MAX_VALUE);
 
     /**
      * Nombre reçu dans la requête, tronqué ; la valeur par défaut s'il est absent, illisible, non fini
-     * (au-delà des doubles, comme {@code 1e400}) ou nul une fois tronqué (docs/contrat-api.md, « Paramètres d'une liste »).
+     * (au-delà des doubles, comme {@code 1e400}) ou nul une fois tronqué (docs/contrat-api.md, « Paramètres d'une liste »). Seule l'écriture décimale
+     * ASCII est lue, comme {@code Number()} : des chiffres d'une autre écriture rendent la valeur illisible.
      */
     public static int nombre(String recu, int parDefaut) {
+        String texte = Blancs.sansBlancsAutour(recu);
+        if (texte != null && !texte.isEmpty() && !DECIMAL_ASCII.matcher(texte).matches()) {
+            return parDefaut;
+        }
         try {
-            BigDecimal lu = Blancs.estVideOuBlanc(recu) ? BigDecimal.ZERO : new BigDecimal(Blancs.sansBlancsAutour(recu));
+            BigDecimal lu = Blancs.estVideOuBlanc(recu) ? BigDecimal.ZERO : new BigDecimal(texte);
             BigDecimal nombre = lu.abs().compareTo(FINI) > 0 ? BigDecimal.ZERO : lu.setScale(0, java.math.RoundingMode.DOWN);
             return nombre.signum() == 0 ? parDefaut : nombre.max(BigDecimal.valueOf(Integer.MIN_VALUE)).min(BigDecimal.valueOf(Integer.MAX_VALUE)).intValue();
         } catch (NumberFormatException e) {

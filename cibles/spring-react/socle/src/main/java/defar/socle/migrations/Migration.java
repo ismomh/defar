@@ -394,7 +394,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                 if (colonne.nom().equals(Nommage.SUPPRIME)) {
                     decider("la suppression logique est retirée de « " + apres.nom() + " » : les enregistrements supprimés logiquement redeviendraient visibles "
                             + "(l'application refuse de démarrer tant qu'il en reste et que la colonne est là)",
-                            "DELETE FROM " + t + " WHERE " + citer(Nommage.SUPPRIME) + ";\n-- ALTER TABLE " + t + " DROP COLUMN " + citer(Nommage.SUPPRIME),
+                            "DELETE FROM " + t + " WHERE " + citer(Nommage.SUPPRIME) + ";\n-- " + apresUneEcriture("ALTER TABLE " + t + " DROP COLUMN " + citer(Nommage.SUPPRIME)),
                             "ou, pour les rendre visibles : ALTER TABLE " + t + " DROP COLUMN " + citer(Nommage.SUPPRIME));
                     continue;
                 }
@@ -403,8 +403,8 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                 decider("la colonne « " + apres.nom() + "." + colonne.nom() + " » n'est plus dans le modèle ; ses valeurs restent tant qu'elle n'est pas supprimée"
                         + (remplacante == null ? "" : " ; si « " + remplacante + " » la remplace (renommage non tracé), recopier les valeurs avant de la supprimer"),
                         remplacante == null ? "ALTER TABLE " + t + " DROP COLUMN " + citer(colonne.nom())
-                                : "UPDATE " + t + " SET " + citer(remplacante) + " = " + citer(colonne.nom()) + ";\n-- ALTER TABLE " + t
-                                        + " DROP COLUMN " + citer(colonne.nom()),
+                                : "UPDATE " + t + " SET " + citer(remplacante) + " = " + citer(colonne.nom()) + ";\n-- "
+                                        + apresUneEcriture("ALTER TABLE " + t + " DROP COLUMN " + citer(colonne.nom())),
                         null);
             }
             comparerIndex(avant, apres, colonnesRetirees);
@@ -486,13 +486,26 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     + requete + ") puis redémarrez.";
             List<String> instructions = new ArrayList<>();
             if (precedent != null) {
-                instructions.add("DROP INDEX " + citer(precedent.nom()));
+                // IF EXISTS : un index partiel (WHERE NOT _supprime) part avec la colonne quand la décision de la
+                // suppression logique la supprime ; il reste si elle est gardée. Les deux lectures s'appliquent.
+                instructions.add("DROP INDEX IF EXISTS " + citer(precedent.nom()));
             }
             instructions.add("DO $defar$ BEGIN IF EXISTS (" + requete + ") THEN RAISE EXCEPTION '%', " + SchemaSql.litteral(message) + "; END IF; END $defar$");
             instructions.add(SchemaSql.index(table, index));
             decider("« " + table + "." + index.colonne() + " » devient unique (refusé si des enregistrements existants portent la même valeur) : "
-                    + "corriger d'abord les doublons, puis décommenter la garde et l'index (l'application refuse de démarrer d'ici là)",
+                    + "corriger d'abord les doublons, puis décommenter " + (precedent == null ? "" : "le retrait de l'index remplacé, ")
+                    + "la garde et l'index (l'application refuse de démarrer d'ici là)",
                     String.join(";\n-- ", instructions), "doublons : " + requete);
+        }
+
+        /**
+         * Instruction de structure proposée après une écriture ({@code DELETE}, {@code UPDATE}) dans la même
+         * transaction : les clés étrangères sont vérifiées en fin de transaction ({@code DEFERRABLE INITIALLY
+         * DEFERRED}), et PostgreSQL refuse un {@code ALTER TABLE} tant que des vérifications sont en attente sur la
+         * table (« pending trigger events »). On les fait jouer avant, puis on rétablit le report.
+         */
+        private static String apresUneEcriture(String instruction) {
+            return "SET CONSTRAINTS ALL IMMEDIATE;\n-- " + instruction + ";\n-- SET CONSTRAINTS ALL DEFERRED";
         }
 
         private void comparerCles(Schema.Table avant, Schema.Table apres) {

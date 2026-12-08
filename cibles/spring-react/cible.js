@@ -130,13 +130,14 @@ export function versionSystemeDe(sql) {
 /**
  * Décisions « À DÉCIDER » encore en attente dans tout l'historique (une ligne « <fichier> : <raison> » chacune) :
  * une migration d'une fabrication précédente, non tranchée, reste à trancher même si celle-ci n'en écrit pas.
- * La marque est reconnue quelle que soit la forme Unicode (comme le socle, DecisionsEnAttente).
+ * La marque est reconnue quelle que soit la forme Unicode et avec tous les blancs de \s (espace insécable avant le deux-points) :
+ * même expression que le callback Flyway du socle (DecisionsEnAttente), qui refuse d'appliquer ce que ceci signale.
  */
 export function decisionsEnAttente(historique) {
   if (!existsSync(historique)) return [];
   return readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f))
     .sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]))
-    .flatMap((f) => [...readFileSync(join(historique, f), 'utf8').normalize('NFC').matchAll(/^\s*--\s*À DÉCIDER\s*:(.*)$/gm)]
+    .flatMap((f) => [...readFileSync(join(historique, f), 'utf8').normalize('NFC').matchAll(/^\s*--\s*À\s+DÉCIDER\s*:(.*)$/gm)]
       .map((m) => `${f} : ${m[1].trim().replace(/\.$/, '')}`));
 }
 

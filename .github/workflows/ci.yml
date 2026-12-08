@@ -142,6 +142,111 @@ jobs:
           path: sortie/spring-react/*/bon-de-livraison.*
           if-no-files-found: ignore
 
+  keycloak:
+    # Authentification de production du socle Java contre un vrai Keycloak (mode dev, sans Docker) :
+    # gestion-salles fabriquée sans jeu d'essai, base neuve, royaume écrit depuis le modèle, vrais jetons.
+    # Keycloak est épinglé (DEFAR_KC_VERSION) : la distribution (~180 Mo, Maven Central, SHA-1 contrôlé) est
+    # mise en cache sous ~/.cache/defar/keycloak, sauvegardé seulement après un parcours réussi.
+    name: Cible spring-react contre un vrai Keycloak (parcours de production)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: defar
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U defar" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DEFAR_PG_PORT: '5432'
+      DEFAR_PG_BIN: /usr/bin
+      DEFAR_KC_VERSION: 26.8.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            clients/web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/defar/keycloak
+          key: keycloak-${{ runner.os }}-${{ env.DEFAR_KC_VERSION }}
+      - run: sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - name: Client web (clients/web/dist, servi par l'application)
+        run: npm ci && npm run build
+        working-directory: clients/web
+      - name: Socle (mvn install, sans les tests joués par le job spring-react)
+        run: mvn -B -f cibles/spring-react/pom.xml install -DskipTests
+      - name: Keycloak local
+        run: cibles/spring-react/outils/keycloak-local.sh demarrer
+      - name: Parcours de production contre Keycloak
+        run: node cibles/spring-react/outils/parcours-keycloak.mjs
+      - name: Arrêter Keycloak
+        if: always()
+        run: cibles/spring-react/outils/keycloak-local.sh arreter
+      - name: Journaux (Keycloak, application)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parcours-keycloak
+          path: |
+            ~/.cache/defar/keycloak/journal
+            build/keycloak/*/target/application.log
+          if-no-files-found: ignore
+
+  migrations:
+    # Migrations d'une version du modèle à l'autre, de bout en bout : gestion-salles fabriquée cinq fois avec un
+    # renommage accepté par le registre des propositions ; V3 = RENAME ; V4 porte une décision (note), tranchée par
+    # le script (colonne gardée) ; V5 sans RENAME, seule décision en attente, --strict sort 3 en la nommant ; V1 à V4
+    # appliquées à une base neuve, chacune seulement une fois tranchée (règle du callback Flyway).
+    name: Cible spring-react, migrations de bout en bout (renommages)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: defar
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U defar" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DEFAR_PG_PORT: '5432'
+      DEFAR_PG_BIN: /usr/bin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - name: Socle (mvn install, sans les tests joués par le job spring-react)
+        run: mvn -B -f cibles/spring-react/pom.xml install -DskipTests
+      - name: Renommages de bout en bout
+        run: node cibles/spring-react/outils/renommages-bout-en-bout.mjs
+
   dotnet-react:
     name: Cible dotnet-react (socle .NET et applications fabriquées)
     runs-on: ubuntu-latest

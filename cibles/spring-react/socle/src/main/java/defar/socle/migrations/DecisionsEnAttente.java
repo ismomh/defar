@@ -15,6 +15,8 @@ import org.flywaydb.core.api.callback.Callback;
 import org.flywaydb.core.api.callback.Context;
 import org.flywaydb.core.api.callback.Event;
 
+import defar.socle.json.Blancs;
+
 /**
  * Refuse d'appliquer une migration <b>non tranchée</b> : une migration qui porte encore une ligne
  * {@code -- À DÉCIDER : …}. Appliquée telle quelle, Flyway la jouerait sans effet (ses propositions sont en
@@ -23,17 +25,26 @@ import org.flywaydb.core.api.callback.Event;
  * {@code -- DÉCIDÉ : …} (garder la colonne retirée, par exemple), avant de livrer.
  *
  * <p>La marque est reconnue quelle que soit la forme Unicode du texte (un éditeur peut l'avoir réenregistré
- * en forme décomposée). Même règle que dotnet-react ({@code ExecutantMigrations}).
+ * en forme décomposée) et quels que soient ses blancs (espace insécable avant le deux-points, par exemple). Même règle que dotnet-react ({@code ExecutantMigrations}).
  */
 public final class DecisionsEnAttente implements Callback {
 
-    /** Ligne d'une décision en attente, après normalisation NFC. */
-    static final Pattern MARQUE = Pattern.compile("^\\s*--\\s*À DÉCIDER\\s*:(.*)$", Pattern.MULTILINE);
+    /** Fins de ligne de la référence (JavaScript) : ni U+0085 ni les autres fins de ligne de Java. */
+    private static final String FIN_DE_LIGNE = "\\n\\r\\u2028\\u2029";
+
+    /**
+     * Ligne d'une décision en attente, après normalisation NFC : la même expression que {@code decisionsEnAttente}
+     * de {@code cible.js}, {@code /^\s*--\s*À\s+DÉCIDER\s*:(.*)$/gm}, avec les blancs et les fins de ligne de
+     * JavaScript (le {@code \s} de Java ne prend que les blancs ASCII : « À DÉCIDER : » avec une espace insécable
+     * passait Flyway alors que la fabrication la signalait).
+     */
+    static final Pattern MARQUE = Pattern.compile("(?<=^|[" + FIN_DE_LIGNE + "])[" + Blancs.CLASSE + "]*--[" + Blancs.CLASSE + "]*À["
+            + Blancs.CLASSE + "]+DÉCIDER[" + Blancs.CLASSE + "]*:([^" + FIN_DE_LIGNE + "]*)");
 
     /** Décisions en attente d'un texte de migration : la raison de chacune. */
     public static List<String> dans(String sql) {
         String normalise = Normalizer.normalize(sql, Normalizer.Form.NFC);
-        return MARQUE.matcher(normalise).results().map(r -> r.group(1).strip().replaceAll("\\.$", "")).toList();
+        return MARQUE.matcher(normalise).results().map(r -> Blancs.sansBlancsAutour(r.group(1)).replaceAll("\\.\\z", "")).toList();
     }
 
     @Override

@@ -270,6 +270,40 @@ class EcartsDuContratTest {
         assertTrue(id instanceof String && !impose.equals(id), "identifiant reçu ignoré : " + id);
     }
 
+    /**
+     * Fin de texte (relecture du socle) : la référence ancre motifs et formats sur la fin réelle du texte ({@code $}
+     * de JavaScript). Le {@code $} de Java, sans MULTILINE, correspond aussi juste avant un saut de ligne final :
+     * « F001\n » passait le motif « F[0-9]{3} » et la clé unique, et s'enregistrait à côté de « F001 ».
+     */
+    @Test
+    void unSautDeLigneFinalNePassePasLesMotifsNiLesFormats() {
+        String f = "/api/data/achats/Fournisseur";
+        for (String fin : List.of("\n", "\r\n", "\r", "\u2028")) {
+            assertEquals(List.of(List.of("code", "pattern")), cheminsEtCodes(achats.appeler("POST", f + "/validate", "ibrahima",
+                    Map.of("code", "F998" + fin, "raisonSociale", "Essai"))), fin);
+            for (String[] cas : new String[][] { { "email", "a@b.cd" }, { "siteWeb", "https://x.org" }, { "telephone", "+221 77 000" } }) {
+                assertEquals(List.of(), cheminsEtCodes(achats.appeler("POST", f + "/validate", "ibrahima",
+                        Map.of("code", "F998", "raisonSociale", "Essai", cas[0], cas[1]))), cas[0]);
+                assertEquals(List.of(List.of(cas[0], "format")), cheminsEtCodes(achats.appeler("POST", f + "/validate", "ibrahima",
+                        Map.of("code", "F998", "raisonSociale", "Essai", cas[0], cas[1] + fin))), cas[0] + " " + fin);
+            }
+        }
+        Reponse creation = achats.appeler("POST", f, "ibrahima", Map.of("code", "F001\n", "raisonSociale", "Doublon", "email", "a@b.cd\n"));
+        assertEquals(422, creation.statut(), () -> Json.ecrire(creation.corps()));
+        assertEquals(List.of(List.of("code", "pattern"), List.of("email", "format")), cheminsEtCodes(creation));
+    }
+
+    /** Pagination : des chiffres d'une autre écriture que l'ASCII sont illisibles, comme pour {@code Number()} de la référence. */
+    @Test
+    void desChiffresNonAsciiNeSontPasUnNumeroDePageNiUneTaille() {
+        for (String chemin : List.of("/api/notifications", "/api/data/reservations/Salle")) {
+            Reponse arabe = salles.lire(chemin, "awa", Map.of("page", "\u0661\u0662", "size", "\u0661"));
+            assertEquals(List.of(1, 20), List.of(valeur(arabe, "page"), valeur(arabe, "size")), chemin);
+            Reponse pleineChasse = salles.lire(chemin, "awa", Map.of("page", "\uFF12", "size", "1"));
+            assertEquals(List.of(1, 1), List.of(valeur(pleineChasse, "page"), valeur(pleineChasse, "size")), chemin);
+        }
+    }
+
     private static List<Object> identifiantsDesLignes() {
         List<Object> ids = new ArrayList<>();
         for (Object demande : items(achats.lire(D, "moussa"))) {

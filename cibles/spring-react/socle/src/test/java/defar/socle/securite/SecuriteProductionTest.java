@@ -9,7 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -308,6 +310,33 @@ class SecuriteProductionTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("forbidden"));
         http.perform(avec(get("/api/data/rh-socle/Agent"), agent)).andExpect(status().isForbidden());
+    }
+
+    /**
+     * Le corps se lit avant toute résolution, quel que soit son type déclaré (docs/contrat-api.md,
+     * « Authentification », résolution d'une requête) : seul un envoi {@code multipart/form-data} n'est pas du JSON. Le filtre {@code FormContentFilter}
+     * de Spring Boot, actif par défaut, consommait le corps des PUT, PATCH et DELETE déclarés
+     * {@code application/x-www-form-urlencoded} : 405 ou 404 au lieu de 400, et une modification valide refusée.
+     */
+    @Test
+    void unCorpsDeclareCommeFormulaireSeLitCommeDuJsonEnPutEtPatch() throws Exception {
+        String gestionnaire = jeton("G001", List.of("gestionnaire-salles"));
+        MediaType formulaire = MediaType.APPLICATION_FORM_URLENCODED;
+        for (var methode : List.of(patch("/api/data/reservations/TypeSalle"), put("/api/data/reservations/TypeSalle"))) {
+            http.perform(avec(methode, gestionnaire).contentType(formulaire).content("{ pas du json"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("bad-request"));
+        }
+        for (var methode : List.of(patch("/api/inconnu"), put("/api/inconnu"))) {
+            http.perform(avec(methode, gestionnaire).contentType(formulaire).content("a=b"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("bad-request"));
+        }
+        String cree = http.perform(avec(post("/api/data/reservations/TypeSalle"), gestionnaire).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"FORM\",\"libelle\":\"Formulaire\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String id = (String) ((Map<?, ?>) defar.socle.json.Json.lire(cree)).get("id");
+        http.perform(avec(patch("/api/data/reservations/TypeSalle/" + id), gestionnaire).contentType(formulaire)
+                        .content("{\"libelle\":\"Changé\"}".getBytes(StandardCharsets.UTF_8)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.libelle").value("Changé"));
     }
 
     @Test

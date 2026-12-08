@@ -83,6 +83,18 @@ test('spring-react : les décisions en attente se lisent dans tout l\'historique
   assert.deepEqual(decisionsEnAttente(join(temporaire, 'absent')), []);
 });
 
+test('spring-react : la marque « À DÉCIDER » admet les blancs Unicode, comme le callback Flyway du socle (DecisionsEnAttente)', () => {
+  const historique = join(temporaire, 'migrations-blancs');
+  mkdirSync(historique, { recursive: true });
+  // Mêmes cas que MigrationTest.lesMarquesADeciderSontReconnuesAvecLesBlancsUnicode.
+  const marques = ['-- À DÉCIDER\u00A0: x', '-- À DÉCIDER\u202F: x', '-- À\u00A0DÉCIDER : x', '\u3000--\u2003À  DÉCIDER\uFEFF:\u00A0x\u00A0',
+    '\t--\tÀ\tDÉCIDER\t:\tx', 'y\u2028-- À DÉCIDER : x', 'y\r-- À DÉCIDER : x'];
+  const pasDesMarques = ['-- ÀDÉCIDER : x', 'y\u0085-- À DÉCIDER : x', 'y -- À DÉCIDER : x', '-- À DÉCIDER x'];
+  marques.forEach((m, i) => writeFileSync(join(historique, `V${i + 1}__m.sql`), `${m}\n-- ALTER TABLE t;\n`));
+  pasDesMarques.forEach((m, i) => writeFileSync(join(historique, `V${marques.length + i + 1}__p.sql`), m));
+  assert.deepEqual(decisionsEnAttente(historique), marques.map((_, i) => `V${i + 1}__m.sql : x`));
+});
+
 test('un renommage consommé par une migration n\'est plus rejoué, même quand le nom revient plusieurs versions plus tard', () => {
   const historique = join(temporaire, 'historique-consomme');
   mkdirSync(historique, { recursive: true });

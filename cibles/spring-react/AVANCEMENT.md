@@ -20,6 +20,7 @@ cibles/spring-react/outils/comparer-avec-reference.sh --projet conges   # idem s
 node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --essai --construire --demarrer --port 18201
 cibles/spring-react/outils/keycloak-local.sh demarrer          # Keycloak 26 en mode dev sur 127.0.0.1:18280 (sans Docker)
 node cibles/spring-react/outils/parcours-keycloak.mjs          # gestion-salles en production contre ce Keycloak
+node cibles/spring-react/outils/renommages-bout-en-bout.mjs   # migrations V1 à V5 avec un renommage accepté (base neuve)
 node cibles/spring-react/fabriquer.js examples/gestion-salles -c examples/catalogue --image   # + image OCI (Jib, sans Docker)
 node cibles/spring-react/outils/inspecter-image.mjs build/gestion-salles/target/gestion-salles-image.tar
 ```
@@ -1273,4 +1274,173 @@ n'ont pas été lancés ; son `AVANCEMENT.md` a seulement été lu (« Écarts d
 
 - Parcours Playwright du client web contre le socle Java (l'écart 53 en était la cause attendue) : non joués.
 - Écart 46 (membres d'une étape d'assistant) : aucun exemple ne porte ces cas ; pas de test dédié côté Java.
-- Pas de job de CI ajouté (propositions de la section précédente toujours valables).
+- ~~Pas de job de CI ajouté~~ : jobs `keycloak` et `migrations` ajoutés (section suivante).
+
+## Intégration continue : Keycloak et migrations de bout en bout (8 décembre 2026)
+
+Deux jobs ajoutés à `.github/workflows/ci.yml`, entre `spring-react` et `dotnet-react` (jobs existants non
+modifiés ; `dotnet-react` est en pause, son job n'a pas été touché). Ils reprennent la base PostgreSQL 16 en
+service et le cache Maven du job `spring-react`.
+
+- **`keycloak`** : PostgreSQL 16, Java 21, Node 22 ; `npm ci`, construction du client web
+  (`clients/web/dist`, servi par l'application et contrôlé par le parcours), `mvn install -DskipTests` du socle
+  (les tests restent au job `spring-react`), `outils/keycloak-local.sh demarrer`,
+  `node cibles/spring-react/outils/parcours-keycloak.mjs`, puis `keycloak-local.sh arreter` (`if: always()`).
+  Keycloak épinglé par `DEFAR_KC_VERSION: 26.8.2` ; `~/.cache/defar/keycloak` en cache (`actions/cache`, clé
+  `keycloak-<OS>-<version>`, sauvegardé seulement si le job réussit). Sur échec : journal de Keycloak et
+  `build/keycloak/*/target/application.log` en artefact.
+- **`migrations`** : PostgreSQL 16, Java 21, Node 22 ; `npm ci`, `mvn install -DskipTests` du socle (l'outil
+  des migrations est dans le socle), `node cibles/spring-react/outils/renommages-bout-en-bout.mjs`.
+
+### Fait et vérifié
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Syntaxe du workflow | `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` + contrôle de structure (chaque job a `runs-on` et `steps`, chaque étape exactement un `run` ou un `uses`) | 7 jobs ; `keycloak` 12 étapes, `migrations` 7 ; actionlint non joué (téléchargement refusé ici) |
+| Job `keycloak`, en local | `cd clients/web && npm ci && npm run build` ; `mvn -B -f cibles/spring-react/pom.xml install -DskipTests` ; `DEFAR_KC_VERSION=26.8.2 outils/keycloak-local.sh demarrer` ; `node cibles/spring-react/outils/parcours-keycloak.mjs` ; `keycloak-local.sh arreter` | client 14,3 s ; socle 6,5 s ; Keycloak démarré en 20 s (distribution déjà dépliée) ; **55 contrôles, 0 écart**, 28,9 s ; Keycloak arrêté, plus aucun processus ni port occupé |
+| Job `migrations`, en local | `npm ci` ; `mvn -B … install -DskipTests` ; `node cibles/spring-react/outils/renommages-bout-en-bout.mjs` | **24 contrôles, 0 écart**, 13,9 s la première fois (installation du socle comprise), 6,4 s ensuite ; dossier temporaire et base `defar_renommages_bout_en_bout` supprimés |
+| Sans base | `… renommages-bout-en-bout.mjs --sans-base` | 17 contrôles, 0 écart |
+| Contre-épreuve | trace des renommages rejouée entière (filtre de `renommagesNonConsommes` neutralisé le temps d'un essai, `cible.js` rétabli ensuite) | **sortie 1** sur « V5 : pas de RENAME » après 20 contrôles (`RENAME COLUMN "remarque" TO "note"` en V5, le défaut 5/14 de la relecture adverse) |
+
+### Ce qui a été ajouté
+
+- `outils/renommages-bout-en-bout.mjs` (nouveau ; tiré du script du bloc-notes de la relecture adverse, rendu
+  autonome) : dossier temporaire (`mkdtemp`), copie de gestion-salles sans `.defar/`, cinq fabrications par
+  `fabriquer.js` sans construire, renommage `remarque` → `note` par `ouvrirSession(…).proposer/accepter`
+  (registre des propositions du projet copié), base neuve recréée puis supprimée, V1 à V4 appliquées par
+  `psql -1 -v ON_ERROR_STOP=1` ; une ligne écrite après V2 garde sa valeur sous `note` après V3. Contrôles :
+  V1 initiale ; V2 `ADD COLUMN "remarque"` ; V3 `RENAME COLUMN "remarque" TO "note"`, ni `DROP` ni décision,
+  renommage affiché par la fabrication ; V4 `ADD COLUMN "remarque"` sans renommage ; V5 sans `RENAME`,
+  « À DÉCIDER » sur `remarque`, `--strict` sortie 3 et refus expliqué. Réglages comme `parcours-keycloak.mjs`
+  (`DEFAR_PG_BIN`, `DEFAR_PG_PORT`, `DEFAR_PG_UTILISATEUR`) ; `--garder` laisse dossier et base.
+- `docs/cibles/spring-react.md` : outil listé, paragraphe dans « Construire et vérifier ».
+
+### Choix
+
+- V5 n'est pas appliquée à la base : elle porte une décision en attente, et le refus d'une migration non
+  tranchée par Flyway est déjà éprouvé par `MigrationTest` ; le script s'en tient à ce qu'il est seul à voir
+  (la trace consommée d'une fabrication à l'autre, par le vrai registre des propositions).
+- Migrations appliquées par `psql` plutôt qu'en démarrant l'application : pas de construction ni de jeton à
+  fabriquer, une minute de moins ; les fichiers sont du SQL simple (aucun gabarit Flyway), une transaction par
+  fichier (`psql -1`). ~~comme Flyway~~ : Flyway, avec le callback `DecisionsEnAttente`, s'arrêtait à V4 non
+  tranchée, que le script appliquait quand même ; corrigé (section « Relecture des correctifs », plus bas).
+- Keycloak épinglé dans le job (sinon `keycloak-local.sh` prend la dernière version publiée, et la clé du cache
+  ne dirait pas laquelle) ; monter de version = changer `DEFAR_KC_VERSION`.
+
+### Constaté, non corrigé
+
+- **Colonne gardée puis rajoutée** : en V4, la colonne `note` retirée du modèle reste « À DÉCIDER » ; en V5,
+  `note` revient (sans rapport) et la migration écrit `ALTER TABLE "reservations_salle" ADD COLUMN "note" text;`.
+  Si V4 a été tranchée « -- DÉCIDÉ (garder la colonne) », V5 échoue : `psql` sur la base du script (V1 à V4
+  appliquées) répond `column "note" of relation "reservations_salle" already exists`. La comparaison se fait
+  de modèle à modèle, sans tenir compte des colonnes gardées par décision. Pistes : lire les décisions
+  « DÉCIDÉ (garder) » de l'historique, ou faire de cet ajout un « À DÉCIDER ». Non tranché ici (hors du chantier
+  CI).
+
+### À reporter sur dotnet-react à sa reprise
+
+- Le cas « colonne gardée par décision puis rajoutée par le modèle » ci-dessus vaut pour toute cible : vérifier
+  la cible quand la règle sera tranchée dans `docs/fabrication.md`.
+- Un job d'intégration continue équivalent aux migrations de bout en bout pourrait jouer le même scénario avec
+  `--cible dotnet-react` (le script est propre à spring-react : `cibles/spring-react/fabriquer.js`).
+
+### Non fait
+
+- Les deux jobs n'ont pas tourné sur GitHub Actions (rien n'est poussé par ce chantier) : premier passage à
+  surveiller (téléchargement de Keycloak depuis Maven Central, environ 180 Mo, à froid ; `unzip` présent sur
+  `ubuntu-latest`).
+- actionlint non joué.
+
+## Relecture des correctifs : fins de texte, corps « formulaire », chiffres, marque « À DÉCIDER », migrations tranchées (8 décembre 2026)
+
+Huit défauts relevés par la relecture des travaux intermédiaires (`4eec01c`, `d7a9ef2`, `8766005`) ; deux sont
+le même (marque « À DÉCIDER » et blancs Unicode). Tous reproduits (test rouge) avant correction. dotnet-react
+est en pause : rien n'a été touché sous `cibles/dotnet-react/`.
+
+### Corrigé
+
+- **Fin de texte des motifs et formats** (`Validation.java`) : `^(?:motif)$`, `COURRIEL`, `TELEPHONE` et
+  `ADRESSE_WEB` étaient évalués par `find()` ; le `$` de Java (sans MULTILINE) correspond aussi avant un saut de
+  ligne final. Ancrés sur `\z`. « F001\n » était enregistré à côté de « F001 » (clé unique) ; il est refusé en
+  422 (`code` pattern, `email` format), comme la référence. Les autres `$` du socle sont lus par `matches()`
+  (sans effet). Test : `EcartsDuContratTest.unSautDeLigneFinalNePassePasLesMotifsNiLesFormats` (`\n`, `\r\n`,
+  `\r`, U+2028 ; pattern, email, url, phone ; création 422). Comparateur : sondes « validation, fin de ligne
+  finale » pour chaque attribut email, phone et url de chaque entité.
+- **Corps déclaré `application/x-www-form-urlencoded`** : le `FormContentFilter` de Spring Boot consommait le
+  corps des PUT, PATCH et DELETE avant `ControleurApi`. Désactivé par `ReglagesDuSocle` (nouveau
+  `EnvironmentPostProcessor`, tous profils, en dernier recours : `spring.mvc.formcontent.filter.enabled=false`).
+  `docs/contrat-api.md` précise « quel que soit le type déclaré ». Test (filtres de Spring compris) :
+  `SecuriteProductionTest.unCorpsDeclareCommeFormulaireSeLitCommeDuJsonEnPutEtPatch` (rouge : 405 au lieu de
+  400). Comparateur : sondes POST, PATCH et PUT « formulaire » (corps illisible, chemin inconnu) et
+  « modification vide déclarée formulaire » pour chaque enregistrement.
+- **Pagination en chiffres non ASCII** (`Lecture.nombre`) : `BigDecimal` lisait « ١٢ », « ５ », « १० ». Seule
+  l'écriture décimale ASCII de `Number()` est lue désormais ; le reste vaut la valeur par défaut.
+  `docs/contrat-api.md` (« Paramètres d'une liste ») le dit. Tests : `NombreLuTest` (18 cas, dont `.5e1`, `4.`,
+  `1E+1`, blancs Unicode), `EcartsDuContratTest.desChiffresNonAsciiNeSontPasUnNumeroDePageNiUneTaille`.
+  Comparateur : deux sondes de pagination.
+- **Marque « À DÉCIDER » et blancs Unicode** (`DecisionsEnAttente`, `cible.js`) : même expression des deux
+  côtés, `/^\s*--\s*À\s+DÉCIDER\s*:(.*)$/gm` en JavaScript, et en Java les blancs de `Blancs.CLASSE` avec les
+  fins de ligne de JavaScript (`\n`, `\r`, U+2028, U+2029 ; pas U+0085). Une espace insécable ou fine insécable
+  avant le deux-points faisait signaler la migration par la fabrication mais l'appliquer par Flyway. Tests :
+  `MigrationTest.lesMarquesADeciderSontReconnuesAvecLesBlancsUnicode` (7 marques, 4 non-marques) et
+  `flywayNAppliquePasUneMigrationMarqueeAvecUneEspaceInsecable` (U+00A0, U+202F : Flyway refuse, V1 seule
+  appliquée) ; mêmes cas côté fabrication dans `tests/renommages-fabrication.test.js`. `docs/fabrication.md` et
+  `docs/cibles/spring-react.md` (« Décider ») le disent.
+- **Suppression logique retirée et unicité étendue** (`Migration.java`) : les deux décisions, décommentées,
+  échouaient (« index ux_reservations_salle_nom does not exist » : l'index partiel part avec `_supprime`). Le
+  retrait de l'index remplacé est proposé `DROP INDEX IF EXISTS`, et la raison dit de le décommenter avec la
+  garde et l'index. En reproduisant, un second défaut est apparu : avec un enregistrement supprimé
+  logiquement, `DELETE … WHERE _supprime` puis `ALTER TABLE … DROP COLUMN` échouait dans la même transaction
+  (« cannot ALTER TABLE … because it has pending trigger events » : clés étrangères `DEFERRABLE INITIALLY
+  DEFERRED`). Même cas pour la reprise d'une relation renommée sans trace (`UPDATE … SET nouvelle = ancienne`
+  puis `DROP COLUMN`). Ces propositions encadrent maintenant l'`ALTER TABLE` de `SET CONSTRAINTS ALL IMMEDIATE`
+  et `SET CONSTRAINTS ALL DEFERRED`. Tests : `laSuppressionLogiqueRetireeEtLUniciteEtendueSAppliquentEntieresUneFoisTranchees`
+  (migration entière, deux décisions décommentées, supprimé homonyme purgé, base conforme),
+  `laSuppressionLogiqueRetireeColonneGardeeLUniciteEtendueSAppliqueUneFoisTranchee` (colonne gardée : l'index
+  partiel est remplacé), `laRepriseDUneRelationRenommeeSansTraceSAppliqueEntiere` (rouge : « pending trigger
+  events »). `docs/cibles/spring-react.md` (tableau des migrations et paragraphe qui le suit) mis à jour.
+- **`renommages-bout-en-bout.mjs`** : V4 porte une décision (`note`) ; le script vérifie qu'elle est la seule,
+  la tranche comme l'analyste (`-- DÉCIDÉ (garder la colonne) :`), puis l'applique. Avant chaque `psql`, il
+  vérifie par `decisionsEnAttente` que le fichier ne porte plus de marque (règle du callback Flyway). Pour V5, il
+  vérifie que la seule décision de l'historique est celle de V5 (sur `remarque`) et que la sortie de `--strict`
+  nomme V5 et compte une décision. La phrase « comme Flyway » est corrigée dans l'en-tête du script, plus haut
+  dans ce fichier, dans `docs/cibles/spring-react.md` et dans le commentaire du job `migrations` de `ci.yml`.
+  Contre-épreuve : sans trancher V4, le contrôle de V5 sort en écart (V4 et V5 en attente).
+
+### Vérifié
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests rouges avant correction | `mvn -o -pl socle test -Dtest=…` (chaque test ci-dessus), `node --test tests/renommages-fabrication.test.js` | rouges : `[]` au lieu de `[[code, pattern]]` ; 405 au lieu de 400 ; page 12 et taille 1 au lieu de 1 et 20 ; `[]` au lieu de `[x]` et migration appliquée ; « index … does not exist » ; « pending trigger events » ; 1 échec JS |
+| Tests du socle | `mvn -B -o -f cibles/spring-react/pom.xml verify` (`DEFAR_TEST_JDBC_URL` défini) | **984 tests, 0 échec, 0 erreur, 0 ignoré** (surefire-reports), BUILD SUCCESS en 1 min 23 |
+| Tests du dépôt | `npm test` | **1947 tests, 1945 réussis, 0 échec, 2 ignorés** |
+| Scénarios contre le socle (essai) | `outils/essai-<app>.sh --sans-construire` puis `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` | gestion-salles **22/22**, suivi-achats **45/45**, conges **26/26** |
+| Comparaison différentielle | `outils/comparer-avec-reference.sh --projet <app> --sans-construire` | gestion-salles **5453** requêtes (5350 avant), suivi-achats **13734** (13421), conges **7432** (7238) : **aucun écart non expliqué** sur les trois |
+| Migrations de bout en bout | `DEFAR_PG_BIN=… node cibles/spring-react/outils/renommages-bout-en-bout.mjs` ; `… --sans-base` | **31 contrôles** (24 avant), sortie 0, 13,1 s ; sans base **20** (17 avant) |
+
+### À reporter sur dotnet-react à sa reprise
+
+- Motifs et formats ancrés sur la fin réelle du texte : vérifier que l'équivalent .NET (`$` de .NET correspond
+  aussi avant un `\n` final) ancre sur `\z`.
+- Corps déclaré `application/x-www-form-urlencoded` en PUT et PATCH : lu comme du JSON (`docs/contrat-api.md`
+  le précise désormais) ; vérifier qu'aucun intergiciel ASP.NET ne lit le formulaire avant.
+- `page`, `size`, `depuis` : écriture décimale ASCII seulement (`docs/contrat-api.md`) ; `decimal.Parse` et
+  `char.IsDigit` acceptent d'autres chiffres selon la culture et l'API employée.
+- Marque « À DÉCIDER » : blancs Unicode de `\s` en JavaScript (`docs/fabrication.md`) ; le `\s` de .NET couvre
+  U+0085, que JavaScript exclut.
+- Propositions de migration : `DROP INDEX IF EXISTS` pour l'index remplacé, et `SET CONSTRAINTS ALL IMMEDIATE`
+  avant un `ALTER TABLE` qui suit une écriture dans la même transaction, si la cible reporte aussi ses clés
+  étrangères.
+
+### Non fait
+
+- Le cas « colonne gardée par décision puis rajoutée par le modèle » (section précédente, `ADD COLUMN "note"`
+  en V5) reste ouvert : le script n'applique toujours pas V5.
+- Le défaut des propositions qui écrivent puis changent la structure a été corrigé pour les deux propositions
+  qui le font (suppression logique retirée, reprise d'un renommage non tracé). Les autres propositions ne
+  combinent pas d'écriture et de changement de structure ; une reprise écrite à la main par l'analyste peut
+  encore rencontrer le refus de PostgreSQL. Le message de PostgreSQL le dit, mais ce n'est pas documenté au-delà
+  de `docs/cibles/spring-react.md`.
+- Parcours Playwright du client web et parcours Keycloak : non rejoués (aucun changement du client ni de
+  l'authentification ; le filtre désactivé touche toutes les requêtes, couvertes par les scénarios et la
+  comparaison).

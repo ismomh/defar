@@ -352,7 +352,7 @@ class MigrationTest {
         Modele v2 = gs().version("0.2.0").comportement("reservations:Salle", "softDelete", false).charger();
         Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
         assertTrue(migration.aDecider().stream().anyMatch(d -> d.startsWith("« reservations_salle.nom » devient unique")), migration.aDecider().toString());
-        assertTrue(migration.sql().contains("-- DROP INDEX \"ux_reservations_salle_nom\";\n-- DO $defar$"), migration.sql());
+        assertTrue(migration.sql().contains("-- DROP INDEX IF EXISTS \"ux_reservations_salle_nom\";\n-- DO $defar$"), migration.sql());
     }
 
     // ---------------------------------------------------------------- suppression logique
@@ -385,7 +385,8 @@ class MigrationTest {
         assertEquals(2, migration.aDecider().size(), migration.aDecider().toString());
         assertTrue(migration.aDecider().get(0).startsWith("la suppression logique est retirée de « reservations_salle »"), migration.aDecider().toString());
         assertTrue(migration.aDecider().get(1).startsWith("« reservations_salle.nom » devient unique"), migration.aDecider().toString());
-        assertTrue(migration.sql().contains("-- DELETE FROM \"reservations_salle\" WHERE \"_supprime\";\n-- ALTER TABLE \"reservations_salle\" DROP COLUMN \"_supprime\";"),
+        assertTrue(migration.sql().contains("-- DELETE FROM \"reservations_salle\" WHERE \"_supprime\";\n-- SET CONSTRAINTS ALL IMMEDIATE;\n"
+                + "-- ALTER TABLE \"reservations_salle\" DROP COLUMN \"_supprime\";\n-- SET CONSTRAINTS ALL DEFERRED;"),
                 migration.sql());
         jdbc.execute(migration.sql());
         // Tant qu'il reste des supprimés et la colonne : écart (ils redeviendraient visibles).
@@ -398,6 +399,79 @@ class MigrationTest {
         jdbc.execute("CREATE UNIQUE INDEX \"ux_reservations_salle_nom\" ON \"reservations_salle\" (\"nom\")");
         conforme(v2);
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM reservations_salle", Integer.class));
+    }
+
+    /**
+     * Les deux décisions de la suppression logique retirée, tranchées en décommentant chacune sa proposition
+     * principale, donnent une migration qui s'applique entière : l'index partiel ({@code WHERE NOT _supprime}) part
+     * avec la colonne, le retrait de l'index remplacé est donc proposé {@code IF EXISTS} (avant : « index
+     * ux_reservations_salle_nom does not exist »).
+     */
+    @Test
+    void laSuppressionLogiqueRetireeEtLUniciteEtendueSAppliquentEntieresUneFoisTranchees() {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0").comportement("reservations:Salle", "softDelete", false).charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        donneesGestionSalles();
+        jdbc.update("INSERT INTO reservations_salle (id, nom, type_id, capacite, _supprime) VALUES "
+                + "(gen_random_uuid(), 'Baobab', '00000000-0000-0000-0000-000000000001', 3, true)");
+        String tranchee = trancher(migration.sql(), "-- DELETE FROM ", "-- SET CONSTRAINTS ", "-- ALTER TABLE \"reservations_salle\" DROP COLUMN \"_supprime\";", "-- DROP INDEX ",
+                "-- DO $defar$", "-- CREATE UNIQUE INDEX ");
+        assertEquals(List.of(), DecisionsEnAttente.dans(tranchee), tranchee);
+        jdbc.execute(tranchee);
+        conforme(v2);
+        assertEquals(List.of("Baobab"), jdbc.queryForList("SELECT nom FROM reservations_salle", String.class), "le supprimé homonyme est parti");
+    }
+
+    /** Colonne gardée (supprimés déjà purgés) : la même proposition d'unicité, décommentée, remplace l'index partiel. */
+    @Test
+    void laSuppressionLogiqueRetireeColonneGardeeLUniciteEtendueSAppliqueUneFoisTranchee() {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0").comportement("reservations:Salle", "softDelete", false).charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        donneesGestionSalles();
+        String tranchee = trancher(migration.sql(), "-- DROP INDEX ", "-- DO $defar$", "-- CREATE UNIQUE INDEX ");
+        jdbc.execute(tranchee);
+        assertEquals(List.of(), verifier(v2).ecarts(), verifier(v2).ecarts().toString());
+        assertEquals(List.of("colonne « reservations_salle._supprime » en trop (absente du modèle)"), verifier(v2).avertissements());
+        assertEquals("", valeur("SELECT COALESCE(pg_get_expr(indpred, indrelid), '') FROM pg_index WHERE indexrelid = 'ux_reservations_salle_nom'::regclass"),
+                "index sur toutes les lignes");
+    }
+
+    /**
+     * Relation renommée sans trace : la reprise proposée (recopier puis supprimer l'ancienne colonne), décommentée,
+     * s'applique dans la transaction de la migration. La recopie d'une clé étrangère vérifiée en fin de transaction
+     * laissait un contrôle en attente, et PostgreSQL refusait l'ALTER TABLE qui suit (« pending trigger events »).
+     */
+    @Test
+    void laRepriseDUneRelationRenommeeSansTraceSAppliqueEntiere() {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0").renommer("demandeur", "auteur").charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        donneesGestionSalles();
+        jdbc.update("INSERT INTO rh_socle_agent (id, matricule, nom_complet) VALUES ('00000000-0000-0000-0000-0000000000a1', 'A001', 'Awa')");
+        jdbc.update("UPDATE reservations_reservation SET demandeur_id = '00000000-0000-0000-0000-0000000000a1'");
+        assertEquals(1, migration.aDecider().size(), migration.aDecider().toString());
+        String tranchee = trancher(migration.sql(), "-- UPDATE ", "-- SET CONSTRAINTS ", "-- ALTER TABLE \"reservations_reservation\" DROP COLUMN ");
+        jdbc.execute(tranchee);
+        assertEquals("00000000-0000-0000-0000-0000000000a1", String.valueOf(valeur("SELECT auteur_id FROM reservations_reservation")));
+        conforme(v2);
+    }
+
+    /** Tranche une migration comme l'analyste : marques remplacées par « DÉCIDÉ », lignes de ces débuts décommentées. */
+    private static String trancher(String sql, String... debuts) {
+        StringBuilder sortie = new StringBuilder();
+        for (String ligne : sql.split("\n", -1)) {
+            String l = ligne.replace("-- À DÉCIDER : ", "-- DÉCIDÉ : ");
+            for (String debut : debuts) {
+                if (l.startsWith(debut)) {
+                    l = l.substring(3);
+                    break;
+                }
+            }
+            sortie.append(l).append('\n');
+        }
+        return sortie.toString();
     }
 
     // ---------------------------------------------------------------- renommages tracés
@@ -601,6 +675,37 @@ class MigrationTest {
         assertEquals(List.of("la colonne x"), DecisionsEnAttente.dans(sql));
         assertEquals(List.of("la colonne x"), DecisionsEnAttente.dans(Normalizer.normalize(sql, Normalizer.Form.NFD)));
         assertEquals(List.of(), DecisionsEnAttente.dans("-- 1 décision(s) à prendre : les instructions « À DÉCIDER » sont en commentaire.\n"));
+    }
+
+    /**
+     * Blancs de la marque : ceux de la référence ({@code \s} de JavaScript, {@code Blancs}), pas le {@code \s} ASCII de
+     * Java. Une espace insécable ou fine insécable avant le deux-points (typographie française) laissait passer la
+     * migration dans Flyway, alors que la fabrication ({@code decisionsEnAttente} de {@code cible.js}) la signalait.
+     */
+    @Test
+    void lesMarquesADeciderSontReconnuesAvecLesBlancsUnicode() {
+        for (String marque : List.of("-- À DÉCIDER\u00A0: x", "-- À DÉCIDER\u202F: x", "-- À\u00A0DÉCIDER : x", "\u3000--\u2003À  DÉCIDER\uFEFF:\u00A0x\u00A0",
+                "\t--\tÀ\tDÉCIDER\t:\tx", "y\u2028-- À DÉCIDER : x", "y\r-- À DÉCIDER : x")) {
+            assertEquals(List.of("x"), DecisionsEnAttente.dans(marque + "\n-- ALTER TABLE t;\n"), marque);
+        }
+        // Pas des marques : sans blanc entre « À » et « DÉCIDER », ou après autre chose qu'une fin de ligne de la référence.
+        for (String texte : List.of("-- ÀDÉCIDER : x", "y\u0085-- À DÉCIDER : x", "y -- À DÉCIDER : x", "-- À DÉCIDER x")) {
+            assertEquals(List.of(), DecisionsEnAttente.dans(texte), texte);
+        }
+    }
+
+    @Test
+    void flywayNAppliquePasUneMigrationMarqueeAvecUneEspaceInsecable(@TempDir Path dossier) throws Exception {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0").retirerMembre("reservations:Salle", "localisation").charger();
+        Files.writeString(dossier.resolve("V1__initiale.sql"), Migration.initiale(Schema.de(v1), "v1").sql(), StandardCharsets.UTF_8);
+        String v2Sql = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN, "v2").sql();
+        for (String blanc : List.of("\u00A0", "\u202F")) {
+            Files.writeString(dossier.resolve("V2__version_0_2_0.sql"), v2Sql.replace("-- À DÉCIDER :", "-- À DÉCIDER" + blanc + ":"), StandardCharsets.UTF_8);
+            FlywayException refus = assertThrows(FlywayException.class, () -> flyway(dossier).migrate(), "U+" + Integer.toHexString(blanc.charAt(0)));
+            assertTrue(refus.getMessage().contains("n'est pas tranchée : 1 décision(s) « À DÉCIDER » en attente"), refus.getMessage());
+            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class), "V1 seule appliquée");
+        }
     }
 
     @Test

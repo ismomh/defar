@@ -157,14 +157,14 @@ const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 // ---------------------------------------------------------------- appels
 
-async function appel(base, methode, chemin, { requete = {}, corps, persona = null } = {}) {
+async function appel(base, methode, chemin, { requete = {}, corps, persona = null, type: typeEnvoye = 'application/json' } = {}) {
   const url = new URL(chemin, base);
   for (const [nom, valeur] of Object.entries(requete)) if (valeur !== undefined && valeur !== null) url.searchParams.set(nom, String(valeur));
   const entetes = { accept: 'application/json' };
   if (persona) entetes.authorization = `Basic ${Buffer.from(`${persona}:x`).toString('base64')}`;
   let body;
   if (corps !== undefined) {
-    entetes['content-type'] = 'application/json';
+    entetes['content-type'] = typeEnvoye;
     body = typeof corps === 'string' ? corps : JSON.stringify(corps);
   }
   const reponse = await fetch(url, { method: methode, headers: entetes, body });
@@ -312,6 +312,15 @@ function valeurMalFormee(m) {
   return { text: 12, email: 12, phone: 12, url: 12, enum: 12, integer: 1.5, decimal: 'douze', amount: 'douze', boolean: 'oui', date: '2027-13-45', datetime: 'demain', time: '25:99', file: 'inconnu', image: 'inconnu' }[m.type] ?? null;
 }
 
+/**
+ * Valeur bien formée suivie d'une fin de ligne (sans fin de ligne d'abord, pour témoin) : la référence ancre les formats
+ * sur la fin réelle du texte, le $ de Java (sans MULTILINE) correspondait aussi juste avant un saut de ligne final.
+ */
+function valeursAvecFinDeLigne(m) {
+  const base = m.kind === 'attribute' && !m.computed ? { email: 'a@b.cd', phone: '+221 77 000', url: 'https://x.org' }[m.type] : undefined;
+  return base === undefined ? [] : ['', '\n', '\r\n', '\r', '\u2028'].map((fin) => base + fin);
+}
+
 /** Valeur bien formée mais hors des règles du membre (forme, bornes, énumération), ou undefined. */
 function valeurHorsRegles(m) {
   if (m.kind !== 'attribute' || m.computed) return undefined;
@@ -344,10 +353,20 @@ async function comparerLeGeneral(paire) {
   await paire.comparer('corps illisible, méthode non admise', 'PUT', '/api/data/reservations/Salle', { persona: 'awa', corps: '{' });
   await paire.comparer('corps illisible sans authentification', 'POST', '/api/data/reservations/Salle', { corps: '{ pas du json' });
   await paire.comparer('corps vide sur un chemin inconnu', 'POST', '/api/inconnu', { persona: 'awa', corps: '' });
+  // Quel que soit le type déclaré : un corps « formulaire » se lit aussi comme du JSON, en PUT et PATCH comme en POST
+  // (le FormContentFilter de Spring Boot le consommait avant le contrôleur).
+  const formulaire = 'application/x-www-form-urlencoded';
+  for (const methode of ['POST', 'PATCH', 'PUT']) {
+    await paire.comparer(`corps illisible déclaré formulaire (${methode})`, methode, '/api/data/reservations/Salle', { persona: 'fatou', corps: '{ pas du json', type: formulaire });
+    await paire.comparer(`corps formulaire sur un chemin inconnu (${methode})`, methode, '/api/inconnu', { persona: 'awa', corps: 'a=b', type: formulaire });
+  }
   await paire.comparer('écran inconnu', 'POST', '/api/screens/reservations/inconnu/conditions', { persona: 'awa', corps: {} });
   await paire.comparer('résoudre une clé inconnue', 'POST', '/api/essai/resoudre', { corps: { entity: 'reservations:Salle', key: 'Inconnue' } });
   await paire.comparer('observer un enregistrement absent', 'POST', '/api/essai/observer', { corps: { entity: 'reservations:Salle', id: '00000000-0000-4000-8000-00000000ffff', paths: ['nom'] } });
   await paire.comparer('non implémentés', 'GET', '/api/essai/non-implementes');
+  // Pagination : seule l'écriture décimale ASCII est lue (Number() de la référence) ; « ١٢ » ou « ５ » sont illisibles.
+  await paire.comparer('pagination en chiffres arabes-indiens', 'GET', '/api/notifications', { persona: 'awa', requete: { page: '١٢', size: '١' } });
+  await paire.comparer('pagination en chiffres pleine chasse', 'GET', '/api/notifications', { persona: 'awa', requete: { page: '２', size: '1' } });
 }
 
 /** Identifiants de tous les enregistrements, vus par le système (observer, résoudre ne suffisent pas : on liste en gestionnaire de tout). */
@@ -530,9 +549,13 @@ async function comparerLesEcrituresRefusees(paire, persona, meta, tous) {
       await paire.comparer(`${ref} : création mal formée (${nom})`, 'POST', chemin(ref), { persona, corps: { [nom]: valeurMalFormee(m) } });
       const hors = valeurHorsRegles(m);
       if (hors !== undefined) await paire.comparer(`${ref} : validation hors règles (${nom})`, 'POST', `${chemin(ref)}/validate`, { persona, corps: { [nom]: hors } });
+      for (const v of valeursAvecFinDeLigne(m)) {
+        await paire.comparer(`${ref} : validation, fin de ligne finale (${nom}, ${JSON.stringify(v)})`, 'POST', `${chemin(ref)}/validate`, { persona, corps: { [nom]: v } });
+      }
     }
     for (const id of ids) {
       await paire.comparer(`${ref} : modification vide`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: {} });
+      await paire.comparer(`${ref} : modification vide déclarée formulaire`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: {}, type: 'application/x-www-form-urlencoded' });
       await paire.comparer(`${ref} : version périmée`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: { _version: 999 } });
       for (const [nom, m] of membres) {
         await paire.comparer(`${ref} : modification mal formée (${nom})`, 'PATCH', `${chemin(ref)}/${id}`, { persona, corps: { [nom]: valeurMalFormee(m) } });

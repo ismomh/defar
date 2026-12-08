@@ -33,9 +33,9 @@ final class Validation {
     /** Marque, parmi les variables d'une expression, qu'elle appelle une règle : ce que lit la règle n'est pas connu ici. */
     static final String TOUT = "*";
 
-    private static final Pattern COURRIEL = Pattern.compile("^[^@" + Blancs.CLASSE + "]+@[^@" + Blancs.CLASSE + "]+\\.[^@" + Blancs.CLASSE + "]+$");
-    private static final Pattern TELEPHONE = Pattern.compile("^\\+?[0-9][0-9 ().-]{2,}$");
-    private static final Pattern ADRESSE_WEB = Pattern.compile("^https?://[^" + Blancs.CLASSE + "]+$");
+    private static final Pattern COURRIEL = Pattern.compile("^[^@" + Blancs.CLASSE + "]+@[^@" + Blancs.CLASSE + "]+\\.[^@" + Blancs.CLASSE + "]+\\z");
+    private static final Pattern TELEPHONE = Pattern.compile("^\\+?[0-9][0-9 ().-]{2,}\\z");
+    private static final Pattern ADRESSE_WEB = Pattern.compile("^https?://[^" + Blancs.CLASSE + "]+\\z");
     private static final Map<String, String> SENS = Map.of("after", "après", "greaterThan", "supérieur à", "before", "avant", "lessThan", "inférieur à");
 
     private final Moteur moteur;
@@ -263,7 +263,7 @@ final class Validation {
             if (m.option("maxLength") instanceof Number maximum && texte != null && texte.length() > maximum.intValue()) {
                 refus(nom, "maxLength", libelle + " dépasse " + Moteur.texte(maximum) + " caractères");
             }
-            if (m.option("pattern") instanceof String motif && texte != null && !Pattern.compile("^(?:" + motif + ")$").matcher(texte).find()) {
+            if (m.option("pattern") instanceof String motif && texte != null && !Pattern.compile("^(?:" + motif + ")\\z").matcher(texte).find()) {
                 refus(nom, "pattern", libelle + " n'a pas la forme attendue");
             }
             if (m.type() == TypeAttribut.EMAIL && !conforme(COURRIEL, v)) {

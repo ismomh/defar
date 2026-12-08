@@ -19,7 +19,7 @@ Ce document décrit ce qui est en place. L'état du chantier, étape par étape,
 | `cibles/spring-react/applications/gestion-salles/`, `applications/suivi-achats/` | applications fabriquées d'essai : socle + modèle résolu de l'exemple + ses implémentations Java |
 | `cibles/spring-react/cible.js`, `fabriquer.js` | contrat de cible (`assembler`, `construire`, `demarrer`) et commande de fabrication |
 | `cibles/spring-react/gabarit/` | gabarit du projet Maven d'une application fabriquée (pom avec Jib pour l'image OCI, classe de lancement, configuration, `Dockerfile`, `compose.yaml`, `integration.env`, README) |
-| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh`, `essai-suivi-achats.sh` (applications d'essai), `comparer-avec-reference.sh [--projet …]` (comparaison différentielle), `arreter-port.sh`, `keycloak-local.sh`, `royaume-keycloak.mjs`, `parcours-keycloak.mjs` (production contre un vrai Keycloak), `inspecter-image.mjs` (contrôle d'une archive d'image OCI) |
+| `cibles/spring-react/outils/` | `postgres-local.sh` (grappe PostgreSQL des essais), `modeles-de-test.sh` (modèles résolus), `essai-gestion-salles.sh`, `essai-suivi-achats.sh` (applications d'essai), `comparer-avec-reference.sh [--projet …]` (comparaison différentielle), `arreter-port.sh`, `keycloak-local.sh`, `royaume-keycloak.mjs`, `parcours-keycloak.mjs` (production contre un vrai Keycloak), `renommages-bout-en-bout.mjs` (migrations successives avec un renommage accepté), `inspecter-image.mjs` (contrôle d'une archive d'image OCI) |
 | `<module>/implementations/spring-react/*.java` | implémentations Java des parties « à implémenter » d'un module, à côté de celles de référence (`implementations/reference/*.js`) |
 
 Une application fabriquée range son modèle résolu dans `src/main/resources/defar/modele.json` (et
@@ -381,22 +381,29 @@ trois versions d'une vraie application démarrée (Spring, Flyway, vérification
 | ajoute une relation | colonne `<nom>_id`, index, clé étrangère (table de liaison pour une plusieurs-plusieurs) | existants sans valeur |
 | ajoute une liste de référence (`referenceList`, jeu de données) | `CREATE TABLE` | les lignes s'installent au démarrage suivant (« Données de référence ») |
 | ajoute ou modifie des lignes de référence | rien ; « À SAVOIR » | une ligne ajoutée s'installe au démarrage ; une ligne modifiée ou retirée du modèle ne change pas dans une base en service |
-| rend un attribut unique (colonne qui existait), ou retire le filtre des vivants d'un index unique (suppression logique retirée) | **À DÉCIDER** : l'index unique est refusé dès que deux enregistrements portent la même valeur, comme un code retiré. En commentaire : le retrait de l'index remplacé (même nom) s'il y en a un, une garde `DO $defar$ … RAISE EXCEPTION` qui donne la requête des doublons, puis `CREATE UNIQUE INDEX` (partiel `WHERE NOT _supprime` en suppression logique) ; la requête des doublons en dernière ligne | rien n'est posé d'office. Trancher : corriger les doublons, décommenter la garde et l'index. Si des doublons restent, la garde arrête la migration, Flyway l'annule entière et le message donne la requête des doublons ; on corrige les données, on redémarre. Tant que l'index manque, la vérification refuse de démarrer |
+| rend un attribut unique (colonne qui existait), ou retire le filtre des vivants d'un index unique (suppression logique retirée) | **À DÉCIDER** : l'index unique est refusé dès que deux enregistrements portent la même valeur, comme un code retiré. En commentaire : le retrait de l'index remplacé (même nom, `DROP INDEX IF EXISTS` : l'index partiel part avec la colonne `_supprime` si la décision de la suppression logique la supprime) s'il y en a un, une garde `DO $defar$ … RAISE EXCEPTION` qui donne la requête des doublons, puis `CREATE UNIQUE INDEX` (partiel `WHERE NOT _supprime` en suppression logique) ; la requête des doublons en dernière ligne | rien n'est posé d'office. Trancher : corriger les doublons, décommenter le retrait de l'index remplacé, la garde et l'index ; la migration s'applique que la colonne `_supprime` soit supprimée ou gardée. Si des doublons restent, la garde arrête la migration, Flyway l'annule entière et le message donne la requête des doublons ; on corrige les données, on redémarre. Tant que l'index manque, la vérification refuse de démarrer |
 | ajoute un attribut unique, ou restreint aux vivants un index unique sans filtre (suppression logique activée) | `CREATE UNIQUE INDEX` d'office : une colonne nouvelle est vide, un index restreint ne refuse rien | appliqué |
 | active la suppression logique | `ADD COLUMN _supprime boolean NOT NULL DEFAULT false`, index uniques refaits en partiels | existants vivants |
-| retire la suppression logique | **À DÉCIDER** : `DELETE … WHERE _supprime` puis `DROP COLUMN`, ou `DROP COLUMN` pour les rendre visibles | tant qu'il reste des supprimés et que la colonne est là, la vérification refuse de démarrer : un supprimé ne redevient jamais visible sans décision |
+| retire la suppression logique | **À DÉCIDER** : `DELETE … WHERE _supprime` puis `DROP COLUMN` (encadré de `SET CONSTRAINTS ALL IMMEDIATE` et `ALL DEFERRED`, voir sous le tableau), ou `DROP COLUMN` pour les rendre visibles | tant qu'il reste des supprimés et que la colonne est là, la vérification refuse de démarrer : un supprimé ne redevient jamais visible sans décision |
 | renomme une entité ou un attribut **dans l'outillage** (studio, assistant) | `ALTER TABLE … RENAME TO` / `RENAME COLUMN`, index et contraintes renommés, colonne `entite` des tables du système mise à jour (voir « Renommages ») | données gardées sous le nouveau nom |
-| renomme sans trace (fichiers édités à la main) | comme une suppression plus un ajout : **À DÉCIDER**, avec l'indice « si « X » la remplace (renommage non tracé) » et le SQL de la reprise (`UPDATE … SET nouvelle = ancienne`, ou `DROP TABLE` de la nouvelle et `RENAME` de l'ancienne) | rien n'est perdu tant que ce n'est pas tranché : l'ancienne colonne ou table reste |
+| renomme sans trace (fichiers édités à la main) | comme une suppression plus un ajout : **À DÉCIDER**, avec l'indice « si « X » la remplace (renommage non tracé) » et le SQL de la reprise (`UPDATE … SET nouvelle = ancienne` puis `DROP COLUMN` de l'ancienne, encadré comme ci-dessous, ou `DROP TABLE` de la nouvelle et `RENAME` de l'ancienne) | rien n'est perdu tant que ce n'est pas tranché : l'ancienne colonne ou table reste |
 | retire un attribut | **À DÉCIDER** : `DROP COLUMN` proposé ; la clé étrangère d'une relation retirée est supprimée d'office | valeurs gardées ; une fois tranchée (« gardée »), « colonne en trop » n'est qu'un avertissement |
 | retire une entité | **À DÉCIDER** : `DROP TABLE` proposé ; ses clés étrangères sont supprimées d'office (elle ne retient plus ce qu'elle désignait) | données gardées ; « table en trop » est un avertissement |
 | change un type | **À DÉCIDER** : `ALTER COLUMN … TYPE … USING …` | tant que ce n'est pas tranché, la vérification voit le type en désaccord et refuse de démarrer |
 | change la cible d'une relation, la langue | **À DÉCIDER** | idem |
 
+Une proposition qui écrit des données (`DELETE`, `UPDATE`) puis change la structure de la même table encadre
+l'`ALTER TABLE` de `SET CONSTRAINTS ALL IMMEDIATE` et `SET CONSTRAINTS ALL DEFERRED` : les clés étrangères sont
+vérifiées en fin de transaction, et PostgreSQL refuse un `ALTER TABLE` tant que des vérifications attendent sur
+la table (« cannot ALTER TABLE … because it has pending trigger events »). Chaque proposition, décommentée, et
+toutes ensemble, s'appliquent dans la transaction de la migration (`MigrationTest`, migrations tranchées entières).
+
 ### Décider
 
 Une migration qui garde une marque `-- À DÉCIDER :` n'est **pas appliquée** : avant chaque migration, le
 socle (callback Flyway `DecisionsEnAttente`) relit le script, et s'il y reste une marque (forme Unicode NFC
-ou NFD), arrête le démarrage : « La migration « V3__version_0_3_0.sql » n'est pas tranchée : 2 décision(s)
+ou NFD, blancs de `\s` en JavaScript : `-- À DÉCIDER :` avec une espace insécable ou fine insécable avant le
+deux-points est une marque ; même expression que `decisionsEnAttente` de `cible.js`), arrête le démarrage : « La migration « V3__version_0_3_0.sql » n'est pas tranchée : 2 décision(s)
 « À DÉCIDER » en attente (…). Elle n'est pas appliquée : remplacez chaque marque par l'instruction retenue,
 décommentée, ou par « -- DÉCIDÉ : … », puis relivrez l'application. » Sans ce refus, Flyway appliquerait une
 migration sans effet et figerait sa somme de contrôle.
@@ -868,6 +875,22 @@ npm run scenarios -- examples/conges --catalogue examples/catalogue --url http:/
 cibles/spring-react/outils/comparer-avec-reference.sh         # mêmes requêtes aux deux serveurs, écarts classés
 cibles/spring-react/outils/comparer-avec-reference.sh --projet conges   # idem sur conges (ou suivi-achats)
 ```
+
+Migrations de bout en bout (dossier temporaire, base neuve, tout est effacé à la fin) :
+
+```sh
+node cibles/spring-react/outils/renommages-bout-en-bout.mjs   # gestion-salles fabriquée cinq fois : 24 contrôles
+```
+
+Le script copie gestion-salles, ajoute `Salle.remarque` (V2), la renomme `note` par une proposition acceptée
+du registre (V3 : `RENAME COLUMN`, valeur gardée dans la base), retire `note` et ajoute une autre `remarque`
+(V4 : aucun renommage rejoué, une décision « À DÉCIDER » sur `note`, que le script tranche comme l'analyste :
+colonne gardée), puis retire `remarque` et remet un `note` sans rapport (V5 : pas de `RENAME`, la seule
+décision en attente de l'historique est celle de V5, sur `remarque` ; `--strict` sort 3 en la nommant). V1 à
+V4 sont appliquées par `psql` à une base neuve, une transaction par fichier, chacune seulement si elle ne porte
+plus de marque « À DÉCIDER » (la règle du callback Flyway, vérifiée par `decisionsEnAttente`) ; `--sans-base`
+s'en passe. L'intégration continue joue ce script (job `migrations`)
+et `parcours-keycloak.mjs` (job `keycloak`, Keycloak épinglé par `DEFAR_KC_VERSION` et mis en cache).
 
 La comparaison différentielle couvre aussi les agrégats : pour chaque entité et chaque persona, comptes
 simples, par relation, par période, par valeur avec `limit`, mesures numériques et bornes, deux
