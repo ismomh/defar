@@ -1,0 +1,2999 @@
+{
+ "bilan": {
+  "ok": true,
+  "total": 591,
+  "reussis": 591,
+  "familles": {
+   "anonyme": {
+    "total": 10,
+    "reussis": 10
+   },
+   "droits": {
+    "total": 301,
+    "reussis": 301
+   },
+   "cloisonnement": {
+    "total": 104,
+    "reussis": 104
+   },
+   "transitions": {
+    "total": 104,
+    "reussis": 104
+   },
+   "validation": {
+    "total": 17,
+    "reussis": 17
+   },
+   "agregats": {
+    "total": 8,
+    "reussis": 8
+   },
+   "calendriers": {
+    "total": 6,
+    "reussis": 6
+   },
+   "reference": {
+    "total": 41,
+    "reussis": 41
+   }
+  },
+  "controles": [
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/meta/session est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/meta/app est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/tasks est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/notifications est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/data/reservations/TypeSalle est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/data/reservations/Salle est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/data/reservations/Reservation est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/data/rh-socle/Structure est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/data/rh-socle/Agent est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "GET /api/meta/public répond sans authentification",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : les métadonnées de l'application sont servies",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:TypeSalle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa peut lister reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:TypeSalle.code est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:TypeSalle.code est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:TypeSalle.libelle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:TypeSalle.libelle est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa n'obtient pas les valeurs par défaut de reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa ne peut pas créer reservations:TypeSalle (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa peut lister reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.nom est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.nom est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.type est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.type est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.capacite est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.capacite est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.localisation est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.localisation est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.photo est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.photo est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.active est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.active est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.reservations est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Salle.reservations est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa n'obtient pas les valeurs par défaut de reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa ne peut pas créer reservations:Salle (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa peut lister reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.objet est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.objet est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.debut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.debut est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.fin est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.fin est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.participants est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.participants est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.statut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.statut est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.commentaire est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.commentaire est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.duree est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.duree est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.salle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.salle est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.demandeur est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : reservations:Reservation.demandeur est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa obtient les valeurs par défaut de reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa a le droit de créer reservations:Reservation (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : rh-socle:Structure ne figure pas dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa ne peut pas lister rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa n'obtient pas les valeurs par défaut de rh-socle:Structure",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa ne peut pas créer rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : rh-socle:Agent ne figure pas dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa ne peut pas lister rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa n'obtient pas les valeurs par défaut de rh-socle:Agent",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa ne peut pas créer rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : les métadonnées de l'application sont servies",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:TypeSalle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa peut lister reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:TypeSalle.code est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:TypeSalle.code est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:TypeSalle.libelle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:TypeSalle.libelle est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa n'obtient pas les valeurs par défaut de reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa ne peut pas créer reservations:TypeSalle (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa peut lister reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.nom est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.nom est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.type est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.type est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.capacite est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.capacite est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.localisation est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.localisation est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.photo est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.photo est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.active est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.active est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.reservations est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Salle.reservations est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa n'obtient pas les valeurs par défaut de reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa ne peut pas créer reservations:Salle (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa peut lister reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.objet est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.objet est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.debut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.debut est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.fin est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.fin est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.participants est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.participants est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.statut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.statut est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.commentaire est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.commentaire est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.duree est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.duree est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.salle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.salle est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.demandeur est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : reservations:Reservation.demandeur est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa obtient les valeurs par défaut de reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa a le droit de créer reservations:Reservation (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : rh-socle:Structure ne figure pas dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa ne peut pas lister rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa n'obtient pas les valeurs par défaut de rh-socle:Structure",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa ne peut pas créer rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa : rh-socle:Agent ne figure pas dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa ne peut pas lister rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa n'obtient pas les valeurs par défaut de rh-socle:Agent",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "moussa ne peut pas créer rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : les métadonnées de l'application sont servies",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:TypeSalle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou peut lister reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:TypeSalle.code est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:TypeSalle.code est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:TypeSalle.libelle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:TypeSalle.libelle est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou obtient les valeurs par défaut de reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou a le droit de créer reservations:TypeSalle (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou peut lister reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.nom est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.nom est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.type est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.type est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.capacite est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.capacite est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.localisation est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.localisation est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.photo est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.photo est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.active est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.active est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.reservations est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Salle.reservations est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou obtient les valeurs par défaut de reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou a le droit de créer reservations:Salle (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou peut lister reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.objet est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.objet est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.debut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.debut est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.fin est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.fin est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.participants est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.participants est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.statut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.statut est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.commentaire est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.commentaire est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.duree est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.duree est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.salle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.salle est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.demandeur est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : reservations:Reservation.demandeur est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou obtient les valeurs par défaut de reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou a le droit de créer reservations:Reservation (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou peut lister rh-socle:Structure",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure.code est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure.code est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure.libelle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure.libelle est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure.parent est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure.parent est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure.responsable est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Structure.responsable est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou n'obtient pas les valeurs par défaut de rh-socle:Structure",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou ne peut pas créer rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Agent figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou peut lister rh-socle:Agent",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Agent.matricule est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Agent.matricule est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Agent.nomComplet est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Agent.nomComplet est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Agent.email est absent des métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou ne reçoit jamais rh-socle:Agent.email",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Agent.structure est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : rh-socle:Agent.structure est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou n'obtient pas les valeurs par défaut de rh-socle:Agent",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou ne peut pas créer rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : les métadonnées de l'application sont servies",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:TypeSalle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima peut lister reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:TypeSalle.code est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:TypeSalle.code est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:TypeSalle.libelle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:TypeSalle.libelle est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima n'obtient pas les valeurs par défaut de reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima ne peut pas créer reservations:TypeSalle (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima peut lister reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.nom est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.nom est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.type est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.type est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.capacite est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.capacite est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.localisation est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.localisation est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.photo est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.photo est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.active est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.active est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.reservations est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Salle.reservations est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima n'obtient pas les valeurs par défaut de reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima ne peut pas créer reservations:Salle (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima peut lister reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.objet est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.objet est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.debut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.debut est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.fin est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.fin est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.participants est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.participants est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.statut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.statut est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.commentaire est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.commentaire est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.duree est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.duree est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.salle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.salle est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.demandeur est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : reservations:Reservation.demandeur est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima obtient les valeurs par défaut de reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima a le droit de créer reservations:Reservation (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : rh-socle:Structure ne figure pas dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima ne peut pas lister rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima n'obtient pas les valeurs par défaut de rh-socle:Structure",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima ne peut pas créer rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima : rh-socle:Agent ne figure pas dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima ne peut pas lister rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima n'obtient pas les valeurs par défaut de rh-socle:Agent",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "ibrahima ne peut pas créer rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : les métadonnées de l'application sont servies",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:TypeSalle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama peut lister reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:TypeSalle.code est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:TypeSalle.code est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:TypeSalle.libelle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:TypeSalle.libelle est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama n'obtient pas les valeurs par défaut de reservations:TypeSalle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama ne peut pas créer reservations:TypeSalle (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama peut lister reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.nom est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.nom est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.type est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.type est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.capacite est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.capacite est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.localisation est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.localisation est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.photo est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.photo est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.active est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.active est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.reservations est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Salle.reservations est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama n'obtient pas les valeurs par défaut de reservations:Salle",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama ne peut pas créer reservations:Salle (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama peut lister reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.objet est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.objet est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.debut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.debut est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.fin est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.fin est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.participants est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.participants est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.statut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.statut est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.commentaire est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.commentaire est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.duree est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.duree est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.salle est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.salle est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.demandeur est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : reservations:Reservation.demandeur est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama obtient les valeurs par défaut de reservations:Reservation",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama a le droit de créer reservations:Reservation (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : rh-socle:Structure ne figure pas dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama ne peut pas lister rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama n'obtient pas les valeurs par défaut de rh-socle:Structure",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama ne peut pas créer rh-socle:Structure (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama : rh-socle:Agent ne figure pas dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama ne peut pas lister rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama n'obtient pas les valeurs par défaut de rh-socle:Agent",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "mariama ne peut pas créer rh-socle:Agent (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas lire un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas modifier un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas déclencher « soumettre » sur un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas supprimer un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas lire un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas modifier un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas déclencher « soumettre » sur un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas supprimer un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas déclencher « soumettre » sur un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas déclencher « soumettre » sur un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas déclencher « soumettre » sur un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas déclencher « soumettre » sur un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas déclencher « soumettre » sur un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas déclencher « soumettre » sur un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de reservations:Reservation qu'il ne voit pas (404)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de rh-socle:Structure qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "awa ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "moussa ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "ibrahima ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas lire un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas modifier un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "cloisonnement",
+    "description": "mariama ne peut pas supprimer un enregistrement de rh-socle:Agent qu'il ne voit pas (403)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : les transitions annoncées pour « Point projet SI » (SOUMISE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « soumettre » sur « Point projet SI » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « soumettre » sur « Point projet SI » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « valider » sur « Point projet SI » (SOUMISE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « valider » sur « Point projet SI » (approval) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « rejeter » sur « Point projet SI » (SOUMISE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « rejeter » sur « Point projet SI » (forbidden) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas changer l'état de « Point projet SI » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : les transitions annoncées pour « Atelier budget » (BROUILLON) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « valider » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « valider » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « rejeter » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « rejeter » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « annuler » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « annuler » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas changer l'état de « Atelier budget » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "moussa : les transitions annoncées pour « Point projet SI » (SOUMISE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "moussa ne peut pas déclencher « soumettre » sur « Point projet SI » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "moussa : le motif annoncé pour « soumettre » sur « Point projet SI » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "moussa ne peut pas déclencher « annuler » sur « Point projet SI » (SOUMISE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "moussa : le motif annoncé pour « annuler » sur « Point projet SI » (forbidden) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "moussa ne peut pas changer l'état de « Point projet SI » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : les transitions annoncées pour « Comité de direction » (VALIDEE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « soumettre » sur « Comité de direction » (VALIDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « soumettre » sur « Comité de direction » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « valider » sur « Comité de direction » (VALIDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « valider » sur « Comité de direction » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « rejeter » sur « Comité de direction » (VALIDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « rejeter » sur « Comité de direction » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas changer l'état de « Comité de direction » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : les transitions annoncées pour « Point projet SI » (SOUMISE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « soumettre » sur « Point projet SI » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « soumettre » sur « Point projet SI » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « valider » sur « Point projet SI » (SOUMISE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « valider » sur « Point projet SI » (approval) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas changer l'état de « Point projet SI » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : les transitions annoncées pour « Atelier budget » (BROUILLON) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « soumettre » sur « Atelier budget » (BROUILLON)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « soumettre » sur « Atelier budget » (forbidden) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « valider » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « valider » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « rejeter » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « rejeter » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « annuler » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « annuler » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas changer l'état de « Atelier budget » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : les transitions annoncées pour « Formation sécurité incendie » (REJETEE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « soumettre » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « soumettre » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « valider » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « valider » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « rejeter » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « rejeter » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « annuler » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « annuler » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas changer l'état de « Formation sécurité incendie » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : les transitions annoncées pour « Comité de direction » (VALIDEE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « soumettre » sur « Comité de direction » (VALIDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « soumettre » sur « Comité de direction » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « valider » sur « Comité de direction » (VALIDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « valider » sur « Comité de direction » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « rejeter » sur « Comité de direction » (VALIDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « rejeter » sur « Comité de direction » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas changer l'état de « Comité de direction » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : les transitions annoncées pour « Point projet SI » (SOUMISE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « soumettre » sur « Point projet SI » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « soumettre » sur « Point projet SI » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « valider » sur « Point projet SI » (SOUMISE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « valider » sur « Point projet SI » (approval) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « rejeter » sur « Point projet SI » (SOUMISE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « rejeter » sur « Point projet SI » (forbidden) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « annuler » sur « Point projet SI » (SOUMISE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « annuler » sur « Point projet SI » (forbidden) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas changer l'état de « Point projet SI » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : les transitions annoncées pour « Atelier budget » (BROUILLON) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « soumettre » sur « Atelier budget » (BROUILLON)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « soumettre » sur « Atelier budget » (forbidden) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « valider » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « valider » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « rejeter » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « rejeter » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « annuler » sur « Atelier budget » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « annuler » sur « Atelier budget » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas changer l'état de « Atelier budget » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : les transitions annoncées pour « Formation sécurité incendie » (REJETEE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « soumettre » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « soumettre » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « valider » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « valider » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « rejeter » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « rejeter » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas déclencher « annuler » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima : le motif annoncé pour « annuler » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "ibrahima ne peut pas changer l'état de « Formation sécurité incendie » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama : les transitions annoncées pour « Formation sécurité incendie » (REJETEE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama ne peut pas déclencher « soumettre » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama : le motif annoncé pour « soumettre » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama ne peut pas déclencher « valider » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama : le motif annoncé pour « valider » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama ne peut pas déclencher « rejeter » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama : le motif annoncé pour « rejeter » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama ne peut pas déclencher « annuler » sur « Formation sécurité incendie » (REJETEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama : le motif annoncé pour « annuler » sur « Formation sécurité incendie » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "mariama ne peut pas changer l'état de « Formation sécurité incendie » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:TypeSalle.code : plus de 20 caractères est refusé (422, maxLength)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:TypeSalle.libelle : plus de 100 caractères est refusé (422, maxLength)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:TypeSalle : une création vide réclame tous les membres obligatoires (code, libelle)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Salle.nom : plus de 100 caractères est refusé (422, maxLength)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Salle.capacite : un texte à la place d'un nombre est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Salle.capacite : en dessous de 1 est refusé (422, min)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Salle.capacite : un nombre à virgule à la place d'un entier est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Salle.active : un texte à la place d'un booléen est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Salle : une création vide réclame tous les membres obligatoires (nom, type, capacite)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Reservation.objet : plus de 200 caractères est refusé (422, maxLength)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Reservation.debut : un texte à la place d'une date et heure est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Reservation.fin : un texte à la place d'une date et heure est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Reservation.participants : un texte à la place d'un nombre est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Reservation.participants : en dessous de 1 est refusé (422, min)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Reservation.participants : un nombre à virgule à la place d'un entier est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Reservation.commentaire : plus de 1000 caractères est refusé (422, maxLength)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "reservations:Reservation : une création vide réclame tous les membres obligatoires (objet, debut, fin, salle)",
+    "ok": true
+   },
+   {
+    "famille": "agregats",
+    "description": "awa : GET rh-socle:Structure/aggregate est refusé (aucun accès à l'entité)",
+    "ok": true
+   },
+   {
+    "famille": "agregats",
+    "description": "awa : GET rh-socle:Agent/aggregate est refusé (aucun accès à l'entité)",
+    "ok": true
+   },
+   {
+    "famille": "agregats",
+    "description": "moussa : GET rh-socle:Structure/aggregate est refusé (aucun accès à l'entité)",
+    "ok": true
+   },
+   {
+    "famille": "agregats",
+    "description": "moussa : GET rh-socle:Agent/aggregate est refusé (aucun accès à l'entité)",
+    "ok": true
+   },
+   {
+    "famille": "agregats",
+    "description": "ibrahima : GET rh-socle:Structure/aggregate est refusé (aucun accès à l'entité)",
+    "ok": true
+   },
+   {
+    "famille": "agregats",
+    "description": "ibrahima : GET rh-socle:Agent/aggregate est refusé (aucun accès à l'entité)",
+    "ok": true
+   },
+   {
+    "famille": "agregats",
+    "description": "mariama : GET rh-socle:Structure/aggregate est refusé (aucun accès à l'entité)",
+    "ok": true
+   },
+   {
+    "famille": "agregats",
+    "description": "mariama : GET rh-socle:Agent/aggregate est refusé (aucun accès à l'entité)",
+    "ok": true
+   },
+   {
+    "famille": "calendriers",
+    "description": "fatou : reservations:planning-salles › planning est servi dans /api/meta/app",
+    "ok": true
+   },
+   {
+    "famille": "calendriers",
+    "description": "fatou : reservations:planning-salles › planning, la liste de la période 2027-01-04/2027-01-10 répond",
+    "ok": true
+   },
+   {
+    "famille": "calendriers",
+    "description": "fatou : reservations:planning-salles › planning, la fenêtre retient exactement les éléments qui touchent la période (2)",
+    "ok": true
+   },
+   {
+    "famille": "calendriers",
+    "description": "ibrahima : reservations:planning-salles › planning est servi dans /api/meta/app",
+    "ok": true
+   },
+   {
+    "famille": "calendriers",
+    "description": "ibrahima : reservations:planning-salles › planning, la liste de la période 2027-01-04/2027-01-10 répond",
+    "ok": true
+   },
+   {
+    "famille": "calendriers",
+    "description": "ibrahima : reservations:planning-salles › planning, la fenêtre retient exactement les éléments qui touchent la période (2)",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "GET /api/essai/horloge répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : GET /api/meta/session répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : GET /api/meta/app répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : la liste de reservations:TypeSalle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : la liste de reservations:Salle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : la liste de reservations:Reservation est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : rh-socle:Structure est refusée, comme par l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : rh-socle:Agent est refusée, comme par l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : ses tâches sont celles de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "moussa : GET /api/meta/session répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "moussa : GET /api/meta/app répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "moussa : la liste de reservations:TypeSalle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "moussa : la liste de reservations:Salle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "moussa : la liste de reservations:Reservation est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "moussa : rh-socle:Structure est refusée, comme par l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "moussa : rh-socle:Agent est refusée, comme par l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "moussa : ses tâches sont celles de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : GET /api/meta/session répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : GET /api/meta/app répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : la liste de reservations:TypeSalle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : la liste de reservations:Salle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : la liste de reservations:Reservation est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : la liste de rh-socle:Structure est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : la liste de rh-socle:Agent est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : ses tâches sont celles de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "ibrahima : GET /api/meta/session répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "ibrahima : GET /api/meta/app répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "ibrahima : la liste de reservations:TypeSalle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "ibrahima : la liste de reservations:Salle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "ibrahima : la liste de reservations:Reservation est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "ibrahima : rh-socle:Structure est refusée, comme par l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "ibrahima : rh-socle:Agent est refusée, comme par l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "ibrahima : ses tâches sont celles de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "mariama : GET /api/meta/session répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "mariama : GET /api/meta/app répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "mariama : la liste de reservations:TypeSalle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "mariama : la liste de reservations:Salle est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "mariama : la liste de reservations:Reservation est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "mariama : rh-socle:Structure est refusée, comme par l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "mariama : rh-socle:Agent est refusée, comme par l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "mariama : ses tâches sont celles de l'exécution de référence",
+    "ok": true
+   }
+  ]
+ },
+ "rapport": "✔ Rien n'est servi sans authentification : 10/10\n✔ Matrice des droits : chaque persona, chaque entité, chaque attribut, refus compris : 301/301\n✔ Accès direct refusé à ce qu'une liste ne montre pas : 104/104\n✔ Transitions interdites refusées, avec le motif annoncé ; l'état ne change que par une transition : 104/104\n✔ Contraintes des attributs et membres obligatoires : 17/17\n✔ Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement : 8/8\n✔ Calendriers : servis selon les droits, la fenêtre d'une période retient exactement les éléments qui la touchent : 6/6\n✔ Mêmes métadonnées, mêmes listes, mêmes agrégats, mêmes tâches et mêmes tentatives d'appel que l'exécution de référence : 41/41\n\n591 contrôle(s) dérivé(s) du modèle : 591 réussi(s), 0 en échec"
+}

@@ -1,0 +1,865 @@
+{
+ "bilan": {
+  "ok": true,
+  "total": 165,
+  "reussis": 165,
+  "familles": {
+   "anonyme": {
+    "total": 6,
+    "reussis": 6
+   },
+   "droits": {
+    "total": 38,
+    "reussis": 38
+   },
+   "transitions": {
+    "total": 56,
+    "reussis": 56
+   },
+   "validation": {
+    "total": 7,
+    "reussis": 7
+   },
+   "minuteurs": {
+    "total": 20,
+    "reussis": 20
+   },
+   "appels": {
+    "total": 18,
+    "reussis": 18
+   },
+   "reference": {
+    "total": 20,
+    "reussis": 20
+   }
+  },
+  "controles": [
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/meta/session est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/meta/app est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/tasks est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/notifications est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "sans authentification, GET /api/data/fournitures/DemandeFourniture est refusé (401)",
+    "ok": true
+   },
+   {
+    "famille": "anonyme",
+    "description": "GET /api/meta/public répond sans authentification",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : les métadonnées de l'application sont servies",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa peut lister fournitures:DemandeFourniture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.article est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.article est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.quantite est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.quantite est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.dateBesoin est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.dateBesoin est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.service est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.service est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.statut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.statut est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.numeroCommande est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.numeroCommande est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.livraisonPrevue est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa : fournitures:DemandeFourniture.livraisonPrevue est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa obtient les valeurs par défaut de fournitures:DemandeFourniture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "awa a le droit de créer fournitures:DemandeFourniture (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : les métadonnées de l'application sont servies",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture figure dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou peut lister fournitures:DemandeFourniture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.article est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.article est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.quantite est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.quantite est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.dateBesoin est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.dateBesoin est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.service est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.service est annoncé en écriture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.statut est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.statut est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.numeroCommande est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.numeroCommande est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.livraisonPrevue est présent dans les métadonnées",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou : fournitures:DemandeFourniture.livraisonPrevue est annoncé en lecture seule",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou obtient les valeurs par défaut de fournitures:DemandeFourniture",
+    "ok": true
+   },
+   {
+    "famille": "droits",
+    "description": "fatou a le droit de créer fournitures:DemandeFourniture (la création vide n'est refusée que par la validation)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : les transitions annoncées pour « Ramettes de papier A4 » (SOUMISE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « soumettre » sur « Ramettes de papier A4 » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « soumettre » sur « Ramettes de papier A4 » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « commander » sur « Ramettes de papier A4 » (SOUMISE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « commander » sur « Ramettes de papier A4 » (forbidden) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « classer » sur « Ramettes de papier A4 » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : « classer », réservée au système, n'est pas annoncée pour « Ramettes de papier A4 » et son refus est 409",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « rouvrir » sur « Ramettes de papier A4 » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : « rouvrir », réservée au système, n'est pas annoncée pour « Ramettes de papier A4 » et son refus est 409",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas changer l'état de « Ramettes de papier A4 » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : les transitions annoncées pour « Cartouches de toner » (COMMANDEE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « soumettre » sur « Cartouches de toner » (COMMANDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « soumettre » sur « Cartouches de toner » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « commander » sur « Cartouches de toner » (COMMANDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « commander » sur « Cartouches de toner » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « classer » sur « Cartouches de toner » (COMMANDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : « classer », réservée au système, n'est pas annoncée pour « Cartouches de toner » et son refus est 409",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « rouvrir » sur « Cartouches de toner » (COMMANDEE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : « rouvrir », réservée au système, n'est pas annoncée pour « Cartouches de toner » et son refus est 403",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas changer l'état de « Cartouches de toner » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : les transitions annoncées pour « Classeurs à levier » (BROUILLON) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « commander » sur « Classeurs à levier » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : le motif annoncé pour « commander » sur « Classeurs à levier » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « classer » sur « Classeurs à levier » (BROUILLON)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : « classer », réservée au système, n'est pas annoncée pour « Classeurs à levier » et son refus est 403",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas déclencher « rouvrir » sur « Classeurs à levier » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa : « rouvrir », réservée au système, n'est pas annoncée pour « Classeurs à levier » et son refus est 409",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "awa ne peut pas changer l'état de « Classeurs à levier » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : les transitions annoncées pour « Ramettes de papier A4 » (SOUMISE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « soumettre » sur « Ramettes de papier A4 » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « soumettre » sur « Ramettes de papier A4 » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « classer » sur « Ramettes de papier A4 » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : « classer », réservée au système, n'est pas annoncée pour « Ramettes de papier A4 » et son refus est 409",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « rouvrir » sur « Ramettes de papier A4 » (SOUMISE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : « rouvrir », réservée au système, n'est pas annoncée pour « Ramettes de papier A4 » et son refus est 409",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas changer l'état de « Ramettes de papier A4 » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : les transitions annoncées pour « Cartouches de toner » (COMMANDEE) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « soumettre » sur « Cartouches de toner » (COMMANDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « soumettre » sur « Cartouches de toner » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « commander » sur « Cartouches de toner » (COMMANDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « commander » sur « Cartouches de toner » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « classer » sur « Cartouches de toner » (COMMANDEE) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : « classer », réservée au système, n'est pas annoncée pour « Cartouches de toner » et son refus est 409",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « rouvrir » sur « Cartouches de toner » (COMMANDEE)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : « rouvrir », réservée au système, n'est pas annoncée pour « Cartouches de toner » et son refus est 403",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas changer l'état de « Cartouches de toner » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : les transitions annoncées pour « Classeurs à levier » (BROUILLON) partent bien de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « soumettre » sur « Classeurs à levier » (BROUILLON)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « soumettre » sur « Classeurs à levier » (forbidden) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « commander » sur « Classeurs à levier » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : le motif annoncé pour « commander » sur « Classeurs à levier » (state) correspond au refus",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « classer » sur « Classeurs à levier » (BROUILLON)",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : « classer », réservée au système, n'est pas annoncée pour « Classeurs à levier » et son refus est 403",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas déclencher « rouvrir » sur « Classeurs à levier » (BROUILLON) : la transition ne part pas de cet état",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou : « rouvrir », réservée au système, n'est pas annoncée pour « Classeurs à levier » et son refus est 409",
+    "ok": true
+   },
+   {
+    "famille": "transitions",
+    "description": "fatou ne peut pas changer l'état de « Classeurs à levier » sans transition",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "fournitures:DemandeFourniture.article : plus de 200 caractères est refusé (422, maxLength)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "fournitures:DemandeFourniture.quantite : un texte à la place d'un nombre est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "fournitures:DemandeFourniture.quantite : en dessous de 1 est refusé (422, min)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "fournitures:DemandeFourniture.quantite : un nombre à virgule à la place d'un entier est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "fournitures:DemandeFourniture.dateBesoin : une date qui n'existe pas est refusé (422, format)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "fournitures:DemandeFourniture.service : plus de 100 caractères est refusé (422, maxLength)",
+    "ok": true
+   },
+   {
+    "famille": "validation",
+    "description": "fournitures:DemandeFourniture : une création vide réclame tous les membres obligatoires (article, quantite, dateBesoin)",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : l'horloge d'essai est lisible",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : son état est servi par GET /api/essai/minuteurs",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : rien n'est exécuté à l'initialisation (runs 0, aucun « fournitures:DemandePerimee » émis, dernière échéance traitée 2027-01-04T01:00:00.000Z)",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : la prochaine échéance est 2027-01-05T01:00:00.000Z",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : une seconde avant l'échéance, pas d'exécution",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : une seconde après l'échéance, une exécution",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : la même échéance n'est pas exécutée deux fois (même instant à nouveau)",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : trois échéances manquées d'un coup (jusqu'à 2027-01-08T01:00:00.000Z) sont fusionnées en une exécution",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : après la fusion, la dernière échéance traitée est 2027-01-08T01:00:00.000Z",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:demander-fournitures/classement : les échéances fusionnées ne sont pas rattrapées ensuite (même instant à nouveau)",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : l'horloge d'essai est lisible",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : son état est servi par GET /api/essai/minuteurs",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : rien n'est exécuté à l'initialisation (runs 0, aucun « fournitures:RappelHebdomadaire » émis, dernière échéance traitée 2027-01-04T07:00:00.000Z)",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : la prochaine échéance est 2027-01-11T07:00:00.000Z",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : une seconde avant l'échéance, pas d'exécution",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : une seconde après l'échéance, une exécution",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : la même échéance n'est pas exécutée deux fois (même instant à nouveau)",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : trois échéances manquées d'un coup (jusqu'à 2027-02-01T07:00:00.000Z) sont fusionnées en une exécution",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : après la fusion, la dernière échéance traitée est 2027-02-01T07:00:00.000Z",
+    "ok": true
+   },
+   {
+    "famille": "minuteurs",
+    "description": "fournitures:commander-fournitures/rappel : les échéances fusionnées ne sont pas rattrapées ensuite (même instant à nouveau)",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : l'opération appelée est décrite par le modèle",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : un enregistrement du jeu d'essai alimente « fournitures:DemandeCommandee » (réponses 503 puis 201)",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : POST /api/essai/evenement « fournitures:DemandeCommandee » est accepté (réponses 503 puis 201)",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : l'appel part aussitôt, une tentative (attempt 1, 503, retrying)",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : la clé d'idempotence est « <identifiant de l'événement>:<identifiant de l'abonnement> »",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : la requête est POST /commandes, son corps conforme au schéma de l'opération",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : pas de reprise avant le délai de 1 min (59 s après)",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : la seconde tentative part 1 min exactement après la première, même clé, succeeded",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : un appel réussi n'est plus tenté",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : « fournitures:CommandeConfirmee » (onSuccess) est émis une seule fois",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : un enregistrement du jeu d'essai alimente « fournitures:DemandeCommandee » (réponse 503 répétée)",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : POST /api/essai/evenement « fournitures:DemandeCommandee » est accepté (réponse 503 répétée)",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : 503 répété, chaque reprise part après son délai (1 min, 5 min, 15 min, 1 h, 4 h), toujours la même clé ; la tentative 6 est failed",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : un appel en échec définitif n'est plus tenté",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : « fournitures:CommandeEchouee » (onFailure) est émis une seule fois",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fournitures:passer-commande (fournitures:fournisseur passerCommande) : « fournitures:CommandeEchouee » (onFailure) porte les valeurs de with de même nom (article, quantite)",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "awa : « commander » (émet fournitures:DemandeCommandee) lui est refusée et ne met aucun appel en file",
+    "ok": true
+   },
+   {
+    "famille": "appels",
+    "description": "fatou : la validation à blanc de « commander » (émet fournitures:DemandeCommandee) répond et ne met aucun appel en file",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "GET /api/essai/horloge répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : GET /api/meta/session répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : GET /api/meta/app répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : la liste de fournitures:DemandeFourniture est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "awa : ses tâches sont celles de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : GET /api/meta/session répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : GET /api/meta/app répond comme l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : la liste de fournitures:DemandeFourniture est celle de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "fatou : ses tâches sont celles de l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:demande-nominale : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:classement-brouillons-perimes : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:classement-reserve-au-systeme : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:primitives-limites : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:commande-acceptee : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:commande-reprise : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:commande-echec-definitif : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:commande-refusee : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:pas-de-commande-sans-droit : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:rappel-hebdomadaire : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   },
+   {
+    "famille": "reference",
+    "description": "scénario fournitures:deux-commandes-reprises : mêmes tentatives d'appel que l'exécution de référence",
+    "ok": true
+   }
+  ]
+ },
+ "rapport": "✔ Rien n'est servi sans authentification : 6/6\n✔ Matrice des droits : chaque persona, chaque entité, chaque attribut, refus compris : 38/38\n✔ Transitions interdites refusées, avec le motif annoncé ; l'état ne change que par une transition : 56/56\n✔ Contraintes des attributs et membres obligatoires : 7/7\n✔ Minuteurs : rien à l'initialisation, prochaine échéance calculée, une exécution par échéance, échéances manquées fusionnées : 20/20\n✔ Appels sortants : envoi aussitôt, clé d'idempotence stable, délais de reprise de la table, résultat émis une fois, aucun appel sans transition validée : 18/18\n✔ Mêmes métadonnées, mêmes listes, mêmes agrégats, mêmes tâches et mêmes tentatives d'appel que l'exécution de référence : 20/20\n\n165 contrôle(s) dérivé(s) du modèle : 165 réussi(s), 0 en échec"
+}
