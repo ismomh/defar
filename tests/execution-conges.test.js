@@ -7,7 +7,7 @@
 // 4. Ses maquettes wf se génèrent sans avertissement.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,6 +60,40 @@ describe('scénarios de conges', () => {
       assert.equal(resultat.etapes.length, scenario.steps.length);
     });
   }
+});
+
+test("une référence longue rendue par le SIRH est rangée sur la demande (section 9.2 : referenceSirh sans borne, comme Accuse.reference)", async () => {
+  // Relecture de l'étape 7 : une borne de 50 caractères faisait échouer la réaction ranger-reference-sirh
+  // alors que l'appel était « succeeded » (ni onFailure ni notification) : la référence se perdait.
+  const { modele, essai, api } = reference;
+  const base = essai.scenarios.find((s) => s.id === 'conges:declaration-sirh');
+  const longue = `ABS-${'0123456789'.repeat(6)}`;
+  const scenario = structuredClone(base);
+  scenario.id = 'conges:reference-longue';
+  scenario.services = { 'conges:sirh': { declarerAbsence: { status: 201, body: { reference: longue } } } };
+  for (const etape of scenario.steps) if (etape.expect?.values?.referenceSirh) etape.expect.values.referenceSirh = longue;
+  const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(api), scenarios: [scenario] });
+  const [resultat] = bilan.resultats;
+  const echec = resultat.etapes.find((e) => !e.ok);
+  assert.ok(resultat.ok, resultat.erreur ?? `étape ${echec?.index} : ${echec?.erreurs.join(' | ')}`);
+});
+
+test("docs/pilote-conges.md : une hypothèse citée sous une exigence porte sur cette exigence (requirements.json)", () => {
+  // Relecture de l'étape 7 : l'échec définitif (E18) citait H21, qui porte sur le classement (E16).
+  const besoin = JSON.parse(readFileSync(join(PROJET, 'requirements.json'), 'utf8'));
+  const portee = new Map(besoin.assumptions.map((h) => [h.id, h.requirements ?? []]));
+  const texte = readFileSync(fileURLToPath(new URL('../docs/pilote-conges.md', import.meta.url)), 'utf8');
+  let lignes = 0;
+  for (const ligne of texte.split('\n')) {
+    const exigence = /^- \*\*[^*]+\*\* \((E\d+)\)/.exec(ligne)?.[1];
+    if (!exigence) continue;
+    lignes += 1;
+    for (const [h] of ligne.matchAll(/\bH\d+\b/g)) {
+      assert.ok(portee.has(h), `${h} n'existe pas`);
+      assert.ok(portee.get(h).includes(exigence), `${h}, citée sous ${exigence}, porte sur ${portee.get(h).join(', ')}`);
+    }
+  }
+  assert.ok(lignes >= 3);
 });
 
 describe('les scénarios détectent une partie à implémenter absente (conges)', () => {

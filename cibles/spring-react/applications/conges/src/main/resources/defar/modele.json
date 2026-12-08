@@ -488,8 +488,7 @@
           "name": "referenceSirh",
           "label": "Référence SIRH",
           "description": "Référence de l'absence rendue par le SIRH de la direction quand il accepte la déclaration.",
-          "readOnly": true,
-          "maxLength": 50
+          "readOnly": true
         },
         "intitule": {
           "kind": "attribute",

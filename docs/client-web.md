@@ -126,7 +126,13 @@ l'écran (`forbidden`). `validate` parcourt l'assistant jusqu'à l'étape (saisi
 par l'API quand les valeurs portent sur des étapes ultérieures. `create` avec `transition` passe par
 l'assistant de l'entité s'il porte le bouton, étape par étape, sinon par le formulaire. `aggregate` compare
 les rangées par l'API (le rendu des agrégats est couvert par `e2e/conges.spec.ts`) et constate à l'écran
-un composant non servi. `DEFAR_COUVERTURE=<dossier>` écrit un fichier de couverture par
+un composant non servi. Primitives d'exécution (minuteurs, appels sortants) : le joueur transmet les
+simulations `services` du scénario à `POST /api/essai/reinitialiser`, contrôle `called` par
+`GET /api/essai/appels` (ensemble exact, comme l'exécuteur de référence ; sans `called`, une tentative
+`failed` fait échouer l'étape) et, quand le modèle a des minuteurs ou des services, fait une attente `wait`
+en un seul appel à l'horloge (constat `api`) : la barre d'essai la découperait en plusieurs passages (« + 1
+jour », puis « + 1 heure »), qui traiteraient les échéances à d'autres instants (`docs/execution.md`,
+« Passage à l'essai »). `DEFAR_COUVERTURE=<dossier>` écrit un fichier de couverture par
 scénario. `e2e/robustesse.spec.ts` couvre ce qui casse d'habitude : double clic, retour arrière,
 rechargement d'une page profonde, 401, 500, serveur injoignable, liste vide ou très longue, dates autour
 de minuit, changement de persona en pleine saisie, fenêtre de 390 px.

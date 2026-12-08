@@ -18,7 +18,7 @@ export interface Etape extends Objet {
   as?: string;
   expect?: Objet;
 }
-export interface Scenario { id: string; label: string; at?: string; given?: Objet[]; steps: Etape[] }
+export interface Scenario { id: string; label: string; at?: string; given?: Objet[]; services?: Objet; steps: Etape[] }
 
 /** « ecran » : fait et vu dans la page. « indirect » : le refus se voit à ce que la page ne propose pas l'action. « api » : hors de l'écran. */
 export type Mode = 'ecran' | 'indirect' | 'api';
@@ -139,6 +139,43 @@ function valeurDuChemin(element: Objet, chemin: string): unknown {
 }
 
 /** Motifs d'un refus : code du problème, codes de ses erreurs, règles en cause (avec et sans module). */
+/** Inclusion d'une valeur attendue dans une valeur observée (propriétés citées, à toute profondeur ; listes élément par élément), comme l'exécuteur de référence. */
+function inclus(attendu: unknown, observe: unknown): boolean {
+  if (estObjet(attendu)) return estObjet(observe) && Object.entries(attendu).every(([k, v]) => Object.hasOwn(observe, k) && inclus(v, observe[k]));
+  if (Array.isArray(attendu)) return Array.isArray(observe) && attendu.length === observe.length && attendu.every((v, i) => inclus(v, observe[i]));
+  return JSON.stringify(attendu ?? null) === JSON.stringify(observe ?? null);
+}
+
+/** Une tentative d'appel observée répond-elle à la tentative attendue (docs/scenarios.md, « called ») ? */
+function tentativeConvient(a: Objet, o: Objet): boolean {
+  const service = a.service === undefined || o.service === a.service || (!String(a.service).includes(':') && String(o.service).split(':').pop() === a.service);
+  return service
+    && (a.operation === undefined || o.operation === a.operation)
+    && (a.body === undefined || inclus(a.body, o.body))
+    && (a.status === undefined || (a.status ?? null) === (o.status ?? null))
+    && (a.timeout === undefined || a.timeout === Boolean(o.timeout))
+    && (a.outcome === undefined || a.outcome === o.outcome);
+}
+
+/** Ensemble exact des tentatives attendues et observées (avec répétitions, ordre indifférent). */
+function couplage(attendues: Objet[], observees: Objet[]): boolean {
+  if (attendues.length !== observees.length) return false;
+  const prises = observees.map(() => false);
+  const placer = (i: number): boolean => {
+    if (i === attendues.length) return true;
+    for (let j = 0; j < observees.length; j += 1) {
+      if (prises[j] || !tentativeConvient(attendues[i]!, observees[j]!)) continue;
+      prises[j] = true;
+      if (placer(i + 1)) return true;
+      prises[j] = false;
+    }
+    return false;
+  };
+  return placer(0);
+}
+
+const decrireTentative = (t: Objet) => `${t.service ?? '?'} ${t.operation ?? '?'}${t.status !== undefined ? ` ${t.status}` : ''}${t.timeout ? ' délai dépassé' : ''}${t.outcome ? ` (${t.outcome})` : ''}`;
+
 function motifs(probleme: Objet | null): string[] {
   const erreurs: Objet[] = Array.isArray(probleme?.errors) ? probleme.errors : [];
   return [...new Set([probleme?.code, ...erreurs.map((e) => e.code), ...erreurs.flatMap((e) => (e.rule ? [e.rule, String(e.rule).split(':').pop()] : []))].filter(Boolean))] as string[];
@@ -156,10 +193,14 @@ export class Joueur {
   private persona: string | null = null;
   private metas = new Map<string, Objet>();
   private reponses: Reponse[] = [];
-  private reperes = { notifications: 0, evenements: 0, echecs: 0 };
+  private reperes = { notifications: 0, evenements: 0, echecs: 0, appels: 0 };
   private rang = 0;
   private readonly fuseau: string;
   private readonly personaDe: Map<string, string>;
+  /** Le modèle déclare des services : le journal des appels sortants est lu (une cible sans services n'a pas à le servir). */
+  private readonly avecAppels: boolean;
+  /** Le modèle a des minuteurs ou des services : une attente se fait en un seul passage (docs/execution.md, « Passage à l'essai »). */
+  private readonly passageIndivisible: boolean;
 
   constructor(
     private readonly page: Page,
@@ -171,6 +212,8 @@ export class Joueur {
   ) {
     this.fuseau = modele.app.locale?.timezone ?? 'UTC';
     this.personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [(p as Objet).login ?? id, id]));
+    this.avecAppels = Object.keys(modele.services ?? {}).length > 0;
+    this.passageIndivisible = this.avecAppels || (modele.timers ?? []).length > 0;
     page.on('response', (r) => {
       const methode = r.request().method();
       const url = new URL(r.url()).pathname;
@@ -206,7 +249,7 @@ export class Joueur {
     return r.corps ?? {};
   }
 
-  private async nouveaux(journal: 'notifications' | 'evenements' | 'echecs'): Promise<Objet[]> {
+  private async nouveaux(journal: 'notifications' | 'evenements' | 'echecs' | 'appels'): Promise<Objet[]> {
     const lu = await this.exiger('GET', `/api/essai/${journal}`, { requete: { depuis: this.reperes[journal] } }, `journal ${journal}`);
     this.reperes[journal] = lu.total;
     return lu.items as Objet[];
@@ -274,9 +317,11 @@ export class Joueur {
   // ---------------------------------------------------------------- gestes
 
   async preparer(scenario: Scenario): Promise<void> {
-    const depart = await this.exiger('POST', '/api/essai/reinitialiser', { corps: { clock: scenario.at ?? this.essai.clock ?? undefined, given: scenario.given ?? [] } }, 'mise en place du jeu d\'essai');
+    // services : simulations propres au scénario (docs/scenarios.md), qui remplacent celles du jeu d'essai.
+    const depart = await this.exiger('POST', '/api/essai/reinitialiser', { corps: { clock: scenario.at ?? this.essai.clock ?? undefined, given: scenario.given ?? [], services: scenario.services } }, 'mise en place du jeu d\'essai');
     for (const [nom, c] of Object.entries(depart.refs ?? {})) this.noms.set(nom, c as Instance);
     for (const journal of ['notifications', 'evenements', 'echecs'] as const) await this.nouveaux(journal);
+    if (this.avecAppels) await this.nouveaux('appels');
   }
 
   /** Prend la place d'un persona : écran de connexion la première fois, barre du mode essai ensuite. */
@@ -1130,6 +1175,13 @@ export class Joueur {
       await this.parApi({ wait: duree }, 'durée que la barre du mode essai ne propose pas');
       return;
     }
+    // Avancer par la barre découpe l'attente en plusieurs passages (« + 1 jour », puis « + 1 heure ») : avec
+    // des minuteurs, chaque passage traite les échéances à son propre instant, ce qui n'est pas l'attente
+    // du scénario. Un seul appel à l'horloge, comme l'exécuteur de référence.
+    if (this.passageIndivisible) {
+      await this.parApi({ wait: duree }, 'attente en un seul passage (minuteurs ou appels sortants) : la barre la découperait');
+      return;
+    }
     const horloge = this.page.locator('.df-essai-horloge');
     const avancer = async (bouton: string, fois: number) => {
       for (let i = 0; i < fois; i += 1) {
@@ -1423,7 +1475,16 @@ export class Joueur {
     const emis = (await this.nouveaux('evenements')).map((ev) => ev.event as string);
     const produites = await this.nouveaux('notifications');
     const echecs = await this.nouveaux('echecs');
-    expect(echecs.map((e) => `${e.subscription} : ${e.message}`), 'réactions en échec').toEqual([]);
+    const tentatives = this.avecAppels ? await this.nouveaux('appels') : [];
+    expect(echecs.map((e) => `${e.timer ?? e.subscription} : ${e.message}`), 'réactions en échec').toEqual([]);
+    if (x.called) {
+      const attendues = x.called as Objet[];
+      expect(couplage(attendues, tentatives), `tentatives d'appel attendues : ${attendues.map(decrireTentative).join(', ') || 'aucune'} ; faites : ${tentatives.map(decrireTentative).join(', ') || 'aucune'}`).toBe(true);
+      this.note('called', 'api', 'les appels sortants n\'ont pas d\'écran (journal /api/essai/appels)');
+    } else {
+      // Une tentative failed fait échouer l'étape, sauf si l'étape porte called (docs/scenarios.md).
+      expect(tentatives.filter((t) => t.outcome === 'failed').map(decrireTentative), 'appels en échec définitif').toEqual([]);
+    }
     if (x.emitted) {
       const reels = etape.emit ? emis.slice(1) : emis;
       expect([...reels].sort(), 'événements émis').toEqual([...(x.emitted as string[])].sort());
