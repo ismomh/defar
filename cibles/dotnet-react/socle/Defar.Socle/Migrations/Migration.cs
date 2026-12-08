@@ -9,11 +9,7 @@ namespace Defar.Socle.Migrations;
 /// Bilan d'une migration écrite : le script, le nombre d'instructions appliquées d'office, et ce qui reste à
 /// décider (une ligne par décision, le SQL proposé figurant en commentaire dans le script).
 /// </summary>
-public sealed record BilanMigration(bool Ecrite, string Sql, int Automatiques, IReadOnlyList<string> ADecider)
-{
-    /// <summary>Version des tables du système que la migration laisse dans la base (<see cref="SchemaSql.VersionSysteme"/>).</summary>
-    public int Systeme { get; init; } = SchemaSql.VersionSysteme;
-}
+public sealed record BilanMigration(bool Ecrite, string Sql, int Automatiques, IReadOnlyList<string> ADecider);
 
 /// <summary>
 /// Migrations de la base écrites depuis le modèle (docs/cibles/spring-react.md, « Migrations », reprise par
@@ -23,40 +19,20 @@ public sealed record BilanMigration(bool Ecrite, string Sql, int Automatiques, I
 /// détruire ou refuser des données (dont un index unique posé sur une colonne qui existait) reste en commentaire <c>-- À DÉCIDER : …</c> avec le SQL proposé, pour qu'un
 /// humain le tranche en éditant la migration avant de la livrer (l'exécutant refuse une migration non tranchée).
 /// </summary>
-public static partial class Migration
+public static class Migration
 {
-    /// <summary>Début de la ligne d'en-tête qui donne la version des tables du système (« -- Tables du système : version 2. »).</summary>
-    public const string EnteteSysteme = "Tables du système : version";
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"^--\s*Tables du système : version ([0-9]+)\.?\s*$", System.Text.RegularExpressions.RegexOptions.Multiline)]
-    private static partial System.Text.RegularExpressions.Regex MotifSysteme();
-
-    /// <summary>
-    /// Version des tables du système qu'une migration dit avoir mises dans la base (ligne d'en-tête) ; 1 si elle ne le dit
-    /// pas (migration écrite avant le 7 décembre 2026).
-    /// </summary>
-    public static int VersionSystemeDe(string sql)
-    {
-        var m = MotifSysteme().Match(sql.Normalize(NormalizationForm.FormC));
-        return m.Success && int.TryParse(m.Groups[1].Value, out var v) ? v : 1;
-    }
-
     /// <summary>Migration initiale : le schéma complet du modèle (<see cref="SchemaSql.Script(ModeleResolu)"/>).</summary>
     public static BilanMigration Initiale(ModeleResolu modele)
     {
         var instructions = SchemaSql.Instructions(modele);
-        var sql = Entete(modele, "initiale", SchemaSql.VersionSysteme) + string.Concat(instructions.Select(i => i + ";\n"));
+        var sql = Entete(modele, "initiale") + string.Concat(instructions.Select(i => i + ";\n"));
         return new BilanMigration(true, sql, instructions.Count, []);
     }
 
-    /// <summary>
-    /// Migration d'un modèle au suivant ; <see cref="BilanMigration.Ecrite"/> est faux si le schéma ne change pas.
-    /// <paramref name="systemeAncien"/> : version des tables du système de la base (en-tête de la dernière migration) ; une
-    /// version plus ancienne que celle du socle fait ajouter les tables qui manquent, même si le modèle n'a pas changé.
-    /// </summary>
-    public static BilanMigration Suivante(ModeleResolu ancien, ModeleResolu nouveau, int systemeAncien = SchemaSql.VersionSysteme)
+    /// <summary>Migration d'un modèle au suivant ; <see cref="BilanMigration.Ecrite"/> est faux si le schéma ne change pas.</summary>
+    public static BilanMigration Suivante(ModeleResolu ancien, ModeleResolu nouveau)
     {
-        var avant = SchemaSql.Schema(ancien, systemeAncien);
+        var avant = SchemaSql.Schema(ancien);
         var apres = SchemaSql.Schema(nouveau);
         var tables = new List<string>();
         var colonnes = new List<string>();
@@ -89,7 +65,7 @@ public static partial class Migration
         var automatiques = tables.Concat(colonnes).Concat(index).Concat(cles).ToList();
         if (automatiques.Count == 0 && decisions.Count == 0) return new BilanMigration(false, "", 0, []);
 
-        var sb = new StringBuilder(Entete(nouveau, $"suivante (depuis la version {ancien.App.Version ?? "?"})", systemeAncien));
+        var sb = new StringBuilder(Entete(nouveau, $"suivante (depuis la version {ancien.App.Version ?? "?"})"));
         foreach (var instruction in automatiques) sb.Append(instruction).Append(";\n");
         foreach (var (raison, sql) in decisions)
         {
@@ -209,12 +185,10 @@ public static partial class Migration
             cles.Add(SchemaSql.CreationCle(apres.Nom, k));
     }
 
-    private static string Entete(ModeleResolu modele, string nature, int systemeAncien) =>
+    private static string Entete(ModeleResolu modele, string nature) =>
         $"-- Migration {nature} de « {modele.App.Name} » {modele.App.Version ?? ""}\n" +
         "-- Écrite par le socle dotnet-react depuis le modèle résolu (Defar.Socle.Migrations) : ne pas modifier, sauf pour\n" +
-        "-- trancher une ligne « À DÉCIDER » avant de livrer.\n" +
-        (systemeAncien == SchemaSql.VersionSysteme ? "" : $"-- Tables du système mises à jour depuis la version {systemeAncien}.\n") +
-        $"-- {EnteteSysteme} {SchemaSql.VersionSysteme}.\n";
+        "-- trancher une ligne « À DÉCIDER » avant de livrer.\n";
 
     private static string G(string identifiant) => NomsSql.Guillemets(identifiant);
 }

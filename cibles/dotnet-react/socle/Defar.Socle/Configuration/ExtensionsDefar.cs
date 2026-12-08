@@ -62,25 +62,6 @@ public sealed class OptionsDefar
 
     /// <summary>Production : personnes connues de l'annuaire avant de s'être présentées (<c>Defar:Annuaire</c>).</summary>
     public List<PersonneConfiguree> Annuaire { get; set; } = [];
-
-    /// <summary>
-    /// Production : délai avant de réécrire dans l'annuaire une personne inchangée (<c>Defar:AnnuaireRafraichissement</c>, à
-    /// défaut <c>DEFAR_ANNUAIRE_RAFRAICHISSEMENT</c> ; <c>5m</c> par défaut).
-    /// </summary>
-    public string? AnnuaireRafraichissement { get; set; }
-
-    /// <summary>
-    /// Production : durée après la dernière connexion au-delà de laquelle une personne est oubliée de l'annuaire
-    /// (<c>Defar:AnnuaireConservation</c>, à défaut <c>DEFAR_ANNUAIRE_CONSERVATION</c> ; sans limite par défaut).
-    /// </summary>
-    public string? AnnuaireConservation { get; set; }
-
-    /// <summary>
-    /// Adresse publique de l'application (<c>Defar:AdressePublique</c>, à défaut <c>DEFAR_ADRESSE_PUBLIQUE</c>,
-    /// <c>https://…</c>) : ressource des métadonnées RFC 9728 et adresse qu'en donne <c>WWW-Authenticate</c>. Sans elle,
-    /// elles sont déduites de la requête.
-    /// </summary>
-    public string? AdressePublique { get; set; }
 }
 
 /// <summary>Le socle d'une application démarrée : moteur de données, mode essai s'il est actif, routeur de l'API.</summary>
@@ -117,9 +98,6 @@ public static class ExtensionsDefar
         options.Oidc.ClientId ??= Variable("DEFAR_OIDC_CLIENT_ID");
         options.Oidc.Audiences ??= Variable("DEFAR_OIDC_AUDIENCES");
         options.Oidc.Tolerance ??= Variable("DEFAR_OIDC_TOLERANCE");
-        options.AnnuaireRafraichissement ??= Variable("DEFAR_ANNUAIRE_RAFRAICHISSEMENT");
-        options.AnnuaireConservation ??= Variable("DEFAR_ANNUAIRE_CONSERVATION");
-        options.AdressePublique ??= Variable("DEFAR_ADRESSE_PUBLIQUE");
         if (Variable("DEFAR_OIDC_SCOPE") is { Length: > 0 } portee && builder.Configuration["Defar:Oidc:Scope"] is null) options.Oidc.Scope = portee;
         configurer?.Invoke(options);
         var essai = builder.Environment.IsEnvironment(EnvironnementEssai);
@@ -134,18 +112,17 @@ public static class ExtensionsDefar
         }
         if (string.IsNullOrWhiteSpace(options.ChaineConnexion))
             throw new InvalidOperationException("chaîne de connexion absente : ConnectionStrings:Defar ou DEFAR_PG");
-        var reglagesAnnuaire = ReglagesAnnuaire.Lire(options.AnnuaireRafraichissement, options.AnnuaireConservation);
         var oidc = !essai && !string.IsNullOrWhiteSpace(options.Oidc.Emetteur);
         if (!essai && !oidc && !builder.Configuration.GetValue<bool>("Defar:SansAuthentification"))
             throw new InvalidOperationException(
                 "émetteur OIDC absent (DEFAR_OIDC_ISSUER ou Defar:Oidc:Emetteur) : hors essai, les appels s'authentifient par un jeton porteur");
+        if (oidc) AuthentificationOidc.Configurer(builder.Services, options.Oidc);
+
         var dossier = Path.IsPathRooted(options.Dossier) ? options.Dossier : Path.Combine(builder.Environment.ContentRootPath, options.Dossier);
         var texteModele = File.ReadAllText(Path.Combine(dossier, "modele.json"));
         var source = JsonNode.Parse(texteModele)!.AsObject();
         var modele = ChargeurModele.Charger(texteModele);
         JsonObject? jeuEssai = essai ? JsonNode.Parse(File.ReadAllText(Path.Combine(dossier, "essai.json")))!.AsObject() : null;
-        if (oidc) AuthentificationOidc.Configurer(builder.Services, options.Oidc, modele.App.Name);
-
 
         var services = builder.Services;
         services.AddSingleton(options);
@@ -163,11 +140,8 @@ public static class ExtensionsDefar
         });
         services.AddSingleton(provider =>
         {
-            var magasin = new Magasin(modele, provider.GetRequiredService<NpgsqlDataSource>());
-            var horloge = new Horloge();
-            // À l'essai, l'annuaire est celui des personas (en mémoire) ; en production, la table defar_utilisateur.
-            var annuaire = essai ? new Annuaire() : new AnnuairePersistant(magasin, horloge, reglagesAnnuaire);
-            var moteur = new MoteurDonnees(modele, magasin, provider.GetRequiredService<RegistreIlots>(), annuaire, horloge);
+            var moteur = new MoteurDonnees(modele, new Magasin(modele, provider.GetRequiredService<NpgsqlDataSource>()),
+                provider.GetRequiredService<RegistreIlots>());
             MoteurProcessus.Installer(moteur);
             if (!essai)
                 foreach (var personne in options.Annuaire.Where(p => p.Login.Length > 0))
@@ -185,8 +159,7 @@ public static class ExtensionsDefar
             var api = new ApiDefar(moteur, source, essai, publication);
             if (jeuEssai is null)
                 return new ApplicationDefar(moteur, null,
-                    ApiDefar.Routeur(api, oidc ? new AuthentificationOidc(moteur, AuthentificationOidc.AdresseDesMetadonnees(options.AdressePublique))
-                        : new SansAuthentification(), essai: false));
+                    ApiDefar.Routeur(api, oidc ? new AuthentificationOidc(moteur) : new SansAuthentification(), essai: false));
             var modeEssai = new ModeEssai(moteur, jeuEssai);
             return new ApplicationDefar(moteur, modeEssai, ApiDefar.Routeur(api, modeEssai, essai: true, modeEssai.Ajouter));
         });
@@ -215,11 +188,6 @@ public static class ExtensionsDefar
         var routeur = defar.Routeur;
         var oidc = defar.Oidc;
         var politique = essai ? null : PolitiqueDeContenu(options.Oidc.Emetteur);
-        var politiqueRetour = essai ? null : PolitiqueDeContenu(options.Oidc.Emetteur, encadrableParLApplication: true);
-        if (!essai && app.Services.GetRequiredService<MoteurDonnees>().Annuaire is AnnuairePersistant persistant)
-            journal.LogInformation("Annuaire : table « {Table} » ; {Declarees} personne(s) déclarée(s) ; rafraîchissement {Rafraichissement} ; conservation {Conservation}.",
-                SchemaSql.TableUtilisateurs, options.Annuaire.Count(p => p.Login.Length > 0), persistant.Reglages.Rafraichissement,
-                persistant.Reglages.Conservation?.ToString() ?? "sans limite");
 
         var origines = (options.CorsOrigines ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -227,12 +195,9 @@ public static class ExtensionsDefar
         {
             var entetes = contexte.Response.Headers;
             entetes["X-Content-Type-Options"] = "nosniff";
-            // Seul /oidc/retour (retour du fournisseur d'identité, aussi dans le cadre caché du renouvellement silencieux)
-            // peut être encadré, et par l'application seule ; toute autre réponse refuse l'encadrement (contrat-api.md).
-            var retour = string.Equals(contexte.Request.Path.Value, CheminRetourOidc, StringComparison.Ordinal);
-            entetes["X-Frame-Options"] = retour && !essai ? "SAMEORIGIN" : "DENY";
+            entetes["X-Frame-Options"] = "DENY";
             entetes["Referrer-Policy"] = "same-origin";
-            if (politique is not null) entetes["Content-Security-Policy"] = retour ? politiqueRetour! : politique;
+            if (politique is not null) entetes["Content-Security-Policy"] = politique;
             if (contexte.Request.IsHttps) entetes["Strict-Transport-Security"] = "max-age=31536000";
             // CORS : ouvert en essai (l'origine reçue, sinon *), fermé hors essai sauf origines déclarées.
             var origine = contexte.Request.Headers.Origin.FirstOrDefault();
@@ -258,15 +223,6 @@ public static class ExtensionsDefar
             app.UseDefaultFiles();
             app.UseStaticFiles();
         }
-        if (oidc)
-        {
-            // Métadonnées de la ressource protégée (RFC 9728) : la ressource est l'adresse publique configurée ; sans elle,
-            // l'origine de la requête (que l'appelant peut choisir : DEFAR_ADRESSE_PUBLIQUE est recommandée).
-            var adresse = string.IsNullOrWhiteSpace(options.AdressePublique) ? null : options.AdressePublique.Trim().TrimEnd('/');
-            app.MapMethods(AuthentificationOidc.CheminMetadonnees, [HttpMethods.Get, HttpMethods.Head], (HttpContext contexte) =>
-                Results.Text(AuthentificationOidc.Metadonnees(adresse ?? $"{contexte.Request.Scheme}://{contexte.Request.Host}",
-                    options.Oidc.Emetteur!, modele.App.Name).ToJsonString(), "application/json"));
-        }
         app.Map("/api/{**reste}", (HttpContext contexte) => Servir(routeur, contexte, oidc));
         app.Map("/sante", (HttpContext contexte) => Servir(routeur, contexte, oidc));
         if (interfaceWeb) app.MapFallbackToFile("{*chemin:nonfile}", "index.html");
@@ -283,44 +239,27 @@ public static class ExtensionsDefar
     /// </summary>
     public static void PreparerBase(ModeleResolu modele, OptionsDefar options, string racine, ILogger journal)
     {
-        IReadOnlyList<int> futures = [];
         if (options.AppliquerMigrations)
         {
             var dossier = Path.IsPathRooted(options.Migrations) ? options.Migrations : Path.Combine(racine, options.Migrations);
-            var faites = ExecutantMigrations.Appliquer(options.ChaineConnexion!, options.Schema, dossier, out futures);
+            var faites = ExecutantMigrations.Appliquer(options.ChaineConnexion!, options.Schema, dossier);
             if (faites.Count > 0) journal.LogInformation("Migrations appliquées : {Migrations}.", string.Join(", ", faites));
             else journal.LogInformation("Aucune migration en attente.");
         }
-        // Retour en arrière : la base a été migrée par une version plus récente de l'application.
-        var plusRecente = futures.Count == 0 ? null
-            : $"la base a été migrée par une version plus récente de l'application (migration(s) {string.Join(", ", futures.Select(v => $"V{v}"))} " +
-              "appliquée(s), absente(s) de cette version)";
-        if (plusRecente is not null) journal.LogWarning("Base : {Avertissement}.", plusRecente);
         if (!options.VerifierBase) return;
         var verification = VerificationBase.Verifier(options.ChaineConnexion!, options.Schema, modele);
         foreach (var avertissement in verification.Avertissements) journal.LogWarning("Base : {Avertissement}.", avertissement);
         if (!verification.Conforme)
-            throw new ErreurMigration(
-                (plusRecente is null ? "" : $"{plusRecente} : redéployez la version qui l'a migrée, ou restaurez la sauvegarde prise avant ces " +
-                    "migrations ; n'écrivez pas de migration pour cela.\n") +
-                $"la base ne correspond pas au modèle ({verification.Ecarts.Count} écart(s)) :\n- {string.Join("\n- ", verification.Ecarts)}");
+            throw new ErreurMigration($"la base ne correspond pas au modèle ({verification.Ecarts.Count} écart(s)) :\n- {string.Join("\n- ", verification.Ecarts)}");
         journal.LogInformation("Base conforme au modèle (schéma « {Schema} »).", options.Schema);
     }
 
-    /// <summary>Route du client web où revient le fournisseur d'identité (contrat-api.md, « Authentification »).</summary>
-    public const string CheminRetourOidc = "/oidc/retour";
-
-    /// <summary>
-    /// Politique de contenu de la production : tout de l'origine de l'application, et l'origine du fournisseur d'identité
-    /// (<c>connect-src</c>, <c>frame-src 'self' &lt;émetteur&gt;</c>, <c>form-action</c>). Aucun encadrement
-    /// (<c>frame-ancestors 'none'</c>), sauf pour <c>/oidc/retour</c>, encadrable par l'application seule (<c>'self'</c>).
-    /// </summary>
-    public static string PolitiqueDeContenu(string? emetteur, bool encadrableParLApplication = false)
+    /// <summary>Politique de contenu de la production : tout de l'origine de l'application, et l'origine du fournisseur d'identité.</summary>
+    public static string PolitiqueDeContenu(string? emetteur)
     {
         var fournisseur = Uri.TryCreate(emetteur, UriKind.Absolute, out var uri) ? $" {uri.GetLeftPart(UriPartial.Authority)}" : "";
-        var ancetres = encadrableParLApplication ? "'self'" : "'none'";
         return $"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
-               $"connect-src 'self'{fournisseur}; frame-src 'self'{fournisseur}; form-action 'self'{fournisseur}; frame-ancestors {ancetres}; base-uri 'self'; object-src 'none'";
+               $"connect-src 'self'{fournisseur}; frame-src 'self'{fournisseur}; form-action 'self'{fournisseur}; frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
     }
 
     /// <summary>Mode essai : supprime et recrée le schéma PostgreSQL de l'application d'après le modèle.</summary>

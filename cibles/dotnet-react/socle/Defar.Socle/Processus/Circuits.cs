@@ -23,33 +23,7 @@ internal sealed class EtapeStockee
     public int Relances { get; set; }
     public bool Escaladee { get; set; }
 
-    /// <summary>
-    /// Approbateurs désignés <b>seulement</b> par un rôle de module (<c>approver: { role }</c>, <c>escalateTo: { role }</c>) →
-    /// ces rôles : ils ne décident que si la session de la requête porte encore l'un d'eux (docs/execution.md, « Approbateur
-    /// désigné par rôle »). Un approbateur absent de cette table (désigné par personne ou par règle, ou étape rangée avant
-    /// cette règle) reste acquis.
-    /// </summary>
-    public Dictionary<string, List<string>> ParRole { get; set; } = new(StringComparer.Ordinal);
-
     public bool EnAttente => Statut == "pending";
-
-    /// <summary>L'utilisateur de la session est approbateur de cette étape (désignation par rôle : rôle encore porté).</summary>
-    public bool Designe(Session session) =>
-        session.Login is { } login && Approbateurs.Contains(login)
-        && (!ParRole.TryGetValue(login, out var roles) || roles.Any(session.RolesModule.Contains));
-
-    /// <summary>Ajoute des approbateurs ; <paramref name="role"/> : ceux-ci sont désignés par ce rôle de module (sinon, acquis).</summary>
-    public void Designer(IEnumerable<string> logins, string? role)
-    {
-        foreach (var login in logins)
-        {
-            var nouveau = !Approbateurs.Contains(login);
-            if (nouveau) Approbateurs.Add(login);
-            if (role is null) ParRole.Remove(login);
-            else if (nouveau) ParRole[login] = [role];
-            else if (ParRole.TryGetValue(login, out var roles) && !roles.Contains(role)) roles.Add(role);
-        }
-    }
     public bool Decidee => Statut is "approved" or "skipped" or "rejected" or "cancelled";
 
     public JsonObject VersJson() => new()
@@ -61,8 +35,6 @@ internal sealed class EtapeStockee
         ["le"] = Le is { } l ? Temps.EcrireInstant(l) : null,
         ["relances"] = Relances,
         ["escaladee"] = Escaladee,
-        ["parRole"] = new JsonObject(ParRole.OrderBy(p => p.Key, StringComparer.Ordinal)
-            .Select(p => KeyValuePair.Create(p.Key, (JsonNode?)new JsonArray(p.Value.Select(r => (JsonNode)r).ToArray())))),
     };
 
     public static EtapeStockee DepuisJson(JsonObject o) => new()
@@ -74,8 +46,6 @@ internal sealed class EtapeStockee
         Le = o["le"]?.GetValue<string>() is { } le ? Temps.LireInstant(le, DateTimeZone.Utc) : null,
         Relances = o["relances"]?.GetValue<int>() ?? 0,
         Escaladee = o["escaladee"]?.GetValue<bool>() ?? false,
-        ParRole = (o["parRole"] as JsonObject ?? []).ToDictionary(p => p.Key,
-            p => (p.Value as JsonArray ?? []).Select(r => r!.GetValue<string>()).ToList(), StringComparer.Ordinal),
     };
 }
 
@@ -102,8 +72,8 @@ internal sealed class CircuitStocke
 
     public bool Ouvert => Statut == "open";
 
-    /// <summary>L'utilisateur de la session est approbateur d'une étape en attente (désignation par rôle : rôle encore porté).</summary>
-    public bool Attend(Session session) => !session.EstSysteme && Etapes.Any(e => e.EnAttente && e.Designe(session));
+    /// <summary>L'utilisateur est approbateur d'une étape en attente.</summary>
+    public bool Attend(string? login) => login is not null && Etapes.Any(e => e.EnAttente && e.Approbateurs.Contains(login));
 }
 
 /// <summary>Lecture et écriture des circuits dans <c>defar_approbation</c> (transaction courante du magasin).</summary>

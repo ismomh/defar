@@ -54,18 +54,8 @@ public static partial class ExecutantMigrations
     }
 
     /// <summary>Applique les migrations en attente ; rend les noms des fichiers appliqués.</summary>
-    public static IReadOnlyList<string> Appliquer(string chaineConnexion, string schema, string dossier) =>
-        Appliquer(chaineConnexion, schema, dossier, out _);
-
-    /// <summary>
-    /// Applique les migrations en attente ; rend les noms des fichiers appliqués, et dans <paramref name="futures"/> les
-    /// migrations appliquées à la base qui sont toutes plus récentes que la dernière du dossier : la base a été migrée par
-    /// une version plus récente de l'application (retour en arrière). Ce n'est pas un refus en soi : la vérification de
-    /// la base dit ensuite si cette version peut la servir.
-    /// </summary>
-    public static IReadOnlyList<string> Appliquer(string chaineConnexion, string schema, string dossier, out IReadOnlyList<int> futures)
+    public static IReadOnlyList<string> Appliquer(string chaineConnexion, string schema, string dossier)
     {
-        futures = [];
         var fichiers = Lister(dossier);
         using var connexion = new NpgsqlConnection(chaineConnexion);
         connexion.Open();
@@ -84,12 +74,8 @@ public static partial class ExecutantMigrations
                 while (lignes.Read()) appliquees[lignes.GetInt32(0)] = lignes.GetString(1);
 
             var connues = fichiers.Select(f => f.Version).ToHashSet();
-            var plusRecente = fichiers.Count == 0 ? 0 : fichiers.Max(f => f.Version);
-            var inconnues = appliquees.Keys.Where(v => !connues.Contains(v)).Order().ToList();
-            if (inconnues.Count > 0 && inconnues.All(v => v > plusRecente) && fichiers.All(f => appliquees.ContainsKey(f.Version)))
-                futures = inconnues;
-            else
-                foreach (var version in inconnues)
+            foreach (var version in appliquees.Keys.Order())
+                if (!connues.Contains(version))
                     throw new ErreurMigration($"la migration V{version} a été appliquée à la base mais n'est pas dans le dossier {dossier}");
             var derniere = appliquees.Count == 0 ? 0 : appliquees.Keys.Max();
             var faites = new List<string>();

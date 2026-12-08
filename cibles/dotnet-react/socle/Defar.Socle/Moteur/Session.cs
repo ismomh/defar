@@ -36,60 +36,32 @@ public sealed record Session(
 public sealed record PersonneAnnuaire(string Login, string Libelle, IReadOnlyList<string> Roles);
 
 /// <summary>
-/// Annuaire des utilisateurs connus du socle (contrat-api.md, « Authentification ») : les personas en mode essai, les
-/// personnes déclarées par la configuration et les utilisateurs déjà présentés en production. Il sert le libellé d'un
-/// identifiant de connexion sans fiche, et les membres d'un rôle (<c>roleMembers</c>, approbateurs <c>{ role }</c>,
-/// destinataires par rôle). Cette classe le tient en mémoire de l'instance (essai, tests) ;
-/// <see cref="AnnuairePersistant"/> le range dans la base (production).
+/// Annuaire des utilisateurs connus du socle : les personas en mode essai, les utilisateurs déjà vus (et ceux de
+/// la configuration) en production. Il sert le libellé d'un identifiant de connexion sans fiche, et les membres
+/// d'un rôle (<c>roleMembers</c>, destinataires par rôle).
 /// </summary>
-public class Annuaire
+public sealed class Annuaire
 {
     private readonly Dictionary<string, PersonneAnnuaire> personnes = new(StringComparer.Ordinal);
     private readonly Lock verrou = new();
 
-    /// <summary>Inscrit une personne connue d'avance : persona du jeu d'essai, personne déclarée par la configuration.</summary>
     public void Inscrire(PersonneAnnuaire personne)
     {
         lock (verrou) personnes[personne.Login] = personne;
     }
 
-    /// <summary>
-    /// Un utilisateur s'est présenté avec un jeton valide (libellé <c>name</c>, rôles de l'application retenus) : inscrit ou
-    /// mis à jour. Sans rôle de l'application, il n'est pas inscrit ; s'il l'était, ses rôles sont vidés.
-    /// </summary>
-    public virtual void Presenter(PersonneAnnuaire personne)
-    {
-        lock (verrou)
-        {
-            if (personne.Roles.Count > 0 || personnes.ContainsKey(personne.Login)) personnes[personne.Login] = personne;
-        }
-    }
-
-    /// <summary>Personne déclarée ou inscrite en mémoire.</summary>
-    protected PersonneAnnuaire? Declaree(string login)
+    public PersonneAnnuaire? Trouver(string login)
     {
         lock (verrou) return personnes.GetValueOrDefault(login);
     }
 
-    /// <summary>Personnes déclarées ou inscrites en mémoire, triées par identifiant de connexion.</summary>
-    protected IReadOnlyList<PersonneAnnuaire> Declarees()
+    /// <summary>Personnes inscrites, triées par identifiant de connexion.</summary>
+    public IReadOnlyList<PersonneAnnuaire> Personnes()
     {
         lock (verrou) return personnes.Values.OrderBy(p => p.Login, StringComparer.Ordinal).ToList();
     }
 
-    public virtual PersonneAnnuaire? Trouver(string login) => Declaree(login);
-
-    /// <summary>Personnes connues, triées par identifiant de connexion.</summary>
-    public virtual IReadOnlyList<PersonneAnnuaire> Personnes() => Declarees();
-
-    /// <summary>
-    /// Membres d'un rôle de module : les personnes dont un rôle applicatif l'inclut (<c>includes</c> du modèle), triées
-    /// par identifiant de connexion.
-    /// </summary>
-    public virtual IReadOnlyList<PersonneAnnuaire> Membres(ModeleResolu modele, string roleModule) =>
-        Personnes().Where(p => p.Roles.Any(r => modele.Roles.TryGetValue(r, out var role) && role.Includes.Contains(roleModule))).ToList();
-
-    public virtual void Vider()
+    public void Vider()
     {
         lock (verrou) personnes.Clear();
     }

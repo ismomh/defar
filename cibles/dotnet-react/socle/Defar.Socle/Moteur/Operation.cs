@@ -74,20 +74,7 @@ public sealed class Operation
 
     /// <summary>Libellé d'un identifiant de connexion : affichage de sa fiche, à défaut l'annuaire, à défaut l'identifiant.</summary>
     public string Libelle(string login) =>
-        ParLogin(login)?["_display"] as string ?? DansLAnnuaire(login)?.Libelle ?? login;
-
-    /// <summary>
-    /// Personne de l'annuaire, lue une fois par opération (en production, dans la base et dans la transaction de
-    /// l'opération) ; <c>null</c> : inconnue.
-    /// </summary>
-    public PersonneAnnuaire? DansLAnnuaire(string login)
-    {
-        var cle = $"annuaire:{login}";
-        if (Memo.TryGetValue(cle, out var connue)) return (PersonneAnnuaire?)connue;
-        var personne = Moteur.Annuaire.Trouver(login);
-        Memo[cle] = personne;
-        return personne;
-    }
+        ParLogin(login)?["_display"] as string ?? Moteur.Annuaire.Trouver(login)?.Libelle ?? login;
 
     /// <summary><c>{ login, label }</c> d'un auteur (<c>_audit</c>, approbateurs) ; <c>null</c> : le système.</summary>
     public Objet Personne(string? login) =>
@@ -259,8 +246,11 @@ public sealed class Operation
     private object? MembresDuRole(string role, ContexteEvaluation contexteAppel)
     {
         var membres = new List<object?>();
-        foreach (var personne in Moteur.Annuaire.Membres(Modele, role))
-            membres.Add((object?)ParLogin(personne.Login) ?? personne.Login);
+        foreach (var personne in Moteur.Annuaire.Personnes())
+        {
+            var rolesModule = Session.Utilisateur(Modele, personne.Login, personne.Libelle, personne.Roles).RolesModule;
+            if (rolesModule.Contains(role)) membres.Add((object?)ParLogin(personne.Login) ?? personne.Login);
+        }
         return membres;
     }
 

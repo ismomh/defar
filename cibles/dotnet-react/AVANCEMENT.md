@@ -1,5 +1,13 @@
 # Cible dotnet-react : avancement
 
+> **En pause depuis le 8 décembre 2026**, à la demande du porteur : on y reviendra quand plusieurs autres aspects
+> auront avancé. L'état du dépôt est le dernier état vérifié (étapes 0 à 5 faites, 22/45/26 scénarios). Le portage
+> commencé le 8 décembre (annuaire persistant, approbateur rétrogradé, audience et émetteur exigés, compte
+> PostgreSQL restreint, trace des renommages consommée), coupé avant toute vérification, est rangé dans
+> [`reprise/`](reprise/README.md) et n'est pas appliqué. À la reprise : relire ce patch contre la spécification du
+> moment, puis le « Reste à faire » en fin de fichier. La spécification commune continue d'évoluer pendant la pause
+> (`spring-react` reste la cible de référence) : chaque écart à rattraper y est écrit.
+
 Passage de témoin entre les étapes du chantier (plan et décision : [`docs/cibles/seconde-cible.md`](../../docs/cibles/seconde-cible.md)).
 Chaque étape le lit d'abord et le tient à jour : ce qui est fait **et vérifié** (avec la commande), ce qui
 reste, les pièges, et les écarts de spécification réglés.

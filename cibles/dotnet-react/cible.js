@@ -13,7 +13,7 @@
 // outils/migrations, qui appelle Defar.Socle.Migrations), pour que le schéma n'ait qu'une définition.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,29 +167,12 @@ function ecrireMigrations({ historique, modeleResolu }) {
   if (existsSync(fichier)) throw new Error(`${fichier} existe déjà sans son modèle (V${numero}.modele.json) : historique des migrations incohérent`);
   const bilan = derniere === undefined
     ? outilMigrations(['initiale', modeleResolu, fichier])
-    : outilMigrations(['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier,
-      String(versionSystemeDe(historique, derniere))]);
+    : outilMigrations(['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier]);
   if (bilan.ecrite) copyFileSync(modeleResolu, join(historique, `V${numero}.modele.json`));
   const versions = readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
   // Les décisions en attente de tout l'historique, pas seulement de la migration écrite à l'instant : une migration
   // d'une fabrication précédente, encore non tranchée, arrêterait de même la production.
   return { fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: decisionsEnAttente(historique), versions };
-}
-
-/**
- * Version des tables du système que la migration V<numero> a mises dans la base : ligne d'en-tête
- * « -- Tables du système : version N. » (Defar.Socle.Migrations.Migration.EnteteSysteme), 1 sans elle (migration écrite
- * avant le 7 décembre 2026). Une base créée par un socle plus ancien reçoit ainsi les tables du système qui lui
- * manquent dans la migration suivante, même si le modèle n'a pas changé.
- * @param {string} historique dossier des migrations
- * @param {number} numero
- * @returns {number}
- */
-export function versionSystemeDe(historique, numero) {
-  const fichier = readdirSync(historique).find((f) => new RegExp(`^V${numero}__.*\\.sql$`).test(f));
-  if (!fichier) return 1;
-  const m = /^--\s*Tables du système : version (\d+)\.?\s*$/m.exec(readFileSync(join(historique, fichier), 'utf8').normalize('NFC'));
-  return m ? Number(m[1]) : 1;
 }
 
 /** Marque d'une décision en attente dans une migration (Defar.Socle.Migrations.ExecutantMigrations.MarqueADecider). */
@@ -316,10 +299,6 @@ const cible = {
       ecrire(fichier, rendre(gabarit(fichier), valeurs));
     }
     if (essai) ecrire('appsettings.Essai.json', rendre(gabarit('appsettings.Essai.json'), valeurs));
-    // Compte restreint de l'application dans la base du compose (ni superutilisateur, ni CREATEDB, ni CREATEROLE).
-    const compteBase = join('base', 'initdb', '10-compte-application.sh');
-    ecrire(compteBase, gabarit(compteBase));
-    chmodSync(join(sortie, compteBase), 0o755);
     ecrire('.gitignore', gabarit('gitignore'));
     ecrire('.dockerignore', 'bin/\nobj/\npublication/\n*.log\n');
 
