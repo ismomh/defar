@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fabrique.local/schemas/events/v1.json",
   "title": "Événements d'un module",
-  "description": "Faits métier signalés par le module (fichier events.json, à la racine du module). Un événement est visible du seul module par défaut, des autres modules du projet s'il figure dans exports.events de module.json, et des systèmes tiers s'il est marqué external. Il est émis par une action emit d'un workflow ou par le cycle de vie de son entité (lifecycle).",
+  "description": "Faits métier signalés par le module (fichier events.json, à la racine du module). Un événement est visible du seul module par défaut, des autres modules du projet s'il figure dans exports.events de module.json, et des systèmes tiers s'il est marqué external. Il est émis par une action emit d'un workflow, par le cycle de vie de son entité (lifecycle), par un minuteur ou par le résultat d'un appel sortant. Un événement sans entité (émis par un minuteur sans forEach, par exemple) n'a ni lifecycle, ni champ alimenté par from, ni ordre par entité.",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -28,10 +28,10 @@
         "label": { "type": "string", "minLength": 1 },
         "description": { "type": "string" },
         "version": { "description": "Version du contrat, à augmenter à chaque changement cassant de la charge utile.", "type": "integer", "minimum": 1 },
-        "entity": { "description": "Entité du module concernée.", "$ref": "../domain/v1.json#/$defs/typeName" },
+        "entity": { "description": "Entité du module concernée ; facultative (un événement de minuteur sans forEach n'en a pas).", "$ref": "../domain/v1.json#/$defs/typeName" },
         "external": { "description": "Publié vers des systèmes tiers (partenaires).", "type": "boolean" },
         "payload": {
-          "description": "Charge utile : champs typés (types du domaine), éventuellement alimentés depuis l'entité (from).",
+          "description": "Charge utile : champs typés (types du domaine), éventuellement alimentés depuis l'entité (from). Facultative (vide par défaut) ; si elle est donnée, au moins un champ.",
           "type": "object",
           "propertyNames": { "$ref": "../domain/v1.json#/$defs/memberName" },
           "additionalProperties": { "$ref": "#/$defs/field" },
@@ -68,8 +68,16 @@
           "additionalProperties": false
         }
       },
-      "required": ["version", "entity", "payload"],
-      "additionalProperties": false
+      "required": ["version"],
+      "additionalProperties": false,
+      "dependentRequired": { "lifecycle": ["entity"] },
+      "if": { "not": { "required": ["entity"] } },
+      "then": {
+        "properties": {
+          "payload": { "type": "object", "additionalProperties": { "type": "object", "properties": { "from": { "not": {}, "message": "un événement sans entité n'a pas de champ alimenté par from" } } } },
+          "delivery": { "type": "object", "properties": { "orderedByEntity": { "type": "boolean", "const": false, "message": "un événement sans entité ne peut pas être ordonné par entité" } } }
+        }
+      }
     },
     "field": {
       "type": "object",

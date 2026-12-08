@@ -1,0 +1,28 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "planification",
+  "label": "Planification",
+  "description": "Module du catalogue : type d'élément « job » (traitement planifié), traduit en minuteurs, primitive du noyau (docs/conception-primitives.md, section 7).",
+  "version": "1.0.0",
+  "elementTypes": {
+    "job": {
+      "label": "Traitement planifié",
+      "description": "À heure fixe, émet un événement du module, une fois ou une fois par enregistrement retenu par une règle filter ; les abonnements font le reste.",
+      "version": 1,
+      "schema": "schemas/job.schema.json",
+      "validator": "validators/job.js",
+      "resolver": "resolvers/job.js",
+      "references": [
+        {
+          "motif": "/forEach/entity",
+          "genre": "entite"
+        },
+        {
+          "motif": "/forEach/filter",
+          "genre": "regle",
+          "entite": "@/forEach/entity"
+        }
+      ]
+    }
+  }
+}

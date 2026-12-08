@@ -33,7 +33,7 @@
       "additionalProperties": false
     },
     "reaction": {
-      "description": "Une seule réaction : notification, création d'une instance (qui démarre son workflow), appel d'une API du module, ou réaction à développer.",
+      "description": "Une seule réaction : notification, création d'une instance (qui démarre son workflow), appel d'une API du module, transition réservée au système sur l'enregistrement de l'événement, appel sortant vers un service du module (mis en file, envoyé après la transaction), ou réaction à développer.",
       "type": "object",
       "minProperties": 1,
       "maxProperties": 1,
@@ -70,8 +70,67 @@
           "description": "API déclarée par une fonctionnalité du module.",
           "$ref": "../module/v1.json#/$defs/kebabName"
         },
+        "transition": {
+          "description": "Transition du workflow de l'entité de l'événement, franchie par le système sur l'enregistrement de l'événement (record), sans API ni contrôle de rôle. Exige un événement rattaché à une entité.",
+          "$ref": "../module/v1.json#/$defs/kebabName"
+        },
+        "callService": { "$ref": "#/$defs/callService" },
         "toImplement": { "description": "Réaction décrite en langage naturel, à développer.", "type": "string", "minLength": 1 }
       },
+      "additionalProperties": false
+    },
+    "operationId": {
+      "description": "Opération du contrat du service, désignée par son operationId.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$"
+    },
+    "eventName": {
+      "description": "Événement du module (nom au passé, en PascalCase).",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "message": "événement du module attendu, sans préfixe (ex. AbsenceDeclaree)"
+    },
+    "callService": {
+      "description": "Appel sortant vers un service du module (élément de type service). Mis en file dans la transaction de la réaction, envoyé ensuite, repris selon une table fixe ; son issue émet onSuccess ou onFailure.",
+      "type": "object",
+      "properties": {
+        "service": { "description": "Service du module : nom du fichier de l'élément service, sans .json.", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "operation": { "$ref": "#/$defs/operationId" },
+        "with": {
+          "description": "Une expression par paramètre de chemin, de requête ou propriété du corps, évaluée sur la charge utile de l'événement.",
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$" },
+          "additionalProperties": { "$ref": "../domain/v1.json#/$defs/jsonLogic" }
+        },
+        "onSuccess": {
+          "description": "Événement émis quand l'appel réussit (2xx) ; payload fait correspondre un champ de l'événement à un pointeur JSON dans le corps de la réponse (à défaut, la propriété de premier niveau de même nom).",
+          "type": "object",
+          "properties": {
+            "emit": { "$ref": "#/$defs/eventName" },
+            "payload": {
+              "type": "object",
+              "propertyNames": { "$ref": "../domain/v1.json#/$defs/memberName" },
+              "additionalProperties": {
+                "description": "Pointeur JSON (RFC 6901) dans le corps de la réponse.",
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)+$",
+                "message": "pointeur JSON attendu dans le corps de la réponse (ex. /reference)"
+              },
+              "minProperties": 1
+            }
+          },
+          "required": ["emit"],
+          "additionalProperties": false
+        },
+        "onFailure": {
+          "description": "Événement émis quand l'appel échoue définitivement ; sa charge utile est prise dans les valeurs de with de même nom.",
+          "type": "object",
+          "properties": { "emit": { "$ref": "#/$defs/eventName" } },
+          "required": ["emit"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["service", "operation"],
       "additionalProperties": false
     }
   }

@@ -139,9 +139,23 @@
       "properties": {
         "label": { "type": "string" },
         "description": { "type": "string" },
+        "version": {
+          "description": "Version courante du type (entier, 1 par défaut). Elle change quand un élément valide pour l'ancienne version ne l'est plus ; l'élément porte la sienne par son $schema (…/v<version>.json), et le $id du schéma du type se termine par v<version>.json (docs/types-elements.md, « Version d'un type »).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
         "schema": { "description": "URI ou chemin relatif du JSON Schema du type.", "type": "string", "minLength": 1 },
-        "editor": { "description": "Identifiant de l'éditeur graphique du type.", "type": "string" },
-        "validator": { "description": "Chemin relatif d'un module JavaScript qui vérifie les références des éléments de ce type (voir docs/types-elements.md).", "type": "string", "minLength": 1 },
+        "editor": { "description": "Identifiant de l'éditeur graphique du type (sans effet aujourd'hui).", "type": "string" },
+        "validator": { "description": "Chemin relatif d'un module JavaScript qui vérifie les références des éléments de ce type (voir docs/types-elements.md). Réservé aux modules du catalogue.", "$ref": "#/$defs/codePath" },
+        "resolver": { "description": "Chemin relatif du traducteur : module JavaScript dont la fonction par défaut, pure et synchrone, traduit un élément en primitives d'exécution (minuteurs, services, abonnements ; schemas/primitives.schema.json). Sans traducteur, les éléments sont recopiés dans la rubrique elements du modèle résolu. Réservé aux modules du catalogue.", "$ref": "#/$defs/codePath" },
+        "operations": { "description": "Chemin relatif du module JavaScript des opérations typées apportées par le type à l'outillage (assistant, studio). Réservé aux modules du catalogue.", "$ref": "#/$defs/codePath" },
+        "migrations": {
+          "description": "Migrations des éléments : clé = version atteinte (2, 3…), valeur = chemin relatif d'un module JavaScript dont la fonction par défaut, pure, fait passer un élément de la version précédente à celle-ci. Appliquées par une opération tracée de l'outillage, jamais à la résolution. Réservé aux modules du catalogue.",
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^([2-9]|[1-9][0-9]+)$", "message": "une migration est rangée sous la version qu'elle atteint : un entier à partir de 2" },
+          "additionalProperties": { "$ref": "#/$defs/codePath" }
+        },
         "references": {
           "description": "Où les éléments de ce type font référence aux entités, membres, rôles et règles du module, pour que l'outillage puisse les renommer (format décrit dans docs/edition.md).",
           "type": "array",
@@ -158,15 +172,22 @@
           }
         },
         "generators": {
-          "description": "Générateur par cible (ex. « jmix »).",
+          "description": "Obsolète (décision du 8 décembre 2026) : ce qui dit qu'une cible exécute un type est le socle (ses capacités), pas le module. Toléré, sans effet ; le validateur l'avertit (generators-obsolete) et il sera retiré.",
+          "deprecated": true,
           "type": "object",
           "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
           "additionalProperties": { "type": "string", "minLength": 1 },
           "minProperties": 1
         }
       },
-      "required": ["schema", "generators"],
+      "required": ["schema"],
       "additionalProperties": false
+    },
+    "codePath": {
+      "description": "Chemin relatif d'un module JavaScript, dans le dossier du module (ni chemin absolu, ni « .. »).",
+      "type": "string",
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(^|[/\\\\])\\.\\.([/\\\\]|$)).+\\.m?js$",
+      "message": "chemin relatif d'un fichier .js du module attendu (ni chemin absolu, ni « .. »)"
     }
   }
 }

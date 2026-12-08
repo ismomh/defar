@@ -68,6 +68,13 @@
           "description": "Scénario tenu à l'écart : il n'est pas montré à l'agent qui écrit une partie à implémenter, et sert à la vérifier.",
           "type": "boolean"
         },
+        "services": {
+          "description": "Réponses simulées propres au scénario, qui remplacent celles du jeu d'essai pour les opérations citées : par service (nom court, qualifié par le module du scénario, ou « module:service ») puis par opération.",
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$", "message": "service attendu sous la forme service ou module:service (ex. sirh)" },
+          "additionalProperties": { "$ref": "../trial/v1.json#/$defs/simulations" },
+          "minProperties": 1
+        },
         "given": {
           "description": "Données ajoutées au jeu d'essai avant la première étape.",
           "type": "array",
@@ -238,9 +245,27 @@
           "description": "Événements émis par l'action.",
           "type": "array",
           "items": { "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" }
+        },
+        "called": {
+          "description": "Ensemble exact (avec répétitions, ordre indifférent) des tentatives d'appel sortant faites pendant l'étape (journal /api/essai/appels) ; chaque tentative attendue ne compare que ce qu'elle cite, body par inclusion. [] : aucune tentative. Une tentative failed fait échouer l'étape, sauf si l'étape l'attend ici.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/calledAttempt" }
         }
       },
       "minProperties": 1,
+      "additionalProperties": false
+    },
+    "calledAttempt": {
+      "description": "Tentative d'appel attendue.",
+      "type": "object",
+      "properties": {
+        "service": { "description": "Service (nom court ou module:service).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "operation": { "$ref": "../subscriptions/v1.json#/$defs/operationId" },
+        "body": { "description": "Corps de la requête, comparé par inclusion." },
+        "status": { "description": "Code HTTP reçu ; null si le délai est dépassé ou le bail expiré.", "type": ["integer", "null"], "minimum": 100, "maximum": 599 },
+        "timeout": { "description": "La tentative a dépassé son délai.", "type": "boolean" },
+        "outcome": { "description": "Issue de la tentative.", "enum": ["succeeded", "retrying", "failed"] }
+      },
       "additionalProperties": false
     }
   }

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "integrations",
+  "label": "Intégrations",
+  "description": "Module du catalogue : type d'élément « service » (service externe appelé par l'application), traduit en service, primitive du noyau ; les appels sont faits par la réaction callService des abonnements (docs/conception-primitives.md, section 8).",
+  "version": "1.0.0",
+  "elementTypes": {
+    "service": {
+      "label": "Service externe",
+      "description": "Service appelé par l'application, décrit par un contrat OpenAPI 3.1 réduit rangé dans le module consommateur ; l'adresse et les secrets viennent de la configuration, jamais du modèle.",
+      "version": 1,
+      "schema": "schemas/service.schema.json",
+      "validator": "validators/service.js",
+      "resolver": "resolvers/service.js"
+    }
+  }
+}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
   "title": "Workflow (business-lifecycle)",
-  "description": "Type d'élément « workflow » fourni par le module business-lifecycle : machine à états attachée à une entité, transitions et circuits d'approbation (fichier features/<nom>/workflow.json).",
+  "description": "Type d'élément « workflow » fourni par le module business-lifecycle, version 1 du type (le $id se termine par v1.json ; un élément porte cette version par son $schema) : machine à états attachée à une entité, transitions et circuits d'approbation (fichier features/<nom>/workflow.json).",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -58,6 +58,10 @@
           ]
         },
         "to": { "$ref": "#/$defs/state" },
+        "system": {
+          "description": "Transition réservée au système : refusée à tout utilisateur, absente de _allowed, franchie seulement par une réaction transition d'un abonnement. Exclut roles ; requiert la capacité systemTransitions/1.",
+          "type": "boolean"
+        },
         "roles": {
           "description": "Rôles du module autorisés à déclencher la transition.",
           "type": "array",
@@ -82,7 +86,9 @@
         }
       },
       "required": ["id", "from", "to"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": { "properties": { "system": { "const": true } }, "required": ["system"] },
+      "then": { "not": { "required": ["roles"] }, "message": "une transition réservée au système (system: true) n'a pas de rôles" }
     },
 
     "action": {

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/catalogue/integrations/schemas/service/v1.json",
+  "title": "Service externe (integrations)",
+  "description": "Type d'élément « service » fourni par le module integrations, version 1 du type : service externe appelé par la réaction callService d'un abonnement (fichier features/<nom>/<nom-du-service>.json, nom en kebab-case, unique dans le module : c'est le nom du service). L'adresse et les secrets ne sont jamais dans le modèle : ils viennent des variables DEFAR_SERVICE__<MODULE>__<SERVICE>__<CLÉ>.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "type": { "const": "service" },
+    "label": { "description": "Nom du service pour l'analyste (ex. SIRH de la direction).", "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "contract": {
+      "description": "Contrat OpenAPI 3.1 réduit (JSON), relatif au dossier du module (ex. contracts/sirh.openapi.json).",
+      "type": "string",
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(^|[/\\\\])\\.\\.([/\\\\]|$)).+\\.json$",
+      "message": "chemin relatif d'un fichier .json du module attendu (ni chemin absolu, ni « .. »)"
+    },
+    "auth": {
+      "description": "Surcharge de l'authentification tirée du contrat (components.securitySchemes) ; à donner seulement quand le contrat ne permet pas de la déterminer.",
+      "oneOf": [
+        { "enum": ["none", "bearer", "basic", "oauth2ClientCredentials"] },
+        {
+          "type": "object",
+          "properties": {
+            "apiKey": {
+              "description": "En-tête qui porte la clé.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+              "not": { "pattern": "^([Hh][Oo][Ss][Tt]|[Cc][Oo][Nn][Tt][Ee][Nn][Tt]-[Ll][Ee][Nn][Gg][Tt][Hh]|[Cc][Oo][Nn][Tt][Ee][Nn][Tt]-[Tt][Yy][Pp][Ee]|[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Ii][Dd][Ee][Mm][Pp][Oo][Tt][Ee][Nn][Cc][Yy]-[Kk][Ee][Yy]|[Cc][Oo][Nn][Nn][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr]-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg])$" },
+              "message": "nom d'en-tête valide attendu, hors des en-têtes réservés (Host, Content-Length, Content-Type, Authorization, Idempotency-Key, Connection, Transfer-Encoding)"
+            }
+          },
+          "required": ["apiKey"],
+          "additionalProperties": false
+        }
+      ],
+      "message": "authentification attendue : none, bearer, basic, oauth2ClientCredentials ou { \"apiKey\": \"<en-tête>\" }"
+    },
+    "timeout": {
+      "description": "Durée totale d'une tentative (DNS, jeton, requête, lecture du corps), de PT1S à PT60S. Par défaut PT10S.",
+      "type": "string",
+      "pattern": "^PT([1-9]|[1-5][0-9]|60)S$",
+      "message": "délai attendu de PT1S à PT60S, en secondes (ex. PT10S)"
+    },
+    "retries": {
+      "description": "Nouvelles tentatives après la première, de 0 à 20. Par défaut 5.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    }
+  },
+  "required": ["type", "label", "contract"],
+  "additionalProperties": false
+}

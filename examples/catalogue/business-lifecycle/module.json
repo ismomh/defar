@@ -12,12 +12,9 @@
   "elementTypes": {
     "workflow": {
       "label": "Workflow",
+      "version": 1,
       "schema": "schemas/workflow.schema.json",
       "editor": "diagramme-etats",
-      "generators": {
-        "reference": "integre",
-        "spring-react": "integre"
-      },
       "validator": "validators/workflow.js",
       "references": [
         {

@@ -30,6 +30,16 @@
       "items": {
         "$ref": "#/$defs/dataSet"
       }
+    },
+    "services": {
+      "description": "Réponses simulées des services appelés (éléments de type service), par service qualifié (« conges:sirh ») puis par opération (operationId). En mode essai, aucun appel ne sort : le simulateur contrôle la requête contre le schéma de l'opération et rend la réponse simulée. Un scénario peut remplacer ces simulations pour les opérations qu'il cite.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/qualifiedService"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/simulations"
+      }
     }
   },
   "required": [
@@ -88,6 +98,74 @@
         "rows"
       ],
       "additionalProperties": false
+    },
+    "qualifiedService": {
+      "description": "Service préfixé par son module (ex. « conges:sirh »).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "message": "service attendu sous la forme module:service (ex. conges:sirh)"
+    },
+    "simulations": {
+      "description": "Simulation de chaque opération citée du service.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "../subscriptions/v1.json#/$defs/operationId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/simulation"
+      },
+      "minProperties": 1
+    },
+    "simulation": {
+      "description": "Réponse simulée : une réponse rendue à chaque tentative, une suite (la tentative n de chaque appel reçoit la n-ième, la dernière se répète) ou un délai dépassé.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/simulatedResponse"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/simulatedResponse"
+          },
+          "minItems": 1
+        }
+      ],
+      "message": "simulation attendue : { status, body? }, { timeout: true } ou une liste non vide de ces réponses"
+    },
+    "simulatedResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "description": "Code HTTP rendu.",
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599
+            },
+            "body": {
+              "description": "Corps JSON de la réponse."
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "timeout": {
+              "description": "Délai dépassé, sans attente réelle.",
+              "const": true
+            }
+          },
+          "required": [
+            "timeout"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   }
 }
