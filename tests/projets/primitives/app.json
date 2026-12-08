@@ -1,0 +1,20 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "epreuve-primitives",
+  "label": "Épreuve des primitives",
+  "description": "Petit projet de test (pas un exemple) : un minuteur avec forEach, un minuteur sans, un service et ses issues, une transition réservée au système.",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "locale": { "language": "fr", "timezone": "Africa/Dakar" },
+  "modules": {
+    "local": ["dossiers"],
+    "catalog": [
+      { "name": "business-lifecycle", "version": "^2.0" },
+      { "name": "planification", "version": "^1.0" },
+      { "name": "integrations", "version": "^1.0" }
+    ]
+  },
+  "roles": {
+    "gestionnaire": { "label": "Gestionnaire", "includes": ["dossiers:gestionnaire"] }
+  }
+}

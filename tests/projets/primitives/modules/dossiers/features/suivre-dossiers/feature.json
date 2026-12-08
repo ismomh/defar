@@ -1,0 +1,8 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "suivre-dossiers",
+  "label": "Suivre les dossiers",
+  "api": [
+    { "id": "ranger-reference", "operation": "update", "entity": "Dossier", "fields": ["referenceExterne"] }
+  ]
+}

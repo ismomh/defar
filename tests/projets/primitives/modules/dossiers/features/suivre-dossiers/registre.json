@@ -1,0 +1,8 @@
+{
+  "$schema": "https://fabrique.local/catalogue/integrations/schemas/service/v1.json",
+  "type": "service",
+  "label": "Registre des dossiers",
+  "contract": "contracts/registre.openapi.json",
+  "timeout": "PT10S",
+  "retries": 5
+}

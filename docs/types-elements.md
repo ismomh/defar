@@ -34,7 +34,7 @@ Dans `module.json`, rubrique `elementTypes` :
 - `editor` : identifiant d'un éditeur graphique, sans effet aujourd'hui.
 - `generators` : **obsolète** (décision du 8 décembre 2026). Toléré par le schéma, sans effet ; le validateur l'avertit (`generators-obsolete`) et il sera retiré.
 
-`validator`, `resolver`, `operations` et `migrations` désignent du code exécuté par l'outillage : ils sont réservés aux modules du **catalogue** (`code-hors-catalogue` pour un module local) et leur chemin est relatif au dossier du module, sans `..` ni chemin absolu (le schéma le refuse ; le chargement le confine après `realpath`). Les opérations génériques de l'édition (`ajouter`, `remplacer`) n'écrivent pas `/elementTypes`. Ces contrôles du chargement et du validateur viennent avec l'étape 2.
+`validator`, `resolver`, `operations` et `migrations` désignent du code exécuté par l'outillage : ils sont réservés aux modules du **catalogue** (`code-hors-catalogue` pour un module local) et leur chemin est relatif au dossier du module, sans `..` ni chemin absolu (le schéma le refuse ; le chargement le confine après `realpath`). Les opérations génériques de l'édition (`ajouter`, `remplacer`) n'écrivent pas `/elementTypes` d'un `module.json`. Un chemin qui sort du module (lien compris) ou un fichier introuvable donne `type-element-invalide` au chargement ; le code d'un module local n'est pas chargé. Le `$id` du schéma doit se terminer par `v<version>.json` (`type-element-invalide` sinon), et deux schémas différents ne peuvent pas porter le même `$id`.
 
 ## Utiliser un type (module consommateur)
 
@@ -64,7 +64,7 @@ Contexte `ctx` (les chemins sont des listes de segments dans l'élément, ex. `[
 | `lireFichier(chemin)` | Texte d'un fichier du module consommateur, chemin relatif à son dossier (le contrat d'un service) ; lève une exception si le fichier manque |
 | `erreur(code, chemin, message)`, `avertissement(…)` | Anomalies propres au type |
 
-`evenement`, `lireFichier` et l'option `entity` de `verifierRegle` sont ajoutés au contexte avec l'étape 2 du chantier des primitives ; les validateurs de `job` et `service` s'en passent s'ils manquent (contrôles correspondants différés).
+`lireFichier` lit les **fichiers annexes** du module consommateur : les fichiers JSON du dossier du module hors des métadonnées (`module.json`, `domain.json`, `roles.json`, `events.json`, `notifications.json`, `features/`, `data/`, `implementations/`), lus une fois au chargement (`charge.annexes`). Les validateurs de `job` et `service` se passent de `evenement` et `lireFichier` s'ils manquent (contexte factice des tests).
 
 Valeur de retour : `{ transitions?: [{ id, entity, chemin }], incomplet?: true }`. Les transitions déclarées servent au noyau pour vérifier les boutons des écrans (`transition`) et les API de type `transition` ; `incomplet` indique qu'elles n'ont pas pu être déterminées (le noyau s'abstient alors de conclure). Si la fonction lève une exception : `validateur-en-echec`.
 
@@ -95,7 +95,7 @@ Contexte `ctx`, gelé :
 
 Contrat : fonction **pure et synchrone** (même entrée, même sortie : ni `Date`, ni hasard, ni état gardé, ni réseau, ni disque hors de `lireFichier`) ; élément et contexte en lecture seule ; aucune dépendance hors du module fournisseur. Elle rend un objet dont les seules clés admises sont `timers`, `services` et `subscriptions`, conforme au document racine de [`schemas/primitives.schema.json`](../schemas/primitives.schema.json) : références déjà qualifiées ; un minuteur ou un abonnement a pour `id` `ctx.id` ou `ctx.id + "/…"`, un service `module:<fichier sans .json>`. Le traducteur ne produit ni `fingerprint` (minuteur), ni `config` (service), ni `origin` : la résolution les ajoute (`origin` : `{ type: "<module fournisseur>:<type>", version, element: ctx.id }`, plus `contract`, empreinte du fichier lu par `lireFichier`, pour un service). Il ne crée ni entité, ni attribut, ni droit, ni règle, ni écran, ni événement, ni notification, ni partie à implémenter : il cite ce que l'analyste a déclaré. Une exception levée fait échouer la traduction.
 
-Vérifications du noyau (étape 2), à la validation comme à la résolution : appel sur une copie gelée en profondeur (`traduction-en-echec`), second appel et comparaison en JSON canonique (`traduction-instable`), sortie validée par le schéma des primitives (`traduction-invalide`), références de la sortie contrôlées comme si l'analyste les avait écrites.
+Vérifications du noyau, à la validation comme à la résolution (`traduireElement`, `src/primitives.js`) : le traducteur n'est appelé que sur un élément sans erreur ; appel sur une copie gelée en profondeur (`traduction-en-echec`), second appel avec un contexte neuf et comparaison en JSON canonique (`traduction-instable`), sortie validée par le schéma des primitives et identifiants contrôlés (`traduction-invalide`), références de la sortie contrôlées comme si l'analyste les avait écrites, anomalies rapportées sur le fichier de l'élément (voir [`validateur.md`](validateur.md), « Primitives d'exécution »). La résolution lève `ErreurResolution` sur le moindre de ces défauts.
 
 ## Version d'un type
 
@@ -186,4 +186,4 @@ Exemple : `examples/catalogue/integrations/` (schéma, validateur, traducteur, `
 | `authentification-indeterminee` | Sans `auth`, l'authentification se déduit du contrat (une seule exigence, schéma pris en charge) |
 | `auth-incoherente` ⚠ | `auth` ne contredit pas le contrat |
 
-`service-en-double` (même nom de fichier dans deux fonctionnalités du module) et la vérification des réactions `callService` contre les services traduits relèvent du noyau (étape 2).
+`service-en-double` (même nom de fichier dans deux fonctionnalités du module) et la vérification des réactions `callService` contre les services traduits relèvent du noyau ([`validateur.md`](validateur.md), « Primitives d'exécution »).

@@ -209,6 +209,20 @@ function essai(espace) {
 }
 
 /** Applique une opération en place ; renvoie les détails à garder dans le journal. */
+/**
+ * Refuse qu'une opération générique écrive elementTypes d'un module.json : directement (chemin sous
+ * /elementTypes) ou en écrivant le fichier entier avec des types d'éléments différents de ceux qu'il a.
+ */
+function refuserTypesDElements(espace, fichier, chemin, valeur) {
+  if (!/^modules\/[^/]+\/module\.json$/.test(fichier)) return;
+  const message = `les types d'éléments (elementTypes) de « ${fichier} » ne s'écrivent pas par une opération générique : ils désignent du code exécuté par l'outillage, réservé aux modules du catalogue`;
+  if (chemin === '/elementTypes' || String(chemin).startsWith('/elementTypes/')) echec(message);
+  if (chemin === '') {
+    const avant = espace.fichiers.get(fichier)?.elementTypes;
+    if (JSON.stringify(valeur?.elementTypes) !== JSON.stringify(avant)) echec(message);
+  }
+}
+
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
     const d = domaine(espace, module);
@@ -688,8 +702,11 @@ const OPERATIONS = {
   },
 
   // Opérations génériques, pour ce qui n'a pas d'opération typée (cas rares : préférer les opérations typées).
+  // Elles n'écrivent pas elementTypes d'un module.json : il désigne du code exécuté par l'outillage (section 6.4
+  // de docs/conception-primitives.md).
   ajouter(espace, { fichier, chemin, valeur }) {
     if (!cheminDeProjetValide(fichier)) echec(`« ${fichier} » n'est pas un fichier de métadonnées du projet (chemin relatif, sans « .. » ni dossier caché, extension .json)`);
+    refuserTypesDElements(espace, fichier, chemin, valeur);
     if (!espace.fichiers.has(fichier)) {
       if (chemin !== '') echec(`le fichier « ${fichier} » n'existe pas`);
       espace.fichiers.set(fichier, structuredClone(valeur));
@@ -699,6 +716,7 @@ const OPERATIONS = {
   },
   remplacer(espace, { fichier, chemin, valeur }) {
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
+    refuserTypesDElements(espace, fichier, chemin, valeur);
     if (chemin === '') espace.fichiers.set(fichier, structuredClone(valeur));
     else remplacer(espace.fichiers.get(fichier), segments(chemin), structuredClone(valeur));
   },

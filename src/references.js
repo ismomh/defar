@@ -242,7 +242,10 @@ function contexte(spec, document, correspondance) {
  * elementTypes.<type>.references (même format que REFERENCES_NOYAU).
  */
 export function referencesDuType(espace, moduleDuFichier, type) {
+  // Même règle que le validateur et la résolution (fournisseur résolu parmi les dépendances déclarées) :
+  // un type fourni par plusieurs dépendances est ambigu, ses références ne sont pas suivies.
   const descripteur = espace.fichiers.get(`modules/${moduleDuFichier}/module.json`);
+  const definitions = [];
   for (const dep of descripteur?.dependsOn ?? []) {
     let fournisseur = espace.fichiers.get(`modules/${dep.module}/module.json`);
     if (!fournisseur && espace.catalogue) {
@@ -250,9 +253,9 @@ export function referencesDuType(espace, moduleDuFichier, type) {
       if (disque.existsSync(chemin)) fournisseur = JSON.parse(disque.readFileSync(chemin, 'utf8'));
     }
     const def = fournisseur?.elementTypes?.[type];
-    if (def) return def.references ?? [];
+    if (def) definitions.push(def);
   }
-  return [];
+  return definitions.length === 1 ? definitions[0].references ?? [] : [];
 }
 
 /** Domaine d'un module : depuis l'espace pour un module local, depuis le catalogue sinon. */

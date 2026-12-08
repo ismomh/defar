@@ -1,0 +1,37 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "dossiers",
+  "label": "Dossiers",
+  "version": "0.1.0",
+  "features": [
+    "suivre-dossiers"
+  ],
+  "exports": {
+    "roles": [
+      "gestionnaire"
+    ]
+  },
+  "dependsOn": [
+    {
+      "module": "business-lifecycle",
+      "version": "^2.0",
+      "uses": [
+        "elementTypes.workflow"
+      ]
+    },
+    {
+      "module": "planification",
+      "version": "^1.0",
+      "uses": [
+        "elementTypes.job"
+      ]
+    },
+    {
+      "module": "integrations",
+      "version": "^1.0",
+      "uses": [
+        "elementTypes.service"
+      ]
+    }
+  ]
+}

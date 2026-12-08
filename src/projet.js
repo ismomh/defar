@@ -25,7 +25,8 @@ import { pointeur } from './anomalies.js';
  *     rules, subscriptions, scenarios : { document (null si invalide), fichier } ou null,
  *     elements: Map nom de fichier → { document (null si illisible), fichier } } ; les éléments typés (workflow.json…)
  *     ne sont validés qu'à la vérification, une fois leur type résolu ;
- *   dossier : dossier du module sur le disque ; types : types d'éléments fournis (voir types.js).
+ *   dossier : dossier du module sur le disque ; types : types d'éléments fournis (voir types.js) ;
+ *   annexes : { chemin relatif → texte } des fichiers JSON du module hors métadonnées (contrats des services).
  * `module` vaut null quand les métadonnées ne sont pas disponibles (catalogue non fourni ou fichier absent).
  */
 export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
@@ -130,6 +131,20 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
         charge.data.set(nomFichier.slice(0, -'.json'.length), { document: jeu.valide ? jeu.document : null, fichier: fichierDonnees });
       }
     }
+
+    // Fichiers annexes (JSON hors des métadonnées : le contrat d'un service, contracts/…), lus une fois
+    // pour que le contexte des validateurs et des traducteurs les offre sans accès au disque.
+    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'notifications.json', 'features', 'data', 'implementations']);
+    const lireAnnexes = (rep, prefixe) => {
+      for (const nomFichier of readdirSync(rep).sort()) {
+        if (nomFichier.startsWith('.') || (!prefixe && ANNEXES_EXCLUES.has(nomFichier))) continue;
+        const chemin = join(rep, nomFichier);
+        if (statSync(chemin).isDirectory()) lireAnnexes(chemin, `${prefixe}${nomFichier}/`);
+        else if (nomFichier.endsWith('.json')) charge.annexes[`${prefixe}${nomFichier}`] = readFileSync(chemin, 'utf8');
+      }
+    };
+    charge.annexes = {};
+    lireAnnexes(dossierModule, '');
 
     if (!module.valide) return;
     if (module.document.name !== nom) {

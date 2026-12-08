@@ -1,0 +1,18 @@
+{
+  "$schema": "https://fabrique.local/schemas/events/v1.json",
+  "events": {
+    "DossierPerime": { "label": "Dossier périmé", "version": 1, "entity": "Dossier", "payload": { "echeance": { "type": "date", "from": "echeance" } } },
+    "RappelHebdomadaire": { "label": "Rappel hebdomadaire", "version": 1 },
+    "DossierTransmis": {
+      "label": "Dossier transmis", "version": 1, "entity": "Dossier",
+      "payload": {
+        "reference": { "type": "text", "from": "reference", "required": true },
+        "agent": { "type": "text", "from": "agent" },
+        "echeance": { "type": "date", "from": "echeance", "required": true },
+        "statut": { "type": "enum", "from": "statut" }
+      }
+    },
+    "DossierEnregistre": { "label": "Dossier enregistré au registre", "version": 1, "entity": "Dossier", "payload": { "referenceExterne": { "type": "text" } } },
+    "EnregistrementEchoue": { "label": "Enregistrement au registre échoué", "version": 1, "entity": "Dossier", "payload": { "reference": { "type": "text" } } }
+  }
+}

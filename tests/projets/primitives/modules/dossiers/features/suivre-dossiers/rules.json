@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "dossiersPerimes": {
+      "label": "Dossiers ouverts dont l'échéance est passée",
+      "usage": "filter",
+      "entity": "Dossier",
+      "expr": { "and": [{ "==": [{ "var": "statut" }, "OUVERT"] }, { "<": [{ "var": "echeance" }, { "today": [] }] }] }
+    }
+  }
+}

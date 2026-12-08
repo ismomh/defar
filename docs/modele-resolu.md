@@ -1,4 +1,4 @@
-# Modèle résolu (`defar-modele/1`)
+# Modèle résolu (`defar-modele/1`, `defar-modele/2`)
 
 Le modèle résolu est un **document JSON unique**, déduit d'un projet valide, où tout est explicite : références qualifiées, valeurs par défaut posées, formes courtes développées, modules du catalogue fondus avec les modules locaux, règles et workflows rattachés à leurs entités. C'est lui, et lui seul, qu'exécutent le moteur de référence (`src/execution/`, voir [`execution.md`](execution.md)), le générateur de maquettes et les cibles : aucun d'eux ne relit les fichiers du projet.
 
@@ -20,7 +20,25 @@ npm run resoudre -- <projet> [--catalogue <dossier>] [--sortie <dossier>] [--san
 - Sans `--sortie`, le modèle est écrit sur la sortie standard. Avec `--sortie`, deux fichiers sont écrits : `modele.json` (l'application) et `essai.json` (le **jeu d'essai** : horloge, personas, données d'essai, scénarios), sauf `--sans-essai`.
 - Un module du catalogue cité par `app.json` doit être disponible (`--catalogue`), sinon la résolution échoue (`ErreurResolution`).
 
-En programme : `resoudreProjet(projet)` rend `{ modele, essai }`. Le jeu d'essai **ne fait pas partie** de l'application livrée ; sa forme est décrite dans [`scenarios.md`](scenarios.md).
+En programme : `resoudreProjet(projet)` rend `{ modele, essai }`. Le jeu d'essai **ne fait pas partie** de l'application livrée ; sa forme est décrite dans [`scenarios.md`](scenarios.md). Quand `trial.json` déclare des réponses simulées de services (`services`), elles sont recopiées dans `essai.services` ; les `services` d'un scénario et le `service` de ses constats `called` sont qualifiés par son module.
+
+## Format minimal et capacités requises
+
+La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise aucune capacité au-delà de celles de `/1` : le document est alors **inchangé**, octet pour octet, par rapport à la résolution d'avant les primitives d'exécution ([`conception-primitives.md`](conception-primitives.md), section 5). Sinon elle écrit `"format": "defar-modele/2"`, une liste triée `capabilities` juste après `format`, et les rubriques `timers` et `services` juste après `subscriptions` (présentes même vides) :
+
+```json
+{ "format": "defar-modele/2", "capabilities": ["services/1", "systemTransitions/1", "timers/1"], "app": { … }, …,
+  "subscriptions": [ … ], "timers": [ … ], "services": { … }, "notifications": { … }, … }
+```
+
+| Capacité | Requise quand |
+|---|---|
+| `timers/1` | `timers` n'est pas vide |
+| `services/1` | `services` n'est pas vide, ou une réaction `callService` existe |
+| `systemTransitions/1` | une transition porte `system: true` ou une réaction `transition` existe |
+| `element:<module fournisseur>:<type>/<version>` | un élément typé non traduit figure dans `elements` |
+
+Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
 Le modèle résolu décrit **un état**, pas un historique : il ne dit pas qu'une entité ou un attribut a été renommé. Une cible qui migre une base de production d'une version à la suivante lit cette information à côté, dans la **trace des renommages** (`defar-renommages/1`, `src/fabrication/renommages.js`) recueillie dans les propositions acceptées du projet ; `defar-modele/1` n'a pas changé pour cela (voir [`cibles/spring-react.md`](cibles/spring-react.md#renommages)).
 
@@ -50,7 +68,8 @@ Le même traitement s'applique aux paramètres `with` d'une règle d'appel, d'un
 
 | Rubrique | Forme | Contenu |
 |---|---|---|
-| `format` | chaîne | `"defar-modele/1"` |
+| `format` | chaîne | `"defar-modele/1"`, ou `"defar-modele/2"` si une capacité est requise |
+| `capabilities` | tableau trié | `/2` seulement : capacités requises (voir « Format minimal ») |
 | `app` | objet | identité, langue, fuseau, authentification |
 | `modules` | `{ nom: … }` | modules de l'application (locaux et du catalogue) |
 | `roles` | `{ nom: … }` | rôles **applicatifs** (`app.json`) |
@@ -63,9 +82,11 @@ Le même traitement s'applique aux paramètres `with` d'une règle d'appel, d'un
 | `screens` | `{ "module:id": … }` | écrans, contenu wf conservé |
 | `workflows` | tableau | workflows (type `workflow` de `business-lifecycle`), circuits d'approbation compris |
 | `events` | `{ "module:Nom": … }` | événements |
-| `subscriptions` | tableau | abonnements et leurs réactions |
+| `subscriptions` | tableau | abonnements et leurs réactions (écrits par l'analyste ou produits par un traducteur) |
+| `timers` | tableau | `/2` seulement : minuteurs (type `job` de `planification`) |
+| `services` | `{ "module:nom": … }` | `/2` seulement : services externes appelés (type `service` de `integrations`) |
 | `notifications` | `{ réf: … }` | modèles de notification (intégrés et des modules) |
-| `elements` | tableau | autres éléments typés, recopiés tels quels |
+| `elements` | tableau | éléments typés sans traducteur, recopiés tels quels (chacun requiert sa capacité) |
 | `seed` | tableau | données de référence (`kind: "seed"`) |
 | `toImplement` | tableau | parties « à implémenter » |
 
@@ -350,8 +371,60 @@ Valeurs posées par la résolution :
 - Approbateur d'une étape (et `escalateTo`) : `{ "role": "module:rôle" }`, `{ "user": "login" }` ou `{ "rule": réf, "with": { … } }`.
 - Destinataire d'un `notify` : `{ "role": "module:rôle" }` ou une expression (qui désigne un ou plusieurs utilisateurs).
 - L'attribut d'état reçoit `state: true` dans son entité, et le workflow est cité par `entity.workflows`.
+- Transition réservée au système : `"system": true`, présent seulement s'il est vrai (avec `roles: []`). Elle est refusée à tout utilisateur, absente de `_allowed`, franchie seulement par une réaction `transition` ; elle requiert `systemTransitions/1`.
 
-Les éléments typés autres que `workflow` sont recopiés **sans réécriture** dans `elements` (`{ module, feature, file, type, document }`) ; une cible qui ne connaît pas leur type les ignore.
+### Éléments typés : aiguillage par le fournisseur
+
+Chaque élément d'une fonctionnalité est aiguillé par le **module qui fournit son type** (seule dépendance du module qui le déclare) :
+
+- le `workflow` de `business-lifecycle` va dans `workflows` (ci-dessus) ;
+- un type qui a un traducteur (`elementTypes.<type>.resolver`) est **traduit** en primitives : minuteurs (`timers`), services (`services`) et abonnements (`subscriptions`). Le traducteur est appelé deux fois sur des copies gelées et sa sortie vérifiée, comme à la validation ; la résolution ajoute à chaque primitive `origin` (`{ type: "<module fournisseur>:<type>", version, element }`, `element` étant l'identifiant de l'élément : `<fonctionnalité qualifiée>/<fichier sans .json>`), à chaque minuteur `fingerprint`, à chaque service `config` et l'empreinte de son contrat ;
+- tout autre élément est recopié **sans réécriture** dans `elements` : `{ module, feature, file, type, provider, version, document }`, où `provider` est le module fournisseur et `version` la version de l'élément. Il requiert la capacité `element:<provider>:<type>/<version>` : une cible qui l'exécute le fait par une extension de socle et le déclare dans ses capacités ; une cible qui ne le connaît pas refuse de démarrer.
+
+### `timers`
+
+```json
+[
+  { "id": "dossiers:suivre-dossiers/classement", "module": "dossiers", "feature": "dossiers:suivre-dossiers",
+    "label": "Classer les dossiers périmés", "description": "…",
+    "schedule": { "frequency": "daily", "at": "02:00" },
+    "emit": "dossiers:DossierPerime", "forEach": { "entity": "dossiers:Dossier", "filter": "dossiers:dossiersPerimes" },
+    "fingerprint": "sha256:dc36…",
+    "origin": { "type": "planification:job", "version": 1, "element": "dossiers:suivre-dossiers/classement" } }
+]
+```
+
+(extrait du projet de test `tests/projets/primitives`)
+
+- `schedule.frequency` : `daily` (avec `at`, `HH:MM`), `weekly` (`day` de 1 = lundi à 7, `at`), `monthly` (`day` de 1 à 28, ou −1 pour le dernier jour, `at`) ou `interval` (`every` parmi `PT5M`, `PT10M`, `PT15M`, `PT20M`, `PT30M`, `PT1H`, `PT2H`, `PT3H`, `PT4H`, `PT6H`, `PT8H`, `PT12H`). Heures locales, dans `app.locale.timezone`.
+- `emit` : événement du module émis à chaque échéance ; sans `forEach`, une fois (événement sans entité, charge utile vide) ; avec `forEach`, une fois par enregistrement vivant de `entity` retenu par la règle `filter`.
+- `fingerprint` : `sha256:` de `{ schedule, emit, forEach }` en JSON canonique (clés triées, sans espace). Une cible compare l'empreinte de la ligne d'état du minuteur à celle du modèle : changée, l'état est réinitialisé sans exécution.
+- L'identifiant `id` est la clé de l'état persistant du minuteur. La sémantique (échéances, une exécution par échéance, échecs) est décrite par [`conception-primitives.md`](conception-primitives.md), section 7, en attendant [`execution.md`](execution.md).
+
+### `services`
+
+```json
+"dossiers:registre": {
+  "id": "dossiers:registre", "module": "dossiers", "feature": "dossiers:suivre-dossiers", "label": "Registre des dossiers",
+  "config": "DEFAR_SERVICE__DOSSIERS__REGISTRE",
+  "auth": { "kind": "none" }, "timeout": "PT10S", "retries": 5,
+  "operations": {
+    "enregistrerDossier": {
+      "method": "POST", "path": "/dossiers", "pathParams": [], "queryParams": [],
+      "body": { "type": "object", "required": ["reference", "echeance"], "additionalProperties": false,
+                "properties": { "reference": { "type": "string", "minLength": 1 }, "echeance": { "type": "string", "format": "date" }, … } },
+      "response": { "status": 201, "schema": { "type": "object", "properties": { "numero": { "type": "string" } } } }
+    }
+  },
+  "origin": { "type": "integrations:service", "version": 1, "element": "dossiers:suivre-dossiers/registre", "contract": "sha256:4e24…" }
+}
+```
+
+- Clé et `id` : `module:<nom du fichier de l'élément>`. `operations` : contrat réduit normalisé (sans `$ref`, sous-ensemble de JSON Schema), réponse retenue = plus petit code `2xx` déclaré ; paramètres `{ name, required, schema }`.
+- `auth.kind` : `none`, `bearer`, `basic`, `apiKey` (avec `header`), `oauth2ClientCredentials` (avec `tokenUrl` s'il est connu).
+- `config` : préfixe des variables d'environnement qui donnent l'adresse et les secrets (jamais dans le modèle) : `DEFAR_SERVICE__` + module + `__` + service, en majuscules, `-` remplacé par `_` ; chaque variable ajoute `__` + sa clé (`__URL`, `__JETON`, `__CLE`, `__UTILISATEUR`, `__MOT_DE_PASSE`, `__CLIENT_ID`, `__CLIENT_SECRET`, `__JETON_URL`, `__PORTEE`, `__METHODE`, `__HTTP_ADMIS`). Les noms de modules et de services étant en kebab-case, un segment converti ne contient jamais `__` : le découpage sur `__` rend module, service et clé sans ambiguïté (`nomDeConfig`, `src/primitives.js`).
+- `origin.contract` : `sha256:` du contrat lu par le traducteur, en JSON canonique (la même empreinte depuis le disque et depuis l'espace de travail du studio).
+- Sémantique des appels : [`conception-primitives.md`](conception-primitives.md), section 8, en attendant [`execution.md`](execution.md).
 
 ### `events`
 
@@ -370,9 +443,9 @@ Les éléments typés autres que `workflow` sont recopiés **sans réécriture**
 ```
 
 - `label` vaut le nom à défaut ; `version` est absente si elle n'est pas déclarée (une cible prend alors `1`).
-- `entity` : qualifiée par le module de l'événement, ou `null`. `lifecycle` : `null`, ou `{ on: "created" | "updated" | "deleted", fields? }`.
+- `entity` : qualifiée par le module de l'événement, ou `null` (événement sans entité, émis par un minuteur sans `forEach`). `lifecycle` : `null`, ou `{ on: "created" | "updated" | "deleted", fields? }`.
 - `exported` (**ajout**) : l'événement figure dans `exports.events` du module. `external` : booléen.
-- `payload` et `delivery` sont recopiés.
+- `payload` est recopié (`{}` s'il n'est pas déclaré) ; `delivery` est recopié.
 
 ### `subscriptions`
 
@@ -388,7 +461,12 @@ Les éléments typés autres que `workflow` sont recopiés **sans réécriture**
 ]
 ```
 
-`reaction` prend l'une des formes : `{ notify: { to, template } }`, `{ create: { entity, set: { attribut: expression } } }`, `{ callApi: "module:id" }`, `{ toImplement: true, element, description }`. `when` et les expressions de `set` et de `to` portent sur la **charge utile** de l'événement.
+`reaction` prend l'une des formes : `{ notify: { to, template } }`, `{ create: { entity, set: { attribut: expression } } }`, `{ callApi: "module:id" }`, `{ toImplement: true, element, description }`, et, en `/2` :
+
+- `{ transition: "<id>" }` : transition du workflow de l'entité de l'événement, franchie par le système sur l'enregistrement de l'événement (`record`), sans contrôle de rôle (capacité `systemTransitions/1`) ;
+- `{ callService: { service: "module:nom", operation, with: { nom: expression }, onSuccess?: { emit: "module:Nom", payload?: { champ: "/pointeur" } }, onFailure?: { emit: "module:Nom" } } }` : appel sortant mis en file (capacité `services/1`) ; `with` vaut `{}` s'il n'est pas déclaré ; `onSuccess.payload` associe un champ de l'événement de résultat à un pointeur JSON dans le corps de la réponse.
+
+`when` et les expressions de `set`, de `to` et de `with` portent sur la **charge utile** de l'événement. Un abonnement produit par un traducteur a pour `id` l'identifiant de son élément (`module:fonctionnalité/élément[/…]`) et porte `origin`.
 
 ### `notifications`
 

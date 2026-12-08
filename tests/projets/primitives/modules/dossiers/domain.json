@@ -1,0 +1,19 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDossier": ["OUVERT", "TRANSMIS", "CLASSE"]
+  },
+  "entities": {
+    "Dossier": {
+      "label": { "singular": "Dossier", "plural": "Dossiers" },
+      "display": "reference",
+      "attributes": {
+        "reference": { "type": "text", "required": true },
+        "agent": { "type": "text" },
+        "echeance": { "type": "date", "required": true },
+        "statut": { "type": "enum", "enum": "StatutDossier", "default": "OUVERT" },
+        "referenceExterne": { "type": "text", "readOnly": true }
+      }
+    }
+  }
+}

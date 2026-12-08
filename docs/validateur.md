@@ -89,10 +89,14 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `assistant-sans-fin` | screens/*.json | Le slot `actions` a au moins un bouton `save` ou `transition` |
 | `assistant-membre-absent` ⚠ | screens/*.json | Un membre obligatoire, modifiable à la création et sans valeur par défaut, est lié dans une étape sans `when` : sinon la création par cet assistant pourrait échouer |
 | `assistant-transition-initiale` ⚠ | screens/*.json | Une transition du slot `actions` part de l'état initial et ne passe pas par une approbation : sinon elle ne servira pas à la création |
-| `type-element-invalide` | module.json (fournisseur) | Le schéma et le validateur déclarés dans `elementTypes` existent et sont utilisables |
+| `type-element-invalide` | module.json (fournisseur) | Le schéma, le validateur et le traducteur déclarés dans `elementTypes` existent, sont utilisables et restent dans le dossier du module (après `realpath`) ; le `$id` du schéma se termine par `v<version>.json` ; deux schémas différents ne portent pas le même `$id` |
+| `code-hors-catalogue` | module.json | `validator`, `resolver`, `operations` ou `migrations` seulement dans un module du catalogue (le code d'un module local n'est pas chargé) |
+| `generators-obsolete` ⚠ | module.json | `generators` d'un type d'élément est sans effet |
+| `type-element-perime`, `type-element-version-inconnue` | élément | La version de l'élément (fin de son `$schema`, 1 sans `$schema`) est celle du type ; `$schema` d'un autre type refusé |
 | `type-element-manquant`, `type-element-inconnu`, `type-element-ambigu` | élément (workflow.json…) | L'élément déclare un type fourni par une seule dépendance du module |
 | `validateur-en-echec` | élément | Le validateur du type s'exécute sans exception |
-| `transition-inconnue` | screens/*.json, feature.json | Une transition citée par un bouton ou une API est déclarée par un workflow du module, pour la même entité |
+| `traduction-en-echec`, `traduction-instable`, `traduction-invalide` | élément | Le traducteur du type s'exécute sans exception ni modification de l'élément gelé, rend deux fois la même sortie, conforme à `schemas/primitives.schema.json`, avec les identifiants attendus (voir « Primitives d'exécution ») |
+| `transition-inconnue` | screens/*.json, feature.json, subscriptions.json | Une transition citée par un bouton, une API ou une réaction `transition` est déclarée par un workflow du module, pour la même entité (celle de l'événement écouté, pour une réaction) |
 | `transition-en-double` | élément | Une transition n'est déclarée que par un seul workflow |
 | `regle-non-exportee` | partout | Une règle `module:règle` est exportée par son module |
 | `regle-inconnue` | partout | Une règle appelée existe dans le module, la plateforme ou (préfixée) une dépendance |
@@ -103,14 +107,37 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `cycle-regles` | rules.json | Les règles du module ne s'appellent pas en boucle |
 | `regle-jamais-appliquee` ⚠ | rules.json | Une règle du module s'applique : règle de validation portant sur une entité (appliquée d'office), règle appelée, exportée ou ouverte à la surcharge |
 | `evenement-inconnu` | élément, subscriptions.json | L'événement émis ou écouté est déclaré dans events.json du module |
-| `entite-evenement-incoherente` | élément | Un workflow n'émet que des événements de son entité |
+| `entite-evenement-incoherente` | élément | Un workflow n'émet que des événements de son entité (pas un événement sans entité) |
 | `evenement-non-exporte` | subscriptions.json | Un événement `module:Nom` écouté est exporté par son module |
 | `abonnement-en-double` | subscriptions.json | Identifiant d'abonnement unique dans le module |
-| `evenement-jamais-emis` ⚠ | events.json | Chaque événement est émis par un workflow (`emit`) ou par `lifecycle` |
+| `evenement-jamais-emis` ⚠ | events.json | Chaque événement est émis par un workflow (`emit`), par `lifecycle`, par un minuteur ou par le résultat d'un appel sortant (`onSuccess`, `onFailure`) |
 | `type-incoherent` ⚠ | events.json | Le type d'un champ de la charge utile est celui de l'attribut qui l'alimente |
 | `catalogue-non-verifie` ⚠ | app.json | Rappel quand les métadonnées du catalogue ne sont pas fournies |
 
 ⚠ : avertissement.
+
+### Primitives d'exécution
+
+Minuteurs, services et abonnements produits par les traducteurs des types d'éléments, réactions `callService` et `transition` ([`conception-primitives.md`](conception-primitives.md), sections 6 à 8 et 14.1). Code : `src/types.js` (chargement), `src/primitives.js` (appel vérifié d'un traducteur, partagé avec la résolution), `src/validateur-primitives.js` ; tests par mutation du petit projet `tests/projets/primitives` dans `tests/primitives-validation.test.js`, une mutation par code.
+
+**Traducteur.** Il n'est appelé que sur un élément valide pour son schéma et sans erreur de son validateur. Le noyau l'appelle deux fois, chaque fois sur une copie gelée en profondeur de l'élément et avec un contexte neuf : une exception (dont la modification de l'élément gelé) donne `traduction-en-echec`, deux sorties différentes en JSON canonique `traduction-instable`, une sortie hors de `schemas/primitives.schema.json` (document racine) ou dont un identifiant n'est pas celui attendu (minuteur ou abonnement : `ctx.id` ou `ctx.id/…`, unique, `module` et `feature` de l'élément ; service : `module:<fichier>`) `traduction-invalide`. Les références de la sortie sont ensuite contrôlées comme si l'analyste les avait écrites, anomalie rapportée sur le fichier de l'élément (chemin vide) : événement émis par un minuteur (`evenement-inconnu`, `evenement-de-minuteur-invalide`, consigné comme émis), entité et règle de `forEach` (`reference-inconnue`, `usage-regle-incompatible`, `entite-regle-incompatible`), service unique dans le module (`service-en-double`), événement et service des abonnements produits.
+
+| Code | Fichier | Vérification |
+|---|---|---|
+| `service-en-double` | élément `service` | Un nom de service (nom du fichier) est unique dans le module |
+| `reaction-sans-enregistrement` | subscriptions.json | Une réaction qui agit sur l'enregistrement de l'événement (réaction `transition`, `callApi` vers une API `update` ou `transition`) écoute un événement rattaché à une entité |
+| `service-inconnu`, `operation-inconnue` | subscriptions.json | Le service d'un `callService` est produit par un élément `service` du module ; l'opération figure dans son contrat |
+| `parametre-inconnu`, `parametre-ambigu` | subscriptions.json | Chaque clé de `with` est un paramètre de chemin ou de requête, ou une propriété du corps (ou une propriété libre si le corps l'admet), et pas les deux |
+| `parametre-manquant` | subscriptions.json | Chaque paramètre de chemin, paramètre de requête obligatoire et propriété `required` du corps a une clé dans `with` |
+| `parametre-incompatible` | subscriptions.json | Un littéral est conforme au schéma du paramètre ; une variable (champ de la charge utile) a un type compatible : `integer` → `integer` ou `number`, `decimal`/`amount` → `number`, `date` → chaîne sans format ou `format: date`, `datetime` → `format: date-time`, énumération → chaîne dont l'`enum` contient tous les codes, texte → chaîne sans format de date ; fichier refusé |
+| `parametre-peut-etre-vide` ⚠ | subscriptions.json | Un paramètre obligatoire reçoit un champ de la charge utile qui n'est pas `required` |
+| `charge-de-reponse` | subscriptions.json | L'événement de `onSuccess`/`onFailure` est du module, a l'entité de l'événement écouté ou aucune, ses champs n'ont pas de `from` ; chaque clé de `onSuccess.payload` est un champ de sa charge utile |
+| `reponse-inconnue` | subscriptions.json | Chaque pointeur de `onSuccess.payload` désigne une propriété de la réponse retenue (plus petit `2xx`), de type compatible avec le champ |
+| `cycle-d-appels` | subscriptions.json | Pas de cycle événement → abonnement → événements émis par la réaction (résultats d'un `callService` ; émissions de la transition d'une réaction `transition` ou d'un `callApi` vers une API `transition`) qui ne passe que par des résultats d'appels ; avertissement si le cycle passe par une transition |
+| `simulation-inconnue` | trial.json, scenarios.json | Le service (`module:service` au jeu d'essai, nom court ou qualifié dans un scénario) et l'opération d'une simulation existent |
+| `appel-non-simule` ⚠ | trial.json | Chaque opération appelée par un `callService` a une réponse simulée dans `trial.json` (`services`) |
+
+Les validateurs des types `job` et `service` reçoivent `evenement(nom)`, `lireFichier(chemin)` (fichiers annexes du module consommateur, lus au chargement : `charge.annexes`) et l'option `entity` de `verifierRegle` ; leurs codes sont listés dans [`types-elements.md`](types-elements.md).
 
 Les calendriers et les assistants sont vérifiés par `src/validateur-ecrans-modeles.js` ; tests par mutation de `gestion-salles`, `conges` et `suivi-achats` dans `tests/validateur-ecrans-modeles.test.js`, une mutation par code. Le renommage d'un membre récrit aussi `from`, `to`, `lane` et `color` (sorte `chemin` de `REFERENCES_NOYAU`).
 
@@ -185,6 +212,7 @@ Une variable qui traverse des relations (`salle.capacite`) est vérifiée à cha
 - les filtres `currentUser` et `sameStructureAs` ne vérifient pas que le champ désigne bien un agent ;
 - `requirements.json` (besoin et traçabilité) est vérifié par `src/validateur-besoin.js`, après les modules ; tests par mutation de `examples/conges` dans `tests/besoin.test.js`.
 - `provenance.json` et les fichiers des parties à implémenter n'ont pas de schéma : la chaîne de fabrication les lit (voir [`fabrication.md`](fabrication.md)), le validateur ne les contrôle pas.
+- primitives : `option-sans-effet` (options `retries` et `deadLetter` d'un événement) n'est pas émis, il ajouterait un avertissement aux exemples de référence (voir [`conception-primitives.md`](conception-primitives.md), section 19, étape 2) ; le service et l'opération d'un constat `called` de scénario ne sont pas contrôlés ; les abonnements produits par un traducteur ne sont contrôlés que pour leur événement, l'enregistrement exigé par une transition et le service d'un `callService` ; une transition `system: true` citée par un bouton d'écran ou une API n'est pas signalée.
 
 ## Visibilité des entités
 

@@ -4,8 +4,15 @@
 // générateur de maquettes et les cibles : aucun d'eux ne relit les fichiers du projet.
 // Format décrit dans docs/modele-resolu.md.
 import { REGLES_PLATEFORME } from './regles.js';
+import { traducteurCharge } from './types.js';
+import {
+  qualifier, reecritures, contexteDeTraduction, traduireElement, versionDeLElement, empreinte, empreinteDesLectures,
+  nomDeConfig, capacitesRequises,
+} from './primitives.js';
 
+/** Format du modèle résolu sans primitive nouvelle ; avec des capacités requises, FORMAT_MODELE_2. */
 export const FORMAT_MODELE = 'defar-modele/1';
+export const FORMAT_MODELE_2 = 'defar-modele/2';
 
 /** Notifications fournies par le moteur de workflow (modèles par défaut, sans fichier). */
 export const NOTIFICATIONS_INTEGREES = {
@@ -25,7 +32,6 @@ export const NOTIFICATIONS_INTEGREES = {
 
 const A_UN = new Set(['manyToOne', 'oneToOne']);
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const qualifier = (module, nom) => (nom.includes(':') ? nom : `${module}:${nom}`);
 const sansVide = (objet) => Object.fromEntries(Object.entries(objet).filter(([, v]) => v !== undefined));
 
 /** « nomComplet » → « Nom complet » : libellé d'un membre qui n'en déclare pas. */
@@ -56,42 +62,10 @@ export function resoudreProjet(projet) {
   }
   const app = projet.app;
 
-  // Noms des règles de chaque module, pour distinguer une règle du module d'une règle de la plateforme.
-  const reglesLocales = new Map(modules.map((m) => [m.nom, new Set(
-    [...m.features.values()].flatMap((f) => Object.keys(f.rules?.document?.rules ?? {})),
-  )]));
-  const qualifierRegle = (module, ref) => {
-    if (ref.includes(':')) return ref;
-    if (!reglesLocales.get(module)?.has(ref) && Object.hasOwn(REGLES_PLATEFORME, ref)) return ref;
-    return `${module}:${ref}`;
-  };
-
-  /** Qualifie les appels de règles et les rôles cités par une expression. */
-  const expression = (module, expr) => {
-    if (Array.isArray(expr)) return expr.map((e) => expression(module, e));
-    if (!estObjet(expr)) return expr;
-    const cles = Object.keys(expr);
-    if (cles.length !== 1) return Object.fromEntries(cles.map((k) => [k, expression(module, expr[k])]));
-    const [op] = cles;
-    const args = expr[op];
-    if (op === 'var') return expr;
-    if (op === 'rule') {
-      const [ref, params] = Array.isArray(args) ? args : [args];
-      if (typeof ref !== 'string') return expr;
-      const qualifiee = qualifierRegle(module, ref);
-      return params === undefined ? { rule: qualifiee } : { rule: [qualifiee, parametres(module, ref, params)] };
-    }
-    if (op === 'hasRole') {
-      const [role] = Array.isArray(args) ? args : [args];
-      return { hasRole: typeof role === 'string' ? qualifier(module, role) : expression(module, role) };
-    }
-    return { [op]: expression(module, args) };
-  };
-  /** Paramètres d'un appel de règle : expressions, sauf les paramètres « field » et « role » (noms). */
-  const parametres = (module, ref, params) => Object.fromEntries(Object.entries(params ?? {}).map(([nom, valeur]) => {
-    if (ref === 'roleMembers' && nom === 'role' && typeof valeur === 'string') return [nom, qualifier(module, valeur)];
-    return [nom, typeof valeur === 'string' ? valeur : expression(module, valeur)];
-  }));
+  // Réécritures des références (qualification des noms, des règles et des expressions), partagées avec
+  // le contexte des traducteurs (primitives.js).
+  const ecritures = reecritures(projet);
+  const { qualifierRegle, expression, parametres } = ecritures;
 
   const modele = {
     format: FORMAT_MODELE,
@@ -133,6 +107,7 @@ export function resoudreProjet(projet) {
     modele.notifications[id] = { id, builtin: true, entity: null, event: null, screen: null, ...def };
   }
 
+  const primitives = { timers: [], services: {} }; // produites par les traducteurs (rubriques de defar-modele/2)
   const aImplementer = (partie) => modele.toImplement.push(sansVide(partie));
   const masques = new Set(); // éléments retirés par les personnalisations (« module:screens.id »…)
   for (const [nomModule, perso] of Object.entries(app.customizations ?? {})) {
@@ -257,7 +232,7 @@ export function resoudreProjet(projet) {
       modele.events[`${M}:${nom}`] = sansVide({
         module: M, name: nom, label: ev.label ?? nom, description: ev.description, version: ev.version,
         entity: ev.entity ? `${M}:${ev.entity}` : null,
-        payload: ev.payload,
+        payload: ev.payload ?? {},
         lifecycle: ev.lifecycle ?? null,
         exported: exportes.has(nom),
         external: Boolean(ev.external),
@@ -345,14 +320,42 @@ export function resoudreProjet(projet) {
         }
       }
 
+      // Éléments typés, aiguillés par leur fournisseur résolu (section 6.6) : le workflow de business-lifecycle
+      // va dans workflows, un type à traducteur est traduit en primitives, tout autre est recopié dans elements.
       for (const [nomFichier, el] of f.elements) {
         const doc = el.document;
         if (!doc) throw new ErreurResolution(`l'élément « ${el.fichier} » est illisible`);
-        if (doc.type === 'workflow') {
+        const fournisseur = fournisseurDuType(projet, m, doc.type, el.fichier);
+        if (fournisseur.nom === 'business-lifecycle' && doc.type === 'workflow') {
           modele.workflows.push(workflow(doc, M, F, nomFichier.replace(/\.json$/, ''), { expression, qualifierRegle, parametres }));
-        } else {
-          modele.elements.push({ module: M, feature: F, file: nomFichier, type: doc.type ?? null, document: doc });
+          continue;
         }
+        const type = fournisseur.types?.[doc.type];
+        if (!type) throw new ErreurResolution(`le type « ${doc.type} » de « ${el.fichier} » n'a pas pu être chargé depuis « ${fournisseur.nom} »`);
+        const version = versionDeLElement(doc, type);
+        if (version.code) throw new ErreurResolution(`${el.fichier} : ${version.message}`);
+        const traduire = type.traducteur && traducteurCharge(type.traducteur);
+        if (!traduire) {
+          modele.elements.push({ module: M, feature: F, file: nomFichier, type: doc.type, provider: fournisseur.nom, version: version.version, document: doc });
+          continue;
+        }
+        const traduction = traduireElement(traduire, doc, (lus) => contexteDeTraduction({ charge: m, feature: nomFeature, fichier: nomFichier, version: type.version, ecritures, lus }));
+        if (traduction.probleme) throw new ErreurResolution(`${el.fichier} : ${traduction.probleme.message} (${traduction.probleme.code})`);
+        const origine = { type: `${fournisseur.nom}:${doc.type}`, version: type.version, element: `${F}/${nomFichier.replace(/\.json$/, '')}` };
+        const { timers = [], services = {}, subscriptions = [] } = traduction.sortie;
+        for (const t of timers) {
+          primitives.timers.push({ ...t, fingerprint: empreinte(sansVide({ schedule: t.schedule, emit: t.emit, forEach: t.forEach })), origin: origine });
+        }
+        const contrat = empreinteDesLectures(traduction.lus);
+        for (const [id, service] of Object.entries(services)) {
+          if (primitives.services[id]) throw new ErreurResolution(`le service « ${id} » est produit deux fois (${el.fichier})`);
+          const { id: _id, module, feature, label, description, ...reste } = service;
+          primitives.services[id] = sansVide({
+            id, module, feature, label, description, config: nomDeConfig(module, id.slice(id.indexOf(':') + 1)), ...reste,
+            origin: sansVide({ ...origine, contract: contrat }),
+          });
+        }
+        for (const a of subscriptions) modele.subscriptions.push({ ...a, origin: origine });
       }
 
       for (const a of f.subscriptions?.document?.subscriptions ?? []) {
@@ -366,6 +369,19 @@ export function resoudreProjet(projet) {
           resolue = { create: { entity: `${M}:${reaction.create.entity}`, set: Object.fromEntries(Object.entries(reaction.create.set).map(([k, v]) => [k, expression(M, v)])) } };
         } else if (reaction.callApi) {
           resolue = { callApi: `${M}:${reaction.callApi}` };
+        } else if (reaction.transition !== undefined) {
+          resolue = { transition: reaction.transition };
+        } else if (reaction.callService) {
+          const cs = reaction.callService;
+          resolue = {
+            callService: sansVide({
+              service: `${M}:${cs.service}`,
+              operation: cs.operation,
+              with: Object.fromEntries(Object.entries(cs.with ?? {}).map(([k, v]) => [k, expression(M, v)])),
+              onSuccess: cs.onSuccess ? sansVide({ emit: `${M}:${cs.onSuccess.emit}`, payload: cs.onSuccess.payload }) : undefined,
+              onFailure: cs.onFailure ? { emit: `${M}:${cs.onFailure.emit}` } : undefined,
+            }),
+          };
         } else {
           const element = `${M}:subscriptions.${a.id}`;
           resolue = { toImplement: true, element, description: reaction.toImplement };
@@ -415,7 +431,33 @@ export function resoudreProjet(projet) {
     if (items.length) modele.menu.push(sansVide({ group: groupe.group, icon: groupe.icon, items }));
   }
 
-  return { modele, essai: jeuDEssai(projet, modele, { qualifierRegle }) };
+  return { modele: formatMinimal(modele, primitives), essai: jeuDEssai(projet, modele, { qualifierRegle }) };
+}
+
+/**
+ * Format minimal (section 5.2) : defar-modele/1, inchangé, quand le modèle ne requiert aucune capacité ;
+ * sinon defar-modele/2, avec capabilities (triées) après format, et les rubriques timers et services
+ * après subscriptions.
+ */
+function formatMinimal(modele, primitives) {
+  const capacites = capacitesRequises({ ...modele, ...primitives });
+  if (!capacites.length) return modele;
+  const { format: _format, ...reste } = modele;
+  const v2 = { format: FORMAT_MODELE_2, capabilities: capacites };
+  for (const [cle, valeur] of Object.entries(reste)) {
+    v2[cle] = valeur;
+    if (cle === 'subscriptions') Object.assign(v2, primitives);
+  }
+  return v2;
+}
+
+/** Module qui fournit un type d'élément parmi les dépendances du module (une seule, le projet étant valide). */
+function fournisseurDuType(projet, m, type, fichier) {
+  const candidats = (m.module.dependsOn ?? []).map((d) => projet.modules.get(d.module)).filter((c) => c?.module?.elementTypes?.[type]);
+  if (candidats.length !== 1) {
+    throw new ErreurResolution(`le type « ${type} » de « ${fichier} » ${candidats.length ? `est fourni par plusieurs dépendances (${candidats.map((c) => c.nom).join(', ')})` : "n'est fourni par aucune dépendance"}`);
+  }
+  return candidats[0];
 }
 
 /** Contenu d'un écran : format wf conservé, ajouts de la plateforme qualifiés. */
@@ -475,6 +517,7 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
       label: t.label ?? libelleParDefaut(t.id),
       from: Array.isArray(t.from) ? t.from : [t.from],
       to: t.to,
+      system: t.system ? true : undefined,
       roles: (t.roles ?? []).map((r) => `${M}:${r}`),
       when: t.when === undefined ? undefined : expression(M, t.when),
       requires: t.requires ?? [],
@@ -506,6 +549,8 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
   const essai = {
     clock: projet.trial?.document?.clock ?? null,
     personas: projet.trial?.document?.personas ?? {},
+    // Simulations des services (section 11), seulement si le jeu d'essai en déclare.
+    ...(projet.trial?.document?.services ? { services: structuredClone(projet.trial.document.services) } : {}),
     data: [],
     scenarios: [],
   };
@@ -525,6 +570,7 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
           feature: `${M}:${nomFeature}`,
           covers: s.covers?.map((c) => `${M}:${c}`),
           given: s.given?.map((g) => ({ entity: q(g.entity), rows: g.rows })),
+          services: s.services ? Object.fromEntries(Object.entries(s.services).map(([k, v]) => [q(k), v])) : undefined,
           steps: s.steps.map((e) => {
             const etape = { ...e };
             for (const cle of ['create', 'list', 'emit']) if (etape[cle]) etape[cle] = q(etape[cle]);
@@ -543,6 +589,7 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
               const x = { ...etape.expect };
               for (const cle of ['contains', 'excludes']) if (x[cle]) x[cle] = x[cle].map(cible);
               if (x.emitted) x.emitted = x.emitted.map(q);
+              if (x.called) x.called = x.called.map((c) => (c.service ? { ...c, service: q(c.service) } : c));
               if (x.notified) x.notified = x.notified.map((n) => ({ to: n.to, template: Object.hasOwn(NOTIFICATIONS_INTEGREES, n.template) ? n.template : `${M}:${n.template}` }));
               etape.expect = x;
             }

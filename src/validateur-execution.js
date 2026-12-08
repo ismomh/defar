@@ -223,7 +223,7 @@ export function verifierNotifications(v, m) {
     } else {
       const evenement = v.resoudreEvenement(m, def.event, fichier, pointeur(...base, 'event'));
       if (evenement) {
-        verifierChemin = (chemin) => (Object.hasOwn(evenement.payload, chemin) ? null : `« ${chemin} » n'est pas un champ de la charge utile de « ${def.event} » (${Object.keys(evenement.payload).join(', ')})`);
+        verifierChemin = (chemin) => (Object.hasOwn(evenement.payload ?? {}, chemin) ? null : `« ${chemin} » n'est pas un champ de la charge utile de « ${def.event} » (${Object.keys(evenement.payload ?? {}).join(', ') || 'charge utile vide'})`);
       }
     }
     if (verifierChemin) {

@@ -7,7 +7,9 @@ import { parcourirExpression, OPERATEURS_PLATEFORME } from './operateurs.js';
 import { respecte, compatibles } from './versions.js';
 import { readFileSync } from 'node:fs';
 import { ajvPartage, valider } from './schemas.js';
-import { validateurCharge } from './types.js';
+import { validateurCharge, traducteurCharge } from './types.js';
+import { contexteDeTraduction, lecteurDAnnexes, reecritures, traduireElement, versionDeLElement } from './primitives.js';
+import { verifierAppelSortant, verifierAbonnementsProduits, verifierCyclesDAppels, verifierSimulations, noterPrimitives } from './validateur-primitives.js';
 import { REGLES_PLATEFORME, USAGES_EXPRESSION } from './regles.js';
 import {
   verifierIdentite, verifierOperateursDeSession, verifierDomaineExecution, verifierAppelNotification, noterNotificationUtilisee, verifierNotifications,
@@ -83,6 +85,7 @@ class Verification {
       this.verifierElements(m);
       this.verifierEvenements(m);
       this.verifierAbonnements(m);
+      this.verifierEvenementsEmis(m);
       verifierNotifications(this, m);
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
@@ -93,8 +96,10 @@ class Verification {
       verifierCompletude(this, m);
     }
     verifierEssai(this);
+    verifierSimulations(this);
     verifierBesoin(this);
     this.verifierCycles();
+    verifierCyclesDAppels(this);
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
     if (!this.projet.catalogueFourni && nonVerifies.length) {
       this.avertissement('catalogue-non-verifie', 'app.json', '/modules/catalog',
@@ -227,6 +232,14 @@ class Verification {
         });
       }
     });
+
+    // generators : obsolète (un socle exécute le modèle, un type se traduit en primitives).
+    for (const [type, def] of Object.entries(module.elementTypes ?? {})) {
+      if (def.generators !== undefined) {
+        this.avertissement('generators-obsolete', fichier, pointeur('elementTypes', type, 'generators'),
+          `« generators » est obsolète et sans effet : le socle d'une cible exécute le modèle résolu ; le retirer`);
+      }
+    }
 
     const domaine = m.domain ?? { entities: {} };
     for (const [nom, acces] of Object.entries(module.exports?.entities ?? {})) {
@@ -576,53 +589,86 @@ class Verification {
 
   /**
    * Éléments typés des fonctionnalités (workflow.json…) : résolution du type auprès des dépendances,
-   * validation contre le schéma fourni, puis appel du validateur du type avec un contexte.
-   * Renseigne etat(m).transitions (entité → Set d'identifiants) et etat(m).transitionsCompletes.
+   * version de l'élément, validation contre le schéma fourni, appel du validateur du type avec un
+   * contexte, puis du traducteur (primitives, vérifiées comme si l'analyste les avait écrites).
+   * Renseigne etat(m).transitions (entité → Set d'identifiants), etat(m).transitionsCompletes,
+   * etat(m).workflows (documents des workflows de business-lifecycle, pour les émissions des transitions)
+   * et etat(m).primitives (voir validateur-primitives.js).
    */
   verifierElements(m) {
-    this.etat(m).transitions = new Map();
-    this.etat(m).transitionsCompletes = true;
+    const etat = this.etat(m);
+    etat.transitions = new Map();
+    etat.transitionsCompletes = true;
+    etat.workflows = [];
+    etat.primitives = { timers: [], services: new Map(), subscriptions: [], complet: true };
     const origines = new Map(); // « entité:transition » → fichier qui la déclare
-    for (const f of m.features.values()) {
-      for (const { document: element, fichier } of f.elements?.values() ?? []) {
-        if (!element) { this.etat(m).transitionsCompletes = false; continue; }
+    for (const [nomFeature, f] of m.features) {
+      for (const [nomFichier, { document: element, fichier }] of f.elements ?? new Map()) {
+        if (!element) { etat.transitionsCompletes = false; etat.primitives.complet = false; continue; }
         if (typeof element.type !== 'string') {
           this.erreur('type-element-manquant', fichier, '/type', "un élément de fonctionnalité doit déclarer son type (ex. « type »: « workflow »)");
-          this.etat(m).transitionsCompletes = false;
+          etat.transitionsCompletes = false;
+          etat.primitives.complet = false;
           continue;
         }
-        const fournisseur = this.resoudreType(m, element.type, fichier);
-        if (!fournisseur) { this.etat(m).transitionsCompletes = false; continue; }
+        const resolu = this.resoudreType(m, element.type, fichier, { avecModule: true });
+        const fournisseur = resolu?.type;
+        if (!fournisseur) { etat.transitionsCompletes = false; etat.primitives.complet = false; continue; }
+        const version = versionDeLElement(element, fournisseur);
+        if (version.code) {
+          this.erreur(version.code, fichier, element.$schema === undefined ? '' : '/$schema', version.message);
+          etat.transitionsCompletes = false;
+          etat.primitives.complet = false;
+          continue;
+        }
         const { valide, erreurs } = valider(ajvPartage(), fournisseur.schemaId, element);
         for (const e of erreurs) this.erreur('schema', fichier, e.instancePath, e.message);
-        if (!valide) { this.etat(m).transitionsCompletes = false; continue; }
+        if (!valide) { etat.transitionsCompletes = false; etat.primitives.complet = false; continue; }
+        if (resolu.module === 'business-lifecycle' && element.type === 'workflow') etat.workflows.push({ document: element, fichier });
+        const erreursAvant = this.anomalies.filter((a) => a.gravite === 'erreur' && a.fichier === fichier).length;
         const verifier = fournisseur.validateur && validateurCharge(fournisseur.validateur);
-        if (!verifier) continue;
-        let resultat;
-        try {
-          resultat = verifier(element, this.contexteElement(m, fichier)) ?? {};
-        } catch (e) {
-          this.erreur('validateur-en-echec', fichier, '', `le validateur du type « ${element.type} » a échoué : ${e.message}`);
-          this.etat(m).transitionsCompletes = false;
-          continue;
-        }
-        if (resultat.incomplet) this.etat(m).transitionsCompletes = false;
-        for (const t of resultat.transitions ?? []) {
-          const cle = `${t.entity}:${t.id}`;
-          if (origines.has(cle) && origines.get(cle) !== fichier) {
-            this.erreur('transition-en-double', fichier, pointeur(...(t.chemin ?? [])), `la transition « ${t.id} » de « ${t.entity} » est déjà déclarée dans ${origines.get(cle)}`);
+        if (verifier) {
+          let resultat;
+          try {
+            resultat = verifier(element, this.contexteElement(m, fichier)) ?? {};
+          } catch (e) {
+            this.erreur('validateur-en-echec', fichier, '', `le validateur du type « ${element.type} » a échoué : ${e.message}`);
+            etat.transitionsCompletes = false;
+            etat.primitives.complet = false;
             continue;
           }
-          origines.set(cle, fichier);
-          if (!this.etat(m).transitions.has(t.entity)) this.etat(m).transitions.set(t.entity, new Set());
-          this.etat(m).transitions.get(t.entity).add(t.id);
+          if (resultat.incomplet) etat.transitionsCompletes = false;
+          for (const t of resultat.transitions ?? []) {
+            const cle = `${t.entity}:${t.id}`;
+            if (origines.has(cle) && origines.get(cle) !== fichier) {
+              this.erreur('transition-en-double', fichier, pointeur(...(t.chemin ?? [])), `la transition « ${t.id} » de « ${t.entity} » est déjà déclarée dans ${origines.get(cle)}`);
+              continue;
+            }
+            origines.set(cle, fichier);
+            if (!etat.transitions.has(t.entity)) etat.transitions.set(t.entity, new Set());
+            etat.transitions.get(t.entity).add(t.id);
+          }
         }
+        const traduire = fournisseur.traducteur && traducteurCharge(fournisseur.traducteur);
+        if (!traduire) continue;
+        // Le traducteur ne s'appelle que sur un élément sans erreur : sinon ses erreurs sont déjà signalées.
+        if (this.anomalies.filter((a) => a.gravite === 'erreur' && a.fichier === fichier).length > erreursAvant) { etat.primitives.complet = false; continue; }
+        const ecritures = (this.ecritures ??= reecritures(this.projet));
+        const traduction = traduireElement(traduire, element, (lus) => contexteDeTraduction({
+          charge: m, feature: nomFeature, fichier: nomFichier, version: fournisseur.version, ecritures, lus,
+        }));
+        if (traduction.probleme) {
+          this.erreur(traduction.probleme.code, fichier, '', `type « ${resolu.module}:${element.type} » : ${traduction.probleme.message}`);
+          etat.primitives.complet = false;
+          continue;
+        }
+        noterPrimitives(this, m, traduction.sortie, fichier);
       }
     }
   }
 
   /** Module qui fournit le type parmi les dépendances de m, ou null (erreur signalée si on peut conclure). */
-  resoudreType(m, type, fichier) {
+  resoudreType(m, type, fichier, { avecModule = false } = {}) {
     const candidats = [];
     let inconnu = false;
     for (const dep of m.module.dependsOn ?? []) {
@@ -642,7 +688,8 @@ class Verification {
     if (dep.uses && !dep.uses.includes(`elementTypes.${type}`)) {
       this.avertissement('absent-de-uses', fichier, '/type', `le type « ${type} » vient de « ${dep.module} » mais elementTypes.${type} ne figure pas dans uses de la dépendance`);
     }
-    return cible.types?.[type] ?? null; // null : schéma ou validateur défectueux, déjà signalé
+    const fourni = cible.types?.[type] ?? null; // null : schéma ou code défectueux, déjà signalé
+    return avecModule ? { module: cible.nom, type: fourni } : fourni;
   }
 
   /** Contexte offert au validateur d'un type d'élément (voir docs/types-elements.md). */
@@ -682,8 +729,14 @@ class Verification {
       verifierRegle: (ref, chemin, attentes = {}) => Boolean(this.verifierAppelRegle(m, ref, fichier, ptr(chemin), {
         usages: attentes.usage ? new Set([attentes.usage]) : null,
         params: Object.fromEntries((attentes.params ?? []).map((p) => [p, null])),
+        entite: attentes.entity ?? null,
       })),
       verifierEvenement: (nom, chemin, { entity } = {}) => this.verifierEmission(m, nom, fichier, ptr(chemin), entity),
+      evenement: (nom) => {
+        const def = m.events?.events?.[nom];
+        return def ? structuredClone(def) : null;
+      },
+      lireFichier: lecteurDAnnexes(m),
       verifierNotification: (id, chemin, { entity } = {}) => verifierAppelNotification(this, m, id, fichier, ptr(chemin), { entity }),
       erreur: (code, chemin, message) => this.erreur(code, fichier, ptr(chemin), message),
       avertissement: (code, chemin, message) => this.avertissement(code, fichier, ptr(chemin), message),
@@ -702,6 +755,10 @@ class Verification {
       this.erreur('evenement-inconnu', fichier, chemin, `l'événement « ${nom} » n'est pas déclaré dans events.json du module`);
       return false;
     }
+    if (entite && !def.entity) {
+      this.erreur('entite-evenement-incoherente', fichier, chemin, `l'événement « ${nom} » n'a pas d'entité : il ne peut pas être émis pour « ${entite} »`);
+      return false;
+    }
     if (entite && m.domain.entities[def.entity] && def.entity !== entite) {
       this.erreur('entite-evenement-incoherente', fichier, chemin, `l'événement « ${nom} » concerne « ${def.entity} », pas « ${entite} »`);
       return false;
@@ -715,12 +772,13 @@ class Verification {
     const evenements = m.events?.events ?? {};
     for (const [nom, def] of Object.entries(evenements)) {
       const base = ['events', nom];
+      if (def.entity === undefined) continue; // événement sans entité (minuteur sans forEach) : ni from, ni lifecycle (schéma)
       const entite = m.domain.entities[def.entity];
       if (!entite) {
         this.erreur('reference-inconnue', fichier, pointeur(...base, 'entity'), `l'entité « ${def.entity} » n'existe pas dans le module « ${m.nom} »`);
         continue;
       }
-      for (const [champ, f] of Object.entries(def.payload)) {
+      for (const [champ, f] of Object.entries(def.payload ?? {})) {
         if (!f.from) continue;
         const chemin = pointeur(...base, 'payload', champ, 'from');
         const avant = this.anomalies.length;
@@ -741,13 +799,22 @@ class Verification {
         this.erreur('reference-inconnue', m.fichiers.module, pointeur('exports', 'events', i), `l'événement exporté « ${nom} » n'est pas déclaré dans events.json`);
       }
     });
-    // Un événement jamais émis ne sert à rien (on ne conclut que si tous les éléments ont été vérifiés).
-    if (this.etat(m).transitionsCompletes) {
+  }
+
+  /**
+   * Un événement jamais émis ne sert à rien (on ne conclut que si tous les éléments ont été vérifiés). Appelé
+   * après les abonnements, dont les appels sortants émettent leurs événements de résultat.
+   */
+  verifierEvenementsEmis(m) {
+    if (m.evenementsPresents && !m.events) return;
+    const fichier = m.fichiers.events;
+    const evenements = m.events?.events ?? {};
+    if (this.etat(m).transitionsCompletes && this.etat(m).primitives?.complet !== false) {
       const emis = this.etat(m).emis ?? new Set();
       for (const [nom, def] of Object.entries(evenements)) {
         if (!def.lifecycle && !emis.has(nom)) {
           this.avertissement('evenement-jamais-emis', fichier, pointeur('events', nom),
-            `l'événement « ${nom} » n'est émis ni par un workflow (emit) ni par le cycle de vie de son entité (lifecycle)`);
+            `l'événement « ${nom} » n'est émis ni par un workflow (emit), ni par le cycle de vie de son entité (lifecycle), ni par un minuteur, ni par le résultat d'un appel`);
         }
       }
     }
@@ -785,8 +852,8 @@ class Verification {
 
   verifierAbonnements(m) {
     const ids = new Map();
-    const apis = new Set();
-    for (const f of m.features.values()) for (const a of f.document?.api ?? []) apis.add(a.id);
+    const apis = new Map();
+    for (const f of m.features.values()) for (const a of f.document?.api ?? []) apis.set(a.id, a);
     for (const [nomFeature, f] of m.features) {
       const doc = f.subscriptions?.document;
       if (!doc) continue;
@@ -805,7 +872,7 @@ class Verification {
         // Modèle de notification : il doit porter sur l'événement écouté.
         if (modele) verifierAppelNotification(this, m, modele, fichier, pointeur(...base, 'reaction', 'notify', 'template'), def ? { event: abonnement.event } : {});
         // Variables des expressions : champs de la charge utile (non vérifiées si l'événement est inconnu).
-        const options = def ? { params: Object.keys(def.payload), nature: `champ de la charge utile de « ${abonnement.event} »` } : { variablesInconnues: true };
+        const options = def ? { params: Object.keys(def.payload ?? {}), nature: `champ de la charge utile de « ${abonnement.event} »` } : { variablesInconnues: true };
         const expression = (expr, chemin) => this.verifierExpression(null, null, expr, fichier, chemin, options);
         if (abonnement.when !== undefined) expression(abonnement.when, [...base, 'when']);
         const { reaction } = abonnement;
@@ -836,8 +903,25 @@ class Verification {
         if (reaction.callApi && [...m.features.values()].every((x) => x.document) && !apis.has(reaction.callApi)) {
           this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'callApi'), `l'API « ${reaction.callApi} » n'est déclarée par aucune fonctionnalité du module`);
         }
+        // Réactions qui agissent sur l'enregistrement de l'événement (record) : il faut un événement rattaché à une entité.
+        const operationApi = reaction.callApi ? apis.get(reaction.callApi)?.operation : null;
+        if (def && !def.entity && (reaction.transition !== undefined || ['update', 'transition'].includes(operationApi))) {
+          const cle = reaction.transition !== undefined ? 'transition' : 'callApi';
+          this.erreur('reaction-sans-enregistrement', fichier, pointeur(...cheminReaction, cle),
+            `l'événement « ${abonnement.event} » n'a pas d'entité : ${cle === 'transition' ? 'une transition' : `l'API « ${reaction.callApi} » (${operationApi})`} porte sur l'enregistrement de l'événement, qui n'existe pas`);
+        } else if (def?.entity && reaction.transition !== undefined) {
+          const [prefixe] = abonnement.event.includes(':') ? abonnement.event.split(':') : [m.nom];
+          if (prefixe !== m.nom) {
+            this.erreur('transition-inconnue', fichier, pointeur(...cheminReaction, 'transition'),
+              `« ${abonnement.event} » concerne une entité du module « ${prefixe} » : une réaction transition franchit une transition d'un workflow du module « ${m.nom} »`);
+          } else {
+            this.verifierTransition(m, def.entity, reaction.transition, fichier, pointeur(...cheminReaction, 'transition'));
+          }
+        }
+        if (reaction.callService) verifierAppelSortant(this, m, abonnement, def, fichier, cheminReaction);
       });
     }
+    verifierAbonnementsProduits(this, m);
   }
 
   // ---------------------------------------------------------------- règles
