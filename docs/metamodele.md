@@ -91,6 +91,7 @@ Types candidats à prévoir :
 - Un projet les référence dans son manifeste par nom et version, comme une dépendance Maven.
 - Le module apparaît dans le projet, ses entités publiques sont utilisables, ses entrées de menu s'intègrent. Il n'est pas modifié par le projet.
 - Seuls les modules du catalogue fournissent du code ; un module local ne déclare ni validateur, ni traducteur, ni opérations, ni migrations.
+- Un module du catalogue peut être une **capacité** (bloc `activation` de son `module.json`) : le projet l'active en le déclarant. Un module sans ce bloc (`rh-socle`) est un module de contenu. Voir « Capacités activables », section 9.
 
 ### Personnalisation
 
@@ -555,6 +556,7 @@ Contenu :
 - **Design system** : thème, couleurs principales, logo.
 - **Modules locaux** : liste des dossiers de `modules/`.
 - **Modules du catalogue** : nom + version (contrainte de version comme Maven).
+- **Capacités du noyau** activées ou désactivées (`activations`, facultatif ; voir « Capacités activables » plus bas).
 - **Personnalisations** des modules importés, limitées à leurs points d'extension.
 - **Rôles applicatifs** composés à partir des rôles des modules.
 - **Menu** : ordre des modules, regroupements, surcharges.
@@ -600,6 +602,7 @@ Contenu :
 - **Dépendances** : modules dont il utilise les éléments publics. La contrainte de version est facultative pour un module local (le manifeste fixe les versions) et obligatoire pour un module publié au catalogue (contrôlé à la publication). Quand elle est déclarée, le validateur vérifie que la version retenue par le manifeste la respecte.
 - **Exports** : entités, rôles, API, événements mis à disposition des autres modules.
 - **Types d'éléments fournis** (optionnel, modules du catalogue) : schéma, version, validateur, traducteur, opérations typées et migrations (ex. `workflow`, `job`, `service`) ; voir [`types-elements.md`](types-elements.md).
+- **Descripteur de capacité** (optionnel, modules du catalogue) : bloc `activation`, qui fait du module une capacité que le projet active en le déclarant (voir « Capacités activables » plus bas).
 - **Points d'extension** : ce qu'un projet consommateur peut ajouter, masquer ou surcharger.
 - **Fonctionnalités** : liste des dossiers de `features/`.
 
@@ -626,6 +629,46 @@ Contenu :
   "features": ["reserver-salle", "valider-reservation"]
 }
 ```
+
+### Capacités activables
+
+Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.md), neuf décisions validées). Une **capacité** est une notion que le projet active : une notion du noyau, ou un module du catalogue qui porte un bloc `activation`. Elle ne se confond pas avec une **capacité d'exécution** (`timers/1`), entrée versionnée de `capabilities` du modèle résolu, qui dit ce que le modèle exige de la cible.
+
+- **Disponible** : toute capacité du noyau, et toute capacité du catalogue présente dans le dossier du catalogue (pas de politique d'organisation : une organisation interdit un module en le retirant du catalogue).
+- **Activée** : par le projet. Une capacité du noyau l'est selon son niveau, sauf avis contraire dans `activations` ; une capacité du catalogue l'est si et seulement si son module est déclaré dans `modules.catalog`.
+- **Utilisée** : par le modèle. Le validateur relève les usages ; la résolution en déduit les capacités d'exécution requises.
+
+**Niveaux.** **Cœur** : sans quoi aucune application de gestion n'existe (domaine, fonctionnalités, écrans, rôles, règles, événements, abonnements) ; jamais désactivable, sans nom dans `activations`. **Par défaut** : fréquente, et son usage ordinaire s'exécute sans rien demander à l'exploitation ; une capacité du noyau par défaut est activée si le projet ne dit rien. **Au besoin** : elle demande une ressource hors de l'application (hôte à joindre, secret, ponctualité, instance unique), porte une restriction sensible ou sert rarement ; l'assistant ne l'active qu'en citant le besoin. Pour une capacité du catalogue, le niveau ne règle que la consigne de l'assistant et l'affichage.
+
+| Capacité | Fournie par | Niveau | Capacités d'exécution que son usage peut requérir |
+|---|---|---|---|
+| `notifications` (`notifications.json`, réaction `notify`) | noyau | par défaut | aucune |
+| `aggregates` (`measure`, `group`, `chart`) | noyau | par défaut | aucune |
+| `files` (types `file`, `image`) | noyau | par défaut | aucune |
+| `externalApi` (API `visibility: "external"`) | noyau | par défaut | aucune |
+| `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1` |
+| `planification` (type `job`) | catalogue | au besoin | `timers/1` |
+| `integrations` (type `service`, réaction `callService`) | catalogue | au besoin | `services/1` |
+
+**Déclaration dans `app.json`** (facultative) : `"activations": { "notifications": false }`. Les clés sont les capacités du noyau hors cœur, en liste fermée ; les valeurs des booléens. Une clé absente laisse la capacité à son niveau. Jamais de module du catalogue. `activations` n'est jamais recopiée dans le modèle résolu.
+
+**Descripteur d'un module du catalogue** (bloc `activation` de `module.json`, refusé dans un module local) :
+
+```json
+"activation": {
+  "label": "Traitements planifiés", "level": "onDemand",
+  "description": "Exécuter à heure fixe un traitement qui émet un événement.",
+  "execution": ["timers/1"],
+  "exploitation": ["Une seule instance exécute les échéances, ou un verrou partagé."],
+  "requires": []
+}
+```
+
+`level` vaut `default` ou `onDemand` (`core` est réservé au noyau) ; `execution` dit ce que l'usage **peut** requérir ; `exploitation` porte des phrases pour le bon de livraison et l'assistant, non interprétées ; `requires` nomme d'autres capacités, sans condition. Le descripteur vit chez son fournisseur, sans version propre : il s'ajoute en version mineure du module, et le durcir (niveau plus strict, `requires` de plus) est un changement majeur. Les capacités du noyau sont décrites par la plateforme (`CAPACITES_DU_NOYAU`, `src/capacites.js`), qui ne les durcit jamais.
+
+**Contrôles** ([`validateur.md`](validateur.md), « Capacités ») : une capacité du noyau utilisée sans être activée est une erreur (`capacite-non-activee`), comme une capacité activée qui en requiert une qui ne l'est pas (`dependance-de-capacite`). Une capacité activée et inutilisée, ou une notion acceptée sans effet dans l'application de référence (`delivery.retries`, `history`…), n'est **pas** une anomalie : `verifierProjet` la rend dans un **relevé**, repris par le studio et le bon de livraison. Une notion acceptée sans effet qui promet une restriction (`dataScope`) est une erreur (`notion-differee`).
+
+**Désactiver** une capacité est un interdit de conception : le modèle ne peut plus s'en servir, mais l'application fabriquée garde ses routes (`POST /files`, `/notifications`) ; le bon le dit.
 
 ### Validation globale
 

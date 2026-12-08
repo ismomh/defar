@@ -13,7 +13,7 @@ import * as faits from './evenements.js';
 import { agreger as calculerAgregat } from './agregats.js';
 import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
-import { CAPACITES, motifsRefuses } from '../primitives.js';
+import { CAPACITES_D_EXECUTION, motifsRefuses } from '../primitives.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const A_UN = new Set(['manyToOne', 'oneToOne']);
@@ -45,7 +45,7 @@ export function controlerModele(modele) {
   if (inconnues.length) throw new Error(`rubrique${inconnues.length > 1 ? 's' : ''} inconnue${inconnues.length > 1 ? 's' : ''} dans un modèle ${modele.format} : ${inconnues.join(', ')}`);
   if (modele.format === 'defar-modele/2') {
     if (!Array.isArray(modele.capabilities)) throw new Error('un modèle defar-modele/2 porte la liste capabilities');
-    const manquantes = modele.capabilities.filter((c) => !CAPACITES.includes(c));
+    const manquantes = modele.capabilities.filter((c) => !CAPACITES_D_EXECUTION.includes(c));
     if (manquantes.length) throw new Error(`le moteur de référence ne sait pas exécuter ${manquantes.join(', ')} : capacité${manquantes.length > 1 ? 's' : ''} requise${manquantes.length > 1 ? 's' : ''} par le modèle`);
   }
   const refuses = motifsRefuses(modele.services);

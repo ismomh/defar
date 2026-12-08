@@ -1,0 +1,16 @@
+{
+  "name": "planification",
+  "label": "Planification",
+  "version": "1.1.0",
+  "activation": {
+    "label": "Traitements planifiés",
+    "level": "onDemand",
+    "description": "Exécuter à heure fixe un traitement qui émet un événement.",
+    "execution": ["timers/1"],
+    "exploitation": ["Une seule instance exécute les échéances, ou un verrou partagé."],
+    "requires": []
+  },
+  "elementTypes": {
+    "job": { "label": "Traitement planifié", "schema": "schemas/job.schema.json", "resolver": "resolvers/job.js" }
+  }
+}

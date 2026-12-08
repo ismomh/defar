@@ -46,21 +46,21 @@
       "name": "business-lifecycle",
       "label": "Cycle de vie métier",
       "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "origin": "catalog"
     },
     "planification": {
       "name": "planification",
       "label": "Planification",
       "description": "Module du catalogue : type d'élément « job » (traitement planifié), traduit en minuteurs, primitive du noyau (docs/conception-primitives.md, section 7).",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "origin": "catalog"
     },
     "integrations": {
       "name": "integrations",
       "label": "Intégrations",
       "description": "Module du catalogue : type d'élément « service » (service externe appelé par l'application), traduit en service, primitive du noyau ; les appels sont faits par la réaction callService des abonnements (docs/conception-primitives.md, section 8).",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "origin": "catalog"
     }
   },

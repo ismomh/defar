@@ -274,8 +274,8 @@ export function empreinteDesLectures(lus) {
 
 // ------------------------------------------------------------------ capacités
 
-/** Capacités connues d'un modèle defar-modele/2, hors capacités d'éléments non traduits. */
-export const CAPACITES = ['services/1', 'systemTransitions/1', 'timers/1'];
+/** Capacités d'exécution connues d'un modèle defar-modele/2 (rubrique capabilities), hors capacités d'éléments non traduits ; à ne pas confondre avec les capacités que le projet active (docs/conception-capacites.md). */
+export const CAPACITES_D_EXECUTION = ['services/1', 'systemTransitions/1', 'timers/1'];
 
 /**
  * Capacités requises par un modèle résolu (section 5.2), triées : timers/1, services/1,

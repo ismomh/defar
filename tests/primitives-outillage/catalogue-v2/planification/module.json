@@ -4,6 +4,19 @@
   "label": "Planification",
   "description": "Module du catalogue, version 2 de démonstration (tests de defar uniquement) : type « job » en version 2, où une périodicité quotidienne s'écrit { \"daily\": { \"at\": \"02:00\" } } ; la migration migrations/job-2.js fait passer un élément de la version 1 à la version 2 (docs/conception-primitives.md, section 15).",
   "version": "2.0.0",
+  "activation": {
+    "label": "Traitements planifiés",
+    "level": "onDemand",
+    "description": "Exécuter à heure fixe un traitement qui émet un événement.",
+    "execution": [
+      "timers/1"
+    ],
+    "exploitation": [
+      "Une seule instance exécute les échéances, ou un verrou partagé.",
+      "L'horloge des serveurs est à l'heure : une échéance part à l'heure dite, dans le fuseau de l'application."
+    ],
+    "requires": []
+  },
   "elementTypes": {
     "job": {
       "label": "Traitement planifié",

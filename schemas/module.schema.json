@@ -24,6 +24,10 @@
       "propertyNames": { "$ref": "#/$defs/elementTypeName" },
       "additionalProperties": { "$ref": "#/$defs/elementType" }
     },
+    "activation": {
+      "description": "Descripteur de capacité (modules du catalogue seulement) : le module est une capacité que le projet active en le déclarant dans modules.catalog (docs/conception-capacites.md). Sans ce bloc, le module est un module de contenu.",
+      "$ref": "#/$defs/activation"
+    },
     "extensionPoints": {
       "description": "Ce qu'un projet consommateur peut ajouter, masquer ou surcharger. Clé : chemin de l'élément (ex. « entities.Salle.attributes »).",
       "type": "object",
@@ -62,6 +66,43 @@
     "elementTypeName": {
       "type": "string",
       "pattern": "^[a-z][A-Za-z0-9]*$"
+    },
+    "capabilityName": {
+      "description": "Nom d'une capacité : capacité du noyau (camelCase, ex. notifications) ou nom du module du catalogue qui la porte (ex. planification).",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "activation": {
+      "description": "Descripteur d'une capacité fournie par un module du catalogue. Le module le fait évoluer en version mineure tant qu'il ne le durcit pas ; un niveau plus strict ou un requires de plus est un changement majeur.",
+      "type": "object",
+      "properties": {
+        "label": { "description": "Nom de la capacité pour l'analyste (ex. Traitements planifiés).", "type": "string", "minLength": 1 },
+        "description": { "description": "Ce que la capacité permet, en une phrase.", "type": "string" },
+        "level": {
+          "description": "Niveau : default (proposée d'office par l'assistant) ou onDemand (activée seulement sur un besoin cité). Pour un module du catalogue, le niveau ne règle que la consigne de l'assistant et l'affichage : la capacité est activée si et seulement si le module est déclaré.",
+          "enum": ["default", "onDemand"],
+          "message": "niveau attendu : default ou onDemand (core est réservé aux capacités du noyau)"
+        },
+        "execution": {
+          "description": "Capacités d'exécution du modèle résolu que l'usage de la capacité peut requérir (le requis réel est déduit du modèle résolu).",
+          "type": "array",
+          "items": { "$ref": "../primitives/v1.json#/$defs/capability" },
+          "uniqueItems": true
+        },
+        "exploitation": {
+          "description": "Ce que l'exploitation doit fournir quand la capacité est utilisée, en phrases reprises par le bon de livraison et l'assistant, non interprétées.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "requires": {
+          "description": "Autres capacités requises, sans condition, quand celle-ci est activée. Un besoin conditionnel passe par l'usage, pas par requires.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/capabilityName" },
+          "uniqueItems": true
+        }
+      },
+      "required": ["label", "level"],
+      "additionalProperties": false
     },
     "semver": {
       "description": "Version sémantique (ex. 0.1.0, 1.2.0-rc.1).",

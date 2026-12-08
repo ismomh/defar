@@ -36,7 +36,7 @@ import { resoudreProjet } from '../resolution.js';
 import { demarrer as demarrerMoteur } from '../execution/demarrage.js';
 import { creerServeur, ecouter } from '../execution/serveur.js';
 import { ILOTS_INTEGRES } from '../execution/workflow.js';
-import { CAPACITES } from '../primitives.js';
+import { CAPACITES_D_EXECUTION } from '../primitives.js';
 
 const CONTRAT_DE_REFERENCE = {
   commun: `Le fichier exporte par défaut UNE fonction, qui reçoit un seul objet. Toujours présents : donnees (accès aux
@@ -62,7 +62,7 @@ export const cibleDeReference = {
   contratIlot: (usage) => `${CONTRAT_DE_REFERENCE.commun}\n\n${CONTRAT_DE_REFERENCE[usage] ?? ''}`.trim(),
   // Ce que le moteur de référence exécute (minuteurs, appels sortants contre le simulateur, transitions
   // système) ; il ne lit sa configuration que dans l'environnement du processus.
-  capacites: [...CAPACITES],
+  capacites: [...CAPACITES_D_EXECUTION],
   voiesDeConfiguration: ['environnement'],
 
   /** Écrit le modèle résolu et le jeu d'essai : ce que le moteur exécute, gardé pour la traçabilité. */

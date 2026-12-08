@@ -12,7 +12,10 @@ import { pointeur } from './anomalies.js';
  * @param {{ catalogue?: string, fs?: object }} options catalogue : dossier du catalogue, un sous-dossier
  *   par module ; fs : système de fichiers (existsSync, readFileSync, readdirSync, statSync, lstatSync facultatif), par défaut
  *   le disque — l'espace de travail du studio en fournit un en mémoire (voir espace.js).
- * @returns {{ dossier, app, trial, requirements, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, anomalies: Anomalie[] }}
+ * @returns {{ dossier, app, trial, requirements, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, catalogueDisponible, anomalies: Anomalie[] }}
+ *   catalogueDisponible : descripteurs des modules présents dans le dossier du catalogue, déclarés ou non
+ *   ({ nom → { version, label, activation (bloc activation ou null), elementTypes: [types] } }, vide sans
+ *   catalogue) : ce qui est disponible pour le projet (capacités activables, docs/conception-capacites.md) ;
  *   trial : { document (null si invalide), fichier } pour trial.json, ou null s'il est absent ;
  *   requirements : de même pour requirements.json (besoin et traçabilité).
  *
@@ -34,7 +37,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const lstatSync = fs.lstatSync ?? statSync; // sans lstatSync (espace en mémoire) : aucun lien possible
   const ajv = ajvPartage();
   const anomalies = [];
-  const projet = { dossier, app: null, trial: null, requirements: null, modules: new Map(), catalogueFourni: Boolean(catalogue), anomalies };
+  const projet = { dossier, app: null, trial: null, requirements: null, modules: new Map(), catalogueFourni: Boolean(catalogue), catalogueDisponible: {}, anomalies };
 
   const lire = (chemin, schema, affiche) => {
     let document;
@@ -281,6 +284,42 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     chargerModule(name, 'catalogue', dossierModule, affiche, pointeur('modules', 'catalog', i));
   });
 
+  projet.catalogueDisponible = lireCatalogueDisponible(catalogue, fs, ajv);
   await chargerTypesFournis(projet, fs);
   return projet;
+}
+
+/**
+ * Descripteurs des modules du dossier du catalogue (un sous-dossier par module, avec son module.json),
+ * comme resumerCatalogue de l'assistant : seule la lecture des module.json, sans code. Un module.json
+ * illisible ou invalide est ignoré ici : un module non déclaré n'est pas l'affaire du projet, et celui
+ * qui l'est est signalé par son chargement.
+ */
+function lireCatalogueDisponible(catalogue, fs, ajv) {
+  const disponibles = {};
+  if (!catalogue || !fs.existsSync(catalogue)) return disponibles;
+  let noms;
+  try {
+    noms = fs.readdirSync(catalogue).sort();
+  } catch {
+    return disponibles;
+  }
+  for (const nom of noms) {
+    if (nom.startsWith('.')) continue;
+    const chemin = join(catalogue, nom, 'module.json');
+    let module;
+    try {
+      if (!fs.existsSync(chemin)) continue;
+      module = JSON.parse(fs.readFileSync(chemin, 'utf8'));
+    } catch {
+      continue;
+    }
+    if (!valider(ajv, 'module', module).valide || module.name !== nom) continue;
+    disponibles[nom] = {
+      version: module.version ?? null, label: module.label ?? null,
+      activation: module.activation ? structuredClone(module.activation) : null,
+      elementTypes: Object.keys(module.elementTypes ?? {}),
+    };
+  }
+  return disponibles;
 }

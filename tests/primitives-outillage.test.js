@@ -355,9 +355,10 @@ describe('migration de démonstration : planification 2.0.0, type job en version
     assert.deepEqual(v2, v1);
   });
 
-  test('le catalogue des exemples reste en version 1 : les applications existantes ne sont pas touchées', () => {
+  test('le catalogue des exemples reste en version majeure 1, type en version 1 : les applications existantes ne sont pas touchées', () => {
+    // 1.1.0 : descripteur de capacité ajouté en version mineure (conception-capacites.md, section 6).
     const m = JSON.parse(readFileSync(join(CATALOGUE, 'planification/module.json'), 'utf8'));
-    assert.deepEqual([m.version, m.elementTypes.job.version ?? 1, m.elementTypes.job.migrations], ['1.0.0', 1, undefined]);
+    assert.deepEqual([m.version, m.elementTypes.job.version ?? 1, m.elementTypes.job.migrations], ['1.1.0', 1, undefined]);
   });
 });
 

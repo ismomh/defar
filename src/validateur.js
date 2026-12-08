@@ -16,6 +16,7 @@ import {
   indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude,
 } from './validateur-execution.js';
 import { verifierBesoin } from './validateur-besoin.js';
+import { verifierCapacites, messageTypeInconnu } from './validateur-capacites.js';
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
 import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
 
@@ -39,16 +40,24 @@ export const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'place
 /** Composants dont bind peut être une liste (une colonne par chemin). */
 const COMPOSANTS_A_COLONNES = new Set(['wf-table', 'wf-list', 'wf-calendar']);
 
-/** Charge puis vérifie un projet. Renvoie { valide, anomalies }. */
+/** Charge puis vérifie un projet. Renvoie { valide, anomalies, releve }. */
 export async function validerProjet(dossier, options = {}) {
   return verifierProjet(await chargerProjet(dossier, options));
 }
 
-/** Vérifie un projet déjà chargé (voir chargerProjet). */
+/**
+ * Vérifie un projet déjà chargé (voir chargerProjet). Renvoie { valide, anomalies, releve } : le relevé
+ * des capacités (docs/conception-capacites.md, décision 4 ; voir releverCapacites) n'est pas une anomalie.
+ */
 export function verifierProjet(projet) {
   const anomalies = [...projet.anomalies];
-  if (projet.app) new Verification(projet, anomalies).executer();
-  return { valide: !anomalies.some((a) => a.gravite === 'erreur'), anomalies };
+  let releve = { capacites: [], differees: [] };
+  if (projet.app) {
+    const verification = new Verification(projet, anomalies);
+    verification.executer();
+    releve = verification.releve;
+  }
+  return { valide: !anomalies.some((a) => a.gravite === 'erreur'), anomalies, releve };
 }
 
 const CATEGORIES_EXPORTS = { entities: 'entities', enums: 'enums', roles: 'roles', rules: 'rules', api: 'api', events: 'events' };
@@ -109,6 +118,7 @@ class Verification {
     verifierEssai(this);
     verifierSimulations(this);
     verifierBesoin(this);
+    this.releve = verifierCapacites(this);
     this.verifierCycles();
     verifierCyclesDAppels(this);
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
@@ -698,7 +708,7 @@ class Verification {
       return null;
     }
     if (!candidats.length) {
-      if (!inconnu) this.erreur('type-element-inconnu', fichier, '/type', `aucune dépendance du module « ${m.nom} » ne fournit le type « ${type} »`);
+      if (!inconnu) this.erreur('type-element-inconnu', fichier, '/type', `aucune dépendance du module « ${m.nom} » ne fournit le type « ${type} »${messageTypeInconnu(this, m, type)}`);
       return null;
     }
     const [{ dep, cible }] = candidats;

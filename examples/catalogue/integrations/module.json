@@ -3,7 +3,20 @@
   "name": "integrations",
   "label": "Intégrations",
   "description": "Module du catalogue : type d'élément « service » (service externe appelé par l'application), traduit en service, primitive du noyau ; les appels sont faits par la réaction callService des abonnements (docs/conception-primitives.md, section 8).",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "activation": {
+    "label": "Appels sortants",
+    "level": "onDemand",
+    "description": "Appeler un service externe décrit par un contrat, avec reprise et file d'erreurs.",
+    "execution": [
+      "services/1"
+    ],
+    "exploitation": [
+      "Les serveurs joignent l'hôte de chaque service appelé.",
+      "L'adresse et les secrets de chaque service sont fournis par la configuration, jamais par le modèle."
+    ],
+    "requires": []
+  },
   "elementTypes": {
     "service": {
       "label": "Service externe",

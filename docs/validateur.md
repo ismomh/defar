@@ -145,6 +145,22 @@ Les calendriers et les assistants sont vérifiés par `src/validateur-ecrans-mod
 
 Les agrégats sont vérifiés par `src/validateur-agregats.js` (grammaire et types partagés avec le moteur de référence dans `src/agregats.js`) ; tests par mutation de `conges` dans `tests/validateur-agregats.test.js`, une mutation par code. Le renommage d'un membre récrit aussi les colonnes d'agrégat en gardant leur préfixe (`sum:joursOuvres` → `sum:nbJours`, sorte `colonne` de `REFERENCES_NOYAU`).
 
+### Capacités
+
+Capacités activables par projet ([`conception-capacites.md`](conception-capacites.md), sections 7 et 8 ; vocabulaire dans [`metamodele.md`](metamodele.md), « Capacités activables »). **Spécifiées à l'étape 1 du chantier ; le code les émet à partir de l'étape 2** (`src/capacites.js` : `CAPACITES_DU_NOYAU`, `NOTIONS_DIFFEREES`, `releverCapacites` ; `src/validateur-capacites.js`, appelé après les modules à côté de `verifierBesoin`), **`notion-differee` à l'étape 3**. La forme d'`activations` (capacité inconnue ou du cœur, valeur non booléenne) relève du schéma `app`.
+
+| Code | Fichier | Vérification |
+|---|---|---|
+| `capacite-non-activee` | premier usage dans le projet ; `app.json` (`/activations/<capacité>`) si l'usage est dans un module du catalogue, qu'il nomme | Une capacité du noyau utilisée est activée ; une anomalie par capacité, jusqu'à cinq usages cités, le message nomme l'opération `activerCapacite` |
+| `type-element-inconnu` (existant) | élément, `/type` | Inchangé ; message enrichi quand le type vient d'une capacité disponible dont le module n'est pas déclaré |
+| `dependance-de-capacite` | app.json (`/activations/<capacité>` ou `/modules/catalog/<i>`) | Une capacité **activée** n'en requiert (`requires`) aucune qui ne l'est pas |
+| `activation-hors-catalogue` | module.json (`/activation`) | Un bloc `activation` n'apparaît que dans un module du catalogue |
+| `notion-differee` | lieu de la notion | Aucune notion différée bloquante (`behaviors.dataScope`) ; pas de cascade sur d'autres codes |
+
+Les usages d'un module du catalogue comptent : l'anomalie va alors sur ce que l'analyste a écrit (`app.json`). Sans catalogue (`catalogue-non-verifie`), les modules du catalogue ne sont pas chargés : le relevé marque leurs capacités `verifiee: false`, et aucune anomalie de capacité ne porte sur ce qui n'a pas été chargé.
+
+**Relevé.** `verifierProjet` rend, à côté de `{ valide, anomalies }`, un `releve` qui n'est pas une anomalie : `capacites` (pour chaque capacité : `capacite`, `level`, `origine` noyau ou catalogue, `activee`, `source` parmi `niveau`, `activations` et `modules.catalog`, `verifiee`, `usages` `{ fichier, chemin }`) et `differees` (notions acceptées sans effet dans l'application de référence : `notion`, `fichier`, `chemin`). « Activée et inutilisée » n'est montrée que pour une activation écrite. `npm run valider` affiche le relevé comme « Information » ; il ne change ni le code de sortie, ni le compte des avertissements, et l'exemple de référence reste à zéro anomalie.
+
 ## Blocs de l'exécution
 
 `src/validateur-execution.js` vérifie les blocs qui rendent le modèle exécutable : identité des utilisateurs (`auth.user`), clés métier et valeurs par défaut du domaine, modèles de notification, jeux de données (`data/*.json`), jeu d'essai (`trial.json`), scénarios (`scenarios.json`) et complétude. Ses fonctions sont appelées par `verifierProjet`, dans la même passe que les vérifications ci-dessus. Les tests par mutation sont dans `tests/validateur-execution.test.js` (au moins une mutation par code).
