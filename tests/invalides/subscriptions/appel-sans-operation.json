@@ -1,0 +1,1 @@
+{ "subscriptions": [ { "id": "declarer", "event": "DemandeValidee", "reaction": { "callService": { "service": "sirh" } } } ] }

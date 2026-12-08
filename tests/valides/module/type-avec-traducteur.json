@@ -1,0 +1,20 @@
+{
+  "name": "planification",
+  "label": "Planification",
+  "version": "2.0.0",
+  "elementTypes": {
+    "job": {
+      "label": "Traitement planifié",
+      "version": 2,
+      "schema": "schemas/job.schema.json",
+      "validator": "validators/job.js",
+      "resolver": "resolvers/job.js",
+      "operations": "operations/job.js",
+      "migrations": { "2": "migrations/job-2.js" },
+      "references": [
+        { "motif": "/forEach/entity", "genre": "entite" },
+        { "motif": "/forEach/filter", "genre": "regle", "entite": "@/forEach/entity" }
+      ]
+    }
+  }
+}

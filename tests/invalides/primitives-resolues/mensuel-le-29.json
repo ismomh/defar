@@ -1,0 +1,3 @@
+{ "timers": [ { "id": "conges:saisir-demandes/cloture", "module": "conges", "feature": "conges:saisir-demandes", "label": "x",
+  "schedule": { "frequency": "monthly", "day": 29, "at": "02:00" }, "emit": "conges:MoisCloture", "fingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "origin": { "type": "planification:job", "version": 1, "element": "conges:saisir-demandes/cloture" } } ] }

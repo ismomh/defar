@@ -1,0 +1,4 @@
+{ "services": { "conges:sirh": { "id": "conges:sirh", "module": "conges", "feature": "conges:valider-demandes", "label": "SIRH",
+  "config": "DEFAR_SERVICE__CONGES___SIRH", "auth": { "kind": "none" }, "timeout": "PT10S", "retries": 5,
+  "operations": { "ping": { "method": "GET", "path": "/ping", "pathParams": [], "queryParams": [], "body": null, "response": { "status": 204, "schema": null } } },
+  "origin": { "type": "integrations:service", "version": 1, "element": "conges:valider-demandes/sirh" } } } }

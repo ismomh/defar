@@ -66,14 +66,16 @@ Décidé le 4 décembre 2026 : les éléments sont désignés par leur **nom** (
 ## 5. Extensibilité par types d'éléments
 
 - Chaque élément d'une fonctionnalité a un **type** : écran, API, rapport, job, etc.
-- Chaque type est défini par son propre JSON Schema, un validateur facultatif (vérification des références) et son propre générateur, enregistrés comme **plugins** : voir [`types-elements.md`](types-elements.md).
-- Ajouter une notion nouvelle = ajouter un schéma et un générateur, sans toucher au noyau.
+- Chaque type est défini par son propre JSON Schema, un validateur facultatif (vérification des références) et un **traducteur** facultatif qui le ramène aux **primitives d'exécution** du noyau (minuteurs, services, abonnements) : voir [`types-elements.md`](types-elements.md) et [`conception-primitives.md`](conception-primitives.md). Il n'y a pas de générateur : le socle d'une cible exécute le modèle résolu (« éteinte sur le code », [`orientation.md`](orientation.md)).
+- Ajouter une notion nouvelle = ajouter un schéma, un validateur et un traducteur, sans toucher au noyau ni aux socles, tant qu'elle se ramène aux primitives. Un type sans traducteur reste possible : ses éléments demandent une capacité que la cible déclare et réalise par une extension de socle, relue par un humain.
+- Un type a une version (entière, portée par le `$schema` de l'élément) et, au besoin, des migrations appliquées par une opération tracée de l'outillage.
 - Un module du catalogue peut **apporter ses propres types d'éléments** (ex. le module moteur de workflow fournit le type `workflow`). Plugins et catalogue sont donc un seul mécanisme ; le noyau reste minimal (projets, modules, domaine).
 - Atout pour une publication open source : la communauté peut ajouter ses propres types.
 
 Types candidats à prévoir :
 
-- Traitements planifiés (batchs, synchronisations)
+- Traitements planifiés (batchs) : type `job` du module `planification` (minuteurs)
+- Appels de services externes : type `service` du module `integrations` (appels sortants) ; la synchronisation vers une table locale reste hors champ
 - Notifications (mails, alertes)
 - Rapports et exports (PDF, Excel)
 - Imports de données
@@ -84,10 +86,11 @@ Types candidats à prévoir :
 
 ## 6. Catalogue de modules partagés
 
-- Des modules transverses, spécifiés et générés une fois via le même processus, sont publiés dans un **catalogue** avec une version.
-- Leurs métadonnées restent consultables ; l'artefact compilé est stocké (ex. Artifactory).
-- Un projet les référence dans son manifeste par nom et version, comme une dépendance Maven ou un add-on Jmix.
-- Le module apparaît dans le projet, ses entités publiques sont utilisables, ses entrées de menu s'intègrent. Il n'est pas régénéré.
+- Des modules transverses, spécifiés une fois via le même processus, sont publiés dans un **catalogue** avec une version.
+- Un module du catalogue est fait de métadonnées (et, pour un module qui apporte des types d'éléments, du code de l'outillage : validateurs, traducteurs, opérations, migrations) ; il n'a pas d'artefact compilé : le socle d'une cible l'exécute comme le reste du modèle résolu.
+- Un projet les référence dans son manifeste par nom et version, comme une dépendance Maven.
+- Le module apparaît dans le projet, ses entités publiques sont utilisables, ses entrées de menu s'intègrent. Il n'est pas modifié par le projet.
+- Seuls les modules du catalogue fournissent du code ; un module local ne déclare ni validateur, ni traducteur, ni opérations, ni migrations.
 
 ### Personnalisation
 
@@ -220,7 +223,7 @@ Le préfixe `rh-socle:` désigne une entité exportée par le module `rh-socle`,
 
 ## 8. Écrans, règles, workflows et sécurité
 
-Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un **élément typé** (section 5) : son schéma et son générateur peuvent être fournis par un module.
+Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un **élément typé** (section 5) : son schéma, son validateur et son traducteur peuvent être fournis par un module.
 
 ### Écrans
 
@@ -596,7 +599,7 @@ Contenu :
 - **Identité** : nom (sert de préfixe, ex. `rh-socle:`), libellé, version.
 - **Dépendances** : modules dont il utilise les éléments publics. La contrainte de version est facultative pour un module local (le manifeste fixe les versions) et obligatoire pour un module publié au catalogue (contrôlé à la publication). Quand elle est déclarée, le validateur vérifie que la version retenue par le manifeste la respecte.
 - **Exports** : entités, rôles, API, événements mis à disposition des autres modules.
-- **Types d'éléments fournis** (optionnel) : schéma, éditeur et générateurs, quand le module apporte un moteur (ex. workflow).
+- **Types d'éléments fournis** (optionnel, modules du catalogue) : schéma, version, validateur, traducteur, opérations typées et migrations (ex. `workflow`, `job`, `service`) ; voir [`types-elements.md`](types-elements.md).
 - **Points d'extension** : ce qu'un projet consommateur peut ajouter, masquer ou surcharger.
 - **Fonctionnalités** : liste des dossiers de `features/`.
 
@@ -626,7 +629,7 @@ Contenu :
 
 ### Validation globale
 
-Avant toute génération, un validateur vérifie :
+Avant toute résolution, un validateur vérifie :
 
 - chaque fichier contre son JSON Schema ;
 - les références : un `bind` pointe vers un attribut existant, une transition vers des états existants, une entité d'un autre module vers un export déclaré ;
@@ -640,7 +643,7 @@ Les événements complètent les API synchrones : un module signale qu'un fait m
 
 ### Modèle
 
-- Un événement est nommé au passé (ex. `ReservationValidee`), rattaché à une entité, avec une **charge utile** décrite comme une liste d'attributs typés (mêmes types que le domaine).
+- Un événement est nommé au passé (ex. `ReservationValidee`), rattaché à une entité (ou à aucune, quand il est émis par un traitement planifié qui ne porte sur aucun enregistrement), avec une **charge utile** décrite comme une liste d'attributs typés (mêmes types que le domaine).
 - Il est **versionné**, comme une API externe, pour ne pas casser les consommateurs quand le modèle évolue.
 - Visibilité : `module` (interne au module), `app` (autres modules du projet, déclaré dans `exports`), ou `external` (systèmes tiers). À aligner lors de l'écriture du schéma `event` sur la règle retenue pour les entités : `exports.events` seule source pour la visibilité `app`, sans la redéclarer dans l'événement.
 
@@ -650,26 +653,26 @@ Un événement peut être émis :
 
 - par une **transition de workflow** (`onComplete`) ;
 - par un **cycle de vie d'entité** (création, modification d'un champ, suppression) ;
-- par une **règle** ou un **traitement planifié**.
+- par un **traitement planifié** (élément `job`, une fois ou une fois par enregistrement retenu par une règle `filter`) ;
+- par le **résultat d'un appel sortant** (`onSuccess`, `onFailure` d'une réaction `callService`).
 
 ### Abonnement
 
-- Une fonctionnalité déclare les événements qu'elle écoute et la réaction : mise à jour d'une entité, notification, démarrage d'un workflow, appel d'une API, ou règle `toImplement`.
+- Une fonctionnalité déclare les événements qu'elle écoute et la réaction : notification, création d'une instance (démarrage d'un workflow), appel d'une API, transition réservée au système sur l'enregistrement de l'événement, appel sortant vers un service (`callService`), ou réaction `toImplement`.
 - Un module ne peut s'abonner qu'aux événements exportés par ses dépendances.
 
 ### Livraison
 
-- Le modèle ne dit rien du transport : c'est le générateur et la configuration du manifeste qui choisissent (événements Spring en mémoire pour un seul déploiement, Kafka ou RabbitMQ entre applications, webhooks pour l'externe).
-- Options déclaratives : garantie (au moins une fois), ordre par entité, nombre de tentatives, file d'erreurs.
-- Pour une publication fiable, le générateur peut appliquer le patron *outbox* (événement enregistré dans la même transaction que la donnée).
+- Les événements sont livrés aux abonnés après la transaction qui les émet, depuis une file durable écrite dans cette transaction (patron *outbox*), par le socle de la cible ([`execution.md`](execution.md)). Il n'y a pas de transport configurable : publier vers un tiers s'écrit par un abonnement `callService`.
+- Options déclaratives : garantie (au moins une fois), ordre par entité (garanti pour la livraison aux abonnés, pas pour les appels sortants qui en découlent) ; `retries` et `deadLetter` sont sans effet pour les réactions (avertissement `option-sans-effet`) : la reprise et la file d'erreurs sont celles des appels sortants ([`conception-primitives.md`](conception-primitives.md), section 16).
 
 ### Mise en œuvre (décisions du 1er décembre 2026)
 
 - Les événements font partie du **noyau** (et non d'un module « messagerie ») : ils sont cités par `exports.events`, par l'action `emit` des workflows et par les abonnements entre modules, qui sont des notions de modularité. Un module « messagerie » pourra fournir les adaptateurs de transport, pas le modèle.
-- `events.json` à la racine du module déclare ses événements : `version`, `entity`, charge utile typée (`payload`, chaque champ pouvant être alimenté par un attribut de l'entité via `from`), émission sur le cycle de vie (`lifecycle`), options de livraison (`delivery`).
+- `events.json` à la racine du module déclare ses événements : `version`, `entity` (facultative depuis le 8 décembre 2026), charge utile typée (`payload`, chaque champ pouvant être alimenté par un attribut de l'entité via `from`), émission sur le cycle de vie (`lifecycle`), options de livraison (`delivery`).
 - **Visibilité** : du seul module par défaut ; des autres modules du projet si l'événement figure dans `exports.events` (seule source, pas de `visibility: app` dans l'événement) ; des systèmes tiers avec `"external": true`.
-- **Émission** : par l'action `emit` d'une transition de workflow, ou par `lifecycle`. Pas de `emittedBy` : l'émetteur le déclare, une seule fois.
-- `subscriptions.json` dans une fonctionnalité déclare les événements écoutés (du module, ou `module:Nom` exportés par une dépendance), une condition `when` sur la charge utile et une réaction : `notify`, `create` (crée une instance, ce qui démarre son workflow), `callApi` (API du module) ou `toImplement`.
+- **Émission** : par l'action `emit` d'une transition de workflow, par `lifecycle`, par un traitement planifié (`job`) ou par le résultat d'un appel sortant. Pas de `emittedBy` : l'émetteur le déclare, une seule fois.
+- `subscriptions.json` dans une fonctionnalité déclare les événements écoutés (du module, ou `module:Nom` exportés par une dépendance), une condition `when` sur la charge utile et une réaction : `notify`, `create` (crée une instance, ce qui démarre son workflow), `callApi` (API du module), `transition` (transition `system: true` franchie sur l'enregistrement de l'événement), `callService` (appel sortant mis en file, résultat émis par `onSuccess` / `onFailure`) ou `toImplement`.
 
 ### Exemple
 
@@ -720,11 +723,11 @@ Un autre module qui dépend de `reservations` s'abonnerait à `reservations:Rese
 - Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme (amorcée : `hoursBetween`, `daysBetween`, `today`, `now`).
 - ~~Rédiger les JSON Schema `feature` et `roles`~~ : fait, voir [`schemas.md`](schemas.md).
 - ~~Modéliser les événements et les abonnements~~ : noyau, voir section 10.
-- Configurer le transport des événements dans le manifeste (mémoire, Kafka, RabbitMQ, webhooks).
+- ~~Configurer le transport des événements dans le manifeste (mémoire, Kafka, RabbitMQ, webhooks)~~ : abandonné, publier vers un tiers passe par un abonnement `callService` ([`conception-primitives.md`](conception-primitives.md), section 16).
 - ~~Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module)~~ : `exports` seule source, `visibility` retirée du domaine.
 - ~~Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans~~ : écrans en nœuds wf + ajouts de la plateforme, voir [`schemas.md`](schemas.md).
 - Faire accepter par `wf` les ajouts de la plateforme (`field`, `bind`, `transition`, `operation`, `roles`).
 - ~~Définir la bibliothèque initiale de règles prédéfinies~~ : `currentUser`, `roleMembers` (plateforme), `managerOf`, `sameStructureAs` (rh-socle).
 - Définir les sources (SIRH, annuaire) : aujourd'hui simple libellé `source` sur une règle.
 - Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation (schéma et validateur du type `workflow` amorcés dans `examples/catalogue/business-lifecycle`).
-- Prototyper le générateur Jmix sur un cas réel simple (ex. réservation de salles).
+- ~~Prototyper le générateur Jmix sur un cas réel simple~~ : abandonné, les cibles exécutent le modèle sans génération de code ([`orientation.md`](orientation.md)).

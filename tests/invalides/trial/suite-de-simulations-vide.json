@@ -1,0 +1,2 @@
+{ "personas": { "awa": { "label": "Awa", "roles": ["agent"] } },
+  "services": { "conges:sirh": { "declarerAbsence": [] } } }

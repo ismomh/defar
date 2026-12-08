@@ -1,0 +1,1 @@
+{ "$schema": "https://fabrique.local/catalogue/planification/schemas/job/v1.json", "type": "job", "label": "x", "schedule": { "daily": "02:00", "every": "PT1H" }, "emit": "X" }

@@ -1,0 +1,1 @@
+{ "capabilities": ["timers/1", "upsert/1"] }

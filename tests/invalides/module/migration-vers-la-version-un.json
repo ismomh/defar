@@ -1,0 +1,2 @@
+{ "name": "planification", "label": "Planification", "version": "1.0.0",
+  "elementTypes": { "job": { "schema": "schemas/job.schema.json", "migrations": { "1": "migrations/job-1.js" } } } }

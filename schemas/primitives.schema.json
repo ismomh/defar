@@ -41,7 +41,8 @@
     "elementId": {
       "description": "Identifiant d'un élément typé : fonctionnalité qualifiée, puis nom du fichier sans .json (conges:saisir-demandes/classement), éventuellement suivi de segments propres au traducteur.",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)*$"
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*/[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)*$",
+      "message": "identifiant attendu sous la forme module:fonctionnalité/élément[/…] (ex. conges:saisir-demandes/classement)"
     },
     "serviceId": {
       "description": "Service qualifié : module:nom du fichier de l'élément.",
@@ -80,6 +81,37 @@
       "description": "Heure locale HH:MM, dans le fuseau de l'application.",
       "type": "string",
       "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    "resolved": {
+      "description": "Rubriques du modèle résolu defar-modele/2 qui portent les primitives : capabilities, timers, services et subscriptions (résolus). Sert à contrôler ces rubriques d'un modèle résolu.",
+      "type": "object",
+      "properties": {
+        "capabilities": {
+          "$ref": "#/$defs/capabilities"
+        },
+        "timers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/timer"
+          }
+        },
+        "services": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/serviceId"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/service"
+          }
+        },
+        "subscriptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subscription"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "capabilities": {
       "description": "Capacités requises par un modèle defar-modele/2, triées. Un socle refuse de démarrer s'il ne connaît pas l'une d'elles.",
@@ -162,113 +194,146 @@
         "frequency"
       ],
       "additionalProperties": false,
-      "oneOf": [
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "frequency": {
-              "const": "daily"
-            }
-          },
-          "required": [
-            "at"
-          ],
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "day"
-                ]
-              },
-              {
-                "required": [
-                  "every"
-                ]
+          "if": {
+            "type": "object",
+            "properties": {
+              "frequency": {
+                "const": "daily"
               }
-            ]
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "frequency": {
-              "const": "weekly"
-            },
-            "day": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 7
             }
           },
-          "required": [
-            "day",
-            "at"
-          ],
-          "not": {
+          "then": {
+            "type": "object",
             "required": [
-              "every"
-            ]
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "frequency": {
-              "const": "monthly"
-            },
-            "day": {
-              "type": "integer",
+              "at"
+            ],
+            "not": {
               "anyOf": [
                 {
-                  "minimum": 1,
-                  "maximum": 28
+                  "required": [
+                    "day"
+                  ]
                 },
                 {
-                  "const": -1
+                  "required": [
+                    "every"
+                  ]
                 }
               ]
             }
-          },
-          "required": [
-            "day",
-            "at"
-          ],
-          "not": {
-            "required": [
-              "every"
-            ]
           }
         },
         {
-          "type": "object",
-          "properties": {
-            "frequency": {
-              "const": "interval"
+          "if": {
+            "type": "object",
+            "properties": {
+              "frequency": {
+                "const": "weekly"
+              }
             }
           },
-          "required": [
-            "every"
-          ],
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "day"
-                ]
-              },
-              {
-                "required": [
-                  "at"
+          "then": {
+            "type": "object",
+            "required": [
+              "day",
+              "at"
+            ],
+            "properties": {
+              "day": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              }
+            },
+            "not": {
+              "required": [
+                "every"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "properties": {
+              "frequency": {
+                "const": "monthly"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "required": [
+              "day",
+              "at"
+            ],
+            "properties": {
+              "day": {
+                "type": "integer",
+                "anyOf": [
+                  {
+                    "minimum": 1,
+                    "maximum": 28
+                  },
+                  {
+                    "const": -1
+                  }
                 ]
               }
-            ]
+            },
+            "not": {
+              "required": [
+                "every"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "properties": {
+              "frequency": {
+                "const": "interval"
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "required": [
+              "every"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "day"
+                  ]
+                },
+                {
+                  "required": [
+                    "at"
+                  ]
+                }
+              ]
+            }
           }
         }
       ],
       "message": "périodicité attendue : daily (at), weekly (day 1 à 7, at), monthly (day 1 à 28 ou -1, at) ou interval (every)"
     },
     "timer": {
-      "description": "Minuteur résolu : à chaque échéance, émet l'événement une fois, ou une fois par enregistrement vivant de forEach.entity retenu par la règle forEach.filter.",
+      "description": "Minuteur résolu, avec fingerprint et origin.",
+      "type": "object",
+      "$ref": "#/$defs/timerBody",
+      "required": [
+        "fingerprint",
+        "origin"
+      ]
+    },
+    "timerBody": {
+      "description": "Minuteur : à chaque échéance, émet l'événement une fois, ou une fois par enregistrement vivant de forEach.entity retenu par la règle forEach.filter.",
       "type": "object",
       "properties": {
         "id": {
@@ -323,24 +388,14 @@
         "feature",
         "label",
         "schedule",
-        "emit",
-        "fingerprint",
-        "origin"
+        "emit"
       ],
       "additionalProperties": false
     },
     "translatedTimer": {
       "description": "Minuteur rendu par un traducteur : sans fingerprint ni origin, que la résolution calcule.",
       "type": "object",
-      "$ref": "#/$defs/timer",
-      "required": [
-        "id",
-        "module",
-        "feature",
-        "label",
-        "schedule",
-        "emit"
-      ],
+      "$ref": "#/$defs/timerBody",
       "properties": {
         "fingerprint": {
           "not": {},
@@ -629,7 +684,16 @@
       ]
     },
     "service": {
-      "description": "Service résolu : contrat normalisé, authentification, délai et reprises ; l'adresse et les secrets sont lus dans les variables préfixées par config.",
+      "description": "Service résolu, avec config et origin.",
+      "type": "object",
+      "$ref": "#/$defs/serviceBody",
+      "required": [
+        "config",
+        "origin"
+      ]
+    },
+    "serviceBody": {
+      "description": "Service : contrat normalisé, authentification, délai et reprises ; l'adresse et les secrets sont lus dans les variables préfixées par config.",
       "type": "object",
       "properties": {
         "id": {
@@ -651,7 +715,8 @@
         "config": {
           "description": "Préfixe des variables d'environnement : DEFAR_SERVICE__<MODULE>__<SERVICE>, calculé par la résolution.",
           "type": "string",
-          "pattern": "^DEFAR_SERVICE__[A-Z][A-Z0-9]*(_[A-Z0-9]+)*__[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
+          "pattern": "^DEFAR_SERVICE__[A-Z][A-Z0-9]*(_[A-Z0-9]+)*__[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$",
+          "message": "préfixe attendu DEFAR_SERVICE__<MODULE>__<SERVICE> (ex. DEFAR_SERVICE__CONGES__SIRH), sans __ dans un segment"
         },
         "auth": {
           "$ref": "#/$defs/auth"
@@ -686,29 +751,17 @@
         "module",
         "feature",
         "label",
-        "config",
         "auth",
         "timeout",
         "retries",
-        "operations",
-        "origin"
+        "operations"
       ],
       "additionalProperties": false
     },
     "translatedService": {
       "description": "Service rendu par un traducteur : sans config ni origin, que la résolution calcule.",
       "type": "object",
-      "$ref": "#/$defs/service",
-      "required": [
-        "id",
-        "module",
-        "feature",
-        "label",
-        "auth",
-        "timeout",
-        "retries",
-        "operations"
-      ],
+      "$ref": "#/$defs/serviceBody",
       "properties": {
         "config": {
           "not": {},
@@ -726,10 +779,8 @@
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)*$"
     },
     "reaction": {
-      "description": "Réaction résolue (une seule clé).",
+      "description": "Réaction résolue : une seule clé, sauf la réaction à implémenter { toImplement: true, element, description }.",
       "type": "object",
-      "minProperties": 1,
-      "maxProperties": 1,
       "properties": {
         "notify": {
           "type": "object",
@@ -873,6 +924,8 @@
       },
       "else": {
         "type": "object",
+        "minProperties": 1,
+        "maxProperties": 1,
         "not": {
           "anyOf": [
             {

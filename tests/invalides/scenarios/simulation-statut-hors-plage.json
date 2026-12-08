@@ -1,0 +1,1 @@
+{ "scenarios": [ { "id": "x", "label": "x", "services": { "sirh": { "declarerAbsence": { "status": 42 } } }, "steps": [ { "wait": "PT1M" } ] } ] }

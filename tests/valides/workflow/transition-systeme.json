@@ -1,0 +1,13 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "entity": "DemandeConge",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["VALIDEE", "ANNULEE"],
+  "transitions": [
+    { "id": "valider", "from": "BROUILLON", "to": "VALIDEE", "roles": ["valideur"], "onComplete": [{ "emit": "DemandeValidee" }] },
+    { "id": "classer", "label": "Classer sans suite", "from": "BROUILLON", "to": "ANNULEE", "system": true },
+    { "id": "annuler", "from": "BROUILLON", "to": "ANNULEE", "system": false, "roles": ["agent"] }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "timers": [
+    { "id": "conges:saisir-demandes/classement", "module": "conges", "feature": "conges:saisir-demandes",
+      "label": "Classer les brouillons périmés", "schedule": { "frequency": "daily", "at": "02:00" },
+      "emit": "conges:DemandePerimee", "forEach": { "entity": "conges:DemandeConge", "filter": "conges:brouillonsPerimes" } },
+    { "id": "conges:saisir-demandes/relance", "module": "conges", "feature": "conges:saisir-demandes",
+      "label": "Relancer", "description": "Chaque lundi.", "schedule": { "frequency": "weekly", "day": 1, "at": "07:30" }, "emit": "conges:RelanceHebdomadaire" },
+    { "id": "conges:saisir-demandes/cloture", "module": "conges", "feature": "conges:saisir-demandes",
+      "label": "Clôturer", "schedule": { "frequency": "monthly", "day": -1, "at": "23:00" }, "emit": "conges:MoisCloture" },
+    { "id": "conges:saisir-demandes/synchro", "module": "conges", "feature": "conges:saisir-demandes",
+      "label": "Synchroniser", "schedule": { "frequency": "interval", "every": "PT15M" }, "emit": "conges:SynchronisationDemandee" }
+  ]
+}

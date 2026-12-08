@@ -120,6 +120,7 @@ export const REFERENCES_NOYAU = {
     ref('/subscriptions/*/when', 'expression-regles'),
     ref('/subscriptions/*/reaction/notify/to', 'expression-regles'),
     ref('/subscriptions/*/reaction/create/set/*', 'expression-regles'),
+    ref('/subscriptions/*/reaction/callService/with/*', 'expression-regles'),
   ],
   notifications: [
     ref('/notifications/*/entity', 'entite'),

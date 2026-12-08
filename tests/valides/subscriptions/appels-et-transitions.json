@@ -1,0 +1,20 @@
+{
+  "subscriptions": [
+    { "id": "classer-brouillon-perime", "event": "DemandePerimee", "reaction": { "transition": "classer" } },
+    {
+      "id": "declarer-absence-sirh",
+      "label": "Déclarer l'absence au SIRH",
+      "event": "DemandeValidee",
+      "reaction": {
+        "callService": {
+          "service": "sirh",
+          "operation": "declarerAbsence",
+          "with": { "matricule": { "var": "agent" }, "debut": { "var": "dateDebut" }, "fin": { "var": "dateFin" }, "nature": { "var": "type" } },
+          "onSuccess": { "emit": "AbsenceDeclaree", "payload": { "referenceSirh": "/reference" } },
+          "onFailure": { "emit": "DeclarationAbsenceEchouee" }
+        }
+      }
+    },
+    { "id": "synchroniser-annuaire", "event": "SynchronisationDemandee", "reaction": { "callService": { "service": "annuaire", "operation": "lister_agents" } } }
+  ]
+}

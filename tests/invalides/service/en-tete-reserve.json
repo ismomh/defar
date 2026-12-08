@@ -1,0 +1,1 @@
+{ "$schema": "https://fabrique.local/catalogue/integrations/schemas/service/v1.json", "type": "service", "label": "Annuaire", "contract": "contracts/annuaire.openapi.json", "auth": { "apiKey": "authorization" } }

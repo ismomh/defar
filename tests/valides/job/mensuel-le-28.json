@@ -1,0 +1,1 @@
+{ "$schema": "https://fabrique.local/catalogue/planification/schemas/job/v1.json", "type": "job", "label": "Préparer la paie", "schedule": { "monthly": { "day": 28, "at": "00:00" } }, "emit": "PaiePreparee" }

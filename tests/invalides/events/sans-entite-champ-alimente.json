@@ -1,0 +1,1 @@
+{ "events": { "RelanceHebdomadaire": { "version": 1, "payload": { "nom": { "type": "text", "from": "nom" } } } } }

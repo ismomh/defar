@@ -1,0 +1,11 @@
+{
+  "subscriptions": [
+    { "id": "conges:valider-demandes/sirh/ranger", "module": "conges", "feature": "conges:valider-demandes", "event": "conges:AbsenceDeclaree",
+      "reaction": { "callApi": "conges:ranger-reference-sirh" } },
+    { "id": "conges:valider-demandes/sirh", "module": "conges", "feature": "conges:valider-demandes", "event": "conges:DemandeValidee",
+      "when": { "!!": [{ "var": "agent" }] },
+      "reaction": { "callService": { "service": "conges:sirh", "operation": "declarerAbsence", "with": { "matricule": { "var": "agent" } },
+                                     "onSuccess": { "emit": "conges:AbsenceDeclaree", "payload": { "referenceSirh": "/reference" } },
+                                     "onFailure": { "emit": "conges:DeclarationAbsenceEchouee" } } } }
+  ]
+}

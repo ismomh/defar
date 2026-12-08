@@ -5,9 +5,9 @@
   "elementTypes": {
     "workflow": {
       "label": "Workflow",
+      "version": 1,
       "schema": "schemas/workflow.schema.json",
-      "editor": "bl-diagramme-etats",
-      "generators": { "jmix": "bl-generateur-jmix" }
+      "editor": "bl-diagramme-etats"
     }
   }
 }

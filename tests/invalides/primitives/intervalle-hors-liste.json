@@ -1,0 +1,2 @@
+{ "timers": [ { "id": "conges:saisir-demandes/synchro", "module": "conges", "feature": "conges:saisir-demandes", "label": "x",
+  "schedule": { "frequency": "interval", "every": "PT7M" }, "emit": "conges:SynchronisationDemandee" } ] }

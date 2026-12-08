@@ -1,0 +1,8 @@
+{
+  "$schema": "https://fabrique.local/catalogue/planification/schemas/job/v1.json", "type": "job",
+  "label": "Classer les brouillons périmés",
+  "description": "Chaque nuit, un brouillon dont la date de début est passée est classé sans suite.",
+  "schedule": { "daily": "02:00" },
+  "emit": "DemandePerimee",
+  "forEach": { "entity": "DemandeConge", "filter": "brouillonsPerimes" }
+}

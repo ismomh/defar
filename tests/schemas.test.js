@@ -8,12 +8,23 @@ import { creerAjv, valider, validerFichier, formaterErreurs, schemaDuFichier } f
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const ici = fileURLToPath(new URL('.', import.meta.url));
-const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen', 'rules', 'events', 'subscriptions', 'notifications', 'data', 'trial', 'scenarios', 'requirements', 'workflow'];
+const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen', 'rules', 'events', 'subscriptions', 'notifications', 'data', 'trial', 'scenarios', 'requirements', 'primitives', 'primitives-resolues', 'workflow', 'job', 'service'];
 const ajv = creerAjv();
 // Types d'éléments fournis par le catalogue d'exemple : leur schéma vit avec le module qui les fournit.
-const SCHEMA_WORKFLOW = JSON.parse(readFileSync(join(racine, 'examples/catalogue/business-lifecycle/schemas/workflow.schema.json'), 'utf8'));
-ajv.addSchema(SCHEMA_WORKFLOW);
-const idDe = (schema) => (schema === 'workflow' ? SCHEMA_WORKFLOW.$id : schema);
+const SCHEMAS_DE_TYPES = {
+  workflow: 'business-lifecycle/schemas/workflow.schema.json',
+  job: 'planification/schemas/job.schema.json',
+  service: 'integrations/schemas/service.schema.json',
+};
+const ID_DES_TYPES = {};
+for (const [type, chemin] of Object.entries(SCHEMAS_DE_TYPES)) {
+  const schema = JSON.parse(readFileSync(join(racine, 'examples/catalogue', chemin), 'utf8'));
+  ajv.addSchema(schema);
+  ID_DES_TYPES[type] = schema.$id;
+}
+// Forme résolue des primitives : une définition du schéma primitives (le document racine est la sortie d'un traducteur).
+ID_DES_TYPES['primitives-resolues'] = 'https://fabrique.local/schemas/primitives/v1.json#/$defs/resolved';
+const idDe = (schema) => ID_DES_TYPES[schema] ?? schema;
 
 const lireJson = (chemin) => JSON.parse(readFileSync(chemin, 'utf8'));
 const listerJson = (dossier) => readdirSync(dossier).filter((f) => f.endsWith('.json')).sort();
@@ -110,7 +121,21 @@ describe('exemples invalides', () => {
 describe('schémas', () => {
   test('les schémas sont eux-mêmes valides (draft 2020-12, mode strict)', () => {
     for (const schema of SCHEMAS) {
-      assert.ok(ajv.getSchema(schema === "workflow" ? SCHEMA_WORKFLOW.$id : `https://fabrique.local/schemas/${schema}/v1.json`), schema);
+      assert.ok(ajv.getSchema(ID_DES_TYPES[schema] ?? `https://fabrique.local/schemas/${schema}/v1.json`), schema);
+    }
+  });
+
+  test("les modules du catalogue d'exemple sont valides, et la version de chaque type est celle du $id de son schéma", () => {
+    const catalogue = join(racine, 'examples/catalogue');
+    for (const nom of readdirSync(catalogue)) {
+      const chemin = join(catalogue, nom, 'module.json');
+      const { valide, erreurs } = validerFichier(ajv, chemin);
+      assert.ok(valide, `${nom} : erreurs inattendues :\n${formaterErreurs(erreurs)}`);
+      for (const [type, def] of Object.entries(lireJson(chemin).elementTypes ?? {})) {
+        const id = lireJson(join(catalogue, nom, def.schema)).$id;
+        assert.match(id, new RegExp(`/v${def.version ?? 1}\\.json$`), `${nom}:${type}`);
+        assert.equal(def.generators, undefined, `${nom}:${type} : generators est obsolète`);
+      }
     }
   });
 });

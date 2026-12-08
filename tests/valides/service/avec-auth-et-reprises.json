@@ -1,0 +1,1 @@
+{ "$schema": "https://fabrique.local/catalogue/integrations/schemas/service/v1.json", "type": "service", "label": "SIRH de la direction", "description": "Déclaration des absences.", "contract": "contracts/sirh.openapi.json", "auth": "oauth2ClientCredentials", "timeout": "PT60S", "retries": 0 }
