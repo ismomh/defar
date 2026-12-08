@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/settings/v1.json",
+  "title": "Paramètres applicatifs d'un module",
+  "description": "Valeurs uniques et typées pour toute l'application, déclarées avec un défaut et des bornes, qu'un rôle change en service sans refabrication (fichier settings.json, à la racine du module ; docs/conception-parametres.md). Une expression lit la valeur par son nom ({ \"setting\": \"nom\" }, ou « module:nom » depuis un autre module) ; le droit de la modifier se donne dans la rubrique settings de roles.json du même module ; un paramètre est visible des autres modules s'il figure dans exports.settings de module.json. Les valeurs ne sont pas confidentielles : tout utilisateur connecté les lit.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "settings": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/settingName" },
+      "additionalProperties": { "$ref": "#/$defs/setting" },
+      "minProperties": 1
+    }
+  },
+  "required": ["settings"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "settingName": {
+      "description": "Nom du paramètre en camelCase (ex. seuilValidationDrh).",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*$"
+    },
+    "settingRef": {
+      "description": "Paramètre du module (nom) ou paramètre exporté d'une dépendance (module:nom).",
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][A-Za-z0-9]*$"
+    },
+    "date": { "type": "string", "format": "date" },
+    "setting": {
+      "type": "object",
+      "properties": {
+        "label": { "description": "Libellé montré à l'administrateur.", "type": "string", "minLength": 1 },
+        "description": { "description": "Ce que la valeur change, pour l'administrateur.", "type": "string" },
+        "type": {
+          "description": "Type du paramètre : un type du domaine qu'une expression compare. Ni texte, ni durée, ni référence (docs/conception-parametres.md, décision 7).",
+          "enum": ["integer", "decimal", "amount", "boolean", "date", "enum"],
+          "message": "type attendu parmi integer, decimal, amount, boolean, date et enum (ni text, ni duration, ni reference)"
+        },
+        "default": { "description": "Valeur livrée, prise tant qu'aucun rôle ne l'a changée ; dans les bornes." },
+        "unit": { "description": "Unité affichée à côté de la valeur (libellé, non interprété).", "type": "string", "minLength": 1 }
+      },
+      "required": ["label", "type", "default"],
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "integer" } }, "required": ["type"] },
+          "then": {
+            "properties": {
+              "default": { "type": "integer" },
+              "min": { "type": "integer" },
+              "max": { "type": "integer" }
+            },
+            "required": ["min", "max"]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["decimal", "amount"] } }, "required": ["type"] },
+          "then": {
+            "properties": {
+              "default": { "type": "number" },
+              "min": { "type": "number" },
+              "max": { "type": "number" }
+            },
+            "required": ["min", "max"]
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "boolean" } }, "required": ["type"] },
+          "then": {
+            "properties": { "default": { "type": "boolean" } }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "date" } }, "required": ["type"] },
+          "then": {
+            "properties": {
+              "default": { "$ref": "#/$defs/date" },
+              "min": { "$ref": "#/$defs/date" },
+              "max": { "$ref": "#/$defs/date" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "enum" } }, "required": ["type"] },
+          "then": {
+            "properties": {
+              "default": { "description": "Code de l'énumération.", "type": "string", "minLength": 1 },
+              "enum": { "description": "Énumération du module (domain.json) dont le paramètre prend un code.", "$ref": "../domain/v1.json#/$defs/typeName" }
+            },
+            "required": ["enum"]
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

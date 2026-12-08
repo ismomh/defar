@@ -77,8 +77,8 @@
       "description": "Capacités du noyau activées (true) ou désactivées (false) par le projet (docs/conception-capacites.md). Une clé absente laisse la capacité à son niveau : activée pour une capacité par défaut, non activée pour une capacité au besoin. Les capacités du cœur ne se désactivent pas ; une capacité du catalogue s'active par la présence de son module dans modules.catalog, jamais ici. Désactiver interdit de s'en servir dans le modèle, sans retirer de routes de l'application fabriquée. Jamais recopié dans le modèle résolu.",
       "type": "object",
       "propertyNames": {
-        "enum": ["notifications", "aggregates", "files", "externalApi"],
-        "message": "capacité du noyau attendue parmi notifications, aggregates, files et externalApi (le cœur ne se désactive pas ; une capacité du catalogue s'active par modules.catalog)"
+        "enum": ["notifications", "aggregates", "files", "externalApi", "settings"],
+        "message": "capacité du noyau attendue parmi notifications, aggregates, files, externalApi et settings (le cœur ne se désactive pas ; une capacité du catalogue s'active par modules.catalog)"
       },
       "additionalProperties": { "type": "boolean" }
     },

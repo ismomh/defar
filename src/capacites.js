@@ -13,6 +13,7 @@
 //
 // Ce fichier est pur (aucun accès au disque) : le relevé ne lit que le projet chargé.
 import { pointeur } from './anomalies.js';
+import { releverParametres } from './parametres.js';
 
 /**
  * Capacités du noyau hors cœur, dans l'ordre d'affichage. Mêmes champs que le bloc activation d'un module
@@ -27,6 +28,12 @@ import { pointeur } from './anomalies.js';
  * La liste des noms est celle de l'énumération d'activations (schemas/app.schema.json) ; un test les garde
  * d'accord. Une capacité du noyau ne devient jamais plus stricte (niveau, requires : décision 8).
  */
+/** Argument d'un opérateur setting : un nom écrit en clair (« nom » ou ["nom"]). */
+function estLectureDeParametre(valeur) {
+  const nom = Array.isArray(valeur) && valeur.length === 1 ? valeur[0] : valeur;
+  return typeof nom === 'string' && nom !== '';
+}
+
 export const CAPACITES_DU_NOYAU = {
   notifications: {
     label: 'Notifications',
@@ -80,6 +87,23 @@ export const CAPACITES_DU_NOYAU = {
     requires: [],
     usages: [
       { fichier: 'fonctionnalite', motif: '/api/*/visibility', valeurs: ['external'], lieu: 'parent' },
+    ],
+  },
+  settings: {
+    label: 'Paramètres applicatifs',
+    level: 'default',
+    description: 'Des valeurs du modèle qu\'un rôle change en service, sans refabrication',
+    execution: ['settings/1'],
+    exploitation: [
+      'Les valeurs modifiées sont gardées en base et journalisées ; elles survivent aux mises à jour du modèle, sauf renommage non tracé ou valeur devenue invalide, qui revient au défaut.',
+      'Les valeurs sont lisibles par tout utilisateur connecté.',
+    ],
+    requires: [],
+    usages: [
+      // settings.json non vide (docs/conception-parametres.md, section 9), ou opérateur setting dans une
+      // expression : domaine, règles, abonnements, éléments typés (les écrans ne citent que des règles).
+      { fichier: 'parametres', motif: '/settings/*' },
+      ...['domaine', 'regles', 'abonnements', 'element'].map((fichier) => ({ fichier, motif: '/**/setting', lieu: 'parent', garder: estLectureDeParametre })),
     ],
   },
 };
@@ -202,15 +226,17 @@ const fonctionnalitesGardees = (m, masques) => [...m.features].filter(([nom]) =>
 /**
  * Fichiers d'un module chargé, par sorte : [{ sorte, document, fichier, type? }] (documents invalides
  * écartés ; fonctionnalités et écrans masqués par hide écartés). Sortes : domaine, notifications,
- * evenements, fonctionnalite, abonnements, ecran, element (avec le type de l'élément).
+ * evenements, parametres, fonctionnalite, regles, abonnements, ecran, element (avec le type de l'élément).
  */
 function fichiersDuModule(m, masques) {
   const fichiers = [];
   if (m.domain) fichiers.push({ sorte: 'domaine', document: m.domain, fichier: m.fichiers.domain });
   if (m.notifications) fichiers.push({ sorte: 'notifications', document: m.notifications, fichier: m.fichiers.notifications });
   if (m.events) fichiers.push({ sorte: 'evenements', document: m.events, fichier: m.fichiers.events });
+  if (m.settings) fichiers.push({ sorte: 'parametres', document: m.settings, fichier: m.fichiers.settings });
   for (const [, f] of fonctionnalitesGardees(m, masques)) {
     if (f.document) fichiers.push({ sorte: 'fonctionnalite', document: f.document, fichier: f.fichier });
+    if (f.rules?.document) fichiers.push({ sorte: 'regles', document: f.rules.document, fichier: f.rules.fichier });
     if (f.subscriptions?.document) fichiers.push({ sorte: 'abonnements', document: f.subscriptions.document, fichier: f.subscriptions.fichier });
     for (const [id, e] of f.screens) {
       if (e.document && !masques.has(`${m.nom}:screens.${id}`)) fichiers.push({ sorte: 'ecran', document: e.document, fichier: e.fichier });
@@ -393,6 +419,9 @@ export function modulesExamines(projet, examinable) {
  * { notion, label, fichier, chemin } ; une notion bloquante n'y figure pas, c'est une erreur
  * (notion-differee, validateur-capacites.js).
  * examinable(nom) : le module est-il chargé et valide (par défaut : métadonnées présentes et valides).
+ * parametresApplicatifs (seulement si le projet déclare un paramètre applicatif) : relevé des paramètres,
+ * [{ parametre, lu, modifiablePar, exerce }] (releverParametres, src/parametres.js ;
+ * docs/conception-parametres.md, section 9).
  */
 export function releverCapacites(projet, { examinable } = {}) {
   const releve = { capacites: [], differees: [] };
@@ -400,6 +429,8 @@ export function releverCapacites(projet, { examinable } = {}) {
   if (!app) return releve;
   const modules = modulesExamines(projet, examinable);
   const masques = elementsMasques(app);
+  const parametres = releverParametres(modules);
+  if (parametres.length) releve.parametresApplicatifs = parametres;
   releve.differees = notionsDifferees(projet, modules)
     .filter((d) => d.effet === 'sansEffet')
     .map(({ notion, label, fichier, chemin }) => ({ notion, label, fichier, chemin }));
@@ -467,6 +498,14 @@ export function formaterReleve(releve) {
   }
   for (const d of releve?.differees ?? []) {
     lignes.push(`INFORMATION  Notion sans effet dans l'application de référence : ${d.label ? `${d.label} (${d.notion})` : d.notion}\n  ${d.fichier}${d.chemin ? ` ${d.chemin}` : ''}`);
+  }
+  for (const p of releve?.parametresApplicatifs ?? []) {
+    const constats = [
+      p.lu ? 'lu par le modèle' : 'jamais lu par une expression',
+      p.modifiablePar.length ? `modifiable par ${p.modifiablePar.join(', ')}` : 'qu\'aucun rôle ne peut modifier',
+      p.exerce ? 'exercé par un scénario hors de son défaut' : 'qu\'aucun scénario n\'exerce hors de son défaut',
+    ];
+    lignes.push(`INFORMATION  Paramètre applicatif ${p.parametre}\n  ${constats.join(', ')}`);
   }
   return lignes.join('\n');
 }

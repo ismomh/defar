@@ -19,7 +19,8 @@ import { pointeur } from './anomalies.js';
  *   trial : { document (null si invalide), fichier } pour trial.json, ou null s'il est absent ;
  *   requirements : de même pour requirements.json (besoin et traçabilité).
  *
- * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, notifications, data, features, fichiers, valide }
+ * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, settings, notifications, data, features, fichiers, valide }
+ *   settings : contenu de settings.json (paramètres applicatifs), de même (parametresPresents) ;
  *   notifications : contenu de notifications.json, de même (notificationsPresentes) ;
  *   data : Map nom → { document (null si invalide), fichier } pour chaque jeu de données de data/ ;
  *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
@@ -80,8 +81,9 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const chargerModule = (nom, origine, dossierModule, affiche, cheminDansApp) => {
     const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json`, events: `${affiche}/events.json` };
     fichiers.notifications = `${affiche}/notifications.json`;
+    fichiers.settings = `${affiche}/settings.json`;
     const charge = {
-      nom, origine, module: null, domain: null, roles: null, events: null, notifications: null, data: new Map(),
+      nom, origine, module: null, domain: null, roles: null, events: null, settings: null, notifications: null, data: new Map(),
       features: new Map(), fichiers, valide: false, dossier: null, affiche,
     };
     if (!projet.modules.has(nom)) projet.modules.set(nom, charge);
@@ -119,6 +121,13 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
       charge.events = evenements.valide ? evenements.document : null;
       charge.evenementsPresents = true;
     }
+    // Paramètres applicatifs (docs/conception-parametres.md) : facultatif.
+    const cheminParametres = join(dossierModule, 'settings.json');
+    if (existsSync(cheminParametres)) {
+      const parametres = lire(cheminParametres, 'settings', fichiers.settings);
+      charge.settings = parametres.valide ? parametres.document : null;
+      charge.parametresPresents = true;
+    }
 
     const cheminNotifications = join(dossierModule, 'notifications.json');
     if (existsSync(cheminNotifications)) {
@@ -141,7 +150,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     // Les liens symboliques sont ignorés (un lien cassé, en boucle ou vers l'extérieur du module ne
     // fait ni planter le chargement ni lire hors du module) ; un dossier ou un fichier illisible aussi :
     // le contrat qui y manquerait est alors signalé par le validateur du type (contrat-illisible).
-    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'notifications.json', 'features', 'data', 'implementations']);
+    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'notifications.json', 'features', 'data', 'implementations']);
     const lireAnnexes = (rep, prefixe) => {
       let noms;
       try {

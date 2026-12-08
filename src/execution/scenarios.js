@@ -358,6 +358,16 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           corps.id = observee.id;
         }
         reponse = await appel('POST', `/api/screens/${refEcran.replace(':', '/')}/validate`, { persona, corps, requete: { step: v.step } });
+      } else if (etape.setting) {
+        // Paramètre applicatif : PUT par l'API, avec la _version lue juste avant (ou celle de l'étape, pour un conflit).
+        const ref = etape.setting.includes(':') ? etape.setting : `${scenario.module}:${etape.setting}`;
+        action = `setting ${ref}`;
+        let version = etape.version;
+        if (version === undefined) {
+          const liste = await appel('GET', '/api/settings', { persona });
+          version = liste.status < 300 ? liste.corps.items?.find((p) => p.id === ref)?._version : undefined;
+        }
+        reponse = await appel('PUT', `/api/settings/${ref.replace(':', '/')}`, { persona, corps: { value: etape.value, ...(version === undefined ? {} : { _version: version }) } });
       } else if (etape.wait) {
         action = `wait ${etape.wait}`;
         reponse = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
@@ -467,6 +477,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
     try {
       const corps = { clock: scenario.at ?? essai.clock ?? undefined, given: scenario.given ?? [] };
       if (scenario.services) corps.services = scenario.services;
+      if (scenario.settings) corps.settings = scenario.settings;
       const depart = await exiger('POST', '/api/essai/reinitialiser', { corps }, 'mise en place du jeu d\'essai');
       for (const [nom, c] of Object.entries(depart.refs ?? {})) noms.set(nom, c);
       for (const journal of Object.keys(reperes)) await nouveaux(journal);
@@ -478,7 +489,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       try {
         resultat = await jouerEtape(etape);
       } catch (e) {
-        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
+        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'setting', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
       }
       etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs });
       // Une étape en échec fausse les suivantes : le scénario s'arrête là.

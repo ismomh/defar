@@ -6,7 +6,7 @@
 // le lient à l'évaluateur de chaque application fabriquée et à la traduction des filtres en requêtes.
 // Aucune dépendance ni accès au disque : le module tourne aussi dans un navigateur.
 import {
-  OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, parcourirExpression,
+  OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, parcourirExpression,
   lireDate, lireInstant, lireHeure, verifierFuseau,
 } from './operateurs.js';
 
@@ -16,7 +16,7 @@ import {
  * parcourirExpression (pointeur(...chemin) donne le pointeur JSON de l'objet { opérateur: … }).
  * `code` est stable : operateur-inconnu, arite-operateur, type-operande, variable-invalide, depassement,
  * regle-sans-registre, regle-en-echec (ou le code de l'erreur levée par le registre des règles, ex.
- * not-implemented), contexte-invalide.
+ * not-implemented), parametre-applicatif-inconnu, contexte-invalide.
  */
 export class ErreurEvaluation extends Error {
   constructor(message, { code = 'evaluation', chemin = [], cause } = {}) {
@@ -414,6 +414,7 @@ const arite = ({ min, max }) => {
 const messageInconnu = (op) => `l'opérateur « ${op} » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme (${Object.keys(OPERATEURS_PLATEFORME).join(', ')})`;
 const messageArite = (op, attendu, obtenu) => `« ${op} » attend ${attendu} argument(s), ${obtenu} fourni(s)`;
 const MESSAGE_REGLE = '« rule » attend le nom d\'une règle et, éventuellement, un objet de paramètres';
+const MESSAGE_PARAMETRE = '« setting » attend le nom d\'un paramètre applicatif, écrit en clair (« seuilValidationDrh » ou « conges:seuilValidationDrh »)';
 
 /** Opérateur de la plateforme : son implémentation de référence reçoit les arguments puis les valeurs du contexte qu'elle déclare. */
 function appelerPlateforme(a, def) {
@@ -442,6 +443,21 @@ function appelerRegle(a) {
   }
 }
 
+/**
+ * Opérateur « setting » : valeur courante du paramètre applicatif nommé, lue dans le contexte
+ * (parametresApplicatifs, { "module:nom": valeur }). Le nom est écrit en clair, tel que la résolution l'a
+ * qualifié ; un nom absent du contexte est une erreur, jamais une valeur vide.
+ */
+function lireParametre(a) {
+  const nom = a.n === 1 ? a.args[0] : undefined;
+  if (typeof nom !== 'string' || nom === '') a.erreur('arite-operateur', MESSAGE_PARAMETRE);
+  const valeurs = a.env.parametresApplicatifs;
+  if (!valeurs || !Object.hasOwn(valeurs, nom)) {
+    a.erreur('parametre-applicatif-inconnu', `le paramètre applicatif « ${nom} » n'est pas connu ${valeurs ? 'du modèle' : 'du contexte d\'évaluation (parametresApplicatifs)'}`);
+  }
+  return valeurs[nom] ?? null;
+}
+
 /** Valeur d'une expression sur des données. */
 function valeur(expr, donnees, env, chemin) {
   if (Array.isArray(expr)) return expr.map((e, i) => valeur(e, donnees, env, [...chemin, i]));
@@ -449,6 +465,7 @@ function valeur(expr, donnees, env, chemin) {
   const [op] = Object.keys(expr);
   const a = new Appel(op, expr[op], donnees, env, chemin);
   if (op === OPERATEUR_REGLE) return appelerRegle(a);
+  if (op === OPERATEUR_PARAMETRE) return lireParametre(a);
   if (Object.hasOwn(OPERATEURS_PLATEFORME, op)) return appelerPlateforme(a, OPERATEURS_PLATEFORME[op]);
   if (!Object.hasOwn(OPERATEURS, op)) a.erreur('operateur-inconnu', messageInconnu(op));
   const def = OPERATEURS[op];
@@ -468,7 +485,8 @@ function verifier(expr) {
   parcourirExpression(expr, (type, chemin, details) => {
     if (type === 'operateur-inconnu') throw new ErreurEvaluation(messageInconnu(details.op), { code: 'operateur-inconnu', chemin });
     if (type === 'arite') {
-      const message = details.op === OPERATEUR_REGLE ? MESSAGE_REGLE : messageArite(details.op, details.attendu, details.obtenu);
+      const messages = { [OPERATEUR_REGLE]: MESSAGE_REGLE, [OPERATEUR_PARAMETRE]: MESSAGE_PARAMETRE };
+      const message = messages[details.op] ?? messageArite(details.op, details.attendu, details.obtenu);
       throw new ErreurEvaluation(message, { code: 'arite-operateur', chemin });
     }
   });
@@ -479,10 +497,13 @@ function verifier(expr) {
 function environnement(contexte) {
   const invalide = (message, cause) => { throw new ErreurEvaluation(message, { code: 'contexte-invalide', cause }); };
   if (contexte !== undefined && contexte !== null && !estObjet(contexte)) {
-    invalide('le contexte d\'évaluation est un objet { donnees, params, horloge, fuseau, utilisateur, regles }');
+    invalide('le contexte d\'évaluation est un objet { donnees, params, horloge, fuseau, utilisateur, regles, parametresApplicatifs }');
   }
-  const { donnees, params, horloge, fuseau = 'UTC', utilisateur, regles, journal } = contexte ?? {};
+  const { donnees, params, horloge, fuseau = 'UTC', utilisateur, regles, journal, parametresApplicatifs } = contexte ?? {};
   if (params !== undefined && params !== null && !estObjet(params)) invalide('les paramètres (params) sont un objet { nom: valeur }');
+  if (parametresApplicatifs !== undefined && parametresApplicatifs !== null && !estObjet(parametresApplicatifs)) {
+    invalide('les paramètres applicatifs (parametresApplicatifs) sont un objet { "module:nom": valeur }');
+  }
   if (regles !== undefined && regles !== null && typeof regles !== 'function') invalide('« regles » est une fonction (ref, params, contexte) => valeur');
   if (utilisateur !== undefined && utilisateur !== null && !estObjet(utilisateur)) invalide('l\'utilisateur est un objet { enregistrement, roles }');
   if ((utilisateur?.roles ?? null) !== null && !Array.isArray(utilisateur.roles)) invalide('les rôles de l\'utilisateur (roles) sont une liste de noms de rôles du module');
@@ -503,6 +524,7 @@ function environnement(contexte) {
     utilisateur: utilisateur ?? null,
     regles: regles ?? null,
     journal: typeof journal === 'function' ? journal : null,
+    parametresApplicatifs: parametresApplicatifs ?? null,
   };
 }
 
@@ -518,7 +540,9 @@ function environnement(contexte) {
  *   regles      : fonction (ref, params, contexte) => valeur, appelée par l'opérateur « rule » avec le nom
  *                 de la règle, ses paramètres déjà évalués et le contexte de l'appel (donnees = données
  *                 courantes) ; elle rend en général evaluer(expr de la règle, { ...contexte, params }) ;
- *   journal     : fonction (valeur) appelée par l'opérateur « log » (facultatif).
+ *   journal     : fonction (valeur) appelée par l'opérateur « log » (facultatif) ;
+ *   parametresApplicatifs : valeurs courantes des paramètres applicatifs, { "module:nom": valeur }, lues par
+ *                 l'opérateur « setting » (facultatif ; un nom absent est une erreur).
  * }
  *
  * Rend une valeur JSON ; lève une ErreurEvaluation si l'expression ne peut pas être évaluée. Ni
@@ -534,10 +558,10 @@ export function evaluer(expr, contexte = {}) {
 
 const TRADUISIBLES = new Set([
   'var', '==', '===', '!=', '!==', '<', '<=', '>', '>=', 'in', 'and', 'or', '!', '!!',
-  OPERATEUR_REGLE, 'today', 'now', 'currentUser', 'hasRole',
+  OPERATEUR_REGLE, 'today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE,
 ]);
-/** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement. */
-const CONSTANTS = new Set(['today', 'now', 'currentUser', 'hasRole']);
+/** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement (un paramètre est lié avant la requête). */
+const CONSTANTS = new Set(['today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE]);
 const estConstante = (e) => (Array.isArray(e) ? e.every(estConstante) : !estOperation(e) || CONSTANTS.has(Object.keys(e)[0]));
 const estVariable = (e) => estOperation(e) && Object.hasOwn(e, 'var');
 
@@ -549,6 +573,8 @@ function formeTraduisible(op, args) {
   if (op === 'in') return args.length === 2 && (estVariable(args[1]) || (Array.isArray(args[1]) && estConstante(args[1])));
   // hasRole : le rôle est connu avant la requête.
   if (op === 'hasRole') return typeof args[0] === 'string';
+  // setting : le nom du paramètre est écrit en clair ; sa valeur est liée avant la requête.
+  if (op === OPERATEUR_PARAMETRE) return args.length === 1 && typeof args[0] === 'string' && args[0] !== '';
   return true;
 }
 
@@ -572,7 +598,7 @@ export function operateursNonTraduisibles(expr) {
     const brut = e[op];
     const args = Array.isArray(brut) ? brut : [brut];
     if (!TRADUISIBLES.has(op) || !formeTraduisible(op, args)) hors.push({ op, chemin });
-    if (op === 'var') return;
+    if (op === 'var' || op === OPERATEUR_PARAMETRE) return;
     if (op === OPERATEUR_REGLE) {
       // Les paramètres sont des expressions du filtre ; l'objet qui les porte n'est pas une opération.
       if (estObjet(args[1])) for (const [nom, valeurParam] of Object.entries(args[1])) visiter(valeurParam, [...chemin, op, 1, nom]);

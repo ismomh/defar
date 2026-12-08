@@ -9,6 +9,7 @@ import * as faits from './evenements.js';
 import { metaPublique, metaSession, metaApplication } from './meta.js';
 import { openApiPour } from './openapi.js';
 import { etatDesMinuteurs } from './minuteurs.js';
+import * as parametres from './parametres.js';
 import { ajvPartage, valider } from '../schemas.js';
 
 /** Forme d'une simulation du jeu d'essai, appliquée aussi aux simulations d'un scénario. */
@@ -176,6 +177,15 @@ export function creerApi(moteur) {
       return { status: 200, corps: f.content, type: f.contentType, nom: f.name };
     }],
 
+    // Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : routes servies seulement
+    // si le modèle déclare un paramètre ; sinon le chemin est inconnu (404), comme avant la capacité.
+    ...(parametres.avecParametres(moteur) ? [
+      ['GET', 'settings', ({ session }) => ok(parametres.lister(moteur, session))],
+      ['PUT', 'settings/:module/:nom', ({ p, session, corps }) => ok(parametres.modifier(moteur, session, p.module, p.nom, corps))],
+      ['DELETE', 'settings/:module/:nom', ({ p, session, corps }) => ok(parametres.revenirAuDefaut(moteur, session, p.module, p.nom, corps ?? {}))],
+      ['GET', 'settings/:module/:nom/history', ({ p, session, requete }) => ok(parametres.historique(moteur, session, p.module, p.nom, requete))],
+    ] : []),
+
     ['*', 'services/:module/:api', servir('internal')],
     ['*', 'services/:module/:api/:id', servir('internal')],
     ['*', 'external/:version/:module/:api', servir('external')],
@@ -192,7 +202,7 @@ export function creerApi(moteur) {
           if (!valide) mauvaiseRequete(`services : simulation de ${service} ${operation} invalide : ${erreurs.map((e) => `${e.instancePath || '/'} ${e.message}`).join(' ; ')}`);
         }
       }
-      const noms = moteur.reinitialiser({ horloge: corps?.clock ?? undefined, donnees: corps?.given ?? [], services });
+      const noms = moteur.reinitialiser({ horloge: corps?.clock ?? undefined, donnees: corps?.given ?? [], services, settings: corps?.settings ?? null });
       return ok({ instant: moteur.instant(), refs: Object.fromEntries(noms) });
     }), { anonyme: true }],
     ['POST', 'essai/resoudre', essai(({ corps }) => {

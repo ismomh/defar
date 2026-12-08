@@ -58,7 +58,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(entities|roles|rules|screens|features|api|events|subscriptions)\\.[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)*$",
+            "pattern": "^(entities|roles|rules|screens|features|api|events|subscriptions|settings)\\.[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)*$",
             "message": "élément attendu sous la forme catégorie.nom (ex. rules.pasDeChevauchement, subscriptions.preparer-salle, entities.Reservation.attributes.duree)"
           },
           "minItems": 1,
@@ -73,6 +73,12 @@
           "type": "object",
           "propertyNames": { "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$", "message": "service attendu sous la forme service ou module:service (ex. sirh)" },
           "additionalProperties": { "$ref": "../trial/v1.json#/$defs/simulations" },
+          "minProperties": 1
+        },
+        "settings": {
+          "description": "Valeurs des paramètres applicatifs posées à la mise en place du scénario (le jeu d'essai part des défauts) : par paramètre (nom court, qualifié par le module du scénario, ou « module:nom »). Contrôlées comme une modification (type, bornes, code).",
+          "type": "object",
+          "propertyNames": { "$ref": "../settings/v1.json#/$defs/settingRef", "message": "paramètre attendu sous la forme nom ou module:nom (ex. seuilValidationDrh)" },
           "minProperties": 1
         },
         "given": {
@@ -112,6 +118,9 @@
         "list": { "description": "Liste les instances de cette entité visibles par le persona.", "$ref": "#/$defs/entityRef" },
         "aggregate": { "$ref": "#/$defs/aggregate" },
         "wait": { "description": "Laisse passer du temps (durée ISO 8601, ex. P3D, PT2H, P1W ; un mois vaut 30 jours, une année 365) : relances et échéances se déclenchent.", "type": "string", "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$" },
+        "setting": { "description": "Modifie la valeur de ce paramètre applicatif (nom court ou « module:nom ») par l'API (PUT /api/settings/{module}/{nom}), avec la valeur de value ; refusée par forbidden (droit absent), range (hors des bornes, mauvais type, code inconnu) ou conflict (version périmée).", "$ref": "../settings/v1.json#/$defs/settingRef" },
+        "value": { "description": "Avec setting : la nouvelle valeur." },
+        "version": { "description": "Avec setting : la version (_version) envoyée ; par défaut, celle que lit le persona juste avant (GET /api/settings). Une version périmée fait refuser l'étape (conflict).", "type": "integer", "minimum": 0 },
         "emit": { "description": "Simule l'arrivée de cet événement (du module ou « module:Evenement »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },
         "on": { "description": "Instance concernée par la transition, l'événement, ou la validation d'une étape en modification.", "$ref": "#/$defs/target" },
         "with": { "description": "Valeurs saisies (create, update, transition, validate) ou charge utile (emit).", "$ref": "#/$defs/values" },
@@ -173,9 +182,11 @@
         { "required": ["calendar"] },
         { "required": ["validate"] },
         { "required": ["wait"] },
-        { "required": ["emit"] }
+        { "required": ["emit"] },
+        { "required": ["setting", "value"] }
       ],
-      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, validate, wait, emit",
+      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, validate, wait, emit, setting (avec value)",
+      "dependentRequired": { "value": ["setting"], "version": ["setting"] },
       "additionalProperties": false
     },
     "expect": {

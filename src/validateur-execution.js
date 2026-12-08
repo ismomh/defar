@@ -8,6 +8,7 @@ import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
 import { accesProjet, composantParId } from './validateur-agregats.js';
 import { analyserColonne, analyserTri, estAgrege, listeDe, parcourirChemin, problemeMesure, problemeRegroupement } from './agregats.js';
 import { parcourirEcran } from './validateur-ecrans-modeles.js';
+import { verifierParametresDuScenario } from './validateur-parametres.js';
 
 /** Notifications produites par le moteur de workflow lui-même, sans modèle dans le projet. */
 export const NOTIFICATIONS_INTEGREES = new Set(Object.keys(MODELES_INTEGRES));
@@ -512,7 +513,7 @@ function verifierDonneesDEssai(v, essai) {
 
 // ---------------------------------------------------------------- scénarios
 
-const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'wait', 'emit'];
+const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'wait', 'emit', 'setting'];
 
 /** scenarios.json de chaque fonctionnalité : personas, instances, entités, transitions, attentes. */
 export function verifierScenarios(v, m) {
@@ -539,6 +540,8 @@ export function verifierScenarios(v, m) {
         const probleme = elementInconnu(v, m, element);
         if (probleme) v.erreur('reference-inconnue', fichier, pointeur(...base, 'covers', j), probleme);
       });
+      // Paramètres applicatifs : valeurs du scénario et étapes setting (validateur-parametres.js).
+      verifierParametresDuScenario(v, m, scenario, fichier, base);
 
       // Instances connues du scénario : celles du jeu d'essai, de given, puis des étapes create.
       const noms = new Map([...(v.donnees?.refs ?? [])].map(([nom, r]) => [nom, r.entite]));
@@ -700,6 +703,10 @@ export function elementInconnu(v, m, element) {
   if (categorie === 'api') {
     const connues = [...m.features.values()].flatMap((f) => (f.document?.api ?? []).map((a) => a.id));
     return connues.includes(nom) ? null : `l'API « ${nom} » n'est déclarée par aucune fonctionnalité du module`;
+  }
+  if (categorie === 'settings') {
+    if (m.parametresPresents && !m.settings) return null; // settings.json invalide : déjà signalé
+    return Object.hasOwn(m.settings?.settings ?? {}, nom) ? null : `le paramètre applicatif « ${nom} » n'est pas déclaré dans settings.json du module`;
   }
   return null;
 }

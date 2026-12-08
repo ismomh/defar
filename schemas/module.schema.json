@@ -115,9 +115,9 @@
       "pattern": "^([\\^~]?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}(-[0-9A-Za-z.-]+)?|[\\[(][0-9.]*,[0-9.]*[\\])])$"
     },
     "elementPath": {
-      "description": "Chemin d'un élément : catégorie puis nom, éventuellement suivi d'un sous-élément (ex. entities.Agent, rules.managerOf, entities.Salle.attributes).",
+      "description": "Chemin d'un élément : catégorie puis nom, éventuellement suivi d'un sous-élément (ex. entities.Agent, rules.managerOf, settings.seuilValidationDrh, entities.Salle.attributes).",
       "type": "string",
-      "pattern": "^(entities|enums|roles|rules|screens|features|api|events|elementTypes)\\.[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)*$"
+      "pattern": "^(entities|enums|roles|rules|screens|features|api|events|settings|elementTypes)\\.[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)*$"
     },
     "extensionOperation": {
       "enum": ["add", "hide", "override", "addFields", "addActions"]
@@ -170,6 +170,12 @@
         "events": {
           "type": "array",
           "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "uniqueItems": true
+        },
+        "settings": {
+          "description": "Paramètres applicatifs (settings.json) que les autres modules peuvent lire par « module:nom ». Le droit de les modifier reste au module qui les déclare (roles.json).",
+          "type": "array",
+          "items": { "$ref": "../settings/v1.json#/$defs/settingName" },
           "uniqueItems": true
         }
       },

@@ -423,6 +423,58 @@ function cheminsCommuns() {
   };
 }
 
+/** Schémas des paramètres applicatifs, ajoutés au document seulement si le modèle en déclare. */
+const COMPOSANTS_PARAMETRES = {
+  Parametre: {
+    type: 'object',
+    required: ['id', 'module', 'name', 'label', 'type', 'default', 'value', 'isDefault', 'editable', '_version'],
+    properties: {
+      id: { type: 'string', description: 'module:nom' }, module: { type: 'string' }, name: { type: 'string' }, label: { type: 'string' }, description: { type: 'string' },
+      type: { enum: ['integer', 'decimal', 'amount', 'boolean', 'date', 'enum'] }, default: {}, min: {}, max: {}, enum: { type: 'string' }, unit: { type: 'string' },
+      value: {}, isDefault: { type: 'boolean' }, editable: { type: 'boolean' }, _version: { type: 'integer', minimum: 0 },
+    },
+  },
+  ChangementDeParametre: {
+    type: 'object',
+    required: ['at', 'by', 'before', 'after', 'reset'],
+    properties: { at: { type: 'string', format: 'date-time' }, by: REF('Utilisateur'), before: {}, after: {}, reset: { type: 'boolean' } },
+  },
+};
+
+/** Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : lecture, modification, retour au défaut, journal. */
+function cheminsParametres() {
+  const op = (id, resume, plus) => operation(id, resume, 'application', plus);
+  const chemin = [
+    { name: 'module', in: 'path', required: true, schema: { type: 'string' } },
+    { name: 'name', in: 'path', required: true, schema: { type: 'string' } },
+  ];
+  return {
+    '/api/settings': {
+      get: op('parametres', 'Paramètres applicatifs : définition, valeur courante, droit de modification', {
+        responses: { 200: reponse('Paramètres applicatifs', { type: 'object', required: ['items'], properties: { items: { type: 'array', items: REF('Parametre') } } }), default: PROBLEME },
+      }),
+    },
+    '/api/settings/{module}/{name}': {
+      parameters: chemin,
+      put: op('modifierParametre', "Modifie la valeur d'un paramètre", {
+        requestBody: { required: true, content: json({ type: 'object', required: ['value'], properties: { value: {}, _version: { type: 'integer', minimum: 0 } } }) },
+        responses: { 200: reponse('Paramètre modifié', REF('Parametre')), default: PROBLEME },
+      }),
+      delete: op('revenirAuDefaut', 'Ramène un paramètre à sa valeur par défaut', {
+        requestBody: { content: json({ type: 'object', properties: { _version: { type: 'integer', minimum: 0 } } }) },
+        responses: { 200: reponse('Paramètre revenu au défaut', REF('Parametre')), default: PROBLEME },
+      }),
+    },
+    '/api/settings/{module}/{name}/history': {
+      parameters: chemin,
+      get: op('journalDuParametre', "Journal des changements d'un paramètre (droit de modification requis)", {
+        parameters: PAGINATION,
+        responses: { 200: reponse('Changements, le plus récent d\'abord', page(REF('ChangementDeParametre'))), default: PROBLEME },
+      }),
+    },
+  };
+}
+
 /** Validation d'une étape de chaque assistant servi à l'utilisateur (docs/contrat-api.md, « Validation d'une étape »). */
 function cheminsAssistants(meta) {
   const chemins = {};
@@ -465,6 +517,11 @@ export function documentOpenApi(meta, apis, { essai = false } = {}) {
   }
   Object.assign(paths, cheminsApis(meta, apis));
   Object.assign(paths, cheminsAssistants(meta));
+  // Paramètres applicatifs : chemins et schémas seulement si le modèle en déclare (clé settings de meta).
+  if (meta.settings !== undefined) {
+    Object.assign(schemas, COMPOSANTS_PARAMETRES);
+    Object.assign(paths, cheminsParametres());
+  }
   const info = { title: meta.app.label ?? meta.app.name, version: meta.app.version ?? '0.0.0' };
   const schemeAuth = essai ? { essai: { type: 'http', scheme: 'basic', description: 'Mode essai : identifiant d\'un persona, mot de passe ignoré' } } : { oidc: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Jeton porteur OIDC' } };
   return {

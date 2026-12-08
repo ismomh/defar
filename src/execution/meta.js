@@ -3,6 +3,7 @@
 // l'application à partir de ce seul document.
 import { estObjet, sansVide } from './commun.js';
 import { calculable, premierIllisible } from './agregats.js';
+import { avecParametres, modifiables } from './parametres.js';
 
 /** Réglages d'apparence de l'application, absents des métadonnées s'ils sont vides (comme sur toute cible). */
 const apparence = (app) => (app.designSystem && Object.keys(app.designSystem).length ? app.designSystem : undefined);
@@ -219,5 +220,8 @@ export function metaApplication(moteur, session) {
     entities: entites,
     enums: enumerations,
     workflows,
+    // Paramètres applicatifs que l'utilisateur peut modifier (entrée de menu /parametres) : clé absente
+    // si le modèle n'en déclare aucun, pour qu'un modèle sans paramètre serve les mêmes métadonnées.
+    ...(avecParametres(moteur) ? { settings: modifiables(moteur, session) } : {}),
   };
 }

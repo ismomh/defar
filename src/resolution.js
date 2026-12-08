@@ -108,6 +108,7 @@ export function resoudreProjet(projet) {
   }
 
   const primitives = { timers: [], services: {} }; // produites par les traducteurs (rubriques de defar-modele/2)
+  const parametresApplicatifs = {}; // rubrique settings de defar-modele/2 (docs/conception-parametres.md, section 8)
   const aImplementer = (partie) => modele.toImplement.push(sansVide(partie));
   const masques = new Set(); // éléments retirés par les personnalisations (« module:screens.id »…)
   for (const [nomModule, perso] of Object.entries(app.customizations ?? {})) {
@@ -193,6 +194,14 @@ export function resoudreProjet(projet) {
       });
     }
 
+    // ---- paramètres applicatifs (settings.json) : définition, références qualifiées
+    for (const [nom, p] of Object.entries(m.settings?.settings ?? {})) {
+      parametresApplicatifs[`${M}:${nom}`] = sansVide({
+        module: M, label: p.label, description: p.description, type: p.type, default: p.default,
+        min: p.min, max: p.max, enum: p.enum ? qualifier(M, p.enum) : undefined, unit: p.unit,
+      });
+    }
+
     // ---- rôles du module
     for (const [nom, role] of Object.entries(m.roles?.roles ?? {})) {
       const entites = {};
@@ -223,6 +232,8 @@ export function resoudreProjet(projet) {
         // Une fonctionnalité masquée n'existe pas dans le modèle résolu : les rôles ne la citent plus.
         features: (role.features ?? []).filter((f) => !masques.has(`${M}:features.${f}`)).map((f) => `${M}:${f}`),
         entities: entites,
+        // Paramètres applicatifs que le rôle peut modifier (seulement s'il en déclare).
+        settings: role.settings ? Object.fromEntries(Object.entries(role.settings).map(([p, droit]) => [`${M}:${p}`, droit])) : undefined,
       });
     }
 
@@ -434,22 +445,23 @@ export function resoudreProjet(projet) {
     if (items.length) modele.menu.push(sansVide({ group: groupe.group, icon: groupe.icon, items }));
   }
 
-  return { modele: formatMinimal(modele, primitives), essai: jeuDEssai(projet, modele, { qualifierRegle }) };
+  return { modele: formatMinimal(modele, primitives, parametresApplicatifs), essai: jeuDEssai(projet, modele, { qualifierRegle }) };
 }
 
 /**
  * Format minimal (section 5.2) : defar-modele/1, inchangé, quand le modèle ne requiert aucune capacité ;
  * sinon defar-modele/2, avec capabilities (triées) après format, et les rubriques timers et services
- * après subscriptions.
+ * après subscriptions, puis settings s'il déclare un paramètre applicatif (settings/1).
  */
-function formatMinimal(modele, primitives) {
-  const capacites = capacitesRequises({ ...modele, ...primitives });
+function formatMinimal(modele, primitives, parametresApplicatifs = {}) {
+  const settings = Object.keys(parametresApplicatifs).length ? { settings: parametresApplicatifs } : {};
+  const capacites = capacitesRequises({ ...modele, ...primitives, ...settings });
   if (!capacites.length) return modele;
   const { format: _format, ...reste } = modele;
   const v2 = { format: FORMAT_MODELE_2, capabilities: capacites };
   for (const [cle, valeur] of Object.entries(reste)) {
     v2[cle] = valeur;
-    if (cle === 'subscriptions') Object.assign(v2, primitives);
+    if (cle === 'subscriptions') Object.assign(v2, primitives, settings);
   }
   return v2;
 }
@@ -574,9 +586,10 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
           covers: s.covers?.map((c) => `${M}:${c}`),
           given: s.given?.map((g) => ({ entity: q(g.entity), rows: g.rows })),
           services: s.services ? Object.fromEntries(Object.entries(s.services).map(([k, v]) => [q(k), v])) : undefined,
+          settings: s.settings ? Object.fromEntries(Object.entries(s.settings).map(([k, v]) => [q(k), v])) : undefined,
           steps: s.steps.map((e) => {
             const etape = { ...e };
-            for (const cle of ['create', 'list', 'emit']) if (etape[cle]) etape[cle] = q(etape[cle]);
+            for (const cle of ['create', 'list', 'emit', 'setting']) if (etape[cle]) etape[cle] = q(etape[cle]);
             for (const cle of ['update', 'delete', 'read', 'on']) if (etape[cle] !== undefined) etape[cle] = cible(etape[cle]);
             if (etape.screen) etape.screen = `${M}:${etape.screen}`;
             if (etape.aggregate) {

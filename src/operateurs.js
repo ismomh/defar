@@ -228,14 +228,24 @@ export const OPERATEURS_PLATEFORME = {
  */
 export const OPERATEUR_REGLE = 'rule';
 
+/**
+ * Opérateur spécial « setting » : lit la valeur courante d'un paramètre applicatif (settings.json ;
+ * docs/conception-parametres.md). { "setting": "seuilValidationDrh" } ou { "setting": "conges:seuilValidationDrh" } :
+ * l'argument est un nom écrit en clair, jamais calculé, pour que l'outillage le valide, le renomme et le
+ * lie en SQL. Sa valeur vient du contexte d'évaluation (parametresApplicatifs), pas d'une implémentation ici.
+ */
+export const OPERATEUR_PARAMETRE = 'setting';
+
 const argumentsDe = (valeur) => (Array.isArray(valeur) ? valeur : [valeur]);
 
 /**
  * Parcourt une expression JSON Logic et signale :
  *  - les opérateurs inconnus ou appelés avec une mauvaise arité ;
  *  - chaque variable lue hors d'un opérateur de liste (pour vérifier qu'elle existe).
- * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable' | 'regle'
- * (appel d'une règle nommée : details = { ref, params } ; chemin = celui de l'objet { rule: … }).
+ * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable' | 'regle' | 'parametre'
+ * (appel d'une règle nommée : details = { ref, params } ; chemin = celui de l'objet { rule: … } ; lecture d'un
+ * paramètre applicatif : details = { ref }, le nom tel qu'écrit, « nom » ou « module:nom », chemin = celui de
+ * l'objet { setting: … }).
  * Le chemin est une liste de segments relative à la racine de l'expression.
  */
 export function parcourirExpression(expr, signaler, chemin = [], dansListe = false) {
@@ -263,6 +273,15 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
     }
     signaler('regle', chemin, { ref, params: params ?? {} });
     for (const [nom, valeur] of Object.entries(params ?? {})) parcourirExpression(valeur, signaler, [...cheminArgs, 1, nom], dansListe);
+    return;
+  }
+  if (op === OPERATEUR_PARAMETRE) {
+    const liste = argumentsDe(args);
+    if (liste.length !== 1 || typeof liste[0] !== 'string' || liste[0] === '') {
+      signaler('arite', chemin, { op, attendu: '1 nom de paramètre écrit en clair', obtenu: liste.length });
+      return;
+    }
+    signaler('parametre', chemin, { ref: liste[0] });
     return;
   }
   const plateforme = Object.hasOwn(OPERATEURS_PLATEFORME, op) ? OPERATEURS_PLATEFORME[op] : undefined;

@@ -124,8 +124,8 @@
     },
     "capability": {
       "type": "string",
-      "pattern": "^(timers/1|services/1|systemTransitions/1|element:[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][A-Za-z0-9]*/[1-9][0-9]*)$",
-      "message": "capacité attendue parmi timers/1, services/1, systemTransitions/1 ou element:<module fournisseur>:<type>/<version>"
+      "pattern": "^(timers/1|services/1|systemTransitions/1|settings/1|element:[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][A-Za-z0-9]*/[1-9][0-9]*)$",
+      "message": "capacité attendue parmi timers/1, services/1, systemTransitions/1, settings/1 ou element:<module fournisseur>:<type>/<version>"
     },
     "origin": {
       "description": "Élément écrit par l'analyste dont la primitive est issue.",

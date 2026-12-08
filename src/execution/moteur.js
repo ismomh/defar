@@ -14,6 +14,7 @@ import { agreger as calculerAgregat } from './agregats.js';
 import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
 import { CAPACITES_D_EXECUTION, motifsRefuses } from '../primitives.js';
+import * as parametres from './parametres.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const A_UN = new Set(['manyToOne', 'oneToOne']);
@@ -28,7 +29,7 @@ const RUBRIQUES_1 = ['format', 'app', 'modules', 'roles', 'menu', 'enums', 'enti
   'workflows', 'events', 'subscriptions', 'notifications', 'elements', 'seed', 'toImplement'];
 const RUBRIQUES = {
   'defar-modele/1': new Set(RUBRIQUES_1),
-  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'timers', 'services']),
+  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'timers', 'services', 'settings']),
 };
 
 /**
@@ -340,14 +341,18 @@ export class Moteur {
     const utilisateur = session.systeme
       ? { enregistrement: null, roles: [] }
       : { enregistrement: this.vue(this.modele.app.auth?.user?.entity, this.enregistrementUtilisateur(session.login)), roles: session.roles };
-    return {
+    const contexte = {
       donnees,
       params,
       horloge: new Date(this.maintenant()),
       fuseau: this.fuseau,
       utilisateur,
-      regles: (ref, parametres, ctx) => this.appelerRegle(ref, parametres, ctx.donnees, session),
+      regles: (ref, valeurs, ctx) => this.appelerRegle(ref, valeurs, ctx.donnees, session),
     };
+    // Paramètres applicatifs : valeurs courantes, relues à chaque évaluation (effet immédiat, décision 6).
+    const valeurs = parametres.valeursCourantes(this);
+    if (valeurs) contexte.parametresApplicatifs = valeurs;
+    return contexte;
   }
 
   evaluer(expr, donnees, session = SYSTEME, params) {
@@ -1608,11 +1613,13 @@ Object.assign(Moteur.prototype, {
    * Mode essai : repart d'un magasin vide (file des appels et état des minuteurs compris), fige l'horloge
    * et recharge les données de référence, le jeu d'essai et les données supplémentaires, puis initialise
    * les minuteurs. services : simulations propres au scénario ({ service qualifié: { opération:
-   * simulation } }), qui remplacent celles du jeu d'essai pour les opérations citées. Rend la table des
-   * noms (_ref) → { entity, id }.
+   * simulation } }), qui remplacent celles du jeu d'essai pour les opérations citées ; settings : valeurs
+   * des paramètres applicatifs ({ "module:nom": valeur }), posées après les données (les autres gardent
+   * leur défaut). Rend la table des noms (_ref) → { entity, id }.
    */
-  reinitialiser({ horloge = this.essai?.clock ?? null, donnees = [], services = {} } = {}) {
+  reinitialiser({ horloge = this.essai?.clock ?? null, donnees = [], services = {}, settings = null } = {}) {
     if (!this.modeEssai) refuser(404, 'not-found', "le mode essai n'est pas actif");
+    parametres.controlerValeursDEssai(this, settings);
     this.magasin = new Magasin();
     this.nonImplementes.clear();
     this.livraisonEnCours = false;
@@ -1627,6 +1634,8 @@ Object.assign(Moteur.prototype, {
     this.charger(this.modele.seed, noms);
     this.charger(this.essai.data ?? [], noms);
     this.charger(donnees, noms);
+    // Paramètres applicatifs : le magasin neuf part des défauts (valeurs et journal vides), puis les valeurs du scénario.
+    parametres.poserValeursDEssai(this, settings);
     minuteurs.initialiserMinuteurs(this);
     return noms;
   },

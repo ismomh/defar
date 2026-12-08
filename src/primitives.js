@@ -58,7 +58,7 @@ export function nomDeConfig(module, service) {
 /**
  * Réécritures des références d'un projet chargé : qualification des noms, des règles (les règles de la
  * plateforme restent sans préfixe, sauf si le module en déclare une du même nom), des expressions
- * (appels de règles et rôles) et des paramètres d'un appel de règle. Mêmes fonctions pour la résolution
+ * (appels de règles, rôles et paramètres applicatifs) et des paramètres d'un appel de règle. Mêmes fonctions pour la résolution
  * et pour le contexte des traducteurs.
  */
 export function reecritures(projet) {
@@ -88,6 +88,11 @@ export function reecritures(projet) {
     if (op === 'hasRole') {
       const [role] = Array.isArray(args) ? args : [args];
       return { hasRole: typeof role === 'string' ? qualifier(module, role) : expression(module, role) };
+    }
+    if (op === 'setting') {
+      // Paramètre applicatif : nom qualifié par le module qui l'écrit (docs/conception-parametres.md, section 6).
+      const [nom] = Array.isArray(args) ? args : [args];
+      return typeof nom === 'string' ? { setting: qualifier(module, nom) } : expr;
     }
     return { [op]: expression(module, args) };
   };
@@ -275,15 +280,17 @@ export function empreinteDesLectures(lus) {
 // ------------------------------------------------------------------ capacités
 
 /** Capacités d'exécution connues d'un modèle defar-modele/2 (rubrique capabilities), hors capacités d'éléments non traduits ; à ne pas confondre avec les capacités que le projet active (docs/conception-capacites.md). */
-export const CAPACITES_D_EXECUTION = ['services/1', 'systemTransitions/1', 'timers/1'];
+export const CAPACITES_D_EXECUTION = ['services/1', 'settings/1', 'systemTransitions/1', 'timers/1'];
 
 /**
  * Capacités requises par un modèle résolu (section 5.2), triées : timers/1, services/1,
- * systemTransitions/1, element:<module fournisseur>:<type>/<version>.
+ * systemTransitions/1, settings/1 (un paramètre applicatif déclaré, docs/conception-parametres.md),
+ * element:<module fournisseur>:<type>/<version>.
  */
 export function capacitesRequises(modele) {
   const requises = new Set();
   if (modele.timers?.length) requises.add('timers/1');
+  if (Object.keys(modele.settings ?? {}).length) requises.add('settings/1');
   const reactions = (modele.subscriptions ?? []).map((a) => a.reaction ?? {});
   if (Object.keys(modele.services ?? {}).length || reactions.some((r) => r.callService)) requises.add('services/1');
   if (reactions.some((r) => r.transition !== undefined) || (modele.workflows ?? []).some((w) => w.transitions.some((t) => t.system))) requises.add('systemTransitions/1');

@@ -19,6 +19,7 @@ import { verifierBesoin } from './validateur-besoin.js';
 import { verifierCapacites, messageDependanceAbsente, messageTypeInconnu } from './validateur-capacites.js';
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
 import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
+import { verifierParametres, resoudreParametre, verifierTypesDesParametres } from './validateur-parametres.js';
 
 /** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
 function fuseauConnu(fuseau) {
@@ -60,7 +61,7 @@ export function verifierProjet(projet) {
   return { valide: !anomalies.some((a) => a.gravite === 'erreur'), anomalies, releve };
 }
 
-const CATEGORIES_EXPORTS = { entities: 'entities', enums: 'enums', roles: 'roles', rules: 'rules', api: 'api', events: 'events' };
+const CATEGORIES_EXPORTS = { entities: 'entities', enums: 'enums', roles: 'roles', rules: 'rules', api: 'api', events: 'events', settings: 'settings' };
 
 class Verification {
   constructor(projet, anomalies) {
@@ -109,6 +110,7 @@ class Verification {
       verifierNotifications(this, m);
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
+      verifierParametres(this, m);
       this.verifierEcrans(m);
       verifierDonnees(this, m);
       verifierScenarios(this, m);
@@ -476,6 +478,10 @@ class Verification {
         });
         return;
       }
+      if (type === 'parametre') {
+        if (this.courant) resoudreParametre(this, this.courant, details.ref, fichier, ptr);
+        return;
+      }
       if (type === 'operateur-inconnu') {
         this.erreur('operateur-inconnu', fichier, ptr,
           `l'opérateur « ${details.op} » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme (${Object.keys(OPERATEURS_PLATEFORME).join(', ')}) ; sinon, utiliser toImplement`);
@@ -494,6 +500,7 @@ class Verification {
         }
       }
     });
+    verifierTypesDesParametres(this, this.courant, entite, expr, fichier, base, { params });
   }
 
   // ---------------------------------------------------------------- fonctionnalités

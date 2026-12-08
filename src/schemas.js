@@ -17,6 +17,7 @@ export const SCHEMA_PAR_FICHIER = {
   'feature.json': 'https://fabrique.local/schemas/feature/v1.json',
   'rules.json': 'https://fabrique.local/schemas/rules/v1.json',
   'events.json': 'https://fabrique.local/schemas/events/v1.json',
+  'settings.json': 'https://fabrique.local/schemas/settings/v1.json',
   'subscriptions.json': 'https://fabrique.local/schemas/subscriptions/v1.json',
   'notifications.json': 'https://fabrique.local/schemas/notifications/v1.json',
   'scenarios.json': 'https://fabrique.local/schemas/scenarios/v1.json',
