@@ -12,7 +12,7 @@
             "origineFonds": "AUTRE"
           },
           "expect": {
-            "refused": "xx-code"
+            "refused": "requiredIf"
           }
         },
         {

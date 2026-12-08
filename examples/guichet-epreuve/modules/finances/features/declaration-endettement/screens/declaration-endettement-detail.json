@@ -224,7 +224,7 @@
           {
             "button": {
               "primary": true,
-              "content": "Viser",
+              "content": "Valider",
               "transition": "valider"
             }
           },

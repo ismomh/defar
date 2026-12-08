@@ -82,7 +82,7 @@
             ]
           },
           "expect": {
-            "refused": "xx-code"
+            "refused": "pattern"
           }
         }
       ]

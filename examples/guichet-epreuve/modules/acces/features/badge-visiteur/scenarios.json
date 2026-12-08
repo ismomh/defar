@@ -1,0 +1,142 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "circuit-nominal-badge-visiteur",
+      "label": "Badges pour deux visiteurs : chef, accord sécurité, remise des badges par le Service sécurité.",
+      "steps": [
+        {
+          "as": "agent-est-1",
+          "create": "BadgeVisiteur",
+          "name": "bv",
+          "with": {
+            "siteVisite": "EST",
+            "dateVisite": "2027-01-20",
+            "heureArrivee": "09:30",
+            "heureDepart": "11:30",
+            "objetVisite": "Réunion de lancement avec l'Établissement A.",
+            "visiteurs": [
+              {
+                "nomComplet": "Visiteur 1",
+                "organisme": "Établissement A"
+              },
+              {
+                "nomComplet": "Visiteur 2",
+                "organisme": "Établissement A"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1"
+            },
+            "can": [
+              "soumettre",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "bv",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "bv",
+          "expect": {
+            "awaiting": [
+              "chef-securite",
+              "chef-securite-nord",
+              "chef-securite-sud",
+              "chef-securite-est"
+            ]
+          }
+        },
+        {
+          "as": "chef-securite-est",
+          "transition": "valider",
+          "on": "bv",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "agent-securite-1",
+          "transition": "prendre-en-charge",
+          "on": "bv",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "AS-1"
+            }
+          }
+        },
+        {
+          "as": "agent-securite-1",
+          "transition": "traiter",
+          "on": "bv",
+          "with": {
+            "observations": "Badges remis à l'accueil du Site Est."
+          },
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "agent-securite-1",
+          "transition": "traiter",
+          "on": "bv",
+          "with": {
+            "observations": "Badges remis à l'accueil du Site Est.",
+            "numeroBadges": "BDG-00071, BDG-00072"
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "numeroBadges": "BDG-00071, BDG-00072"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "badge-visiteur-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "badge-visiteur-horaires",
+      "label": "Le départ des visiteurs doit suivre leur arrivée.",
+      "steps": [
+        {
+          "as": "agent-sud-2",
+          "create": "BadgeVisiteur",
+          "with": {
+            "siteVisite": "SUD",
+            "dateVisite": "2027-01-20",
+            "heureArrivee": "15:00",
+            "heureDepart": "10:00",
+            "objetVisite": "Visite technique."
+          },
+          "expect": {
+            "refused": "after"
+          }
+        }
+      ]
+    }
+  ]
+}

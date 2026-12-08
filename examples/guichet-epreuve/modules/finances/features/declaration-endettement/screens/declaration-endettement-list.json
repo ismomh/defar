@@ -68,7 +68,7 @@
           },
           {
             "tab": {
-              "label": "À viser",
+              "label": "À valider",
               "roles": [
                 "controleur"
               ],

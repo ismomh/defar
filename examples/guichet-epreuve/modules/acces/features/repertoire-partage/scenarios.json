@@ -1,0 +1,85 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "repertoire-partage-rejet",
+      "label": "Le Service sécurité rejette une demande en cours, motif à l'appui ; le demandeur est prévenu.",
+      "steps": [
+        {
+          "as": "agent-securite-1",
+          "transition": "rejeter",
+          "on": "repertoire-partage-agent-est-1-en-cours",
+          "with": {
+            "motifRefus": "Le responsable du répertoire n'a pas confirmé le besoin."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "repertoire-partage-rejetee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-securite-1",
+          "list": "RepertoirePartage",
+          "expect": {
+            "contains": [
+              "repertoire-partage-agent-est-1-en-cours"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "repertoire-partage-nominal",
+      "label": "Un agent désigne le responsable du répertoire ; le chef du Site Sud valide une autre demande, un agent traitant la prend en charge.",
+      "steps": [
+        {
+          "as": "agent-est-2",
+          "create": "RepertoirePartage",
+          "with": {
+            "nomRepertoire": "Partage Direction 2",
+            "droitDemande": "LECTURE",
+            "responsableRepertoire": "DIR-2"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "responsableRepertoire": "DIR-2"
+            },
+            "can": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-sud",
+          "transition": "valider",
+          "on": "repertoire-partage-agent-sud-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "chef-securite-sud",
+          "transition": "prendre-en-charge",
+          "on": "repertoire-partage-agent-sud-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-SECU-SUD"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

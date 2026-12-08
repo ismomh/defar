@@ -29,7 +29,7 @@
             "observations": "Retenue vérifiée."
           },
           "expect": {
-            "refused": "xx-code"
+            "refused": "required"
           }
         },
         {

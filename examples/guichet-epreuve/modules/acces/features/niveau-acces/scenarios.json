@@ -1,0 +1,254 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "circuit-nominal-niveau-acces",
+      "label": "Un agent du Site Nord demande un niveau d'accès : son chef valide, la sécurité donne son accord, l'Antenne sécurité traite.",
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "name": "na",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-01-18",
+            "dateFin": "2027-03-31",
+            "motif": "Accès aux salles de réunion du Bâtiment B.",
+            "zones": [
+              {
+                "zone": "Zone A",
+                "plageHoraire": "JOUR"
+              },
+              {
+                "zone": "Bâtiment B — salles de réunion",
+                "plageHoraire": "JOUR",
+                "justification": "Réunions de service"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1",
+              "fiche.site": "NORD"
+            },
+            "can": [
+              "soumettre",
+              "annuler"
+            ],
+            "cannot": [
+              "valider",
+              "prendre-en-charge"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "na",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "na",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-securite",
+              "chef-securite-nord",
+              "chef-securite-sud",
+              "chef-securite-est"
+            ]
+          }
+        },
+        {
+          "as": "chef-securite-nord",
+          "transition": "valider",
+          "on": "na",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "as": "agent-securite-1",
+          "transition": "prendre-en-charge",
+          "on": "na",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "AS-1"
+            }
+          }
+        },
+        {
+          "as": "agent-securite-1",
+          "transition": "traiter",
+          "on": "na",
+          "with": {
+            "observations": "Niveau 1 ouvert sur le badge de l'agent jusqu'au 31 mars 2027."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "niveau-acces-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "niveau-acces-reserve-site-nord",
+      "label": "Un agent du Site Sud ne peut pas demander de niveau d'accès (réservé au Site Nord).",
+      "steps": [
+        {
+          "as": "agent-sud-1",
+          "create": "NiveauAcces",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-1"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-01-18",
+            "motif": "Accès aux zones communes."
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ]
+    },
+    {
+      "id": "niveau-acces-fiche-autre",
+      "label": "La fiche choisie doit être celle du demandeur.",
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-01-18"
+          },
+          "expect": {
+            "refused": "ficheDuDemandeurNiveauAcces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "niveau-acces-motif-exige",
+      "label": "Une demande de niveau d'accès ne se soumet pas sans motif ; la fin ne précède pas le début.",
+      "steps": [
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "niveau-acces-agent-nord-2-brouillon",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "create": "NiveauAcces",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-02-01",
+            "dateFin": "2027-01-15"
+          },
+          "expect": {
+            "refused": "expr"
+          }
+        }
+      ]
+    },
+    {
+      "id": "niveau-acces-refus-securite",
+      "label": "Après l'accord du chef, la sécurité refuse en motivant son refus.",
+      "steps": [
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "niveau-acces-agent-nord-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-securite",
+              "chef-securite-nord",
+              "chef-securite-sud",
+              "chef-securite-est"
+            ]
+          }
+        },
+        {
+          "as": "chef-securite",
+          "transition": "refuser",
+          "on": "niveau-acces-agent-nord-1-soumise",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "chef-securite",
+          "transition": "refuser",
+          "on": "niveau-acces-agent-nord-1-soumise",
+          "with": {
+            "motifRefus": "Le local technique est fermé pour travaux jusqu'en mars."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "as": "pilote",
+          "list": "NiveauAcces",
+          "expect": {
+            "count": 4
+          }
+        },
+        {
+          "as": "agent-securite-1",
+          "list": "NiveauAcces",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "niveau-acces-gestionnaire-personnel-nord-traitee"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

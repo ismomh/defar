@@ -1,0 +1,51 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "courrier-partage-traitement",
+      "label": "Le Service sécurité prend en charge puis traite une demande validée ; le demandeur ne voit pas les autres demandes.",
+      "steps": [
+        {
+          "as": "agent-securite-1",
+          "transition": "prendre-en-charge",
+          "on": "courrier-partage-agent-nord-1-validee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "AS-1"
+            }
+          }
+        },
+        {
+          "as": "agent-securite-1",
+          "transition": "traiter",
+          "on": "courrier-partage-agent-nord-1-validee",
+          "with": {
+            "observations": "Accès en lecture ouvert sur la boîte du Site Nord."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "courrier-partage-traitee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "list": "BoiteCourrierPartagee",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "courrier-partage-agent-nord-1-validee"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
