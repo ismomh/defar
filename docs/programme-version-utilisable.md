@@ -1,11 +1,11 @@
 # Programme vers une version utilisable : constats et ordre proposé
 
 Ce document répond aux deux premiers temps de la note du 8 décembre 2026, « Vers une première version utilisable : seize chantiers » : il vérifie ses constats dans le code et propose l'ordre des chantiers.
-**L'ordre ci-dessous attend la validation d'Ismaël.** Aucune conception n'est écrite et aucun code n'est touché avant cette validation.
+**Validé par Ismaël le 8 décembre 2026 : l'ordre ci-dessous et les six décisions, telles que recommandées.** Les conceptions s'écrivent une à une dans cet ordre, chacune validée avant tout code ; la correction de l'export CSV (décision 5) est faite tout de suite.
 
 Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/validateur.js`, `src/edition.js`, `docs/conception-primitives.md`) sont en cours de modification par le chantier des primitives, et leurs lignes peuvent bouger.
 
-## Ordre proposé
+## Ordre validé
 
 | # | Quoi | Quand | Ce qui avance en même temps |
 |---|---|---|---|
@@ -47,6 +47,8 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
 
 ## Décisions qui reviennent à Ismaël
 
+Décision du 8 décembre 2026 : les six recommandations sont retenues.
+
 1. **Choisir dès maintenant le besoin du second pilote.** Recommandation : oui, et s'en servir de base au projet d'épreuve du 14.
    Raison : on sait alors quels chantiers du lot A le pilote exige vraiment, et on évite de construire un grand modèle artificiel.
 2. **Faire le 14 avant le 13.** Recommandation : oui.
@@ -83,7 +85,7 @@ Verdicts : **V** vrai, **F** faux, **PF** partiellement faux, **?** invérifiabl
 |---|---|---|
 | `print` appelle `window.print()` | V | `clients/web/src/rendu/Bouton.tsx`:202 |
 | Export CSV de 5 000 lignes au plus, pas d'Excel | V | `Tableau.tsx`:26, 211-225 ; l'export est fait par le client, sans route serveur ni scénario |
-| L'export CSV neutralise une valeur qui commence par `=` | **F** | `Tableau.tsx`:59-61 : seuls `" ; \n \r` sont protégés, donc l'injection de formule est possible |
+| L'export CSV neutralise une valeur qui commence par `=` | **F** | `Tableau.tsx`:59-61 : seuls `" ; \n \r` sont protégés, donc l'injection de formule est possible. Corrigé le 8 décembre 2026 (décision 5) : `neutraliserFormule` |
 | Les agrégats appliquent les droits | V | `docs/execution.md`:111-123 ; au plus 2 regroupements, 8 mesures, 500 groupes |
 | Les notifications remplacent `{{chemin}}` | V | `docs/execution.md`:323-324 ; pas de répétition |
 | `file` et dépôt existent ; pas de pièce jointe | V | `domain.schema.json`:141-145 ; `notifications.schema.json`:20-50 ; aucun courriel n'est envoyé nulle part |

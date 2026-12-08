@@ -157,13 +157,13 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 | 6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio | Fait : outils et serveur MCP (`npm run assistant`), studio au design « Atelier » (`npm run studio` : conversation, brouillons par étapes, vues métier, besoin et hypothèses) ; écrans modifiables dans l'éditeur de wf (`npm run ecrans-wf`) |
 | 7. Seconde application de référence, intégration continue, évolutions de wf | Fait : `suivi-achats`, puis `conges` cadrée par l'assistant lors du premier essai pilote ; intégration continue ; wf jusqu'à 0.11.1 |
 | 8. Seconde cible `dotnet-react` | Conforme (étapes 0 à 5), puis **en pause** depuis le 8 décembre 2026 (décision du porteur ; [`cibles/seconde-cible.md`](cibles/seconde-cible.md)) |
-| 9. Primitives d'exécution : minuteurs, appels sortants, types `job` et `service` | En cours : conception validée le 8 décembre 2026 ([`conception-primitives.md`](conception-primitives.md)), étapes 1 et 2 réalisées, étapes 3 à 8 à suivre |
+| 9. Primitives d'exécution : minuteurs, appels sortants, types `job` et `service` | En cours : conception validée le 8 décembre 2026 ([`conception-primitives.md`](conception-primitives.md)), étapes 1 à 3 réalisées, étapes 4 à 8 à suivre |
 
 ### Vers une première version utilisable
 
 Le premier pilote (`conges`) a montré que la chaîne fonctionne, mais aussi que le modèle ne couvre pas encore ce qu'une application de gestion réelle demande presque toujours. La note du 8 décembre 2026 propose seize chantiers en cinq lots : socle fonctionnel, studio, évolution en production, confiance, échappatoire et adoption. Ses constats ont été vérifiés et l'ordre a été revu dans [`programme-version-utilisable.md`](programme-version-utilisable.md).
 
-**Ordre proposé, en attente de la validation d'Ismaël** :
+**Ordre validé par Ismaël le 8 décembre 2026**, avec les six décisions de [`programme-version-utilisable.md`](programme-version-utilisable.md) :
 
 0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous passent au chantier 8.
 1. Primitives d'exécution (chantier 1), étapes 3 à 8. Pendant ce temps, on écrit les conceptions de 15, 5 et 4 et on construit le projet d'épreuve du 14.

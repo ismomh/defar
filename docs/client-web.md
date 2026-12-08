@@ -152,7 +152,7 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 - Interface en français seulement ; nombres et dates suivent la langue du modèle.
 - OIDC : testé par tests unitaires (réglages, demande PKCE, reprise, renouvellement, déconnexion), pas contre un fournisseur d'identité réel.
 - Notifications et compteur de tâches : rafraîchis par interrogation périodique, pas de poussée du serveur.
-- Export CSV limité aux 5 000 premières lignes.
+- Export CSV limité aux 5 000 premières lignes. Une cellule qu'un tableur prendrait pour une formule (`=`, `+`, `-`, `@`, tabulation ou retour chariot en tête) est préfixée d'une apostrophe ; un nombre signé reste tel quel.
 
 ## Découpage du paquet
 

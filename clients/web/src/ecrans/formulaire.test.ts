@@ -67,6 +67,11 @@ describe('export et initiales', () => {
     expect(enCsv([['Objet', 'Total'], ['Papier ; "A4"', '12 500'], ['Deux\nlignes', '']])).toBe('﻿Objet;Total\r\n"Papier ; ""A4""";12 500\r\n"Deux\nlignes";\r\n');
   });
 
+  it('neutralise les formules dans le CSV exporté, sans toucher aux nombres', () => {
+    const csv = enCsv([['=HYPERLINK("http://x";"clic")', '+1+1', '-2+3', '@SOMME(A1)', '\tcmd', '\r=1', '-12 500,5', '+33 6 12', 'a=b']]);
+    expect(csv).toBe('﻿"\'=HYPERLINK(""http://x"";""clic"")";\'+1+1;\'-2+3;\'@SOMME(A1);\'\tcmd;"\'\r=1";-12 500,5;+33 6 12;a=b\r\n');
+  });
+
   it('tire les initiales d’un nom', () => {
     expect(initiales('Awa Diop')).toBe('AD');
     expect(initiales('Ibrahima')).toBe('IB');

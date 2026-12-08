@@ -77,10 +77,10 @@ Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèl
 
 **`dotnet-react` est en pause** (décision du porteur, 8 décembre 2026) : on y revient quand plusieurs autres aspects auront avancé. Ne pas y toucher d'ici là ; le portage commencé est rangé dans `cibles/dotnet-react/reprise/`.
 
-À faire, par ordre **proposé** (attend la validation d'Ismaël ; constats, raisons et décisions dans `docs/programme-version-utilisable.md`, note « seize chantiers » du 8 décembre) :
+À faire, dans l'ordre **validé par Ismaël le 8 décembre 2026**, avec les six décisions de `docs/programme-version-utilisable.md` (constats, raisons ; note « seize chantiers ») ; chaque chantier commence par sa conception `docs/conception-<sujet>.md`, validée avant tout code :
 
 0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous (codes, états, transitions, `job`, `service`, trace versionnée) passent au chantier 8.
-1. Primitives d'exécution (`docs/conception-primitives.md`, section 19) : étapes 3 à 8 ; pendant ce temps, conceptions de 15, 5 et 4 et projet d'épreuve du 14, sans toucher aux fichiers des primitives.
+1. Primitives d'exécution (`docs/conception-primitives.md`, section 19) : étapes 1 à 3 faites, 4 à 8 à suivre ; pendant ce temps, conceptions de 15, 5 et 4 et projet d'épreuve du 14, sans toucher aux fichiers des primitives.
 2. Capacités activables par projet (15) : conception tout de suite, réalisation après l'étape 8.
 3. Studio à l'échelle (14), puis édition directe (13), après l'étape 8 ; y vont aussi la revue d'un brouillon entier, les écrans touchés indirectement, `when` et rôles dans le rendu, la sérialisation avec un serveur MCP lancé à part.
 4. Découper `src/fabrication/controles.js` en un module par famille, avant les familles nouvelles.

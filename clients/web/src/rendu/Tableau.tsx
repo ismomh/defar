@@ -55,9 +55,22 @@ export function conjonction(filtres: unknown[]): unknown {
   return presents.length === 0 ? undefined : presents.length === 1 ? presents[0] : { and: presents };
 }
 
-/** Écrit des lignes en CSV pour un tableur français : point-virgule, guillemets doublés, marque d'ordre des octets. */
+/**
+ * Une cellule qu'un tableur prendrait pour une formule (=, +, -, @, tabulation, retour chariot en tête) est préfixée
+ * d'une apostrophe, qui la fait lire comme du texte ; un nombre signé (« -12 500,5 », « +33 6 12 ») reste tel quel.
+ */
+function neutraliserFormule(t: string): string {
+  if (!/^[=+\-@\t\r]/.test(t)) return t;
+  if (/^[+-]\d[\d\s  .,]*$/.test(t)) return t;
+  return `'${t}`;
+}
+
+/** Écrit des lignes en CSV pour un tableur français : point-virgule, guillemets doublés, marque d'ordre des octets, formules neutralisées. */
 export function enCsv(lignes: string[][]): string {
-  const cellule = (t: string) => (/[";\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t);
+  const cellule = (brut: string) => {
+    const t = neutraliserFormule(brut);
+    return /[";\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+  };
   return `﻿${lignes.map((l) => l.map(cellule).join(';')).join('\r\n')}\r\n`;
 }
 
