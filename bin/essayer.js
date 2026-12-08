@@ -6,9 +6,8 @@
 import { parseArgs } from 'node:util';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { demarrer, ProjetInvalide } from '../src/execution/demarrage.js';
+import { demarrer, lancerPassages, ProjetInvalide } from '../src/execution/demarrage.js';
 import { creerServeur, ecouter } from '../src/execution/serveur.js';
-import * as flux from '../src/execution/workflow.js';
 import { formaterAnomalies } from '../src/anomalies.js';
 
 const { values, positionals } = parseArgs({
@@ -26,13 +25,15 @@ if (positionals.length !== 1) {
   process.exit(2);
 }
 try {
-  const { moteur, api, essai, absentes, modele } = await demarrer(positionals[0], { catalogue: values.catalogue });
-  if (values['horloge-reelle']) moteur.figerHorloge(null);
+  // Avec --horloge-reelle, l'horloge est libérée et les minuteurs initialisés à l'heure réelle.
+  const { moteur, api, essai, absentes, modele } = await demarrer(positionals[0], { catalogue: values.catalogue, horlogeReelle: Boolean(values['horloge-reelle']) });
   const parDefaut = fileURLToPath(new URL('../clients/web/dist', import.meta.url));
   const statique = values.interface ?? (existsSync(parDefaut) ? parDefaut : null);
   const { adresse } = await ecouter(creerServeur(api, { statique }), { port: Number(values.port), hote: values.hote });
-  // Les échéances (relances, escalades) sont traitées toutes les minutes quand l'horloge tourne.
-  if (values['horloge-reelle']) setInterval(() => flux.echeances(moteur), 60_000).unref();
+  // Quand l'horloge tourne, le passage (échéances d'approbation, minuteurs échus, livraison et tentatives
+  // d'appel dues) est fait toutes les minutes, protégé : une erreur est consignée et le serveur continue ;
+  // sans --horloge-reelle, aucun passage spontané.
+  if (values['horloge-reelle']) lancerPassages(moteur);
   console.log(`${modele.app.label} — aperçu sur ${adresse}${statique ? '' : ' (API seule : aucune interface construite)'}`);
   console.log(`Horloge : ${values['horloge-reelle'] ? 'réelle' : `figée au ${moteur.instant()}`}`);
   console.log(`Personas : ${Object.entries(essai.personas).map(([id, p]) => `${id} (${p.roles.join(', ')})`).join(' ; ')}`);

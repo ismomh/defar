@@ -39,6 +39,20 @@ Un scénario est un cas concret qui dit ce que l'application doit faire : il par
 
   Ces lignes sont des données d'essai : chargées après celles des modules (elles peuvent les citer, et les modules peuvent les citer aussi), vérifiées comme une ligne de `data/*.json` (entité connue, membres obligatoires, clés uniques avec celles du catalogue), jamais livrées en production. La persona y trouve son enregistrement d'utilisateur ; les règles qui lisent l'annuaire (`roleMembers`, `rh-socle:managerOf`…) la voient comme les autres, sur les deux cibles (la résolution les ajoute à `data` de `essai.json`).
 
+- `services` (facultatif) : le **simulateur** des appels sortants ([`execution.md`](execution.md), « Simulateur »), par service qualifié puis par opération. Il n'existe qu'en mode essai : aucune cible n'appelle un vrai service à l'essai.
+
+```json
+"services": { "dossiers:registre": { "enregistrerDossier": { "status": 201, "body": { "numero": "REG-2027-0001" } } } }
+```
+
+  | Simulation | Effet |
+  |---|---|
+  | `{ "status", "body"? }` | chaque tentative reçoit cette réponse |
+  | `[ r1, r2, … ]` | la tentative n **de chaque appel** reçoit `rn`, la dernière se répète (pas de compteur par opération : deux appels d'un même `forEach` reçoivent la même suite) |
+  | `{ "timeout": true }` | délai dépassé, sans attente réelle |
+
+  Une opération non simulée répond `200` sans corps (le validateur avertit : `appel-non-simule`). Le simulateur contrôle d'abord le corps de la requête contre le schéma de l'opération et répond `400` s'il n'est pas conforme. Réponses statiques : rien de la requête n'y est repris.
+
 Les données d'essai (`kind: "sample"`) suivent la forme des jeux de données : une ligne par enregistrement, `_ref` pour la nommer, une relation par la clé métier de la cible ou par `{ "ref": nom }` :
 
 ```json
@@ -150,12 +164,14 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `total`, `truncated` | avec `aggregate` : nombre de groupes avant `limit`, et si la réponse est tronquée |
 | `notified` | notifications produites par l'action : ensemble exact de `{ to: persona, template }`, ordre indifférent ; `[]` : aucune |
 | `emitted` | événements émis par l'action : ensemble exact (avec répétitions), ordre indifférent ; `[]` : aucun |
+| `called` | tentatives d'appel sortant faites pendant l'étape (`/api/essai/appels`) : ensemble exact (avec répétitions), ordre indifférent ; chaque tentative attendue ne compare que ce qu'elle cite : `service` (court, qualifié par le module du scénario, ou qualifié), `operation`, `body` (par inclusion : les propriétés citées, à toute profondeur ; une liste élément par élément), `status` (`null` : pas de réponse), `timeout`, `outcome` (`succeeded`, `retrying`, `failed`) ; `[]` : aucune tentative |
 
 Règles communes :
 
 - **Une réponse 5xx fait toujours échouer l'étape.** Une action refusée sans `refused`, ou réussie avec `refused`, aussi.
-- **Toute réaction en échec** consignée pendant l'étape (`/api/essai/echecs`) fait échouer l'étape, qu'un constat la concerne ou non.
-- `notified` et `emitted` ne sont contrôlés que s'ils sont présents. Ils portent sur ce qui est apparu dans les journaux d'essai **pendant l'étape** (actions, réactions aux événements, échéances). Pour une étape `emit`, l'événement simulé lui-même n'est pas compté parmi les événements émis.
+- **Toute réaction en échec** consignée pendant l'étape (`/api/essai/echecs`) fait échouer l'étape, qu'un constat la concerne ou non ; de même un **minuteur en échec** et un événement non livré (profondeur dépassée, `chaine-trop-longue`).
+- **Une tentative d'appel `failed`** faite pendant l'étape fait échouer l'étape, **sauf si l'étape porte `called`** (qui doit alors la citer, l'ensemble étant exact). Une tentative `retrying` ne fait rien échouer.
+- `notified`, `emitted` et `called` ne sont contrôlés que s'ils sont présents. Ils portent sur ce qui est apparu dans les journaux d'essai **pendant l'étape** (actions, réactions aux événements, échéances, minuteurs, tentatives d'appel). Pour une étape `emit`, l'événement simulé lui-même n'est pas compté parmi les événements émis.
 - `notified.to` est un persona : le login du destinataire est ramené au persona qui le porte. `template` est qualifié par le module du scénario, sauf les modèles intégrés `approval-requested` et `approval-reminder`.
 - `values`, `awaiting` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat ; `lanes` un `calendar` à `lane` ; `errors` un `validate`.
 
@@ -170,12 +186,31 @@ Règles communes :
 
 Pour chaque scénario :
 
-1. `POST /api/essai/reinitialiser` avec `clock` = `at` du scénario, sinon `clock` du jeu d'essai, et `given` : les données sont vidées, l'horloge figée, puis rechargées les données de référence, les données d'essai et `given`. Les noms `_ref` rendus (`refs`) deviennent les noms du scénario.
-2. Les journaux d'essai (`evenements`, `notifications`, `echecs`) sont relevés, pour ne compter ensuite que ce que produit chaque étape.
+1. `POST /api/essai/reinitialiser` avec `clock` = `at` du scénario, sinon `clock` du jeu d'essai, `given`, et `services` du scénario s'il en porte : les données sont vidées, l'horloge figée, puis rechargées les données de référence, les données d'essai et `given` ; les simulations du scénario remplacent celles du jeu d'essai pour les opérations qu'il cite ; les minuteurs sont initialisés (sans exécution). Les noms `_ref` rendus (`refs`) deviennent les noms du scénario.
+2. Les journaux d'essai (`evenements`, `notifications`, `echecs`, et `appels` si le modèle déclare des services) sont relevés, pour ne compter ensuite que ce que produit chaque étape.
 3. Chaque étape : l'action, puis lecture des nouveautés des journaux, puis les constats.
 4. **La première étape en échec arrête le scénario** (les suivantes en dépendent). Un échec de mise en place (réinitialisation) fait échouer le scénario sans étape.
 
 Les scénarios sont indépendants : chacun repart du jeu d'essai.
+
+**Simulations d'un scénario.** Un scénario peut porter `services`, de même forme que celui du jeu d'essai, avec des noms de service courts (qualifiés par son module) ou qualifiés. Exemple : un registre indisponible une fois, puis qui accepte ; l'appel part avec la transition, la reprise une minute plus tard (`wait` fait le passage, voir [`execution.md`](execution.md), « Passage à l'essai ») :
+
+```json
+{
+  "id": "registre-reprise",
+  "label": "Le registre est indisponible une fois ; l'enregistrement est repris puis accepté",
+  "services": { "registre": { "enregistrerDossier": [ { "status": 503 }, { "status": 201, "body": { "numero": "REG-2027-0042" } } ] } },
+  "given": [ { "entity": "Dossier", "rows": [ { "_ref": "dossier", "reference": "D1", "echeance": "2027-01-10" } ] } ],
+  "steps": [
+    { "as": "awa", "transition": "transmettre", "on": "dossier",
+      "expect": { "called": [ { "service": "registre", "operation": "enregistrerDossier", "body": { "statut": "TRANSMIS" }, "status": 503, "outcome": "retrying" } ] } },
+    { "wait": "PT1M", "expect": { "called": [ { "status": 201, "outcome": "succeeded" } ], "emitted": ["DossierEnregistre"] } },
+    { "as": "awa", "read": "dossier", "expect": { "values": { "referenceExterne": "REG-2027-0042" } } }
+  ]
+}
+```
+
+**Minuteurs.** Aucun minuteur ne se déclenche sans `wait` : une étape `wait` fait le passage (échéances d'approbation, minuteurs échus, livraison, tentatives dues). Les échéances manquées pendant un `wait` sont fusionnées : `{ "wait": "P6D" }` exécute un minuteur quotidien **une** fois.
 
 Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état `SOUMISE` le 4 janvier à 8 h, a ouvert son circuit au chargement, sans notification ; l'étape « Chef de service » a un délai `P2D` avec relance.
 
@@ -192,7 +227,7 @@ Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état 
 
 - `id` → `module:id` ; ajout de `module` et `feature` (qualifiée) ; `covers` → `module:catégorie.nom` ;
 - `given[].entity`, `create`, `list`, `emit` → qualifiés ; les instances `{ entity, key }` de `update`, `delete`, `read`, `on`, `contains`, `excludes` → entité qualifiée (un nom reste un nom) ;
-- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `calendar` et `validate`, `screen` → `module:écran` ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés.
+- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `calendar` et `validate`, `screen` → `module:écran` ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés ; `services` (clés) et `called[].service` → services qualifiés.
 
 ```json
 { "id": "reservations:agent-parti", "module": "reservations", "feature": "reservations:reserver-salle",
@@ -234,12 +269,13 @@ L'exécuteur n'utilise que ces points d'entrée ; une cible les sert en mode ess
 | `calendar` | `GET /api/meta/app` (composant servi, retiré s'il n'est pas lisible) puis `GET /api/data/…` avec `sort`, `fields` et un filtre de fenêtre aux bornes d'instant sans décalage, lues dans le fuseau de l'application |
 | `validate` | `POST /api/screens/{module}/{écran}/validate?step=n` → `{ errors }` avec `step` par erreur |
 | `create` + `transition` | `POST /api/data/{module}/{Entité}?transition=t`, une seule transaction |
-| Mise en place | `POST /api/essai/reinitialiser` (`clock`, `given`) → `refs` |
+| Mise en place | `POST /api/essai/reinitialiser` (`clock`, `given`, `services`) → `refs` |
 | Clé métier → identifiant | `POST /api/essai/resoudre` |
-| `wait` | `POST /api/essai/horloge` `{ "avancer" }`, échéances traitées avant la réponse |
+| `wait` | `POST /api/essai/horloge` `{ "avancer" }`, passage fait avant la réponse (échéances, minuteurs, livraison, tentatives d'appel dues) |
 | `emit` | `POST /api/essai/evenement`, événement livré avant la réponse |
 | `values`, `awaiting` | `POST /api/essai/observer` (sans droits ; relation → `{ id, key, _display }` ; `awaiting` : logins) |
-| `emitted`, `notified`, réactions en échec | `GET /api/essai/evenements`, `/notifications`, `/echecs` avec `depuis` (rang) → `{ items, total }` |
+| `emitted`, `notified`, réactions et minuteurs en échec | `GET /api/essai/evenements`, `/notifications`, `/echecs` avec `depuis` (rang) → `{ items, total }` |
+| `called`, tentatives `failed` | `GET /api/essai/appels` avec `depuis` → `{ items, total }` (lu seulement si le modèle déclare des services : une cible sans appels sortants n'a pas à le servir) |
 
 Points d'attention pour une cible :
 

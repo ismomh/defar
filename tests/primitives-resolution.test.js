@@ -47,14 +47,35 @@ describe('format defar-modele/2', () => {
     const [classement, rappel] = modele.timers;
     assert.deepEqual(classement.schedule, { frequency: 'daily', at: '02:00' });
     assert.deepEqual(rappel.schedule, { frequency: 'weekly', day: 1, at: '08:00' });
-    assert.equal(classement.fingerprint, empreinte({ schedule: classement.schedule, emit: 'dossiers:DossierPerime', forEach: { entity: 'dossiers:Dossier', filter: 'dossiers:dossiersPerimes' } }));
-    assert.equal(rappel.fingerprint, empreinte({ schedule: rappel.schedule, emit: 'dossiers:RappelHebdomadaire' }));
+    assert.equal(classement.fingerprint, empreinte({ schedule: classement.schedule, emit: 'dossiers:DossierPerime', forEach: { entity: 'dossiers:Dossier', filter: 'dossiers:dossiersPerimes' }, timezone: 'Africa/Dakar' }));
+    assert.equal(rappel.fingerprint, empreinte({ schedule: rappel.schedule, emit: 'dossiers:RappelHebdomadaire', timezone: 'Africa/Dakar' }));
     assert.deepEqual(classement.origin, { type: 'planification:job', version: 1, element: 'dossiers:suivre-dossiers/classement' });
     // L'empreinte suit la périodicité, pas le libellé.
     const autre = resoudre((p) => { feat(p).elements.get('classement.json').document.label = 'Autre libellé'; }).modele.timers[0];
     assert.equal(autre.fingerprint, classement.fingerprint);
     const decale = resoudre((p) => { feat(p).elements.get('classement.json').document.schedule = { daily: '03:00' }; }).modele.timers[0];
     assert.notEqual(decale.fingerprint, classement.fingerprint);
+  });
+
+  test("empreinte : le fuseau de l'application y entre pour une heure locale (daily, weekly, monthly), pas pour un intervalle", () => {
+    // Sans le fuseau, un daily 02:00 passé de Paris à Dakar garderait son empreinte et s'exécuterait deux
+    // fois la même nuit (conception 7.4, règle 3).
+    const fuseau = (tz) => (p) => { p.app.locale = { ...p.app.locale, timezone: tz }; };
+    const [classement, rappel] = modele.timers;
+    const [classementParis, rappelParis] = resoudre(fuseau('Europe/Paris')).modele.timers;
+    assert.notEqual(classementParis.fingerprint, classement.fingerprint);
+    assert.notEqual(rappelParis.fingerprint, rappel.fingerprint);
+    const mensuel = (p) => { feat(p).elements.get('classement.json').document.schedule = { monthly: { day: 'last', at: '02:00' } }; };
+    assert.notEqual(
+      resoudre((p) => { mensuel(p); fuseau('Europe/Paris')(p); }).modele.timers[0].fingerprint,
+      resoudre(mensuel).modele.timers[0].fingerprint,
+    );
+    // interval : multiples de l'intervalle depuis 1970 à 00:00 UTC, indépendants du fuseau.
+    const intervalle = (p) => { feat(p).elements.get('classement.json').document.schedule = { every: 'PT15M' }; };
+    const dakar = resoudre(intervalle).modele.timers[0];
+    const paris = resoudre((p) => { intervalle(p); fuseau('Europe/Paris')(p); }).modele.timers[0];
+    assert.equal(paris.fingerprint, dakar.fingerprint);
+    assert.equal(dakar.fingerprint, empreinte({ schedule: dakar.schedule, emit: 'dossiers:DossierPerime', forEach: { entity: 'dossiers:Dossier', filter: 'dossiers:dossiersPerimes' } }));
   });
 
   test('services : préfixe des variables, contrat normalisé, origine avec l\'empreinte du contrat', () => {

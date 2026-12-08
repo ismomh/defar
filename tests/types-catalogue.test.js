@@ -251,6 +251,12 @@ describe('type service (integrations) : validateur', () => {
     ['$ref externe', (c) => { c.components.schemas.Absence.properties.nature = { $ref: 'commun.json#/Nature' }; }],
     ['format hors liste', (c) => { c.components.schemas.Absence.properties.matricule.format = 'uuid'; }],
     ['motif avec retour arrière', (c) => { c.components.schemas.Absence.properties.matricule.pattern = '^(a+)+$'; }],
+    ['motif à retour arrière polynomial (deux quantificateurs variables)', (c) => { c.components.schemas.Absence.properties.matricule.pattern = '^\\d*\\d*$'; }],
+    ['références en graphe profond (forme normalisée démesurée)', (c) => {
+      for (let i = 0; i < 20; i += 1) c.components.schemas[`N${i}`] = { type: 'object', properties: { a: { $ref: `#/components/schemas/N${i + 1}` }, b: { $ref: `#/components/schemas/N${i + 1}` } } };
+      c.components.schemas.N20 = { type: 'string' };
+      c.components.schemas.Absence.properties.detail = { $ref: '#/components/schemas/N0' };
+    }],
     ['paramètre en en-tête', (c) => { c.paths['/absences/{reference}'].get.parameters.push({ name: 'X-Trace', in: 'header', schema: { type: 'string' } }); }],
     ['corps non JSON', (c) => { c.paths['/absences'].post.requestBody.content = { 'text/plain': { schema: { type: 'string' } } }; }],
     ['aucune réponse 2xx', (c) => { c.paths['/absences'].post.responses = { 400: { description: 'refusée' } }; }],
@@ -346,8 +352,39 @@ describe('type service (integrations) : traducteur', () => {
 
 describe('contrat réduit : sous-ensemble', () => {
   test('motifs admis et refusés', () => {
-    for (const motif of ['^[A-Z][0-9]{3}$', '\\d+', 'a|b', '^abc$|^d$', '^[\\u00C0-\\u00FF]+$', '\\p{L}+', '^$', '[a-z-]{2,}']) assert.ok(motifAdmis(motif), motif);
+    for (const motif of ['^[A-Z][0-9]{3}$', '^\\d+', 'a|b', '^abc$|^d$', '^[\\u00C0-\\u00FF]+$', '^\\p{L}+$', '^$', '^[a-z-]{2,}$', '^[A-Z]{2}[0-9]{4}$', '^a+$|^b?$', 'x[0-9]{2}']) assert.ok(motifAdmis(motif), motif);
     for (const motif of ['^(a+)+$', '(?=a)', '\\1', 'a*?', 'a**', '[]', 'x$y', 'a{2,1}', '[a', '\\bmot']) assert.ok(!motifAdmis(motif), motif);
+    // Retour arrière polynomial (relecture des étapes 1-2) : au plus un quantificateur variable par
+    // alternative, et une alternative qui en a un commence par ^ (sinon O(n²) : chaque position de départ).
+    for (const motif of ['^\\d*\\d*$', '^[a-z]*[a-z]*!$', '^[a-z]+-[a-z]+$', '^a?b?$', '\\d+', '\\d+$', '[a-z-]{2,}', '^a$|b+']) assert.ok(!motifAdmis(motif), motif);
+  });
+
+  test('motif admis évalué en temps linéaire sur une longue valeur', () => {
+    const debut = Date.now();
+    assert.equal(new RegExp('^\\d*x$', 'u').test(`${'1'.repeat(200000)}#`), false);
+    assert.ok(Date.now() - debut < 1000);
+  });
+
+  test('operationId pris dans le prototype (toString, constructor) : admis, sans faux doublon', () => {
+    const contrat = modifie((c) => {
+      c.paths['/absences'].post.operationId = 'toString';
+      c.paths['/absences/{reference}'].get.operationId = 'constructor';
+    });
+    const { operations, problemes } = analyserContrat(JSON.stringify(contrat));
+    assert.deepEqual(problemes.map((p) => p.code), ['operation-sans-identifiant']);
+    assert.deepEqual(Object.keys(operations), ['toString', 'constructor']);
+  });
+
+  test('graphe de références de 10 niveaux : admis (sous la borne de la forme normalisée)', () => {
+    const contrat = modifie((c) => {
+      for (let i = 0; i < 10; i += 1) c.components.schemas[`N${i}`] = { type: 'object', properties: { a: { $ref: `#/components/schemas/N${i + 1}` }, b: { $ref: `#/components/schemas/N${i + 1}` } } };
+      c.components.schemas.N10 = { type: 'string' };
+      c.components.schemas.Absence.properties.detail = { $ref: '#/components/schemas/N0' };
+    });
+    const debut = Date.now();
+    const { problemes } = analyserContrat(JSON.stringify(contrat));
+    assert.deepEqual(problemes.map((p) => p.code), ['operation-sans-identifiant']);
+    assert.ok(Date.now() - debut < 2000);
   });
 
   test("forme normalisée sans annotation d'extension (x-…) et sans $ref", () => {

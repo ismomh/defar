@@ -56,26 +56,83 @@ export function noterPrimitives(v, m, sortie, fichier) {
   for (const abonnement of sortie.subscriptions ?? []) prim.subscriptions.push({ abonnement, fichier });
 }
 
-/** Abonnements produits par les traducteurs : événement écouté, record exigé, appel sortant (forme résolue). */
-export function verifierAbonnementsProduits(v, m) {
-  for (const { abonnement, fichier } of v.etat(m).primitives?.subscriptions ?? []) {
-    const def = v.resoudreEvenement(m, abonnement.event, fichier, '', { sansUses: true });
-    if (def === null) continue;
-    const { reaction } = abonnement;
-    if (def && !def.entity && reaction.transition !== undefined) {
-      v.erreur('reaction-sans-enregistrement', fichier, '', `l'abonnement produit « ${abonnement.id} » franchit une transition sur « ${abonnement.event} », qui n'a pas d'entité`);
+/**
+ * Ramène un abonnement produit par un traducteur (noms qualifiés : « dossiers:registre ») à la forme écrite
+ * par l'analyste (noms du module sans préfixe), pour lui appliquer les mêmes contrôles. L'événement écouté
+ * reste qualifié (il peut venir d'une dépendance). Rend { abonnement } ou { etranger: { code, message } }
+ * si une réaction cite un élément d'un autre module, ce qu'un abonnement du module ne peut pas faire.
+ */
+export function localiserAbonnement(m, abonnement) {
+  const M = `${m.nom}:`;
+  let etranger = null;
+  const local = (valeur, code, quoi) => {
+    if (typeof valeur !== 'string') return valeur;
+    if (valeur.startsWith(M)) return valeur.slice(M.length);
+    etranger ??= { code, message: `${quoi} « ${valeur} » n'est pas du module « ${m.nom} »` };
+    return valeur;
+  };
+  const sansPrefixe = (valeur) => (typeof valeur === 'string' && valeur.startsWith(M) ? valeur.slice(M.length) : valeur);
+  // Expressions : appels de règles du module et rôles cités (inverse de reecritures().expression).
+  const expression = (expr) => {
+    if (Array.isArray(expr)) return expr.map(expression);
+    if (!estObjet(expr)) return expr;
+    const cles = Object.keys(expr);
+    if (cles.length !== 1) return Object.fromEntries(cles.map((k) => [k, expression(expr[k])]));
+    const [op] = cles;
+    const args = expr[op];
+    if (op === 'var') return expr;
+    if (op === 'rule') {
+      const [ref, params] = Array.isArray(args) ? args : [args];
+      if (typeof ref !== 'string') return expr;
+      if (params === undefined) return { rule: sansPrefixe(ref) };
+      const parametres = estObjet(params) ? Object.fromEntries(Object.entries(params).map(([nom, valeur]) => [nom,
+        typeof valeur === 'string' ? (nom === 'role' ? sansPrefixe(valeur) : valeur) : expression(valeur)])) : params;
+      return { rule: [sansPrefixe(ref), parametres] };
     }
-    if (reaction.callService) {
-      const cs = reaction.callService;
-      const service = v.etat(m).primitives.services.get(cs.service);
-      if (!service) v.erreur('service-inconnu', fichier, '', `l'abonnement produit « ${abonnement.id} » appelle « ${cs.service} », service inconnu du module`);
-      else if (!service.service.operations[cs.operation]) v.erreur('operation-inconnue', fichier, '', `le service « ${cs.service} » n'a pas d'opération « ${cs.operation} »`);
-      for (const issue of ['onSuccess', 'onFailure']) {
-        if (cs[issue]) {
-          if (cs[issue].emit.startsWith(`${m.nom}:`)) v.verifierEmission(m, nomLocal(cs[issue].emit), fichier, '');
-          else v.erreur('evenement-inconnu', fichier, '', `« ${cs[issue].emit} » n'est pas un événement du module « ${m.nom} »`);
-        }
-      }
+    if (op === 'hasRole') {
+      const [role] = Array.isArray(args) ? args : [args];
+      return { hasRole: typeof role === 'string' ? sansPrefixe(role) : expression(role) };
+    }
+    return { [op]: expression(args) };
+  };
+  const copie = structuredClone(abonnement);
+  if (copie.when !== undefined) copie.when = expression(copie.when);
+  const r = copie.reaction ?? {};
+  if (r.notify) {
+    const { to } = r.notify;
+    if (estObjet(to) && Object.keys(to).length === 1 && 'role' in to) to.role = local(to.role, 'reference-inconnue', 'le rôle');
+    else r.notify.to = expression(to);
+    r.notify.template = local(r.notify.template, 'reference-inconnue', 'le modèle de notification');
+  }
+  if (r.create) {
+    r.create.entity = local(r.create.entity, 'reference-inconnue', "l'entité");
+    r.create.set = Object.fromEntries(Object.entries(r.create.set ?? {}).map(([k, v]) => [k, expression(v)]));
+  }
+  if (r.callApi !== undefined) r.callApi = local(r.callApi, 'reference-inconnue', "l'API");
+  if (r.callService) {
+    const cs = r.callService;
+    cs.service = local(cs.service, 'service-inconnu', 'le service');
+    if (cs.with) cs.with = Object.fromEntries(Object.entries(cs.with).map(([k, v]) => [k, expression(v)]));
+    for (const issue of ['onSuccess', 'onFailure']) if (cs[issue]) cs[issue].emit = local(cs[issue].emit, 'evenement-inconnu', "l'événement");
+  }
+  return etranger ? { etranger } : { abonnement: copie };
+}
+
+/**
+ * Abonnements produits par les traducteurs : mêmes contrôles que ceux de l'analyste (section 6.4, point 4),
+ * sur la forme ramenée au module (localiserAbonnement) ; anomalies rapportées sur le fichier de l'élément,
+ * chemin vide, message préfixé par l'identifiant de l'abonnement produit.
+ */
+export function verifierAbonnementsProduits(v, m, apis) {
+  for (const { abonnement, fichier } of v.etat(m).primitives?.subscriptions ?? []) {
+    const avant = v.anomalies.length;
+    const { abonnement: local, etranger } = localiserAbonnement(m, abonnement);
+    if (etranger) v.erreur(etranger.code, fichier, '', etranger.message);
+    else v.verifierAbonnement(m, local, fichier, [], apis, { sansUses: true });
+    for (const a of v.anomalies.slice(avant)) {
+      if (a.fichier !== fichier) continue;
+      a.chemin = '';
+      a.message = `abonnement produit « ${abonnement.id} » : ${a.message}`;
     }
   }
 }
@@ -190,7 +247,7 @@ export function verifierAppelSortant(v, m, abonnement, def, fichier, base) {
     if (prim?.complet) v.erreur('service-inconnu', fichier, chemin('service'), `le service « ${cs.service} » n'est déclaré par aucun élément service du module « ${m.nom} »`);
     return;
   }
-  const operation = service.operations[cs.operation];
+  const operation = Object.hasOwn(service.operations, cs.operation) ? service.operations[cs.operation] : undefined;
   if (!operation) {
     v.erreur('operation-inconnue', fichier, chemin('operation'),
       `le contrat du service « ${cs.service} » n'a pas d'opération « ${cs.operation} » (opérations : ${Object.keys(service.operations).join(', ')})`);
@@ -228,7 +285,7 @@ export function verifierAppelSortant(v, m, abonnement, def, fichier, base) {
       continue;
     }
     const variable = estObjet(expr) && Object.keys(expr).length === 1 && 'var' in expr ? [expr.var].flat()[0] : null;
-    if (typeof variable !== 'string' || variable.includes('.') || !def?.payload?.[variable]) continue;
+    if (typeof variable !== 'string' || variable.includes('.') || !Object.hasOwn(def?.payload ?? {}, variable)) continue;
     const champ = def.payload[variable];
     const raison = incompatibilite(champ.type, schema, codesDuChamp(v, m, def, variable));
     if (raison) v.erreur('parametre-incompatible', fichier, ptr, `le champ « ${variable} » est de type ${champ.type} : ${raison}`);
@@ -371,9 +428,10 @@ export function verifierCyclesDAppels(v) {
 export function verifierSimulations(v) {
   const service = (id) => {
     const [nomModule] = id.split(':');
+    if (!v.modules.has(nomModule)) return { inconnu: true }; // aucun module de ce nom dans le projet
     const m = v.examinable(nomModule);
     const prim = m && v.etats.has(m.nom) ? v.etat(m).primitives : null;
-    if (!prim) return { inconnu: false };
+    if (!prim) return { inconnu: false }; // module connu mais non examinable (invalide, catalogue absent)
     const trouve = prim.services.get(id)?.service;
     return trouve ? { service: trouve } : { inconnu: prim.complet };
   };
@@ -383,7 +441,7 @@ export function verifierSimulations(v) {
       if (inconnu) v.erreur('simulation-inconnue', fichier, pointeur(...base, cle), `aucun service « ${qualifierService(cle)} » n'est déclaré : simulation sans objet`);
       if (!s) continue;
       for (const op of Object.keys(operations ?? {})) {
-        if (!s.operations[op]) v.erreur('simulation-inconnue', fichier, pointeur(...base, cle, op), `le service « ${qualifierService(cle)} » n'a pas d'opération « ${op} »`);
+        if (!Object.hasOwn(s.operations, op)) v.erreur('simulation-inconnue', fichier, pointeur(...base, cle, op), `le service « ${qualifierService(cle)} » n'a pas d'opération « ${op} »`);
       }
     }
   };

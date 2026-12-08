@@ -1,4 +1,4 @@
-# Vecteurs de conformité des expressions et des agrégats
+# Vecteurs de conformité
 
 Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/expressions.md`](../../docs/expressions.md). Ils ne dépendent d'aucun langage : ce sont des données.
 
@@ -8,6 +8,8 @@ Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/
 | `filtres.json` | un filtre, des enregistrements, les identifiants des enregistrements retenus |
 | `agregats.json` | des enregistrements typés, une requête d'agrégat, les rangées attendues ([`docs/contrat-api.md`](../../docs/contrat-api.md), « Agrégat ») |
 | `calendrier.json` | les calculs d'un calendrier : période d'une vue, filtre de fenêtre, requête de liste, jours d'un élément, ordre et empilement, lignes d'un planning, couleurs ([`docs/contrat-api.md`](../../docs/contrat-api.md), « Calendrier ») |
+| `minuteurs.json` | les échéances d'une périodicité dans un fuseau (dernière et prochaine) et l'état d'un minuteur au fil des passages ([`docs/execution.md`](../../docs/execution.md), « Minuteurs ») |
+| `services.json` | les appels sortants : sous-ensemble de JSON Schema, motifs, contrats, issues, délais, requête sortante, simulateur, conversion de la réponse, noms des variables ([`docs/execution.md`](../../docs/execution.md), « Appels sortants ») |
 
 ## Règle du jeu
 
@@ -217,6 +219,39 @@ Un objet de huit listes, chacune rejouée par une fonction du module commun `src
 | `couleurs` | `code`, `codes` | rang de couleur (0 à 5, modulo 6), `null` pour une valeur vide ou inconnue |
 
 Les filtres attendus se rejouent aussi comme ceux de `filtres.json` ; `filtres.json` contient de plus des cas « instant sans décalage » qui vérifient qu'une borne sans décalage est lue dans le fuseau de l'application (`contexte.fuseau`), y compris autour d'un changement d'heure, en mémoire comme en base.
+
+## `minuteurs.json`
+
+Rejoué par `tests/execution-minuteurs.test.js` (`src/execution/minuteurs.js`) ; les socles le rejouent avec leur propre calcul des échéances. Deux listes :
+
+| Liste | Entrée | Attendu |
+|---|---|---|
+| `echeances` | `schedule` (forme résolue : `frequency` `daily`, `weekly` avec `day` 1 = lundi … 7, `monthly` avec `day` 1 à 28 ou -1, `interval` avec `every`), `fuseau`, `instant` | `derniere` : la plus grande échéance inférieure ou égale à l'instant ; `prochaine` : la première strictement postérieure. Instants UTC sans millisecondes |
+| `etats` | `minuteur` (`schedule`, `fingerprint`), `fuseau`, `etapes` : `action` (`initialiser`, `passer`, `recaler`), `instant`, `minuteur` facultatif (définition changée à cette étape) | après chaque étape, les clés citées de `{ fingerprint, last, runs, executer }` ; `executer` (seulement pour `passer`) : le passage exécute-t-il le minuteur |
+
+Comment rejouer : `initialiser` donne l'état de départ (dernière échéance, `runs` 0) ; `passer` applique les règles du passage (`docs/execution.md`, « État et passage ») à l'état courant, ou initialise s'il n'y en a pas ; `recaler` est le traitement de l'horloge d'essai ramenée en arrière (`last` ramenée à la dernière échéance **inférieure ou égale** au nouvel instant). L'empreinte (`fingerprint`) est donnée telle quelle : son calcul, qui inclut le fuseau d'une heure locale, est fixé par la résolution (`docs/modele-resolu.md`, « Minuteurs »). Les heures locales qui n'existent pas ou existent deux fois suivent la résolution indulgente de `java.time` : décalage de la durée du saut, première occurrence.
+
+## `services.json`
+
+Rejoué par `tests/execution-appels.test.js`. `operations` donne des opérations résolues (forme de `modele.services[…].operations`), citées par leur nom ; les autres clés sont des listes de vecteurs :
+
+| Liste | Entrée | Attendu | Mise en œuvre de référence |
+|---|---|---|---|
+| `valeurs` | `schema` (sous-ensemble normalisé), `valeur` | `conforme` (booléen) | `conformeAuSchema` (`src/primitives.js`) |
+| `motifs` | `motif` | `admis` : le motif appartient au sous-ensemble sans retour arrière | `motifAdmis`, dans le noyau **et** dans `integrations/lib/contrat.js` (les deux sont rejouées) |
+| `contrats` | `contrat` (document OpenAPI), ou `genere` : `{ "chaine": n }` (corps imbriqué sur n niveaux : `{ type: object, properties: { n: … } }` jusqu'à un texte) ou `{ "arbre": d }` (schémas `N0` texte, `Nk` objet à deux propriétés `a` et `b` vers `N(k-1)`, corps `$ref` vers `Nd` : 2^(d+1) − 1 schémas une fois résolu), opération `deposer` en `POST /depots` | `codes` des problèmes (dans l'ordre), `contient` (texte d'un des messages, facultatif), `operations` retenues (dans l'ordre), `auth` (facultatif : l'authentification tirée de `securitySchemes`, ou `null`) | `analyserContrat` (`integrations/lib/contrat.js`) |
+| `issues` | `resultat` (`status`, `timeout`, `reseau`, `illisible` et `tropGros`, qui ne comptent que pour un `2xx`, `jeton`), `options` (`oauth2`, `renouvele`), `tentative`, `retries` | `categorie` (`succes`, `renouveler`, `transitoire`, `definitif`), `issue` (`succeeded`, `retrying`, `failed`) | `categorie`, `issue` |
+| `delais` | `tentative` | `ms` avant la suivante | `delaiApres` |
+| `encodages` | `texte` | `attendu` (RFC 3986), ou `erreur` (texte mal formé) | `encoder` |
+| `jonctions` | `base`, `chemin` | URL | `joindre` |
+| `requetes` | `operation`, `valeurs` (dans l'ordre de `with`), `fuseau` (UTC par défaut) | `attendu` `{ method, path, body }` (un nombre en texte sans exposant ni zéro de fin ; `null` d'une propriété facultative non nullable omis du corps), ou `refus` : la réaction échoue (`parametre-invalide`) ; le message n'est pas comparé | `construireRequete` |
+| `simulations` | `operation`, `simulation` (facultative), `requete` `{ body }`, `tentative` | la réponse simulée `{ status, body? }` ou `{ timeout: true }` | `simuler` |
+| `pointeurs` | `document`, `chemin` (RFC 6901) | `attendu`, ou `absent` | `pointeur` |
+| `conversions` | `valeur`, `type` (type d'un champ d'événement) | valeur convertie ou `null` | `convertir` |
+| `charges` | `corps` de la réponse, `champs` de l'événement `onSuccess`, `correspondance` facultative | charge utile | `chargeDeSucces` |
+| `configuration` | `module`, `service`, `cle` facultative | nom de la variable d'environnement | `nomDeConfig` (+ `__` + clé) |
+
+Les vecteurs de `requetes` et `charges` comparent des valeurs JSON (l'ordre des clés d'un objet ne compte pas, sauf l'ordre des paramètres dans `path`). Les messages d'erreur ne sont jamais comparés, sauf `contient` pour les contrats (propre au module `integrations`).
 
 ## Ce que les vecteurs ne fixent pas
 

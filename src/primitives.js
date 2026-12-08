@@ -30,6 +30,9 @@ export function empreinte(valeur) {
   return `sha256:${createHash('sha256').update(texte, 'utf8').digest('hex')}`;
 }
 
+/** Message d'une valeur levée, qui n'est pas forcément une Error (throw null, throw 'texte'). */
+export const messageDe = (e) => String(e?.message ?? e);
+
 /** Gèle une valeur en profondeur (objets et tableaux) et la rend. */
 export function geler(valeur) {
   if (valeur && typeof valeur === 'object' && !Object.isFrozen(valeur)) {
@@ -179,22 +182,50 @@ export function traduireElement(traducteur, element, creerContexte) {
   try {
     premiere = traducteur(copieGelee(element), ctx);
   } catch (e) {
-    return { probleme: { code: 'traduction-en-echec', message: `le traducteur a échoué : ${e.message}` } };
+    return { probleme: { code: 'traduction-en-echec', message: `le traducteur a échoué : ${messageDe(e)}` } };
   }
   let seconde;
   try {
     seconde = traducteur(copieGelee(element), creerContexte(new Map()));
   } catch (e) {
-    return { probleme: { code: 'traduction-instable', message: `le traducteur a réussi puis échoué sur la même entrée : ${e.message}` } };
+    return { probleme: { code: 'traduction-instable', message: `le traducteur a réussi puis échoué sur la même entrée : ${messageDe(e)}` } };
   }
-  if (canonique(premiere) !== canonique(seconde)) {
-    return { probleme: { code: 'traduction-instable', message: 'le traducteur rend deux sorties différentes pour la même entrée (date, hasard ou état gardé ?)' } };
+  // Un traducteur est synchrone et rend un objet simple : une promesse (traducteur async), une instance
+  // de Map ou de classe se réduiraient à {} en JSON et leurs primitives disparaîtraient sans bruit.
+  const thenDe = (s) => {
+    try {
+      return s !== null && (typeof s === 'object' || typeof s === 'function') ? s.then : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  for (const s of [premiere, seconde]) {
+    const then = thenDe(s);
+    if (typeof then === 'function') {
+      try { then.call(s, undefined, () => {}); } catch { /* rejet ou thenable fautif : sans suite */ }
+    }
   }
+  for (const s of [premiere, seconde]) {
+    if (typeof thenDe(s) === 'function') {
+      return { probleme: { code: 'traduction-invalide', message: 'le traducteur rend une promesse : un traducteur doit être synchrone (pas de fonction async)' } };
+    }
+    if (s !== null && typeof s === 'object' && !Array.isArray(s) && Object.getPrototypeOf(s) !== Object.prototype) {
+      return { probleme: { code: 'traduction-invalide', message: 'le traducteur doit rendre un objet simple ({ timers, services, subscriptions }), pas une instance de classe ou de Map' } };
+    }
+  }
+  // Conversion en JSON pur de chaque sortie (accesseur qui lève, BigInt, référence circulaire…), puis
+  // comparaison des deux copies en JSON canonique.
+  const enJson = (s) => (s === undefined ? undefined : JSON.parse(JSON.stringify(s)));
   let sortie;
+  let stable;
   try {
-    sortie = premiere === undefined ? undefined : JSON.parse(JSON.stringify(premiere));
+    sortie = enJson(premiere);
+    stable = canonique(sortie) === canonique(enJson(seconde));
   } catch (e) {
-    return { probleme: { code: 'traduction-invalide', message: `la sortie du traducteur n'est pas du JSON : ${e.message}` } };
+    return { probleme: { code: 'traduction-invalide', message: `la sortie du traducteur n'est pas du JSON : ${messageDe(e)}` } };
+  }
+  if (!stable) {
+    return { probleme: { code: 'traduction-instable', message: 'le traducteur rend deux sorties différentes pour la même entrée (date, hasard ou état gardé ?)' } };
   }
   const { valide, erreurs } = valider(ajvPartage(), 'primitives', sortie ?? null);
   if (!valide) {
@@ -212,6 +243,10 @@ export function traduireElement(traducteur, element, creerContexte) {
         return { probleme: { code: 'traduction-invalide', message: `${rubrique} : « ${p.id} » doit porter module « ${ctx.module} » et feature « ${ctx.feature} »` } };
       }
     }
+  }
+  const refuses = motifsRefuses(sortie.services);
+  if (refuses.length) {
+    return { probleme: { code: 'traduction-invalide', message: `services : motif hors du sous-ensemble sans retour arrière (${refuses.join(' ; ')})` } };
   }
   const attendu = `${ctx.module}:${ctx.fichier.replace(/\.json$/, '')}`;
   for (const [cle, s] of Object.entries(sortie.services ?? {})) {
@@ -263,6 +298,14 @@ const FORMATS = {
   'date-time': /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/,
 };
 
+/** La date AAAA-MM-JJ existe-t-elle au calendrier (2027-02-30 n'existe pas) ? */
+const dateCivile = (texte) => {
+  const [a, m, j] = texte.split('-').map(Number);
+  const d = new Date(0);
+  d.setUTCFullYear(a, m - 1, j); // Date.UTC lirait l'an 99 comme 1999
+  return d.getUTCFullYear() === a && d.getUTCMonth() === m - 1 && d.getUTCDate() === j;
+};
+
 /** Types JSON d'une valeur au sens du sous-ensemble (integer admet 1.0). */
 function typesDeLaValeur(v) {
   if (v === null) return ['null'];
@@ -294,7 +337,7 @@ export function conformeAuSchema(valeur, schema, lieu = '') {
     if (schema.minLength !== undefined && longueur < schema.minLength) problemes.push(`${ici} : au moins ${schema.minLength} caractère(s)`);
     if (schema.maxLength !== undefined && longueur > schema.maxLength) problemes.push(`${ici} : au plus ${schema.maxLength} caractère(s)`);
     if (schema.pattern !== undefined && !new RegExp(schema.pattern, 'u').test(valeur)) problemes.push(`${ici} : ne respecte pas le motif ${schema.pattern}`);
-    if (FORMATS[schema.format] && !FORMATS[schema.format].test(valeur)) problemes.push(`${ici} : format ${schema.format} attendu`);
+    if (FORMATS[schema.format] && !(FORMATS[schema.format].test(valeur) && dateCivile(valeur.slice(0, 10)))) problemes.push(`${ici} : format ${schema.format} attendu`);
   }
   if (typeof valeur === 'number') {
     if (schema.minimum !== undefined && valeur < schema.minimum) problemes.push(`${ici} : au moins ${schema.minimum}`);
@@ -310,4 +353,110 @@ export function conformeAuSchema(valeur, schema, lieu = '') {
     }
   }
   return problemes;
+}
+
+// ------------------------------------------------------------------ motifs (pattern) des services
+
+// Copie du contrôle du module integrations (examples/catalogue/integrations/lib/contrat.js, qui ne peut
+// dépendre que de son module) : le noyau contrôle ainsi les motifs de tout service produit par un
+// traducteur et le moteur ceux d'un modèle résolu (point douteux 18 de docs/conception-primitives.md).
+// Les deux mises en œuvre rejouent les mêmes vecteurs (tests/vecteurs/services.json, « motifs »).
+/**
+ * Le motif appartient-il au sous-ensemble sans retour arrière ? Classes de caractères, ancres,
+ * quantificateurs ?, *, +, {n}, {n,}, {n,m} sur un caractère ou une classe, alternance au
+ * premier niveau ; pas de groupe, de référence arrière, d'assertion ni de quantificateur paresseux.
+ * Au plus un quantificateur variable (?, *, +, {n,}, {n,m} avec m > n) par alternative, et une
+ * alternative qui en a un commence par ^ : deux atomes variables qui se recouvrent (^\d*\d*$)
+ * coûtent O(n^k) en retour arrière, et un atome variable sans ancre de début (\d+$) O(n²), le
+ * moteur reprenant à chaque position. Ainsi borné, un motif s'évalue en temps linéaire.
+ */
+export function motifAdmis(motif) {
+  if (typeof motif !== 'string') return false;
+  try {
+    new RegExp(motif, 'u'); // eslint-disable-line no-new
+  } catch {
+    return false;
+  }
+  const SYNTAXE = '^$\\.*+?()[]{}|/-';
+  const CLASSES = 'dDwWsS';
+  const CONTROLES = 'tnrfv';
+  let i = 0;
+  const n = motif.length;
+  const echappement = (dansClasse) => {
+    const c = motif[i + 1];
+    if (c === undefined) return false;
+    if (CLASSES.includes(c) || CONTROLES.includes(c) || SYNTAXE.includes(c)) { i += 2; return true; }
+    // Un seul caractère désigné par son code, ou une propriété Unicode (\p{L}).
+    const code = /^\\(u[0-9A-Fa-f]{4}|u\{[0-9A-Fa-f]{1,6}\}|x[0-9A-Fa-f]{2}|[pP]\{[A-Za-z_=]+\})/.exec(motif.slice(i));
+    if (code) { i += code[0].length; return true; }
+    return false; // références arrière, \b, \B…
+  };
+  const classe = () => {
+    i += 1; // [
+    if (motif[i] === '^') i += 1;
+    let elements = 0;
+    while (i < n && motif[i] !== ']') {
+      if (motif[i] === '\\') { if (!echappement(true)) return false; } else if (motif[i] === '[') return false; else i += 1;
+      elements += 1;
+    }
+    if (motif[i] !== ']' || elements === 0) return false;
+    i += 1;
+    return true;
+  };
+  let variables = 0; // quantificateurs variables de l'alternative en cours
+  const quantificateur = () => {
+    const c = motif[i];
+    if (c === '?' || c === '*' || c === '+') { i += 1; variables += 1; }
+    else if (c === '{') {
+      const m = /^\{(\d+)(,(\d*))?\}/.exec(motif.slice(i));
+      if (!m) return false;
+      if (m[3] !== undefined && m[3] !== '' && Number(m[3]) < Number(m[1])) return false;
+      if (m[2] !== undefined && (m[3] === '' || Number(m[3]) > Number(m[1]))) variables += 1;
+      i += m[0].length;
+    } else return true;
+    // Pas de quantificateur paresseux ni de quantificateur empilé.
+    return !['?', '*', '+', '{'].includes(motif[i]);
+  };
+  while (i <= n) {
+    // Une alternative : ^? terme* $?
+    const ancree = motif[i] === '^';
+    if (ancree) i += 1;
+    variables = 0;
+    while (i < n && motif[i] !== '|' && !(motif[i] === '$' && (i + 1 === n || motif[i + 1] === '|'))) {
+      const c = motif[i];
+      if (c === '\\') { if (!echappement(false)) return false; }
+      else if (c === '[') { if (!classe()) return false; }
+      else if ('()]{}*+?^$|'.includes(c)) return false;
+      else i += 1;
+      if (!quantificateur()) return false;
+    }
+    if (variables > 1 || (variables === 1 && !ancree)) return false;
+    if (motif[i] === '$') i += 1;
+    if (i >= n) return true;
+    if (motif[i] !== '|') return false;
+    i += 1;
+  }
+  return true;
+}
+
+/** Motifs (pattern) d'un schéma normalisé du sous-ensemble, à toute profondeur. */
+export function motifsDuSchema(schema, motifs = []) {
+  if (!estObjet(schema)) return motifs;
+  if (schema.pattern !== undefined) motifs.push(schema.pattern);
+  for (const s of Object.values(schema.properties ?? {})) motifsDuSchema(s, motifs);
+  motifsDuSchema(schema.items, motifs);
+  motifsDuSchema(schema.additionalProperties, motifs);
+  return motifs;
+}
+
+/** Motifs hors du sous-ensemble dans les opérations de services résolus ({ id: service }). */
+export function motifsRefuses(services) {
+  const refuses = [];
+  for (const [id, service] of Object.entries(services ?? {})) {
+    for (const [nom, op] of Object.entries(service.operations ?? {})) {
+      const schemas = [op.body, op.response?.schema, ...(op.pathParams ?? []).map((p) => p.schema), ...(op.queryParams ?? []).map((p) => p.schema)];
+      for (const motif of schemas.flatMap((x) => motifsDuSchema(x))) if (!motifAdmis(motif)) refuses.push(`${id} ${nom} : ${motif}`);
+    }
+  }
+  return refuses;
 }

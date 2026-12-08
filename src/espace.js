@@ -77,6 +77,12 @@ export function systemeDeFichiers(espace) {
       const dossier = !espace.fichiers.has(rel) && sousDossier(rel).length > 0;
       return { isDirectory: () => dossier, isFile: () => !dossier };
     },
+    lstatSync: (p) => {
+      const rel = dansProjet(p);
+      if (rel === null) return disque.lstatSync(p);
+      const dossier = !espace.fichiers.has(rel) && sousDossier(rel).length > 0;
+      return { isDirectory: () => dossier, isFile: () => !dossier, isSymbolicLink: () => false };
+    },
   };
 }
 

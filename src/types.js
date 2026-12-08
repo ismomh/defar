@@ -17,7 +17,7 @@ import { pointeur } from './anomalies.js';
 import { canonique } from './primitives.js';
 
 const codes = new Map(); // chemin absolu → fonction par défaut (validateur ou traducteur)
-const schemasCharges = new Map(); // $id → JSON canonique du schéma ajouté à l'instance Ajv partagée
+const schemasAjoutes = new Map(); // $id → JSON canonique du schéma ajouté à l'instance Ajv partagée (tout le processus)
 
 /** Champs d'un type d'élément qui désignent du code exécuté par l'outillage. */
 export const CHAMPS_DE_CODE = ['validator', 'resolver', 'operations', 'migrations'];
@@ -50,6 +50,10 @@ function confiner(dossier, relatif) {
 export async function chargerTypesFournis(projet, fs = disque) {
   const { readFileSync } = fs;
   const ajv = ajvPartage();
+  // Unicité des $id dans ce chargement (section 15 : deux versions d'un type de même $id se masqueraient).
+  // D'un chargement à l'autre (studio, serveur MCP, tests), le schéma d'un type local peut changer sans
+  // changer de version : il remplace alors l'ancien dans l'instance Ajv partagée.
+  const schemasCharges = new Map(); // $id → JSON canonique, pour ce chargement
   for (const charge of projet.modules.values()) {
     if (!charge.valide || !charge.dossier) continue;
     charge.types = {};
@@ -77,6 +81,10 @@ export async function chargerTypesFournis(projet, fs = disque) {
         signaler('schema', `un autre schéma porte déjà le $id ${schemaId} : une nouvelle version du type change de $id (…/v<version>.json)`);
         continue;
       }
+      if (schemasAjoutes.has(schemaId) && schemasAjoutes.get(schemaId) !== contenu) {
+        ajv.removeSchema(schemaId); // nouveau contenu, même version : il remplace l'ancien
+        schemasAjoutes.delete(schemaId);
+      }
       if (!ajv.getSchema(schemaId)) {
         try {
           ajv.addSchema({ ...schema, $id: schemaId });
@@ -87,6 +95,7 @@ export async function chargerTypesFournis(projet, fs = disque) {
           continue;
         }
       }
+      schemasAjoutes.set(schemaId, contenu);
       schemasCharges.set(schemaId, contenu);
 
       // Code : refusé pour un module local, confiné au dossier du module sinon.

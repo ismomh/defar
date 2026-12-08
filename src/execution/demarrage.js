@@ -18,18 +18,42 @@ export class ProjetInvalide extends Error {
 /**
  * Prépare un projet pour l'exécution.
  * @param {string} dossier dossier du projet
- * @param {{ catalogue?: string, essai?: boolean }} options essai : mode essai (personas, horloge figée,
- *   données d'essai) — vrai par défaut ; faux : mode production (données de référence seules).
+ * @param {{ catalogue?: string, essai?: boolean, horlogeReelle?: boolean }} options essai : mode essai
+ *   (personas, horloge figée, données d'essai) — vrai par défaut ; faux : mode production (données de
+ *   référence seules). horlogeReelle : à l'essai, l'horloge est libérée et les minuteurs initialisés à
+ *   l'heure réelle (essayer --horloge-reelle).
  * @returns {Promise<{ projet, modele, essai, moteur, api, absentes: string[], anomalies: object[] }>}
  */
-export async function demarrer(dossier, { catalogue, essai: modeEssai = true } = {}) {
+export async function demarrer(dossier, { catalogue, essai: modeEssai = true, horlogeReelle = false } = {}) {
   const projet = await chargerProjet(dossier, { catalogue });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) throw new ProjetInvalide(anomalies);
   const { modele, essai } = resoudreProjet(projet);
   const { implementations, absentes } = await chargerImplementations(projet, modele);
   const moteur = creerMoteur(modele, { implementations, essai: modeEssai ? essai : null });
-  if (modeEssai) moteur.reinitialiser();
-  else moteur.installer();
+  if (modeEssai) {
+    moteur.reinitialiser();
+    if (horlogeReelle) moteur.libererHorloge();
+  } else moteur.installer();
   return { projet, modele, essai, moteur, api: creerApi(moteur), absentes, anomalies };
+}
+
+/**
+ * Passage périodique, quand l'horloge tourne (essayer --horloge-reelle) : le passage du moteur, protégé.
+ * Une erreur (plus de 500 tentatives d'appel dues, erreur inattendue) est consignée et le processus
+ * continue : les appels restent dans la file, le passage suivant reprend. Rend vrai si le passage a abouti.
+ */
+export function passagePeriodique(moteur, consigner = (e) => console.error(`Passage périodique interrompu : ${e?.message ?? e}`)) {
+  try {
+    moteur.passage();
+    return true;
+  } catch (e) {
+    consigner(e);
+    return false;
+  }
+}
+
+/** Lance le passage périodique toutes les `intervalle` millisecondes (une minute par défaut), sans retenir le processus. */
+export function lancerPassages(moteur, { intervalle = 60_000, consigner } = {}) {
+  return setInterval(() => passagePeriodique(moteur, consigner), intervalle).unref();
 }

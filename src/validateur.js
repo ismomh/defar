@@ -8,7 +8,7 @@ import { respecte, compatibles } from './versions.js';
 import { readFileSync } from 'node:fs';
 import { ajvPartage, valider } from './schemas.js';
 import { validateurCharge, traducteurCharge } from './types.js';
-import { contexteDeTraduction, lecteurDAnnexes, reecritures, traduireElement, versionDeLElement } from './primitives.js';
+import { contexteDeTraduction, lecteurDAnnexes, messageDe, reecritures, traduireElement, versionDeLElement } from './primitives.js';
 import { verifierAppelSortant, verifierAbonnementsProduits, verifierCyclesDAppels, verifierSimulations, noterPrimitives } from './validateur-primitives.js';
 import { REGLES_PLATEFORME, USAGES_EXPRESSION } from './regles.js';
 import {
@@ -18,6 +18,17 @@ import {
 import { verifierBesoin } from './validateur-besoin.js';
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
 import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
+
+/** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
+function fuseauConnu(fuseau) {
+  try {
+    // Intl ignore la casse (africa/dakar), pas les socles (ZoneId.of en Java) : la casse doit être exacte.
+    const resolu = new Intl.DateTimeFormat('fr', { timeZone: fuseau }).resolvedOptions().timeZone;
+    return resolu === fuseau || resolu.toLowerCase() !== fuseau.toLowerCase();
+  } catch {
+    return false;
+  }
+}
 
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
 // Icônes connues de wf (registre importé de wf, depuis la 0.8.0) ; registre sans liste : pas de contrôle.
@@ -111,6 +122,12 @@ class Verification {
 
   verifierManifeste() {
     const { app } = this;
+    // Fuseau de l'application : référence des échéances des minuteurs et des dates « aujourd'hui » ; un nom
+    // de la bonne forme mais inconnu de la base IANA ferait échouer le socle au démarrage.
+    const fuseau = app.locale?.timezone;
+    if (typeof fuseau === 'string' && !fuseauConnu(fuseau)) {
+      this.erreur('fuseau-inconnu', 'app.json', '/locale/timezone', `le fuseau « ${fuseau} » n'existe pas dans la base des fuseaux IANA (ex. Africa/Dakar, Europe/Paris)`);
+    }
     const locaux = new Set(app.modules.local ?? []);
     (app.modules.catalog ?? []).forEach(({ name, version }, i) => {
       const chemin = pointeur('modules', 'catalog', i);
@@ -632,7 +649,7 @@ class Verification {
           try {
             resultat = verifier(element, this.contexteElement(m, fichier)) ?? {};
           } catch (e) {
-            this.erreur('validateur-en-echec', fichier, '', `le validateur du type « ${element.type} » a échoué : ${e.message}`);
+            this.erreur('validateur-en-echec', fichier, '', `le validateur du type « ${element.type} » a échoué : ${messageDe(e)}`);
             etat.transitionsCompletes = false;
             etat.primitives.complet = false;
             continue;
@@ -865,63 +882,77 @@ class Verification {
         } else {
           ids.set(abonnement.id, nomFeature);
         }
-        const modele = abonnement.reaction?.notify?.template;
-        if (modele) noterNotificationUtilisee(this, m, modele);
-        const def = this.resoudreEvenement(m, abonnement.event, fichier, pointeur(...base, 'event'));
-        if (def === null) return;
-        // Modèle de notification : il doit porter sur l'événement écouté.
-        if (modele) verifierAppelNotification(this, m, modele, fichier, pointeur(...base, 'reaction', 'notify', 'template'), def ? { event: abonnement.event } : {});
-        // Variables des expressions : champs de la charge utile (non vérifiées si l'événement est inconnu).
-        const options = def ? { params: Object.keys(def.payload ?? {}), nature: `champ de la charge utile de « ${abonnement.event} »` } : { variablesInconnues: true };
-        const expression = (expr, chemin) => this.verifierExpression(null, null, expr, fichier, chemin, options);
-        if (abonnement.when !== undefined) expression(abonnement.when, [...base, 'when']);
-        const { reaction } = abonnement;
-        const cheminReaction = [...base, 'reaction'];
-        if (reaction.notify) {
-          const { to } = reaction.notify;
-          if (to && typeof to === 'object' && !Array.isArray(to) && Object.keys(to).length === 1 && 'role' in to) {
-            if (!(m.rolesPresents && !m.roles) && !m.roles?.roles?.[to.role]) {
-              this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'notify', 'to', 'role'), `le rôle « ${to.role} » n'est pas déclaré dans roles.json`);
-            }
-          } else {
-            expression(to, [...cheminReaction, 'notify', 'to']);
-          }
-        }
-        if (reaction.create) {
-          const entite = m.domain.entities[reaction.create.entity];
-          if (!entite) {
-            this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'create', 'entity'), `l'entité « ${reaction.create.entity} » n'existe pas dans le module « ${m.nom} »`);
-          } else {
-            for (const [membre, valeur] of Object.entries(reaction.create.set)) {
-              if (!this.membre(entite, membre)) {
-                this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'create', 'set', membre), `« ${membre} » n'est ni un attribut ni une relation de « ${reaction.create.entity} »`);
-              }
-              expression(valeur, [...cheminReaction, 'create', 'set', membre]);
-            }
-          }
-        }
-        if (reaction.callApi && [...m.features.values()].every((x) => x.document) && !apis.has(reaction.callApi)) {
-          this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'callApi'), `l'API « ${reaction.callApi} » n'est déclarée par aucune fonctionnalité du module`);
-        }
-        // Réactions qui agissent sur l'enregistrement de l'événement (record) : il faut un événement rattaché à une entité.
-        const operationApi = reaction.callApi ? apis.get(reaction.callApi)?.operation : null;
-        if (def && !def.entity && (reaction.transition !== undefined || ['update', 'transition'].includes(operationApi))) {
-          const cle = reaction.transition !== undefined ? 'transition' : 'callApi';
-          this.erreur('reaction-sans-enregistrement', fichier, pointeur(...cheminReaction, cle),
-            `l'événement « ${abonnement.event} » n'a pas d'entité : ${cle === 'transition' ? 'une transition' : `l'API « ${reaction.callApi} » (${operationApi})`} porte sur l'enregistrement de l'événement, qui n'existe pas`);
-        } else if (def?.entity && reaction.transition !== undefined) {
-          const [prefixe] = abonnement.event.includes(':') ? abonnement.event.split(':') : [m.nom];
-          if (prefixe !== m.nom) {
-            this.erreur('transition-inconnue', fichier, pointeur(...cheminReaction, 'transition'),
-              `« ${abonnement.event} » concerne une entité du module « ${prefixe} » : une réaction transition franchit une transition d'un workflow du module « ${m.nom} »`);
-          } else {
-            this.verifierTransition(m, def.entity, reaction.transition, fichier, pointeur(...cheminReaction, 'transition'));
-          }
-        }
-        if (reaction.callService) verifierAppelSortant(this, m, abonnement, def, fichier, cheminReaction);
+        this.verifierAbonnement(m, abonnement, fichier, base, apis);
       });
     }
-    verifierAbonnementsProduits(this, m);
+    verifierAbonnementsProduits(this, m, apis);
+  }
+
+  /**
+   * Un abonnement, dans la forme écrite par l'analyste (noms du module sans préfixe) : événement écouté,
+   * condition, réaction (notification, création, API, transition, appel sortant) et leurs expressions.
+   * Sert aussi aux abonnements produits par un traducteur, une fois ramenés à cette forme
+   * (verifierAbonnementsProduits, sansUses : la dépendance a été vérifiée sur l'élément).
+   */
+  verifierAbonnement(m, abonnement, fichier, base, apis, { sansUses = false } = {}) {
+    const modele = abonnement.reaction?.notify?.template;
+    if (modele) noterNotificationUtilisee(this, m, modele);
+    const def = this.resoudreEvenement(m, abonnement.event, fichier, pointeur(...base, 'event'), { sansUses });
+    if (def === null) return;
+    // Modèle de notification : il doit porter sur l'événement écouté.
+    if (modele) verifierAppelNotification(this, m, modele, fichier, pointeur(...base, 'reaction', 'notify', 'template'), def ? { event: abonnement.event } : {});
+    // Variables des expressions : champs de la charge utile (non vérifiées si l'événement est inconnu).
+    const options = def ? { params: Object.keys(def.payload ?? {}), nature: `champ de la charge utile de « ${abonnement.event} »` } : { variablesInconnues: true };
+    const expression = (expr, chemin) => this.verifierExpression(null, null, expr, fichier, chemin, options);
+    if (abonnement.when !== undefined) expression(abonnement.when, [...base, 'when']);
+    const { reaction } = abonnement;
+    const cheminReaction = [...base, 'reaction'];
+    if (reaction.notify) {
+      const { to } = reaction.notify;
+      if (to && typeof to === 'object' && !Array.isArray(to) && Object.keys(to).length === 1 && 'role' in to) {
+        if (!(m.rolesPresents && !m.roles) && !Object.hasOwn(m.roles?.roles ?? {}, to.role)) {
+          this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'notify', 'to', 'role'), `le rôle « ${to.role} » n'est pas déclaré dans roles.json`);
+        }
+      } else {
+        expression(to, [...cheminReaction, 'notify', 'to']);
+      }
+    }
+    if (reaction.create) {
+      const entite = Object.hasOwn(m.domain.entities, reaction.create.entity) ? m.domain.entities[reaction.create.entity] : undefined;
+      if (!entite) {
+        this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'create', 'entity'), `l'entité « ${reaction.create.entity} » n'existe pas dans le module « ${m.nom} »`);
+      } else {
+        for (const [membre, valeur] of Object.entries(reaction.create.set)) {
+          if (!this.membre(entite, membre)) {
+            this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'create', 'set', membre), `« ${membre} » n'est ni un attribut ni une relation de « ${reaction.create.entity} »`);
+          }
+          expression(valeur, [...cheminReaction, 'create', 'set', membre]);
+        }
+      }
+    }
+    if (reaction.callApi && [...m.features.values()].every((x) => x.document) && !apis.has(reaction.callApi)) {
+      this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'callApi'), `l'API « ${reaction.callApi} » n'est déclarée par aucune fonctionnalité du module`);
+    }
+    // Réactions qui agissent sur l'enregistrement de l'événement (record) : il faut un événement rattaché à une entité.
+    const operationApi = reaction.callApi ? apis.get(reaction.callApi)?.operation : null;
+    if (def && !def.entity && (reaction.transition !== undefined || ['update', 'transition'].includes(operationApi))) {
+      const cle = reaction.transition !== undefined ? 'transition' : 'callApi';
+      this.erreur('reaction-sans-enregistrement', fichier, pointeur(...cheminReaction, cle),
+        `l'événement « ${abonnement.event} » n'a pas d'entité : ${cle === 'transition' ? 'une transition' : `l'API « ${reaction.callApi} » (${operationApi})`} porte sur l'enregistrement de l'événement, qui n'existe pas`);
+    } else if (def?.entity && reaction.transition !== undefined) {
+      const [prefixe] = abonnement.event.includes(':') ? abonnement.event.split(':') : [m.nom];
+      if (prefixe !== m.nom) {
+        this.erreur('transition-inconnue', fichier, pointeur(...cheminReaction, 'transition'),
+          `« ${abonnement.event} » concerne une entité du module « ${prefixe} » : une réaction transition franchit une transition d'un workflow du module « ${m.nom} »`);
+      } else {
+        this.verifierTransition(m, def.entity, reaction.transition, fichier, pointeur(...cheminReaction, 'transition'));
+      }
+    }
+    if (reaction.callService) {
+      // Paramètres : une expression par paramètre, évaluée sur la charge utile, comme create.set (section 8.3).
+      for (const [nom, valeur] of Object.entries(reaction.callService.with ?? {})) expression(valeur, [...cheminReaction, 'callService', 'with', nom]);
+      verifierAppelSortant(this, m, abonnement, def, fichier, cheminReaction);
+    }
   }
 
   // ---------------------------------------------------------------- règles

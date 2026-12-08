@@ -8,6 +8,11 @@ import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import { metaPublique, metaSession, metaApplication } from './meta.js';
 import { openApiPour } from './openapi.js';
+import { etatDesMinuteurs } from './minuteurs.js';
+import { ajvPartage, valider } from '../schemas.js';
+
+/** Forme d'une simulation du jeu d'essai, appliquée aussi aux simulations d'un scénario. */
+const SIMULATION = 'https://fabrique.local/schemas/trial/v1.json#/$defs/simulation';
 
 const ok = (corps, status = 200) => ({ status, corps });
 
@@ -178,7 +183,16 @@ export function creerApi(moteur) {
 
     ['GET', 'essai/personas', essai(() => ok({ personas: Object.fromEntries([...moteur.annuaire.values()].map((u) => [u.id, { label: u.label, login: u.login, roles: u.appRoles }])) })), { anonyme: true }],
     ['POST', 'essai/reinitialiser', essai(({ corps }) => {
-      const noms = moteur.reinitialiser({ horloge: corps?.clock ?? undefined, donnees: corps?.given ?? [] });
+      const services = corps?.services ?? {};
+      if (!estObjet(services) || !Object.values(services).every(estObjet)) mauvaiseRequete('services : simulations attendues par service puis par opération');
+      // Chaque simulation a la forme d'une simulation du jeu d'essai (trial.schema.json, $defs/simulation).
+      for (const [service, operations] of Object.entries(services)) {
+        for (const [operation, simulation] of Object.entries(operations)) {
+          const { valide, erreurs } = valider(ajvPartage(), SIMULATION, simulation);
+          if (!valide) mauvaiseRequete(`services : simulation de ${service} ${operation} invalide : ${erreurs.map((e) => `${e.instancePath || '/'} ${e.message}`).join(' ; ')}`);
+        }
+      }
+      const noms = moteur.reinitialiser({ horloge: corps?.clock ?? undefined, donnees: corps?.given ?? [], services });
       return ok({ instant: moteur.instant(), refs: Object.fromEntries(noms) });
     }), { anonyme: true }],
     ['POST', 'essai/resoudre', essai(({ corps }) => {
@@ -200,7 +214,7 @@ export function creerApi(moteur) {
         moteur.avancerHorloge(ms);
       } else {
         moteur.figerHorloge(instant ?? null);
-        flux.echeances(moteur);
+        moteur.passage();
       }
       return ok({ instant: moteur.instant(), frozen: moteur.horlogeFigee !== null });
     }), { anonyme: true }],
@@ -224,6 +238,8 @@ export function creerApi(moteur) {
     ['GET', 'essai/evenements', essai(({ requete }) => depuis('_events', requete, ({ id, event, version, entity, record, payload, at }) => ({ id, event, version, entity, record, payload, at }))), { anonyme: true }],
     ['GET', 'essai/notifications', essai(({ requete }) => depuis('_notifications', requete, ({ _seq, read, ...n }) => n)), { anonyme: true }],
     ['GET', 'essai/echecs', essai(({ requete }) => depuis('_failures', requete, ({ _seq, ...f }) => f)), { anonyme: true }],
+    ['GET', 'essai/appels', essai(({ requete }) => depuis('_attempts', requete, ({ _seq, ...t }) => t)), { anonyme: true }],
+    ['GET', 'essai/minuteurs', essai(() => ok({ items: etatDesMinuteurs(moteur) })), { anonyme: true }],
     ['GET', 'essai/non-implementes', essai(() => ok({
       items: modele.toImplement.filter((x) => !moteur.implementations.has(x.element)).map((x) => ({ element: x.element, usage: x.usage, description: x.description ?? null, called: moteur.nonImplementes.has(x.element) })),
     })), { anonyme: true }],

@@ -6,8 +6,13 @@ import { lireDate, lireInstant } from '../operateurs.js';
 import { ENTITE, estObjet, auChemin } from './commun.js';
 import { Probleme } from './probleme.js';
 import * as flux from './workflow.js';
+import * as appels from './appels.js';
 
-const MAX_EVENEMENTS_EN_CHAINE = 500;
+/**
+ * Profondeur au-delà de laquelle un événement n'est pas livré (chaine-trop-longue) : 0 pour une action, un
+ * minuteur ou un événement de tiers ; + 1 pour ce qu'émet une réaction ou le résultat d'un appel.
+ */
+export const PROFONDEUR_MAX = 32;
 
 // ---------------------------------------------------------------- émission
 
@@ -28,8 +33,11 @@ export function chargeDepuis(moteur, ev, vue) {
   return charge;
 }
 
-/** Consigne un événement ; il sera livré par livrer(). */
-export function emettre(moteur, ref, charge, { record = null } = {}) {
+/**
+ * Consigne un événement ; il sera livré par livrer(). Sa profondeur est celle de la réaction en cours
+ * (moteur.profondeur : 0 hors réaction), sauf profondeur explicite (minuteur, résultat d'un appel).
+ */
+export function emettre(moteur, ref, charge, { record = null, profondeur = moteur.profondeur ?? 0 } = {}) {
   const ev = moteur.modele.events[ref];
   if (!ev) throw new Error(`événement inconnu : ${ref}`);
   return moteur.magasin.inserer('_events', {
@@ -40,15 +48,16 @@ export function emettre(moteur, ref, charge, { record = null } = {}) {
     record,
     payload: charge,
     at: moteur.instant(),
+    depth: profondeur,
     delivered: false,
   });
 }
 
 /** Émet un événement du module à propos d'un enregistrement (action emit d'une transition). */
-export function emettreDepuis(moteur, refEvenement, ref, enr) {
+export function emettreDepuis(moteur, refEvenement, ref, enr, options = {}) {
   const ev = moteur.modele.events[refEvenement];
   if (!ev) throw new Error(`événement inconnu : ${refEvenement}`);
-  return emettre(moteur, refEvenement, chargeDepuis(moteur, ev, moteur.vue(ref, enr)), { record: enr.id });
+  return emettre(moteur, refEvenement, chargeDepuis(moteur, ev, moteur.vue(ref, enr)), { ...options, record: enr.id });
 }
 
 /** Événements émis par le cycle de vie d'une entité (lifecycle) : created, updated, deleted. */
@@ -66,26 +75,71 @@ export function cycleDeVie(moteur, ref, quoi, avant, apres) {
 
 /**
  * Livre les événements en attente à leurs abonnés, jusqu'à ce qu'il n'en reste plus (une réaction peut
- * en émettre d'autres). Sans effet si une livraison est déjà en cours : elle les prendra.
+ * en émettre d'autres) ; puis, à l'essai, tant que des tentatives d'appel sont dues, les fait contre le
+ * simulateur et livre à nouveau (au plus MAX_TENTATIVES_PAR_REQUETE tentatives : au-delà, erreur, les
+ * appels restant dans la file). Sans effet si une livraison est déjà en cours : elle les prendra.
  */
 export function livrer(moteur) {
   if (moteur.livraisonEnCours) return;
   moteur.livraisonEnCours = true;
   try {
-    for (let n = 0; ; n += 1) {
-      const ev = moteur.magasin.tous('_events').find((x) => !x.delivered);
-      if (!ev) break;
-      if (n >= MAX_EVENEMENTS_EN_CHAINE) throw new Error(`plus de ${MAX_EVENEMENTS_EN_CHAINE} événements en chaîne : des réactions se répondent sans fin`);
-      moteur.magasin.remplacer('_events', { ...ev, delivered: true });
-      for (const abonnement of moteur.abonnes.get(ev.event) ?? []) reagir(moteur, abonnement, ev);
+    let tentatives = 0;
+    for (;;) {
+      livrerEvenements(moteur);
+      if (!moteur.modeEssai) break;
+      const dus = appels.appelsDus(moteur);
+      if (!dus.length) break;
+      for (const appel of dus) {
+        if (tentatives >= appels.MAX_TENTATIVES_PAR_REQUETE) {
+          throw new Error(`plus de ${appels.MAX_TENTATIVES_PAR_REQUETE} tentatives d'appel en une requête : les appels restent dans la file`);
+        }
+        appels.tenter(moteur, appel);
+        tentatives += 1;
+      }
     }
   } finally {
     moteur.livraisonEnCours = false;
   }
 }
 
+/**
+ * Livre les événements en attente, dans l'ordre d'émission. Un événement de profondeur supérieure à
+ * PROFONDEUR_MAX n'est pas livré : il est consigné comme échec (chaine-trop-longue).
+ */
+function livrerEvenements(moteur) {
+  for (;;) {
+    const ev = moteur.magasin.tous('_events').find((x) => !x.delivered);
+    if (!ev) break;
+    moteur.magasin.remplacer('_events', { ...ev, delivered: true });
+    if ((ev.depth ?? 0) > PROFONDEUR_MAX) {
+      moteur.magasin.inserer('_failures', {
+        id: moteur.magasin.nouvelIdentifiant(),
+        subscription: null,
+        event: ev.event,
+        eventId: ev.id,
+        at: moteur.instant(),
+        code: 'chaine-trop-longue',
+        message: `l'événement ${ev.event} n'est pas livré : plus de ${PROFONDEUR_MAX} réactions en chaîne (des réactions se répondent sans fin ?)`,
+        errors: [],
+      });
+      continue;
+    }
+    for (const abonnement of moteur.abonnes.get(ev.event) ?? []) reagir(moteur, abonnement, ev);
+  }
+}
+
 /** Exécute la réaction d'un abonnement ; un échec annule cette réaction seule et est consigné (_failures). */
 function reagir(moteur, abonnement, ev) {
+  const profondeur = moteur.profondeur;
+  moteur.profondeur = (ev.depth ?? 0) + 1; // ce qu'émet la réaction
+  try {
+    reagirSansProfondeur(moteur, abonnement, ev);
+  } finally {
+    moteur.profondeur = profondeur;
+  }
+}
+
+function reagirSansProfondeur(moteur, abonnement, ev) {
   moteur.magasin.transaction(() => {
     const annuler = moteur.magasin.pointDeReprise();
     try {
@@ -100,6 +154,12 @@ function reagir(moteur, abonnement, ev) {
         moteur.creer(moteur.SYSTEME, r.create.entity, designerLesLiens(moteur, r.create.entity, valeurs), { interne: true });
       } else if (r.callApi) {
         appelerApi(moteur, r.callApi, ev);
+      } else if (r.callService) {
+        appels.mettreEnFile(moteur, abonnement, ev, r.callService);
+      } else if (r.transition !== undefined) {
+        // Transition directe, au nom du système, sur l'enregistrement de l'événement (section 9.1).
+        if (!ev.entity || !ev.record) throw new Error(`la réaction « ${abonnement.id} » franchit une transition : l'événement ${ev.event} doit porter un enregistrement`);
+        flux.franchirSansLivrer(moteur, moteur.SYSTEME, ev.entity, ev.record, r.transition, { values: {} });
       } else {
         moteur.ilot(r.element, 'reaction', { charge: ev.payload, evenement: { name: ev.event, version: ev.version, at: ev.at, record: ev.record } });
       }

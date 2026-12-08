@@ -344,7 +344,10 @@ export function resoudreProjet(projet) {
         const origine = { type: `${fournisseur.nom}:${doc.type}`, version: type.version, element: `${F}/${nomFichier.replace(/\.json$/, '')}` };
         const { timers = [], services = {}, subscriptions = [] } = traduction.sortie;
         for (const t of timers) {
-          primitives.timers.push({ ...t, fingerprint: empreinte(sansVide({ schedule: t.schedule, emit: t.emit, forEach: t.forEach })), origin: origine });
+          // Empreinte (conception 7.2) : périodicité, événement, forEach et, pour une heure locale (daily,
+          // weekly, monthly), le fuseau de l'application ; interval est compté en UTC, sans fuseau.
+          const fuseau = t.schedule?.frequency === 'interval' ? undefined : modele.app.locale.timezone;
+          primitives.timers.push({ ...t, fingerprint: empreinte(sansVide({ schedule: t.schedule, emit: t.emit, forEach: t.forEach, timezone: fuseau })), origin: origine });
         }
         const contrat = empreinteDesLectures(traduction.lus);
         for (const [id, service] of Object.entries(services)) {

@@ -77,7 +77,7 @@ export function verifierFuseau(fuseau) {
 }
 
 /** Heure locale d'un instant dans un fuseau, comptée comme un instant UTC (millisecondes). */
-function heureLocale(ms, fuseau) {
+export function heureLocale(ms, fuseau) {
   if (fuseau === 'UTC') return ms;
   const c = {};
   for (const { type, value } of formatDuFuseau(fuseau).formatToParts(ms)) c[type] = Number(value);
@@ -91,7 +91,7 @@ function heureLocale(ms, fuseau) {
  * d'heure, comme java.time : une heure qui existe deux fois désigne son premier passage, une heure
  * qui n'existe pas est décalée de la durée du saut.
  */
-function instantLocal(local, fuseau) {
+export function instantLocal(local, fuseau) {
   if (fuseau === 'UTC') return local;
   const decalage = (ms) => heureLocale(ms, fuseau) - ms;
   const avant = local - decalage(local - MS_PAR_JOUR); // avec le décalage de la veille

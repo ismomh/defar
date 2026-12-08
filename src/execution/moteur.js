@@ -12,6 +12,8 @@ import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import { agreger as calculerAgregat } from './agregats.js';
 import { filtrerContenu } from './meta.js';
+import * as minuteurs from './minuteurs.js';
+import { CAPACITES, motifsRefuses } from '../primitives.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const A_UN = new Set(['manyToOne', 'oneToOne']);
@@ -20,6 +22,35 @@ const NOMBRES = new Set(['integer', 'decimal', 'amount']);
 const SYSTEME = Object.freeze({ systeme: true, login: null, roles: [], appRoles: [], label: 'Système' });
 
 export { isoDe };
+
+/** Rubriques de premier niveau d'un modèle résolu, par format (docs/modele-resolu.md). */
+const RUBRIQUES_1 = ['format', 'app', 'modules', 'roles', 'menu', 'enums', 'entities', 'rules', 'moduleRoles', 'features', 'screens',
+  'workflows', 'events', 'subscriptions', 'notifications', 'elements', 'seed', 'toImplement'];
+const RUBRIQUES = {
+  'defar-modele/1': new Set(RUBRIQUES_1),
+  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'timers', 'services']),
+};
+
+/**
+ * Contrôle d'un modèle au chargement (docs/conception-primitives.md, section 5.2) : format connu
+ * (defar-modele/1 ou /2), aucune rubrique de premier niveau inconnue, capacités requises toutes connues
+ * du moteur de référence (une capacité element:… ne l'est jamais : la référence n'exécute aucune
+ * extension de socle), motifs des services dans le sous-ensemble sans retour arrière. Lève une erreur
+ * qui nomme ce qui manque.
+ */
+export function controlerModele(modele) {
+  const rubriques = RUBRIQUES[modele?.format];
+  if (!rubriques) throw new Error(`format de modèle inconnu : ${modele?.format} (le moteur de référence lit defar-modele/1 et defar-modele/2)`);
+  const inconnues = Object.keys(modele).filter((k) => !rubriques.has(k));
+  if (inconnues.length) throw new Error(`rubrique${inconnues.length > 1 ? 's' : ''} inconnue${inconnues.length > 1 ? 's' : ''} dans un modèle ${modele.format} : ${inconnues.join(', ')}`);
+  if (modele.format === 'defar-modele/2') {
+    if (!Array.isArray(modele.capabilities)) throw new Error('un modèle defar-modele/2 porte la liste capabilities');
+    const manquantes = modele.capabilities.filter((c) => !CAPACITES.includes(c));
+    if (manquantes.length) throw new Error(`le moteur de référence ne sait pas exécuter ${manquantes.join(', ')} : capacité${manquantes.length > 1 ? 's' : ''} requise${manquantes.length > 1 ? 's' : ''} par le modèle`);
+  }
+  const refuses = motifsRefuses(modele.services);
+  if (refuses.length) throw new Error(`motif hors du sous-ensemble sans retour arrière : ${refuses.join(' ; ')}`);
+}
 
 /** Marque, parmi les variables d'une expression, qu'elle appelle une règle : ce que lit la règle n'est pas connu ici. */
 const TOUT = '*';
@@ -69,6 +100,7 @@ export class Moteur {
    *   le comportement par défaut de son usage au lieu d'échouer.
    */
   constructor(modele, { implementations = new Map(), essai = null } = {}) {
+    controlerModele(modele);
     this.modele = modele;
     this.fuseau = modele.app.locale?.timezone ?? 'UTC';
     this.implementations = new Map([...flux.ILOTS_INTEGRES, ...implementations]);
@@ -79,6 +111,8 @@ export class Moteur {
     this.horlogeFigee = null;
     this.annuaire = new Map();
     this.livraisonEnCours = false;
+    this.profondeur = 0; // profondeur de ce qu'émet la réaction en cours (0 hors réaction)
+    this.simulations = structuredClone(essai?.services ?? {}); // réponses simulées des services (essai)
     this.SYSTEME = SYSTEME;
     this.definirAnnuaire(essai?.personas ?? {});
 
@@ -1552,33 +1586,68 @@ Object.assign(Moteur.prototype, {
     return introuvable('fichier inconnu');
   },
 
-  /** Mise en service : charge les données de référence (seed) du modèle. */
+  /** Mise en service : charge les données de référence (seed) du modèle et initialise les minuteurs. */
   installer() {
-    return this.charger(this.modele.seed);
+    const noms = this.charger(this.modele.seed);
+    minuteurs.initialiserMinuteurs(this);
+    return noms;
   },
 
   /**
-   * Mode essai : repart d'un magasin vide, fige l'horloge et recharge les données de référence, le jeu
-   * d'essai et les données supplémentaires. Rend la table des noms (_ref) → { entity, id }.
+   * Mode essai : repart d'un magasin vide (file des appels et état des minuteurs compris), fige l'horloge
+   * et recharge les données de référence, le jeu d'essai et les données supplémentaires, puis initialise
+   * les minuteurs. services : simulations propres au scénario ({ service qualifié: { opération:
+   * simulation } }), qui remplacent celles du jeu d'essai pour les opérations citées. Rend la table des
+   * noms (_ref) → { entity, id }.
    */
-  reinitialiser({ horloge = this.essai?.clock ?? null, donnees = [] } = {}) {
+  reinitialiser({ horloge = this.essai?.clock ?? null, donnees = [], services = {} } = {}) {
     if (!this.modeEssai) refuser(404, 'not-found', "le mode essai n'est pas actif");
     this.magasin = new Magasin();
     this.nonImplementes.clear();
     this.livraisonEnCours = false;
+    this.profondeur = 0;
     this.horlogeFigee = null;
+    this.simulations = structuredClone(this.essai.services ?? {});
+    for (const [service, operations] of Object.entries(services ?? {})) {
+      this.simulations[service] = { ...this.simulations[service], ...structuredClone(operations) };
+    }
     if (horloge) this.figerHorloge(horloge);
     const noms = new Map();
     this.charger(this.modele.seed, noms);
     this.charger(this.essai.data ?? [], noms);
     this.charger(donnees, noms);
+    minuteurs.initialiserMinuteurs(this);
     return noms;
   },
 
-  /** Mode essai : avance l'horloge figée d'une durée en millisecondes, puis traite les échéances. */
+  /**
+   * Passage à l'essai, après un changement de l'horloge (docs/contrat-api.md, « Mode essai ») : échéances
+   * d'approbation, puis minuteurs échus (après recalage si l'horloge a reculé), puis livraison des
+   * événements et des tentatives d'appel dues.
+   */
+  /**
+   * Mode essai avec l'horloge réelle (essayer --horloge-reelle) : libère l'horloge, puis initialise à
+   * nouveau l'état des minuteurs à l'heure réelle (dernière échéance passée, sans exécution), comme au
+   * démarrage d'une application en service : l'état initialisé à l'horloge du jeu d'essai ferait exécuter,
+   * au premier passage, des échéances fusionnées à une heure non prévue.
+   */
+  libererHorloge() {
+    this.horlogeFigee = null;
+    for (const ligne of this.magasin.tous('_timers')) this.magasin.retirer('_timers', ligne.id);
+    minuteurs.initialiserMinuteurs(this);
+  },
+
+  passage() {
+    flux.echeances(this, { livrer: false });
+    minuteurs.recalerMinuteurs(this);
+    minuteurs.passerMinuteurs(this);
+    faits.livrer(this);
+  },
+
+  /** Mode essai : avance l'horloge figée d'une durée en millisecondes, puis fait le passage. */
   avancerHorloge(ms) {
     this.horlogeFigee = this.maintenant() + ms;
-    flux.echeances(this);
+    this.passage();
     return this.instant();
   },
 });

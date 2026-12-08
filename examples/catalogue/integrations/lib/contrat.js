@@ -26,6 +26,10 @@ class HorsSousEnsemble extends Error {}
  * Le motif appartient-il au sous-ensemble sans retour arrière ? Classes de caractères, ancres,
  * quantificateurs ?, *, +, {n}, {n,}, {n,m} sur un caractère ou une classe, alternance au
  * premier niveau ; pas de groupe, de référence arrière, d'assertion ni de quantificateur paresseux.
+ * Au plus un quantificateur variable (?, *, +, {n,}, {n,m} avec m > n) par alternative, et une
+ * alternative qui en a un commence par ^ : deux atomes variables qui se recouvrent (^\d*\d*$)
+ * coûtent O(n^k) en retour arrière, et un atome variable sans ancre de début (\d+$) O(n²), le
+ * moteur reprenant à chaque position. Ainsi borné, un motif s'évalue en temps linéaire.
  */
 export function motifAdmis(motif) {
   if (typeof motif !== 'string') return false;
@@ -60,13 +64,15 @@ export function motifAdmis(motif) {
     i += 1;
     return true;
   };
+  let variables = 0; // quantificateurs variables de l'alternative en cours
   const quantificateur = () => {
     const c = motif[i];
-    if (c === '?' || c === '*' || c === '+') { i += 1; }
+    if (c === '?' || c === '*' || c === '+') { i += 1; variables += 1; }
     else if (c === '{') {
       const m = /^\{(\d+)(,(\d*))?\}/.exec(motif.slice(i));
       if (!m) return false;
       if (m[3] !== undefined && m[3] !== '' && Number(m[3]) < Number(m[1])) return false;
+      if (m[2] !== undefined && (m[3] === '' || Number(m[3]) > Number(m[1]))) variables += 1;
       i += m[0].length;
     } else return true;
     // Pas de quantificateur paresseux ni de quantificateur empilé.
@@ -74,7 +80,9 @@ export function motifAdmis(motif) {
   };
   while (i <= n) {
     // Une alternative : ^? terme* $?
-    if (motif[i] === '^') i += 1;
+    const ancree = motif[i] === '^';
+    if (ancree) i += 1;
+    variables = 0;
     while (i < n && motif[i] !== '|' && !(motif[i] === '$' && (i + 1 === n || motif[i + 1] === '|'))) {
       const c = motif[i];
       if (c === '\\') { if (!echappement(false)) return false; }
@@ -83,6 +91,7 @@ export function motifAdmis(motif) {
       else i += 1;
       if (!quantificateur()) return false;
     }
+    if (variables > 1 || (variables === 1 && !ancree)) return false;
     if (motif[i] === '$') i += 1;
     if (i >= n) return true;
     if (motif[i] !== '|') return false;
@@ -113,15 +122,34 @@ function deref(contrat, objet, rubrique, lieu) {
 
 // ------------------------------------------------------------------ schémas
 
+/**
+ * Bornes de la forme normalisée d'un contrat (ses $ref résolus) : sans elles, des références en graphe
+ * (deux propriétés vers le même schéma, sur plusieurs niveaux) doublent la taille à chaque niveau — un
+ * contrat de 3 Ko donnerait un modèle de 60 Mo.
+ */
+export const LIMITE_SCHEMAS = 10000; // schémas de la forme normalisée, pour tout le contrat
+export const LIMITE_PROFONDEUR = 32; // imbrication de properties, items et additionalProperties
+
+/** Budget de normalisation d'un contrat : un par analyse, partagé par toutes ses opérations. */
+export const nouveauBudget = () => ({ schemas: 0 });
+
 /** Schéma du sous-ensemble, $ref résolus (refus des cycles) ; annotations non retenues écartées. */
-export function normaliserSchema(contrat, schema, lieu, pile = []) {
+export function normaliserSchema(contrat, schema, lieu, pile = [], budget = nouveauBudget(), profondeur = 0) {
   if (!estObjet(schema)) throw new HorsSousEnsemble(`${lieu} : un schéma doit être un objet`);
   if (schema.$ref !== undefined) {
     const autres = Object.keys(schema).filter((k) => k !== '$ref' && !ANNOTATIONS_GARDEES.has(k) && !ANNOTATIONS_JETEES.has(k) && !k.startsWith('x-'));
     if (autres.length) throw new HorsSousEnsemble(`${lieu} : « ${autres[0]} » à côté de $ref n'est pas admis`);
     if (pile.includes(schema.$ref)) throw new HorsSousEnsemble(`${lieu} : référence cyclique « ${schema.$ref} »`);
-    return normaliserSchema(contrat, cible(contrat, schema.$ref, 'schemas', lieu), `${lieu} → ${schema.$ref}`, [...pile, schema.$ref]);
+    return normaliserSchema(contrat, cible(contrat, schema.$ref, 'schemas', lieu), `${lieu} → ${schema.$ref}`, [...pile, schema.$ref], budget, profondeur);
   }
+  budget.schemas += 1;
+  if (budget.schemas > LIMITE_SCHEMAS) {
+    throw new HorsSousEnsemble(`${lieu} : une fois ses références résolues, le contrat dépasse ${LIMITE_SCHEMAS} schémas (références imbriquées en cascade) ; le réduire aux opérations et aux propriétés utiles`);
+  }
+  if (profondeur > LIMITE_PROFONDEUR) {
+    throw new HorsSousEnsemble(`${lieu} : schéma imbriqué sur plus de ${LIMITE_PROFONDEUR} niveaux`);
+  }
+  const sous = (s, ou) => normaliserSchema(contrat, s, ou, pile, budget, profondeur + 1);
   const resultat = {};
   for (const [cle, valeur] of Object.entries(schema)) {
     if (cle.startsWith('x-') || ANNOTATIONS_JETEES.has(cle)) continue;
@@ -138,13 +166,13 @@ export function normaliserSchema(contrat, schema, lieu, pile = []) {
       }
       case 'properties':
         if (!estObjet(valeur)) throw new HorsSousEnsemble(`${lieu} : properties doit être un objet`);
-        resultat.properties = Object.fromEntries(Object.entries(valeur).map(([nom, s]) => [nom, normaliserSchema(contrat, s, `${lieu}.properties.${nom}`, pile)]));
+        resultat.properties = Object.fromEntries(Object.entries(valeur).map(([nom, s]) => [nom, sous(s, `${lieu}.properties.${nom}`)]));
         break;
       case 'items':
-        resultat.items = normaliserSchema(contrat, valeur, `${lieu}.items`, pile);
+        resultat.items = sous(valeur, `${lieu}.items`);
         break;
       case 'additionalProperties':
-        resultat.additionalProperties = typeof valeur === 'boolean' ? valeur : normaliserSchema(contrat, valeur, `${lieu}.additionalProperties`, pile);
+        resultat.additionalProperties = typeof valeur === 'boolean' ? valeur : sous(valeur, `${lieu}.additionalProperties`);
         break;
       case 'format':
         if (!FORMATS.has(valeur)) throw new HorsSousEnsemble(`${lieu} : format « ${valeur} » non admis (seuls date et date-time le sont)`);
@@ -171,7 +199,7 @@ export function normaliserSchema(contrat, schema, lieu, pile = []) {
 
 // ------------------------------------------------------------------ opérations
 
-function normaliserParametres(contrat, communs, propres, chemin, lieu) {
+function normaliserParametres(contrat, communs, propres, chemin, lieu, budget) {
   const parCle = new Map();
   for (const [liste, ou] of [[communs, `${lieu}.parameters (chemin)`], [propres, `${lieu}.parameters`]]) {
     if (liste === undefined) continue;
@@ -194,7 +222,7 @@ function normaliserParametres(contrat, communs, propres, chemin, lieu) {
     }
     if (noms.has(p.name)) throw new HorsSousEnsemble(`${ou} : « ${p.name} » est à la fois paramètre de chemin et de requête`);
     noms.add(p.name);
-    const schema = normaliserSchema(contrat, p.schema, `${ou}.schema`);
+    const schema = normaliserSchema(contrat, p.schema, `${ou}.schema`, [], budget);
     if (p.in === 'path') {
       if (p.required !== true) throw new HorsSousEnsemble(`${ou} : un paramètre de chemin doit être required`);
       pathParams.push({ name: p.name, required: true, schema });
@@ -212,7 +240,7 @@ function normaliserParametres(contrat, communs, propres, chemin, lieu) {
   return { pathParams, queryParams };
 }
 
-function normaliserCorps(contrat, corps0, lieu) {
+function normaliserCorps(contrat, corps0, lieu, budget) {
   if (corps0 === undefined) return null;
   const corps = deref(contrat, corps0, 'requestBodies', `${lieu}.requestBody`);
   const types = Object.keys(corps?.content ?? {});
@@ -222,12 +250,12 @@ function normaliserCorps(contrat, corps0, lieu) {
   }
   const schema = corps.content['application/json'].schema;
   if (schema === undefined) return {};
-  const normalise = normaliserSchema(contrat, schema, `${lieu}.requestBody`);
+  const normalise = normaliserSchema(contrat, schema, `${lieu}.requestBody`, [], budget);
   if (normalise.type !== 'object') throw new HorsSousEnsemble(`${lieu}.requestBody : le corps doit être un objet (type: object)`);
   return normalise;
 }
 
-function normaliserReponse(contrat, reponses, lieu) {
+function normaliserReponse(contrat, reponses, lieu, budget) {
   const codes = Object.keys(reponses ?? {}).filter((c) => /^2\d\d$/.test(c)).map(Number).sort((a, b) => a - b);
   if (!codes.length) throw new HorsSousEnsemble(`${lieu}.responses : aucune réponse 2xx déclarée`);
   const status = codes[0];
@@ -236,7 +264,7 @@ function normaliserReponse(contrat, reponses, lieu) {
   if (!Object.keys(contenu).length) return { status, schema: null };
   if (!contenu['application/json']) throw new HorsSousEnsemble(`${lieu}.responses.${status} : seule une réponse application/json est lisible`);
   const schema = contenu['application/json'].schema;
-  return { status, schema: schema === undefined ? {} : normaliserSchema(contrat, schema, `${lieu}.responses.${status}`) };
+  return { status, schema: schema === undefined ? {} : normaliserSchema(contrat, schema, `${lieu}.responses.${status}`, [], budget) };
 }
 
 // ------------------------------------------------------------------ authentification
@@ -323,6 +351,7 @@ export function analyserContrat(texte) {
 
   const operations = {};
   const exigences = [];
+  const budget = nouveauBudget();
   for (const [chemin, element] of Object.entries(contrat.paths)) {
     const lieuChemin = `paths.${chemin}`;
     try {
@@ -346,9 +375,9 @@ export function analyserContrat(texte) {
       }
       try {
         if (!ID_OPERATION.test(op.operationId)) throw new HorsSousEnsemble(`${lieu} : operationId « ${op.operationId} » non admis (lettres, chiffres, _ . -)`);
-        if (operations[op.operationId]) throw new HorsSousEnsemble(`${lieu} : operationId « ${op.operationId} » en double`);
-        const { pathParams, queryParams } = normaliserParametres(contrat, element.parameters, op.parameters, chemin, lieu);
-        const body = normaliserCorps(contrat, op.requestBody, lieu);
+        if (Object.hasOwn(operations, op.operationId)) throw new HorsSousEnsemble(`${lieu} : operationId « ${op.operationId} » en double`);
+        const { pathParams, queryParams } = normaliserParametres(contrat, element.parameters, op.parameters, chemin, lieu, budget);
+        const body = normaliserCorps(contrat, op.requestBody, lieu, budget);
         if (body) {
           for (const nom of Object.keys(body.properties ?? {})) {
             if ([...pathParams, ...queryParams].some((p) => p.name === nom)) {
@@ -356,7 +385,7 @@ export function analyserContrat(texte) {
             }
           }
         }
-        const response = normaliserReponse(contrat, op.responses, lieu);
+        const response = normaliserReponse(contrat, op.responses, lieu, budget);
         operations[op.operationId] = { method: methode.toUpperCase(), path: chemin, pathParams, queryParams, body, response };
         exigences.push({ exigence: op.security ?? contrat.security, lieu });
       } catch (e) {

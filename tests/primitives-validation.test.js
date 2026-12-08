@@ -85,6 +85,16 @@ describe('projet de test des primitives', () => {
   });
 });
 
+describe('fuseau de l\'application', () => {
+  test('fuseau IANA inconnu : fuseau-inconnu (les échéances des minuteurs en dépendent)', () => {
+    attendre(verifier((p) => { p.app.locale.timezone = 'Africa/Dakkar'; }), { code: 'fuseau-inconnu', fichier: 'app.json', chemin: '/locale/timezone' });
+  });
+
+  test('fuseau mal écrit (casse) : fuseau-inconnu, un socle Java le refuserait', () => {
+    attendre(verifier((p) => { p.app.locale.timezone = 'africa/dakar'; }), { code: 'fuseau-inconnu', fichier: 'app.json', chemin: '/locale/timezone' });
+  });
+});
+
 describe('chargement des types : confiance et version', () => {
   test('code déclaré par un module local : code-hors-catalogue', async () => {
     attendre(await surCopie(({ projet, modifierJson }) => {
@@ -111,6 +121,41 @@ describe('chargement des types : confiance et version', () => {
   test('$id du schéma du type qui ne porte pas la version du type', async () => {
     attendre(await surCopie(({ modifierJson }) => modifierJson('../catalogue/planification/module.json', (m) => { m.elementTypes.job.version = 2; })),
       { code: 'type-element-invalide', fichier: '../catalogue/planification/module.json', chemin: '/elementTypes/job/schema' });
+  });
+
+  test('lien symbolique cassé ou en boucle dans un module : ignoré, sans exception', async () => {
+    const r = await surCopie(({ projet }) => {
+      symlinkSync(join(projet, 'nexistepas'), join(projet, 'modules/dossiers/contracts/casse.json'));
+      symlinkSync(join(projet, 'modules/dossiers'), join(projet, 'modules/dossiers/contracts/boucle'));
+    });
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+  });
+
+  test('schéma d\'un type local modifié entre deux validations du même processus : pas de fausse collision de $id', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'defar-primitives-'));
+    try {
+      cpSync(PROJET, tmp, { recursive: true });
+      const lire = (f) => JSON.parse(readFileSync(join(tmp, f), 'utf8'));
+      const ecrire = (f, d) => { mkdirSync(join(tmp, f, '..'), { recursive: true }); writeFileSync(join(tmp, f), JSON.stringify(d)); };
+      const app = lire('app.json');
+      app.modules.local.push('notes');
+      ecrire('app.json', app);
+      ecrire('modules/notes/module.json', { $schema: 'https://fabrique.local/schemas/module/v1.json', name: 'notes', label: 'Notes', version: '0.1.0', features: [],
+        elementTypes: { note: { label: 'Note', schema: 'schemas/note.schema.json' } } });
+      const schema = { type: 'object', properties: { type: { const: 'note' }, texte: { type: 'string' } }, required: ['type'], additionalProperties: false };
+      ecrire('modules/notes/schemas/note.schema.json', schema);
+      const module = lire(MODULE);
+      module.dependsOn.push({ module: 'notes', uses: ['elementTypes.note'] });
+      ecrire(MODULE, module);
+      ecrire(`${F}/memo.json`, { type: 'note', texte: 'x', auteur: 'awa' });
+      const premiere = await validerProjet(tmp, { catalogue: CATALOGUE });
+      attendre(premiere, { code: 'schema', fichier: `${F}/memo.json`, chemin: '' });
+      ecrire('modules/notes/schemas/note.schema.json', { ...schema, properties: { ...schema.properties, auteur: { type: 'string' } } });
+      const seconde = await validerProjet(tmp, { catalogue: CATALOGUE });
+      assert.deepEqual(seconde.anomalies, [], formaterAnomalies(seconde.anomalies));
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   test('generators, obsolète : avertissement', () => {
@@ -255,6 +300,107 @@ export default (job, ctx) => ({ timers: [t(job, ctx), t(job, ctx)] });\n`);
     response: { status: 201, schema: { type: 'object', properties: { numero: { type: 'string' } } } } } } } } });\n`);
     attendre(r, { code: 'parametre-ambigu', fichier: ABONNEMENTS, chemin: `${CS}/with/reference` });
   });
+
+  test('service produit avec un motif hors du sous-ensemble : traduction-invalide (point douteux 18)', async () => {
+    const r = await avecTraducteur('integrations/resolvers/service.js', `export default (s, ctx) => ({ services: { 'dossiers:registre': {
+  id: 'dossiers:registre', module: ctx.module, feature: ctx.feature, label: s.label, auth: { kind: 'none' }, timeout: 'PT10S', retries: 5,
+  operations: { enregistrerDossier: { method: 'POST', path: '/dossiers', pathParams: [], queryParams: [],
+    body: { type: 'object', properties: { reference: { type: 'string', pattern: '^(a+)+$' }, echeance: { type: 'string', format: 'date' }, statut: { type: 'string' } } },
+    response: { status: 201, schema: { type: 'object', properties: { numero: { type: 'string' } } } } } } } } });\n`);
+    assert.ok(r.anomalies.some((a) => a.code === 'traduction-invalide' && /motif hors du sous-ensemble/.test(a.message) && /\(a\+\)\+/.test(a.message)), formaterAnomalies(r.anomalies));
+  });
+
+  // Valeurs levées ou rendues qui ne sont pas du JSON : une anomalie, jamais une exception du validateur.
+  const enveloppe = (corps) => surCopie(({ catalogue }) => {
+    const chemin = join(catalogue, JOB);
+    writeFileSync(join(catalogue, 'planification/resolvers/job-orig.js'), readFileSync(chemin, 'utf8'));
+    writeFileSync(chemin, `import orig from './job-orig.js';\nexport default function traduire(element, ctx) {\n${corps}\n}\n`);
+  });
+  const deuxFois = (r, code, motif) => {
+    const erreurs = r.anomalies.filter((a) => a.gravite === 'erreur');
+    assert.ok(erreurs.length === 2 && erreurs.every((a) => a.code === code && a.chemin === '' && (!motif || motif.test(a.message))), formaterAnomalies(r.anomalies));
+  };
+
+  test('traducteur qui lève null : traduction-en-echec', async () => {
+    deuxFois(await enveloppe('throw null;'), 'traduction-en-echec', /null/);
+  });
+
+  test('sortie dont un accesseur lève : traduction-invalide', async () => {
+    deuxFois(await enveloppe('orig(element, ctx); return { get timers() { throw new Error("accesseur"); } };'), 'traduction-invalide', /accesseur/);
+  });
+
+  test('sortie qui contient un BigInt : traduction-invalide', async () => {
+    deuxFois(await enveloppe('const s = orig(element, ctx); s.timers[0].x = 1n; return s;'), 'traduction-invalide');
+  });
+
+  test('sortie circulaire : traduction-invalide', async () => {
+    deuxFois(await enveloppe('const s = orig(element, ctx); s.self = s; return s;'), 'traduction-invalide');
+  });
+
+  test('traducteur asynchrone : traduction-invalide (un traducteur est synchrone)', async () => {
+    deuxFois(await enveloppe('return Promise.resolve(orig(element, ctx));'), 'traduction-invalide', /synchrone/);
+  });
+
+  test('traducteur asynchrone qui échoue : traduction-invalide, sans rejet laissé sans suite', async () => {
+    const rejets = [];
+    const noter = (e) => rejets.push(e);
+    process.on('unhandledRejection', noter);
+    try {
+      const r = await avecTraducteur(JOB, "export default async function traduire() { throw new Error('boum'); }\n");
+      await new Promise((fin) => { setImmediate(fin); });
+      deuxFois(r, 'traduction-invalide', /synchrone/);
+      assert.deepEqual(rejets, []);
+    } finally {
+      process.off('unhandledRejection', noter);
+    }
+  });
+
+  test('sortie qui n\'est pas un objet simple (instance de Map) : traduction-invalide', async () => {
+    deuxFois(await enveloppe('return new Map([["timers", orig(element, ctx).timers]]);'), 'traduction-invalide', /objet simple/);
+  });
+
+  test('validateur de type qui lève null : validateur-en-echec', async () => {
+    const r = await avecTraducteur('integrations/validators/service.js', 'export default () => { throw null; };\n');
+    attendre(r, { code: 'validateur-en-echec', fichier: REGISTRE, chemin: '' });
+  });
+
+  // Abonnements produits : contrôlés comme ceux de l'analyste (section 6.4, point 4), rapportés sur
+  // le fichier de l'élément avec un chemin vide. Seul l'élément rappel.json en produit ici.
+  const produit = (reaction) => enveloppe(`const s = orig(element, ctx);
+if (ctx.id.endsWith('/rappel')) s.subscriptions = [{ id: ctx.id + '/a', module: ctx.module, feature: ctx.feature, event: 'dossiers:RappelHebdomadaire', reaction: ${JSON.stringify(reaction)} }];
+return s;`);
+  const erreursSurRappel = (r) => {
+    const erreurs = r.anomalies.filter((a) => a.gravite === 'erreur');
+    assert.ok(erreurs.length > 0 && erreurs.every((a) => a.fichier === RAPPEL && a.chemin === ''), formaterAnomalies(r.anomalies));
+    return erreurs.map((a) => a.code).sort();
+  };
+
+  test('abonnement produit qui notifie un rôle et un modèle inconnus', async () => {
+    const codes = erreursSurRappel(await produit({ notify: { to: { role: 'dossiers:inexistant' }, template: 'dossiers:inexistant' } }));
+    assert.ok(codes.includes('reference-inconnue') && codes.length === 2, codes.join(', '));
+  });
+
+  test('abonnement produit qui appelle une API inconnue', async () => {
+    assert.deepEqual(erreursSurRappel(await produit({ callApi: 'dossiers:inexistante' })), ['reference-inconnue']);
+  });
+
+  test('abonnement produit qui cite un élément d\'un autre module', async () => {
+    assert.deepEqual(erreursSurRappel(await produit({ callApi: 'planification:inexistante' })), ['reference-inconnue']);
+  });
+
+  test('abonnement produit dont with ne correspond pas à l\'opération', async () => {
+    assert.deepEqual(erreursSurRappel(await produit({ callService: { service: 'dossiers:registre', operation: 'enregistrerDossier', with: { inconnu: 1 } } })),
+      ['parametre-inconnu', 'parametre-manquant', 'parametre-manquant']);
+  });
+
+  test('abonnement produit dont with contient un opérateur inconnu', async () => {
+    assert.deepEqual(erreursSurRappel(await produit({ callService: { service: 'dossiers:registre', operation: 'enregistrerDossier', with: { reference: { opInconnu: [1] }, echeance: '2027-01-01' } } })),
+      ['operateur-inconnu']);
+  });
+
+  test('abonnement produit qui appelle une opération nommée toString', async () => {
+    assert.deepEqual(erreursSurRappel(await produit({ callService: { service: 'dossiers:registre', operation: 'toString' } })), ['operation-inconnue']);
+  });
 });
 
 describe('événements et abonnements', () => {
@@ -292,6 +438,14 @@ describe('événements et abonnements', () => {
         reaction: { callService: { service: 'registre', operation: 'enregistrerDossier', with: { reference: 'R', echeance: '2027-01-01' }, onSuccess: { emit: 'DossierEnregistre' } } },
       });
     }, 'cycle-d-appels', '/subscriptions/5'],
+    // Expressions de with, vérifiées comme celles de create.set (opérateurs, variables, règles).
+    ['opérateur inconnu dans with', (p) => { appel(p).with.reference = { operateurInconnu: [1] }; }, 'operateur-inconnu', `${CS}/with/reference`],
+    ['variable de with hors de la charge utile', (p) => { appel(p).with.reference = { var: 'champInexistant' }; }, 'reference-inconnue', `${CS}/with/reference/var`],
+    ['variable de with prise dans le prototype', (p) => { appel(p).with.reference = { var: 'constructor' }; }, 'reference-inconnue', `${CS}/with/reference/var`],
+    ['règle inconnue dans with', (p) => { appel(p).with.reference = { rule: 'regleInexistante' }; }, 'regle-inconnue', `${CS}/with/reference`],
+    // Noms pris dans le prototype d'un objet : refusés comme tout nom inconnu, sans exception.
+    ['opération nommée constructor', (p) => { appel(p).operation = 'constructor'; }, 'operation-inconnue', `${CS}/operation`],
+    ['opération nommée toString', (p) => { appel(p).operation = 'toString'; }, 'operation-inconnue', `${CS}/operation`],
   ];
   for (const [nom, mutation, code, chemin] of cas) {
     test(nom, () => attendre(verifier(mutation), { code, fichier: ABONNEMENTS, chemin }));
@@ -335,6 +489,16 @@ describe('simulations', () => {
     attendre(verifier((p) => {
       feat(p).scenarios = { fichier: `${F}/scenarios.json`, document: { scenarios: [{ id: 'essai', label: 'Essai', services: { annuaire: { chercher: { status: 200 } } }, steps: [{ as: 'awa', list: 'Dossier' }] }] } };
     }), { code: 'simulation-inconnue', fichier: `${F}/scenarios.json`, chemin: '/scenarios/0/services/annuaire' });
+  });
+
+  test('service simulé d\'un module inexistant', () => {
+    attendre(verifier((p) => { p.trial.document.services['absent:registre'] = { enregistrerDossier: { status: 200 } }; }),
+      { code: 'simulation-inconnue', fichier: 'trial.json', chemin: '/services/absent:registre' });
+  });
+
+  test('opération simulée nommée toString', () => {
+    attendre(verifier((p) => { p.trial.document.services['dossiers:registre'].toString = { status: 200 }; }),
+      { code: 'simulation-inconnue', fichier: 'trial.json', chemin: '/services/dossiers:registre/toString' });
   });
 
   test('opération appelée sans réponse simulée : avertissement', () => {

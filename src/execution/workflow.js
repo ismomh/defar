@@ -69,9 +69,11 @@ function garde(moteur, session, ref, enr, t) {
  *  - transition de refus d'un circuit ouvert : aussi les approbateurs de l'étape en cours ;
  *  - transition avec rôles : un de ces rôles, s'il donne à l'utilisateur accès à cet enregistrement ;
  *  - sinon : le droit de modifier l'enregistrement.
+ * Une transition system (réservée au système) n'est permise à aucun utilisateur.
  */
 function autorise(moteur, session, enr, w, t, acces) {
   if (session.systeme) return true;
+  if (t.system) return false; // transition réservée au système : refusée à tout utilisateur
   const enCours = ouvertes(moteur, enr.id);
   if (t.approval) return enCours.some((a) => a.transition === t.id && a.steps.some((s) => attend(s, session.login)));
   if (enCours.some((a) => w.approvals[a.circuit]?.onReject === t.id && a.steps.some((s) => attend(s, session.login)))) return true;
@@ -124,6 +126,7 @@ export function transitionsPermises(moteur, session, ref, enr, acces = moteur.ac
   const unavailable = {};
   for (const w of moteur.workflowsDe.get(ref) ?? []) {
     for (const t of w.transitions) {
+      if (t.system && !session.systeme) continue; // absente de _allowed : ni permise, ni motif
       const motif = indisponibilite(moteur, session, ref, enr, w, t, acces);
       if (motif === null) transitions.push(t.id);
       else unavailable[t.id] ??= motif;
@@ -146,6 +149,7 @@ export function transitionsALaCreation(moteur, session, ref) {
   const lisible = session.systeme || ((w) => moteur.niveauEntite(session, ref, w.stateField) !== 'none');
   for (const w of moteur.workflowsDe.get(ref) ?? []) {
     for (const t of w.transitions) {
+      if (t.system && !session.systeme) continue; // réservée au système : absente de _allowed
       if (!t.from.includes(w.initial)) {
         const libelle = moteur.modele.enums[moteur.modele.entities[ref].members[w.stateField]?.enum]?.values.find((x) => x.code === w.initial)?.label ?? w.initial;
         unavailable[t.id] ??= { code: 'state', message: lisible === true || lisible(w) ? `Impossible dans l'état « ${libelle} »` : 'Impossible dans l\'état actuel' };
@@ -471,9 +475,10 @@ export function franchirSansLivrer(moteur, session, ref, id, idTransition, corps
 /**
  * Traite les échéances des étapes en attente : relances (remind) à chaque délai écoulé, escalade
  * (escalate) au premier, et nouvelle recherche d'approbateurs pour une étape qui n'en avait trouvé
- * aucun. À appeler régulièrement, et après chaque avance de l'horloge à l'essai.
+ * aucun. À appeler régulièrement, et après chaque avance de l'horloge à l'essai (moteur.passage, qui
+ * enchaîne les minuteurs puis livre : livrer: false).
  */
-export function echeances(moteur) {
+export function echeances(moteur, { livrer = true } = {}) {
   moteur.magasin.transaction(() => {
     const maintenant = moteur.maintenant();
     for (const origine of approbations(moteur).filter((x) => x.status === 'open')) {
@@ -513,5 +518,5 @@ export function echeances(moteur) {
       if (change) moteur.magasin.remplacer('_approvals', a);
     }
   });
-  faits.livrer(moteur);
+  if (livrer) faits.livrer(moteur);
 }

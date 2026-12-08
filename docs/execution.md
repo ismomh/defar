@@ -9,7 +9,9 @@ Chaque section distingue ce qui est **garanti** (toute cible doit le reproduire)
 | `src/execution/demarrage.js` | chargement, validation, résolution, implémentations, moteur, API |
 | `src/execution/moteur.js` | données, droits, validation, lecture, écriture, chargement, horloge |
 | `src/execution/workflow.js` | transitions, circuits d'approbation, échéances, tâches |
-| `src/execution/evenements.js` | émission et livraison des événements, réactions, notifications |
+| `src/execution/evenements.js` | émission et livraison des événements (profondeur), réactions, notifications |
+| `src/execution/minuteurs.js` | échéances des minuteurs (bibliothèque pure, `tests/vecteurs/minuteurs.json`), état et passage |
+| `src/execution/appels.js` | appels sortants : requête, simulateur, issues, conversion (bibliothèque pure, `tests/vecteurs/services.json`), file et tentatives |
 | `src/execution/api.js` | routeur du contrat (sans HTTP) ; `meta.js` : métadonnées servies |
 | `src/execution/serveur.js` | habillage HTTP du routeur (essai seulement) |
 | `src/execution/implementations.js` | chargement des parties à implémenter |
@@ -21,7 +23,9 @@ Chaque section distingue ce qui est **garanti** (toute cible doit le reproduire)
 npm run essayer -- <projet> [--catalogue <dossier>] [--port 8080] [--hote 127.0.0.1] [--interface <dossier>] [--horloge-reelle]
 ```
 
-`demarrer(dossier, { catalogue, essai })` charge le projet, le valide (un projet invalide n'est pas exécuté), le résout, charge les implémentations de la cible `reference`, crée le moteur et son API. En **mode essai** (par défaut) le moteur repart du jeu d'essai (`reinitialiser`) ; sinon il charge les seules données de référence (`installer`).
+`demarrer(dossier, { catalogue, essai })` charge le projet, le valide (un projet invalide n'est pas exécuté), le résout, charge les implémentations de la cible `reference`, crée le moteur et son API.
+
+**Chargement du modèle (garanti).** Avant toute chose, le moteur contrôle le modèle résolu (`controlerModele`) et **refuse de démarrer** sur : un format inconnu (`defar-modele/1` et `defar-modele/2` seuls) ; une rubrique de premier niveau qu'il ne connaît pas pour ce format (`timers` et `services` n'existent qu'en `/2`) ; un `/2` sans liste `capabilities`, ou qui cite une capacité qu'il ne connaît pas (il connaît `services/1`, `systemTransitions/1`, `timers/1`) ; un motif (`pattern`) de service hors du sous-ensemble sans retour arrière. Une cible fait de même avec ses propres capacités : mieux vaut ne pas démarrer que d'ignorer un minuteur ou un appel. En **mode essai** (par défaut) le moteur repart du jeu d'essai (`reinitialiser`) ; sinon il charge les seules données de référence (`installer`).
 
 `npm run essayer` sert l'API sur HTTP (et l'interface construite de `clients/web/dist` si elle existe), avec l'authentification du mode essai : HTTP Basic dont le nom d'utilisateur est un persona (ou son identifiant de connexion), mot de passe ignoré. La sonde de santé est `GET /sante` → `{"status":"UP"}`.
 
@@ -39,7 +43,7 @@ npm run essayer -- <projet> [--catalogue <dossier>] [--port 8080] [--hote 127.0.
 
 ### Stockage (propre à la référence)
 
-Une table en mémoire par entité, plus des tables du système : `_approvals` (circuits), `_events`, `_notifications`, `_failures` (réactions en échec), `_files`. Chaque enregistrement stocké porte ses attributs non calculés, les identifiants des relations qu'il porte (voir « côté porteur » dans [`modele-resolu.md`](modele-resolu.md#members)), `_version`, `_deleted`, `_audit` et un rang d'insertion.
+Une table en mémoire par entité, plus des tables du système : `_approvals` (circuits), `_events`, `_notifications`, `_failures` (réactions et minuteurs en échec), `_files`, `_timers` (état des minuteurs), `_calls` (file des appels sortants), `_attempts` (journal des tentatives d'appel). Chaque enregistrement stocké porte ses attributs non calculés, les identifiants des relations qu'il porte (voir « côté porteur » dans [`modele-resolu.md`](modele-resolu.md#members)), `_version`, `_deleted`, `_audit` et un rang d'insertion.
 
 Chaque opération est **tout ou rien** : le magasin tient un journal d'annulation, et toute erreur annule tout ce que l'opération a écrit (transactions imbriquées absorbées par la plus externe). Une cible obtient la même chose avec une transaction de base de données.
 
@@ -66,7 +70,8 @@ Rend la table des noms `_ref` → `{ entity, id }`.
 ## Horloge
 
 - L'horloge de l'application donne « maintenant » à toutes les expressions (`now`, `today`), à `notInPast`, à l'audit, aux événements, aux notifications et aux échéances. « Aujourd'hui » est la date courante **dans le fuseau de l'application** (`app.locale.timezone`).
-- En mode essai, elle est **figée** sur `clock` du jeu d'essai (une valeur sans décalage est lue dans le fuseau de l'application) ; `POST /api/essai/horloge` la fige ailleurs, la libère (`null`) ou l'avance d'une durée ISO 8601, puis traite les échéances ; `GET /api/essai/horloge` la lit (`{ instant, frozen }`) sans la changer. `--horloge-reelle` la libère et traite les échéances chaque minute.
+- En mode essai, elle est **figée** sur `clock` du jeu d'essai (une valeur sans décalage est lue dans le fuseau de l'application) ; `POST /api/essai/horloge` la fige ailleurs, la libère (`null`) ou l'avance d'une durée ISO 8601, puis fait le **passage** (voir « Passage à l'essai ») ; `GET /api/essai/horloge` la lit (`{ instant, frozen }`) sans la changer. `--horloge-reelle` la libère, **initialise alors l'état des minuteurs à l'heure réelle** (dernière échéance passée, sans exécution, comme au démarrage d'une application en service ; l'état initialisé à `clock` du jeu d'essai ferait exécuter au premier passage des échéances fusionnées à une heure non prévue) et fait le passage chaque minute (voir « Passage à l'essai »).
+- **Aucun passage spontané à l'essai** : ni une lecture, ni une écriture, ni le temps qui passe ne déclenchent une échéance ou un minuteur ; seul `POST /api/essai/horloge` le fait (et `--horloge-reelle`, propre à la référence). Sinon une horloge libérée déclencherait des traitements entre deux étapes d'un scénario, sur une cible seulement.
 - Les durées sont **fixes** : un jour vaut 24 heures, une semaine 7 jours, un mois 30 jours, une année 365 jours (`dureeEnMs`).
 
 ## Droits et cloisonnement
@@ -239,6 +244,7 @@ Contrôles, dans l'ordre (identiques à ceux du contrat) :
    - transition soumise à approbation : les seuls approbateurs **en attente** de l'étape en cours de son circuit ;
    - transition `onReject` d'un circuit ouvert : aussi ces approbateurs en attente ;
    - transition avec `roles` : un de ces rôles, **s'il donne accès à cet enregistrement** (son filtre le montre) ;
+   - transition `system: true` : **personne** ; seul le système la franchit (réaction `transition`, action interne) ;
    - sinon : le droit de modifier l'enregistrement.
 5. `_version` (`409`, `conflict`), si fourni et si l'entité a le verrouillage optimiste.
 6. Garde `when` fausse (`409`, `transition-not-available` ; si la garde est exactement `{ "rule": réf }`, le message de la règle et `errors: [{ path: "", code: "rule", rule }]`).
@@ -251,6 +257,8 @@ Puis :
 - **Sinon** (ou si c'est le système qui déclenche) : la transition est **franchie**.
 
 La réponse est l'enregistrement vu par l'utilisateur, ou `{ "id" }` s'il ne le voit plus.
+
+**Transition système** (`system: true`) : refusée à tout utilisateur au contrôle 4 (`403`, `transition-forbidden`), y compris en validation à blanc et en création suivie d'une transition ; elle n'apparaît **ni** dans `_allowed.transitions` **ni** dans `_allowed.unavailable`, ni parmi les transitions du document OpenAPI (`openapi.js`) : un utilisateur n'a pas à la déclencher. `/api/meta/app` la décrit avec son workflow comme les autres (sans marque particulière) ; un client ne propose de toute façon que les transitions de `_allowed`.
 
 `POST …/transitions/{transition}/validate` (validation à blanc) fait la même chose dans une transaction qui est toujours annulée, sans rien livrer : il rend `{ errors }` pour un refus `422` et laisse passer les autres refus.
 
@@ -291,7 +299,7 @@ Un **circuit** s'ouvre quand l'enregistrement entre dans l'état de départ d'un
 
 ### Échéances
 
-`echeances` (après chaque `POST /api/essai/horloge`, chaque minute avec l'horloge réelle) parcourt les étapes `pending` des circuits ouverts :
+`echeances` (au début de chaque passage, voir « Passage à l'essai » ; chaque minute avec l'horloge réelle) parcourt les étapes `pending` des circuits ouverts :
 
 - étape sans approbateur : nouvelle recherche ; s'il y en a, ils reçoivent `approval-requested` ;
 - `timeout` + `onTimeout: "remind"` : une relance (`approval-reminder`, aux approbateurs) **par délai écoulé** depuis l'ouverture de l'étape (deux délais écoulés d'un coup : deux relances) ;
@@ -311,12 +319,111 @@ Pour ouvrir un enregistrement (tâche, rangée d'une liste sans `screen`), parmi
 
 Garanti :
 
-- **Émission**, dans la transaction de l'action : par une action `emit` d'une transition, par le cycle de vie (`created` après validation d'une création ; `updated` après une modification, un franchissement ou un accord avec valeurs, filtré par `lifecycle.fields` si présent ; `deleted` après suppression), ou par un tiers (`POST /api/essai/evenement` à l'essai). Les écritures internes (réactions, enfants de compositions) émettent aussi ; un chargement de données n'émet rien.
+- **Émission**, dans la transaction de l'action : par une action `emit` d'une transition, par le cycle de vie (`created` après validation d'une création ; `updated` après une modification, un franchissement ou un accord avec valeurs, filtré par `lifecycle.fields` si présent ; `deleted` après suppression), par un minuteur (« Minuteurs »), par le résultat d'un appel sortant (« Appels sortants »), ou par un tiers (`POST /api/essai/evenement` à l'essai). Un événement sans entité (`entity: null`, minuteur sans `forEach`) a `record` à `null`. Les écritures internes (réactions, enfants de compositions) émettent aussi ; un chargement de données n'émet rien.
 - **Charge utile** : chaque champ `from` est lu par son chemin sur l'enregistrement ; un enregistrement y figure par sa **clé métier**, à défaut son identifiant ; un champ sans `from`, ou un chemin interrompu, vaut `null`. L'événement porte `event`, `version` (1 par défaut), `entity`, `record` (identifiant), `payload`, `at`.
-- **Livraison après la transaction.** Les événements ne sont livrés qu'une fois l'action enregistrée ; si l'action échoue, ils n'existent pas. La livraison traite les événements dans l'ordre d'émission, jusqu'à épuisement (une réaction peut en émettre d'autres) ; plus de 500 en chaîne → erreur. Une cible où plusieurs livreurs peuvent travailler à la fois (appels simultanés, plusieurs instances, reprise périodique) n'en laisse travailler qu'**un à la fois** : un livreur ne livre jamais un événement pendant qu'un précédent est en cours de livraison ailleurs. Une cible qui livre après la validation de l'action, dans une transaction à part, **reprend** une livraison tuée par une erreur transitoire de sa base (interblocage, échec de sérialisation, connexion perdue : rien n'en a été validé) ; si elle échoue encore, l'action reste acquise et **sa réponse n'en dépend pas** (jamais de `500` pour une action enregistrée), et l'événement reste à livrer : au prochain appel qui livre, ou à la reprise périodique.
-- **Réactions** : pour chaque abonnement à l'événement, dans l'ordre du modèle, chacune **dans sa propre transaction** : `when` évalué sur la charge utile ; puis `notify` (destinataires : rôle de module, ou expression sur la charge utile), `create` (valeurs évaluées sur la charge utile, une relation donnée par clé métier ou identifiant, création par le système avec validation), `callApi` (API déclarée `create`, `update` ou `transition` sur `record`, ou `custom`), ou la partie à implémenter. **L'échec d'une réaction annule ses seules écritures**, est consigné (`subscription`, `event`, `eventId`, `at`, `code`, `message`, `errors`) et n'empêche ni les autres réactions ni l'action d'origine ; l'événement est tenu pour livré.
+- **Livraison après la transaction.** Les événements ne sont livrés qu'une fois l'action enregistrée ; si l'action échoue, ils n'existent pas. La livraison traite les événements dans l'ordre d'émission, jusqu'à épuisement (une réaction peut en émettre d'autres), bornée par la **profondeur** (ci-dessous). Une cible où plusieurs livreurs peuvent travailler à la fois (appels simultanés, plusieurs instances, reprise périodique) n'en laisse travailler qu'**un à la fois** : un livreur ne livre jamais un événement pendant qu'un précédent est en cours de livraison ailleurs. Une cible qui livre après la validation de l'action, dans une transaction à part, **reprend** une livraison tuée par une erreur transitoire de sa base (interblocage, échec de sérialisation, connexion perdue : rien n'en a été validé) ; si elle échoue encore, l'action reste acquise et **sa réponse n'en dépend pas** (jamais de `500` pour une action enregistrée), et l'événement reste à livrer : au prochain appel qui livre, ou à la reprise périodique.
+- **Réactions** : pour chaque abonnement à l'événement, dans l'ordre du modèle, chacune **dans sa propre transaction** : `when` évalué sur la charge utile ; puis `notify` (destinataires : rôle de module, ou expression sur la charge utile), `create` (valeurs évaluées sur la charge utile, une relation donnée par clé métier ou identifiant, création par le système avec validation), `callApi` (API déclarée `create`, `update` ou `transition` sur `record`, ou `custom`), `callService` (mise en file d'un appel sortant, voir « Appels sortants »), `transition` (la transition nommée, franchie **par le système** sur `record` comme une action interne : mêmes contrôles d'état et de garde, droits non vérifiés, `system: true` admis ; un événement sans enregistrement fait échouer la réaction), ou la partie à implémenter. **L'échec d'une réaction annule ses seules écritures**, est consigné (`subscription`, `event`, `eventId`, `at`, `code`, `message`, `errors`) et n'empêche ni les autres réactions ni l'action d'origine ; l'événement est tenu pour livré.
+
+- **Profondeur.** Chaque événement porte une profondeur : 0 pour un événement émis par une action d'un utilisateur, par un minuteur ou par `POST /api/essai/evenement` ; profondeur de l'événement livré + 1 pour ce qu'émet une réaction (création, API, transition…). Un appel sortant garde la profondeur de l'événement qui l'a mis en file ; ses événements `onSuccess` et `onFailure` prennent cette profondeur + 1. Un événement de profondeur **supérieure à 32** n'est pas livré : il est tenu pour livré et consigné comme échec (`code: chaine-trop-longue`, `subscription: null`, `event`, `eventId`), en production comme à l'essai. Cette borne remplace l'ancienne limite de 500 événements par appel : un minuteur `forEach` peut émettre 10 000 événements sans boucle, et une boucle « événement → `callService` → `onSuccess` → même événement » s'arrête aussi en production.
+- **Livraison bornée en production.** En production, une requête d'écriture ne livre pas toute la file avant de répondre : elle livre les événements de **sa** transaction et leurs descendants, et avant chacun les événements en attente plus anciens **du même enregistrement** ; le reste (reliquat d'un passage de minuteur, par exemple) est livré par la reprise périodique ou un livreur en arrière-plan. L'ordre garanti des événements est donc l'ordre **par enregistrement** (celui que promet `orderedByEntity`), pas un ordre total. À l'essai, rien ne change : tout est livré avant la réponse (« Passage à l'essai »).
+- **Erreurs transitoires de la base.** La liste est fermée, la même sur toutes les cibles : SQLSTATE `40001` (échec de sérialisation), `40P01` (interblocage), toute la classe `08` (connexion), `57P01` (arrêt de l'administrateur). Une erreur de cette liste annule la transaction en cours (livraison, minuteur, issue d'un appel) et le travail est repris tel quel plus tard ; toute autre erreur est un échec consigné. La référence, en mémoire, n'en a aucune.
 
 **Propre à la référence** : la livraison est **synchrone**, dans le même appel, avant la réponse HTTP. Les scénarios lisent les événements, notifications et échecs juste après chaque étape : une cible qui livre de façon asynchrone doit, en mode essai, avoir fini de livrer avant de répondre (ou avant que les journaux `/api/essai/…` soient lus). Les options `delivery` (`retries`, `deadLetter`, `orderedByEntity`) et `external` ne changent rien dans la référence (pas de transport, pas de nouvelle tentative).
+
+## Minuteurs
+
+Un minuteur (`modele.timers`, [`modele-resolu.md`](modele-resolu.md)) émet un événement selon une périodicité ; avec `forEach`, un événement par enregistrement retenu par une règle de filtre. `src/execution/minuteurs.js`.
+
+### Échéances (garanti, `tests/vecteurs/minuteurs.json`)
+
+- `daily` (`at`), `weekly` (`day` 1 = lundi … 7, `at`), `monthly` (`day` 1 à 28, ou -1 pour le dernier jour du mois, `at`) : heures **locales**, dans le fuseau de l'application, comme « aujourd'hui ».
+- **Changement d'heure** : une heure qui n'existe pas (avance) est décalée de la durée du saut (Paris, 28 mars 2027 : `02:30` → `03:30` heure d'été, soit 01:30 UTC) ; une heure qui existe deux fois (recul) ne compte qu'à sa **première** occurrence. C'est la résolution indulgente de `java.time` (`ZonedDateTime.of`) et de NodaTime (`LenientResolver`).
+- `interval` (`every`, de `PT5M` à `PT12H`) : multiples de l'intervalle depuis le 1er janvier 1970 à 00:00 UTC, indépendants du fuseau (à Kolkata, `PT1H` tombe à la demi-heure locale).
+- **Dernière échéance** à un instant : la plus grande échéance inférieure ou égale à l'instant (un instant égal à une échéance la compte comme passée). **Prochaine** : la première strictement postérieure.
+
+### État et passage (garanti)
+
+Une ligne par minuteur (`_timers` ; `defar_minuteur` dans les socles) : `fingerprint` (empreinte de la définition résolue), `last` (dernière échéance traitée), `runs` (nombre d'exécutions).
+
+- **Initialisation**, au démarrage (`installer`) et à la réinitialisation de l'essai, hors du passage : pour chaque minuteur sans ligne, `last` = dernière échéance à maintenant, `runs` = 0, **sans exécution** (`INSERT … ON CONFLICT DO NOTHING` dans un socle). Un minuteur ajouté à une application en service ne rattrape pas le passé.
+- **Passage**, pour chaque minuteur, dans **sa propre transaction** (un socle relit la ligne `FOR UPDATE SKIP LOCKED` et passe au suivant si une autre instance la tient) :
+  1. pas de ligne : initialisation, sans exécution ;
+  2. `due` = dernière échéance à maintenant ;
+  3. empreinte de la ligne différente de celle du modèle (périodicité, événement, `forEach` ou fuseau d'une heure locale changés ; [`modele-resolu.md`](modele-resolu.md), « Minuteurs ») : `fingerprint` et `last := due`, **sans exécution** ;
+  4. `due <= last` : rien — le passage ne fait **jamais reculer** `last` ;
+  5. sinon **une** exécution, `last := due`, `runs + 1` : les échéances manquées (arrêt, horloge d'essai avancée de plusieurs jours) sont **fusionnées** en une exécution.
+- **Exécution**, à l'instant du passage (pas à l'échéance traitée) : sans `forEach`, un événement, `record` à `null`, chaque champ déclaré de la charge utile à `null` ; avec `forEach`, les enregistrements vivants de l'entité qui satisfont la règle, lus **sans droits**, au plus 10 000 (au-delà : échec `trop-d-enregistrements`, rien n'est émis), puis un événement par enregistrement, `record` = son identifiant, charge utile tirée par les `from` comme pour un `emit` de transition. Profondeur 0. L'ordre des émissions n'est pas garanti. Les événements sont écrits dans la transaction qui avance `last` : une échéance produit ses événements exactement une fois.
+- **Échec** : l'exécution se fait derrière un point de reprise. Une erreur transitoire de la base (« Événements ») annule tout, l'échéance sera reprise au passage suivant. Toute autre erreur (évaluation impossible, partie à implémenter absente en production, plus de 10 000 enregistrements) annule les seules écritures de l'exécution, consigne l'échec (`{ timer, at, code, message, errors }`, `subscription`, `event` et `eventId` à `null` ; code `internal` pour une erreur inattendue, comme pour une réaction) et **avance quand même** `last` et `runs` : l'échéance est consommée une fois. Un minuteur en échec n'empêche jamais les autres.
+
+**Écart de réalisation** : la conception (section 7.4) dit « avance de `derniere` » sans préciser `executions` ; la référence compte aussi l'exécution en échec dans `runs` (une échéance traitée, quelle qu'en soit l'issue), ce que lisent les contrôles dérivés.
+
+**Propre à la référence** : pas de verrou ni d'erreur transitoire (mono-processus, en mémoire) ; hors de l'essai, `installer` initialise les minuteurs mais rien ne fait de passage (la référence n'est pas une application de production).
+
+## Appels sortants
+
+Une réaction `callService` appelle une opération d'un service déclaré (`modele.services`, type `integrations:service`). `src/execution/appels.js`.
+
+### Mise en file (garanti)
+
+La réaction n'appelle rien : dans sa transaction, elle évalue `with` sur la charge utile, **construit et contrôle** la requête (ci-dessous) et écrit un appel dans la file (`_calls`) : service, opération, méthode, chemin, corps (figé), clé d'idempotence, état `a_envoyer`, tentative 0, prochaine tentative = maintenant, profondeur de l'événement, événement, abonnement, entité et enregistrement d'origine, valeurs de `with`. Un contrôle en échec fait échouer la réaction (`parametre-invalide`, consigné comme toute réaction) : aucun appel. Un appel n'existe donc que si l'action d'origine **et** la réaction ont été validées : une action refusée, une validation à blanc, une réaction annulée ne laissent aucun appel.
+
+### Construction d'une requête sortante (garanti, `tests/vecteurs/services.json`)
+
+Une cible doit reproduire la requête **au caractère près** :
+
+- **Valeurs** : forme canonique du contrat d'API — date `AAAA-MM-JJ` ; instant (schéma `format: date-time`) en UTC **avec millisecondes** (`2027-01-04T09:00:00.000Z`), une valeur sans décalage étant lue dans le fuseau de l'application ; décimal en nombre JSON ; liste élément par élément. **En texte** (chemin, requête) : un nombre s'écrit en chiffres décimaux, **sans exposant ni zéro de fin** — la plus courte écriture décimale qui redonne le même nombre en double précision IEEE 754 (`12.5`, `0.0000001`, `1000000000000000000000`, `12.0` → `12` ; en Java 21, `new BigDecimal(Double.toString(x)).stripTrailingZeros().toPlainString()`, ou `stripTrailingZeros().toPlainString()` d'un décimal exact) ; un booléen s'écrit `true` ou `false`.
+- **Chemin** : chaque `{paramètre}` est remplacé par sa valeur encodée selon RFC 3986, où seuls les caractères non réservés (`A-Z a-z 0-9 - . _ ~`) restent tels quels (`/`, espace, `'`, `(`, `)`, `*`, `!` sont encodés ; UTF-8 par octet). Une valeur absente, `null`, non scalaire, vide, `.` ou `..` fait échouer la réaction : une valeur saisie par un utilisateur ne peut pas réécrire le chemin.
+- **Requête** : `?` puis les paramètres de requête **dans l'ordre de `with`**, `nom=valeur` encodés de même, séparés par `&` ; `null` omis ; une liste donne un paramètre répété par élément (une liste vide, aucun). Un paramètre obligatoire `null` ou absent fait échouer la réaction.
+- **Corps** : objet des autres valeurs de `with`, dans leur ordre. Une valeur `null` est **gardée** si le schéma de la propriété admet `null` (`["string", "null"]`) ou si la propriété est `required` (le contrôle la refuse alors, sauf schéma nullable) ; elle est **omise** pour une propriété facultative dont le schéma refuse `null` : un champ facultatif vide de l'événement ne fait pas échouer l'appel. Une opération sans corps refuse une valeur qui n'est pas un paramètre. Pas de corps (`null`) pour une opération qui n'en déclare pas.
+- **Contrôle** : chaque paramètre et le corps sont contrôlés contre le schéma de l'opération (sous-ensemble de JSON Schema de `integrations` : `type` où `integer` admet `1.0`, `properties`, `required`, `additionalProperties`, `enum`, `items`, `format` `date` et `date-time` contrôlés au calendrier, `minimum`, `maximum`, `minLength` et `maxLength` comptés en points de code, `pattern` en sémantique ECMAScript avec le drapeau `u`).
+- **Jonction** : l'adresse de base (`DEFAR_SERVICE__…__URL`) et le chemin sont joints par un seul `/`, le préfixe de chemin de l'adresse de base gardé (`https://sirh.example/api/` + `/absences` → `https://sirh.example/api/absences`).
+- **En-têtes** : `Content-Type: application/json` s'il y a un corps, `Idempotency-Key: <identifiant de l'événement>:<identifiant de l'abonnement>` (la même à chaque tentative), et l'authentification du service.
+- **Transport** : `https` exigé en production, sauf `…__HTTP_ADMIS=oui`.
+
+### Tentatives et issues (garanti)
+
+Un expéditeur prend les appels `a_envoyer` ou `a_reprendre` dont la prochaine tentative est due, fait la tentative (tentative + 1) **hors de toute transaction tenue pendant l'appel HTTP**, puis écrit ensemble l'issue, le nouvel état, l'entrée du journal et l'éventuel événement de résultat.
+
+| Résultat | Catégorie | Issue |
+|---|---|---|
+| `2xx` | succès | `succeeded` |
+| `401` d'un service `oauth2ClientCredentials`, premier pour ce jeton | renouvellement : jeton renouvelé et requête refaite aussitôt, **dans la même tentative** ; un second `401` est définitif | — |
+| `408`, `425`, `429`, `5xx`, délai dépassé, erreur de réseau, point de jeton injoignable ou en `5xx`, bail expiré | transitoire | `retrying` si `tentative <= retries`, sinon `failed` |
+| autre `4xx` (dont point de jeton en `4xx`), `3xx` (redirections non suivies), `2xx` au corps illisible ou de plus de 1 Mo | définitif | `failed` |
+
+Le corps de la réponse n'est lu, donc borné à 1 Mo et analysé, **que pour une réponse `2xx`** (seul `onSuccess` le lit) : un `503` au corps de plus de 1 Mo ou illisible reste transitoire, un `422` reste définitif. Le statut décide d'abord, le corps ensuite.
+
+- **Délais** entre tentatives, comptés depuis l'instant de la tentative précédente, sans aléa : 1 min, 5 min, 15 min, 1 h, 4 h, puis 4 h. `Retry-After` est ignoré. Avec `retries: 5`, un appel fait au plus 6 tentatives.
+- **`onSuccess`** : à l'issue `succeeded`, l'événement nommé est émis (profondeur de l'appel + 1) ; `record` est celui de l'événement d'origine si l'événement de résultat a une entité, sinon `null`. Chaque champ prend la valeur désignée par `onSuccess.payload` (pointeur JSON RFC 6901 dans le corps de la réponse), à défaut la propriété de premier niveau de même nom, **convertie au type du champ** par une table fermée : texte → `text`, `email`, `phone`, `url`, `enum` ; entier JSON (`12.0` compris) → `integer` ; nombre → `decimal`, `amount` ; `AAAA-MM-JJ` existant au calendrier → `date` ; instant `AAAA-MM-JJTHH:MM:SS[.fraction]` **avec décalage** `Z` ou `±HH:MM` (RFC 3339 restreint : `T` et `Z` majuscules, secondes obligatoires ; `+0100`, `+01`, sans secondes ou sans décalage → `null`), jour existant au calendrier → `datetime`, rendu en UTC, la fraction au-delà de la milliseconde **tronquée** (`.123456Z` → `.123Z`, `.9999` → `.999`, jamais arrondie) ; `HH:MM` ou `HH:MM:SS` (deux chiffres par composante, heures 00 à 23, minutes et secondes 00 à 59, sans fraction ni décalage) → `time` (`HH:MM:SS`) ; booléen JSON → `boolean` ; sinon `null`. Une réponse sans corps donne des champs `null`.
+- **`onFailure`** : à l'issue `failed`, l'événement nommé est émis, chaque champ prenant la valeur de `with` de même nom (sinon `null`).
+- Un appel `failed` reste dans la file avec sa dernière erreur `{ status, code, message }` (message tronqué à 500 caractères) ; il n'est jamais rejoué automatiquement.
+- **Bornes** : la profondeur (« Événements ») ; à l'essai, **500 tentatives au plus par requête** — la 501e fait répondre `500` (`internal`) et les appels restent dans la file.
+
+**Écarts de réalisation** (à reporter dans la conception) : la table de conversion ajoute `boolean`, `time`, `email`, `phone`, `url` et `amount` à celle de la section 8.5, et `enum` admet tout texte (un champ d'événement ne nomme pas son énumération, il n'y a donc pas de liste de codes à contrôler) ; un instant sans décalage est refusé (`null`), sa lecture dépendrait du fuseau du service ; le corps garde les `null` de `with` qu'admet le schéma ou qu'exige `required`, et omet ceux d'une propriété facultative non nullable (la section 8.6 ne le dit pas ; `{ "note": null }` n'a pas le même sens qu'une propriété absente pour un service, mais garder un `null` que le schéma refuse faisait échouer, sans avertissement du validateur, toute réaction dont le champ facultatif était vide).
+
+**Propre à la référence** : la référence ne fait **jamais** d'appel réseau. À l'essai, l'expéditeur est le simulateur du jeu d'essai (voir ci-dessous) ; hors de l'essai, les appels restent dans la file (`a_envoyer`). Ni bail, ni pool, ni jeton OAuth : `interrupted` vaut toujours `false`.
+
+### Simulateur (mode essai seulement, garanti)
+
+`services` du jeu d'essai (et d'un scénario, qui remplace les opérations qu'il cite) donne, par service et par opération, la réponse simulée :
+
+- `{ "status", "body"? }` : chaque tentative reçoit cette réponse ;
+- `[ r1, r2, … ]` : la tentative n **de chaque appel** reçoit `rn`, la dernière se répétant ;
+- `{ "timeout": true }` : délai dépassé, sans attente réelle ;
+- opération non simulée : `200` sans corps.
+
+Le simulateur **contrôle d'abord le corps de la requête** contre le schéma de l'opération : non conforme, il répond `400`, quelle que soit la simulation. Il n'existe jamais hors du mode essai.
+
+## Passage à l'essai
+
+Ordre des traitements, le même sur toutes les cibles :
+
+- **après toute action qui livre** (écriture, transition, API, `POST /api/essai/evenement`) : livrer les événements ; puis, tant qu'il reste des tentatives d'appel dues (prochaine tentative ≤ maintenant), les faire, puis livrer ; au plus 500 tentatives par requête ;
+- **`POST /api/essai/horloge`** (avancer, fixer ou libérer l'horloge) : les échéances d'approbation ; puis, si l'horloge a reculé avant `last` d'un minuteur, `last` est ramenée à la dernière échéance inférieure ou égale à ce nouvel instant, sans exécution (**recalage** ; recalée exactement sur une échéance, celle-ci reste traitée et le passage qui suit ne l'exécute pas) ; puis les minuteurs échus ; puis la boucle ci-dessus. Un appel mis en file par la réaction à un événement de minuteur part donc dans la même requête.
+
+`POST /api/essai/reinitialiser` vide tout (données, journaux, file des appels, état des minuteurs), applique les simulations (`services` du corps par-dessus celles du jeu d'essai, chacune contrôlée contre la forme d'une simulation du jeu d'essai, `400` sinon), puis initialise les minuteurs à l'instant de l'horloge.
+
+**Passage périodique** (`--horloge-reelle`, propre à la référence) : le même passage que `POST /api/essai/horloge`, chaque minute, hors de toute requête. La borne de 500 tentatives vaut **par passage** : à la 501e, le passage s'arrête, l'erreur est consignée sur la sortie d'erreur, les appels restent dans la file et le passage suivant reprend. Toute autre erreur inattendue d'un passage est traitée de même : elle n'arrête jamais le serveur (`passagePeriodique`, `src/execution/demarrage.js`).
 
 ## Notifications
 
@@ -407,7 +514,9 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 | Document OpenAPI | — | `openapi.js` (`documentOpenApi`, `openApiPour`) |
 | API déclarées | API déclarées | `api.js` (`servir`), `evenements.js` (`appelerApi`) |
 | Erreurs | Erreurs | `probleme.js` |
-| Mode essai | Chargement, Horloge, Événements, Parties à implémenter | `api.js` (routes `essai/…`), `moteur.js` (`reinitialiser`, `avancerHorloge`) |
+| Mode essai | Chargement, Horloge, Événements, Passage à l'essai, Parties à implémenter | `api.js` (routes `essai/…`), `moteur.js` (`reinitialiser`, `avancerHorloge`, `passage`) |
+| Mode essai : minuteurs, appels | Minuteurs, Appels sortants | `minuteurs.js` (`passerMinuteurs`, `etatDesMinuteurs`), `appels.js` (`mettreEnFile`, `tenter`), `api.js` (`essai/minuteurs`, `essai/appels`) |
+| Transitions système | Workflow | `workflow.js` (`autorise`, `transitionsPermises`), `openapi.js` (`openApiPour`) |
 
 ## Écarts connus entre la référence et le contrat
 

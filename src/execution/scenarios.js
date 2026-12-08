@@ -44,6 +44,46 @@ function decrireRefus(probleme) {
   return `${probleme?.code ?? 'erreur'} — ${probleme?.detail ?? ''}${erreurs.length > 1 ? ` (${erreurs.join(' ; ')})` : ''}`;
 }
 
+/** Le corps observé contient-il le corps attendu ? Objets par inclusion des clés, à toute profondeur ; le reste par égalité JSON. */
+function inclus(attendu, observe) {
+  if (estObjet(attendu)) return estObjet(observe) && Object.entries(attendu).every(([k, v]) => Object.hasOwn(observe, k) && inclus(v, observe[k]));
+  if (Array.isArray(attendu)) return Array.isArray(observe) && attendu.length === observe.length && attendu.every((v, i) => inclus(v, observe[i]));
+  return ecrire(attendu ?? null) === ecrire(observe ?? null);
+}
+
+/** Une tentative observée répond-elle à la tentative attendue ? Seuls les champs cités comptent ; le service avec ou sans module. */
+function tentativeConvient(a, o) {
+  const service = a.service === undefined || o.service === a.service || (!a.service.includes(':') && o.service.split(':').pop() === a.service);
+  return service
+    && (a.operation === undefined || o.operation === a.operation)
+    && (a.body === undefined || inclus(a.body, o.body))
+    && (a.status === undefined || (a.status ?? null) === (o.status ?? null))
+    && (a.timeout === undefined || a.timeout === Boolean(o.timeout))
+    && (a.outcome === undefined || a.outcome === o.outcome);
+}
+
+/**
+ * Tentatives attendues et observées en correspondance exacte (chaque attendue avec une observée distincte,
+ * aucune observée de reste) : recherche d'un couplage, les tentatives attendues pouvant se recouvrir.
+ */
+function couplage(attendues, observees) {
+  if (attendues.length !== observees.length) return false;
+  const prises = new Array(observees.length).fill(false);
+  const placer = (i) => {
+    if (i === attendues.length) return true;
+    for (let j = 0; j < observees.length; j += 1) {
+      if (prises[j] || !tentativeConvient(attendues[i], observees[j])) continue;
+      prises[j] = true;
+      if (placer(i + 1)) return true;
+      prises[j] = false;
+    }
+    return false;
+  };
+  return placer(0);
+}
+
+const decrireTentative = (t) => `${t.service ?? '?'} ${t.operation ?? '?'}${t.status !== undefined ? ` ${t.status}` : ''}${t.timeout ? ' délai dépassé' : ''}${t.outcome ? ` (${t.outcome})` : ''}`;
+
 /** Multiensembles égaux ? (comparaison de listes sans tenir compte de l'ordre) */
 function memesElements(a, b) {
   const [x, y] = [a.map(ecrire).sort(), b.map(ecrire).sort()];
@@ -60,10 +100,13 @@ function memesElements(a, b) {
 export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios }) {
   const fuseau = modele.app.locale?.timezone ?? 'UTC';
   const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
+  // Le journal des appels n'est lu que pour un modèle qui déclare des services : une cible sans appels
+  // sortants n'a pas à servir /api/essai/appels.
+  const avecAppels = Object.keys(modele.services ?? {}).length > 0;
 
   async function jouer(scenario) {
     const noms = new Map();
-    const reperes = { evenements: 0, notifications: 0, echecs: 0 };
+    const reperes = { evenements: 0, notifications: 0, echecs: 0, ...(avecAppels ? { appels: 0 } : {}) };
     const etapes = [];
 
     const appel = (methode, chemin, options) => transport(methode, chemin, options);
@@ -340,7 +383,17 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       let emis = (await nouveaux('evenements')).map((ev) => ev.event);
       if (etape.emit && !refuse) emis = emis.slice(1); // l'événement simulé lui-même n'est pas « émis par l'action »
       const notifies = (await nouveaux('notifications')).map((n) => ({ to: personaDe.get(n.to) ?? n.to, template: n.template }));
-      for (const echec of await nouveaux('echecs')) erreurs.push(`la réaction « ${echec.subscription} » à l'événement ${echec.event} a échoué : ${echec.message}`);
+      for (const echec of await nouveaux('echecs')) {
+        if (echec.timer) erreurs.push(`le minuteur « ${echec.timer} » a échoué : ${echec.message}`);
+        else if (echec.subscription) erreurs.push(`la réaction « ${echec.subscription} » à l'événement ${echec.event} a échoué : ${echec.message}`);
+        else erreurs.push(`l'événement ${echec.event} n'a pas été livré : ${echec.message}`);
+      }
+      // Tentatives d'appel faites pendant l'étape : une tentative failed fait échouer l'étape, sauf si
+      // l'étape porte called (qui doit alors la citer, l'ensemble étant exact).
+      const tentatives = avecAppels ? await nouveaux('appels') : [];
+      if (x.called === undefined) {
+        for (const t of tentatives.filter((y) => y.outcome === 'failed')) erreurs.push(`l'appel ${t.service} ${t.operation} a échoué définitivement (tentative ${t.attempt}, ${t.timeout ? 'délai dépassé' : `réponse ${t.status}`})`);
+      }
 
       if (erreurs.length) return { action, erreurs };
 
@@ -405,11 +458,16 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         erreurs.push(`notifications attendues : ${lister(x.notified)} ; produites : ${lister(notifies)}`);
       }
       if (x.emitted && !memesElements(x.emitted, emis)) erreurs.push(`événements attendus : ${x.emitted.join(', ') || 'aucun'} ; émis : ${emis.join(', ') || 'aucun'}`);
+      if (x.called && !couplage(x.called, tentatives)) {
+        erreurs.push(`tentatives d'appel attendues : ${x.called.map(decrireTentative).join(', ') || 'aucune'} ; faites : ${tentatives.map(decrireTentative).join(', ') || 'aucune'}`);
+      }
       return { action, erreurs };
     }
 
     try {
-      const depart = await exiger('POST', '/api/essai/reinitialiser', { corps: { clock: scenario.at ?? essai.clock ?? undefined, given: scenario.given ?? [] } }, 'mise en place du jeu d\'essai');
+      const corps = { clock: scenario.at ?? essai.clock ?? undefined, given: scenario.given ?? [] };
+      if (scenario.services) corps.services = scenario.services;
+      const depart = await exiger('POST', '/api/essai/reinitialiser', { corps }, 'mise en place du jeu d\'essai');
       for (const [nom, c] of Object.entries(depart.refs ?? {})) noms.set(nom, c);
       for (const journal of Object.keys(reperes)) await nouveaux(journal);
     } catch (e) {

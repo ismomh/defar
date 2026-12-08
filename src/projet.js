@@ -10,7 +10,7 @@ import { pointeur } from './anomalies.js';
  * Charge un projet.
  * @param {string} dossier dossier du projet (contient app.json)
  * @param {{ catalogue?: string, fs?: object }} options catalogue : dossier du catalogue, un sous-dossier
- *   par module ; fs : système de fichiers (existsSync, readFileSync, readdirSync, statSync), par défaut
+ *   par module ; fs : système de fichiers (existsSync, readFileSync, readdirSync, statSync, lstatSync facultatif), par défaut
  *   le disque — l'espace de travail du studio en fournit un en mémoire (voir espace.js).
  * @returns {{ dossier, app, trial, requirements, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, anomalies: Anomalie[] }}
  *   trial : { document (null si invalide), fichier } pour trial.json, ou null s'il est absent ;
@@ -31,6 +31,7 @@ import { pointeur } from './anomalies.js';
  */
 export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const { existsSync, readFileSync, readdirSync, statSync } = fs;
+  const lstatSync = fs.lstatSync ?? statSync; // sans lstatSync (espace en mémoire) : aucun lien possible
   const ajv = ajvPartage();
   const anomalies = [];
   const projet = { dossier, app: null, trial: null, requirements: null, modules: new Map(), catalogueFourni: Boolean(catalogue), anomalies };
@@ -134,13 +135,33 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
 
     // Fichiers annexes (JSON hors des métadonnées : le contrat d'un service, contracts/…), lus une fois
     // pour que le contexte des validateurs et des traducteurs les offre sans accès au disque.
+    // Les liens symboliques sont ignorés (un lien cassé, en boucle ou vers l'extérieur du module ne
+    // fait ni planter le chargement ni lire hors du module) ; un dossier ou un fichier illisible aussi :
+    // le contrat qui y manquerait est alors signalé par le validateur du type (contrat-illisible).
     const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'notifications.json', 'features', 'data', 'implementations']);
     const lireAnnexes = (rep, prefixe) => {
-      for (const nomFichier of readdirSync(rep).sort()) {
+      let noms;
+      try {
+        noms = readdirSync(rep).sort();
+      } catch {
+        return;
+      }
+      for (const nomFichier of noms) {
         if (nomFichier.startsWith('.') || (!prefixe && ANNEXES_EXCLUES.has(nomFichier))) continue;
         const chemin = join(rep, nomFichier);
-        if (statSync(chemin).isDirectory()) lireAnnexes(chemin, `${prefixe}${nomFichier}/`);
-        else if (nomFichier.endsWith('.json')) charge.annexes[`${prefixe}${nomFichier}`] = readFileSync(chemin, 'utf8');
+        let info;
+        try {
+          info = lstatSync(chemin);
+        } catch {
+          continue;
+        }
+        if (info.isSymbolicLink?.()) continue;
+        if (info.isDirectory()) lireAnnexes(chemin, `${prefixe}${nomFichier}/`);
+        else if (nomFichier.endsWith('.json')) {
+          try {
+            charge.annexes[`${prefixe}${nomFichier}`] = readFileSync(chemin, 'utf8');
+          } catch { /* illisible : ignoré */ }
+        }
       }
     };
     charge.annexes = {};

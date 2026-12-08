@@ -486,5 +486,8 @@ export function documentOpenApi(meta, apis, { essai = false } = {}) {
 export function openApiPour(moteur, session, meta) {
   const fonctionnalites = moteur.fonctionnalitesDe(session);
   const apis = Object.entries(moteur.modele.features).filter(([ref]) => fonctionnalites.has(ref)).flatMap(([, f]) => f.api ?? []);
-  return documentOpenApi(meta, apis, { essai: moteur.modeEssai });
+  // Une transition réservée au système (system: true) n'est déclenchable par aucun utilisateur : elle n'est pas décrite.
+  const systeme = (ref, id) => Boolean(moteur.transitions.get(ref)?.get(id)?.t.system);
+  const utiles = { ...meta, workflows: meta.workflows.map((w) => ({ ...w, transitions: w.transitions.filter((t) => !systeme(w.entity, t.id)) })) };
+  return documentOpenApi(utiles, apis, { essai: moteur.modeEssai });
 }

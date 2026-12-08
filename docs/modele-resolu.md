@@ -389,7 +389,7 @@ Chaque élément d'une fonctionnalité est aiguillé par le **module qui fournit
     "label": "Classer les dossiers périmés", "description": "…",
     "schedule": { "frequency": "daily", "at": "02:00" },
     "emit": "dossiers:DossierPerime", "forEach": { "entity": "dossiers:Dossier", "filter": "dossiers:dossiersPerimes" },
-    "fingerprint": "sha256:dc36…",
+    "fingerprint": "sha256:03a0…",
     "origin": { "type": "planification:job", "version": 1, "element": "dossiers:suivre-dossiers/classement" } }
 ]
 ```
@@ -398,7 +398,7 @@ Chaque élément d'une fonctionnalité est aiguillé par le **module qui fournit
 
 - `schedule.frequency` : `daily` (avec `at`, `HH:MM`), `weekly` (`day` de 1 = lundi à 7, `at`), `monthly` (`day` de 1 à 28, ou −1 pour le dernier jour, `at`) ou `interval` (`every` parmi `PT5M`, `PT10M`, `PT15M`, `PT20M`, `PT30M`, `PT1H`, `PT2H`, `PT3H`, `PT4H`, `PT6H`, `PT8H`, `PT12H`). Heures locales, dans `app.locale.timezone`.
 - `emit` : événement du module émis à chaque échéance ; sans `forEach`, une fois (événement sans entité, charge utile vide) ; avec `forEach`, une fois par enregistrement vivant de `entity` retenu par la règle `filter`.
-- `fingerprint` : `sha256:` de `{ schedule, emit, forEach }` en JSON canonique (clés triées, sans espace). Une cible compare l'empreinte de la ligne d'état du minuteur à celle du modèle : changée, l'état est réinitialisé sans exécution.
+- `fingerprint` : `sha256:` de `{ schedule, emit, forEach, timezone }` en JSON canonique (clés triées, sans espace, clés absentes omises). `timezone` est `app.locale.timezone` pour une heure locale (`daily`, `weekly`, `monthly`) ; il est omis pour `interval`, compté en UTC. Une cible compare l'empreinte de la ligne d'état du minuteur à celle du modèle : changée (périodicité, événement, `forEach` ou fuseau d'une heure locale), l'état est réinitialisé sans exécution. Sans le fuseau, un `daily 02:00` passé de Paris à Dakar s'exécuterait deux fois la même nuit.
 - L'identifiant `id` est la clé de l'état persistant du minuteur. La sémantique (échéances, une exécution par échéance, échecs) est décrite par [`conception-primitives.md`](conception-primitives.md), section 7, en attendant [`execution.md`](execution.md).
 
 ### `services`
