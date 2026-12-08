@@ -82,6 +82,11 @@
                 {
                   "table": {
                     "relation": "visiteurs",
+                    "roles": [
+                      "demandeur",
+                      "valideur",
+                      "traitant"
+                    ],
                     "bind": [
                       "nomComplet",
                       "organisme",

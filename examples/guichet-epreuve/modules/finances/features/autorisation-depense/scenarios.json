@@ -125,6 +125,7 @@
     {
       "id": "sous-le-seuil",
       "label": "Sous le seuil, la validation du chef suffit ; une autorisation sans ligne ne peut pas être soumise",
+      "holdout": true,
       "steps": [
         {
           "as": "agent-sud-2",

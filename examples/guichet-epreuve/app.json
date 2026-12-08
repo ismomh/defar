@@ -42,7 +42,7 @@
   "roles": {
     "agent": {
       "label": "Agent",
-      "description": "Tout agent consulte le catalogue des formulaires, sa fiche et son spécimen, et saisit ses demandes dans les six familles.",
+      "description": "Tout agent consulte le catalogue des formulaires, sa fiche, son spécimen et l'annuaire (sans les adresses électroniques), et saisit ses demandes dans les six familles.",
       "includes": [
         "guichet:usager",
         "personnel:demandeur",
@@ -50,7 +50,8 @@
         "finances:demandeur",
         "acces:demandeur",
         "moyens:demandeur",
-        "monetique:demandeur"
+        "monetique:demandeur",
+        "rh-socle:lecteur"
       ]
     },
     "agent-site-nord": {

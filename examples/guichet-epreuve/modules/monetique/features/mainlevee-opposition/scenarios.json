@@ -1,0 +1,56 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "mainlevee-refusee-par-le-controle",
+      "label": "Une mainlevée validée par le chef du Site Nord est refusée, motif à l'appui, par le Service contrôle",
+      "steps": [
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "mainlevee-opposition-agent-nord-2-soumise",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-controle",
+              "controleur-1"
+            ]
+          }
+        },
+        {
+          "as": "controleur-1",
+          "transition": "refuser",
+          "on": "mainlevee-opposition-agent-nord-2-soumise",
+          "with": {
+            "motifRefus": "La carte a été signalée compromise : une nouvelle carte est nécessaire."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "opposition-future",
+      "label": "Une mainlevée d'une opposition datée dans le futur est refusée",
+      "steps": [
+        {
+          "as": "agent-sud-2",
+          "create": "MainleveeOpposition",
+          "with": {
+            "referenceCarte": "CARTE-0233",
+            "dateOpposition": "2027-02-01",
+            "motifMainlevee": "CARTE_RETROUVEE"
+          },
+          "expect": {
+            "refused": "expr"
+          }
+        }
+      ]
+    }
+  ]
+}

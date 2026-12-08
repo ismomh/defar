@@ -1,0 +1,201 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui saisit et suit ses propres demandes de la famille Moyens.",
+      "features": [
+        "expedition-courrier",
+        "demande-impression",
+        "demande-photocopie",
+        "vol-hotel",
+        "demande-intervention",
+        "coordination-deplacements"
+      ],
+      "entities": {
+        "ExpeditionCourrier": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesExpeditionCourrier"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read",
+            "referenceEnvoi": "read"
+          }
+        },
+        "DemandeImpression": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesDemandeImpression"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "DemandePhotocopie": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesDemandePhotocopie"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "ReservationVolHotel": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesReservationVolHotel"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read",
+            "referenceReservation": "read"
+          }
+        },
+        "DemandeIntervention": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesDemandeIntervention"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "CoordinationDeplacement": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesCoordinationDeplacement"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        }
+      }
+    },
+    "valideur": {
+      "label": "Chef valideur",
+      "description": "Chef du demandeur : valide ou refuse en premier niveau les demandes qui attendent sa décision.",
+      "features": [
+        "expedition-courrier",
+        "demande-impression",
+        "demande-photocopie",
+        "vol-hotel",
+        "demande-intervention",
+        "coordination-deplacements"
+      ],
+      "entities": {
+        "ExpeditionCourrier": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderExpeditionCourrier"
+          }
+        },
+        "DemandeImpression": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDemandeImpression"
+          }
+        },
+        "DemandePhotocopie": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDemandePhotocopie"
+          }
+        },
+        "ReservationVolHotel": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderReservationVolHotel"
+          }
+        },
+        "DemandeIntervention": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDemandeIntervention"
+          }
+        },
+        "CoordinationDeplacement": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderCoordinationDeplacement"
+          }
+        }
+      }
+    },
+    "traitant": {
+      "label": "Agent traitant du Service logistique et moyens",
+      "description": "Agent du Service logistique et moyens ou d'une antenne logistique : prend en charge, traite ou rejette les demandes validées. Il voit toutes les demandes transmises, quel que soit le site (pas de cloisonnement par structure avant le chantier 4).",
+      "features": [
+        "expedition-courrier",
+        "demande-impression",
+        "demande-photocopie",
+        "vol-hotel",
+        "demande-intervention",
+        "coordination-deplacements"
+      ],
+      "entities": {
+        "ExpeditionCourrier": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesExpeditionCourrier"
+          }
+        },
+        "DemandeImpression": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesDemandeImpression"
+          }
+        },
+        "DemandePhotocopie": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesDemandePhotocopie"
+          }
+        },
+        "ReservationVolHotel": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesReservationVolHotel"
+          }
+        },
+        "DemandeIntervention": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesDemandeIntervention"
+          }
+        },
+        "CoordinationDeplacement": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesCoordinationDeplacement"
+          }
+        }
+      }
+    },
+    "lecteur": {
+      "label": "Lecteur (pilotage)",
+      "description": "Suit toutes les demandes de la famille Moyens, en lecture.",
+      "features": [
+        "expedition-courrier",
+        "demande-impression",
+        "demande-photocopie",
+        "vol-hotel",
+        "demande-intervention",
+        "coordination-deplacements"
+      ],
+      "entities": {
+        "ExpeditionCourrier": "read",
+        "DemandeImpression": "read",
+        "DemandePhotocopie": "read",
+        "ReservationVolHotel": "read",
+        "DemandeIntervention": "read",
+        "CoordinationDeplacement": "read"
+      }
+    }
+  }
+}

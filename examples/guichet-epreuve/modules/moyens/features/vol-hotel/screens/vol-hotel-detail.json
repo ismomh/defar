@@ -1,0 +1,286 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "vol-hotel-detail",
+  "title": "Réservation de vol et d'hôtel",
+  "template": "form",
+  "entity": "ReservationVolHotel",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Moyens",
+          "Vol et hôtel",
+          "Réservation de vol et d'hôtel"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Réservation de vol et d'hôtel",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepper": {
+        "steps": [
+          "Brouillon",
+          "Soumise",
+          "Validée",
+          "En cours",
+          "Traitée"
+        ],
+        "current": 1
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Demande",
+              "active": true,
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "demandeur"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fiche"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "fiche.fonction"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fiche.poste"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fiche.site"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fiche.dateEmbauche"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "objetMission"
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "lieuDepart"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "lieuDestination"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateAller"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateRetour"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "nombreNuits"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "classe"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "hebergement"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "preferences",
+                    "rows": 3
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motif",
+                    "rows": 2
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "piece"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Suivi",
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateSoumission"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "agentTraitant"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateTraitement"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "referenceReservation"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "observations",
+                    "rows": 3
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motifRefus",
+                    "rows": 2
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "operation": "delete",
+              "content": "Supprimer"
+            }
+          },
+          {
+            "button": {
+              "operation": "save",
+              "content": "Enregistrer"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "soumettre",
+              "content": "Soumettre"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "transition": "annuler",
+              "content": "Annuler"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "valider",
+              "content": "Valider"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "transition": "refuser",
+              "content": "Refuser"
+            }
+          },
+          {
+            "button": {
+              "transition": "prendre-en-charge",
+              "content": "Prendre en charge"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "traiter",
+              "content": "Clore le traitement"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "transition": "rejeter",
+              "content": "Rejeter"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

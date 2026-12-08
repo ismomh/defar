@@ -1,0 +1,70 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "assistance-refusee-par-le-chef",
+      "label": "Le chef du Site Est refuse une demande d'assistance en la motivant ; le Service cartes ne voit toujours que ses deux demandes transmises",
+      "steps": [
+        {
+          "as": "chef-site-est",
+          "transition": "refuser",
+          "on": "assistance-monetique-agent-est-2-soumise",
+          "with": {
+            "motifRefus": "Panne déjà signalée par la logistique du Site Est."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        },
+        {
+          "as": "agent-cartes-1",
+          "list": "AssistanceMonetique",
+          "filter": "transmisesAssistanceMonetique",
+          "expect": {
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "reference-carte-exigee",
+      "label": "Une carte bloquée sans référence de carte est refusée ; un terminal en panne s'en passe",
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "AssistanceMonetique",
+          "with": {
+            "typeIncident": "CARTE_BLOQUEE",
+            "dateIncident": "2027-01-03",
+            "description": "Carte refusée au portique."
+          },
+          "expect": {
+            "refused": "requiredIf"
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "create": "AssistanceMonetique",
+          "with": {
+            "typeIncident": "TERMINAL_EN_PANNE",
+            "emplacementTerminal": "Bâtiment B, hall",
+            "dateIncident": "2027-01-03",
+            "description": "L'écran du terminal reste noir."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            },
+            "can": [
+              "soumettre",
+              "annuler"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "OppositionCarte",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "opposition-carte-agent-nord-1-soumise",
+      "demandeur": "AG-NORD-1",
+      "referenceCarte": "CARTE-0101",
+      "motifOpposition": "PERTE",
+      "dateConstat": "2026-12-28",
+      "heureConstat": "18:30",
+      "declarationAutorite": false,
+      "motif": "Carte de paiement interne perdue lors du trajet de retour.",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-28"
+    },
+    {
+      "_ref": "opposition-carte-agent-sud-2-traitee",
+      "demandeur": "AG-SUD-2",
+      "referenceCarte": "CARTE-0233",
+      "motifOpposition": "PERTE",
+      "dateConstat": "2026-12-09",
+      "heureConstat": "12:15",
+      "declarationAutorite": false,
+      "motif": "Carte de restauration perdue au Site Sud.",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-09",
+      "agentTraitant": "AC-1",
+      "observations": "Carte CARTE-0233 opposée ; nouvelle carte à demander.",
+      "dateTraitement": "2026-12-09"
+    },
+    {
+      "_ref": "opposition-carte-agent-est-1-en-cours",
+      "demandeur": "AG-EST-1",
+      "referenceCarte": "CARTE-0342",
+      "motifOpposition": "COMPROMISSION",
+      "dateConstat": "2026-12-19",
+      "heureConstat": "09:45",
+      "declarationAutorite": false,
+      "motif": "Code confidentiel saisi à la vue de tiers.",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-19",
+      "agentTraitant": "CH-CART",
+      "observations": "Opposition en cours de saisie."
+    }
+  ]
+}

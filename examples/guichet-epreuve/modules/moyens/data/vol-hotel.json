@@ -1,0 +1,80 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "ReservationVolHotel",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "vol-hotel-agent-sud-2-soumise",
+      "demandeur": "AG-SUD-2",
+      "fiche": {
+        "ref": "fiche-agent-sud-2"
+      },
+      "objetMission": "Formation interne au Site Est",
+      "lieuDepart": "Ville B",
+      "lieuDestination": "Ville A",
+      "dateAller": "2027-01-18",
+      "dateRetour": "2027-01-21",
+      "classe": "ECONOMIQUE",
+      "hebergement": true,
+      "preferences": "Vol du matin si possible.",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-22"
+    },
+    {
+      "_ref": "vol-hotel-chef-site-nord-validee",
+      "demandeur": "CH-NORD",
+      "fiche": {
+        "ref": "fiche-chef-site-nord"
+      },
+      "objetMission": "Réunion des chefs de site",
+      "lieuDepart": "Ville C",
+      "lieuDestination": "Ville A",
+      "dateAller": "2027-01-25",
+      "dateRetour": "2027-01-26",
+      "classe": "ECONOMIQUE",
+      "hebergement": true,
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-17"
+    },
+    {
+      "_ref": "vol-hotel-agent-est-2-traitee",
+      "demandeur": "AG-EST-2",
+      "fiche": {
+        "ref": "fiche-agent-est-2"
+      },
+      "objetMission": "Audit de l'antenne du Site Sud",
+      "lieuDepart": "Ville A",
+      "lieuDestination": "Ville B",
+      "dateAller": "2026-12-14",
+      "dateRetour": "2026-12-16",
+      "classe": "ECONOMIQUE",
+      "hebergement": true,
+      "referenceReservation": "RES-FICTIF-0007",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-02",
+      "agentTraitant": "AL-1",
+      "observations": "Billets et hôtel réservés, confirmation envoyée.",
+      "dateTraitement": "2026-12-07"
+    },
+    {
+      "_ref": "vol-hotel-directeur-2-refusee",
+      "demandeur": "DIR-2",
+      "fiche": {
+        "ref": "fiche-directeur-2"
+      },
+      "objetMission": "Séminaire de l'Organisme B",
+      "lieuDepart": "Ville A",
+      "lieuDestination": "Ville D",
+      "dateAller": "2026-12-20",
+      "dateRetour": "2026-12-22",
+      "classe": "AFFAIRES",
+      "hebergement": true,
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-08",
+      "agentTraitant": "CH-LOGI",
+      "observations": "Plus de place disponible à ces dates.",
+      "motifRefus": "Aucune place disponible sur les vols de ces dates : merci de proposer d'autres dates.",
+      "dateTraitement": "2026-12-15"
+    }
+  ]
+}

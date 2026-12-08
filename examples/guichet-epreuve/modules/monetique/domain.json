@@ -1,0 +1,733 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise à validation"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée par le chef"
+        },
+        {
+          "code": "EN_COURS",
+          "label": "En cours de traitement"
+        },
+        {
+          "code": "TRAITEE",
+          "label": "Traitée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    },
+    "TypeIncident": {
+      "label": "Type d'incident monétique",
+      "values": [
+        {
+          "code": "CARTE_BLOQUEE",
+          "label": "Carte bloquée"
+        },
+        {
+          "code": "CODE_OUBLIE",
+          "label": "Code confidentiel oublié"
+        },
+        {
+          "code": "TERMINAL_EN_PANNE",
+          "label": "Terminal de paiement en panne"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre incident"
+        }
+      ]
+    },
+    "TypeCarte": {
+      "label": "Type de carte",
+      "values": [
+        {
+          "code": "ACCES",
+          "label": "Carte d'accès"
+        },
+        {
+          "code": "PAIEMENT_INTERNE",
+          "label": "Carte de paiement interne"
+        },
+        {
+          "code": "RESTAURATION",
+          "label": "Carte de restauration"
+        }
+      ]
+    },
+    "MotifOpposition": {
+      "label": "Motif d'opposition",
+      "values": [
+        {
+          "code": "PERTE",
+          "label": "Perte"
+        },
+        {
+          "code": "VOL",
+          "label": "Vol"
+        },
+        {
+          "code": "COMPROMISSION",
+          "label": "Compromission (code ou données divulgués)"
+        }
+      ]
+    },
+    "MotifMainlevee": {
+      "label": "Motif de mainlevée",
+      "values": [
+        {
+          "code": "CARTE_RETROUVEE",
+          "label": "Carte retrouvée"
+        },
+        {
+          "code": "ERREUR_DECLARATION",
+          "label": "Opposition déclarée par erreur"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "AssistanceMonetique": {
+      "label": {
+        "singular": "Demande d'assistance monétique",
+        "plural": "Demandes d'assistance monétique"
+      },
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Assistance monétique et demandeur.",
+            "expr": {
+              "cat": [
+                "Assistance monétique — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "typeIncident": {
+          "type": "enum",
+          "enum": "TypeIncident",
+          "required": true,
+          "label": "Type d'incident"
+        },
+        "referenceCarte": {
+          "type": "text",
+          "maxLength": 10,
+          "pattern": "^CARTE-[0-9]{4}$",
+          "label": "Référence de la carte",
+          "help": "Référence imprimée au dos de la carte, au format CARTE-0001."
+        },
+        "emplacementTerminal": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Emplacement du terminal",
+          "help": "Par exemple : Bâtiment B, restaurant, caisse 2."
+        },
+        "dateIncident": {
+          "type": "date",
+          "required": true,
+          "label": "Date de l'incident"
+        },
+        "description": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "required": true,
+          "label": "Description de l'incident"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "referenceCarte",
+          "when": {
+            "!=": [
+              {
+                "var": "typeIncident"
+              },
+              "TERMINAL_EN_PANNE"
+            ]
+          },
+          "message": "La référence de la carte est obligatoire, sauf pour un terminal en panne"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "emplacementTerminal",
+          "when": {
+            "==": [
+              {
+                "var": "typeIncident"
+              },
+              "TERMINAL_EN_PANNE"
+            ]
+          },
+          "message": "Pour un terminal en panne, l'emplacement du terminal est obligatoire"
+        }
+      ]
+    },
+    "PersonnalisationCartes": {
+      "label": {
+        "singular": "Demande de personnalisation de cartes",
+        "plural": "Demandes de personnalisation de cartes"
+      },
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif",
+          "required": true
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Personnalisation de cartes et demandeur.",
+            "expr": {
+              "cat": [
+                "Personnalisation de cartes — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "dateSouhaitee": {
+          "type": "date",
+          "required": true,
+          "label": "Date de remise souhaitée"
+        },
+        "nombreCartes": {
+          "type": "integer",
+          "label": "Nombre de cartes",
+          "computed": {
+            "description": "Nombre de cartes à personnaliser.",
+            "expr": {
+              "reduce": [
+                {
+                  "var": "cartes"
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    1
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        },
+        "cartes": {
+          "kind": "oneToMany",
+          "target": "CartePersonnalisee",
+          "composition": true,
+          "label": "Cartes à personnaliser"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "CartePersonnalisee": {
+      "label": {
+        "singular": "Carte à personnaliser",
+        "plural": "Cartes à personnaliser"
+      },
+      "display": "libelleImprime",
+      "attributes": {
+        "typeCarte": {
+          "type": "enum",
+          "enum": "TypeCarte",
+          "required": true,
+          "label": "Type de carte"
+        },
+        "libelleImprime": {
+          "type": "text",
+          "maxLength": 26,
+          "required": true,
+          "label": "Libellé imprimé",
+          "help": "Nom tel qu'il sera imprimé sur la carte (26 caractères au plus)."
+        }
+      },
+      "relations": {
+        "titulaire": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "label": "Titulaire"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "OppositionCarte": {
+      "label": {
+        "singular": "Mise en opposition d'une carte",
+        "plural": "Mises en opposition de cartes"
+      },
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Opposition de carte et demandeur.",
+            "expr": {
+              "cat": [
+                "Opposition de carte — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "referenceCarte": {
+          "type": "text",
+          "maxLength": 10,
+          "pattern": "^CARTE-[0-9]{4}$",
+          "label": "Référence de la carte",
+          "help": "Référence imprimée au dos de la carte, au format CARTE-0001.",
+          "required": true
+        },
+        "motifOpposition": {
+          "type": "enum",
+          "enum": "MotifOpposition",
+          "required": true,
+          "label": "Motif de l'opposition"
+        },
+        "dateConstat": {
+          "type": "date",
+          "required": true,
+          "label": "Date du constat"
+        },
+        "heureConstat": {
+          "type": "time",
+          "label": "Heure du constat"
+        },
+        "declarationAutorite": {
+          "type": "boolean",
+          "default": false,
+          "label": "Vol déclaré aux autorités",
+          "help": "Obligatoire en cas de vol : joindre le récépissé de déclaration en pièce justificative."
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "piece",
+          "when": {
+            "==": [
+              {
+                "var": "motifOpposition"
+              },
+              "VOL"
+            ]
+          },
+          "message": "En cas de vol, le récépissé de déclaration doit être joint"
+        }
+      ]
+    },
+    "MainleveeOpposition": {
+      "label": {
+        "singular": "Mainlevée d'opposition",
+        "plural": "Mainlevées d'opposition"
+      },
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Mainlevée d'opposition et demandeur.",
+            "expr": {
+              "cat": [
+                "Mainlevée d'opposition — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "referenceCarte": {
+          "type": "text",
+          "maxLength": 10,
+          "pattern": "^CARTE-[0-9]{4}$",
+          "label": "Référence de la carte",
+          "help": "Référence imprimée au dos de la carte, au format CARTE-0001.",
+          "required": true
+        },
+        "dateOpposition": {
+          "type": "date",
+          "required": true,
+          "label": "Date de l'opposition"
+        },
+        "motifMainlevee": {
+          "type": "enum",
+          "enum": "MotifMainlevee",
+          "required": true,
+          "label": "Motif de la mainlevée"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "L'opposition à lever n'est pas datée dans le futur.",
+          "expr": {
+            "<=": [
+              {
+                "var": "dateOpposition"
+              },
+              {
+                "today": []
+              }
+            ]
+          },
+          "message": "La date de l'opposition ne peut pas être postérieure à aujourd'hui"
+        }
+      ]
+    }
+  }
+}

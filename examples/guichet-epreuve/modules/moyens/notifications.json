@@ -1,0 +1,125 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "expedition-courrier-traitee": {
+      "label": "Expédition de courrier : demande traitée",
+      "entity": "ExpeditionCourrier",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "expedition-courrier-detail"
+    },
+    "expedition-courrier-rejetee": {
+      "label": "Expédition de courrier : demande rejetée",
+      "entity": "ExpeditionCourrier",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "expedition-courrier-detail"
+    },
+    "demande-impression-traitee": {
+      "label": "Demande d'impression : demande traitée",
+      "entity": "DemandeImpression",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "demande-impression-detail"
+    },
+    "demande-impression-rejetee": {
+      "label": "Demande d'impression : demande rejetée",
+      "entity": "DemandeImpression",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "demande-impression-detail"
+    },
+    "demande-photocopie-traitee": {
+      "label": "Demande de photocopie : demande traitée",
+      "entity": "DemandePhotocopie",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "demande-photocopie-detail"
+    },
+    "demande-photocopie-rejetee": {
+      "label": "Demande de photocopie : demande rejetée",
+      "entity": "DemandePhotocopie",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "demande-photocopie-detail"
+    },
+    "vol-hotel-traitee": {
+      "label": "Vol et hôtel : demande traitée",
+      "entity": "ReservationVolHotel",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "vol-hotel-detail"
+    },
+    "vol-hotel-rejetee": {
+      "label": "Vol et hôtel : demande rejetée",
+      "entity": "ReservationVolHotel",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "vol-hotel-detail"
+    },
+    "demande-intervention-traitee": {
+      "label": "Demande d'intervention : demande traitée",
+      "entity": "DemandeIntervention",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "demande-intervention-detail"
+    },
+    "demande-intervention-rejetee": {
+      "label": "Demande d'intervention : demande rejetée",
+      "entity": "DemandeIntervention",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "demande-intervention-detail"
+    },
+    "coordination-deplacements-traitee": {
+      "label": "Coordination des déplacements : demande traitée",
+      "entity": "CoordinationDeplacement",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "coordination-deplacements-detail"
+    },
+    "coordination-deplacements-rejetee": {
+      "label": "Coordination des déplacements : demande rejetée",
+      "entity": "CoordinationDeplacement",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "coordination-deplacements-detail"
+    }
+  }
+}

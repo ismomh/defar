@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "sans-fichier",
+      "label": "Une demande d'impression ne peut pas être soumise sans le fichier à imprimer",
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "read": "demande-impression-agent-nord-1-brouillon",
+          "expect": {
+            "values": {
+              "totalPages": 60,
+              "couleur": false
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "demande-impression-agent-nord-1-brouillon",
+          "expect": {
+            "refused": "required"
+          }
+        }
+      ]
+    }
+  ]
+}

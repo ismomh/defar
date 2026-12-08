@@ -1,0 +1,218 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "expedition-courrier-detail",
+  "title": "Demande d'expédition de courrier",
+  "template": "form",
+  "entity": "ExpeditionCourrier",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Moyens",
+          "Expédition de courrier",
+          "Demande d'expédition de courrier"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demande d'expédition de courrier",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepper": {
+        "steps": [
+          "Brouillon",
+          "Soumise",
+          "Validée",
+          "En cours",
+          "Traitée"
+        ],
+        "current": 1
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Demande",
+              "active": true,
+              "content": [
+                {
+                  "field": {
+                    "bind": "demandeur"
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "modeEnvoi"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateSouhaitee"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "nombrePlis"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "table": {
+                    "relation": "plis",
+                    "bind": [
+                      "destinataire",
+                      "adresse",
+                      "poidsGrammes",
+                      "nombrePieces"
+                    ],
+                    "empty": "Aucun pli"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motif",
+                    "rows": 2
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "piece"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Suivi",
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateSoumission"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "agentTraitant"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateTraitement"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "referenceEnvoi"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "observations",
+                    "rows": 3
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motifRefus",
+                    "rows": 2
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "operation": "delete",
+              "content": "Supprimer"
+            }
+          },
+          {
+            "button": {
+              "operation": "save",
+              "content": "Enregistrer"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "soumettre",
+              "content": "Soumettre"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "transition": "annuler",
+              "content": "Annuler"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "valider",
+              "content": "Valider"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "transition": "refuser",
+              "content": "Refuser"
+            }
+          },
+          {
+            "button": {
+              "transition": "prendre-en-charge",
+              "content": "Prendre en charge"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "traiter",
+              "content": "Clore le traitement"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "transition": "rejeter",
+              "content": "Rejeter"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

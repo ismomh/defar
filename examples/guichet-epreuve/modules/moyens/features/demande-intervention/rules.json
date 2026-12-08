@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesDemandeIntervention": {
+      "label": "Mes demandes d'intervention",
+      "usage": "filter",
+      "entity": "DemandeIntervention",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderDemandeIntervention": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "DemandeIntervention",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesDemandeIntervention": {
+      "label": "Transmises au Service logistique et moyens",
+      "usage": "filter",
+      "entity": "DemandeIntervention",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefDemandeIntervention": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "DemandeIntervention",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

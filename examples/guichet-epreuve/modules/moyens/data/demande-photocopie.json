@@ -1,0 +1,52 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DemandePhotocopie",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "demande-photocopie-agent-nord-1-soumise",
+      "demandeur": "AG-NORD-1",
+      "nombreExemplaires": 15,
+      "nombrePages": 8,
+      "rectoVerso": true,
+      "dateSouhaitee": "2027-01-07",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-23"
+    },
+    {
+      "_ref": "demande-photocopie-agent-sud-1-en-cours",
+      "demandeur": "AG-SUD-1",
+      "nombreExemplaires": 5,
+      "nombrePages": 60,
+      "rectoVerso": true,
+      "reliure": true,
+      "dateSouhaitee": "2026-12-30",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-16",
+      "agentTraitant": "AL-SUD",
+      "observations": "Originaux reçus à l'atelier, reliure en cours."
+    },
+    {
+      "_ref": "demande-photocopie-chef-personnel-refusee",
+      "demandeur": "CH-PERS",
+      "nombreExemplaires": 200,
+      "nombrePages": 30,
+      "dateSouhaitee": "2026-12-19",
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-11",
+      "motifRefus": "Volume trop important : passer par une demande d'impression avec le fichier."
+    },
+    {
+      "_ref": "demande-photocopie-agent-est-1-traitee",
+      "demandeur": "AG-EST-1",
+      "nombreExemplaires": 3,
+      "nombrePages": 4,
+      "dateSouhaitee": "2026-12-09",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-03",
+      "agentTraitant": "AL-EST",
+      "observations": "Copies remises au demandeur.",
+      "dateTraitement": "2026-12-05"
+    }
+  ]
+}

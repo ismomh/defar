@@ -1,0 +1,256 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesCoordinationDeplacement": {
+      "label": "Mes coordinations des déplacements",
+      "usage": "filter",
+      "entity": "CoordinationDeplacement",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderCoordinationDeplacement": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "CoordinationDeplacement",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesCoordinationDeplacement": {
+      "label": "Transmises au Service logistique et moyens",
+      "usage": "filter",
+      "entity": "CoordinationDeplacement",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefCoordinationDeplacement": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "CoordinationDeplacement",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "etapesDansLaPeriodeCoordinationDeplacement": {
+      "label": "Étapes comprises dans la période de la mission",
+      "usage": "validation",
+      "entity": "CoordinationDeplacement",
+      "description": "Chaque étape du déplacement tombe entre le début et la fin de la mission : la plus ancienne date d'étape n'est pas antérieure au début, la plus récente n'est pas postérieure à la fin.",
+      "expr": {
+        "or": [
+          {
+            "!": [
+              {
+                "reduce": [
+                  {
+                    "map": [
+                      {
+                        "var": "etapes"
+                      },
+                      {
+                        "var": "dateEtape"
+                      }
+                    ]
+                  },
+                  {
+                    "if": [
+                      {
+                        "or": [
+                          {
+                            "!": [
+                              {
+                                "var": "accumulator"
+                              }
+                            ]
+                          },
+                          {
+                            "<": [
+                              {
+                                "var": "current"
+                              },
+                              {
+                                "var": "accumulator"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "var": "current"
+                      },
+                      {
+                        "var": "accumulator"
+                      }
+                    ]
+                  },
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "var": "dateDebut"
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "var": "dateFin"
+              }
+            ]
+          },
+          {
+            "and": [
+              {
+                ">=": [
+                  {
+                    "reduce": [
+                      {
+                        "map": [
+                          {
+                            "var": "etapes"
+                          },
+                          {
+                            "var": "dateEtape"
+                          }
+                        ]
+                      },
+                      {
+                        "if": [
+                          {
+                            "or": [
+                              {
+                                "!": [
+                                  {
+                                    "var": "accumulator"
+                                  }
+                                ]
+                              },
+                              {
+                                "<": [
+                                  {
+                                    "var": "current"
+                                  },
+                                  {
+                                    "var": "accumulator"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "current"
+                          },
+                          {
+                            "var": "accumulator"
+                          }
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              },
+              {
+                "<=": [
+                  {
+                    "reduce": [
+                      {
+                        "map": [
+                          {
+                            "var": "etapes"
+                          },
+                          {
+                            "var": "dateEtape"
+                          }
+                        ]
+                      },
+                      {
+                        "if": [
+                          {
+                            "or": [
+                              {
+                                "!": [
+                                  {
+                                    "var": "accumulator"
+                                  }
+                                ]
+                              },
+                              {
+                                ">": [
+                                  {
+                                    "var": "current"
+                                  },
+                                  {
+                                    "var": "accumulator"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "current"
+                          },
+                          {
+                            "var": "accumulator"
+                          }
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "var": "dateFin"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "message": "Chaque étape doit tomber entre le début et la fin de la mission"
+    }
+  }
+}

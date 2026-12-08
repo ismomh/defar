@@ -1,0 +1,58 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DemandeIntervention",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "demande-intervention-agent-nord-2-soumise",
+      "demandeur": "AG-NORD-2",
+      "site": "NORD",
+      "local": "Bâtiment B, bureau 12",
+      "nature": "CLIMATISATION",
+      "urgence": "URGENTE",
+      "description": "La climatisation du bureau ne fonctionne plus.",
+      "motif": "Bureau partagé par quatre agents, température excessive.",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-23"
+    },
+    {
+      "_ref": "demande-intervention-agent-sud-1-validee",
+      "demandeur": "AG-SUD-1",
+      "site": "SUD",
+      "local": "Bâtiment A, salle de réunion 2",
+      "nature": "MOBILIER",
+      "urgence": "NORMALE",
+      "description": "Remplacer trois chaises cassées.",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-14"
+    },
+    {
+      "_ref": "demande-intervention-agent-est-1-en-cours",
+      "demandeur": "AG-EST-1",
+      "site": "EST",
+      "local": "Bâtiment C, sanitaires du 1er étage",
+      "nature": "PLOMBERIE",
+      "urgence": "NORMALE",
+      "description": "Fuite d'eau sous un lavabo.",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-10",
+      "agentTraitant": "AL-EST",
+      "observations": "Plombier prévenu, intervention planifiée."
+    },
+    {
+      "_ref": "demande-intervention-chef-sante-traitee",
+      "demandeur": "CH-SANTE",
+      "site": "EST",
+      "local": "Bâtiment C, infirmerie",
+      "nature": "ELECTRICITE",
+      "urgence": "URGENTE",
+      "description": "Prise électrique hors service à l'infirmerie.",
+      "motif": "Matériel médical à brancher.",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-01",
+      "agentTraitant": "AL-1",
+      "observations": "Prise remplacée.",
+      "dateTraitement": "2026-12-02"
+    }
+  ]
+}

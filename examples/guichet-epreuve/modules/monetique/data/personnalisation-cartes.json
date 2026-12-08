@@ -1,0 +1,91 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "PersonnalisationCartes",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "personnalisation-cartes-agent-nord-1-soumise",
+      "demandeur": "AG-NORD-1",
+      "fiche": {
+        "ref": "fiche-agent-nord-1"
+      },
+      "dateSouhaitee": "2027-01-18",
+      "motif": "Arrivée d'un agent à l'antenne du Site Nord : cartes d'accès et de restauration.",
+      "cartes": [
+        {
+          "titulaire": "AG-NORD-2",
+          "typeCarte": "ACCES",
+          "libelleImprime": "AGENT NORD 2"
+        },
+        {
+          "titulaire": "AG-NORD-2",
+          "typeCarte": "RESTAURATION",
+          "libelleImprime": "AGENT NORD 2"
+        }
+      ],
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-22"
+    },
+    {
+      "_ref": "personnalisation-cartes-agent-sud-1-brouillon",
+      "demandeur": "AG-SUD-1",
+      "fiche": {
+        "ref": "fiche-agent-sud-1"
+      },
+      "dateSouhaitee": "2027-01-25",
+      "motif": "Remplacement de la carte de paiement interne usée.",
+      "cartes": [
+        {
+          "titulaire": "AG-SUD-1",
+          "typeCarte": "PAIEMENT_INTERNE",
+          "libelleImprime": "AGENT SUD 1"
+        }
+      ],
+      "statut": "BROUILLON"
+    },
+    {
+      "_ref": "personnalisation-cartes-agent-est-1-traitee",
+      "demandeur": "AG-EST-1",
+      "fiche": {
+        "ref": "fiche-agent-est-1"
+      },
+      "dateSouhaitee": "2026-12-15",
+      "motif": "Renouvellement des cartes arrivées à échéance.",
+      "cartes": [
+        {
+          "titulaire": "AG-EST-1",
+          "typeCarte": "ACCES",
+          "libelleImprime": "AGENT EST 1"
+        },
+        {
+          "titulaire": "AG-EST-1",
+          "typeCarte": "PAIEMENT_INTERNE",
+          "libelleImprime": "AGENT EST 1"
+        }
+      ],
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-02",
+      "agentTraitant": "AC-1",
+      "observations": "Deux cartes personnalisées et remises au demandeur.",
+      "dateTraitement": "2026-12-11"
+    },
+    {
+      "_ref": "personnalisation-cartes-agent-est-2-validee",
+      "demandeur": "AG-EST-2",
+      "fiche": {
+        "ref": "fiche-agent-est-2"
+      },
+      "dateSouhaitee": "2027-01-11",
+      "motif": "Carte de restauration pour la prise de service au Site Est.",
+      "cartes": [
+        {
+          "titulaire": "AG-EST-2",
+          "typeCarte": "RESTAURATION",
+          "libelleImprime": "AGENT EST 2"
+        }
+      ],
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-18"
+    }
+  ]
+}

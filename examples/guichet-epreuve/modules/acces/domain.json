@@ -10,7 +10,7 @@
         },
         {
           "code": "SOUMISE",
-          "label": "Soumise au chef"
+          "label": "Soumise à validation"
         },
         {
           "code": "VALIDEE",

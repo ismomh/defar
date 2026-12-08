@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "personnalisation-cartes",
+  "label": "Demande de personnalisation de cartes",
+  "description": "Demande de personnalisation de cartes internes (accès, paiement interne, restauration), carte par carte, validée par le chef du demandeur puis réalisée par le Service cartes.",
+  "menu": [
+    {
+      "id": "personnalisation-cartes",
+      "label": "Personnalisation de cartes",
+      "icon": "copy",
+      "category": "Monétique",
+      "screen": "personnalisation-cartes-list"
+    }
+  ]
+}

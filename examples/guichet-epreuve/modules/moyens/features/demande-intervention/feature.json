@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demande-intervention",
+  "label": "Demande d'intervention",
+  "description": "Demande d'intervention technique sur un local (électricité, plomberie, climatisation, mobilier), validée par le chef puis traitée par le Service logistique et moyens ou son antenne de site. Une intervention urgente doit être motivée.",
+  "menu": [
+    {
+      "id": "demande-intervention",
+      "label": "Demande d'intervention",
+      "icon": "settings",
+      "category": "Moyens",
+      "screen": "demande-intervention-list"
+    }
+  ]
+}

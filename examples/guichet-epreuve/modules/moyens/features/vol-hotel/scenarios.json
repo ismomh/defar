@@ -1,0 +1,103 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "nuits-et-dates",
+      "label": "Le nombre de nuits se calcule, un retour avant l'aller est refusé",
+      "steps": [
+        {
+          "as": "agent-nord-2",
+          "create": "ReservationVolHotel",
+          "name": "vh",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "objetMission": "Formation au Site Est",
+            "lieuDepart": "Ville C",
+            "lieuDestination": "Ville A",
+            "dateAller": "2027-02-01",
+            "dateRetour": "2027-02-04",
+            "hebergement": true
+          },
+          "expect": {
+            "values": {
+              "nombreNuits": 3,
+              "classe": "ECONOMIQUE",
+              "fiche.site": "NORD"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "create": "ReservationVolHotel",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "objetMission": "Formation au Site Est",
+            "lieuDepart": "Ville C",
+            "lieuDestination": "Ville A",
+            "dateAller": "2027-02-04",
+            "dateRetour": "2027-02-01"
+          },
+          "expect": {
+            "refused": "expr"
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "create": "ReservationVolHotel",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "objetMission": "Formation au Site Est",
+            "lieuDepart": "Ville C",
+            "lieuDestination": "Ville A",
+            "dateAller": "2027-02-01"
+          },
+          "expect": {
+            "refused": "ficheDuDemandeurReservationVolHotel"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reservation-chef-de-site",
+      "label": "La réservation validée d'un chef de site est traitée avec sa référence",
+      "steps": [
+        {
+          "as": "agent-logistique-1",
+          "transition": "prendre-en-charge",
+          "on": "vol-hotel-chef-site-nord-validee",
+          "expect": {
+            "values": {
+              "agentTraitant": "AL-1"
+            }
+          }
+        },
+        {
+          "as": "agent-logistique-1",
+          "transition": "traiter",
+          "on": "vol-hotel-chef-site-nord-validee",
+          "with": {
+            "observations": "Vol et hôtel réservés.",
+            "referenceReservation": "RES-FICTIF-0123"
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE"
+            },
+            "notified": [
+              {
+                "to": "chef-site-nord",
+                "template": "vol-hotel-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

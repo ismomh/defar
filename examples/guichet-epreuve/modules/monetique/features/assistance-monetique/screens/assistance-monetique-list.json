@@ -1,0 +1,158 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "assistance-monetique-list",
+  "title": "Assistance monétique",
+  "template": "list",
+  "entity": "AssistanceMonetique",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Monétique",
+          "Assistance monétique"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demandes d'assistance monétique",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle demande",
+              "operation": "create",
+              "screen": "assistance-monetique-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "typeIncident",
+                      "referenceCarte",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesAssistanceMonetique",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "assistance-monetique-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "typeIncident"
+                    ],
+                    "filter": "aValiderAssistanceMonetique",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "assistance-monetique-detail",
+                    "empty": "Aucune demande en attente de votre décision"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "typeIncident",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesAssistanceMonetique",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "assistance-monetique-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise au Service cartes"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "assistance-monetique-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

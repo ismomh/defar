@@ -1,0 +1,170 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Circuit d'une mainlevée d'opposition",
+  "entity": "MainleveeOpposition",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": [
+    "TRAITEE",
+    "REFUSEE",
+    "ANNULEE"
+  ],
+  "editableStates": [
+    "BROUILLON"
+  ],
+  "transitions": [
+    {
+      "id": "soumettre",
+      "label": "Soumettre",
+      "from": "BROUILLON",
+      "to": "SOUMISE",
+      "roles": [
+        "demandeur"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateSoumission",
+            "value": {
+              "today": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "valider",
+      "label": "Valider",
+      "from": "SOUMISE",
+      "to": "VALIDEE",
+      "approval": "validation"
+    },
+    {
+      "id": "refuser",
+      "label": "Refuser",
+      "from": "SOUMISE",
+      "to": "REFUSEE",
+      "roles": [
+        "valideur",
+        "controleur"
+      ],
+      "requires": [
+        "motifRefus"
+      ]
+    },
+    {
+      "id": "annuler",
+      "label": "Annuler",
+      "from": [
+        "BROUILLON",
+        "SOUMISE"
+      ],
+      "to": "ANNULEE",
+      "roles": [
+        "demandeur"
+      ]
+    },
+    {
+      "id": "prendre-en-charge",
+      "label": "Prendre en charge",
+      "from": "VALIDEE",
+      "to": "EN_COURS",
+      "roles": [
+        "traitant"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "agentTraitant",
+            "value": {
+              "currentUser": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "traiter",
+      "label": "Clore le traitement",
+      "from": "EN_COURS",
+      "to": "TRAITEE",
+      "roles": [
+        "traitant"
+      ],
+      "requires": [
+        "observations"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateTraitement",
+            "value": {
+              "today": []
+            }
+          }
+        },
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "mainlevee-opposition-traitee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rejeter",
+      "label": "Rejeter",
+      "from": "EN_COURS",
+      "to": "REFUSEE",
+      "roles": [
+        "traitant"
+      ],
+      "requires": [
+        "motifRefus"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateTraitement",
+            "value": {
+              "today": []
+            }
+          }
+        },
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "mainlevee-opposition-rejetee"
+          }
+        }
+      ]
+    }
+  ],
+  "approvals": {
+    "validation": {
+      "label": "Validation par le chef",
+      "mode": "sequential",
+      "onReject": "refuser",
+      "onNoApprover": "skip",
+      "steps": [
+        {
+          "label": "Chef du demandeur",
+          "approver": {
+            "rule": "chefMainleveeOpposition"
+          }
+        },
+        {
+          "label": "Visa du contrôle",
+          "approver": {
+            "role": "controleur"
+          }
+        }
+      ]
+    }
+  }
+}

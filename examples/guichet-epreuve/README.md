@@ -26,10 +26,27 @@ La demande de niveau d'accès (famille Accès) est **réservée au Site Nord**. 
 |---|---|---|---|---|---|---|---|
 | 7 locaux + 2 du catalogue | 45 (30 formulaires, 12 lignes de tableau, 3 communes) | ≈ 69 (2 par formulaire, 9 communs) | 30 | ≈ 130 | 12 | 34 | 39 |
 
+Tailles atteintes (8 décembre 2026) : 7 modules locaux, 45 entités (444 attributs, 103 relations), 42 énumérations, 69 écrans, 30 workflows (210 transitions, 35 étapes d'approbation), 148 règles nommées, 34 rôles de module composés en 12 rôles applicatifs, 60 modèles de notification, 39 personas, 116 demandes d'essai et 65 scénarios (dont 2 tenus à l'écart). Le besoin fictif et sa traçabilité sont dans `requirements.json` (14 exigences, 4 hypothèses à confirmer).
+
+## Où sont les données
+
+- `trial.json` : horloge, personas, annuaire (structures et agents), fiches des agents et catalogue des trente formulaires.
+- `modules/<famille>/data/<formulaire>.json` (`kind: "sample"`) : les demandes d'essai de chaque formulaire, trois ou quatre par formulaire, dans des états variés et sur les trois sites. Elles ne sont pas recopiées dans `trial.json` (elles y seraient chargées deux fois).
+- Les données d'essai du module `rh-socle` du catalogue (cinq agents nommés, structures `DG`, `ETU`, `LOG`) sont toujours chargées : le directeur général est l'agent `A004` de ce jeu, responsable de la structure `DG` du catalogue.
+
+## Palliatifs et limites connues
+
+- Aucun cloisonnement par site ni par structure (chantier 4) : tout agent traitant d'une famille voit toutes les demandes transmises de sa famille ; un seul rôle applicatif « Agent traitant » regroupe les traitants des familles Moyens, Accès et Monétique (hypothèses H1 et H2 de `requirements.json`).
+- La réservation de la demande de niveau d'accès au Site Nord passe par un rôle de module dédié et par le site de la fiche du demandeur (exigence E6), en attendant la décision 12.
+- Le chef qui valide un questionnaire de santé en lit les réponses (un approbateur lit chaque membre) ; seul le pilotage en est tenu à l'écart (hypothèse H3).
+- Le « Mes demandes » transversal, toutes familles confondues, n'est pas exprimable (une table porte sur une seule entité, chantier 22) : chaque formulaire a son onglet « Mes demandes ».
+
 ## Commandes
 
 ```sh
 npm run valider -- examples/guichet-epreuve --catalogue examples/catalogue
 node bin/resoudre.js examples/guichet-epreuve --catalogue examples/catalogue
+npm run scenarios -- examples/guichet-epreuve --catalogue examples/catalogue
 npm run studio -- examples/guichet-epreuve --catalogue examples/catalogue
+node --test tests/guichet-epreuve.test.js
 ```

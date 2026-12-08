@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demande-photocopie",
+  "label": "Demande de photocopie",
+  "description": "Demande de photocopie de documents remis à l'atelier du Service logistique et moyens (recto verso, reliure), validée par le chef puis traitée par l'atelier.",
+  "menu": [
+    {
+      "id": "demande-photocopie",
+      "label": "Demande de photocopie",
+      "icon": "copy",
+      "category": "Moyens",
+      "screen": "demande-photocopie-list"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "assistance-monetique",
+  "label": "Demande d'assistance monétique",
+  "description": "Signalement au Service cartes d'un incident sur une carte (carte bloquée, code oublié) ou sur un terminal de paiement interne, validé par le chef du demandeur.",
+  "menu": [
+    {
+      "id": "assistance-monetique",
+      "label": "Assistance monétique",
+      "icon": "warning",
+      "category": "Monétique",
+      "screen": "assistance-monetique-list"
+    }
+  ]
+}

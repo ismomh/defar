@@ -1,0 +1,46 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "refus-chef",
+      "label": "Le chef du Site Nord refuse une demande de photocopie ; elle n'arrive pas au Service logistique",
+      "steps": [
+        {
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "demande-photocopie-agent-nord-1-soumise",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "demande-photocopie-agent-nord-1-soumise",
+          "with": {
+            "motifRefus": "Document déjà disponible sur l'intranet."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        },
+        {
+          "as": "agent-logistique-nord",
+          "list": "DemandePhotocopie",
+          "expect": {
+            "count": 2
+          }
+        },
+        {
+          "as": "pilote",
+          "list": "DemandePhotocopie",
+          "expect": {
+            "count": 4
+          }
+        }
+      ]
+    }
+  ]
+}

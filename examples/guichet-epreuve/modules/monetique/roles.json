@@ -1,0 +1,160 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui saisit et suit ses propres demandes monétiques.",
+      "features": [
+        "assistance-monetique",
+        "personnalisation-cartes",
+        "opposition-carte",
+        "mainlevee-opposition"
+      ],
+      "entities": {
+        "AssistanceMonetique": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesAssistanceMonetique"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "PersonnalisationCartes": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesPersonnalisationCartes"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "OppositionCarte": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesOppositionCarte"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "MainleveeOpposition": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesMainleveeOpposition"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        }
+      }
+    },
+    "valideur": {
+      "label": "Chef valideur",
+      "description": "Responsable de structure : valide en premier niveau les demandes des agents qu'il encadre (sauf l'opposition, visée directement par le contrôle).",
+      "features": [
+        "assistance-monetique",
+        "personnalisation-cartes",
+        "mainlevee-opposition"
+      ],
+      "entities": {
+        "AssistanceMonetique": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderAssistanceMonetique"
+          }
+        },
+        "PersonnalisationCartes": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderPersonnalisationCartes"
+          }
+        },
+        "MainleveeOpposition": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderMainleveeOpposition"
+          }
+        }
+      }
+    },
+    "controleur": {
+      "label": "Contrôleur",
+      "description": "Agent du Service contrôle : vise les mises en opposition et les mainlevées d'opposition.",
+      "features": [
+        "opposition-carte",
+        "mainlevee-opposition"
+      ],
+      "entities": {
+        "OppositionCarte": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderOppositionCarte"
+          }
+        },
+        "MainleveeOpposition": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderMainleveeOpposition"
+          }
+        }
+      }
+    },
+    "traitant": {
+      "label": "Agent traitant du Service cartes",
+      "description": "Prend en charge et traite les demandes monétiques validées.",
+      "features": [
+        "assistance-monetique",
+        "personnalisation-cartes",
+        "opposition-carte",
+        "mainlevee-opposition"
+      ],
+      "entities": {
+        "AssistanceMonetique": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesAssistanceMonetique"
+          }
+        },
+        "PersonnalisationCartes": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesPersonnalisationCartes"
+          }
+        },
+        "OppositionCarte": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesOppositionCarte"
+          }
+        },
+        "MainleveeOpposition": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesMainleveeOpposition"
+          }
+        }
+      }
+    },
+    "lecteur": {
+      "label": "Lecteur (pilotage)",
+      "description": "Consulte toutes les demandes monétiques, en lecture.",
+      "features": [
+        "assistance-monetique",
+        "personnalisation-cartes",
+        "opposition-carte",
+        "mainlevee-opposition"
+      ],
+      "entities": {
+        "AssistanceMonetique": "read",
+        "PersonnalisationCartes": "read",
+        "OppositionCarte": "read",
+        "MainleveeOpposition": "read"
+      }
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "code-formulaire",
+      "label": "Le code d'un nouveau formulaire suit la forme « trois lettres et un numéro » et reste unique",
+      "steps": [
+        {
+          "label": "Un code en minuscules est refusé",
+          "as": "administrateur",
+          "create": "Formulaire",
+          "with": {
+            "code": "per6",
+            "libelle": "Formulaire d'essai",
+            "famille": "PERSONNEL",
+            "structureDestinataire": "PERS",
+            "version": 1
+          },
+          "expect": {
+            "refused": "pattern"
+          }
+        },
+        {
+          "label": "Un code déjà pris est refusé",
+          "as": "administrateur",
+          "create": "Formulaire",
+          "with": {
+            "code": "PER1",
+            "libelle": "Formulaire d'essai",
+            "famille": "PERSONNEL",
+            "structureDestinataire": "PERS",
+            "version": 1
+          },
+          "expect": {
+            "refused": "unique"
+          }
+        },
+        {
+          "label": "Un code nouveau est accepté",
+          "as": "administrateur",
+          "create": "Formulaire",
+          "name": "per6",
+          "with": {
+            "code": "PER6",
+            "libelle": "Formulaire d'essai",
+            "famille": "PERSONNEL",
+            "structureDestinataire": "PERS",
+            "version": 1
+          },
+          "expect": {
+            "values": {
+              "code": "PER6",
+              "actif": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

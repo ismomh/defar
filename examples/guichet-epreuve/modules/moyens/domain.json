@@ -1,0 +1,1227 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise à validation"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée par le chef"
+        },
+        {
+          "code": "EN_COURS",
+          "label": "En cours de traitement"
+        },
+        {
+          "code": "TRAITEE",
+          "label": "Traitée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    },
+    "Site": {
+      "label": "Site",
+      "values": [
+        {
+          "code": "NORD",
+          "label": "Site Nord"
+        },
+        {
+          "code": "SUD",
+          "label": "Site Sud"
+        },
+        {
+          "code": "EST",
+          "label": "Site Est"
+        }
+      ]
+    },
+    "ModeEnvoi": {
+      "label": "Mode d'envoi",
+      "values": [
+        {
+          "code": "SIMPLE",
+          "label": "Courrier simple"
+        },
+        {
+          "code": "RECOMMANDE",
+          "label": "Recommandé avec accusé de réception"
+        },
+        {
+          "code": "EXPRESS",
+          "label": "Envoi express"
+        }
+      ]
+    },
+    "FormatPapier": {
+      "label": "Format du papier",
+      "values": [
+        {
+          "code": "A4",
+          "label": "A4"
+        },
+        {
+          "code": "A3",
+          "label": "A3"
+        }
+      ]
+    },
+    "ClasseVoyage": {
+      "label": "Classe de voyage",
+      "values": [
+        {
+          "code": "ECONOMIQUE",
+          "label": "Économique"
+        },
+        {
+          "code": "AFFAIRES",
+          "label": "Affaires"
+        }
+      ]
+    },
+    "NatureIntervention": {
+      "label": "Nature de l'intervention",
+      "values": [
+        {
+          "code": "ELECTRICITE",
+          "label": "Électricité"
+        },
+        {
+          "code": "PLOMBERIE",
+          "label": "Plomberie"
+        },
+        {
+          "code": "CLIMATISATION",
+          "label": "Climatisation"
+        },
+        {
+          "code": "MOBILIER",
+          "label": "Mobilier"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre"
+        }
+      ]
+    },
+    "Urgence": {
+      "label": "Degré d'urgence",
+      "values": [
+        {
+          "code": "NORMALE",
+          "label": "Normale"
+        },
+        {
+          "code": "URGENTE",
+          "label": "Urgente"
+        }
+      ]
+    },
+    "MoyenTransport": {
+      "label": "Moyen de transport",
+      "values": [
+        {
+          "code": "VEHICULE_SERVICE",
+          "label": "Véhicule de service"
+        },
+        {
+          "code": "TRAIN",
+          "label": "Train"
+        },
+        {
+          "code": "AVION",
+          "label": "Avion"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "ExpeditionCourrier": {
+      "label": {
+        "singular": "Demande d'expédition de courrier",
+        "plural": "Demandes d'expédition de courrier"
+      },
+      "description": "Formulaire MOY1. Demande d'expédition d'un ou plusieurs plis (courrier simple, recommandé ou express), validée par le chef puis prise en charge par le Service logistique et moyens, qui renseigne la référence de l'envoi.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Expédition de courrier et demandeur.",
+            "expr": {
+              "cat": [
+                "Expédition de courrier — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "modeEnvoi": {
+          "type": "enum",
+          "enum": "ModeEnvoi",
+          "required": true,
+          "label": "Mode d'envoi"
+        },
+        "dateSouhaitee": {
+          "type": "date",
+          "required": true,
+          "label": "Date d'envoi souhaitée"
+        },
+        "nombrePlis": {
+          "type": "integer",
+          "label": "Nombre de plis",
+          "computed": {
+            "description": "Nombre de plis à expédier.",
+            "expr": {
+              "reduce": [
+                {
+                  "var": "plis"
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    1
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        },
+        "referenceEnvoi": {
+          "type": "text",
+          "maxLength": 100,
+          "label": "Référence de l'envoi",
+          "help": "Renseignée par le Service logistique et moyens à la clôture du traitement."
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "plis": {
+          "kind": "oneToMany",
+          "target": "PliExpedie",
+          "composition": true,
+          "label": "Plis à expédier"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "PliExpedie": {
+      "label": {
+        "singular": "Pli expédié",
+        "plural": "Plis expédiés"
+      },
+      "display": "destinataire",
+      "attributes": {
+        "destinataire": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Destinataire"
+        },
+        "adresse": {
+          "type": "text",
+          "required": true,
+          "maxLength": 300,
+          "label": "Adresse"
+        },
+        "poidsGrammes": {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "label": "Poids (g)"
+        },
+        "nombrePieces": {
+          "type": "integer",
+          "min": 1,
+          "default": 1,
+          "label": "Nombre de pièces"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "DemandeImpression": {
+      "label": {
+        "singular": "Demande d'impression",
+        "plural": "Demandes d'impression"
+      },
+      "description": "Formulaire MOY2. Demande d'impression d'un document par l'atelier du Service logistique et moyens : le fichier à imprimer est joint en pièce justificative avant la soumission, la demande est validée par le chef puis traitée par l'atelier.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Demande d'impression et demandeur.",
+            "expr": {
+              "cat": [
+                "Demande d'impression — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "titreDocument": {
+          "type": "text",
+          "required": true,
+          "maxLength": 200,
+          "label": "Titre du document"
+        },
+        "nombreExemplaires": {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "default": 1,
+          "label": "Nombre d'exemplaires"
+        },
+        "nombrePages": {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "label": "Nombre de pages"
+        },
+        "couleur": {
+          "type": "boolean",
+          "default": false,
+          "label": "Impression en couleur"
+        },
+        "format": {
+          "type": "enum",
+          "enum": "FormatPapier",
+          "default": "A4",
+          "label": "Format"
+        },
+        "dateSouhaitee": {
+          "type": "date",
+          "label": "Date souhaitée"
+        },
+        "totalPages": {
+          "type": "integer",
+          "label": "Total de pages à imprimer",
+          "computed": {
+            "description": "Nombre d'exemplaires multiplié par le nombre de pages.",
+            "expr": {
+              "*": [
+                {
+                  "var": "nombreExemplaires"
+                },
+                {
+                  "var": "nombrePages"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "DemandePhotocopie": {
+      "label": {
+        "singular": "Demande de photocopie",
+        "plural": "Demandes de photocopie"
+      },
+      "description": "Formulaire MOY3. Demande de photocopie de documents remis à l'atelier du Service logistique et moyens (recto verso, reliure), validée par le chef puis traitée par l'atelier.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Demande de photocopie et demandeur.",
+            "expr": {
+              "cat": [
+                "Demande de photocopie — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "nombreExemplaires": {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "default": 1,
+          "label": "Nombre d'exemplaires"
+        },
+        "nombrePages": {
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "label": "Nombre de pages de l'original"
+        },
+        "rectoVerso": {
+          "type": "boolean",
+          "default": false,
+          "label": "Recto verso"
+        },
+        "reliure": {
+          "type": "boolean",
+          "default": false,
+          "label": "Reliure"
+        },
+        "dateSouhaitee": {
+          "type": "date",
+          "label": "Date souhaitée"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        }
+      ]
+    },
+    "ReservationVolHotel": {
+      "label": {
+        "singular": "Réservation de vol et d'hôtel",
+        "plural": "Réservations de vol et d'hôtel"
+      },
+      "description": "Formulaire MOY4. Demande de réservation d'un vol et, le cas échéant, d'un hôtel pour une mission, établie à partir de la fiche de l'agent, validée par le chef puis réservée par le Service logistique et moyens, qui renseigne la référence de la réservation.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Vol et hôtel et demandeur.",
+            "expr": {
+              "cat": [
+                "Vol et hôtel — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "objetMission": {
+          "type": "text",
+          "required": true,
+          "maxLength": 300,
+          "label": "Objet de la mission"
+        },
+        "lieuDepart": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Lieu de départ"
+        },
+        "lieuDestination": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Lieu de destination"
+        },
+        "dateAller": {
+          "type": "date",
+          "required": true,
+          "label": "Date de l'aller"
+        },
+        "dateRetour": {
+          "type": "date",
+          "label": "Date du retour"
+        },
+        "classe": {
+          "type": "enum",
+          "enum": "ClasseVoyage",
+          "default": "ECONOMIQUE",
+          "label": "Classe"
+        },
+        "hebergement": {
+          "type": "boolean",
+          "default": false,
+          "label": "Hébergement à réserver"
+        },
+        "nombreNuits": {
+          "type": "integer",
+          "label": "Nombre de nuits",
+          "computed": {
+            "description": "Jours calendaires de l'aller au retour ; vide tant qu'une des deux dates manque.",
+            "expr": {
+              "daysBetween": [
+                {
+                  "var": "dateAller"
+                },
+                {
+                  "var": "dateRetour"
+                }
+              ]
+            }
+          }
+        },
+        "preferences": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Préférences (horaires, hôtel…)"
+        },
+        "referenceReservation": {
+          "type": "text",
+          "maxLength": 100,
+          "label": "Référence de la réservation",
+          "help": "Renseignée par le Service logistique et moyens à la clôture du traitement."
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "fiche": {
+          "kind": "manyToOne",
+          "target": "guichet:FicheAgent",
+          "required": true,
+          "label": "Fiche du demandeur"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "Le retour n'est pas antérieur à l'aller.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "dateRetour"
+                  }
+                ]
+              },
+              {
+                "!": [
+                  {
+                    "var": "dateAller"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "dateRetour"
+                  },
+                  {
+                    "var": "dateAller"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La date du retour ne peut pas précéder celle de l'aller"
+        }
+      ]
+    },
+    "DemandeIntervention": {
+      "label": {
+        "singular": "Demande d'intervention",
+        "plural": "Demandes d'intervention"
+      },
+      "description": "Formulaire MOY5. Demande d'intervention technique sur un local (électricité, plomberie, climatisation, mobilier), validée par le chef puis traitée par le Service logistique et moyens ou son antenne de site. Une intervention urgente doit être motivée.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Demande d'intervention et demandeur.",
+            "expr": {
+              "cat": [
+                "Demande d'intervention — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "site": {
+          "type": "enum",
+          "enum": "Site",
+          "required": true,
+          "label": "Site"
+        },
+        "local": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Local",
+          "help": "Par exemple : Bâtiment B, bureau 12."
+        },
+        "nature": {
+          "type": "enum",
+          "enum": "NatureIntervention",
+          "required": true,
+          "label": "Nature de l'intervention"
+        },
+        "urgence": {
+          "type": "enum",
+          "enum": "Urgence",
+          "default": "NORMALE",
+          "label": "Urgence"
+        },
+        "description": {
+          "type": "text",
+          "multiline": true,
+          "required": true,
+          "maxLength": 2000,
+          "label": "Description du problème"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "motif",
+          "when": {
+            "==": [
+              {
+                "var": "urgence"
+              },
+              "URGENTE"
+            ]
+          },
+          "message": "Une intervention urgente doit être motivée"
+        }
+      ]
+    },
+    "CoordinationDeplacement": {
+      "label": {
+        "singular": "Coordination des déplacements",
+        "plural": "Coordinations des déplacements"
+      },
+      "description": "Formulaire MOY6. Demande de coordination des déplacements d'une mission (étapes, moyens de transport, horaires), validée par le chef puis organisée par le Service logistique et moyens. Chaque étape tombe dans la période de la mission.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Coordination des déplacements et demandeur.",
+            "expr": {
+              "cat": [
+                "Coordination des déplacements — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "objetMission": {
+          "type": "text",
+          "required": true,
+          "maxLength": 300,
+          "label": "Objet de la mission"
+        },
+        "dateDebut": {
+          "type": "date",
+          "required": true,
+          "label": "Début de la mission"
+        },
+        "dateFin": {
+          "type": "date",
+          "required": true,
+          "label": "Fin de la mission"
+        },
+        "nombreParticipants": {
+          "type": "integer",
+          "min": 1,
+          "default": 1,
+          "label": "Nombre de participants"
+        },
+        "nombreEtapes": {
+          "type": "integer",
+          "label": "Nombre d'étapes",
+          "computed": {
+            "description": "Nombre d'étapes du déplacement.",
+            "expr": {
+              "reduce": [
+                {
+                  "var": "etapes"
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    1
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "label": "Demandeur",
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "readOnly": true,
+          "label": "Agent traitant"
+        },
+        "etapes": {
+          "kind": "oneToMany",
+          "target": "EtapeDeplacement",
+          "composition": true,
+          "label": "Étapes du déplacement"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "La mission ne finit pas avant de commencer.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "dateFin"
+                  }
+                ]
+              },
+              {
+                "!": [
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "dateFin"
+                  },
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La fin de la mission ne peut pas précéder son début"
+        }
+      ]
+    },
+    "EtapeDeplacement": {
+      "label": {
+        "singular": "Étape du déplacement",
+        "plural": "Étapes du déplacement"
+      },
+      "display": "lieuArrivee",
+      "attributes": {
+        "dateEtape": {
+          "type": "date",
+          "required": true,
+          "label": "Date"
+        },
+        "heureDepart": {
+          "type": "time",
+          "label": "Heure de départ"
+        },
+        "lieuDepart": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Lieu de départ"
+        },
+        "lieuArrivee": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150,
+          "label": "Lieu d'arrivée"
+        },
+        "moyenTransport": {
+          "type": "enum",
+          "enum": "MoyenTransport",
+          "required": true,
+          "label": "Moyen de transport"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    }
+  }
+}

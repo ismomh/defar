@@ -1,0 +1,86 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "rejet-traitant",
+      "label": "L'antenne logistique du Site Sud rejette une demande d'intervention validée : le demandeur est prévenu",
+      "steps": [
+        {
+          "as": "agent-logistique-sud",
+          "transition": "prendre-en-charge",
+          "on": "demande-intervention-agent-sud-1-validee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "AL-SUD"
+            }
+          }
+        },
+        {
+          "as": "agent-logistique-sud",
+          "transition": "rejeter",
+          "on": "demande-intervention-agent-sud-1-validee",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "agent-logistique-sud",
+          "transition": "rejeter",
+          "on": "demande-intervention-agent-sud-1-validee",
+          "with": {
+            "motifRefus": "Le remplacement du mobilier relève d'une commande, pas d'une intervention."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-sud-1",
+                "template": "demande-intervention-rejetee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-1",
+          "read": "demande-intervention-agent-sud-1-validee",
+          "expect": {
+            "values": {
+              "motifRefus": "Le remplacement du mobilier relève d'une commande, pas d'une intervention."
+            }
+          }
+        },
+        {
+          "as": "agent-logistique-1",
+          "list": "DemandeIntervention",
+          "expect": {
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "urgence-sans-motif",
+      "label": "Une intervention urgente sans motif est refusée",
+      "steps": [
+        {
+          "as": "agent-est-2",
+          "create": "DemandeIntervention",
+          "with": {
+            "site": "EST",
+            "local": "Bâtiment C, bureau 4",
+            "nature": "ELECTRICITE",
+            "urgence": "URGENTE",
+            "description": "Panne d'éclairage."
+          },
+          "expect": {
+            "refused": "requiredIf"
+          }
+        }
+      ]
+    }
+  ]
+}

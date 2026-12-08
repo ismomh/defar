@@ -1,0 +1,105 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "etape-hors-periode",
+      "label": "Une étape hors de la période de la mission est refusée",
+      "holdout": true,
+      "steps": [
+        {
+          "as": "agent-est-2",
+          "create": "CoordinationDeplacement",
+          "with": {
+            "objetMission": "Visite du Site Nord",
+            "dateDebut": "2027-01-18",
+            "dateFin": "2027-01-19",
+            "etapes": [
+              {
+                "dateEtape": "2027-01-18",
+                "lieuDepart": "Site Est",
+                "lieuArrivee": "Site Nord",
+                "moyenTransport": "TRAIN"
+              },
+              {
+                "dateEtape": "2027-01-20",
+                "lieuDepart": "Site Nord",
+                "lieuArrivee": "Site Est",
+                "moyenTransport": "TRAIN"
+              }
+            ]
+          },
+          "expect": {
+            "refused": "etapesDansLaPeriodeCoordinationDeplacement"
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "create": "CoordinationDeplacement",
+          "with": {
+            "objetMission": "Visite du Site Nord",
+            "dateDebut": "2027-01-18",
+            "dateFin": "2027-01-20",
+            "etapes": [
+              {
+                "dateEtape": "2027-01-18",
+                "lieuDepart": "Site Est",
+                "lieuArrivee": "Site Nord",
+                "moyenTransport": "TRAIN",
+                "heureDepart": "07:15"
+              },
+              {
+                "dateEtape": "2027-01-20",
+                "lieuDepart": "Site Nord",
+                "lieuArrivee": "Site Est",
+                "moyenTransport": "TRAIN"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "nombreEtapes": 2,
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "coordination-chef-de-site",
+      "label": "La coordination soumise par le chef du Site Est attend la décision du directeur général, pas la sienne",
+      "steps": [
+        {
+          "as": "chef-site-est",
+          "read": "coordination-deplacements-chef-site-est-soumise",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "nombreEtapes": 3
+            },
+            "awaiting": [
+              "directeur-general"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "coordination-deplacements-chef-site-est-soumise",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "directeur-general",
+          "transition": "valider",
+          "on": "coordination-deplacements-chef-site-est-soumise",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

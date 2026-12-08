@@ -1,0 +1,116 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "opposition-visee-puis-traitee",
+      "label": "Une opposition, sans passer par le chef, est visée par le Service contrôle puis exécutée par le Service cartes",
+      "steps": [
+        {
+          "as": "controleur-1",
+          "transition": "valider",
+          "on": "opposition-carte-agent-nord-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "agent-cartes-1",
+          "transition": "prendre-en-charge",
+          "on": "opposition-carte-agent-nord-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "AC-1"
+            }
+          }
+        },
+        {
+          "as": "agent-cartes-1",
+          "transition": "traiter",
+          "on": "opposition-carte-agent-nord-1-soumise",
+          "with": {
+            "observations": "Carte CARTE-0101 opposée."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "opposition-carte-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "opposition-sans-chef",
+      "label": "Une opposition soumise attend directement le Service contrôle ; le chef du demandeur n'a pas à la valider",
+      "steps": [
+        {
+          "as": "agent-est-2",
+          "create": "OppositionCarte",
+          "name": "op",
+          "with": {
+            "referenceCarte": "CARTE-0377",
+            "motifOpposition": "PERTE",
+            "dateConstat": "2027-01-03"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "soumettre",
+          "on": "op",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-controle",
+              "controleur-1"
+            ]
+          }
+        },
+        {
+          "as": "chef-site-est",
+          "transition": "refuser",
+          "on": "op",
+          "with": {
+            "motifRefus": "Essai."
+          },
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "vol-sans-recepisse",
+      "label": "Un vol sans récépissé de déclaration joint est refusé",
+      "steps": [
+        {
+          "as": "agent-sud-1",
+          "create": "OppositionCarte",
+          "with": {
+            "referenceCarte": "CARTE-0150",
+            "motifOpposition": "VOL",
+            "dateConstat": "2027-01-02",
+            "declarationAutorite": true
+          },
+          "expect": {
+            "refused": "requiredIf"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "coordination-deplacements-list",
+  "title": "Coordination des déplacements",
+  "template": "list",
+  "entity": "CoordinationDeplacement",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Moyens",
+          "Coordination des déplacements"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Coordinations des déplacements",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "coordination-deplacements-detail",
+              "roles": [
+                "demandeur"
+              ],
+              "content": "Nouvelle coordination"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "objetMission",
+                      "dateDebut",
+                      "dateFin",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesCoordinationDeplacement",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "coordination-deplacements-detail",
+                    "paged": true,
+                    "empty": "Aucune coordination des déplacements"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "objetMission"
+                    ],
+                    "filter": "aValiderCoordinationDeplacement",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "coordination-deplacements-detail",
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "objetMission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesCoordinationDeplacement",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "coordination-deplacements-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "objetMission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "coordination-deplacements-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

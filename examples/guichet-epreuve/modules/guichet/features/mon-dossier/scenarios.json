@@ -1,0 +1,58 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "ma-fiche-seulement",
+      "label": "Un agent lit sa propre fiche, sans pouvoir la modifier, et ne voit pas celle des autres",
+      "covers": ["rules.maFiche", "roles.usager", "screens.mon-dossier"],
+      "steps": [
+        {
+          "label": "L'Agent Sud 1 lit sa fiche : site, fonction et dates viennent du Service du personnel",
+          "as": "agent-sud-1",
+          "read": "fiche-agent-sud-1",
+          "expect": {
+            "values": { "agent": "AG-SUD-1", "site": "SUD" },
+            "cannot": ["update", "delete"]
+          }
+        },
+        {
+          "label": "La liste des fiches ne lui en montre qu'une : la sienne",
+          "as": "agent-sud-1",
+          "list": "FicheAgent",
+          "expect": { "count": 1, "contains": ["fiche-agent-sud-1"] }
+        },
+        {
+          "label": "La fiche d'un collègue lui reste invisible",
+          "as": "agent-sud-1",
+          "read": "fiche-agent-nord-1",
+          "expect": { "refused": "not-found" }
+        },
+        {
+          "label": "Il ne peut pas modifier son site d'affectation",
+          "as": "agent-sud-1",
+          "update": "fiche-agent-sud-1",
+          "with": { "site": "NORD" },
+          "expect": { "refused": "forbidden" }
+        }
+      ]
+    },
+    {
+      "id": "annuaire-sans-adresse",
+      "label": "Tout agent consulte l'annuaire pour désigner un collègue, sans en voir l'adresse électronique",
+      "steps": [
+        {
+          "label": "L'Agent Est 2 parcourt l'annuaire : il y trouve ses collègues des autres sites et des services",
+          "as": "agent-est-2",
+          "list": "rh-socle:Agent",
+          "expect": { "contains": [{ "entity": "rh-socle:Agent", "key": "CH-SECU" }, { "entity": "rh-socle:Agent", "key": "AG-NORD-1" }] }
+        },
+        {
+          "label": "L'adresse électronique d'un collègue lui est cachée",
+          "as": "agent-est-2",
+          "read": { "entity": "rh-socle:Agent", "key": "AG-NORD-1" },
+          "expect": { "values": { "nomComplet": "Agent Nord 1" }, "hidden": ["email"], "cannot": ["update"] }
+        }
+      ]
+    }
+  ]
+}

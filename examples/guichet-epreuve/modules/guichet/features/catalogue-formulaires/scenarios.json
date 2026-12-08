@@ -1,0 +1,83 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "formulaire-ferme",
+      "label": "L'administrateur ferme un formulaire à la saisie : il sort du catalogue des agents, le pilotage le voit toujours",
+      "covers": [
+        "rules.formulairesOuverts",
+        "roles.administrateur",
+        "roles.pilote",
+        "screens.formulaire-catalogue"
+      ],
+      "steps": [
+        {
+          "label": "Le catalogue montre les trente formulaires à un agent",
+          "as": "agent-nord-1",
+          "list": "Formulaire",
+          "expect": {
+            "count": 30
+          }
+        },
+        {
+          "label": "L'administrateur ferme le formulaire PER5",
+          "as": "administrateur",
+          "update": {
+            "entity": "Formulaire",
+            "key": "PER5"
+          },
+          "with": {
+            "actif": false
+          },
+          "expect": {
+            "values": {
+              "actif": false
+            }
+          }
+        },
+        {
+          "label": "Il disparaît du catalogue de l'agent",
+          "as": "agent-nord-1",
+          "list": "Formulaire",
+          "expect": {
+            "count": 29,
+            "excludes": [
+              {
+                "entity": "Formulaire",
+                "key": "PER5"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le pilotage le voit toujours",
+          "as": "pilote",
+          "list": "Formulaire",
+          "expect": {
+            "count": 30,
+            "contains": [
+              {
+                "entity": "Formulaire",
+                "key": "PER5"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Un agent ne peut pas rouvrir un formulaire",
+          "as": "agent-nord-1",
+          "update": {
+            "entity": "Formulaire",
+            "key": "PER1"
+          },
+          "with": {
+            "actif": false
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "mainlevee-opposition-list",
+  "title": "Mainlevée d'opposition",
+  "template": "list",
+  "entity": "MainleveeOpposition",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Monétique",
+          "Mainlevée d'opposition"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Mainlevées d'opposition",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle mainlevée",
+              "operation": "create",
+              "screen": "mainlevee-opposition-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "referenceCarte",
+                      "motifMainlevee",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesMainleveeOpposition",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "mainlevee-opposition-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur",
+                "controleur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "referenceCarte",
+                      "motifMainlevee"
+                    ],
+                    "filter": "aValiderMainleveeOpposition",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "mainlevee-opposition-detail",
+                    "empty": "Aucune demande en attente de votre décision"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "referenceCarte",
+                      "motifMainlevee",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesMainleveeOpposition",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "mainlevee-opposition-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise au Service cartes"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "mainlevee-opposition-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

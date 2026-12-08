@@ -1,0 +1,124 @@
+{
+  "$schema": "https://fabrique.local/schemas/requirements/v1.json",
+  "statement": "Une organisation à trois sites (Site Nord, Site Sud, Site Est) veut remplacer ses trente formulaires papier par un guichet unique. Tout agent consulte le catalogue des formulaires et sa fiche (fonction, poste, dates, site), tenue par le Service du personnel. Il saisit ses demandes dans six familles : personnel, santé, finances, accès, moyens et monétique. Chaque demande est validée par le chef du demandeur, parfois visée ensuite (sécurité, budget au-delà d'un seuil, contrôle), puis prise en charge et traitée par la structure destinataire, qui peut la rejeter en motivant son rejet ; le demandeur est prévenu. Certaines demandes ne passent pas par le chef : la déclaration d'endettement et l'opposition sur carte vont droit au Service contrôle. La demande de niveau d'accès est réservée aux agents du Site Nord. Les réponses de santé ne sont pas lues par le pilotage. Le pilotage suit l'ensemble des demandes en lecture.",
+  "requirements": [
+    {
+      "id": "E1",
+      "text": "Tout agent consulte le catalogue des formulaires et sa fiche, tenue par le Service du personnel.",
+      "realizedBy": ["guichet:entities.Formulaire", "guichet:entities.FicheAgent", "guichet:rules.formulairesOuverts", "guichet:rules.maFiche", "guichet:roles.usager", "guichet:roles.gestionnaire-fiches", "guichet:screens.formulaire-catalogue", "guichet:screens.mon-dossier"],
+      "verifiedBy": ["guichet:ma-fiche-seulement", "guichet:fiche-tenue-par-le-personnel", "guichet:formulaire-ferme", "guichet:code-formulaire"]
+    },
+    {
+      "id": "E2",
+      "text": "L'agent saisit ses demandes de la famille Personnel (déclaration sur l'honneur, situation de famille, titres de transport, désignation de bénéficiaires, parcours) ; le Service du personnel les traite.",
+      "realizedBy": ["personnel:entities.SituationFamille", "personnel:entities.DemandeTitresTransport", "personnel:entities.DesignationBeneficiaires", "personnel:roles.demandeur", "personnel:roles.traitant", "personnel:screens.situation-famille-detail"],
+      "verifiedBy": ["personnel:circuit-nominal", "personnel:sans-voyageur", "personnel:quotes-parts-incompletes", "personnel:non-certifiee", "personnel:traitement-en-cours"]
+    },
+    {
+      "id": "E3",
+      "text": "L'agent remplit les questionnaires de la famille Santé ; le Service santé les traite.",
+      "realizedBy": ["sante:entities.QuestionnaireReprise", "sante:entities.QuestionnaireVisiteur", "sante:entities.VisiteAptitude", "sante:roles.demandeur", "sante:roles.traitant", "sante:rules.auMoinsUnVisiteurQuestionnaireVisiteur"],
+      "verifiedBy": ["sante:visiteur-circuit-nominal", "sante:visiteur-sans-visiteur", "sante:reprise-avis-du-service-sante", "sante:aptitude-rejet"]
+    },
+    {
+      "id": "E4",
+      "text": "L'agent saisit ses demandes de la famille Finances ; au-delà du seuil, une autorisation de dépense reçoit aussi l'accord budgétaire.",
+      "realizedBy": ["finances:entities.OrdreVirement", "finances:entities.AutorisationDepense", "finances:rules.depasseSeuilAutorisationDepense", "finances:roles.budget", "finances:roles.traitant"],
+      "verifiedBy": ["finances:au-dela-du-seuil", "finances:sous-le-seuil", "finances:refus-budgetaire", "finances:ordre-vise", "finances:reclamation-instruite", "finances:origine-a-preciser"]
+    },
+    {
+      "id": "E5",
+      "text": "L'agent demande des accès (niveau d'accès, répertoire, courrier partagé, badges) ; le Service sécurité donne son accord sur les niveaux d'accès et les badges visiteurs.",
+      "realizedBy": ["acces:entities.NiveauAcces", "acces:entities.BadgeVisiteur", "acces:roles.securite", "acces:roles.traitant"],
+      "verifiedBy": ["acces:circuit-nominal-niveau-acces", "acces:circuit-nominal-badge-visiteur", "acces:niveau-acces-refus-securite", "acces:courrier-partage-traitement", "acces:repertoire-partage-nominal"]
+    },
+    {
+      "id": "E6",
+      "text": "La demande de niveau d'accès est réservée aux agents du Site Nord.",
+      "realizedBy": ["acces:roles.demandeur-nord", "acces:rules.demandeurDuSiteNord", "acces:rules.ficheDuDemandeurNiveauAcces"],
+      "verifiedBy": ["acces:niveau-acces-reserve-site-nord", "acces:niveau-acces-fiche-autre"],
+      "note": "Palliatif en attendant la condition de rattachement d'un rôle à une structure (chantier 4, décision 12) : un rôle de module dédié, porté par le rôle applicatif agent-site-nord, et une règle sur le site de la fiche du demandeur."
+    },
+    {
+      "id": "E7",
+      "text": "L'agent demande des moyens (courrier, impression, photocopie, voyage, intervention, déplacements) ; le Service logistique les traite.",
+      "realizedBy": ["moyens:entities.ExpeditionCourrier", "moyens:entities.CoordinationDeplacement", "moyens:rules.etapesDansLaPeriodeCoordinationDeplacement", "moyens:roles.traitant"],
+      "verifiedBy": ["moyens:circuit-nominal", "moyens:sans-pli", "moyens:nuits-et-dates", "moyens:etape-hors-periode", "moyens:reservation-chef-de-site"]
+    },
+    {
+      "id": "E8",
+      "text": "L'agent saisit ses demandes de la famille Monétique ; le Service cartes les traite.",
+      "realizedBy": ["monetique:entities.PersonnalisationCartes", "monetique:entities.AssistanceMonetique", "monetique:entities.MainleveeOpposition", "monetique:roles.traitant"],
+      "verifiedBy": ["monetique:personnalisation-nominale", "monetique:sans-carte-non-soumissible", "monetique:reference-carte-exigee", "monetique:opposition-future"]
+    },
+    {
+      "id": "E9",
+      "text": "Chaque demande est validée par le chef du demandeur ; un refus est motivé et la demande n'arrive pas à la structure destinataire.",
+      "realizedBy": ["personnel:rules.chefSituationFamille", "personnel:roles.valideur", "moyens:roles.valideur", "sante:roles.valideur"],
+      "verifiedBy": ["personnel:refus-chef", "personnel:chef-du-chef", "moyens:refus-chef", "sante:acces-site-refus-chef", "monetique:assistance-refusee-par-le-chef", "moyens:coordination-chef-de-site"]
+    },
+    {
+      "id": "E10",
+      "text": "La déclaration d'endettement et l'opposition sur carte ne passent pas par le chef : elles vont droit au Service contrôle.",
+      "realizedBy": ["finances:roles.controleur", "monetique:roles.controleur", "finances:entities.DeclarationEndettement", "monetique:entities.OppositionCarte"],
+      "verifiedBy": ["finances:endettement-vise", "finances:endettement-refuse", "monetique:opposition-sans-chef", "monetique:opposition-visee-puis-traitee", "monetique:mainlevee-refusee-par-le-controle"]
+    },
+    {
+      "id": "E11",
+      "text": "La structure destinataire peut rejeter une demande en motivant son rejet ; le demandeur est prévenu.",
+      "realizedBy": ["personnel:roles.traitant", "moyens:roles.traitant", "acces:roles.traitant", "finances:roles.traitant"],
+      "verifiedBy": ["personnel:rejet-traitant", "moyens:rejet-traitant", "acces:repertoire-partage-rejet", "finances:rejet-par-la-tresorerie", "sante:aptitude-rejet"]
+    },
+    {
+      "id": "E12",
+      "text": "La fiche jointe à une demande est celle du demandeur.",
+      "realizedBy": ["personnel:rules.ficheDuDemandeurSituationFamille", "monetique:rules.ficheDuDemandeurPersonnalisationCartes"],
+      "verifiedBy": ["personnel:fiche-autre", "monetique:fiche-d-un-autre", "sante:reprise-fiche-et-amenagement"]
+    },
+    {
+      "id": "E13",
+      "text": "Les réponses de santé ne sont pas lues par le pilotage.",
+      "realizedBy": ["sante:roles.lecteur"],
+      "verifiedBy": ["sante:reprise-pilote-confidentiel", "sante:visiteur-pilote-sans-lignes", "sante:aptitude-avis-confidentiel"],
+      "note": "Le chef qui valide lit, lui, toutes les réponses : un approbateur lit au moins chaque membre (docs/execution.md, « Niveau d'un membre »). Voir l'hypothèse H3."
+    },
+    {
+      "id": "E14",
+      "text": "Le pilotage suit l'ensemble des demandes en lecture.",
+      "realizedBy": ["guichet:roles.pilote", "personnel:roles.lecteur", "finances:roles.lecteur", "acces:roles.lecteur", "moyens:roles.lecteur", "monetique:roles.lecteur"],
+      "verifiedBy": ["guichet:formulaire-ferme", "sante:visiteur-pilote-sans-lignes"]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "H1",
+      "text": "Aucun cloisonnement par site ni par structure : tout agent traitant d'une famille voit et traite toutes les demandes transmises de cette famille, quel que soit le site (en attendant le chantier 4).",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": ["E2", "E3", "E4", "E5", "E7", "E8"],
+      "realizedBy": ["personnel:roles.traitant", "acces:roles.traitant", "moyens:roles.traitant", "monetique:roles.traitant"]
+    },
+    {
+      "id": "H2",
+      "text": "Un seul rôle applicatif « Agent traitant » regroupe les traitants des familles Moyens, Accès et Monétique : les agents de la logistique, de la sécurité et du Service cartes traitent les trois familles.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": ["E5", "E7", "E8"]
+    },
+    {
+      "id": "H3",
+      "text": "Le chef qui valide un questionnaire de santé en lit les réponses ; seul le pilotage en est tenu à l'écart.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": ["E13"],
+      "verifiedBy": ["sante:reprise-avis-du-service-sante"]
+    },
+    {
+      "id": "H4",
+      "text": "Une demande ne revient pas en brouillon : refusée par le chef ou rejetée par la structure destinataire, elle est close et l'agent en saisit une nouvelle.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": ["E9", "E11"]
+    }
+  ]
+}
