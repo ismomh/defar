@@ -77,10 +77,19 @@ Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèl
 
 **`dotnet-react` est en pause** (décision du porteur, 8 décembre 2026) : on y revient quand plusieurs autres aspects auront avancé. Ne pas y toucher d'ici là ; le portage commencé est rangé dans `cibles/dotnet-react/reprise/`.
 
-À faire, par ordre de priorité :
+À faire, par ordre **proposé** (attend la validation d'Ismaël ; constats, raisons et décisions dans `docs/programme-version-utilisable.md`, note « seize chantiers » du 8 décembre) :
 
-1. Primitives d'exécution (minuteurs, appels sortants) et types `job` et `service` : conception `docs/conception-primitives.md` validée le 8 décembre ; réalisation en cours selon sa section 19.
-2. Second essai pilote sur un besoin réel du porteur, avec un analyste aux commandes du studio ; mesurer temps et coût.
-3. `spring-react` : écarts relevés par la seconde cible (favicon, attribut devenu unique, migration non tranchée, échéances isolées, sondes 42 à 47), jobs d'intégration continue Keycloak et migrations ; ensuite HTTPS derrière un mandataire et Compose éprouvé avec Docker.
-4. Studio : revue d'un brouillon entier, vue « écran » des écrans touchés indirectement et avec le jeu d'essai, conditions `when` et rôles dans le rendu, sérialisation avec un serveur MCP lancé à part.
-5. Plus tard : reprise de `dotnet-react`, puis client mobile Expo.
+0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous (codes, états, transitions, `job`, `service`, trace versionnée) passent au chantier 8.
+1. Primitives d'exécution (`docs/conception-primitives.md`, section 19) : étapes 3 à 8 ; pendant ce temps, conceptions de 15, 5 et 4 et projet d'épreuve du 14, sans toucher aux fichiers des primitives.
+2. Capacités activables par projet (15) : conception tout de suite, réalisation après l'étape 8.
+3. Studio à l'échelle (14), puis édition directe (13), après l'étape 8 ; y vont aussi la revue d'un brouillon entier, les écrans touchés indirectement, `when` et rôles dans le rendu, la sérialisation avec un serveur MCP lancé à part.
+4. Découper `src/fabrication/controles.js` en un module par famille, avant les familles nouvelles.
+5. Paramètres applicatifs (5), après l'étape 6 des primitives.
+6. Cloisonnement par structure (4), après le 5.
+7. Rapports (2) et reprise de données (3), conçus ensemble avec les jetons minimaux du thème (16).
+8. Second essai pilote, dès que son besoin est couvert.
+9. Migration des données (8), avant la première mise à jour d'une application en service.
+10. Contrôles dérivés plus larges (9), rang de charge (10), HTTPS derrière un mandataire et Compose éprouvé avec Docker, avant la première mise en production.
+11. Thème et design des cibles (16), le reste.
+12. Composant d'écran personnalisé (6), documents dérivés (11), retour de la production (12), selon le pilote.
+13. Plus tard : reprise de `dotnet-react`, puis client mobile Expo.

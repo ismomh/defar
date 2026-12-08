@@ -118,7 +118,7 @@ L'audit (`A1-audit-metamodele.md`) a montré que le métamodèle était un bon l
 | Circuits d'approbation exécutables | Sémantique écrite, `onReject`, `onNoApprover`, `editableStates` dans le type `workflow` |
 | Sémantique d'exécution (droits cumulés, moment des validations, transitions, événements) | `docs/execution.md` |
 
-À différer explicitement, avec un signalement du validateur quand le modèle les utilise : rapports mis en page, tâches planifiées, paramètres applicatifs, intégrations sortantes, cloisonnement par structure (`dataScope`), historisation, délégation, API externes, personnalisations autres que `hide`.
+À différer explicitement, avec un signalement du validateur quand le modèle les utilise : rapports mis en page, tâches planifiées, paramètres applicatifs, intégrations sortantes, cloisonnement par structure (`dataScope`), historisation, délégation, API externes, personnalisations autres que `hide`. Note du 8 décembre 2026 : ce signalement n'a jamais été mis en place (aucun code d'anomalie ne l'émet, et `dataScope` est accepté sans être exécuté) ; les tâches planifiées et les intégrations sortantes sont en réalisation (primitives) ; voir [`programme-version-utilisable.md`](programme-version-utilisable.md).
 
 ## Décisions révisées
 
@@ -145,16 +145,38 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 
 ## Feuille de route
 
-État au 5 décembre 2026.
+État au 8 décembre 2026.
 
 | Étape | État |
 |---|---|
-| 1. Compléter le métamodèle et rendre `gestion-salles` exécutable, scénarios compris | Fait (20 scénarios) |
+| 1. Compléter le métamodèle et rendre `gestion-salles` exécutable, scénarios compris | Fait (20 scénarios au départ, 22 aujourd'hui) |
 | 2. Exécution de référence et lanceur de scénarios ; maquettes wf dérivées du modèle | Fait (`npm run essayer`, `npm run scenarios`, `npm run maquettes`) |
-| 3. Client générique React ; aperçu complet dans le navigateur | Fait et recetté (`clients/web`, 98 parcours Playwright, dont les 61 scénarios joués à l'écran) |
-| 4. Cible `spring-react` : socle, migrations, conditionnement ; scénarios rejoués sur l'application réelle | Fait : les deux applications passent tous leurs scénarios et contrôles dérivés sur PostgreSQL ; OIDC réel et migrations d'une version à l'autre restent à éprouver en conditions de production |
+| 3. Client générique React ; aperçu complet dans le navigateur | Fait et recetté (`clients/web`, parcours Playwright dont les scénarios joués à l'écran ; modèles `calendar` et `wizard`) |
+| 4. Cible `spring-react` : socle, migrations, conditionnement ; scénarios rejoués sur l'application réelle | Fait sur les trois applications, puis mise en production : OIDC contre un vrai Keycloak, annuaire persistant, image OCI et Compose, migrations d'une version à l'autre avec renommages tracés, intégration continue Keycloak et migrations. Restent HTTPS derrière un mandataire et Compose éprouvé avec Docker |
 | 5. Chaîne `defar fabriquer`, agents pour les parties « à implémenter », bon de livraison | Fait (contrôles dérivés, comparaison à l'oracle, atelier, provenance) |
-| 6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio | Fait : outils et serveur MCP (`npm run assistant`), première page du studio (`npm run studio`) ; écrans modifiables dans l'éditeur de wf (`npm run ecrans-wf`) |
-| 7. Seconde application de référence, intégration continue, évolutions de wf | `suivi-achats` (41 scénarios) et intégration continue (trois jobs) faites ; évolutions de wf publiées en 0.8.0 (vocabulaire d'extension, états des champs, rangées cliquables, états finaux) puis 0.9.0 (`wf-chart`) |
+| 6. Assistant de cadrage : opérations typées exposées comme outils, serveur MCP, studio | Fait : outils et serveur MCP (`npm run assistant`), studio au design « Atelier » (`npm run studio` : conversation, brouillons par étapes, vues métier, besoin et hypothèses) ; écrans modifiables dans l'éditeur de wf (`npm run ecrans-wf`) |
+| 7. Seconde application de référence, intégration continue, évolutions de wf | Fait : `suivi-achats`, puis `conges` cadrée par l'assistant lors du premier essai pilote ; intégration continue ; wf jusqu'à 0.11.1 |
+| 8. Seconde cible `dotnet-react` | Conforme (étapes 0 à 5), puis **en pause** depuis le 8 décembre 2026 (décision du porteur ; [`cibles/seconde-cible.md`](cibles/seconde-cible.md)) |
+| 9. Primitives d'exécution : minuteurs, appels sortants, types `job` et `service` | En cours : conception validée le 8 décembre 2026 ([`conception-primitives.md`](conception-primitives.md)), étapes 1 et 2 réalisées, étapes 3 à 8 à suivre |
 
-Suite : application pilote réelle, studio enrichi (brouillons, conversation, vues métier), seconde cible `dotnet-react` (socle .NET 10, décidée le 6 décembre 2026 pour éprouver l'indépendance du modèle, puis client mobile Expo en troisième : [`cibles/seconde-cible.md`](cibles/seconde-cible.md)), mise en production d'une application pilote.
+### Vers une première version utilisable
+
+Le premier pilote (`conges`) a montré que la chaîne fonctionne, mais aussi que le modèle ne couvre pas encore ce qu'une application de gestion réelle demande presque toujours. La note du 8 décembre 2026 propose seize chantiers en cinq lots : socle fonctionnel, studio, évolution en production, confiance, échappatoire et adoption. Ses constats ont été vérifiés et l'ordre a été revu dans [`programme-version-utilisable.md`](programme-version-utilisable.md).
+
+**Ordre proposé, en attente de la validation d'Ismaël** :
+
+0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous passent au chantier 8.
+1. Primitives d'exécution (chantier 1), étapes 3 à 8. Pendant ce temps, on écrit les conceptions de 15, 5 et 4 et on construit le projet d'épreuve du 14.
+2. Capacités activables par projet (15) : la réalisation vient après l'étape 8 des primitives.
+3. Studio à l'échelle (14), puis édition directe par l'analyste (13), après l'étape 8.
+4. Découpage de `src/fabrication/controles.js` en un module par famille, préalable aux familles nouvelles.
+5. Paramètres applicatifs (5), après l'étape 6 des primitives.
+6. Cloisonnement par structure (4).
+7. Rapports (2) et reprise de données (3), conçus ensemble, avec les jetons minimaux du thème (16).
+8. Second essai pilote, dès que son besoin est couvert.
+9. Migration des données (8), avant la première mise à jour d'une application en service.
+10. Contrôles dérivés plus larges (9), rang de charge (10), HTTPS et Compose, avant la première mise en production réelle.
+11. Thème et design des cibles (16), pour le reste.
+12. Composant d'écran personnalisé (6), documents dérivés (11), retour de la production (12), selon le pilote.
+
+Plus tard : reprise de `dotnet-react`, puis client mobile Expo.
