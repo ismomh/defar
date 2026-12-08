@@ -32,7 +32,15 @@ public final class Operateurs {
     /** Opérateur spécial : appel d'une règle nommée. */
     public static final String REGLE = "rule";
 
+    /**
+     * Opérateur spécial : valeur courante d'un paramètre applicatif ({@code { "setting": "conges:seuil" }},
+     * docs/conception-parametres.md, section 6). Le nom est écrit en clair ; la valeur vient du contexte
+     * d'évaluation ({@link Contexte#parametresApplicatifs()}), liée avant la requête dans un filtre.
+     */
+    public static final String PARAMETRE = "setting";
+
     static final String ARITE_REGLE = "1 nom de règle et, éventuellement, un objet de paramètres";
+    static final String ARITE_PARAMETRE = "1 nom de paramètre écrit en clair";
 
     private Operateurs() {
     }
@@ -69,6 +77,10 @@ public final class Operateurs {
         /** Appel d'une règle nommée ; le chemin est celui de l'opération. */
         default void regle(List<Object> chemin, String ref, Map<String, Object> params) {
         }
+
+        /** Lecture d'un paramètre applicatif ({@code setting}) ; le chemin est celui de l'opération. */
+        default void parametre(List<Object> chemin, String ref) {
+        }
     }
 
     /** Arguments d'un opérateur : { "!": x } vaut { "!": [x] }. */
@@ -88,7 +100,7 @@ public final class Operateurs {
         return suite;
     }
 
-    /** Parcourt une expression et signale opérateurs inconnus, arités impossibles, variables et règles. */
+    /** Parcourt une expression et signale opérateurs inconnus, arités impossibles, variables, règles et paramètres applicatifs. */
     public static void parcourir(Object expr, Visiteur visiteur) {
         parcourir(expr, visiteur, List.of(), false);
     }
@@ -129,6 +141,14 @@ public final class Operateurs {
             for (Map.Entry<String, Object> parametre : parametres.entrySet()) {
                 parcourir(parametre.getValue(), visiteur, suite(suite(cheminArgs, 1), parametre.getKey()), dansListe);
             }
+            return;
+        }
+        if (op.equals(PARAMETRE)) {
+            if (arguments.size() != 1 || !(arguments.get(0) instanceof String ref) || ref.isEmpty()) {
+                visiteur.arite(chemin, op, ARITE_PARAMETRE, arguments.size());
+                return;
+            }
+            visiteur.parametre(chemin, ref);
             return;
         }
         Integer arite = PLATEFORME.get(op);

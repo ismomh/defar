@@ -63,6 +63,10 @@ public final class Nommage {
     public static final String TABLE_UTILISATEURS = "defar_utilisateur";
     /** Lignes des données de référence déjà installées en production (une seule installation par ligne). */
     public static final String TABLE_DONNEES_INITIALES = "defar_donnee_initiale";
+    /** Valeurs des paramètres applicatifs : une ligne par paramètre changé au moins une fois. */
+    public static final String TABLE_PARAMETRES = "defar_parametre";
+    /** Journal des changements des paramètres applicatifs. */
+    public static final String TABLE_JOURNAL_PARAMETRES = "defar_parametre_journal";
 
     private static final int LONGUEUR_MAXIMALE = 63;
     private static final int LONGUEUR_EMPREINTE = 8;

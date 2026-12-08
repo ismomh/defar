@@ -1,0 +1,1835 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent du service des études",
+      "login": "A001",
+      "roles": [
+        "agent"
+      ]
+    },
+    "moussa": {
+      "label": "Moussa Fall, chef du service des études",
+      "login": "A002",
+      "roles": [
+        "agent"
+      ]
+    },
+    "fatou": {
+      "label": "Fatou Ndiaye, gestionnaire des salles",
+      "login": "A003",
+      "roles": [
+        "agent",
+        "gestionnaire-salles"
+      ]
+    },
+    "ibrahima": {
+      "label": "Ibrahima Sow, directeur général",
+      "login": "A004",
+      "roles": [
+        "agent",
+        "directeur"
+      ]
+    },
+    "mariama": {
+      "label": "Mariama Ba, agent du service logistique",
+      "login": "A005",
+      "roles": [
+        "agent"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "reservations:Reservation",
+      "rows": [
+        {
+          "_ref": "comite-direction",
+          "objet": "Comité de direction",
+          "salle": "Teranga",
+          "demandeur": "A004",
+          "debut": "2027-01-06T09:00",
+          "fin": "2027-01-06T12:00",
+          "participants": 40,
+          "statut": "VALIDEE"
+        },
+        {
+          "_ref": "point-projet",
+          "objet": "Point projet SI",
+          "salle": "Baobab",
+          "demandeur": "A001",
+          "debut": "2027-01-05T10:00",
+          "fin": "2027-01-05T11:00",
+          "participants": 6,
+          "statut": "SOUMISE"
+        },
+        {
+          "_ref": "atelier-budget",
+          "objet": "Atelier budget",
+          "salle": "Fromager",
+          "demandeur": "A001",
+          "debut": "2027-01-07T14:00",
+          "fin": "2027-01-07T16:00",
+          "participants": 5,
+          "statut": "BROUILLON"
+        },
+        {
+          "_ref": "formation-securite",
+          "objet": "Formation sécurité incendie",
+          "salle": "Flamboyant",
+          "demandeur": "A005",
+          "debut": "2027-01-08T09:00",
+          "fin": "2027-01-08T17:00",
+          "participants": 25,
+          "statut": "REJETEE",
+          "commentaire": "Salle en travaux cette semaine-là"
+        }
+      ]
+    },
+    {
+      "entity": "reservations:Salle",
+      "rows": [
+        {
+          "nom": "Baobab",
+          "type": "REUNION",
+          "capacite": 12,
+          "localisation": "Bâtiment A, 2e étage"
+        },
+        {
+          "nom": "Fromager",
+          "type": "REUNION",
+          "capacite": 8,
+          "localisation": "Bâtiment A, 3e étage"
+        },
+        {
+          "nom": "Flamboyant",
+          "type": "FORMATION",
+          "capacite": 30,
+          "localisation": "Bâtiment B, rez-de-chaussée"
+        },
+        {
+          "nom": "Teranga",
+          "type": "CONFERENCE",
+          "capacite": 120,
+          "localisation": "Bâtiment B, 1er étage"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "A001",
+          "nomComplet": "Awa Diop",
+          "email": "awa.diop@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A002",
+          "nomComplet": "Moussa Fall",
+          "email": "moussa.fall@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A003",
+          "nomComplet": "Fatou Ndiaye",
+          "email": "fatou.ndiaye@exemple.org",
+          "structure": "LOG"
+        },
+        {
+          "matricule": "A004",
+          "nomComplet": "Ibrahima Sow",
+          "email": "ibrahima.sow@exemple.org",
+          "structure": "DG"
+        },
+        {
+          "matricule": "A005",
+          "nomComplet": "Mariama Ba",
+          "email": "mariama.ba@exemple.org",
+          "structure": "LOG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "DG",
+          "libelle": "Direction générale",
+          "responsable": "A004"
+        },
+        {
+          "code": "ETU",
+          "libelle": "Service des études",
+          "parent": "DG",
+          "responsable": "A002"
+        },
+        {
+          "code": "LOG",
+          "libelle": "Service logistique",
+          "parent": "DG",
+          "responsable": "A003"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "reservations:reservation-nominale",
+      "label": "Une réservation soumise est validée par le chef de service, puis par le gestionnaire des salles",
+      "steps": [
+        {
+          "label": "Awa prépare sa réservation : elle en est le demandeur, et la durée se calcule",
+          "as": "awa",
+          "create": "reservations:Reservation",
+          "name": "reunion",
+          "with": {
+            "objet": "Réunion d'équipe",
+            "salle": "Baobab",
+            "debut": "2027-01-11T09:00",
+            "fin": "2027-01-11T10:30",
+            "participants": 8
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "A001",
+              "duree": 1.5,
+              "salle.capacite": 12
+            },
+            "can": [
+              "update",
+              "delete",
+              "soumettre"
+            ],
+            "cannot": [
+              "valider",
+              "rejeter",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "label": "Elle la soumet : son chef de service est sollicité, et elle ne peut plus la modifier",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "reunion",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ],
+            "can": [
+              "annuler"
+            ],
+            "cannot": [
+              "update",
+              "delete",
+              "valider"
+            ]
+          }
+        },
+        {
+          "label": "Le chef de service approuve : c'est au tour du gestionnaire des salles",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "reunion",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "fatou"
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le gestionnaire approuve : la réservation est validée, le demandeur est prévenu",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "reunion",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "reservations:reservation-validee"
+              }
+            ],
+            "emitted": [
+              "reservations:ReservationValidee"
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:capacite-depassee",
+      "label": "Une réservation qui dépasse la capacité de la salle ne peut pas être soumise",
+      "covers": [
+        "reservations:rules.capaciteMax"
+      ],
+      "steps": [
+        {
+          "label": "15 participants dans une salle de 8 places : le brouillon s'enregistre",
+          "as": "awa",
+          "create": "reservations:Reservation",
+          "name": "seminaire",
+          "with": {
+            "objet": "Séminaire",
+            "salle": "Fromager",
+            "debut": "2027-01-12T09:00",
+            "fin": "2027-01-12T12:00",
+            "participants": 15
+          },
+          "expect": {
+            "cannot": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "label": "La soumission est refusée",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "seminaire",
+          "expect": {
+            "refused": "capaciteMax"
+          }
+        },
+        {
+          "label": "Avec une salle assez grande, elle passe",
+          "as": "awa",
+          "update": "seminaire",
+          "with": {
+            "salle": "Flamboyant"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "seminaire",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:saisie-controlee",
+      "label": "Les contrôles de saisie d'une réservation",
+      "steps": [
+        {
+          "label": "La fin doit être après le début",
+          "as": "awa",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Point hebdomadaire",
+            "salle": "Baobab",
+            "debut": "2027-01-11T11:00",
+            "fin": "2027-01-11T10:00"
+          },
+          "expect": {
+            "refused": "after"
+          }
+        },
+        {
+          "label": "On ne réserve pas dans le passé",
+          "as": "awa",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Point hebdomadaire",
+            "salle": "Baobab",
+            "debut": "2027-01-03T10:00",
+            "fin": "2027-01-03T11:00"
+          },
+          "expect": {
+            "refused": "notInPast"
+          }
+        },
+        {
+          "label": "L'objet est obligatoire",
+          "as": "awa",
+          "create": "reservations:Reservation",
+          "with": {
+            "salle": "Baobab",
+            "debut": "2027-01-11T10:00",
+            "fin": "2027-01-11T11:00"
+          },
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "label": "Au moins un participant",
+          "as": "awa",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Point hebdomadaire",
+            "salle": "Baobab",
+            "debut": "2027-01-11T10:00",
+            "fin": "2027-01-11T11:00",
+            "participants": 0
+          },
+          "expect": {
+            "refused": "min"
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:double-reservation-refusee",
+      "label": "Une salle ne se réserve pas deux fois sur des créneaux qui se chevauchent",
+      "description": "Le comité de direction occupe la salle Teranga le 6 janvier de 9 h à 12 h.",
+      "covers": [
+        "reservations:rules.pasDeChevauchement"
+      ],
+      "steps": [
+        {
+          "label": "Un créneau qui déborde sur la fin est refusé",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Vœux du personnel",
+            "salle": "Teranga",
+            "debut": "2027-01-06T11:00",
+            "fin": "2027-01-06T13:00"
+          },
+          "expect": {
+            "refused": "pasDeChevauchement"
+          }
+        },
+        {
+          "label": "Un créneau qui déborde sur le début aussi",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Vœux du personnel",
+            "salle": "Teranga",
+            "debut": "2027-01-06T08:00",
+            "fin": "2027-01-06T09:30"
+          },
+          "expect": {
+            "refused": "pasDeChevauchement"
+          }
+        },
+        {
+          "label": "La même heure dans une autre salle est acceptée",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Vœux du personnel",
+            "salle": "Flamboyant",
+            "debut": "2027-01-06T11:00",
+            "fin": "2027-01-06T13:00"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:creneaux-qui-se-suivent",
+      "label": "Deux créneaux qui se suivent, ou dont l'un contient l'autre",
+      "covers": [
+        "reservations:rules.pasDeChevauchement"
+      ],
+      "holdout": true,
+      "steps": [
+        {
+          "label": "Un créneau qui commence quand le précédent finit est accepté",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Déjeuner de travail",
+            "salle": "Teranga",
+            "debut": "2027-01-06T12:00",
+            "fin": "2027-01-06T14:00"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Un créneau qui finit quand le suivant commence aussi",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Installation de la salle",
+            "salle": "Teranga",
+            "debut": "2027-01-06T07:00",
+            "fin": "2027-01-06T09:00"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Un créneau contenu dans un autre est refusé",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Photo de groupe",
+            "salle": "Teranga",
+            "debut": "2027-01-06T10:00",
+            "fin": "2027-01-06T10:30"
+          },
+          "expect": {
+            "refused": "pasDeChevauchement"
+          }
+        },
+        {
+          "label": "Un créneau qui en contient un autre aussi",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Journée portes ouvertes",
+            "salle": "Teranga",
+            "debut": "2027-01-06T06:00",
+            "fin": "2027-01-06T18:00"
+          },
+          "expect": {
+            "refused": "pasDeChevauchement"
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:reservations-closes-ne-bloquent-pas",
+      "label": "Une réservation rejetée ou annulée libère son créneau, et une réservation ne se gêne pas elle-même",
+      "description": "La formation sécurité (salle Flamboyant, 8 janvier) a été rejetée ; l'atelier budget d'Awa est en brouillon salle Fromager le 7 janvier de 14 h à 16 h.",
+      "covers": [
+        "reservations:rules.pasDeChevauchement"
+      ],
+      "holdout": true,
+      "steps": [
+        {
+          "label": "Le créneau d'une réservation rejetée est libre",
+          "as": "awa",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Atelier d'écriture",
+            "salle": "Flamboyant",
+            "debut": "2027-01-08T10:00",
+            "fin": "2027-01-08T12:00"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Awa allonge son propre brouillon : il ne se chevauche pas lui-même",
+          "as": "awa",
+          "update": "atelier-budget",
+          "with": {
+            "fin": "2027-01-07T17:00"
+          },
+          "expect": {
+            "values": {
+              "duree": 3
+            }
+          }
+        },
+        {
+          "label": "Un brouillon occupe son créneau",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Entretiens",
+            "salle": "Fromager",
+            "debut": "2027-01-07T16:30",
+            "fin": "2027-01-07T18:00"
+          },
+          "expect": {
+            "refused": "pasDeChevauchement"
+          }
+        },
+        {
+          "label": "Awa soumet puis annule son atelier",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "atelier-budget"
+        },
+        {
+          "as": "awa",
+          "transition": "annuler",
+          "on": "atelier-budget",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Le créneau de la réservation annulée est libre",
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "with": {
+            "objet": "Entretiens",
+            "salle": "Fromager",
+            "debut": "2027-01-07T16:30",
+            "fin": "2027-01-07T18:00"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:chacun-ses-reservations",
+      "label": "Un agent ne voit que ses réservations ; le gestionnaire et le directeur les voient toutes",
+      "covers": [
+        "reservations:roles.demandeur",
+        "reservations:roles.gestionnaire",
+        "reservations:roles.directeur"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "list": "reservations:Reservation",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "point-projet",
+              "atelier-budget"
+            ],
+            "excludes": [
+              "comite-direction",
+              "formation-securite"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "list": "reservations:Reservation",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "formation-securite"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "list": "reservations:Reservation",
+          "expect": {
+            "count": 4
+          }
+        },
+        {
+          "label": "Le directeur est aussi un agent : ses droits s'additionnent",
+          "as": "ibrahima",
+          "list": "reservations:Reservation",
+          "expect": {
+            "count": 4
+          }
+        },
+        {
+          "label": "Une réservation d'un autre agent est introuvable",
+          "as": "mariama",
+          "read": "point-projet",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le directeur consulte sans pouvoir modifier",
+          "as": "ibrahima",
+          "read": "atelier-budget",
+          "expect": {
+            "cannot": [
+              "update",
+              "delete",
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "ibrahima",
+          "update": "atelier-budget",
+          "with": {
+            "participants": 50
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "La liste de l'écran « Mes réservations » ne montre que les siennes, même au gestionnaire",
+          "as": "fatou",
+          "list": "reservations:Reservation",
+          "screen": "reservations:reservation-list",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "ibrahima",
+          "list": "reservations:Reservation",
+          "screen": "reservations:reservation-list",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "comite-direction"
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:brouillon-seul-modifiable",
+      "label": "Seul un brouillon se modifie ou se supprime ; le statut et le demandeur ne se saisissent pas",
+      "steps": [
+        {
+          "as": "awa",
+          "update": "atelier-budget",
+          "with": {
+            "participants": 6
+          },
+          "expect": {
+            "values": {
+              "participants": 6
+            },
+            "can": [
+              "update",
+              "delete",
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "label": "Le statut ne change que par le workflow",
+          "as": "awa",
+          "update": "atelier-budget",
+          "with": {
+            "statut": "VALIDEE"
+          },
+          "expect": {
+            "refused": "attribute-not-writable"
+          }
+        },
+        {
+          "label": "Le demandeur ne se change pas",
+          "as": "awa",
+          "update": "atelier-budget",
+          "with": {
+            "demandeur": "A002"
+          },
+          "expect": {
+            "refused": "attribute-not-writable"
+          }
+        },
+        {
+          "label": "Une réservation soumise ne se modifie plus",
+          "as": "awa",
+          "update": "point-projet",
+          "with": {
+            "participants": 7
+          },
+          "expect": {
+            "refused": "not-editable"
+          }
+        },
+        {
+          "as": "awa",
+          "delete": "point-projet",
+          "expect": {
+            "refused": "not-editable"
+          }
+        },
+        {
+          "label": "Même le gestionnaire ne la modifie pas",
+          "as": "fatou",
+          "update": "point-projet",
+          "with": {
+            "participants": 7
+          },
+          "expect": {
+            "refused": "not-editable"
+          }
+        },
+        {
+          "as": "awa",
+          "delete": "atelier-budget"
+        },
+        {
+          "as": "awa",
+          "read": "atelier-budget",
+          "expect": {
+            "refused": "not-found"
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:annulation",
+      "label": "Le demandeur ou le gestionnaire annule une réservation soumise ou validée",
+      "steps": [
+        {
+          "label": "Awa annule sa demande en cours : plus personne n'a à décider",
+          "as": "awa",
+          "transition": "annuler",
+          "on": "point-projet",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            },
+            "awaiting": [],
+            "cannot": [
+              "update",
+              "delete",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "label": "Un brouillon ne s'annule pas, il se supprime",
+          "as": "awa",
+          "transition": "annuler",
+          "on": "atelier-budget",
+          "expect": {
+            "refused": "transition-not-available"
+          }
+        },
+        {
+          "label": "Un autre agent ne peut pas annuler le comité de direction, qu'il ne voit pas",
+          "as": "mariama",
+          "transition": "annuler",
+          "on": "comite-direction",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le gestionnaire annule une réservation validée",
+          "as": "fatou",
+          "transition": "annuler",
+          "on": "comite-direction",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:agent-parti",
+      "label": "Quand un agent quitte l'organisation, ses réservations à venir sont annulées et ses brouillons supprimés",
+      "covers": [
+        "reservations:subscriptions.liberer-salles-agent-parti"
+      ],
+      "given": [
+        {
+          "entity": "reservations:Reservation",
+          "rows": [
+            {
+              "_ref": "revue-en-cours",
+              "objet": "Revue de sprint",
+              "salle": "Baobab",
+              "demandeur": "A001",
+              "debut": "2027-01-04T07:30",
+              "fin": "2027-01-04T09:00",
+              "participants": 5,
+              "statut": "VALIDEE"
+            },
+            {
+              "_ref": "demonstration",
+              "objet": "Démonstration",
+              "salle": "Flamboyant",
+              "demandeur": "A001",
+              "debut": "2027-01-13T09:00",
+              "fin": "2027-01-13T10:00",
+              "participants": 10,
+              "statut": "VALIDEE"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "Le socle RH annonce le départ d'Awa",
+          "emit": "rh-socle:AgentParti",
+          "with": {
+            "matricule": "A001",
+            "structure": "ETU"
+          }
+        },
+        {
+          "label": "Sa demande en cours est annulée",
+          "as": "fatou",
+          "read": "point-projet",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Sa réservation validée à venir aussi",
+          "as": "fatou",
+          "read": "demonstration",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Celle qui a déjà commencé ne change pas",
+          "as": "fatou",
+          "read": "revue-en-cours",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Son brouillon est supprimé",
+          "as": "fatou",
+          "read": "atelier-budget",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Les réservations des autres agents ne changent pas",
+          "as": "fatou",
+          "read": "comite-direction",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "fatou",
+          "read": "formation-securite",
+          "expect": {
+            "values": {
+              "statut": "REJETEE"
+            }
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:reserver-salle"
+    },
+    {
+      "id": "reservations:grande-reunion",
+      "label": "Au-delà de 50 participants, le directeur approuve après le gestionnaire",
+      "steps": [
+        {
+          "as": "moussa",
+          "create": "reservations:Reservation",
+          "name": "assemblee",
+          "with": {
+            "objet": "Assemblée générale",
+            "salle": "Teranga",
+            "debut": "2027-01-12T09:00",
+            "fin": "2027-01-12T17:00",
+            "participants": 80
+          }
+        },
+        {
+          "label": "Moussa dirige son service : son chef est le directeur",
+          "as": "moussa",
+          "transition": "soumettre",
+          "on": "assemblee",
+          "expect": {
+            "awaiting": [
+              "ibrahima"
+            ],
+            "notified": [
+              {
+                "to": "ibrahima",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "ibrahima",
+          "transition": "valider",
+          "on": "assemblee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "fatou"
+            ]
+          }
+        },
+        {
+          "label": "Après le gestionnaire, l'étape du directeur s'ouvre",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "assemblee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "ibrahima"
+            ],
+            "notified": [
+              {
+                "to": "ibrahima",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le directeur approuve : la réservation est validée et les gestionnaires préparent la salle",
+          "as": "ibrahima",
+          "transition": "valider",
+          "on": "assemblee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "reservations:reservation-validee"
+              },
+              {
+                "to": "fatou",
+                "template": "reservations:preparer-salle"
+              }
+            ],
+            "emitted": [
+              "reservations:ReservationValidee"
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
+      "id": "reservations:demande-du-directeur",
+      "label": "Le directeur n'a pas de chef et ne valide pas sa propre demande : ces étapes sont passées",
+      "steps": [
+        {
+          "as": "ibrahima",
+          "create": "reservations:Reservation",
+          "name": "seminaire-direction",
+          "with": {
+            "objet": "Séminaire de direction",
+            "salle": "Teranga",
+            "debut": "2027-01-13T09:00",
+            "fin": "2027-01-13T18:00",
+            "participants": 60
+          }
+        },
+        {
+          "label": "Sans chef de service, la demande arrive directement au gestionnaire",
+          "as": "ibrahima",
+          "transition": "soumettre",
+          "on": "seminaire-direction",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "approval-requested"
+              }
+            ],
+            "cannot": [
+              "valider"
+            ]
+          }
+        },
+        {
+          "label": "L'étape du directeur est passée, puisqu'il est le demandeur",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "seminaire-direction",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "notified": [
+              {
+                "to": "ibrahima",
+                "template": "reservations:reservation-validee"
+              },
+              {
+                "to": "fatou",
+                "template": "reservations:preparer-salle"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
+      "id": "reservations:refus-du-chef-de-service",
+      "label": "L'approbateur refuse en donnant un motif ; le demandeur est prévenu",
+      "description": "Le point projet d'Awa attend la décision de son chef de service, Moussa.",
+      "steps": [
+        {
+          "as": "moussa",
+          "read": "point-projet",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ],
+            "can": [
+              "valider",
+              "rejeter"
+            ],
+            "cannot": [
+              "update",
+              "delete",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "label": "Le demandeur ne décide pas de sa propre demande",
+          "as": "awa",
+          "read": "point-projet",
+          "expect": {
+            "cannot": [
+              "valider",
+              "rejeter"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "valider",
+          "on": "point-projet",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Un rejet sans motif est refusé",
+          "as": "moussa",
+          "transition": "rejeter",
+          "on": "point-projet",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "rejeter",
+          "on": "point-projet",
+          "with": {
+            "commentaire": "Réunion à tenir en visioconférence"
+          },
+          "expect": {
+            "values": {
+              "statut": "REJETEE",
+              "commentaire": "Réunion à tenir en visioconférence"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "reservations:reservation-rejetee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une fois rejetée, la réservation est close",
+          "as": "fatou",
+          "read": "point-projet",
+          "expect": {
+            "cannot": [
+              "valider",
+              "rejeter",
+              "annuler",
+              "update"
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
+      "id": "reservations:rejet-par-le-gestionnaire",
+      "label": "Le gestionnaire des salles rejette une demande sans attendre son tour d'approbation",
+      "steps": [
+        {
+          "label": "Ce n'est pas encore à lui d'approuver",
+          "as": "fatou",
+          "read": "point-projet",
+          "expect": {
+            "can": [
+              "rejeter",
+              "annuler"
+            ],
+            "cannot": [
+              "valider"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "point-projet",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "fatou",
+          "transition": "rejeter",
+          "on": "point-projet",
+          "with": {
+            "commentaire": "Salle réquisitionnée pour des travaux"
+          },
+          "expect": {
+            "values": {
+              "statut": "REJETEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "reservations:reservation-rejetee"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
+      "id": "reservations:relance-de-l-approbateur",
+      "label": "Sans décision au bout de deux jours, le chef de service est relancé",
+      "steps": [
+        {
+          "wait": "P1D",
+          "expect": {
+            "notified": []
+          }
+        },
+        {
+          "wait": "P2D",
+          "expect": {
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-reminder"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une fois la décision prise, plus de relance",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "point-projet",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ]
+          }
+        },
+        {
+          "wait": "P5D",
+          "expect": {
+            "notified": []
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
+      "id": "reservations:reservations-a-valider",
+      "label": "L'écran « Réservations à valider » ne montre à chacun que ce qui attend sa décision",
+      "covers": [
+        "reservations:screens.reservation-validation",
+        "reservations:rules.aTraiter"
+      ],
+      "steps": [
+        {
+          "label": "Rien n'attend encore le gestionnaire",
+          "as": "fatou",
+          "list": "reservations:Reservation",
+          "screen": "reservations:reservation-validation",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "label": "Le chef de service n'a pas cet écran : il décide depuis ses tâches",
+          "as": "moussa",
+          "list": "reservations:Reservation",
+          "screen": "reservations:reservation-validation",
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "moussa",
+          "list": "reservations:Reservation",
+          "filter": "reservations:aTraiter",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "point-projet"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "point-projet"
+        },
+        {
+          "label": "Après l'accord du chef de service, la demande apparaît chez le gestionnaire",
+          "as": "fatou",
+          "list": "reservations:Reservation",
+          "screen": "reservations:reservation-validation",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "point-projet"
+            ]
+          }
+        },
+        {
+          "as": "ibrahima",
+          "list": "reservations:Reservation",
+          "screen": "reservations:reservation-validation",
+          "expect": {
+            "count": 0
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
+      "id": "reservations:planning-salles",
+      "label": "Le planning montre les réservations soumises ou validées de la semaine, salle par salle, à qui voit toutes les réservations",
+      "steps": [
+        {
+          "label": "Semaine du 4 janvier : le point projet (soumis) et le comité de direction (validé) ; ni brouillon, ni réservation rejetée",
+          "as": "fatou",
+          "calendar": {
+            "screen": "reservations:planning-salles",
+            "component": "planning",
+            "period": "2027-01-04/2027-01-10"
+          },
+          "expect": {
+            "count": 2,
+            "contains": [
+              "point-projet",
+              "comite-direction"
+            ],
+            "excludes": [
+              "atelier-budget",
+              "formation-securite"
+            ],
+            "lanes": [
+              "Baobab",
+              "Teranga"
+            ]
+          }
+        },
+        {
+          "label": "Le directeur voit le même planning",
+          "as": "ibrahima",
+          "calendar": {
+            "screen": "reservations:planning-salles",
+            "component": "planning",
+            "period": "2027-01-04/2027-01-10"
+          },
+          "expect": {
+            "count": 2,
+            "lanes": [
+              "Baobab",
+              "Teranga"
+            ]
+          }
+        },
+        {
+          "label": "Semaine suivante : aucune réservation, aucune ligne",
+          "as": "fatou",
+          "calendar": {
+            "screen": "reservations:planning-salles",
+            "component": "planning",
+            "period": "2027-01-11/2027-01-17"
+          },
+          "expect": {
+            "count": 0,
+            "lanes": []
+          }
+        },
+        {
+          "label": "Un agent n'a pas le planning : il ne voit que ses réservations, des lignes vides diraient « libre » à tort",
+          "as": "awa",
+          "calendar": {
+            "screen": "reservations:planning-salles",
+            "component": "planning",
+            "period": "2027-01-04/2027-01-10"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
+      "id": "reservations:planning-bornes",
+      "label": "Planning : une réservation est dans la semaine si elle la chevauche, sa fin étant exclue",
+      "holdout": true,
+      "given": [
+        {
+          "entity": "reservations:Reservation",
+          "rows": [
+            {
+              "_ref": "veille-jusqu-a-minuit",
+              "objet": "Veille jusqu'à minuit",
+              "salle": "Baobab",
+              "demandeur": "A001",
+              "debut": "2027-01-03T22:00",
+              "fin": "2027-01-04T00:00",
+              "participants": 4,
+              "statut": "SOUMISE"
+            },
+            {
+              "_ref": "veille-passe-minuit",
+              "objet": "Veille passé minuit",
+              "salle": "Fromager",
+              "demandeur": "A001",
+              "debut": "2027-01-03T23:00",
+              "fin": "2027-01-04T01:00",
+              "participants": 4,
+              "statut": "SOUMISE"
+            },
+            {
+              "_ref": "dimanche-soir",
+              "objet": "Dimanche soir",
+              "salle": "Flamboyant",
+              "demandeur": "A001",
+              "debut": "2027-01-10T23:00",
+              "fin": "2027-01-11T02:00",
+              "participants": 4,
+              "statut": "SOUMISE"
+            },
+            {
+              "_ref": "lundi-suivant",
+              "objet": "Lundi suivant",
+              "salle": "Teranga",
+              "demandeur": "A001",
+              "debut": "2027-01-11T00:00",
+              "fin": "2027-01-11T01:00",
+              "participants": 4,
+              "statut": "SOUMISE"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "as": "fatou",
+          "calendar": {
+            "screen": "reservations:planning-salles",
+            "component": "planning",
+            "period": "2027-01-04/2027-01-10"
+          },
+          "expect": {
+            "count": 4,
+            "contains": [
+              "veille-passe-minuit",
+              "dimanche-soir",
+              "point-projet",
+              "comite-direction"
+            ],
+            "excludes": [
+              "veille-jusqu-a-minuit",
+              "lundi-suivant"
+            ],
+            "lanes": [
+              "Baobab",
+              "Flamboyant",
+              "Fromager",
+              "Teranga"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "calendar": {
+            "screen": "reservations:planning-salles",
+            "component": "planning",
+            "period": "2027-01-11/2027-01-17"
+          },
+          "expect": {
+            "count": 2,
+            "contains": [
+              "dimanche-soir",
+              "lundi-suivant"
+            ],
+            "lanes": [
+              "Flamboyant",
+              "Teranga"
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
+      "id": "reservations:administration-des-salles",
+      "label": "Le gestionnaire administre les salles et leurs types ; les agents les consultent",
+      "covers": [
+        "reservations:roles.gestionnaire"
+      ],
+      "steps": [
+        {
+          "as": "fatou",
+          "create": "reservations:Salle",
+          "name": "acacia",
+          "with": {
+            "nom": "Acacia",
+            "type": "REUNION",
+            "capacite": 10
+          },
+          "expect": {
+            "values": {
+              "active": true,
+              "type": "REUNION"
+            }
+          }
+        },
+        {
+          "label": "Deux salles ne portent pas le même nom",
+          "as": "fatou",
+          "create": "reservations:Salle",
+          "with": {
+            "nom": "Baobab",
+            "type": "REUNION",
+            "capacite": 6
+          },
+          "expect": {
+            "refused": "unique"
+          }
+        },
+        {
+          "as": "fatou",
+          "update": {
+            "entity": "reservations:Salle",
+            "key": "Fromager"
+          },
+          "with": {
+            "capacite": 0
+          },
+          "expect": {
+            "refused": "min"
+          }
+        },
+        {
+          "label": "Un agent consulte les salles sans pouvoir les modifier",
+          "as": "awa",
+          "list": "reservations:Salle",
+          "expect": {
+            "count": 5,
+            "contains": [
+              "acacia",
+              {
+                "entity": "reservations:Salle",
+                "key": "Teranga"
+              }
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "create": "reservations:Salle",
+          "with": {
+            "nom": "Kapokier",
+            "type": "REUNION",
+            "capacite": 4
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "awa",
+          "update": "acacia",
+          "with": {
+            "capacite": 20
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Une salle qui a des réservations ne se supprime pas",
+          "as": "fatou",
+          "delete": {
+            "entity": "reservations:Salle",
+            "key": "Baobab"
+          },
+          "expect": {
+            "refused": "in-use"
+          }
+        },
+        {
+          "as": "fatou",
+          "delete": "acacia"
+        },
+        {
+          "as": "fatou",
+          "create": "reservations:TypeSalle",
+          "with": {
+            "code": "VISIO",
+            "libelle": "Visioconférence"
+          }
+        },
+        {
+          "as": "awa",
+          "create": "reservations:TypeSalle",
+          "with": {
+            "code": "AMPHI",
+            "libelle": "Amphithéâtre"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:gerer-salles"
+    },
+    {
+      "id": "reservations:recherche-et-tri-des-salles",
+      "label": "La liste des salles se cherche et se trie comme à l'écran",
+      "covers": [
+        "reservations:screens.salle-list"
+      ],
+      "steps": [
+        {
+          "as": "fatou",
+          "list": "reservations:Salle",
+          "screen": "reservations:salle-list",
+          "expect": {
+            "count": 4
+          }
+        },
+        {
+          "as": "fatou",
+          "list": "reservations:Salle",
+          "screen": "reservations:salle-list",
+          "search": "bao",
+          "expect": {
+            "count": 1,
+            "contains": [
+              {
+                "entity": "reservations:Salle",
+                "key": "Baobab"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:gerer-salles"
+    },
+    {
+      "id": "reservations:salle-a-preparer",
+      "label": "Au-delà de 20 participants, les gestionnaires sont prévenus pour préparer la salle",
+      "covers": [
+        "reservations:subscriptions.preparer-salle"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "reservations:Reservation",
+          "name": "formation",
+          "with": {
+            "objet": "Formation bureautique",
+            "salle": "Flamboyant",
+            "debut": "2027-01-14T09:00",
+            "fin": "2027-01-14T17:00",
+            "participants": 25
+          }
+        },
+        {
+          "label": "Le chef de service de Mariama est Fatou, qui gère aussi les salles",
+          "as": "mariama",
+          "transition": "soumettre",
+          "on": "formation",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ]
+          }
+        },
+        {
+          "label": "Elle approuve comme chef de service…",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "formation",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "fatou"
+            ]
+          }
+        },
+        {
+          "label": "… puis comme gestionnaire : la salle est à préparer",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "formation",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "notified": [
+              {
+                "to": "mariama",
+                "template": "reservations:reservation-validee"
+              },
+              {
+                "to": "fatou",
+                "template": "reservations:preparer-salle"
+              }
+            ],
+            "emitted": [
+              "reservations:ReservationValidee"
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:gerer-salles"
+    },
+    {
+      "id": "reservations:annuaire-en-lecture",
+      "label": "Le gestionnaire consulte les agents sans voir leur adresse ; un simple agent n'y a pas accès",
+      "steps": [
+        {
+          "as": "fatou",
+          "read": {
+            "entity": "rh-socle:Agent",
+            "key": "A001"
+          },
+          "expect": {
+            "values": {
+              "matricule": "A001"
+            },
+            "hidden": [
+              "email"
+            ],
+            "cannot": [
+              "update",
+              "delete"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "A001"
+          },
+          "with": {
+            "nomComplet": "Awa Diop Fall"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "awa",
+          "read": {
+            "entity": "rh-socle:Agent",
+            "key": "A002"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "awa",
+          "list": "rh-socle:Agent",
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:gerer-salles"
+    }
+  ]
+}

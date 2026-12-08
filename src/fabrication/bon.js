@@ -2,6 +2,7 @@
 // qui ne l'a pas été. Il remplace la relecture du code : c'est lui qu'on signe.
 import { primitivesEnMarkdown } from './bon-primitives.js';
 import { capacitesEnMarkdown } from './bon-capacites.js';
+import { parametresEnMarkdown } from './bon-parametres.js';
 
 const MARQUES = { réussi: '✔', échoué: '✘', 'non exécuté': '—' };
 const duree = (ms) => (ms === undefined ? '' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
@@ -77,6 +78,7 @@ export function bonEnMarkdown(bon) {
 
   if (bon.capacites) l.push(...capacitesEnMarkdown(bon));
   if (bon.primitives) l.push(...primitivesEnMarkdown(bon.primitives));
+  if (bon.parametres) l.push(...parametresEnMarkdown(bon.parametres));
 
   if (bon.exigences) {
     l.push('## Exigences du besoin');

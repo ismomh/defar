@@ -27,9 +27,9 @@
       "pattern": "^[A-Z][A-Za-z0-9-]*$"
     },
     "elementRef": {
-      "description": "Élément d'un module, au format des covers d'un scénario précédé du nom du module (ex. conges:rules.soldeSuffisant, conges:entities.DemandeConge.attributes.joursOuvres, conges:features.tableau-de-bord).",
+      "description": "Élément d'un module, au format des covers d'un scénario précédé du nom du module (ex. conges:rules.soldeSuffisant, conges:entities.DemandeConge.attributes.joursOuvres, conges:features.tableau-de-bord, conges:settings.seuilValidationDrh).",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api)\\.[^.\\s]+(\\.[^.\\s]+)*$"
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api|settings)\\.[^.\\s]+(\\.[^.\\s]+)*$"
     },
     "scenarioRef": {
       "description": "Scénario, désigné par « module:identifiant » (ex. conges:solde-insuffisant).",

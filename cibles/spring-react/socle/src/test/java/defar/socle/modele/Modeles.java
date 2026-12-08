@@ -30,6 +30,14 @@ public final class Modeles {
         return charger("epreuve-primitives");
     }
 
+    /**
+     * gestion-salles et six paramètres applicatifs (defar-modele/2, capacité settings/1), produit par
+     * {@code outils/modeles-de-test.sh} ({@code outils/modele-parametres.mjs}).
+     */
+    public static Modele parametres() {
+        return charger("parametres");
+    }
+
     /** Modèle des cas de {@code tests/vecteurs/filtres.json} (README des vecteurs), plus quelques règles nommées. */
     public static Modele vecteurs() {
         return charger("vecteurs");

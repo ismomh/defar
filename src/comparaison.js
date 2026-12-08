@@ -987,8 +987,12 @@ export function capacitesDuManifeste(avant = {}, apres = {}, catalogue = null) {
       phrases.push(`capacité ${guillemets(def.label)} ${b ? 'activée' : 'désactivée'}`);
       if (b) activee(def, nom, 'noyau');
       else {
-        details.push(`Capacité ${guillemets(def.label)} (${nom}) désactivée : interdite dans le modèle ; l'application fabriquée garde ses routes (${(ROUTES_GARDEES[nom] ?? []).join(' ; ')}).`);
-        details.push('Le bon de livraison la dit désactivée dans « Capacités du projet » et l\'ajoute à « Hors du champ » : ces routes restent servies, désactiver interdit la capacité dans le modèle sans la retirer de l\'application (décision 9).');
+        if (ROUTES_GARDEES[nom]?.length) {
+          details.push(`Capacité ${guillemets(def.label)} (${nom}) désactivée : interdite dans le modèle ; l'application fabriquée garde ses routes (${ROUTES_GARDEES[nom].join(' ; ')}).`);
+          details.push('Le bon de livraison la dit désactivée dans « Capacités du projet » et l\'ajoute à « Hors du champ » : ces routes restent servies, désactiver interdit la capacité dans le modèle sans la retirer de l\'application (décision 9).');
+        } else {
+          details.push(`Capacité ${guillemets(def.label)} (${nom}) désactivée : interdite dans le modèle ; rien n'en reste dans l'application fabriquée, dont les routes n'existent que si le modèle l'utilise.`);
+        }
       }
     } else if (ecriteAvant !== ecriteApres) {
       phrases.push(`activation de la capacité ${guillemets(def.label)} ${ecriteApres === undefined ? 'retirée' : `écrite (${ecriteApres})`}, sans changement : ${b ? 'activée' : 'désactivée'}${ecriteApres === undefined ? ' par son niveau' : ''}`);

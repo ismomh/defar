@@ -1384,6 +1384,273 @@
           }
         }
       ]
+    },
+    {
+      "id": "seuil-abaisse-par-la-drh",
+      "label": "La DRH abaisse le seuil à 8 jours ouvrés : une demande de 9 jours passe désormais par elle",
+      "description": "Le seuil de validation par la DRH est un paramètre applicatif (10 jours ouvrés livrés). La DRH le change en service, sans nouvelle livraison ; la valeur est lue quand l'étape de la DRH s'ouvrirait, c'est-à-dire quand le chef de service valide.",
+      "covers": [
+        "settings.seuilValidationDrh",
+        "rules.plusDeJoursQue",
+        "roles.drh"
+      ],
+      "steps": [
+        {
+          "label": "9 jours ouvrés avec le seuil livré",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "avant",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-02-25"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 9
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "avant",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Au seuil livré (10), le chef de service suffit",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "avant",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "9 jours ouvrés, soumise avant le changement",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "en-cours",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-03-01",
+            "dateFin": "2027-03-11"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 9
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "en-cours",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "La DRH abaisse le seuil à 8 jours ouvrés",
+          "as": "khady",
+          "setting": "seuilValidationDrh",
+          "value": 8
+        },
+        {
+          "label": "Le chef de service valide : l'étape de la DRH lit le nouveau seuil",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "en-cours",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "khady"
+            ],
+            "notified": [
+              {
+                "to": "khady",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "khady",
+          "transition": "valider",
+          "on": "en-cours",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "8 jours ouvrés, au nouveau seuil",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "huit",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-04-12",
+            "dateFin": "2027-04-21"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 8
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "huit",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Au seuil exactement, le chef de service suffit",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "huit",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "seuil-reserve-a-la-drh",
+      "label": "Seule la DRH change le seuil de validation : un agent et un chef de service sont refusés",
+      "covers": [
+        "settings.seuilValidationDrh",
+        "roles.drh",
+        "roles.demandeur",
+        "roles.responsable"
+      ],
+      "steps": [
+        {
+          "label": "Un agent essaie d'abaisser le seuil",
+          "as": "awa",
+          "setting": "seuilValidationDrh",
+          "value": 8,
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Un chef de service aussi",
+          "as": "moussa",
+          "setting": "seuilValidationDrh",
+          "value": 8,
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Le seuil n'a pas changé : 9 jours ouvrés",
+          "as": "awa",
+          "create": "DemandeConge",
+          "name": "neuf",
+          "with": {
+            "type": "EXCEPTIONNEL",
+            "dateDebut": "2027-02-15",
+            "dateFin": "2027-02-25"
+          },
+          "expect": {
+            "values": {
+              "joursOuvres": 9
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "neuf",
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ],
+            "notified": [
+              {
+                "to": "moussa",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le chef de service suffit toujours",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "neuf",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "awa",
+                "template": "demande-validee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

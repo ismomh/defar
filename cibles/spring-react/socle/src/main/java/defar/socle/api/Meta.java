@@ -282,6 +282,11 @@ final class Meta {
         sortie.put("entities", entites);
         sortie.put("enums", enumerations);
         sortie.put("workflows", modele.workflows().stream().filter(w -> entites.containsKey(w.get("entity"))).map(Meta::workflow).toList());
+        // Paramètres applicatifs que l'utilisateur peut modifier (entrée de menu /parametres) : clé absente si le
+        // modèle n'en déclare aucun, pour qu'un modèle sans paramètre serve les mêmes métadonnées.
+        if (moteur.parametres().presents()) {
+            sortie.put("settings", moteur.parametres().modifiables(session));
+        }
         return sortie;
     }
 }

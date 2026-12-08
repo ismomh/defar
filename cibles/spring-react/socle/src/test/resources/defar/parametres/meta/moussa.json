@@ -1,0 +1,589 @@
+{
+  "format": "defar-meta/1",
+  "app": {
+    "name": "gestion-salles",
+    "label": "Gestion des salles",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Africa/Dakar",
+      "currency": "XOF"
+    },
+    "designSystem": {
+      "theme": "institutionnel",
+      "primaryColor": "#0B3D6E"
+    }
+  },
+  "modules": {
+    "reservations": {
+      "label": "Réservations"
+    },
+    "rh-socle": {
+      "label": "Socle RH"
+    },
+    "business-lifecycle": {
+      "label": "Cycle de vie métier"
+    }
+  },
+  "menu": [
+    {
+      "group": "Réservations",
+      "items": [
+        {
+          "id": "reservations:mes-reservations",
+          "label": "Mes réservations",
+          "icon": "calendar",
+          "category": "Réservations",
+          "screen": "reservations:reservation-list",
+          "feature": "reservations:reserver-salle"
+        }
+      ]
+    }
+  ],
+  "features": {
+    "reservations:reserver-salle": {
+      "label": "Réserver une salle",
+      "description": "Créer une réservation, la soumettre et suivre ses demandes.",
+      "screens": [
+        "reservations:reservation-detail",
+        "reservations:reservation-list"
+      ]
+    }
+  },
+  "screens": {
+    "reservations:reservation-detail": {
+      "module": "reservations",
+      "feature": "reservations:reserver-salle",
+      "id": "reservation-detail",
+      "title": "Réservation",
+      "template": "form",
+      "entity": "reservations:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Réservation",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tabs": {
+            "content": [
+              {
+                "tab": {
+                  "label": "Général",
+                  "active": true,
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "objet"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "salle"
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "debut"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "fin"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "duree"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "demandeur"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "tab": {
+                  "label": "Participants",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "participants",
+                        "hint": "Ne doit pas dépasser la capacité de la salle"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "commentaire"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              },
+              {
+                "button": {
+                  "danger": true,
+                  "content": "Rejeter",
+                  "transition": "rejeter"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Valider",
+                  "transition": "valider"
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Annuler la réservation",
+                  "transition": "annuler"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "alert": {
+            "variant": "info",
+            "title": "Grande réunion",
+            "content": "Prévenez la logistique.",
+            "when": "reservations:grandeReunion"
+          }
+        },
+        {
+          "alert": {
+            "variant": "warning",
+            "title": "Réunion coûteuse",
+            "content": "Le budget dépasse 500.",
+            "when": "reservations:reunionCouteuse"
+          }
+        }
+      ]
+    },
+    "reservations:reservation-list": {
+      "module": "reservations",
+      "feature": "reservations:reserver-salle",
+      "id": "reservation-list",
+      "title": "Mes réservations",
+      "template": "list",
+      "entity": "reservations:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Mes réservations",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle réservation",
+                  "operation": "create",
+                  "screen": "reservations:reservation-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "salle",
+              "debut",
+              "fin",
+              "statut"
+            ],
+            "filter": "reservations:mesReservations",
+            "sort": [
+              "-debut"
+            ],
+            "search": [
+              "objet"
+            ],
+            "filters": [
+              "statut",
+              "salle"
+            ],
+            "screen": "reservations:reservation-detail",
+            "paged": true,
+            "empty": "Aucune réservation"
+          }
+        }
+      ]
+    }
+  },
+  "entities": {
+    "reservations:TypeSalle": {
+      "module": "reservations",
+      "name": "TypeSalle",
+      "label": {
+        "singular": "Type de salle",
+        "plural": "Types de salle"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "access": "read",
+      "create": false,
+      "update": false,
+      "delete": false,
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20,
+          "access": "read"
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 100,
+          "access": "read"
+        }
+      },
+      "workflows": []
+    },
+    "reservations:Salle": {
+      "module": "reservations",
+      "name": "Salle",
+      "label": {
+        "singular": "Salle",
+        "plural": "Salles"
+      },
+      "description": "Salle de réunion réservable.",
+      "display": "nom",
+      "key": "nom",
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "access": "read",
+      "create": false,
+      "update": false,
+      "delete": false,
+      "members": {
+        "nom": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nom",
+          "label": "Nom",
+          "required": true,
+          "unique": true,
+          "maxLength": 100,
+          "access": "read"
+        },
+        "type": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "reservations:TypeSalle",
+          "reference": true,
+          "name": "type",
+          "label": "Type",
+          "required": true,
+          "access": "read"
+        },
+        "capacite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "capacite",
+          "label": "Capacité",
+          "required": true,
+          "min": 1,
+          "access": "read"
+        },
+        "localisation": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "localisation",
+          "label": "Localisation",
+          "multiline": true,
+          "access": "read"
+        },
+        "photo": {
+          "kind": "attribute",
+          "type": "image",
+          "name": "photo",
+          "label": "Photo",
+          "accept": [
+            "image/png",
+            "image/jpeg"
+          ],
+          "maxSize": "2MB",
+          "access": "read"
+        },
+        "active": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "active",
+          "label": "Active",
+          "default": true,
+          "access": "read"
+        },
+        "reservations": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "reservations:Reservation",
+          "name": "reservations",
+          "label": "Reservations",
+          "inverse": "salle",
+          "access": "read"
+        }
+      },
+      "workflows": []
+    },
+    "reservations:Reservation": {
+      "module": "reservations",
+      "name": "Reservation",
+      "label": {
+        "singular": "Réservation",
+        "plural": "Réservations"
+      },
+      "display": "objet",
+      "key": null,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "access": "write",
+      "create": true,
+      "update": true,
+      "delete": true,
+      "members": {
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200,
+          "access": "write"
+        },
+        "debut": {
+          "kind": "attribute",
+          "type": "datetime",
+          "name": "debut",
+          "label": "Début",
+          "required": true,
+          "notInPast": true,
+          "access": "write"
+        },
+        "fin": {
+          "kind": "attribute",
+          "type": "datetime",
+          "name": "fin",
+          "label": "Fin",
+          "required": true,
+          "access": "write"
+        },
+        "participants": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "participants",
+          "label": "Participants",
+          "min": 1,
+          "access": "write"
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "reservations:StatutReservation",
+          "state": true,
+          "access": "read"
+        },
+        "commentaire": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "commentaire",
+          "label": "Commentaire",
+          "multiline": true,
+          "maxLength": 1000,
+          "access": "write"
+        },
+        "duree": {
+          "kind": "attribute",
+          "type": "decimal",
+          "name": "duree",
+          "label": "Durée (heures)",
+          "computed": true,
+          "access": "read"
+        },
+        "salle": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "reservations:Salle",
+          "name": "salle",
+          "label": "Salle",
+          "required": true,
+          "inverse": "reservations",
+          "access": "write"
+        },
+        "demandeur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "demandeur",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "access": "read"
+        }
+      },
+      "workflows": [
+        "reservations:reserver-salle/workflow"
+      ]
+    }
+  },
+  "enums": {
+    "reservations:StatutReservation": {
+      "label": "Statut d'une réservation",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "REJETEE",
+          "label": "Rejetée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    }
+  },
+  "workflows": [
+    {
+      "id": "reservations:reserver-salle/workflow",
+      "label": "Cycle de vie d'une réservation",
+      "entity": "reservations:Reservation",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "REJETEE",
+        "ANNULEE"
+      ],
+      "editableStates": [
+        "BROUILLON"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "requires": []
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "requires": [],
+          "approval": "circuit-validation"
+        },
+        {
+          "id": "rejeter",
+          "label": "Rejeter",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REJETEE",
+          "requires": [
+            "commentaire"
+          ],
+          "reject": true
+        },
+        {
+          "id": "annuler",
+          "label": "Annuler",
+          "from": [
+            "SOUMISE",
+            "VALIDEE"
+          ],
+          "to": "ANNULEE",
+          "requires": []
+        }
+      ]
+    }
+  ],
+  "settings": []
+}

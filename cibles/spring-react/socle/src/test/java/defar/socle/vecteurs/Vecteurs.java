@@ -35,7 +35,10 @@ public final class Vecteurs {
         return (List<Map<String, Object>>) Json.lire(chemin);
     }
 
-    /** Contexte d'un vecteur : sans fuseau, UTC ; sans utilisateur, personne n'est connecté. */
+    /**
+     * Contexte d'un vecteur : sans fuseau, UTC ; sans utilisateur, personne n'est connecté ; sans
+     * {@code parametresApplicatifs} (vecteurs de {@code parametres.json}), aucun paramètre applicatif.
+     */
     @SuppressWarnings("unchecked")
     public static Contexte contexte(Map<String, Object> vecteur, Object donnees) {
         Map<String, Object> decrit = (Map<String, Object>) vecteur.getOrDefault("contexte", Map.of());
@@ -51,7 +54,24 @@ public final class Vecteurs {
         return new Contexte(donnees, (Map<String, Object>) vecteur.get("params"), horloge, fuseau,
                 utilisateur == null ? null
                         : new Utilisateur((Map<String, Object>) utilisateur.get("enregistrement"), (List<String>) utilisateur.get("roles")),
-                null, null);
+                null, null, (Map<String, Object>) decrit.get("parametresApplicatifs"));
+    }
+
+    /**
+     * Fichier de vecteurs fait d'objets nommés ({@code parametres.json} : listes {@code expressions} et
+     * {@code filtres}) ; échoue si le fichier ou la liste manque.
+     */
+    @SuppressWarnings("unchecked")
+    public static List<Map<String, Object>> lire(String fichier, String liste) {
+        Path chemin = DOSSIER.resolve(fichier);
+        if (!Files.isRegularFile(chemin)) {
+            throw new IllegalStateException("vecteurs introuvables : " + chemin.toAbsolutePath().normalize());
+        }
+        Object lus = ((Map<String, Object>) Json.lire(chemin)).get(liste);
+        if (!(lus instanceof List<?>)) {
+            throw new IllegalStateException(chemin.toAbsolutePath().normalize() + " : liste « " + liste + " » absente");
+        }
+        return (List<Map<String, Object>>) lus;
     }
 
     /**

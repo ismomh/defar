@@ -32,14 +32,16 @@ import defar.socle.modele.SorteRelation;
  * @param membres   membres renommés : référence ancienne de l'entité → (ancien nom → nouveau nom)
  * @param tables    tables renommées : ancien nom → nouveau
  * @param colonnes  colonnes renommées : ancien nom de la table → (ancienne colonne → nouvelle)
+ * @param parametres paramètres applicatifs renommés : référence ancienne → nouvelle (« module:nom »), mêmes règles
+ *                   d'ambiguïté que les entités
  * @param appliques renommages retenus, en clair
  * @param ecartes   renommages tracés mais écartés, avec la raison
  */
 public record Correspondance(Map<String, String> entites, Map<String, Map<String, String>> membres, Map<String, String> tables,
-        Map<String, Map<String, String>> colonnes, List<String> appliques, List<String> ecartes) {
+        Map<String, Map<String, String>> colonnes, Map<String, String> parametres, List<String> appliques, List<String> ecartes) {
 
     /** Aucun renommage : chaque élément garde son nom. */
-    public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of());
+    public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of());
 
     /** Vrai si rien ne change de nom. */
     public boolean vide() {
@@ -146,6 +148,35 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
             }
         }
 
+        // Paramètres applicatifs : rejoués comme les entités, sans ambiguïté entre les deux modèles.
+        Map<String, String> parametreCourant = new LinkedHashMap<>();
+        ancien.parametres().keySet().forEach(ref -> parametreCourant.put(ref, ref));
+        for (Renommages.Operation op : renommages.operations()) {
+            if (op.surParametre()) {
+                String ref = cle(parametreCourant, op.module() + ":" + op.ancien());
+                if (ref != null) {
+                    parametreCourant.put(ref, op.module() + ":" + op.nouveau());
+                    sources.put("parametre " + ref, op.source());
+                }
+            }
+        }
+        Map<String, String> parametres = new LinkedHashMap<>();
+        for (Map.Entry<String, String> renomme : parametreCourant.entrySet()) {
+            String avant = renomme.getKey();
+            String apres = renomme.getValue();
+            if (avant.equals(apres) || !nouveau.parametres().containsKey(apres)) {
+                continue;
+            }
+            if (ancien.parametres().containsKey(apres) || nouveau.parametres().containsKey(avant)) {
+                ecartes.add("renommage tracé du paramètre applicatif « " + avant + " » en « " + apres + " » écarté : "
+                        + (ancien.parametres().containsKey(apres) ? "« " + apres + " » existait déjà" : "« " + avant + " » existe encore")
+                        + depuis(sources.get("parametre " + avant)));
+                continue;
+            }
+            parametres.put(avant, apres);
+            appliques.add("paramètre applicatif « " + avant + " » renommé « " + apres + " »" + depuis(sources.get("parametre " + avant)));
+        }
+
         // Ce que cela donne dans la base.
         Map<String, String> tables = new LinkedHashMap<>();
         Map<String, Map<String, String>> colonnes = new LinkedHashMap<>();
@@ -174,7 +205,7 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
             }
         }
         return new Correspondance(Collections.unmodifiableMap(entites), Collections.unmodifiableMap(membres), Collections.unmodifiableMap(tables),
-                Collections.unmodifiableMap(colonnes), List.copyOf(appliques), List.copyOf(ecartes));
+                Collections.unmodifiableMap(colonnes), Collections.unmodifiableMap(parametres), List.copyOf(appliques), List.copyOf(ecartes));
     }
 
     /** Nouveau nom d'un membre d'une entité de l'ancien modèle. */

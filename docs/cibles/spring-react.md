@@ -35,7 +35,7 @@ Une application fabriquée range son modèle résolu dans `src/main/resources/de
 | `defar.socle.primitives` | bibliothèque pure des primitives, figée par les vecteurs `minuteurs.json` et `services.json` : échéances (`Echeances`), construction d'une requête sortante (`RequeteSortante`), simulateur, catégories et issues, conversion des réponses (`Reponses`), sous-ensemble de JSON Schema et motifs admis (`SchemaJson`) |
 | `defar.socle.expressions` | évaluateur des expressions de [`docs/expressions.md`](../expressions.md) |
 | `defar.socle.donnees` | schéma PostgreSQL déduit du modèle, traduction des filtres en SQL paramétré, magasin |
-| `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, erreurs RFC 9457 |
+| `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, paramètres applicatifs (`ParametresApplicatifs`), erreurs RFC 9457 |
 | `defar.socle.api` | routes de [`docs/contrat-api.md`](../contrat-api.md) (`Routeur`), méta `defar-meta/1`, habillage HTTP (`ControleurApi`), sonde `/sante` |
 | `defar.socle.processus` | workflow (transitions, circuits d'approbation, délais, relances, escalades, tâches), événements (journal transactionnel, livraison après la transaction, réactions), notifications, reprise périodique, minuteurs (`Minuteurs`), file des appels sortants (`Appels`), expéditeur et client HTTP (`Expediteur`, `ClientHttp`), configuration des services (`ConfigurationDesServices`) |
 | `defar.socle.ilots` | interfaces des parties « à implémenter » et leur recensement |
@@ -151,6 +151,36 @@ bibliothèque pure (`defar.socle.primitives`) rejoue les vecteurs `tests/vecteur
   pour une simulation mal formée) ; `POST /api/essai/horloge` fait le passage : échéances des circuits,
   recalage, minuteurs, puis livraison avec les tentatives dues.
 
+## Paramètres applicatifs
+
+Capacité `settings/1` ([`conception-parametres.md`](../conception-parametres.md), étape 3 ;
+[`contrat-api.md`](../contrat-api.md), « Paramètres applicatifs »), portage de `src/execution/parametres.js`
+(`defar.socle.moteur.ParametresApplicatifs`) : mêmes réponses, mêmes refus, mêmes messages. Les routes
+(`GET /api/settings`, `PUT` et `DELETE /api/settings/{module}/{nom}`, `GET …/history`), la clé `settings` de
+`/api/meta/app` et les chemins de l'OpenAPI n'existent que si le modèle déclare un paramètre.
+
+- **Stockage** (tables du système, version 5) : `defar_parametre`, une ligne par paramètre changé au moins
+  une fois, clé `(module, nom)`, valeur `jsonb` (vide au défaut), `est_defaut`, `version`, auteur et instant ;
+  `defar_parametre_journal`, une ligne par changement effectif (avant, après : les valeurs effectives ;
+  auteur vide : « Système »), servi du plus récent au plus ancien.
+- **Écriture verrouillée** : contrôles 1 à 3 du contrat (inconnu `404`, corps `400`, droit `403`), puis
+  `INSERT … ON CONFLICT DO NOTHING` (ligne à son défaut, version 0, ce qui revient à « sans ligne ») et
+  `SELECT … FOR UPDATE`, puis `409` si `_version` est donné et ne correspond plus, puis `422`. De deux premiers
+  `PUT` simultanés, le second attend le premier et rend `409`, jamais `500`. Un refus annule la transaction,
+  ligne verrouillée comprise ; un retour au défaut d'un paramètre jamais changé ne laisse pas de ligne. Le corps
+  de `DELETE` est lu (facultatif : `{ _version }`).
+- **Lecture : une fois par transaction**, sans cache entre transactions (`Magasin.constante`) : une requête,
+  une réaction livrée, l'exécution d'un minuteur voient la valeur de leur début, et deux instances restent
+  cohérentes sans invalidation. La lecture n'a lieu qu'à la première expression qui consulte un paramètre ;
+  un modèle sans paramètre ne fait aucune requête de plus.
+- **Opérateur `setting`** : lu dans le contexte d'évaluation (`parametresApplicatifs`) ; dans un filtre
+  traduit en SQL (liste, règle `filter`), la valeur est **liée** comme un paramètre de la requête, comme `var`
+  sur l'utilisateur. Rejoué par `VecteursParametresTest` et `VecteursFiltresSqlTest`
+  (`tests/vecteurs/parametres.json`).
+- **Essai** : `POST /api/essai/reinitialiser` accepte `settings` (`{ "module:nom": valeur }`), contrôlé comme un
+  `PUT` avant tout changement (`400`), posé après le chargement des données en version 1, sans journal.
+- **Migration** : voir « Paramètres applicatifs » sous « Migrations ».
+
 ## Expressions
 
 L'évaluateur Java (`Evaluateur`) est le portage de `src/evaluation.js` : mêmes opérateurs, mêmes erreurs
@@ -167,7 +197,8 @@ L'évaluateur Java (`Evaluateur`) est le portage de `src/evaluation.js` : mêmes
 Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colonnes typées, des clés
 étrangères, des index d'unicité (partiels quand l'entité a la suppression logique), une table de liaison
 par relation à plusieurs-plusieurs, et les tables du système (`defar_evenement`, `defar_approbation`,
-`defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`, `defar_donnee_initiale`).
+`defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`, `defar_donnee_initiale`,
+`defar_minuteur`, `defar_appel`, `defar_tentative`, `defar_parametre`, `defar_parametre_journal`).
 
 | Type du modèle | Colonne |
 |---|---|
@@ -535,6 +566,30 @@ sans décision). Désormais V5 garde « À DÉCIDER ». Conséquences :
 - L'historique des migrations (`<sortie>/migrations`, ou `--migrations`) se versionne lui aussi, avec ses
   `V<n>.modele.json` et `V<n>.renommages.json`.
 
+### Paramètres applicatifs
+
+Les valeurs en service vivent dans `defar_parametre` : la base ne change pas de forme quand les paramètres
+changent, mais une valeur peut changer de sens. Rien n'y demande de décision (`ParametresEnMigration`,
+décision 9 de [`conception-parametres.md`](../conception-parametres.md)) :
+
+- **renommage tracé** (genre `parametre` de la trace : `{ "genre": "parametre", "module": …, "ancien": …,
+  "nouveau": … }`, mêmes règles d'ambiguïté que les entités ; la fabrication ne la recueille pas encore dans
+  les propositions, étape 6 du chantier, d'ici là `--renommages`) : `UPDATE` de la clé dans `defar_parametre` et
+  `defar_parametre_journal`, écrit tel quel ; la valeur et son journal suivent. Une ligne laissée sous le nom
+  d'arrivée par un paramètre retiré d'une version antérieure est effacée juste avant (sans quoi la clé
+  primaire refuserait le renommage) ; son journal reste. Sans trace, c'est un retrait et un ajout : la valeur
+  reste dans la base, ignorée, et le paramètre renommé part de son défaut ;
+- **définition resserrée** (borne ajoutée ou resserrée, code retiré de l'énumération, type changé autrement
+  que d'entier en nombre ou entre décimal et montant) : la valeur en service qui ne convient plus revient au
+  défaut — ligne du journal d'abord (auteur vide : « Système », avant la valeur, après le nouveau défaut),
+  puis valeur vidée, `est_defaut` posé, version incrémentée — et c'est annoncé « À SAVOIR » ; deux
+  instructions écrites telles quelles, sans effet sur une valeur qui convient ;
+- **défaut changé**, **paramètre retiré** : « À SAVOIR » seulement (la ligne d'un paramètre retiré reste) ;
+- **paramètre ajouté** (ni dans la version précédente, ni arrivée d'un renommage) : une valeur laissée sous ce
+  nom par un paramètre retiré plus tôt, de définition inconnue, revient au défaut comme une valeur devenue
+  invalide (journal « Système », deux instructions, sans condition sur la valeur) et c'est annoncé « À
+  SAVOIR » : par B → A → C, une vieille valeur ne reparaît pas sous une autre définition (décision 9).
+
 ### Données de référence
 
 Les jeux de données du modèle (`seed`, listes de référence) sont installés en production **au démarrage**,
@@ -547,11 +602,13 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **4** depuis le 8 décembre 2026 :
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **5** depuis le 8 décembre 2026 :
+  tables `defar_parametre` et `defar_parametre_journal` des paramètres applicatifs, créées pour toute
+  application, qu'elle déclare des paramètres ou non ; 4 depuis le 8 décembre 2026 :
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 4.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 5.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
@@ -879,7 +936,8 @@ V2 refuse de démarrer avec ce message.
 
 Sans session collante : l'API est sans état (jeton porteur). La reprise périodique ne tourne que sur une
 instance à la fois (verrou consultatif), la livraison des événements prend chaque événement sous verrou,
-l'annuaire est dans la base. Le stockage `disque` demande un volume partagé par les instances (ou
+l'annuaire est dans la base, les paramètres applicatifs sont lus dans la base une fois par transaction (pas de
+cache à invalider). Le stockage `disque` demande un volume partagé par les instances (ou
 `DEFAR_FICHIERS_STOCKAGE=base`). Avec compose, `docker compose up -d --scale application=2` demande de
 retirer la publication du port 8080 et de mettre un mandataire inverse devant (`DEFAR_EN_TETES_MANDATAIRE=native`).
 

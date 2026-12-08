@@ -35,7 +35,8 @@ import defar.socle.modele.Usage;
  * <li>toute valeur est un paramètre lié, converti vers le type de la colonne ({@code CAST(? AS …)}) ;
  * une constante qui n'est pas de la nature de la colonne ne lui est jamais égale ni comparable (pas de
  * conversion) ;</li>
- * <li>{@code today}, {@code now}, {@code currentUser}, {@code hasRole} sont évalués avant la requête ;</li>
+ * <li>{@code today}, {@code now}, {@code currentUser}, {@code hasRole} et {@code setting} (valeur courante d'un
+ * paramètre applicatif, lue dans le contexte) sont évalués avant la requête : leur valeur est liée ;</li>
  * <li>un chemin à travers des relations devient des jointures externes ({@link Jointures}) ;</li>
  * <li>chaque condition est vraie exactement quand l'expression l'est ; la négation s'écrit
  * {@code IS NOT TRUE} ({@link Fragment#non()}), ce qui garde les enregistrements dont une valeur est
@@ -139,7 +140,7 @@ public final class TraducteurFiltres {
             if (op.equals(Operateurs.REGLE)) {
                 return regle(args, portee, profondeur);
             }
-            if (op.equals("var") || Operateurs.PLATEFORME.containsKey(op)) {
+            if (op.equals("var") || op.equals(Operateurs.PARAMETRE) || Operateurs.PLATEFORME.containsKey(op)) {
                 return verite(operande(expr, portee));
             }
             Evaluateur.controlerArite(op, args.size(), List.of());

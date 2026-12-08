@@ -15,9 +15,11 @@ import defar.socle.expressions.Expression;
  * @param description    description, ou {@code null}
  * @param fonctionnalites fonctionnalités ouvertes (références qualifiées)
  * @param entites        droits par entité (référence qualifiée → droits)
+ * @param parametres     paramètres applicatifs que le rôle peut modifier (référence qualifiée → « write »),
+ *                       vide s'il n'en a pas
  */
 public record RoleModule(String ref, String module, String nom, String libelle, String description,
-        List<String> fonctionnalites, Map<String, Droits> entites) {
+        List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres) {
 
     /**
      * Droits d'un rôle sur une entité.

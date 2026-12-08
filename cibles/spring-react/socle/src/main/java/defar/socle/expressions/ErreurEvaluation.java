@@ -17,6 +17,8 @@ public class ErreurEvaluation extends RuntimeException implements ErreurCodee {
     public static final String VARIABLE_INVALIDE = "variable-invalide";
     public static final String REGLE_SANS_REGISTRE = "regle-sans-registre";
     public static final String REGLE_EN_ECHEC = "regle-en-echec";
+    /** Opérateur {@code setting} : paramètre applicatif absent du contexte d'évaluation. */
+    public static final String PARAMETRE_APPLICATIF_INCONNU = "parametre-applicatif-inconnu";
 
     private static final long serialVersionUID = 1L;
 

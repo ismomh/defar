@@ -31,12 +31,14 @@ final class SocleDeTest implements AutoCloseable {
 
     private final JdbcTemplate administration;
     private final String schema;
+    private final String projet;
     final Moteur moteur;
     final Routeur routeur;
 
-    private SocleDeTest(JdbcTemplate administration, String schema, Moteur moteur) {
+    private SocleDeTest(JdbcTemplate administration, String schema, String projet, Moteur moteur) {
         this.administration = administration;
         this.schema = schema;
+        this.projet = projet;
         this.moteur = moteur;
         this.routeur = new Routeur(moteur, Map.of("mode", "oidc"));
     }
@@ -57,12 +59,25 @@ final class SocleDeTest implements AutoCloseable {
         String schema = BaseDeTest.nouveauSchema();
         JdbcTemplate administration = new JdbcTemplate(new DriverManagerDataSource(adresse));
         administration.execute("CREATE SCHEMA " + Nommage.citer(schema));
+        Moteur moteur = moteur(projet, modele, ilots, schema);
+        moteur.magasin().recreerSchema();
+        moteur.chargement().reinitialiser(null, List.of());
+        return new SocleDeTest(administration, schema, projet, moteur);
+    }
+
+    private static Moteur moteur(String projet, Modele modele, Ilots ilots, String schema) {
+        String adresse = BaseDeTest.adresseOuIgnorer();
         DriverManagerDataSource donnees = new DriverManagerDataSource(adresse + (adresse.contains("?") ? "&" : "?") + "currentSchema=" + schema);
         Magasin magasin = new Magasin(new JdbcTemplate(donnees), new DataSourceTransactionManager(donnees), modele);
-        Moteur moteur = new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, jeuDEssai(projet));
-        magasin.recreerSchema();
-        moteur.chargement().reinitialiser(null, List.of());
-        return new SocleDeTest(administration, schema, moteur);
+        return new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, jeuDEssai(projet));
+    }
+
+    /**
+     * Seconde instance du socle sur la même base (même schéma, même modèle) : un autre moteur, un autre magasin,
+     * un autre routeur ; rien n'est recréé ni rechargé. Rend son routeur.
+     */
+    Routeur autreInstance(Ilots ilots) {
+        return new Routeur(moteur(projet, moteur.modele(), ilots, schema), Map.of("mode", "oidc"));
     }
 
     private static JeuDEssai jeuDEssai(String projet) {

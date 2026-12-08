@@ -48,8 +48,8 @@
     {
       "id": "E8",
       "text": "Au-delà de 10 jours, la DRH valide aussi.",
-      "realizedBy": ["conges:rules.plusDeJoursQue", "conges:roles.drh"],
-      "verifiedBy": ["conges:au-dela-de-dix-jours", "conges:drh-propre-demande"]
+      "realizedBy": ["conges:rules.plusDeJoursQue", "conges:roles.drh", "conges:settings.seuilValidationDrh"],
+      "verifiedBy": ["conges:au-dela-de-dix-jours", "conges:drh-propre-demande", "conges:seuil-abaisse-par-la-drh"]
     },
     {
       "id": "E9",
@@ -113,6 +113,13 @@
       "realizedBy": ["conges:events.DeclarationAbsenceEchouee", "conges:subscriptions.prevenir-drh-declaration"],
       "verifiedBy": ["conges:declaration-sirh-echec", "conges:declaration-sirh-refus"],
       "note": "Ajout du 8 décembre 2026 (section 9.3 de la conception des primitives)."
+    },
+    {
+      "id": "E19",
+      "text": "La DRH change en service, sans nouvelle livraison, le seuil au-delà duquel elle valide ; personne d'autre ne le peut.",
+      "realizedBy": ["conges:settings.seuilValidationDrh", "conges:roles.drh"],
+      "verifiedBy": ["conges:seuil-abaisse-par-la-drh", "conges:seuil-reserve-a-la-drh"],
+      "note": "Ajout du 8 décembre 2026, hors du besoin initial : démonstrateur des paramètres applicatifs (docs/conception-parametres.md, section 13). Les textes qui écrivent « 10 jours ouvrés » (description du rôle DRH, écran de la demande) ne suivent pas la valeur en service ; le bon de livraison les relève."
     }
   ],
   "assumptions": [
@@ -278,6 +285,14 @@
       "requirements": ["E17", "E18"],
       "realizedBy": ["conges:subscriptions.declarer-absence-sirh"],
       "verifiedBy": ["conges:declaration-sirh-echec", "conges:declaration-sirh-refus"]
+    },
+    {
+      "id": "H23",
+      "text": "Le seuil livré est de 10 jours ouvrés ; la DRH peut le régler de 1 à 60 jours ouvrés. La valeur est lue quand le chef de service valide : une demande soumise avant un changement le suit, une demande déjà validée par le chef de service n'est pas reprise.",
+      "origin": "analyst", "status": "toConfirm",
+      "requirements": ["E8", "E19"],
+      "realizedBy": ["conges:settings.seuilValidationDrh"],
+      "verifiedBy": ["conges:seuil-abaisse-par-la-drh"]
     }
   ]
 }

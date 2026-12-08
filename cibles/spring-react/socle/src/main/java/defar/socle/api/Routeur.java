@@ -151,6 +151,17 @@ public final class Routeur {
         route("POST", "screens/:module/:ecran/conditions",
                 c -> Reponse.ok(moteur.lecture().conditions(c.session(), c.p().get("module") + ":" + c.p().get("ecran"), c.corps() == null ? Map.of() : c.corps())));
 
+        // Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : routes servies seulement si le
+        // modèle déclare un paramètre ; sinon le chemin est inconnu (404), comme avant la capacité.
+        if (moteur.parametres().presents()) {
+            route("GET", "settings", c -> Reponse.ok(moteur.parametres().lister(c.session())));
+            route("PUT", "settings/:module/:nom", c -> Reponse.ok(moteur.parametres().modifier(c.session(), c.p().get("module"), c.p().get("nom"), c.corps())));
+            route("DELETE", "settings/:module/:nom", c -> Reponse.ok(moteur.parametres().revenirAuDefaut(c.session(), c.p().get("module"), c.p().get("nom"),
+                    c.corps() == null ? Map.of() : c.corps())));
+            route("GET", "settings/:module/:nom/history",
+                    c -> Reponse.ok(paginer(moteur.parametres().historique(c.session(), c.p().get("module"), c.p().get("nom")), c.requete())));
+        }
+
         route("GET", "tasks", c -> Reponse.ok(paginer(moteur.processus().taches(c.session()), c.requete())));
         route("GET", "tasks/count", c -> Reponse.ok(Map.of("count", moteur.processus().taches(c.session()).size())));
         route("GET", "notifications", c -> Reponse.ok(paginer(moteur.processus().notifications(c.session(), "true".equals(c.requete().get("unread"))), c.requete())));
@@ -432,7 +443,7 @@ public final class Routeur {
                 throw Probleme.mauvaiseRequete(String.join(" ; ", simulationsInvalides));
             }
             Map<String, Map<String, Object>> noms = moteur.chargement().reinitialiser(corps.get("clock"), jeux(corps.get("given")),
-                    simulations(corps.get("services")));
+                    simulations(corps.get("services")), corps.get("settings"));
             Map<String, Object> sortie = new LinkedHashMap<>();
             sortie.put("instant", moteur.instant());
             sortie.put("refs", noms);

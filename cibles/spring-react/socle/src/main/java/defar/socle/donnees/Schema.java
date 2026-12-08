@@ -87,10 +87,13 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * {@code profondeur} de {@code defar_evenement} ; {@code defar_echec} accepte un échec sans abonnement
      * ni événement (minuteur en échec, chaîne trop longue) et gagne la colonne {@code minuteur} ; plus
      * {@code defar_minuteur} (état des minuteurs), {@code defar_appel} (file des appels sortants) et
-     * {@code defar_tentative} (journal des tentatives).</li>
+     * {@code defar_tentative} (journal des tentatives) ;</li>
+     * <li>5 : paramètres applicatifs (8 décembre 2026, docs/conception-parametres.md) : plus
+     * {@code defar_parametre} (valeur courante, une ligne par paramètre changé au moins une fois, jamais
+     * effacée) et {@code defar_parametre_journal} (une ligne par changement effectif).</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 4;
+    public static final int VERSION_SYSTEME = 5;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -305,6 +308,22 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         requis("evenement_id", "uuid"), requis("abonnement", "text")),
                         List.of(Nommage.ID),
                         List.of(index(Nommage.TABLE_TENTATIVES, "appel", false, "")),
+                        List.of()));
+            }
+            if (version >= 5) {
+                // Paramètres applicatifs : la ligne d'un paramètre est créée au premier changement (ou, verrouillée,
+                // à la première écriture : INSERT … ON CONFLICT DO NOTHING puis SELECT … FOR UPDATE) et jamais effacée ;
+                // valeur vide quand le paramètre est à son défaut. Clé : la référence « module:nom » en deux colonnes.
+                ajouter(new Table(Nommage.TABLE_PARAMETRES, List.of(
+                        requis("module", "text"), requis("nom", "text"), facultatif("valeur", "jsonb"), requis("est_defaut", "boolean"),
+                        requis("version", "integer"), facultatif("modifie_par", "text"), facultatif("modifie_le", "timestamptz")),
+                        List.of("module", "nom"), List.of(), List.of()));
+                // Journal : avant et après sont les valeurs effectives (le défaut pour un retour au défaut) ; auteur vide : le système.
+                ajouter(new Table(Nommage.TABLE_JOURNAL_PARAMETRES, List.of(id, rang,
+                        requis("module", "text"), requis("nom", "text"), requis("modifie_le", "timestamptz"), facultatif("modifie_par", "text"),
+                        facultatif("avant", "jsonb"), facultatif("apres", "jsonb"), requis("retour_au_defaut", "boolean")),
+                        List.of(Nommage.ID),
+                        List.of(index(Nommage.TABLE_JOURNAL_PARAMETRES, "nom", false, "")),
                         List.of()));
             }
         }

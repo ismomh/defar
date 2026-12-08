@@ -150,6 +150,23 @@ describe('API des paramètres', () => {
     assert.equal(appeler('awa', 'GET', '/api/settings/reservations/seuilGrandeReunion/history').status, 403);
   });
 
+  test('fixer au défaut un paramètre jamais changé : changement effectif, lu au journal (before = after, reset faux)', () => {
+    // isDefault passe à faux (conception, section 8) : le paramètre ne suit plus un défaut changé par une
+    // version suivante du modèle. Le journal le dit par la seule forme possible d'une entrée où before et after
+    // sont égaux (contrat-api.md, « Paramètres applicatifs ») ; renvoyée ensuite, la même valeur n'écrit rien.
+    const { appeler } = preparer();
+    const fixe = appeler('fatou', 'PUT', '/api/settings/reservations/plafondParticipants', { value: 200, _version: 0 });
+    assert.deepEqual([fixe.status, fixe.corps.value, fixe.corps.isDefault, fixe.corps._version], [200, 200, false, 1]);
+    const journal = appeler('fatou', 'GET', '/api/settings/reservations/plafondParticipants/history').corps.items;
+    assert.deepEqual(journal.map(({ before, after, reset }) => ({ before, after, reset })), [{ before: 200, after: 200, reset: false }]);
+    assert.equal(appeler('fatou', 'PUT', '/api/settings/reservations/plafondParticipants', { value: 200 }).corps._version, 1);
+    // Puis : aucune autre entrée où before = after n'apparaît, puisqu'une valeur posée et inchangée n'écrit rien.
+    appeler('fatou', 'PUT', '/api/settings/reservations/plafondParticipants', { value: 300 });
+    appeler('fatou', 'DELETE', '/api/settings/reservations/plafondParticipants', {});
+    const suite = appeler('fatou', 'GET', '/api/settings/reservations/plafondParticipants/history').corps.items;
+    assert.deepEqual(suite.filter(({ before, after, reset }) => before === after && !reset).length, 1);
+  });
+
   test('une transaction refusée n\'écrit rien (valeur et journal)', () => {
     const { appeler, moteur } = preparer();
     appeler('fatou', 'PUT', '/api/settings/reservations/seuilGrandeReunion', { value: 9999, _version: 0 });

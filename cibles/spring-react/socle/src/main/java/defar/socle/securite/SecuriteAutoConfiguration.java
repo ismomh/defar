@@ -153,7 +153,7 @@ public class SecuriteAutoConfiguration {
         if (!reglages.originesAutorisees().isEmpty()) {
             CorsConfiguration configuration = new CorsConfiguration();
             configuration.setAllowedOrigins(reglages.originesAutorisees());
-            configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE"));
+            configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
             configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
             configuration.setExposedHeaders(List.of("Location", "Content-Disposition", "WWW-Authenticate"));
             configuration.setAllowCredentials(false);

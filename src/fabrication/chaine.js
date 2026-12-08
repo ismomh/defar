@@ -16,6 +16,7 @@ import { jouerControles } from './controles.js';
 import { bonEnMarkdown } from './bon.js';
 import { decrirePrimitives, variablesDuService } from './bon-primitives.js';
 import { decrireCapacites } from './bon-capacites.js';
+import { decrireParametres } from './bon-parametres.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
 import { chargerTableDesTypes } from '../operations-types.js';
@@ -109,7 +110,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   };
 
   let projet; let modele; let essai; let cible; let application = null; let bilanCible = null; let nonImplementes = null;
-  let implementationsDeReference = null; let bilanReference = null;
+  let implementationsDeReference = null; let bilanReference = null; let releveDuProjet = null;
   // Ce qui vient d'un module du catalogue et que ce projet ne revérifie pas, par module.
   const catalogue_ = new Map();
   const duCatalogue = (module) => projet?.modules.get(module)?.origine !== 'local';
@@ -122,6 +123,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   const valide = await rang(0, async () => {
     projet = await chargerProjet(dossierProjet, { catalogue });
     const { valide: ok, anomalies, releve } = verifierProjet(projet);
+    releveDuProjet = releve;
     const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
     const avertissements = anomalies.filter((a) => a.gravite !== 'erreur');
     bon.application = projet.app ? { name: projet.app.name, label: projet.app.label, version: projet.app.version } : null;
@@ -314,6 +316,11 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     if (primitives.section) bon.primitives = primitives.section;
     bon.reserves.push(...primitives.reserves);
     bon.horsChamp.push(...primitives.horsChamp);
+    // Paramètres applicatifs (docs/conception-parametres.md, section 11) : section, réserves, hors du champ.
+    const parametres = decrireParametres({ modele, essai, releve: releveDuProjet });
+    if (parametres.section) bon.parametres = parametres.section;
+    bon.reserves.push(...parametres.reserves);
+    bon.horsChamp.push(...parametres.horsChamp);
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }

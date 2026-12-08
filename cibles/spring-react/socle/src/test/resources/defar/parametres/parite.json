@@ -1,0 +1,1109 @@
+[
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": "2027-02-30"
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"2027-02-30\"",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"2027-02-30\""
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": "2023-02-29"
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"2023-02-29\"",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"2023-02-29\""
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": "2027-1-01"
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"2027-1-01\"",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"2027-1-01\""
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": "2027-01-01T00:00:00Z"
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"2027-01-01T00:00:00Z\"",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"2027-01-01T00:00:00Z\""
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": 20270101
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas 20270101",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas 20270101"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": null
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas null",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas null"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": ""
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"\"",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas \"\""
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": true
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas true",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Ouverture du planning » attend une date AAAA-MM-JJ, pas true"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": "2025-12-31"
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » doit être au plus tôt le 2026-01-01",
+      "errors": [
+        {
+          "path": "value",
+          "code": "range",
+          "message": "« Ouverture du planning » doit être au plus tôt le 2026-01-01"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": "2028-01-01"
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Ouverture du planning » doit être au plus tard le 2027-12-31",
+      "errors": [
+        {
+          "path": "value",
+          "code": "range",
+          "message": "« Ouverture du planning » doit être au plus tard le 2027-12-31"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/data/reservations/Reservation",
+    "persona": "fatou",
+    "statut": 200,
+    "requete": {
+      "filter": "{\"rule\":\"reservations:reservationsPlanifiees\"}"
+    },
+    "affiches": [
+      "Comité de direction",
+      "Point projet SI"
+    ]
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": "2026-01-01",
+      "_version": 0
+    },
+    "reponse": {
+      "id": "reservations:ouverturePlanning",
+      "module": "reservations",
+      "name": "ouverturePlanning",
+      "label": "Ouverture du planning",
+      "type": "date",
+      "default": "2026-09-01",
+      "min": "2026-01-01",
+      "max": "2027-12-31",
+      "value": "2026-01-01",
+      "isDefault": false,
+      "editable": true,
+      "_version": 1
+    }
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/data/reservations/Reservation",
+    "persona": "fatou",
+    "statut": 200,
+    "requete": {
+      "filter": "{\"rule\":\"reservations:reservationsPlanifiees\"}"
+    },
+    "affiches": [
+      "Comité de direction",
+      "Point projet SI"
+    ]
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": "2027-12-31",
+      "_version": 1
+    },
+    "reponse": {
+      "id": "reservations:ouverturePlanning",
+      "module": "reservations",
+      "name": "ouverturePlanning",
+      "label": "Ouverture du planning",
+      "type": "date",
+      "default": "2026-09-01",
+      "min": "2026-01-01",
+      "max": "2027-12-31",
+      "value": "2027-12-31",
+      "isDefault": false,
+      "editable": true,
+      "_version": 2
+    }
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/data/reservations/Reservation",
+    "persona": "fatou",
+    "statut": 200,
+    "requete": {
+      "filter": "{\"rule\":\"reservations:reservationsPlanifiees\"}"
+    },
+    "affiches": []
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": "2027-12-31"
+    },
+    "reponse": {
+      "id": "reservations:ouverturePlanning",
+      "module": "reservations",
+      "name": "ouverturePlanning",
+      "label": "Ouverture du planning",
+      "type": "date",
+      "default": "2026-09-01",
+      "min": "2026-01-01",
+      "max": "2027-12-31",
+      "value": "2027-12-31",
+      "isDefault": false,
+      "editable": true,
+      "_version": 2
+    }
+  },
+  {
+    "methode": "DELETE",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 409,
+    "corps": {
+      "_version": 1
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/conflict",
+      "title": "Enregistrement modifié entre-temps",
+      "status": 409,
+      "code": "conflict",
+      "detail": "le paramètre « Ouverture du planning » a été modifié entre-temps (version 2, reçue 1)",
+      "errors": []
+    }
+  },
+  {
+    "methode": "DELETE",
+    "chemin": "/api/settings/reservations/ouverturePlanning",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "_version": 2
+    },
+    "reponse": {
+      "id": "reservations:ouverturePlanning",
+      "module": "reservations",
+      "name": "ouverturePlanning",
+      "label": "Ouverture du planning",
+      "type": "date",
+      "default": "2026-09-01",
+      "min": "2026-01-01",
+      "max": "2027-12-31",
+      "value": "2026-09-01",
+      "isDefault": true,
+      "editable": true,
+      "_version": 3
+    }
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/data/reservations/Reservation",
+    "persona": "fatou",
+    "statut": 200,
+    "requete": {
+      "filter": "{\"rule\":\"reservations:reservationsPlanifiees\"}"
+    },
+    "affiches": [
+      "Comité de direction",
+      "Point projet SI"
+    ]
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/settings/reservations/ouverturePlanning/history",
+    "persona": "fatou",
+    "statut": 200,
+    "reponse": {
+      "items": [
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": "2027-12-31",
+          "after": "2026-09-01",
+          "reset": true
+        },
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": "2026-01-01",
+          "after": "2027-12-31",
+          "reset": false
+        },
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": "2026-09-01",
+          "after": "2026-01-01",
+          "reset": false
+        }
+      ],
+      "page": 1,
+      "size": 20,
+      "total": 3
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": "0.5"
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Tarif par participant » attend un nombre, pas \"0.5\"",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Tarif par participant » attend un nombre, pas \"0.5\""
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": "2,5"
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Tarif par participant » attend un nombre, pas \"2,5\"",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Tarif par participant » attend un nombre, pas \"2,5\""
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": true
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Tarif par participant » attend un nombre, pas true",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Tarif par participant » attend un nombre, pas true"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": null
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Tarif par participant » attend un nombre, pas null",
+      "errors": [
+        {
+          "path": "value",
+          "code": "format",
+          "message": "« Tarif par participant » attend un nombre, pas null"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": -0.01
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Tarif par participant » doit être au moins 0",
+      "errors": [
+        {
+          "path": "value",
+          "code": "range",
+          "message": "« Tarif par participant » doit être au moins 0"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": 500.01
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Tarif par participant » doit être au plus 500",
+      "errors": [
+        {
+          "path": "value",
+          "code": "range",
+          "message": "« Tarif par participant » doit être au plus 500"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 422,
+    "corps": {
+      "value": 1000000.01
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/validation",
+      "title": "Données invalides",
+      "status": 422,
+      "code": "validation",
+      "detail": "« Tarif par participant » doit être au plus 500",
+      "errors": [
+        {
+          "path": "value",
+          "code": "range",
+          "message": "« Tarif par participant » doit être au plus 500"
+        }
+      ]
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": 0
+    },
+    "reponse": {
+      "id": "reservations:tarifParticipant",
+      "module": "reservations",
+      "name": "tarifParticipant",
+      "label": "Tarif par participant",
+      "type": "amount",
+      "default": 12.5,
+      "min": 0,
+      "max": 500,
+      "value": 0,
+      "isDefault": false,
+      "editable": true,
+      "_version": 1
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": 1e-7
+    },
+    "reponse": {
+      "id": "reservations:tarifParticipant",
+      "module": "reservations",
+      "name": "tarifParticipant",
+      "label": "Tarif par participant",
+      "type": "amount",
+      "default": 12.5,
+      "min": 0,
+      "max": 500,
+      "value": 1e-7,
+      "isDefault": false,
+      "editable": true,
+      "_version": 2
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": 1.0000001
+    },
+    "reponse": {
+      "id": "reservations:tarifParticipant",
+      "module": "reservations",
+      "name": "tarifParticipant",
+      "label": "Tarif par participant",
+      "type": "amount",
+      "default": 12.5,
+      "min": 0,
+      "max": 500,
+      "value": 1.0000001,
+      "isDefault": false,
+      "editable": true,
+      "_version": 3
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": 500
+    },
+    "reponse": {
+      "id": "reservations:tarifParticipant",
+      "module": "reservations",
+      "name": "tarifParticipant",
+      "label": "Tarif par participant",
+      "type": "amount",
+      "default": 12.5,
+      "min": 0,
+      "max": 500,
+      "value": 500,
+      "isDefault": false,
+      "editable": true,
+      "_version": 4
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": 0
+    },
+    "reponse": {
+      "id": "reservations:tarifParticipant",
+      "module": "reservations",
+      "name": "tarifParticipant",
+      "label": "Tarif par participant",
+      "type": "amount",
+      "default": 12.5,
+      "min": 0,
+      "max": 500,
+      "value": 0,
+      "isDefault": false,
+      "editable": true,
+      "_version": 5
+    }
+  },
+  {
+    "methode": "PUT",
+    "chemin": "/api/settings/reservations/tarifParticipant",
+    "persona": "fatou",
+    "statut": 200,
+    "corps": {
+      "value": 12.5
+    },
+    "reponse": {
+      "id": "reservations:tarifParticipant",
+      "module": "reservations",
+      "name": "tarifParticipant",
+      "label": "Tarif par participant",
+      "type": "amount",
+      "default": 12.5,
+      "min": 0,
+      "max": 500,
+      "value": 12.5,
+      "isDefault": false,
+      "editable": true,
+      "_version": 6
+    }
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/settings/reservations/tarifParticipant/history",
+    "persona": "fatou",
+    "statut": 200,
+    "reponse": {
+      "items": [
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": 0,
+          "after": 12.5,
+          "reset": false
+        },
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": 500,
+          "after": 0,
+          "reset": false
+        },
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": 1.0000001,
+          "after": 500,
+          "reset": false
+        },
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": 1e-7,
+          "after": 1.0000001,
+          "reset": false
+        },
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": 0,
+          "after": 1e-7,
+          "reset": false
+        },
+        {
+          "at": "2027-01-04T08:00:00Z",
+          "by": {
+            "login": "A003",
+            "label": "Fatou Ndiaye"
+          },
+          "before": 12.5,
+          "after": 0,
+          "reset": false
+        }
+      ],
+      "page": 1,
+      "size": 20,
+      "total": 6
+    }
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/settings",
+    "persona": "awa",
+    "statut": 200,
+    "reponse": {
+      "items": [
+        {
+          "id": "reservations:seuilGrandeReunion",
+          "module": "reservations",
+          "name": "seuilGrandeReunion",
+          "label": "Participants au-delà desquels une réunion est grande",
+          "type": "integer",
+          "default": 50,
+          "min": 1,
+          "max": 500,
+          "unit": "participants",
+          "value": 50,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:plafondParticipants",
+          "module": "reservations",
+          "name": "plafondParticipants",
+          "label": "Participants au plus par réservation",
+          "type": "integer",
+          "default": 200,
+          "min": 1,
+          "max": 1000,
+          "value": 200,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:participantsMinPlanning",
+          "module": "reservations",
+          "name": "participantsMinPlanning",
+          "label": "Participants au moins pour figurer au planning",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 100,
+          "value": 0,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:validationRenforcee",
+          "module": "reservations",
+          "name": "validationRenforcee",
+          "label": "Validation renforcée",
+          "type": "boolean",
+          "default": false,
+          "value": false,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:statutMisEnAvant",
+          "module": "reservations",
+          "name": "statutMisEnAvant",
+          "label": "Statut mis en avant",
+          "type": "enum",
+          "default": "SOUMISE",
+          "enum": "reservations:StatutReservation",
+          "value": "SOUMISE",
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:seuilPreparation",
+          "module": "reservations",
+          "name": "seuilPreparation",
+          "label": "Participants au-delà desquels la salle est préparée",
+          "type": "integer",
+          "default": 20,
+          "min": 0,
+          "max": 500,
+          "unit": "participants",
+          "value": 20,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:ouverturePlanning",
+          "module": "reservations",
+          "name": "ouverturePlanning",
+          "label": "Ouverture du planning",
+          "type": "date",
+          "default": "2026-09-01",
+          "min": "2026-01-01",
+          "max": "2027-12-31",
+          "value": "2026-09-01",
+          "isDefault": true,
+          "editable": false,
+          "_version": 3
+        },
+        {
+          "id": "reservations:tarifParticipant",
+          "module": "reservations",
+          "name": "tarifParticipant",
+          "label": "Tarif par participant",
+          "type": "amount",
+          "default": 12.5,
+          "min": 0,
+          "max": 500,
+          "value": 12.5,
+          "isDefault": false,
+          "editable": false,
+          "_version": 6
+        }
+      ]
+    }
+  },
+  {
+    "methode": "POST",
+    "chemin": "/api/essai/reinitialiser",
+    "persona": null,
+    "statut": 400,
+    "corps": {
+      "settings": {
+        "reservations:ouverturePlanning": "2028-01-01"
+      }
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/bad-request",
+      "title": "Requête invalide",
+      "status": 400,
+      "code": "bad-request",
+      "detail": "settings : reservations:ouverturePlanning : « Ouverture du planning » doit être au plus tard le 2027-12-31",
+      "errors": []
+    }
+  },
+  {
+    "methode": "POST",
+    "chemin": "/api/essai/reinitialiser",
+    "persona": null,
+    "statut": 400,
+    "corps": {
+      "settings": {
+        "reservations:tarifParticipant": "cher"
+      }
+    },
+    "reponse": {
+      "type": "https://fabrique.local/problems/bad-request",
+      "title": "Requête invalide",
+      "status": 400,
+      "code": "bad-request",
+      "detail": "settings : reservations:tarifParticipant : « Tarif par participant » attend un nombre, pas \"cher\"",
+      "errors": []
+    }
+  },
+  {
+    "methode": "POST",
+    "chemin": "/api/essai/reinitialiser",
+    "persona": null,
+    "statut": 200,
+    "corps": {
+      "settings": {
+        "reservations:ouverturePlanning": "2027-06-30",
+        "reservations:tarifParticipant": 0.75
+      }
+    }
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/settings",
+    "persona": "awa",
+    "statut": 200,
+    "reponse": {
+      "items": [
+        {
+          "id": "reservations:seuilGrandeReunion",
+          "module": "reservations",
+          "name": "seuilGrandeReunion",
+          "label": "Participants au-delà desquels une réunion est grande",
+          "type": "integer",
+          "default": 50,
+          "min": 1,
+          "max": 500,
+          "unit": "participants",
+          "value": 50,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:plafondParticipants",
+          "module": "reservations",
+          "name": "plafondParticipants",
+          "label": "Participants au plus par réservation",
+          "type": "integer",
+          "default": 200,
+          "min": 1,
+          "max": 1000,
+          "value": 200,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:participantsMinPlanning",
+          "module": "reservations",
+          "name": "participantsMinPlanning",
+          "label": "Participants au moins pour figurer au planning",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 100,
+          "value": 0,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:validationRenforcee",
+          "module": "reservations",
+          "name": "validationRenforcee",
+          "label": "Validation renforcée",
+          "type": "boolean",
+          "default": false,
+          "value": false,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:statutMisEnAvant",
+          "module": "reservations",
+          "name": "statutMisEnAvant",
+          "label": "Statut mis en avant",
+          "type": "enum",
+          "default": "SOUMISE",
+          "enum": "reservations:StatutReservation",
+          "value": "SOUMISE",
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:seuilPreparation",
+          "module": "reservations",
+          "name": "seuilPreparation",
+          "label": "Participants au-delà desquels la salle est préparée",
+          "type": "integer",
+          "default": 20,
+          "min": 0,
+          "max": 500,
+          "unit": "participants",
+          "value": 20,
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
+        },
+        {
+          "id": "reservations:ouverturePlanning",
+          "module": "reservations",
+          "name": "ouverturePlanning",
+          "label": "Ouverture du planning",
+          "type": "date",
+          "default": "2026-09-01",
+          "min": "2026-01-01",
+          "max": "2027-12-31",
+          "value": "2027-06-30",
+          "isDefault": false,
+          "editable": false,
+          "_version": 1
+        },
+        {
+          "id": "reservations:tarifParticipant",
+          "module": "reservations",
+          "name": "tarifParticipant",
+          "label": "Tarif par participant",
+          "type": "amount",
+          "default": 12.5,
+          "min": 0,
+          "max": 500,
+          "value": 0.75,
+          "isDefault": false,
+          "editable": false,
+          "_version": 1
+        }
+      ]
+    }
+  },
+  {
+    "methode": "GET",
+    "chemin": "/api/data/reservations/Reservation",
+    "persona": "fatou",
+    "statut": 200,
+    "requete": {
+      "filter": "{\"rule\":\"reservations:reservationsPlanifiees\"}"
+    },
+    "affiches": []
+  }
+]

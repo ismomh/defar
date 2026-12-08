@@ -37,7 +37,9 @@ import defar.socle.modele.Modele;
  *
  * <p>« À SAVOIR » (en commentaire aussi) : ce qui ne change pas la base mais que l'exploitant doit
  * connaître : attribut devenu obligatoire alors que des enregistrements n'ont pas de valeur, données de
- * référence ajoutées ou modifiées, renommages tracés écartés.
+ * référence ajoutées ou modifiées, renommages tracés écartés, défaut d'un paramètre applicatif changé ou
+ * paramètre retiré. Les valeurs des paramètres applicatifs ne demandent jamais de décision
+ * ({@link ParametresEnMigration}) : une valeur devenue invalide revient au défaut, journalisé « Système ».
  *
  * @param sql          texte de la migration ; vide si les deux schémas sont identiques
  * @param automatiques nombre d'instructions écrites telles quelles
@@ -73,17 +75,25 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         correspondance.ecartes().forEach(ecarte -> remarques.add(new Remarque(ecarte, List.of())));
         remarques.addAll(obligatoires(ancien, nouveau, correspondance));
         remarques.addAll(donneesDeReference(ancien, nouveau, correspondance));
-        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, entete);
+        ParametresEnMigration parametres = ParametresEnMigration.de(ancien, nouveau, correspondance);
+        parametres.remarques().forEach(r -> remarques.add(new Remarque(r.texte(), r.sql())));
+        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, parametres.instructions(), entete);
     }
 
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, String entete) {
+        return suivante(ancien, nouveau, correspondance, remarques, List.of(), entete);
+    }
+
+    /** {@code valeurs} : instructions sur les valeurs des paramètres applicatifs, écrites après celles du schéma. */
+    private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, List<String> valeurs,
+            String entete) {
         Renommage renommage = new Renommage(ancien, correspondance);
         Comparaison comparaison = new Comparaison(renommage.schema, nouveau);
         comparaison.comparer();
         List<Remarque> toutes = new ArrayList<>(comparaison.remarques);
         toutes.addAll(remarques);
         List<String> aSavoir = toutes.stream().map(Remarque::texte).toList();
-        int automatiques = renommage.instructions.size() + comparaison.automatiques.size();
+        int automatiques = renommage.instructions.size() + comparaison.automatiques.size() + valeurs.size();
         if (automatiques == 0 && comparaison.decisions.isEmpty()) {
             return new Migration("", 0, List.of(), List.of(), aSavoir);
         }
@@ -100,13 +110,19 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             sql.append('\n').append(SchemaSql.script(renommage.instructions));
         }
         sql.append('\n').append(SchemaSql.script(comparaison.automatiques));
+        if (!valeurs.isEmpty()) {
+            sql.append("\n-- Paramètres applicatifs : renommages tracés, et valeurs en service devenues invalides ou laissées par un paramètre retiré ramenées au défaut\n")
+                    .append("-- (journalisé « Système », voir « À SAVOIR »).\n");
+            correspondance.appliques().stream().filter(r -> r.startsWith("paramètre applicatif ")).forEach(r -> sql.append("--   ").append(r).append('\n'));
+            sql.append(SchemaSql.script(valeurs));
+        }
         comparaison.commentaires.forEach(ligne -> sql.append(ligne).append('\n'));
         for (Remarque remarque : toutes) {
             sql.append("\n-- À SAVOIR : ").append(remarque.texte()).append(".\n");
             remarque.sql().forEach(ligne -> sql.append("-- ").append(ligne).append(";\n"));
         }
         return new Migration(sql.toString(), automatiques, List.copyOf(comparaison.decisions),
-                renommage.instructions.isEmpty() ? List.of() : correspondance.appliques(), aSavoir);
+                renommage.instructions.isEmpty() && correspondance.parametres().isEmpty() ? List.of() : correspondance.appliques(), aSavoir);
     }
 
     private static String entete(String entete) {

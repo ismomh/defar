@@ -299,8 +299,10 @@ const cible = {
    * Capacités du modèle résolu defar-modele/2 que le socle exécute (docs/conception-primitives.md, étape 6) :
    * minuteurs (Minuteurs), appels sortants (Appels, Expediteur), transitions système. La configuration des services
    * se lit dans l'environnement (DEFAR_SERVICE__…) ; en mode essai, une adresse y fait refuser le démarrage.
+   * Paramètres applicatifs (docs/conception-parametres.md, étape 3) : valeurs en base (defar_parametre), lues
+   * une fois par transaction, routes /api/settings.
    */
-  capacites: ['services/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   voiesDeConfiguration: ['environnement'],
   /** Le fichier d'un îlot porte le nom de sa classe publique. */
   fichierIlot: ({ element }) => `${classeDeLIlot(element)}.java`,

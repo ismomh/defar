@@ -17,6 +17,12 @@ export const OPERATEURS_STANDARD = new Set([
 /** Opérateurs dont certains arguments s'évaluent sur chaque élément d'une liste (var y désigne l'élément). */
 export const OPERATEURS_DE_LISTE = new Set(['map', 'reduce', 'filter', 'all', 'none', 'some']);
 
+/** Messages des deux opérateurs dont l'argument est un nom écrit en clair (validateur et évaluateur). */
+export const MESSAGE_REGLE = '« rule » attend le nom d\'une règle et, éventuellement, un objet de paramètres';
+export const MESSAGE_PARAMETRE = '« setting » attend le nom d\'un paramètre applicatif, écrit en clair (« seuilValidationDrh » ou « conges:seuilValidationDrh »)';
+/** Ce qui a été écrit à la place : la valeur seule, ou le nombre d'arguments. */
+const ecrireArguments = (liste) => (liste.length === 1 ? JSON.stringify(liste[0]) ?? String(liste[0]) : `${liste.length} arguments`);
+
 // ---------------------------------------------------------------- dates, instants et heures
 // Lecture des valeurs temporelles (docs/expressions.md, « Valeurs ») : une date est une chaîne
 // AAAA-MM-JJ, un instant une chaîne ISO 8601, une heure une chaîne HH:MM[:SS]. Une date-heure écrite
@@ -268,7 +274,7 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
   if (op === OPERATEUR_REGLE) {
     const [ref, params] = argumentsDe(args);
     if (typeof ref !== 'string' || (params !== undefined && (params === null || typeof params !== 'object' || Array.isArray(params))) || argumentsDe(args).length > 2) {
-      signaler('arite', chemin, { op, attendu: '1 nom de règle et, éventuellement, un objet de paramètres', obtenu: argumentsDe(args).length });
+      signaler('arite', chemin, { op, attendu: '1 nom de règle et, éventuellement, un objet de paramètres', obtenu: argumentsDe(args).length, message: `${MESSAGE_REGLE}, pas ${ecrireArguments(argumentsDe(args))}` });
       return;
     }
     signaler('regle', chemin, { ref, params: params ?? {} });
@@ -278,7 +284,7 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
   if (op === OPERATEUR_PARAMETRE) {
     const liste = argumentsDe(args);
     if (liste.length !== 1 || typeof liste[0] !== 'string' || liste[0] === '') {
-      signaler('arite', chemin, { op, attendu: '1 nom de paramètre écrit en clair', obtenu: liste.length });
+      signaler('arite', chemin, { op, attendu: '1 nom de paramètre écrit en clair', obtenu: liste.length, message: `${MESSAGE_PARAMETRE}, pas ${ecrireArguments(liste)}` });
       return;
     }
     signaler('parametre', chemin, { ref: liste[0] });

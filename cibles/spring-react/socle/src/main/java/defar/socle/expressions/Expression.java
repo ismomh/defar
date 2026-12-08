@@ -49,7 +49,8 @@ public final class Expression {
 
             @Override
             public void arite(List<Object> chemin, String op, Object attendu, int obtenu) {
-                String message = op.equals(Operateurs.REGLE) ? Evaluateur.MESSAGE_REGLE : Evaluateur.messageArite(op, attendu, obtenu);
+                String message = op.equals(Operateurs.REGLE) ? Evaluateur.MESSAGE_REGLE
+                        : op.equals(Operateurs.PARAMETRE) ? Evaluateur.MESSAGE_PARAMETRE : Evaluateur.messageArite(op, attendu, obtenu);
                 throw new ErreurEvaluation(message, ErreurEvaluation.ARITE_OPERATEUR, chemin, null);
             }
         });

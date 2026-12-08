@@ -2,6 +2,7 @@
   "format": "defar-modele/2",
   "capabilities": [
     "services/1",
+    "settings/1",
     "systemTransitions/1",
     "timers/1"
   ],
@@ -1123,6 +1124,9 @@
           "attributes": {},
           "filter": null
         }
+      },
+      "settings": {
+        "conges:seuilValidationDrh": "write"
       }
     },
     "rh-socle:lecteur": {
@@ -2630,7 +2634,9 @@
                 "rule": [
                   "conges:plusDeJoursQue",
                   {
-                    "seuil": 10
+                    "seuil": {
+                      "setting": "conges:seuilValidationDrh"
+                    }
                   }
                 ]
               }
@@ -2923,6 +2929,18 @@
         "element": "conges:valider-demandes/sirh",
         "contract": "sha256:d199e1c1e8d27f995e5386a32244c20d72598f8e82f47211c5c27ec8e5ca386d"
       }
+    }
+  },
+  "settings": {
+    "conges:seuilValidationDrh": {
+      "module": "conges",
+      "label": "Jours ouvrés au-delà desquels la DRH valide",
+      "description": "Une demande de plus de jours ouvrés que ce seuil passe par la DRH après le chef de service ; une demande égale au seuil ou plus courte s'arrête au chef de service. La valeur est lue quand le chef de service valide, à l'ouverture de l'étape de la DRH : une demande soumise avant un changement le suit, une demande déjà validée par le chef de service n'est pas reprise.",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 60,
+      "unit": "jours ouvrés"
     }
   },
   "notifications": {

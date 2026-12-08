@@ -15,7 +15,9 @@ export const ROUTES_GARDEES = {
   aggregates: ['GET /api/data/{module}/{Entité}/aggregate'],
   files: ['POST /api/files', 'GET /api/files/{id}'],
   externalApi: ['/api/external/v{version}/… (aucune API n\'y est servie)'],
-  settings: ['/api/settings… (servies seulement si le modèle déclare un paramètre : aucune ne l\'est)'],
+  // Aucune : /api/settings… et la page /parametres ne sont servies que si le modèle déclare un paramètre, ce
+  // qu'une capacité désactivée interdit (docs/conception-parametres.md, section 8) ; rien n'en reste.
+  settings: [],
 };
 
 const NIVEAUX = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };
@@ -46,7 +48,7 @@ function livraison(app) {
  * Capacités du bon, réserves et lignes « Hors du champ », depuis le relevé de verifierProjet (rang 0).
  * - capacites : chaque entrée du relevé (capacite, label, level, origine, activee, source, verifiee,
  *   execution, usages), plus exploitation (phrases du descripteur, seulement si la capacité est utilisée)
- *   et, pour une capacité du noyau désactivée, routesGardees ;
+ *   et, pour une capacité du noyau désactivée qui garde des routes (ROUTES_GARDEES non vide), routesGardees ;
  * - differees : les notions sans effet du relevé, par notion et par lieu, plus leur conséquence ;
  * - reserves : une par notion sans effet et par lieu ;
  * - horsChamp : designSystem au-delà de primaryColor, delivery, et une ligne par capacité désactivée.
@@ -56,7 +58,7 @@ export function decrireCapacites({ releve, projet }) {
   const capacites = (releve?.capacites ?? []).map((c) => ({
     ...c,
     exploitation: c.usages.length ? exploitationDe(projet, c) : [],
-    ...(!c.activee && c.origine === 'noyau' ? { routesGardees: [...(ROUTES_GARDEES[c.capacite] ?? [])] } : {}),
+    ...(!c.activee && c.origine === 'noyau' && ROUTES_GARDEES[c.capacite]?.length ? { routesGardees: [...ROUTES_GARDEES[c.capacite]] } : {}),
   }));
   const differees = (releve?.differees ?? []).map((d) => ({ ...d, consequence: NOTIONS_DIFFEREES[d.notion]?.consequence ?? null }));
 
@@ -80,7 +82,7 @@ const USAGES_MONTRES = 3;
 /** L'état d'une capacité, en clair. */
 function etat(c) {
   if (!c.verifiee) return 'déclarée, non vérifiée : sans le catalogue, on ne sait pas si c\'est une capacité';
-  if (!c.activee) return `**désactivée** ${SOURCES[c.source]} — interdite dans le modèle ; l'application garde ses routes`;
+  if (!c.activee) return `**désactivée** ${SOURCES[c.source]} — interdite dans le modèle ; ${c.origine === 'noyau' && !c.routesGardees ? 'rien n\'en reste dans l\'application' : 'l\'application garde ses routes'}`;
   return `activée ${SOURCES[c.source]}`;
 }
 

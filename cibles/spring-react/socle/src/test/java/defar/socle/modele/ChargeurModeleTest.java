@@ -136,6 +136,10 @@ class ChargeurModeleTest {
                         .getMessage());
         assertEquals("modèle résolu (flux) : rubrique inconnue dans un modèle defar-modele/1 : timers",
                 assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\",\"timers\":[]}")).getMessage());
+        assertEquals("modèle résolu (flux) : rubrique inconnue dans un modèle defar-modele/1 : settings",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\",\"settings\":{}}")).getMessage());
+        assertEquals("modèle résolu (flux) : le socle ne sait pas exécuter settings/2 : capacité requise par le modèle",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"settings/2\"]}")).getMessage());
         assertEquals("modèle résolu (flux) : rubriques inconnues dans un modèle defar-modele/2 : jobs, extra",
                 assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[],\"jobs\":[],\"extra\":1}"))
                         .getMessage());

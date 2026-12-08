@@ -15,10 +15,10 @@ public final class SousEnsembleTraduisible {
 
     private static final Set<String> TRADUISIBLES = Set.of(
             "var", "==", "===", "!=", "!==", "<", "<=", ">", ">=", "in", "and", "or", "!", "!!",
-            Operateurs.REGLE, "today", "now", "currentUser", "hasRole");
+            Operateurs.REGLE, "today", "now", "currentUser", "hasRole", Operateurs.PARAMETRE);
 
-    /** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement. */
-    private static final Set<String> CONSTANTS = Set.of("today", "now", "currentUser", "hasRole");
+    /** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement (un paramètre applicatif est lié avant la requête). */
+    private static final Set<String> CONSTANTS = Set.of("today", "now", "currentUser", "hasRole", Operateurs.PARAMETRE);
 
     /**
      * Opérateur hors du sous-ensemble.
@@ -32,7 +32,7 @@ public final class SousEnsembleTraduisible {
     private SousEnsembleTraduisible() {
     }
 
-    /** La valeur de l'expression est-elle connue avant la requête ? (littéraux, today, now, currentUser, hasRole) */
+    /** La valeur de l'expression est-elle connue avant la requête ? (littéraux, today, now, currentUser, hasRole, setting) */
     private static boolean estConstante(Object expr) {
         if (expr instanceof List<?> liste) {
             return liste.stream().allMatch(SousEnsembleTraduisible::estConstante);
@@ -53,6 +53,8 @@ public final class SousEnsembleTraduisible {
             case "in" -> args.size() == 2 && (estVariable(args.get(1)) || (args.get(1) instanceof List && estConstante(args.get(1))));
             // hasRole : le rôle est connu avant la requête.
             case "hasRole" -> !args.isEmpty() && args.get(0) instanceof String;
+            // setting : le nom du paramètre est écrit en clair ; sa valeur est liée avant la requête.
+            case Operateurs.PARAMETRE -> args.size() == 1 && args.get(0) instanceof String nom && !nom.isEmpty();
             default -> true;
         };
     }
@@ -84,7 +86,7 @@ public final class SousEnsembleTraduisible {
         if (!TRADUISIBLES.contains(op) || !formeTraduisible(op, args)) {
             hors.add(new Hors(op, chemin));
         }
-        if (op.equals("var")) {
+        if (op.equals("var") || op.equals(Operateurs.PARAMETRE)) {
             return;
         }
         List<Object> cheminArgs = Operateurs.suite(chemin, op);

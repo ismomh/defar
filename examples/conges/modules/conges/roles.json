@@ -65,6 +65,9 @@
         "DemandeConge": "read",
         "SoldeConge": "write",
         "JourFerie": "write"
+      },
+      "settings": {
+        "seuilValidationDrh": "write"
       }
     }
   }

@@ -141,7 +141,7 @@ Options communes à tous les types : obligatoire, unique, valeur par défaut, le
 ### Énumérations et listes de référence
 
 - **Énumération** : liste figée dans le modèle, pour ce qui pilote la logique (ex. statuts d'un workflow). Non modifiable par les utilisateurs. Deux écritures : forme courte (liste de codes) ou forme longue avec un libellé par code, à préférer pour l'analyste.
-- **Liste de référence** : entité marquée `"referenceList": true`, générée avec son écran d'administration, modifiable par les utilisateurs (ex. types de salle). Un attribut de type `reference` y renvoie.
+- **Liste de référence** : entité marquée `"referenceList": true`, modifiable par les utilisateurs qui en ont le droit (ex. types de salle). Un attribut de type `reference` y renvoie. Son écran d'administration n'est pas généré : il se déclare dans une fonctionnalité comme tout autre écran (`type-salle-list`, point d'entrée « Types de salle » de `gerer-salles/feature.json`).
 - **Nomenclature** : pas dans le noyau. Si le besoin d'un type générique (code, libellé, ordre, actif) se confirme, il sera apporté par un module du catalogue « nomenclatures ».
 
 ### Comportements
@@ -583,7 +583,7 @@ Des scénarios verts prouvent que le modèle tient ce qu'il dit, pas qu'il dit t
 }
 ```
 
-- `realizedBy` : éléments au format des `covers` d'un scénario, précédés du nom du module (`conges:entities.DemandeConge.attributes.joursOuvres`, `conges:features.tableau-de-bord`, `rh-socle:rules.sameStructureAs`). Catégories : `entities`, `enums`, `rules`, `roles`, `screens`, `events`, `features`, `subscriptions`, `api`.
+- `realizedBy` : éléments au format des `covers` d'un scénario, précédés du nom du module (`conges:entities.DemandeConge.attributes.joursOuvres`, `conges:features.tableau-de-bord`, `rh-socle:rules.sameStructureAs`). Catégories : `entities`, `enums`, `rules`, `roles`, `screens`, `events`, `features`, `subscriptions`, `api`, `settings` (paramètre applicatif, `conges:settings.seuilValidationDrh`).
 - `verifiedBy` : scénarios désignés par `module:identifiant`.
 - `origin` : `assistant` ou `analyst` ; `status` : `toConfirm`, `confirmed` ou `rejected`. Une hypothèse rejetée reste dans le fichier, pour mémoire de la décision, avec son motif facultatif `rejectionReason` (refusé pour un autre statut). Seul l'analyste confirme ou rejette (page « Besoin » du studio).
 - Le validateur relève une référence morte (`reference-inconnue`), un scénario cité qui n'existe pas (`scenario-inconnu`), un numéro en double, et signale une exigence sans scénario ou sans élément. Le renommage d'un élément met à jour `realizedBy`.

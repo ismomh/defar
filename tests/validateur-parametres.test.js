@@ -108,6 +108,34 @@ describe('mutations : une anomalie par cas', () => {
       regles(p).grandesReunions = { label: 'Grandes réunions', usage: 'filter', entity: 'Reservation', rule: 'auDela', with: { seuil: { setting: 'seuilGrandeReunion' } } };
       mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'grandesReunions' } };
     }, 'parametre-applicatif-dans-les-droits', ROLES, '/roles/directeur/entities/Reservation/filter'],
+    ['setting dans un filtre de rôle, à travers un attribut calculé', (p) => {
+      mod(p).domain.entities.Reservation.attributes.petite = { type: 'boolean', computed: { description: 'Petite réunion', expr: { '<=': [{ var: 'participants' }, { setting: 'seuilGrandeReunion' }] } } };
+      mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'expr', expr: { '==': [{ var: 'petite' }, true] } } };
+    }, 'parametre-applicatif-dans-les-droits', ROLES, '/roles/directeur/entities/Reservation/filter'],
+    ['setting dans un filtre de rôle, à travers une relation vers un attribut calculé', (p) => {
+      mod(p).domain.entities.Salle.attributes.grande = { type: 'boolean', computed: { description: 'Grande salle', expr: { '>': [{ var: 'capacite' }, { setting: 'seuilGrandeReunion' }] } } };
+      mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'expr', expr: { '==': [{ var: 'salle.grande' }, true] } } };
+    }, 'parametre-applicatif-dans-les-droits', ROLES, '/roles/directeur/entities/Reservation/filter'],
+    ['setting dans un filtre de rôle, à travers une règle puis deux attributs calculés', (p) => {
+      mod(p).domain.entities.Reservation.attributes.marge = { type: 'integer', computed: { description: 'Marge', expr: { '-': [{ setting: 'seuilGrandeReunion' }, { var: 'participants' }] } } };
+      mod(p).domain.entities.Reservation.attributes.petite = { type: 'boolean', computed: { description: 'Petite réunion', expr: { '>=': [{ var: 'marge' }, 0] } } };
+      regles(p).petites = { label: 'Petites réunions', usage: 'filter', entity: 'Reservation', expr: { '==': [{ var: 'petite' }, true] } };
+      mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'petites' } };
+    }, 'parametre-applicatif-dans-les-droits', ROLES, '/roles/directeur/entities/Reservation/filter'],
+    ['setting inconnu dans un filtre de rôle : le seul refus des droits', (p) => {
+      mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'expr', expr: { '>': [{ var: 'participants' }, { setting: 'inconnu' }] } } };
+    }, 'parametre-applicatif-dans-les-droits', ROLES, '/roles/directeur/entities/Reservation/filter'],
+    ['setting d\'une autre nature dans un filtre de rôle : le seul refus des droits', (p) => {
+      mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'expr', expr: { '>': [{ var: 'participants' }, { setting: 'statutParDefaut' }] } } };
+    }, 'parametre-applicatif-dans-les-droits', ROLES, '/roles/directeur/entities/Reservation/filter'],
+    ['référence à trois segments, locale', (p) => { regles(p).grandeReunion.expr.or[0]['<='][1] = { setting: 'reservations:seuilGrandeReunion:x' }; },
+      'reference-inconnue', REGLES, '/rules/grandeReunion/expr/or/0/<=/1'],
+    ['référence à trois segments, vers un paramètre exporté d\'un autre module', (p) => {
+      rh(p).settings = { settings: { seuilRh: { label: 'Seuil RH', type: 'integer', default: 1, min: 0, max: 9 } } };
+      rh(p).parametresPresents = true;
+      rh(p).module.exports = { ...rh(p).module.exports, settings: ['seuilRh'] };
+      regles(p).grandeReunion.expr.or[0]['<='][1] = { setting: 'rh-socle:seuilRh:x' };
+    }, 'reference-inconnue', REGLES, '/rules/grandeReunion/expr/or/0/<=/1'],
     ['paramètre d\'un autre module non exporté', (p) => {
       rh(p).settings = { settings: { seuilRh: { label: 'Seuil RH', type: 'integer', default: 1, min: 0, max: 9 } } };
       rh(p).parametresPresents = true;
@@ -143,6 +171,53 @@ describe('mutations : une anomalie par cas', () => {
       rh(p).module.exports = { ...rh(p).module.exports, settings: ['seuilRh'] };
       regles(p).grandeReunion.expr.or[0]['<='][1] = { setting: 'rh-socle:seuilRh' };
     }), { code: 'absent-de-uses', fichier: REGLES, chemin: '/rules/grandeReunion/expr/or/0/<=/1', gravite: 'avertissement' });
+  });
+
+  test('argument mal formé : le message dit ce qui est attendu et ce qui est écrit', () => {
+    for (const [arg, ecrit] of [[5, 'pas 5'], ['', 'pas ""'], [{ var: 'objet' }, 'pas {"var":"objet"}']]) {
+      const message = attendre(verifier((p) => { regles(p).grandeReunion.expr.or[0]['<='][1] = { setting: arg }; }),
+        { code: 'arite-operateur', fichier: REGLES, chemin: '/rules/grandeReunion/expr/or/0/<=/1' });
+      assert.match(message, /« setting » attend le nom d'un paramètre applicatif, écrit en clair/);
+      assert.ok(message.endsWith(ecrit), message);
+      assert.doesNotMatch(message, /argument\(s\)/);
+    }
+  });
+
+  test('référence à trois segments : le message cite la forme attendue', () => {
+    const message = attendre(verifier((p) => { regles(p).grandeReunion.expr.or[0]['<='][1] = { setting: 'reservations:seuilGrandeReunion:x' }; }),
+      { code: 'reference-inconnue', fichier: REGLES, chemin: '/rules/grandeReunion/expr/or/0/<=/1' });
+    assert.match(message, /« reservations:seuilGrandeReunion:x »/);
+    assert.match(message, /nom ou module:nom/);
+  });
+
+  test('attribut calculé : le message nomme la chaîne', () => {
+    const message = attendre(verifier((p) => {
+      mod(p).domain.entities.Salle.attributes.grande = { type: 'boolean', computed: { description: 'Grande salle', expr: { '>': [{ var: 'capacite' }, { setting: 'seuilGrandeReunion' }] } } };
+      regles(p).grandes = { label: 'Grandes salles', usage: 'filter', entity: 'Reservation', expr: { '==': [{ var: 'salle.grande' }, true] } };
+      mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'grandes' } };
+    }), { code: 'parametre-applicatif-dans-les-droits', fichier: ROLES, chemin: '/roles/directeur/entities/Reservation/filter' });
+    assert.match(message, /à travers la règle « reservations:grandes », puis l'attribut calculé « Salle\.grande »/);
+  });
+
+  test('attribut calculé sans paramètre dans un filtre de rôle : aucune anomalie', () => {
+    assert.deepEqual(verifier((p) => {
+      mod(p).domain.entities.Reservation.attributes.longue = { type: 'boolean', computed: { description: 'Longue', expr: { '>': [{ var: 'duree' }, 4] } } };
+      mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'expr', expr: { '==': [{ var: 'longue' }, true] } } };
+    }).anomalies, []);
+  });
+
+  test('attribut calculé lu sur les éléments d\'une liste (some) : refusé dans les droits', () => {
+    attendre(verifier((p) => {
+      mod(p).domain.entities.Reservation.attributes.petite = { type: 'boolean', computed: { description: 'Petite réunion', expr: { '<=': [{ var: 'participants' }, { setting: 'seuilGrandeReunion' }] } } };
+      mod(p).roles.roles.directeur.entities.Salle = { access: 'read', filter: { rule: 'expr', expr: { some: [{ var: 'reservations' }, { '==': [{ var: 'petite' }, true] }] } } };
+    }), { code: 'parametre-applicatif-dans-les-droits', fichier: ROLES, chemin: '/roles/directeur/entities/Salle/filter' });
+  });
+
+  test('variable d\'un élément de liste homonyme d\'un attribut calculé de l\'entité filtrée : pas suivie à tort', () => {
+    assert.deepEqual(verifier((p) => {
+      mod(p).domain.entities.Salle.attributes.participants = { type: 'boolean', computed: { description: 'Homonyme', expr: { '<=': [{ var: 'capacite' }, { setting: 'seuilGrandeReunion' }] } } };
+      mod(p).roles.roles.directeur.entities.Salle = { access: 'read', filter: { rule: 'expr', expr: { some: [{ var: 'reservations' }, { '>': [{ var: 'participants' }, 10] }] } } };
+    }).anomalies, []);
   });
 
   test('étape refused: range acceptée, même hors bornes', () => {

@@ -28,6 +28,7 @@ import { controlerCalendriers } from './controles/calendriers.js';
 import { controlerAssistants } from './controles/assistants.js';
 import { controlerMinuteurs } from './controles/minuteurs.js';
 import { controlerAppels } from './controles/appels.js';
+import { controlerParametres } from './controles/parametres.js';
 import { controlerReference } from './controles/reference.js';
 
 export { premierEcart, rolesDeModule, composantsAgreges } from './controles/contexte.js';
@@ -44,6 +45,7 @@ const FAMILLES_JOUEES = [
   { nom: 'assistants', titre: 'Assistants : validation par étape, erreurs rendues à leur étape, toutes à la dernière', jouer: controlerAssistants },
   { nom: 'minuteurs', titre: 'Minuteurs : rien à l\'initialisation, prochaine échéance calculée, une exécution par échéance, échéances manquées fusionnées', jouer: controlerMinuteurs },
   { nom: 'appels', titre: 'Appels sortants : envoi aussitôt, clé d\'idempotence stable, délais de reprise de la table, résultat émis une fois, aucun appel sans transition validée', jouer: controlerAppels },
+  { nom: 'parametres-applicatifs', titre: 'Paramètres applicatifs : lus par tous, modifiés selon les droits, bornes et types refusés, journal, version et retour au défaut, effet d\'une valeur aux bornes comparé à la référence', jouer: controlerParametres },
   { nom: 'reference', titre: 'Mêmes métadonnées, mêmes listes, mêmes agrégats, mêmes tâches et mêmes tentatives d\'appel que l\'exécution de référence', jouer: controlerReference },
 ];
 

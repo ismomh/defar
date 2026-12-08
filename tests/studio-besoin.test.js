@@ -85,7 +85,7 @@ describe('page « Besoin »', () => {
       const avant = (await appeler('GET', '/api/besoin')).corps;
       assert.equal(avant.present, true);
       assert.match(avant.enonce, /demandes de congés/);
-      assert.equal(avant.exigences.length, 18);
+      assert.equal(avant.exigences.length, 19);
       assert.equal(avant.joue, null);
       assert.ok(avant.exigences.every((e) => e.verdict === 'non jouée'));
       const e1 = avant.exigences[0];
@@ -97,7 +97,7 @@ describe('page « Besoin »', () => {
       assert.equal(joue.joue.valide, true);
       assert.equal(joue.scenarios.length, 33);
       assert.ok(joue.scenarios.every((s) => s.ok === true), JSON.stringify(joue.scenarios.filter((s) => !s.ok)));
-      assert.equal(joue.compteurs.couvertes, 18);
+      assert.equal(joue.compteurs.couvertes, 19);
       // Ligne de traçabilité : chaque exigence porte les scénarios de verifiedBy avec leur résultat et les
       // éléments de realizedBy, et son verdict est celui du calcul partagé avec le bon de livraison.
       const exigencesDuFichier = lireJson(join(dossier, 'requirements.json')).requirements;
@@ -109,7 +109,7 @@ describe('page « Besoin »', () => {
         assert.equal(e.verdict, couvertureExigence(source.verifiedBy, (id) => resultats.get(id)).verdict, e.id);
       }
       assert.deepEqual(joue.exigences.find((e) => e.id === 'E14').scenarios.length, 6, 'E14 : six scénarios, au-delà des trois noms de la ligne');
-      assert.equal((await appeler('GET', '/api/besoin')).corps.compteurs.couvertes, 18, 'résultats gardés tant que le modèle ne change pas');
+      assert.equal((await appeler('GET', '/api/besoin')).corps.compteurs.couvertes, 19, 'résultats gardés tant que le modèle ne change pas');
       const un = (await appeler('POST', '/api/scenarios/jouer', { scenario: 'demande-nominale' })).corps;
       assert.equal(un.scenarios.find((s) => s.id === 'conges:demande-nominale').ok, true);
 
@@ -132,7 +132,7 @@ describe('page « Besoin »', () => {
       assert.equal(apres.hypotheses.find((h) => h.id === 'H1').statut, 'confirmée');
       assert.equal(apres.hypotheses.find((h) => h.id === 'H2').statut, 'rejetée');
       assert.equal(apres.compteurs.rejetees, 1);
-      assert.equal(apres.compteurs.couvertes, 18, 'décider d\'une hypothèse ne change pas le comportement : les résultats restent');
+      assert.equal(apres.compteurs.couvertes, 19, 'décider d\'une hypothèse ne change pas le comportement : les résultats restent');
       assert.equal((await appeler('POST', '/api/hypotheses/H1/rejeter', {})).status, 400);
       assert.equal((await appeler('GET', '/api/projet')).corps.validation.valide, true);
     } finally { await studio.fermer(); }

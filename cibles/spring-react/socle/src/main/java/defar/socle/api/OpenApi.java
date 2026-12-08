@@ -407,6 +407,47 @@ final class OpenApi {
         });
     }
 
+    /** Schémas des paramètres applicatifs : un paramètre tel que le sert l'API, un changement de son journal. */
+    private static void composantsParametres(Map<String, Object> schemas) {
+        schemas.put("Parametre", o("type", "object",
+                "required", List.of("id", "module", "name", "label", "type", "default", "value", "isDefault", "editable", "_version"),
+                "properties", o("id", o("type", "string", "description", "module:nom"), "module", o("type", "string"), "name", o("type", "string"),
+                        "label", o("type", "string"), "description", o("type", "string"),
+                        "type", o("enum", List.of("integer", "decimal", "amount", "boolean", "date", "enum")), "default", o(), "min", o(), "max", o(),
+                        "enum", o("type", "string"), "unit", o("type", "string"),
+                        "value", o(), "isDefault", o("type", "boolean"), "editable", o("type", "boolean"), "_version", o("type", "integer", "minimum", 0))));
+        schemas.put("ChangementDeParametre", o("type", "object",
+                "required", List.of("at", "by", "before", "after", "reset"),
+                "properties", o("at", o("type", "string", "format", "date-time"), "by", ref("Utilisateur"), "before", o(), "after", o(),
+                        "reset", o("type", "boolean"))));
+    }
+
+    /** Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : lecture, modification, retour au défaut, journal. */
+    private static void cheminsParametres(Map<String, Object> chemins) {
+        List<Object> chemin = List.of(o("name", "module", "in", "path", "required", true, "schema", o("type", "string")),
+                o("name", "name", "in", "path", "required", true, "schema", o("type", "string")));
+        chemins.put("/api/settings", o("get", operation("parametres", "Paramètres applicatifs : définition, valeur courante, droit de modification", "application",
+                op -> op.put("responses", reponses(200, reponse("Paramètres applicatifs",
+                        o("type", "object", "required", List.of("items"), "properties", o("items", o("type", "array", "items", ref("Parametre"))))))))));
+        chemins.put("/api/settings/{module}/{name}", o(
+                "parameters", chemin,
+                "put", operation("modifierParametre", "Modifie la valeur d'un paramètre", "application", op -> {
+                    op.put("requestBody", o("required", true, "content", json(o("type", "object", "required", List.of("value"),
+                            "properties", o("value", o(), "_version", o("type", "integer", "minimum", 0))))));
+                    op.put("responses", reponses(200, reponse("Paramètre modifié", ref("Parametre"))));
+                }),
+                "delete", operation("revenirAuDefaut", "Ramène un paramètre à sa valeur par défaut", "application", op -> {
+                    op.put("requestBody", o("content", json(o("type", "object", "properties", o("_version", o("type", "integer", "minimum", 0))))));
+                    op.put("responses", reponses(200, reponse("Paramètre revenu au défaut", ref("Parametre"))));
+                })));
+        chemins.put("/api/settings/{module}/{name}/history", o(
+                "parameters", chemin,
+                "get", operation("journalDuParametre", "Journal des changements d'un paramètre (droit de modification requis)", "application", op -> {
+                    op.put("parameters", PAGINATION);
+                    op.put("responses", reponses(200, reponse("Changements, le plus récent d'abord", page(ref("ChangementDeParametre")))));
+                })));
+    }
+
     /** Nombre d'étapes du composant {@code wizard} (le dernier rencontré, en suivant les {@code content}). */
     private static void compterEtapes(Object noeud, int[] etapes) {
         if (noeud instanceof List<?> liste) {
@@ -653,6 +694,11 @@ final class OpenApi {
         });
         cheminsApis(meta, apis, chemins);
         cheminsAssistants(meta, chemins);
+        // Paramètres applicatifs : chemins et schémas seulement si le modèle en déclare (clé settings de meta).
+        if (meta.containsKey("settings")) {
+            composantsParametres(schemas);
+            cheminsParametres(chemins);
+        }
         Map<?, ?> app = table(meta.get("app"));
         Map<String, Object> info = o("title", app.get("label") != null ? app.get("label") : app.get("name"), "version", app.get("version") != null ? app.get("version") : "0.0.0");
         Map<String, Object> authentification = essai

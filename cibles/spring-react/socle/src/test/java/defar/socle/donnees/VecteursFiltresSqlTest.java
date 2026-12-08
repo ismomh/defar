@@ -32,7 +32,8 @@ import defar.socle.modele.Modeles;
 import defar.socle.vecteurs.Vecteurs;
 
 /**
- * Conformité de la traduction des filtres : chaque cas de {@code tests/vecteurs/filtres.json} est chargé
+ * Conformité de la traduction des filtres : chaque cas de {@code tests/vecteurs/filtres.json} (et les filtres de
+ * {@code tests/vecteurs/parametres.json}) est chargé
  * dans une vraie base PostgreSQL (schéma du modèle des cas), son filtre est traduit puis exécuté, et les
  * identifiants obtenus sont comparés aux attendus. Un test par cas, aucun n'est écarté.
  *
@@ -63,6 +64,15 @@ class VecteursFiltresSqlTest {
     @TestFactory
     Stream<DynamicTest> filtresEnBase() {
         return Vecteurs.lire("filtres.json").stream().map(cas -> DynamicTest.dynamicTest((String) cas.get("nom"), () -> rejouer(cas)));
+    }
+
+    /**
+     * Filtres de {@code parametres.json} (opérateur {@code setting}, capacité {@code settings/1}) : la valeur du
+     * paramètre applicatif, lue dans le contexte, est liée avant la requête comme celle de {@code currentUser}.
+     */
+    @TestFactory
+    Stream<DynamicTest> filtresDesParametresApplicatifsEnBase() {
+        return Vecteurs.lire("parametres.json", "filtres").stream().map(cas -> DynamicTest.dynamicTest((String) cas.get("nom"), () -> rejouer(cas)));
     }
 
     @SuppressWarnings("unchecked")

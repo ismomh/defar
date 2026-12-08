@@ -79,7 +79,7 @@ export function creerServeur(api, { statique = null } = {}) {
     const cors = {
       'access-control-allow-origin': requete.headers.origin ?? '*',
       'access-control-allow-headers': 'authorization, content-type',
-      'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+      'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       vary: 'origin',
     };
     try {
@@ -95,8 +95,10 @@ export function creerServeur(api, { statique = null } = {}) {
       const basic = /^Basic\s+(.+)$/i.exec(requete.headers.authorization ?? '');
       if (basic) identifiant = Buffer.from(basic[1], 'base64').toString('utf8').split(':')[0] || null;
 
+      // Corps lu pour toute méthode autre que GET : DELETE en porte un, facultatif, pour les paramètres
+      // applicatifs ({ _version }, docs/contrat-api.md) ; absent, il vaut null.
       let corps = null;
-      if (requete.method !== 'GET' && requete.method !== 'DELETE') {
+      if (requete.method !== 'GET') {
         const brut = await lireCorps(requete);
         const type = requete.headers['content-type'] ?? '';
         if (type.startsWith('multipart/form-data')) corps = lireMultipart(brut, type);

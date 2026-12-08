@@ -88,6 +88,7 @@ public final class Moteur {
     private final Lecture lecture = new Lecture(this);
     private final Agregation agregation = new Agregation(this);
     private final Chargement chargement = new Chargement(this, ecriture);
+    private final ParametresApplicatifs parametres = new ParametresApplicatifs(this);
 
     /**
      * @param processus fabrique du workflow et des événements, qui reçoit le moteur (ils s'appellent l'un l'autre)
@@ -153,6 +154,11 @@ public final class Moteur {
 
     public Chargement chargement() {
         return chargement;
+    }
+
+    /** Paramètres applicatifs : valeurs, écriture, journal. */
+    public ParametresApplicatifs parametres() {
+        return parametres;
     }
 
     /** Exécute une action du moteur dans une transaction (une transaction déjà ouverte est poursuivie). */
@@ -474,7 +480,9 @@ public final class Moteur {
 
     Contexte contexte(Session session, Object donnees, Map<String, Object> params) {
         Utilisateur utilisateur = session.systeme() ? new Utilisateur(null, List.of()) : new Utilisateur(vueUtilisateur(session), session.roles());
-        return new Contexte(donnees, params, maintenant(), fuseau, utilisateur, (ref, parametres, ctx) -> appelerRegle(ref, parametres, ctx.donnees(), session), null);
+        // Paramètres applicatifs : lus une fois par transaction (null sans paramètre dans le modèle).
+        return new Contexte(donnees, params, maintenant(), fuseau, utilisateur, (ref, valeurs, ctx) -> appelerRegle(ref, valeurs, ctx.donnees(), session), null,
+                parametres.valeursALaDemande());
     }
 
     /** Évalue une expression ; un refus du contrat d'API levé par une règle appelée ressort tel quel. */

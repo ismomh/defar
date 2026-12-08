@@ -34,6 +34,8 @@ import java.util.Map;
  * @param capacites       capacités requises par un modèle {@code defar-modele/2} (vide pour /1)
  * @param minuteurs       minuteurs ({@code timers}, /2), dans l'ordre du modèle
  * @param services        services sortants ({@code services}, /2 : référence qualifiée → définition)
+ * @param parametres      paramètres applicatifs ({@code settings}, /2 : référence qualifiée → définition, dans
+ *                        l'ordre du modèle ; vide si le modèle n'en déclare pas)
  */
 public record Modele(Application app, Map<String, Map<String, Object>> modules, Map<String, Map<String, Object>> roles,
         List<Map<String, Object>> menu, Map<String, Enumeration> enumerations, Map<String, Entite> entites,
@@ -42,14 +44,15 @@ public record Modele(Application app, Map<String, Map<String, Object>> modules, 
         Map<String, Map<String, Object>> evenements, List<Map<String, Object>> abonnements,
         Map<String, Map<String, Object>> notifications, List<Map<String, Object>> elements,
         List<JeuDeDonnees> donneesDeReference, List<PartieAImplementer> aImplementer,
-        String format, List<String> capacites, List<Map<String, Object>> minuteurs, Map<String, Map<String, Object>> services) {
+        String format, List<String> capacites, List<Map<String, Object>> minuteurs, Map<String, Map<String, Object>> services,
+        Map<String, Map<String, Object>> parametres) {
 
     /** Format du modèle résolu sans capacité requise. */
     public static final String FORMAT = "defar-modele/1";
     /** Format du modèle résolu qui requiert des capacités (docs/conception-primitives.md, section 5.2). */
     public static final String FORMAT_2 = "defar-modele/2";
     /** Capacités que sait exécuter ce socle. */
-    public static final List<String> CAPACITES = List.of("services/1", "systemTransitions/1", "timers/1");
+    public static final List<String> CAPACITES = List.of("services/1", "settings/1", "systemTransitions/1", "timers/1");
 
     /** Entité d'une référence qualifiée ; erreur si elle n'existe pas. */
     public Entite entite(String ref) {

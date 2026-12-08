@@ -35,6 +35,7 @@ import defar.socle.json.Nombres;
 public final class Evaluateur {
 
     static final String MESSAGE_REGLE = "« rule » attend le nom d'une règle et, éventuellement, un objet de paramètres";
+    static final String MESSAGE_PARAMETRE = "« setting » attend le nom d'un paramètre applicatif, écrit en clair (« seuilValidationDrh » ou « conges:seuilValidationDrh »)";
 
     /** Précision d'un quotient qui ne tombe pas juste (celle de decimal128). */
     private static final MathContext PRECISION_DU_QUOTIENT = MathContext.DECIMAL128;
@@ -519,6 +520,24 @@ public final class Evaluateur {
         }
     }
 
+    /**
+     * Opérateur « setting » : valeur courante du paramètre applicatif nommé, lue dans le contexte
+     * ({@link Contexte#parametresApplicatifs()}). Le nom est écrit en clair, tel que la résolution l'a
+     * qualifié ; un nom absent du contexte est une erreur, jamais une valeur vide.
+     */
+    private static Object lireParametre(Appel a) {
+        Object nom = a.n() == 1 ? a.args.get(0) : null;
+        if (!(nom instanceof String ref) || ref.isEmpty()) {
+            throw a.erreur(ErreurEvaluation.ARITE_OPERATEUR, MESSAGE_PARAMETRE);
+        }
+        Map<String, Object> valeurs = a.env.parametresApplicatifs();
+        if (valeurs == null || !valeurs.containsKey(ref)) {
+            throw a.erreur(ErreurEvaluation.PARAMETRE_APPLICATIF_INCONNU, "le paramètre applicatif « " + ref + " » n'est pas connu "
+                    + (valeurs != null ? "du modèle" : "du contexte d'évaluation (parametresApplicatifs)"));
+        }
+        return valeurs.get(ref);
+    }
+
     // ---------------------------------------------------------------- évaluation
 
     /** Contrôle l'arité d'un opérateur standard ; lève l'erreur de l'évaluateur si elle est impossible. */
@@ -548,6 +567,9 @@ public final class Evaluateur {
         Appel a = new Appel(op, Valeurs.brut(expr), donnees, env, chemin);
         if (op.equals(Operateurs.REGLE)) {
             return appelerRegle(a);
+        }
+        if (op.equals(Operateurs.PARAMETRE)) {
+            return lireParametre(a);
         }
         if (Operateurs.PLATEFORME.containsKey(op)) {
             return appelerPlateforme(a);

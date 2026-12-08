@@ -66,6 +66,8 @@ describe('anomalies du besoin', () => {
       'reference-inconnue', '/requirements/0/realizedBy/0'],
     ['élément du catalogue inconnu', (p) => { besoin(p).requirements[10].realizedBy[2] = 'rh-socle:rules.memeService'; },
       'reference-inconnue', '/requirements/10/realizedBy/2'],
+    ['paramètre applicatif inconnu', (p) => { besoin(p).requirements[18].realizedBy[0] = 'conges:settings.seuilDrh'; },
+      'reference-inconnue', '/requirements/18/realizedBy/0'],
     ['élément mort dans une hypothèse', (p) => { besoin(p).assumptions[4].realizedBy[0] = 'conges:rules.plusDeDixJours'; },
       'reference-inconnue', '/assumptions/4/realizedBy/0'],
     ['scénario cité inexistant', (p) => { besoin(p).requirements[6].verifiedBy[1] = 'conges:refus-sans-motif'; },

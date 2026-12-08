@@ -1637,3 +1637,98 @@ et rien de plus.
   de ses fonctionnalités mais retire l'entité sur laquelle il n'a aucun rôle (constaté sur la référence). Le
   serveur est prêt ; l'interface reste à faire (et à trancher : servir l'entité en lecture à qui est
   approbateur d'au moins un de ses circuits ?).
+
+## Paramètres applicatifs (chantier 5, étape 3, 8 décembre 2026)
+
+Étape 3 de `docs/conception-parametres.md` (section 14) : le socle exécute les paramètres applicatifs d'un
+modèle résolu (`settings`, droits `settings` des rôles de module, capacité `settings/1`), comme la référence
+(`src/execution/parametres.js`). Écarts consignés dans la note « Étape 3 réalisée » de la conception.
+
+### Fait et vérifié
+
+- **Modèle** : `Modele.parametres` (rubrique `settings`, admise en `defar-modele/2` seulement),
+  `RoleModule.parametres` (droit `write` exigé), `settings/1` dans `Modele.CAPACITES` et dans les capacités
+  déclarées par `cible.js`.
+- **Tables du système, version 5** : `defar_parametre` (une ligne par paramètre changé au moins une fois :
+  valeur `jsonb`, `est_defaut`, `version`, auteur, date) et `defar_parametre_journal` (avant, après, retour au
+  défaut, auteur `NULL` pour « Système »). Créées pour toute application, à sa prochaine migration.
+- **Opérateur `setting`** (`Operateurs`, `Evaluateur`, code `parametre-applicatif-inconnu`) ; dans un filtre
+  traduit en SQL, la valeur est **liée** comme paramètre de la requête (`TraducteurFiltres`,
+  `SousEnsembleTraduisible`). Lecture paresseuse par transaction (`Magasin.constante`) : aucune requête si
+  aucun paramètre n'est consulté, puis la même valeur jusqu'à la fin de la transaction (une réaction d'un lot
+  ne voit pas un changement fait entre-temps par une autre transaction).
+- **Routes** (`moteur/ParametresApplicatifs`, `api/Routeur`), servies seulement si le modèle déclare des
+  paramètres : `GET /api/settings`, `PUT` et `DELETE /api/settings/{module}/{nom}` (corps `DELETE`
+  facultatif, `_version` facultatif), `GET …/history` paginé ; mêmes statuts et messages que la référence
+  (`404`, `400`, `403`, `409`, `422 format|range`). Verrou par `INSERT … ON CONFLICT DO NOTHING` puis
+  `SELECT … FOR UPDATE` : deux premiers `PUT` concurrents donnent `200` et `409`, jamais `500`.
+  `/api/meta/app` sert `settings` (paramètres modifiables), l'OpenAPI par utilisateur les schémas
+  `Parametre` et `ChangementDeParametre` ; `POST /api/essai/reinitialiser` accepte `settings` (contrôlés
+  avant tout, `400` sinon ; posés après les données, avant les processus, en version 1 sans journal).
+- **Migration** (`migrations/ParametresEnMigration`, `Migration.suivante`) : définition resserrée (bornes,
+  codes, type) → les valeurs en service devenues invalides reviennent au défaut, journalisées « Système » ;
+  défaut changé ou paramètre retiré → « À SAVOIR » ; renommage tracé (genre `parametre` de
+  `defar-renommages/1`, `Correspondance.parametres`) → `UPDATE` de la valeur et du journal, renommage ambigu
+  écarté.
+- `ControleurApi` lit le corps de tout `DELETE` ; CORS admet `PUT`.
+
+### Tests
+
+| Classe | Tests | Ce qu'elle prouve |
+|---|---|---|
+| `expressions.VecteursParametresTest` | 28 | vecteurs `expressions` de `tests/vecteurs/parametres.json` (lecture, comparaisons, règle paramétrée, erreurs) |
+| `expressions.VecteursFiltresSqlTest` | +5 | vecteurs `filtres` de `parametres.json` traduits en SQL, valeur liée |
+| `migrations.MigrationDesParametresTest` | 9 | tables v4→v5, défaut changé, bornes resserrées / minimum relevé / type changé (journal « Système », rejeu idempotent), bornes élargies, code retiré, renommage tracé, sans trace, ambigu, lecture de la trace |
+| `api.ParametresApplicatifsTest` | 11 | capacité et droits, méta et OpenAPI identiques à la référence par persona, application sans paramètre, refus dans l'ordre du contrat, modification / retour au défaut / journal, réinitialisation, filtre de liste avec valeur liée (0, 10, 41), deux instances, deux premiers `PUT` concurrents, valeur changée entre deux réactions d'un lot |
+
+Modèle de test `parametres` (`socle/src/test/resources/defar/parametres/`) : gestion-salles avec les
+paramètres de `tests/projets/parametres.js` (`avecParametresDuSocle`, dont `seuilPreparation` lu par le
+`when` d'un abonnement), résolu par `outils/modele-parametres.mjs`, appelé par `outils/modeles-de-test.sh`.
+
+### Contrôles
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml install` | BUILD SUCCESS ; socle **1311 tests, 0 échec, 0 erreur, 0 ignoré** (1258 avant : +53), plus les 2 tests de l'application suivi-achats |
+| Tests du dépôt | `npm test` | 2872 tests, 2870 réussis, 0 échec, 2 ignorés |
+| Applications de référence | `npm run valider` et `npm run scenarios` | cinq applications sans anomalie ; scénarios 22/22, 45/45, 33/33, 11/11, 126/126 |
+| Modèles embarqués | `outils/modeles-de-test.sh` puis `cmp` | aucun fichier existant changé ; identiques 19, différents 0 |
+| Fabrication d'un projet à paramètres | `npm run fabriquer -- <gestion-salles + avecParametres> --cible spring-react` | rangs 0 à 5 verts, 22/22 scénarios, 797 contrôles ; famille `parametres-applicatifs` **206/206** avec l'oracle (170 sans oracle : 36 contrôles d'effet de plus) ; verdict « conforme avec réserves » |
+
+### Relecture de l'étape 3
+
+- **Migration** : un paramètre ajouté ramène au défaut (journal « Système ») une valeur laissée sous son nom par
+  un paramètre retiré plus tôt ; un renommage tracé efface d'abord une telle ligne sous le nom d'arrivée (la
+  clé primaire faisait échouer la migration). `MigrationDesParametresTest` : 11 tests (+2).
+- **Nombre hors de la portée d'un double** (au-delà de `Double.MAX_VALUE` plus un demi-ulp, que `JSON.parse`
+  lit `Infinity`) : refusé en `422 format`, écrit `null`, comme la référence (avant : `range`).
+- **Date bornée et montant** : le modèle de test `parametres` gagne `ouverturePlanning` (date, lue par le filtre
+  du planning, valeur liée en SQL) et `tarifParticipant` (montant, lu par une condition d'affichage) ;
+  `outils/modele-parametres.mjs` écrit aussi `parite.json`, 40 requêtes jouées par la référence (refus `format`
+  et `range`, bornes comprises, version, journal, filtre, réinitialisation), que
+  `ParametresApplicatifsTest.dateBorneeEtMontantRendentCeQueRendLaReference` rejoue à l'identique.
+  `ParametresApplicatifsTest` : 14 tests (+3, dont le journal d'un paramètre fixé à son défaut).
+
+### Choix
+
+- Pas de cache des valeurs entre transactions (point douteux de la conception, à mesurer au rang de charge,
+  chantier 10) : la lecture paresseuse limite le coût à une requête par transaction qui lit un paramètre.
+- Aucune lecture défensive d'une valeur stockée invalide : la migration est la seule garde, comme dans la
+  référence.
+- Journal paginé en mémoire, comme les tâches.
+
+### À reporter sur dotnet-react à sa reprise
+
+- Tables `defar_parametre` et `defar_parametre_journal` (version 5 des tables du système), opérateur `setting`
+  avec valeur liée en SQL et lecture une fois par transaction, routes `/api/settings` (corps `DELETE` lu,
+  verrou sans `500`), clés `settings` de la méta et de l'OpenAPI, `settings` de la réinitialisation, migration
+  des paramètres (retour au défaut journalisé « Système », renommage tracé `parametre`), CORS `PUT`, et les
+  mêmes tests.
+
+### Non fait
+
+- Démonstrateur `conges` et ses scénarios (étape 4), page `/parametres` du client web (étape 5).
+- Le genre `parametre` de la trace des renommages est lu par le socle, mais la chaîne ne le produit pas encore
+  (étape 6, `src/fabrication/renommages.js`) : d'ici là, un paramètre renommé est retiré puis ajouté (valeur
+  ramenée au défaut, annoncée), sauf trace passée par `--renommages`.
+- Parcours Keycloak et migrations de bout en bout non rejoués avec un paramètre.

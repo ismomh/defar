@@ -116,7 +116,9 @@
             "rule": [
               "plusDeJoursQue",
               {
-                "seuil": 10
+                "seuil": {
+                  "setting": "seuilValidationDrh"
+                }
               }
             ]
           }

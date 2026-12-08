@@ -429,7 +429,7 @@ describe('API servie à la page', () => {
     const { studio, appeler } = await ouvrir('resume-conges', 'conges');
     try {
       const { corps } = await appeler('GET', '/api/projet');
-      assert.deepEqual(corps.besoin, { exigences: 18, hypotheses: 22, aConfirmer: 21 });
+      assert.deepEqual(corps.besoin, { exigences: 19, hypotheses: 23, aConfirmer: 22 });
       assert.equal(corps.brouillon, null);
       assert.ok(corps.modules[0].cycles.length >= 1);
       assert.ok(corps.modules[0].cycles.every((c) => c.fonctionnalite && c.label && c.etats > 0));

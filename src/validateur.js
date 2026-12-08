@@ -468,7 +468,7 @@ class Verification {
    * Expression JSON Logic évaluée sur une entité (entite peut valoir null) ; `params` liste des
    * variables supplémentaires (paramètres d'une règle).
    */
-  verifierExpression(entite, nomEntite, expr, fichier, base, { params = [], nature = 'paramètre de la règle', variablesInconnues = false } = {}) {
+  verifierExpression(entite, nomEntite, expr, fichier, base, { params = [], nature = 'paramètre de la règle', variablesInconnues = false, filtreDeRole = false } = {}) {
     verifierOperateursDeSession(this, this.courant, expr, fichier, base);
     parcourirExpression(expr, (type, chemin, details) => {
       const ptr = pointeur(...base, ...chemin);
@@ -479,14 +479,16 @@ class Verification {
         return;
       }
       if (type === 'parametre') {
-        if (this.courant) resoudreParametre(this, this.courant, details.ref, fichier, ptr);
+        // Dans un filtre de rôle, tout paramètre est refusé (parametre-applicatif-dans-les-droits) : ni son
+        // existence ni sa nature ne sont jugées, pour une seule anomalie.
+        if (this.courant && !filtreDeRole) resoudreParametre(this, this.courant, details.ref, fichier, ptr);
         return;
       }
       if (type === 'operateur-inconnu') {
         this.erreur('operateur-inconnu', fichier, ptr,
           `l'opérateur « ${details.op} » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme (${Object.keys(OPERATEURS_PLATEFORME).join(', ')}) ; sinon, utiliser toImplement`);
       } else if (type === 'arite') {
-        this.erreur('arite-operateur', fichier, ptr, `« ${details.op} » attend ${details.attendu} argument(s), ${details.obtenu} fourni(s)`);
+        this.erreur('arite-operateur', fichier, ptr, details.message ?? `« ${details.op} » attend ${details.attendu} argument(s), ${details.obtenu} fourni(s)`);
       } else if (type === 'variable' && !variablesInconnues) {
         const racine = details.nom.split('.')[0];
         if (!params.includes(racine) && !(entite && this.membre(entite, racine))) {
@@ -500,7 +502,7 @@ class Verification {
         }
       }
     });
-    verifierTypesDesParametres(this, this.courant, entite, expr, fichier, base, { params });
+    if (!filtreDeRole) verifierTypesDesParametres(this, this.courant, entite, expr, fichier, base, { params });
   }
 
   // ---------------------------------------------------------------- fonctionnalités
@@ -602,7 +604,7 @@ class Verification {
           }
         }
         const filtre = droits.filter;
-        if (filtre?.expr !== undefined) this.verifierExpression(entite, nomEntite, filtre.expr, fichier, [...base, 'filter', 'expr']);
+        if (filtre?.expr !== undefined) this.verifierExpression(entite, nomEntite, filtre.expr, fichier, [...base, 'filter', 'expr'], { filtreDeRole: true });
         if (filtre && filtre.rule !== 'expr' && filtre.rule !== 'toImplement') {
           const { rule, description, ...params } = filtre;
           this.verifierAppelRegle(m, rule, fichier, pointeur(...base, 'filter', 'rule'), {

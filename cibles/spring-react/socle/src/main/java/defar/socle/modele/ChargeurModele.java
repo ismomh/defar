@@ -101,14 +101,14 @@ public final class ChargeurModele {
                 racine.objetsBruts("elements"),
                 racine.elements("seed", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))),
                 racine.elements("toImplement", ChargeurModele::partieAImplementer),
-                format, capacites, racine.objetsBruts("timers"), services);
+                format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"));
     }
 
     /** Rubriques de premier niveau d'un modèle {@code defar-modele/1}. */
     private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
             "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement");
     /** Rubriques ajoutées par {@code defar-modele/2}. */
-    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "timers", "services");
+    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "timers", "services", "settings");
 
     private static Application application(Lecture app) {
         Lecture locale = app.objet("locale");
@@ -219,7 +219,20 @@ public final class ChargeurModele {
 
     private static RoleModule roleDeModule(String ref, Lecture r) {
         return new RoleModule(ref, r.texte("module"), r.texte("name"), r.texteOuNull("label"), r.texteOuNull("description"),
-                r.textes("features"), r.table("entities", (entite, d) -> droits(d)));
+                r.textes("features"), r.table("entities", (entite, d) -> droits(d)), parametresDuRole(r));
+    }
+
+    /** Droits d'un rôle sur les paramètres applicatifs ({@code settings} : « module:nom » → « write »). */
+    private static Map<String, String> parametresDuRole(Lecture r) {
+        Map<String, Object> brut = r.objetBrut("settings");
+        Map<String, String> droits = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : brut.entrySet()) {
+            if (!"write".equals(e.getValue())) {
+                throw r.erreur("settings", "droit « write » attendu sur le paramètre " + e.getKey());
+            }
+            droits.put(e.getKey(), "write");
+        }
+        return Collections.unmodifiableMap(droits);
     }
 
     private static Droits droits(Lecture d) {

@@ -13,6 +13,7 @@ import {
   NATURE_DU_TYPE, LIBELLE_NATURE, natureDeLAttribut, natureDuLitteral, controlerValeur, codesDeLEnumeration, parametresDuModule, lecturesDuDocument,
 } from './parametres.js';
 
+const FORME_DE_REFERENCE = /^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][A-Za-z0-9]*$/;
 const COMPARAISONS = new Set(['==', '===', '!=', '!==', '<', '<=', '>', '>=']);
 const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const ecrire = (x) => JSON.stringify(x) ?? String(x);
@@ -71,6 +72,11 @@ export function verifierParametres(v, m) {
  */
 export function resoudreParametre(v, m, ref, fichier, chemin, { signaler = true, sansUses = false } = {}) {
   const erreur = (...args) => { if (signaler) v.erreur(...args); };
+  // Même forme que settingRef (schemas/settings.schema.json) : « nom » ou « module:nom », pas un segment de plus.
+  if (!FORME_DE_REFERENCE.test(ref)) {
+    erreur('reference-inconnue', fichier, chemin, `« ${ref} » ne désigne aucun paramètre applicatif : écrivez nom ou module:nom (ex. seuilValidationDrh ou conges:seuilValidationDrh)`);
+    return null;
+  }
   const [prefixe, nom] = ref.includes(':') ? ref.split(':') : [m.nom, ref];
   if (prefixe === m.nom) {
     if (inconnaissable(m)) return { def: null, module: m };
@@ -169,34 +175,113 @@ export function verifierTypesDesParametres(v, m, entite, expr, fichier, base, { 
 
 /**
  * Un filtre de rôle ne lit aucun paramètre, ni directement ni à travers une règle appelée (paramètres
- * d'appel compris), de proche en proche : des droits doivent se lire dans le modèle seul (décision 5).
- * Une anomalie par filtre, sur le premier paramètre trouvé.
+ * d'appel compris) ou un attribut calculé qu'il cite (y compris au bout d'un chemin de relations ou sur
+ * les éléments d'une liste), de proche en proche : des droits doivent se lire dans le modèle seul
+ * (décision 5). Une anomalie par filtre, sur le premier paramètre trouvé.
  */
 function verifierDroitsSansParametre(v, m) {
   for (const [nomRole, role] of Object.entries(m.roles?.roles ?? {})) {
     for (const [nomEntite, droits] of Object.entries(role.entities ?? {})) {
       const filtre = estObjet(droits) ? droits.filter : null;
       if (!filtre || filtre.rule === 'toImplement') continue;
+      const ctx = entiteDe(v, m, nomEntite);
       const trouve = filtre.rule === 'expr'
-        ? chercherDansExpression(v, m, filtre.expr, [], new Set())
-        : chercherDansAppel(v, m, filtre.rule, Object.fromEntries(Object.entries(filtre).filter(([k]) => k !== 'rule' && k !== 'description')), [], new Set());
+        ? chercherDansExpression(v, m, filtre.expr, ctx, [], new Set())
+        : chercherDansAppel(v, m, filtre.rule, Object.fromEntries(Object.entries(filtre).filter(([k]) => k !== 'rule' && k !== 'description')), ctx, [], new Set());
       if (!trouve) continue;
-      const chaine = trouve.regles.length ? ` à travers ${trouve.regles.map((r) => `la règle « ${r} »`).join(', puis ')}` : '';
+      const chaine = trouve.chaine.length ? ` à travers ${trouve.chaine.join(', puis ')}` : '';
       v.erreur('parametre-applicatif-dans-les-droits', m.fichiers.roles, pointeur('roles', nomRole, 'entities', nomEntite, 'filter'),
         `le filtre du rôle « ${nomRole} » sur « ${nomEntite} » lit le paramètre applicatif « ${trouve.ref} »${chaine} : les droits doivent se lire dans le modèle seul ; écrivez la valeur en clair ou retirez ce filtre`);
     }
   }
 }
 
-/** Premier paramètre lu par une expression (ou une règle qu'elle appelle) : { ref (qualifié), regles } ou null. */
-function chercherDansExpression(v, m, expr, regles, vues) {
+/** Entité désignée depuis le module m (« Salle » ou « rh-socle:Agent ») : { module, entite, nom } ou null, sans rien signaler. */
+function entiteDe(v, m, ref) {
+  if (!m || typeof ref !== 'string') return null;
+  const [prefixe, nom] = ref.includes(':') ? ref.split(':') : [m.nom, ref];
+  const module = prefixe === m.nom ? m : v.examinable(prefixe);
+  const entite = module?.domain?.entities?.[nom];
+  return entite ? { module, entite, nom } : null;
+}
+
+/**
+ * Bout d'un chemin de variable (« salle.grande ») lu sur l'entité de ctx : { ctx (entité qui porte le
+ * dernier membre), membre } ou null si le chemin ne mène à rien de connu.
+ */
+function boutDuChemin(v, ctx, chemin) {
+  let courant = ctx;
+  const segments = chemin.split('.');
+  for (const [i, segment] of segments.entries()) {
+    if (!courant) return null;
+    if (i === segments.length - 1) return { ctx: courant, membre: segment };
+    const attribut = courant.entite.attributes?.[segment];
+    const cible = courant.entite.relations?.[segment]?.target ?? (attribut?.type === 'reference' ? attribut.reference : null);
+    courant = cible ? entiteDe(v, courant.module, cible) : null;
+  }
+  return null;
+}
+
+/**
+ * Variables d'une expression lues sur l'enregistrement de ctx, et celles lues sur les éléments d'une liste
+ * (map, filter, some…) quand la liste est une relation de ctx : [{ chemin, ctx }]. Une variable d'un
+ * élément dont on ne connaît pas l'entité n'est pas rendue (elle ne désigne pas un membre de ctx).
+ */
+function variablesDe(v, expr, ctx) {
+  const lues = [];
+  const parcourir = (e, c) => {
+    if (Array.isArray(e)) { e.forEach((x) => parcourir(x, c)); return; }
+    if (!estObjet(e)) return;
+    for (const [op, args] of Object.entries(e)) {
+      if (op === 'var') {
+        const nom = Array.isArray(args) ? args[0] : args;
+        if (c && typeof nom === 'string' && nom !== '') lues.push({ chemin: nom, ctx: c });
+        continue;
+      }
+      if (op === 'setting') continue;
+      if (OPERATEURS_DE_LISTE.has(op) && Array.isArray(args)) {
+        parcourir(args[0], c);
+        const liste = estObjet(args[0]) && Object.keys(args[0]).length === 1 && typeof args[0].var === 'string' ? args[0].var : null;
+        const bout = liste && c ? boutDuChemin(v, c, liste) : null;
+        const cible = bout?.ctx.entite.relations?.[bout.membre]?.target;
+        const element = cible ? entiteDe(v, bout.ctx.module, cible) : null;
+        args.slice(1).forEach((a) => parcourir(a, element));
+        continue;
+      }
+      parcourir(args, c);
+    }
+  };
+  parcourir(expr, ctx);
+  return lues;
+}
+
+/**
+ * Premier paramètre lu par une expression évaluée sur l'enregistrement de ctx (ou par une règle qu'elle
+ * appelle, ou un attribut calculé qu'elle cite) : { ref (qualifié), chaine } ou null.
+ */
+function chercherDansExpression(v, m, expr, ctx, chaine, vues) {
   const [lecture] = lecturesDuDocument(expr);
-  if (lecture) return { ref: lecture.ref.includes(':') ? lecture.ref : `${m.nom}:${lecture.ref}`, regles };
+  if (lecture) return { ref: lecture.ref.includes(':') ? lecture.ref : `${m.nom}:${lecture.ref}`, chaine };
   for (const { ref, params } of appelsDeRegles(expr)) {
-    const trouve = chercherDansAppel(v, m, ref, params, regles, vues);
+    const trouve = chercherDansAppel(v, m, ref, params, ctx, chaine, vues);
+    if (trouve) return trouve;
+  }
+  for (const { chemin, ctx: c } of variablesDe(v, expr, ctx)) {
+    const trouve = chercherDansCalcule(v, boutDuChemin(v, c, chemin), chaine, vues);
     if (trouve) return trouve;
   }
   return null;
+}
+
+/** Attribut calculé au bout d'un chemin ({ ctx, membre }) : son expression, lue sur son entité. */
+function chercherDansCalcule(v, bout, chaine, vues) {
+  const calcule = bout?.ctx.entite.attributes?.[bout.membre]?.computed;
+  if (!calcule || calcule.expr === undefined) return null;
+  const cle = `calcule:${bout.ctx.module.nom}:${bout.ctx.nom}.${bout.membre}`;
+  if (vues.has(cle)) return null;
+  vues.add(cle);
+  const nomEntite = bout.ctx.module.nom === v.courant?.nom ? bout.ctx.nom : `${bout.ctx.module.nom}:${bout.ctx.nom}`;
+  return chercherDansExpression(v, bout.ctx.module, calcule.expr, bout.ctx, [...chaine, `l'attribut calculé « ${nomEntite}.${bout.membre} »`], vues);
 }
 
 /** Appels de règles d'une expression : [{ ref, params }]. */
@@ -217,11 +302,15 @@ function appelsDeRegles(expr) {
   return appels;
 }
 
-/** Appel d'une règle depuis le module m, paramètres d'appel compris : { ref, regles } ou null. */
-function chercherDansAppel(v, m, ref, params, regles, vues) {
+/**
+ * Appel d'une règle depuis le module m, sur l'enregistrement de ctx, paramètres d'appel compris (un
+ * paramètre écrit comme une chaîne nomme un attribut de ctx, éventuellement calculé) : { ref, chaine } ou null.
+ */
+function chercherDansAppel(v, m, ref, params, ctx, chaine, vues) {
   for (const valeur of Object.values(params ?? {})) {
-    if (typeof valeur === 'string') continue; // nom d'attribut (paramètre field)
-    const trouve = chercherDansExpression(v, m, valeur, regles, vues);
+    const trouve = typeof valeur === 'string'
+      ? chercherDansCalcule(v, ctx ? boutDuChemin(v, ctx, valeur) : null, chaine, vues)
+      : chercherDansExpression(v, m, valeur, ctx, chaine, vues);
     if (trouve) return trouve;
   }
   const [prefixe, nom] = ref.includes(':') ? ref.split(':') : [m.nom, ref];
@@ -230,12 +319,14 @@ function chercherDansAppel(v, m, ref, params, regles, vues) {
   const cle = `${prefixe}:${nom}`;
   if (!regle || vues.has(cle)) return null;
   vues.add(cle);
-  const suite = [...regles, cle];
+  const suite = [...chaine, `la règle « ${cle} »`];
+  // La règle s'évalue sur l'enregistrement filtré ; son entité déclarée, si elle en a une, en donne les membres.
+  const ctxRegle = (regle.entity ? entiteDe(v, proprietaire, regle.entity) : null) ?? ctx;
   if (regle.expr !== undefined) {
-    const trouve = chercherDansExpression(v, proprietaire, regle.expr, suite, vues);
+    const trouve = chercherDansExpression(v, proprietaire, regle.expr, ctxRegle, suite, vues);
     if (trouve) return trouve;
   }
-  if (typeof regle.rule === 'string') return chercherDansAppel(v, proprietaire, regle.rule, regle.with ?? {}, suite, vues);
+  if (typeof regle.rule === 'string') return chercherDansAppel(v, proprietaire, regle.rule, regle.with ?? {}, ctxRegle, suite, vues);
   return null;
 }
 

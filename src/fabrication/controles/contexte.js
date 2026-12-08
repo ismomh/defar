@@ -146,9 +146,11 @@ export const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''
  *    ok, detail) déjà lié au nom de sa ligne du registre ;
  *  - appel est le transport de l'application, reference celui de l'exécution de référence (null sans oracle),
  *    tous deux enveloppés par vers : ils ne lèvent pas, une application injoignable répond { status: 0 } ;
- *  - reinitialiser({ services }) réinitialise le jeu d'essai de l'application, avec des simulations de services
- *    propres au contrôle (docs/scenarios.md) ; reinitialiserReference() celui de l'exécution de référence.
- *    Une famille qui a besoin d'un autre état initial étend reinitialiser ici ;
+ *  - reinitialiser({ services, settings }) réinitialise le jeu d'essai de l'application, avec des simulations de
+ *    services propres au contrôle (docs/scenarios.md) ou des valeurs de paramètres applicatifs (famille
+ *    « parametres-applicatifs ») ; reinitialiserReference({ settings }) celui de l'exécution de référence. Une
+ *    clé absente n'est pas envoyée. Une famille qui a besoin d'un autre état initial étend reinitialiser ici,
+ *    par une clé nommée de plus ;
  *  - lister(persona, entité[, transport]) rend tous les enregistrements que voit le persona (null s'il n'y a pas
  *    accès), chez l'application par défaut, ou par le transport donné (reference).
  */
@@ -163,12 +165,16 @@ export function creerContexte({ modele, essai, transport, oracle = null }) {
   };
   const appel = vers(transport);
   const reference = oracle ? vers(oracle) : null;
-  const reinitialiser = async ({ services = null } = {}) => {
-    const r = await appel('POST', '/api/essai/reinitialiser', { corps: services ? { services } : {} });
+  // Corps de la réinitialisation : chaque clé nommée n'est envoyée que si elle est donnée (docs/fabrication.md,
+  // « Ajouter une famille ») ; services : simulations propres au contrôle ; settings : valeurs des paramètres
+  // applicatifs ({ "module:nom": valeur }, famille « parametres-applicatifs »).
+  const corpsDeReinitialisation = ({ services = null, settings = null } = {}) => ({ ...(services ? { services } : {}), ...(settings ? { settings } : {}) });
+  const reinitialiser = async (options = {}) => {
+    const r = await appel('POST', '/api/essai/reinitialiser', { corps: corpsDeReinitialisation(options) });
     if (r.status >= 400 || r.status === 0) throw new Error(`réinitialisation du jeu d'essai impossible : ${dire(r)}`);
   };
-  const reinitialiserReference = async () => {
-    const r = await reference('POST', '/api/essai/reinitialiser', { corps: {} });
+  const reinitialiserReference = async ({ settings = null } = {}) => {
+    const r = await reference('POST', '/api/essai/reinitialiser', { corps: corpsDeReinitialisation({ settings }) });
     if (r.status >= 400 || r.status === 0) throw new Error(`réinitialisation de l'exécution de référence impossible : ${dire(r)}`);
   };
   const lister = async (persona, ref, par = appel) => {

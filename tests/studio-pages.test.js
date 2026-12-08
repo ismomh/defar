@@ -224,26 +224,26 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée, hypothèse r
     const problemes = surveiller(page);
     await page.goto(`${studio.adresse}#/besoin`);
     await page.getByRole('heading', { name: 'Besoin', exact: true }).waitFor();
-    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[list-check\]Besoin@#\/besoin\{21 à confirmer\}/, 'compteur réel du menu');
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[list-check\]Besoin@#\/besoin\{22 à confirmer\}/, 'compteur réel du menu');
     // Ligne de traçabilité (Besoin.dc.html) : des nombres seuls, aucun résultat inventé avant de jouer ; plus
-    // de pastilles sous les exigences. Sept exigences montrées, « Voir les 11 autres » en pied de liste.
+    // de pastilles sous les exigences. Sept exigences montrées, « Voir les 12 autres » en pied de liste.
     const texteLigne = async (id) => (await page.locator(`[data-trace="${id}"]`).innerText()).replace(/\s+/g, ' ').trim();
     assert.equal(await texteLigne('E1'), 'Réalisée par 4 éléments · vérifiée par 1 scénario, 1 non joué · Détail');
     assert.equal(await page.locator('[data-exigence] wf-badge').count(), 0, 'les pastilles des exigences sont remplacées par la ligne');
     const exigencesVisibles = () => page.locator('[data-exigence]').evaluateAll((l) => l.filter((e) => e.offsetParent).map((e) => e.dataset.exigence));
     assert.deepEqual(await exigencesVisibles(), ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7']);
     const suite = page.locator('button[data-deplier="liste"][data-cle="exigences"]');
-    assert.equal((await suite.innerText()).trim(), 'Voir les 11 autres');
-    assert.equal(await suite.getAttribute('aria-label'), 'Voir les 11 autres exigences');
+    assert.equal((await suite.innerText()).trim(), 'Voir les 12 autres');
+    assert.equal(await suite.getAttribute('aria-label'), 'Voir les 12 autres exigences');
     assert.equal(await suite.getAttribute('aria-controls'), 'studio-exigences-suite');
     await suite.click();
-    assert.equal((await exigencesVisibles()).length, 18);
+    assert.equal((await exigencesVisibles()).length, 19);
     assert.equal(await suite.getAttribute('aria-expanded'), 'true');
     assert.equal((await suite.innerText()).trim(), 'Masquer');
     await page.locator('wf-button[data-action="scenarios-jouer"]').click();
     await page.getByText('Scénarios joués le').waitFor({ timeout: 20000 });
     assert.ok(await page.getByText('33 verts, 0 rouges').count() === 1);
-    assert.equal((await exigencesVisibles()).length, 18, 'la liste reste entière après le redessin');
+    assert.equal((await exigencesVisibles()).length, 19, 'la liste reste entière après le redessin');
     // Après : les résultats comptés dans la ligne ; les noms sont dans le détail, un par entrée de liste,
     // ouvert sur place (pas de redessin, défilement gardé, focus sur le bouton) et gardé après des redessins.
     assert.equal(await texteLigne('E14'), 'Réalisée par 4 éléments · vérifiée par 6 scénarios, 6 verts · Détail');
@@ -291,7 +291,7 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée, hypothèse r
     assert.equal(h2.status, 'rejected');
     assert.equal(h2.rejectionReason, 'Ce cas n\'existe pas dans le service');
     await page.locator('[data-hypothese-ligne="H2"] wf-button[data-action="hypothese-confirmer"]', { hasText: 'Confirmer malgré tout' }).waitFor();
-    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\{19 à confirmer\}/);
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\{20 à confirmer\}/);
     await page.locator('.wf-tab-btn', { hasText: 'Exigences' }).click();
     assert.equal(await page.locator('button[data-deplier="trace"][data-cle="E14"]').getAttribute('aria-expanded'), 'true', 'toujours ouvert après les redessins');
     assert.ok(await page.locator('#studio-trace-detail-E14').isVisible());

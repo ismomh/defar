@@ -147,12 +147,13 @@ public class ControleurApi {
 
     /**
      * Corps de la requête, lu avant toute résolution (docs/contrat-api.md, « Authentification ») : JSON lu,
-     * dépôt de fichier, ou {@code null} (GET, HEAD, DELETE, OPTIONS, corps vide). Un corps fait de blancs
-     * n'est pas du JSON : {@code 400}.
+     * dépôt de fichier, ou {@code null} (GET, HEAD, OPTIONS, corps vide). {@code DELETE} est lu aussi : il en
+     * porte un, facultatif, pour les paramètres applicatifs ({@code { _version }}, docs/contrat-api.md). Un
+     * corps fait de blancs n'est pas du JSON : {@code 400}.
      */
     private Object corps(HttpServletRequest requete) throws IOException {
         String methode = requete.getMethod().toUpperCase(Locale.ROOT);
-        if (methode.equals("GET") || methode.equals("HEAD") || methode.equals("DELETE") || methode.equals("OPTIONS")) {
+        if (methode.equals("GET") || methode.equals("HEAD") || methode.equals("OPTIONS")) {
             return null;
         }
         String type = requete.getContentType() == null ? "" : requete.getContentType().toLowerCase(Locale.ROOT);

@@ -74,6 +74,12 @@ function congesAvantEtape7(nom) {
     'modules/conges/features/saisir-demandes/rules.json', 'modules/conges/features/saisir-demandes/workflow.json', 'modules/conges/features/valider-demandes/feature.json']) {
     cpSync(avant(f), join(d, f));
   }
+  // Le seuil de la DRH est un paramètre applicatif depuis l'étape 4 des paramètres (settings.json et droit de la
+  // DRH, copiés avec le projet) : l'étape du circuit d'avant l'étape 7 le lit aussi, comme examples/conges.
+  const circuit = join(d, 'modules/conges/features/saisir-demandes/workflow.json');
+  const workflow = JSON.parse(readFileSync(circuit, 'utf8'));
+  workflow.approvals.validation.steps[1].when.rule[1].seuil = { setting: 'seuilValidationDrh' };
+  writeFileSync(circuit, `${JSON.stringify(workflow, null, 2)}\n`);
   for (const f of ['modules/conges/events.json', 'modules/conges/contracts', 'modules/conges/features/saisir-demandes/classement.json', 'modules/conges/features/saisir-demandes/subscriptions.json',
     'modules/conges/features/valider-demandes/sirh.json', 'modules/conges/features/valider-demandes/subscriptions.json']) {
     rmSync(join(d, f), { recursive: true, force: true });
@@ -135,7 +141,7 @@ describe('cadrage de 9.1 et 9.2 par le moteur simulé, sans opération génériq
     const { anomalies } = verifierProjet(projet);
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
     const resolu = resoudreProjet(projet).modele;
-    assert.deepEqual(resolu.capabilities, ['services/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(resolu.capabilities, ['services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
     assert.deepEqual(resolu.timers.map((t) => t.id), ['conges:saisir-demandes/classement']);
   });
 

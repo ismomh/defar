@@ -82,10 +82,14 @@ public final class Magasin {
     private final Map<String, Table> tables = new ConcurrentHashMap<>();
     private final ThreadLocal<Unite> unite = new ThreadLocal<>();
 
-    /** État d'une transaction : enregistrements déjà lus, résultats mémorisés, et raison d'une annulation forcée. */
+    /**
+     * État d'une transaction : enregistrements déjà lus, résultats mémorisés, valeurs lues une fois pour toute
+     * la transaction ({@link #constante}), et raison d'une annulation forcée.
+     */
     private static final class Unite {
         private final Map<String, Map<String, Object>> parIdentifiant = new HashMap<>();
         private final Map<Object, Object> memoire = new HashMap<>();
+        private final Map<Object, Object> constantes = new HashMap<>();
         private String vouee;
 
         void oublier() {
@@ -206,6 +210,32 @@ public final class Magasin {
             ouverte.memoire.put(cle, calcul.get());
         }
         return (T) ouverte.memoire.get(cle);
+    }
+
+    /**
+     * Valeur lue une seule fois par transaction : gardée jusqu'à la fin de la transaction, malgré ses
+     * écritures (au contraire de {@link #memoriser}), sauf {@link #oublierConstante} ou {@link #vider} ;
+     * recalculée à chaque appel hors transaction. C'est ainsi que les paramètres applicatifs sont lus
+     * (docs/conception-parametres.md, section 7 : une lecture par transaction, sans cache entre transactions).
+     */
+    @SuppressWarnings("unchecked")
+    public <T> T constante(Object cle, Supplier<T> calcul) {
+        Unite ouverte = unite.get();
+        if (ouverte == null) {
+            return calcul.get();
+        }
+        if (!ouverte.constantes.containsKey(cle)) {
+            ouverte.constantes.put(cle, calcul.get());
+        }
+        return (T) ouverte.constantes.get(cle);
+    }
+
+    /** Oublie une valeur lue par {@link #constante} dans la transaction en cours (après l'avoir écrite). */
+    public void oublierConstante(Object cle) {
+        Unite ouverte = unite.get();
+        if (ouverte != null) {
+            ouverte.constantes.remove(cle);
+        }
     }
 
     private Unite uniteExigee() {
@@ -728,6 +758,7 @@ public final class Magasin {
         Unite ouverte = unite.get();
         if (ouverte != null) {
             ouverte.oublier();
+            ouverte.constantes.clear();
         }
     }
 }

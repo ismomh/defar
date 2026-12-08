@@ -6,7 +6,7 @@
 // le lient à l'évaluateur de chaque application fabriquée et à la traduction des filtres en requêtes.
 // Aucune dépendance ni accès au disque : le module tourne aussi dans un navigateur.
 import {
-  OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, parcourirExpression,
+  OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, MESSAGE_REGLE, MESSAGE_PARAMETRE, parcourirExpression,
   lireDate, lireInstant, lireHeure, verifierFuseau,
 } from './operateurs.js';
 
@@ -413,8 +413,6 @@ const arite = ({ min, max }) => {
 };
 const messageInconnu = (op) => `l'opérateur « ${op} » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme (${Object.keys(OPERATEURS_PLATEFORME).join(', ')})`;
 const messageArite = (op, attendu, obtenu) => `« ${op} » attend ${attendu} argument(s), ${obtenu} fourni(s)`;
-const MESSAGE_REGLE = '« rule » attend le nom d\'une règle et, éventuellement, un objet de paramètres';
-const MESSAGE_PARAMETRE = '« setting » attend le nom d\'un paramètre applicatif, écrit en clair (« seuilValidationDrh » ou « conges:seuilValidationDrh »)';
 
 /** Opérateur de la plateforme : son implémentation de référence reçoit les arguments puis les valeurs du contexte qu'elle déclare. */
 function appelerPlateforme(a, def) {

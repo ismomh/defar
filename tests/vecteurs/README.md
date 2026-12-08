@@ -256,10 +256,10 @@ Les vecteurs de `requetes` et `charges` comparent des valeurs JSON (l'ordre des 
 
 ## `parametres.json`
 
-Rejoué par `tests/evaluation.test.js`. Les vecteurs de l'opérateur `setting` vivent à part, et non dans `expressions.json` et `filtres.json` : un évaluateur qui ne connaît pas encore la capacité `settings/1` rejoue ces deux fichiers sans changement, et rejoue celui-ci quand il l'acquiert (`spring-react`, étape 3 de la conception). Deux listes :
+Rejoué par `tests/evaluation.test.js`, et par le socle `spring-react` : `VecteursParametresTest` (expressions et filtres en mémoire, sous-ensemble traduisible) et `VecteursFiltresSqlTest` (filtres sur PostgreSQL, valeur liée). Les vecteurs de l'opérateur `setting` vivent à part, et non dans `expressions.json` et `filtres.json` : un évaluateur qui ne connaît pas encore la capacité `settings/1` rejoue ces deux fichiers sans changement, et rejoue celui-ci quand il l'acquiert (`spring-react`, étape 3 de la conception). Deux listes :
 
 - `expressions` : la forme de `expressions.json`, plus un champ facultatif `regles` (`{ "module:nom": expression }`) : le registre des règles appelées par `rule`, chacune évaluée avec les paramètres de l'appel et le même contexte (paramètres applicatifs compris) ; une règle absente du registre fait échouer l'évaluation ;
-- `filtres` : la forme de `filtres.json` ; chaque filtre reste dans le sous-ensemble traduisible en requête (`setting` y entre, comme `currentUser`), et la traduction en requête **lie la valeur** du paramètre avant d'exécuter la requête.
+- `filtres` : la forme de `filtres.json`, sur l'entité `Reservation` et les données de `filtres.json` (section `filtres.json` ci-dessus), avec des paramètres de module `vecteurs` (une date, un entier, un booléen, un code d'énumération) ; chaque filtre reste dans le sous-ensemble traduisible en requête (`setting` y entre, comme `currentUser`), et la traduction en requête **lie la valeur** du paramètre avant d'exécuter la requête.
 
 Le contexte gagne une entrée `parametresApplicatifs` : `{ "module:nom": valeur }`, les valeurs courantes, les noms qualifiés comme dans le modèle résolu. Un nom absent (ou un contexte sans `parametresApplicatifs`) fait échouer l'évaluation (code `parametre-applicatif-inconnu`), jamais une valeur vide. Un argument qui n'est pas un nom écrit en clair (une `var`, deux noms, un nom vide) est refusé (`arite-operateur`). La valeur lue garde sa nature : un entier, un décimal, un booléen, une date `AAAA-MM-JJ`, un code d'énumération (texte).
 

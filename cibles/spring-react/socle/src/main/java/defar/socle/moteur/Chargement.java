@@ -151,9 +151,21 @@ public final class Chargement {
      * l'horloge, sans exécution.
      */
     public Map<String, Map<String, Object>> reinitialiser(Object horloge, List<JeuDeDonnees> donnees, Map<String, Map<String, Object>> services) {
+        return reinitialiser(horloge, donnees, services, null);
+    }
+
+    /**
+     * Réinitialisation de l'essai avec, en plus, les valeurs de paramètres applicatifs d'un scénario
+     * ({@code settings} du corps : {@code { "module:nom": valeur }}), contrôlées avant tout changement (400),
+     * posées après le chargement des données, avant l'initialisation des minuteurs, en version 1 et sans
+     * journal ; les autres paramètres partent de leur défaut.
+     */
+    public Map<String, Map<String, Object>> reinitialiser(Object horloge, List<JeuDeDonnees> donnees, Map<String, Map<String, Object>> services,
+            Object parametres) {
         if (!moteur.modeEssai()) {
             throw Probleme.introuvable("le mode essai n'est pas actif");
         }
+        moteur.parametres().controlerValeursDEssai(parametres);
         Object instant = horloge != null ? horloge : moteur.essai().horloge();
         return moteur.transaction(() -> {
             moteur.magasin.vider();
@@ -163,6 +175,7 @@ public final class Chargement {
             charger(moteur.modele.donneesDeReference(), noms);
             charger(moteur.essai().donnees(), noms);
             charger(donnees, noms);
+            moteur.parametres().poserValeursDEssai(parametres);
             moteur.processus().reinitialiserProcessus(services);
             return noms;
         });
