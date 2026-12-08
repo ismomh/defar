@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { demarrer } from '../src/execution/demarrage.js';
 import { jouerScenarios, transportLocal } from '../src/execution/scenarios.js';
+import * as flux from '../src/execution/workflow.js';
 
 const PROJET = fileURLToPath(new URL('../examples/suivi-achats', import.meta.url));
 const CATALOGUE = fileURLToPath(new URL('../examples/catalogue', import.meta.url));
@@ -483,5 +484,118 @@ describe("ce que les scénarios ne disent pas : l'API de suivi-achats", () => {
     assert.equal(recues[0].template, 'achats:demande-approuvee');
     assert.equal(recues[0].subject, 'Votre demande « Licences du progiciel de gestion » est approuvée');
     assert.equal(recues[0].screen, 'achats:demande-detail');
+  });
+});
+
+// Décision 15 du second pilote (docs/analyse-pilote-formulaires.md, constat 10 ter) : qui lit une fiche
+// télécharge le fichier que porte un de ses attributs file, approbateur sans rôle sur l'entité compris,
+// et rien de plus. Modèle retouché : le chef de service (moussa) et l'acheteuse (fatou) n'ont plus aucun
+// rôle sur DemandeAchat ; moussa reste approbateur des demandes d'awa (rh-socle:managerOf).
+describe('décision 15 : un approbateur sans rôle sur l\'entité lit la demande et télécharge son devis', () => {
+  async function sansRole() {
+    const ctx = await application();
+    const m = ctx.moteur.modele;
+    m.roles['chef-service'] = { ...m.roles['chef-service'], includes: ['achats:responsable'] };
+    delete m.moduleRoles['achats:responsable'].entities['achats:DemandeAchat'];
+    delete m.moduleRoles['achats:acheteur'].entities['achats:DemandeAchat'];
+    ctx.moteur.definirAnnuaire(ctx.essai.personas);
+    const depot = (name) => ctx.appel('POST', '/api/files', 'awa', { name, contentType: 'application/pdf', content: base64(`%PDF ${name}`), entity: 'achats:DemandeAchat', attribute: 'devis' }).corps;
+    const demande = (objet, devis) => ctx.appel('POST', DEMANDES, 'awa', { objet, categorie: ctx.cle('achats:CategorieAchat', 'INFO'), dateBesoin: '2027-02-01', devis, lignes: [{ designation: objet, quantite: 1, prixUnitaire: 1000 }] }).corps;
+    return { ...ctx, depot, demande };
+  }
+
+  test('approbateur en attente : lecture et téléchargement ; non-approbateur sans rôle : 403 et 404', async () => {
+    const { appel, observer, depot, demande } = await sansRole();
+    assert.deepEqual(appel('GET', '/api/meta/session', 'moussa').corps.moduleRoles, ['achats:responsable']);
+    const f1 = depot('devis-1.pdf');
+    const d1 = demande('Écran', f1);
+    assert.equal(appel('POST', `${DEMANDES}/${d1.id}/transitions/soumettre`, 'awa', {}).status, 200);
+    assert.deepEqual(observer({ entity: 'achats:DemandeAchat', id: d1.id }, []).awaiting, ['A002']);
+
+    const lue = appel('GET', `${DEMANDES}/${d1.id}`, 'moussa');
+    assert.equal(lue.status, 200, 'l\'approbateur lit la demande sans rôle sur l\'entité');
+    assert.equal(lue.corps.devis.id, f1.id);
+    const telecharge = appel('GET', `/api/files/${f1.id}`, 'moussa');
+    assert.equal(telecharge.status, 200, 'et télécharge son devis');
+    assert.equal(telecharge.type, 'application/pdf');
+    assert.equal(appel('GET', DEMANDES, 'moussa').status, 403, 'mais ne liste pas les demandes');
+    const annulee = appel('POST', `${DEMANDES}/${d1.id}/transitions/annuler`, 'moussa', {});
+    assert.equal(annulee.status, 403, 'ni ne déclenche une transition que son rôle ne permet pas');
+    assert.equal(annulee.corps.code, 'transition-forbidden');
+    assert.equal(appel('PATCH', `${DEMANDES}/${d1.id}`, 'moussa', { objet: 'Autre' }).status, 403, 'ni ne modifie la demande');
+    assert.deepEqual(appel('POST', '/api/screens/achats/demande-detail/conditions', 'moussa', { id: d1.id }).corps,
+      { conditions: { 'achats:devisManquant': false } }, 'ses conditions d\'affichage s\'évaluent sur la demande');
+
+    // fatou n'a aucun rôle sur l'entité et n'est approbateur d'aucun circuit de la demande.
+    assert.equal(appel('GET', `${DEMANDES}/${d1.id}`, 'fatou').status, 403);
+    const refuse = appel('GET', `/api/files/${f1.id}`, 'fatou');
+    const absent = appel('GET', '/api/files/inconnu', 'fatou');
+    assert.equal(refuse.status, 404);
+    assert.deepEqual(refuse.corps, absent.corps, 'un fichier inaccessible répond comme un fichier absent');
+    assert.equal(refuse.corps.detail, 'fichier inconnu');
+    // Conditions d'affichage avec un id : refus comme visible, 403 sans rôle, que la demande existe ou non.
+    for (const id of [d1.id, 'inconnu']) {
+      assert.equal(appel('POST', '/api/screens/achats/demande-detail/conditions', 'fatou', { id }).status, 403, id);
+    }
+  });
+
+  test('approbateur d\'un autre enregistrement, fichier orphelin : 404', async () => {
+    const { appel, depot, demande } = await sansRole();
+    const d1 = demande('Écran', depot('devis-1.pdf'));
+    appel('POST', `${DEMANDES}/${d1.id}/transitions/soumettre`, 'awa', {});
+    const f2 = depot('devis-2.pdf');
+    const d2 = demande('Clavier', f2); // brouillon : aucun circuit ouvert
+    const orphelin = depot('orphelin.pdf');
+    const absent = appel('GET', '/api/files/inconnu', 'moussa').corps;
+    for (const [fichier, raison] of [[f2, 'devis d\'une demande dont il n\'est pas approbateur'], [orphelin, 'fichier rattaché à aucune demande']]) {
+      const reponse = appel('GET', `/api/files/${fichier.id}`, 'moussa');
+      assert.equal(reponse.status, 404, raison);
+      assert.deepEqual(reponse.corps, absent, raison);
+    }
+    assert.equal(appel('GET', `${DEMANDES}/${d2.id}`, 'moussa').status, 403);
+    assert.equal(appel('GET', `/api/files/${f2.id}`, 'awa').status, 200, 'la déposante garde son fichier');
+  });
+
+  test('fichier remplacé puis demande supprimée : l\'approbateur perd l\'ancien devis, puis le nouveau', async () => {
+    const { appel, depot, demande } = await sansRole();
+    const f1 = depot('devis-1.pdf');
+    const d1 = demande('Écran', f1);
+    appel('POST', `${DEMANDES}/${d1.id}/transitions/soumettre`, 'awa', {});
+    assert.equal(appel('POST', `${DEMANDES}/${d1.id}/transitions/refuser`, 'moussa', { values: { motifRefus: 'Devis illisible' } }).status, 200, 'il refuse son étape');
+    const f3 = depot('devis-3.pdf');
+    const version = appel('GET', `${DEMANDES}/${d1.id}`, 'awa').corps._version;
+    assert.equal(appel('PATCH', `${DEMANDES}/${d1.id}`, 'awa', { devis: f3, _version: version }).status, 200, 'la déposante remplace le devis');
+    const absent = appel('GET', '/api/files/inconnu', 'moussa').corps;
+    const ancien = appel('GET', `/api/files/${f1.id}`, 'moussa');
+    assert.equal(ancien.status, 404, 'l\'ancien devis n\'est plus porté par la demande');
+    assert.deepEqual(ancien.corps, absent);
+    assert.equal(appel('GET', `/api/files/${f3.id}`, 'moussa').status, 200, 'le nouveau se télécharge tant que la demande vit');
+
+    assert.equal(appel('DELETE', `${DEMANDES}/${d1.id}`, 'awa').status, 204);
+    assert.equal(appel('GET', `${DEMANDES}/${d1.id}`, 'moussa').status, 403);
+    const supprime = appel('GET', `/api/files/${f3.id}`, 'moussa');
+    assert.equal(supprime.status, 404, 'le devis d\'une demande supprimée ne se télécharge plus');
+    assert.deepEqual(supprime.corps, absent);
+    assert.equal(appel('GET', `/api/files/${f3.id}`, 'awa').status, 200, 'sauf par sa déposante');
+  });
+
+  test('le circuit doit porter sur l\'entité : un même identifiant dans une autre entité ne rend pas approbateur', async () => {
+    const { appel, moteur, depot, demande } = await sansRole();
+    const d1 = demande('Écran', depot('devis-1.pdf'));
+    appel('POST', `${DEMANDES}/${d1.id}/transitions/soumettre`, 'awa', {});
+    const session = moteur.session('moussa');
+    assert.equal(flux.estApprobateur(moteur, session, 'achats:DemandeAchat', d1.id), true);
+    assert.equal(flux.estApprobateur(moteur, session, 'achats:LigneDemande', d1.id), false);
+  });
+
+  test('ancien approbateur : après sa décision, il lit toujours la demande et son devis', async () => {
+    const { appel, observer, depot, demande } = await sansRole();
+    const f1 = depot('devis-1.pdf');
+    const d1 = demande('Écran', f1);
+    appel('POST', `${DEMANDES}/${d1.id}/transitions/soumettre`, 'awa', {});
+    assert.equal(appel('POST', `${DEMANDES}/${d1.id}/transitions/viser`, 'moussa', {}).status, 200, 'il décide sans rôle sur l\'entité');
+    assert.deepEqual(observer({ entity: 'achats:DemandeAchat', id: d1.id }, []).awaiting, [], 'son circuit est clos');
+    assert.equal(appel('GET', `${DEMANDES}/${d1.id}`, 'moussa').status, 200);
+    assert.equal(appel('GET', `/api/files/${f1.id}`, 'moussa').status, 200);
   });
 });

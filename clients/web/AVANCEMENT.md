@@ -111,6 +111,7 @@ Points ouverts :
 - Joueur : lire les rangées d'un agrégat sur le tableau ou le graphique dessiné (aujourd'hui par l'API).
 - Lignes d'une composition : la colonne Quantité s'aligne à gauche dans la saisie alors que son titre est à droite. Les colonnes larges obligent à faire défiler le tableau horizontalement dès 1280 px.
 - OIDC contre un fournisseur d'identité réel.
+- Fiche d'un approbateur sans rôle sur l'entité (décision 15 de `docs/analyse-pilote-formulaires.md`, 8 décembre 2026) : le serveur, dans les deux moteurs, lui laisse lire l'enregistrement, télécharger ses pièces jointes, décider de son étape et évaluer les conditions d'affichage ; mais `/api/meta/app` (`src/execution/meta.js`, et son portage dans le socle) ne lui sert pas l'entité, et le client ne sait donc pas lui ouvrir la fiche (constaté sur la référence : `meta.entities` ne contient pas `achats:DemandeAchat` pour un chef de service privé de son rôle). À trancher puis faire : servir l'entité en lecture dans `/api/meta/app` à qui est approbateur d'au moins un de ses circuits, ou ouvrir la fiche depuis la tâche avec une description propre.
 - Rejouer les parcours Playwright du calendrier et de l'assistant contre le serveur Java (`spring-react` sert désormais `validate?step` et `?transition`, voir son `AVANCEMENT.md`) : non fait ici, faute de moyen simple de servir le `dist/` du moment par le socle Java sans le refabriquer.
 
 ## Choix

@@ -1028,12 +1028,19 @@ export class Moteur {
     if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
   }
 
-  /** Enregistrement visible par la session, ou refus (403 sans aucun droit sur l'entité, 404 sinon). */
+  /**
+   * Enregistrement visible par la session : par un de ses rôles, ou parce qu'elle est (ou a été)
+   * approbateur désigné d'un de ses circuits, même sans rôle sur l'entité. Sinon refus : 403 sans
+   * aucun droit sur l'entité (que l'enregistrement existe ou non), 404 avec.
+   */
   visible(session, ref, id) {
-    this.exigerDroitSurEntite(session, ref);
+    this.entite(ref);
     const enr = this.magasin.lire(ref, id);
     const acces = enr && !enr._deleted ? this.acces(session, ref, enr) : null;
-    if (!acces?.visible) introuvable();
+    if (!acces?.visible) {
+      this.exigerDroitSurEntite(session, ref);
+      introuvable();
+    }
     return { enr, acces };
   }
 
@@ -1568,14 +1575,18 @@ Object.assign(Moteur.prototype, {
     return { id: fichier.id, name, size, contentType };
   },
 
-  /** Fichier que l'utilisateur a déposé, ou que référence un enregistrement qu'il peut lire. */
+  /**
+   * Fichier que l'utilisateur a déposé, ou que porte un attribut file ou image qu'il lit sur un
+   * enregistrement vivant : même règle que la lecture de cet enregistrement (visible), approbateur
+   * sans rôle sur l'entité compris. Sinon 404, comme un fichier absent.
+   */
   lireFichier(session, id) {
     const fichier = this.magasin.lire('_files', id);
     if (!fichier) introuvable('fichier inconnu');
     if (fichier.by === session.login) return fichier;
     for (const [ref, e] of Object.entries(this.modele.entities)) {
       const attributs = Object.entries(e.members).filter(([, m]) => m.type === 'file' || m.type === 'image').map(([nom]) => nom);
-      if (!attributs.length || !this.rolesSur(session, ref).length) continue;
+      if (!attributs.length) continue;
       for (const enr of this.magasin.tous(ref)) {
         const porteurs = enr._deleted ? [] : attributs.filter((nom) => enr[nom]?.id === id);
         if (!porteurs.length) continue;

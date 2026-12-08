@@ -35,10 +35,13 @@ export function modifiable(moteur, ref, enr) {
   return (moteur.workflowsDe.get(ref) ?? []).every((w) => w.editableStates.includes(enr[w.stateField]));
 }
 
-/** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? */
+/**
+ * L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? Le
+ * circuit doit porter sur cette entité : la règle ne dépend pas de l'unicité des identifiants entre entités.
+ */
 export function estApprobateur(moteur, session, ref, id) {
   if (session.systeme || !session.login) return false;
-  return approbations(moteur).some((a) => a.record === id && a.steps.some((s) => s.approvers.includes(session.login)));
+  return approbations(moteur).some((a) => a.entity === ref && a.record === id && a.steps.some((s) => s.approvers.includes(session.login)));
 }
 
 /** Identifiants de connexion dont une décision est attendue sur l'enregistrement. */

@@ -70,7 +70,7 @@ public final class MoteurDeProcessus implements Processus {
 
     @Override
     public boolean estApprobateur(Session session, String entite, String id) {
-        return workflow.estApprobateur(session, id);
+        return workflow.estApprobateur(session, entite, id);
     }
 
     @Override

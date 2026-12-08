@@ -1583,3 +1583,57 @@ après (détail : `docs/conception-primitives.md`, section 19) :
 - Aucun écran d'exploitation de la file des appels en échec (lecture et traitement en SQL).
 - Parcours Keycloak et migrations de bout en bout : non rejoués (ni l'authentification ni les migrations des
   tables du modèle n'ont changé ; la migration des tables du système est couverte par `MigrationTest`).
+
+## Pièces jointes lues par un approbateur sans rôle (décision 15 du second pilote, 8 décembre 2026)
+
+Décision 15 de `docs/analyse-pilote-formulaires.md` (constat 10 ter) : qui lit une fiche télécharge le fichier
+que porte un de ses attributs `file` ou `image`, approbateur actuel ou ancien sans rôle sur l'entité compris,
+et rien de plus.
+
+### Fait et vérifié
+
+- `moteur/Lecture.lireFichier` ne saute plus les entités sur lesquelles l'utilisateur n'a aucun rôle : le
+  fichier se lit si un enregistrement vivant le porte dans un attribut que l'utilisateur lit sur cet
+  enregistrement, selon `Moteur.acces` (rôles filtrés, ou approbateur désigné d'un circuit ouvert ou clos),
+  c'est-à-dire la règle de `Lecture.visible`. Le déposant le lit toujours. Fichier d'un autre enregistrement,
+  fichier orphelin, fichier inexistant : même `404` « fichier inconnu ».
+- La lecture (`Lecture.visible`) n'a pas changé ici : elle laissait déjà lire et décider un approbateur sans
+  rôle. C'est la référence qui le refusait (`403` avant la visibilité, lecture et transition comprises) ; elle
+  suit désormais le socle (`visible`, `moteur.js`). Contrat et `execution.md` précisés.
+- Le circuit doit porter sur l'entité (relecture) : `processus/Approbations.estApprobateur` et
+  `conditionApprobateur` filtrent aussi sur la colonne `entite` (`MoteurDeWorkflow.estApprobateur` reçoit
+  l'entité) ; la référence fait de même (`a.entity === ref`, `workflow.js`). Depuis la décision 15, ce test est
+  la seule barrière d'un utilisateur sans rôle : il ne doit pas dépendre de l'unicité des identifiants entre
+  entités (aucune collision possible aujourd'hui : UUID).
+- Test : `api.FichiersDesApprobateursTest` (5 tests, suivi-achats retouché : moussa et fatou sans rôle sur
+  `DemandeAchat`) — approbateur en attente lit et télécharge, évalue les conditions d'affichage, mais ne liste
+  pas, ne déclenche pas `annuler` (`403 transition-forbidden`) et ne modifie pas (`403`) ; non-approbateur sans
+  rôle `403` sur la fiche et sur les conditions (demande existante ou non), `404` identique à un fichier absent
+  sur le fichier ; approbateur d'un autre enregistrement et fichier orphelin `404` ; fichier remplacé (`404`
+  sur l'ancien, `200` sur le nouveau) puis demande supprimée (`404` pour l'approbateur, `200` pour la
+  déposante) ; circuit d'une autre entité pour le même identifiant : pas approbateur ; ancien approbateur, après
+  sa décision, lit et télécharge. Sans la correction des fichiers : 2 échecs sur les 3 premiers ; sans le filtre
+  sur l'entité : 1 échec.
+
+### Contrôles
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -q -o -f cibles/spring-react/pom.xml install` | sortie 0 ; socle : **1258 tests, 0 échec, 0 erreur, 0 ignoré** (1253 avant : +5 `FichiersDesApprobateursTest`), plus les 2 tests de l'application suivi-achats |
+| Fabrication (commandes de la CI) | `npm run fabriquer -- examples/<app> --catalogue examples/catalogue --cible spring-react --sortie …` | gestion-salles, suivi-achats, conges, epreuve-primitives : rangs 0 à 5 verts, scénarios rejoués 22/22, 45/45, 33/33, 11/11 |
+| Modèles livrés | `node bin/resoudre.js examples/<app> --catalogue examples/catalogue --sortie …` puis `cmp` | `modele.json` de gestion-salles, suivi-achats et conges identiques |
+
+### À reporter sur dotnet-react à sa reprise
+
+- `lireFichier` sans le saut des entités sans rôle ; lecture d'un enregistrement par un approbateur sans rôle
+  (visibilité avant le refus `403`) ; circuit filtré sur l'entité dans `estApprobateur` ; les mêmes cinq tests.
+
+### Non fait
+
+- Un fichier porté par une **ligne de composition** ne se télécharge que par son déposant, dans les deux
+  moteurs : la ligne n'a pas de rôle propre ni de circuit, et `lireFichier` ne remonte pas à son parent. Aucun
+  exemple n'en a ; à traiter avec E14 (pièce jointe par ligne).
+- Le client web ne saura pas montrer la fiche à un approbateur sans rôle : `/api/meta/app` lui sert les écrans
+  de ses fonctionnalités mais retire l'entité sur laquelle il n'a aucun rôle (constaté sur la référence). Le
+  serveur est prêt ; l'interface reste à faire (et à trancher : servir l'entité en lecture à qui est
+  approbateur d'au moins un de ses circuits ?).

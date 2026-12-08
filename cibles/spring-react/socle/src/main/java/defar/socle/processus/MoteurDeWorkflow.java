@@ -84,10 +84,10 @@ final class MoteurDeWorkflow {
         return login == null ? List.of() : approbations.enAttenteDe(login);
     }
 
-    /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? */
-    boolean estApprobateur(Session session, String id) {
+    /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement (de cette entité) ? */
+    boolean estApprobateur(Session session, String entite, String id) {
         String login = login(session);
-        return login != null && approbations.estApprobateur(login, id);
+        return login != null && approbations.estApprobateur(login, entite, id);
     }
 
     /** Condition SQL « l'utilisateur est approbateur d'un circuit de cette ligne », ou {@code null} s'il ne l'est d'aucune. */

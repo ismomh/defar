@@ -720,7 +720,9 @@ fermée), aucune violation de la politique de contenu.
   base (`defar_utilisateur`), donc commun à toutes les instances.
 - **Fichiers** : en base (`defar_fichier.contenu`, par défaut) ou sur disque (`<dossier>/<2 car.>/<id>`,
   écriture dans un fichier temporaire puis renommage atomique). Au-delà de la taille admise : `413`. La taille
-  des requêtes multipart est réglée sur la même limite.
+  des requêtes multipart est réglée sur la même limite. Téléchargement (`Lecture.lireFichier`) : le déposant,
+  ou qui lit un enregistrement vivant portant le fichier dans un attribut qu'il lit, selon la règle de
+  `Lecture.visible`, donc approbateur sans rôle sur l'entité compris ; sinon `404` comme un fichier absent.
 - **Conteneurs** : image OCI produite par Jib sans démon Docker, `compose.yaml` de référence (PostgreSQL 16,
   l'application, Keycloak en mode dev pour l'essai d'intégration) ; `Dockerfile` pour qui a un démon Docker
   (JRE 21, même utilisateur ; Tomcat 11 pour un `war`). Voir « Déployer ».

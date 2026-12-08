@@ -67,7 +67,11 @@ public final class Lecture {
 
     // ---------------------------------------------------------------- un enregistrement
 
-    /** Enregistrement visible par la session, ou refus (403 sans aucun droit sur l'entité, 404 sinon). */
+    /**
+     * Enregistrement visible par la session : par un de ses rôles, ou parce qu'elle est (ou a été)
+     * approbateur désigné d'un de ses circuits, même sans rôle sur l'entité. Sinon refus : 403 sans
+     * aucun droit sur l'entité (que l'enregistrement existe ou non), 404 avec.
+     */
     public Visible visible(Session session, Entite e, String id) {
         Map<String, Object> enr = moteur.magasin.lire(e, id);
         Acces acces = enr != null && !Moteur.supprime(enr) ? moteur.acces(session, e, enr) : null;
@@ -1014,7 +1018,11 @@ public final class Lecture {
 
     // ---------------------------------------------------------------- fichiers
 
-    /** Fichier que l'utilisateur a déposé, ou que référence un enregistrement qu'il peut lire. */
+    /**
+     * Fichier que l'utilisateur a déposé, ou que porte un attribut file ou image qu'il lit sur un
+     * enregistrement vivant : même règle que la lecture de cet enregistrement ({@link #visible}),
+     * approbateur sans rôle sur l'entité compris. Sinon 404, comme un fichier absent.
+     */
     public Magasin.Fichier lireFichier(Session session, String id) {
         return moteur.transaction(() -> {
             Magasin.Fichier fichier = moteur.magasin.contenuDuFichier(id);
@@ -1026,7 +1034,7 @@ public final class Lecture {
             }
             for (Entite e : moteur.modele.entites().values()) {
                 List<Membre> attributs = e.membres().values().stream().filter(m -> m.estAttribut() && !m.estCalcule() && m.type().estFichier()).toList();
-                if (attributs.isEmpty() || moteur.rolesSur(session, e.ref()).isEmpty()) {
+                if (attributs.isEmpty()) {
                     continue;
                 }
                 Requete requete = new Requete(moteur.modele, e);

@@ -89,11 +89,14 @@ final class Approbations {
         return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " ORDER BY \"rang\"", (ligne, n) -> approbation(ligne));
     }
 
-    /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? */
-    boolean estApprobateur(String login, String enregistrement) {
+    /**
+     * L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? Le
+     * circuit doit porter sur cette entité : la règle ne dépend pas de l'unicité des identifiants entre entités.
+     */
+    boolean estApprobateur(String login, String entite, String enregistrement) {
         UUID id = Identifiants.uuid(enregistrement);
         return id != null && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + TABLE
-                + " WHERE \"enregistrement\" = ? AND \"etapes\" @> CAST(? AS jsonb))", Boolean.class, id, designe(login)));
+                + " WHERE \"entite\" = ? AND \"enregistrement\" = ? AND \"etapes\" @> CAST(? AS jsonb))", Boolean.class, entite, id, designe(login)));
     }
 
     /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'au moins un circuit d'une entité ? */
@@ -104,8 +107,8 @@ final class Approbations {
 
     /** Condition SQL « l'utilisateur est approbateur désigné d'un circuit de cette ligne ». */
     Fragment conditionApprobateur(String login, Requete requete) {
-        return new Fragment("EXISTS (SELECT 1 FROM " + TABLE + " a WHERE a.\"enregistrement\" = " + requete.colonne(Nommage.ID)
-                + " AND a.\"etapes\" @> CAST(? AS jsonb))", List.of(designe(login)));
+        return new Fragment("EXISTS (SELECT 1 FROM " + TABLE + " a WHERE a.\"entite\" = ? AND a.\"enregistrement\" = " + requete.colonne(Nommage.ID)
+                + " AND a.\"etapes\" @> CAST(? AS jsonb))", List.of(requete.entite().ref(), designe(login)));
     }
 
     /** Identifiants des enregistrements qui attendent une décision de l'utilisateur. */
