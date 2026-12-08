@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/events/v1.json",
+  "events": {
+    "DemandePerimee": {
+      "label": "Demande périmée",
+      "description": "Un brouillon dont la date de besoin est passée, relevé par le classement de nuit.",
+      "version": 1,
+      "entity": "DemandeFourniture",
+      "payload": { "dateBesoin": { "type": "date", "from": "dateBesoin" } }
+    },
+    "RappelHebdomadaire": {
+      "label": "Rappel hebdomadaire",
+      "description": "Émis chaque lundi matin, sans enregistrement.",
+      "version": 1
+    },
+    "DemandeCommandee": {
+      "label": "Demande commandée",
+      "version": 1,
+      "entity": "DemandeFourniture",
+      "payload": {
+        "article": { "type": "text", "from": "article", "required": true },
+        "quantite": { "type": "integer", "from": "quantite", "required": true },
+        "dateBesoin": { "type": "date", "from": "dateBesoin", "required": true },
+        "service": { "type": "text", "from": "service" }
+      }
+    },
+    "CommandeConfirmee": {
+      "label": "Commande confirmée par le fournisseur",
+      "version": 1,
+      "entity": "DemandeFourniture",
+      "payload": {
+        "numeroCommande": { "type": "text" },
+        "livraisonPrevue": { "type": "date" }
+      }
+    },
+    "CommandeEchouee": {
+      "label": "Commande échouée",
+      "description": "Le fournisseur a refusé la commande, ou est resté indisponible après toutes les tentatives.",
+      "version": 1,
+      "entity": "DemandeFourniture",
+      "payload": {
+        "article": { "type": "text" },
+        "quantite": { "type": "integer" }
+      }
+    }
+  }
+}

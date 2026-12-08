@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-detail",
+  "title": "Demande de fournitures",
+  "template": "form",
+  "entity": "DemandeFourniture",
+  "content": [
+    { "breadcrumb": { "items": ["Fournitures", "Demandes", "Demande"] } },
+    { "heading": { "title": "Demande de fournitures", "content": [{ "field": { "bind": "statut" } }] } },
+    { "field": { "bind": "article" } },
+    { "row": { "content": [{ "field": { "bind": "quantite" } }, { "field": { "bind": "dateBesoin" } }, { "field": { "bind": "service" } }] } },
+    { "row": { "content": [{ "field": { "bind": "numeroCommande" } }, { "field": { "bind": "livraisonPrevue" } }] } },
+    {
+      "note": {
+        "label": "Classement de nuit",
+        "content": "Un brouillon dont la date de besoin est passée est classé sans suite chaque nuit à 02:00. Soumettez votre demande avant."
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "content": "Enregistrer", "operation": "save" } },
+          { "button": { "primary": true, "content": "Soumettre", "transition": "soumettre" } }
+        ]
+      }
+    }
+  ]
+}

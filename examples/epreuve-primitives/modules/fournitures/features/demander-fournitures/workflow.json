@@ -1,0 +1,19 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande de fournitures",
+  "entity": "DemandeFourniture",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["CLASSEE"],
+  "editableStates": ["BROUILLON"],
+  "transitions": [
+    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur"] },
+    {
+      "id": "commander", "label": "Commander au fournisseur", "from": "SOUMISE", "to": "COMMANDEE", "roles": ["acheteur"],
+      "onComplete": [{ "emit": "DemandeCommandee" }]
+    },
+    { "id": "classer", "label": "Classer sans suite", "from": "BROUILLON", "to": "CLASSEE", "system": true },
+    { "id": "rouvrir", "label": "Remettre à commander", "from": "COMMANDEE", "to": "SOUMISE", "system": true }
+  ]
+}

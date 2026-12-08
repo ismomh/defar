@@ -388,11 +388,19 @@ export async function jouerControles({ modele, essai, transport, oracle = null, 
               const depuisCetEtat = t.from.includes(etat);
               const attendus = depuisCetEtat ? [403, 409] : [409];
               noter('transitions', `${persona.id} ne peut pas déclencher « ${t.id} » sur « ${nom} » (${etat})${depuisCetEtat ? '' : ' : la transition ne part pas de cet état'}`, attendus.includes(r.status), `réponse : ${dire(r)}`);
-              // Le motif annoncé (_allowed.unavailable) correspond au refus obtenu.
               const motif = x._allowed?.unavailable?.[t.id];
-              const statutDuMotif = { state: 409, condition: 409, approval: 403, forbidden: 403 }[motif?.code];
-              noter('transitions', `${persona.id} : le motif annoncé pour « ${t.id} » sur « ${nom} » (${motif?.code ?? 'aucun'}) correspond au refus`,
-                Boolean(motif?.message) && statutDuMotif === r.status && (motif.code !== 'state' || !depuisCetEtat), `motif : ${JSON.stringify(motif ?? null)}, réponse : ${dire(r)}`);
+              if (t.system) {
+                // Une transition réservée au système n'est jamais annoncée, pas même dans _allowed.unavailable
+                // (docs/contrat-api.md) ; elle est refusée dans l'ordre des contrôles : état (409), puis droit (403).
+                const statut = depuisCetEtat ? 403 : 409;
+                noter('transitions', `${persona.id} : « ${t.id} », réservée au système, n'est pas annoncée pour « ${nom} » et son refus est ${statut}`,
+                  motif === undefined && r.status === statut, `motif : ${JSON.stringify(motif ?? null)}, réponse : ${dire(r)}`);
+              } else {
+                // Le motif annoncé (_allowed.unavailable) correspond au refus obtenu.
+                const statutDuMotif = { state: 409, condition: 409, approval: 403, forbidden: 403 }[motif?.code];
+                noter('transitions', `${persona.id} : le motif annoncé pour « ${t.id} » sur « ${nom} » (${motif?.code ?? 'aucun'}) correspond au refus`,
+                  Boolean(motif?.message) && statutDuMotif === r.status && (motif.code !== 'state' || !depuisCetEtat), `motif : ${JSON.stringify(motif ?? null)}, réponse : ${dire(r)}`);
+              }
               if (r.status >= 200 && r.status < 300) { ecrit = true; break; }
             }
             if (ecrit) break;

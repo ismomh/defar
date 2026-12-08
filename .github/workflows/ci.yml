@@ -26,6 +26,8 @@ jobs:
           npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --sortie sortie/reference/gestion-salles
           npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --sortie sortie/reference/suivi-achats
           npm run fabriquer -- examples/conges --catalogue examples/catalogue --sortie sortie/reference/conges
+          # Application d'épreuve des primitives (defar-modele/2) : sur la référence seulement, tant que spring-react ne lit pas /2.
+          npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --sortie sortie/reference/epreuve-primitives
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4

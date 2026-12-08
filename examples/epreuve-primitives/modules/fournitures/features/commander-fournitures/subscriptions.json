@@ -1,0 +1,82 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "passer-commande",
+      "label": "Passer la commande au fournisseur",
+      "event": "DemandeCommandee",
+      "reaction": {
+        "callService": {
+          "service": "fournisseur",
+          "operation": "passerCommande",
+          "with": {
+            "article": {
+              "var": "article"
+            },
+            "quantite": {
+              "var": "quantite"
+            },
+            "livraisonSouhaitee": {
+              "var": "dateBesoin"
+            },
+            "service": {
+              "var": "service"
+            }
+          },
+          "onSuccess": {
+            "emit": "CommandeConfirmee",
+            "payload": {
+              "numeroCommande": "/numero",
+              "livraisonPrevue": "/livraisonPrevue"
+            }
+          },
+          "onFailure": {
+            "emit": "CommandeEchouee"
+          }
+        }
+      }
+    },
+    {
+      "id": "ranger-commande",
+      "label": "Ranger le numéro de commande sur la demande",
+      "event": "CommandeConfirmee",
+      "reaction": {
+        "callApi": "ranger-commande"
+      }
+    },
+    {
+      "id": "prevenir-echec-commande",
+      "label": "Prévenir l'acheteur d'une commande échouée",
+      "event": "CommandeEchouee",
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "acheteur"
+          },
+          "template": "commande-echouee"
+        }
+      }
+    },
+    {
+      "id": "remettre-a-commander",
+      "label": "Remettre à commander une demande dont la commande a échoué",
+      "event": "CommandeEchouee",
+      "reaction": {
+        "transition": "rouvrir"
+      }
+    },
+    {
+      "id": "rappeler-acheteur",
+      "label": "Rappeler à l'acheteur les demandes à commander",
+      "event": "RappelHebdomadaire",
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "acheteur"
+          },
+          "template": "rappel-hebdomadaire"
+        }
+      }
+    }
+  ]
+}

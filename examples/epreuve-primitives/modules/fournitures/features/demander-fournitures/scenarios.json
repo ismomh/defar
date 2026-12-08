@@ -1,0 +1,115 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demande-nominale",
+      "label": "Awa saisit une demande de fournitures et la soumet à l'acheteur",
+      "covers": ["features.demander-fournitures", "roles.demandeur", "screens.demande-detail"],
+      "steps": [
+        {
+          "label": "Awa saisit sa demande : c'est un brouillon, qu'elle peut soumettre mais pas classer",
+          "as": "awa", "create": "DemandeFourniture", "name": "stylos",
+          "with": { "article": "Stylos bleus", "quantite": 50, "dateBesoin": "2027-01-20", "service": "Études" },
+          "expect": {
+            "values": { "statut": "BROUILLON", "numeroCommande": null },
+            "can": ["update", "delete", "soumettre"],
+            "cannot": ["classer", "commander"]
+          }
+        },
+        {
+          "label": "Awa soumet sa demande : rien ne part encore vers le fournisseur",
+          "as": "awa", "transition": "soumettre", "on": "stylos",
+          "expect": { "values": { "statut": "SOUMISE" }, "emitted": [], "called": [] }
+        }
+      ]
+    },
+    {
+      "id": "classement-brouillons-perimes",
+      "label": "Chaque nuit à 02:00, les brouillons dont la date de besoin est passée sont classés sans suite ; les nuits manquées comptent pour une",
+      "covers": ["rules.brouillonsPerimes", "subscriptions.classer-demande-perimee", "events.DemandePerimee", "subscriptions.rappeler-acheteur"],
+      "given": [
+        {
+          "entity": "DemandeFourniture",
+          "rows": [
+            { "_ref": "vieux", "article": "Agrafes", "quantite": 10, "dateBesoin": "2027-01-03", "service": "Études", "statut": "BROUILLON" },
+            { "_ref": "prochain", "article": "Surligneurs", "quantite": 12, "dateBesoin": "2027-01-10", "service": "Études", "statut": "BROUILLON" },
+            { "_ref": "soumise-ancienne", "article": "Enveloppes", "quantite": 100, "dateBesoin": "2027-01-02", "service": "Logistique", "statut": "SOUMISE" }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "Lundi 08:00 → 09:00 : le classement de la nuit est déjà passé, rien n'est classé avant la nuit suivante",
+          "wait": "PT1H", "expect": { "emitted": [] }
+        },
+        { "as": "awa", "read": "vieux", "expect": { "values": { "statut": "BROUILLON" } } },
+        {
+          "label": "Mardi 09:00 : le classement de 02:00 a classé le brouillon d'hier, un seul événement",
+          "wait": "P1D", "expect": { "emitted": ["DemandePerimee"], "notified": [] }
+        },
+        { "as": "awa", "read": "vieux", "expect": { "values": { "statut": "CLASSEE" }, "cannot": ["soumettre", "classer"] } },
+        { "as": "awa", "read": "prochain", "expect": { "values": { "statut": "BROUILLON" } } },
+        {
+          "label": "Six jours plus tard : une seule exécution pour les six nuits, le filtre est évalué le 11 ; le rappel du lundi part aussi",
+          "wait": "P6D",
+          "expect": { "emitted": ["DemandePerimee", "RappelHebdomadaire"], "notified": [{ "to": "fatou", "template": "rappel-hebdomadaire" }] }
+        },
+        { "as": "awa", "read": "prochain", "expect": { "values": { "statut": "CLASSEE" } } },
+        {
+          "label": "Une demande soumise n'est jamais classée, même périmée",
+          "as": "fatou", "read": "soumise-ancienne", "expect": { "values": { "statut": "SOUMISE" } }
+        }
+      ]
+    },
+    {
+      "id": "classement-reserve-au-systeme",
+      "label": "Personne ne peut classer une demande à la main : la transition est réservée au classement de nuit",
+      "covers": ["roles.demandeur", "roles.acheteur"],
+      "steps": [
+        {
+          "label": "Le brouillon d'Awa ne propose pas « Classer sans suite »",
+          "as": "awa", "read": "classeurs", "expect": { "can": ["soumettre"], "cannot": ["classer"] }
+        },
+        { "label": "Awa ne peut pas classer son brouillon", "as": "awa", "transition": "classer", "on": "classeurs", "expect": { "refused": "transition-forbidden" } },
+        { "label": "L'acheteuse non plus", "as": "fatou", "transition": "classer", "on": "classeurs", "expect": { "refused": "transition-forbidden" } },
+        { "as": "fatou", "read": "classeurs", "expect": { "values": { "statut": "BROUILLON" } } }
+      ]
+    },
+    {
+      "id": "primitives-limites",
+      "label": "Cas limites du classement : un brouillon pour aujourd'hui n'est pas périmé, minuit ne déclenche rien, le filtre est évalué à l'heure du passage",
+      "holdout": true,
+      "at": "2027-01-04T23:30",
+      "covers": ["rules.brouillonsPerimes", "subscriptions.classer-demande-perimee"],
+      "given": [
+        {
+          "entity": "DemandeFourniture",
+          "rows": [
+            { "_ref": "pour-lundi", "article": "Gommes", "quantite": 5, "dateBesoin": "2027-01-04", "service": "Études", "statut": "BROUILLON" },
+            { "_ref": "pour-mardi", "article": "Crayons", "quantite": 24, "dateBesoin": "2027-01-05", "service": "Études", "statut": "BROUILLON" },
+            { "_ref": "soumise-ancienne", "article": "Enveloppes", "quantite": 100, "dateBesoin": "2027-01-02", "service": "Logistique", "statut": "SOUMISE" }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "Lundi 23:30 → mardi 00:30 : minuit est passé, mais l'échéance de 02:00 pas encore",
+          "wait": "PT1H", "expect": { "emitted": [] }
+        },
+        { "as": "awa", "read": "pour-lundi", "expect": { "values": { "statut": "BROUILLON" } } },
+        {
+          "label": "Mardi 02:30 : le brouillon pour lundi est classé, celui pour mardi ne l'est pas (date de besoin strictement passée)",
+          "wait": "PT2H", "expect": { "emitted": ["DemandePerimee"] }
+        },
+        { "as": "awa", "read": "pour-lundi", "expect": { "values": { "statut": "CLASSEE" } } },
+        { "as": "awa", "read": "pour-mardi", "expect": { "values": { "statut": "BROUILLON" } } },
+        {
+          "label": "Lundi suivant 02:30 : six nuits fusionnées en une exécution, avant le rappel de 08:00",
+          "wait": "P6D", "expect": { "emitted": ["DemandePerimee"], "notified": [] }
+        },
+        { "as": "awa", "read": "pour-mardi", "expect": { "values": { "statut": "CLASSEE" } } },
+        { "as": "fatou", "read": "soumise-ancienne", "expect": { "values": { "statut": "SOUMISE" } } }
+      ]
+    }
+  ]
+}

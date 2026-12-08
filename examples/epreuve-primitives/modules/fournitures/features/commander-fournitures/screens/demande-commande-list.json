@@ -1,0 +1,22 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-commande-list",
+  "title": "Demandes à commander",
+  "template": "list",
+  "entity": "DemandeFourniture",
+  "content": [
+    { "breadcrumb": { "items": ["Fournitures", "Demandes à commander"] } },
+    { "heading": { "title": "Demandes à commander", "subtitle": "Les demandes soumises par les agents" } },
+    {
+      "table": {
+        "bind": ["article", "quantite", "dateBesoin", "service"],
+        "filter": "demandesSoumises",
+        "sort": ["dateBesoin"],
+        "search": ["article", "service"],
+        "screen": "demande-commande",
+        "paged": true,
+        "empty": "Aucune demande à commander"
+      }
+    }
+  ]
+}

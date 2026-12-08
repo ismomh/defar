@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "brouillonsPerimes": {
+      "label": "Brouillons dont la date de besoin est passée",
+      "description": "La date de besoin est strictement antérieure à aujourd'hui : un brouillon pour aujourd'hui n'est pas encore périmé.",
+      "usage": "filter",
+      "entity": "DemandeFourniture",
+      "expr": { "and": [{ "==": [{ "var": "statut" }, "BROUILLON"] }, { "<": [{ "var": "dateBesoin" }, { "today": [] }] }] }
+    }
+  }
+}

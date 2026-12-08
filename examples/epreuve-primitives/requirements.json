@@ -1,0 +1,48 @@
+{
+  "$schema": "https://fabrique.local/schemas/requirements/v1.json",
+  "statement": "Les agents demandent des fournitures : un article, une quantité, une date de besoin et leur service. Une demande saisie est soumise à l'acheteur, qui la commande auprès du fournisseur par son service de commande ; le numéro de commande et la date de livraison prévue rendus par le fournisseur sont rangés sur la demande. Si le fournisseur est indisponible, la commande est reprise plus tard ; s'il la refuse ou reste indisponible, la demande revient à commander et l'acheteur est prévenu. Seul l'acheteur commande. Chaque nuit, les brouillons dont la date de besoin est passée sont classés sans suite ; personne ne classe une demande à la main. Chaque lundi matin, l'acheteur reçoit un rappel des demandes à commander.",
+  "requirements": [
+    {
+      "id": "E1",
+      "text": "Un agent saisit une demande de fournitures (article, quantité, date de besoin, service) et la soumet à l'acheteur.",
+      "realizedBy": ["fournitures:entities.DemandeFourniture", "fournitures:features.demander-fournitures", "fournitures:screens.demande-detail", "fournitures:roles.demandeur"],
+      "verifiedBy": ["fournitures:demande-nominale"]
+    },
+    {
+      "id": "E2",
+      "text": "L'acheteur commande une demande soumise auprès du fournisseur ; le numéro de commande et la date de livraison prévue sont rangés sur la demande.",
+      "realizedBy": ["fournitures:features.commander-fournitures", "fournitures:events.DemandeCommandee", "fournitures:subscriptions.passer-commande", "fournitures:events.CommandeConfirmee", "fournitures:subscriptions.ranger-commande", "fournitures:api.ranger-commande", "fournitures:entities.DemandeFourniture.attributes.numeroCommande", "fournitures:entities.DemandeFourniture.attributes.livraisonPrevue"],
+      "verifiedBy": ["fournitures:commande-acceptee"]
+    },
+    {
+      "id": "E3",
+      "text": "Si le fournisseur est indisponible, la commande est reprise plus tard.",
+      "realizedBy": ["fournitures:subscriptions.passer-commande"],
+      "verifiedBy": ["fournitures:commande-reprise", "fournitures:deux-commandes-reprises"]
+    },
+    {
+      "id": "E4",
+      "text": "S'il refuse la commande ou reste indisponible, la demande revient à commander et l'acheteur est prévenu.",
+      "realizedBy": ["fournitures:events.CommandeEchouee", "fournitures:subscriptions.remettre-a-commander", "fournitures:subscriptions.prevenir-echec-commande"],
+      "verifiedBy": ["fournitures:commande-refusee", "fournitures:commande-echec-definitif"]
+    },
+    {
+      "id": "E5",
+      "text": "Seul l'acheteur commande.",
+      "realizedBy": ["fournitures:roles.acheteur"],
+      "verifiedBy": ["fournitures:pas-de-commande-sans-droit"]
+    },
+    {
+      "id": "E6",
+      "text": "Chaque nuit, les brouillons dont la date de besoin est passée sont classés sans suite ; personne ne classe une demande à la main.",
+      "realizedBy": ["fournitures:rules.brouillonsPerimes", "fournitures:events.DemandePerimee", "fournitures:subscriptions.classer-demande-perimee"],
+      "verifiedBy": ["fournitures:classement-brouillons-perimes", "fournitures:classement-reserve-au-systeme", "fournitures:primitives-limites"]
+    },
+    {
+      "id": "E7",
+      "text": "Chaque lundi matin, l'acheteur reçoit un rappel des demandes à commander.",
+      "realizedBy": ["fournitures:events.RappelHebdomadaire", "fournitures:subscriptions.rappeler-acheteur"],
+      "verifiedBy": ["fournitures:rappel-hebdomadaire"]
+    }
+  ]
+}

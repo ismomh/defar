@@ -1,0 +1,16 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "fournitures",
+  "label": "Fournitures",
+  "description": "Demandes de fournitures des agents, commande au fournisseur, classement nocturne des brouillons périmés et rappel hebdomadaire de l'acheteur.",
+  "version": "0.1.0",
+  "features": ["demander-fournitures", "commander-fournitures"],
+  "dependsOn": [
+    { "module": "business-lifecycle", "version": "^2.0", "uses": ["elementTypes.workflow"] },
+    { "module": "planification", "version": "^1.0", "uses": ["elementTypes.job"] },
+    { "module": "integrations", "version": "^1.0", "uses": ["elementTypes.service"] }
+  ],
+  "exports": {
+    "roles": ["demandeur", "acheteur"]
+  }
+}

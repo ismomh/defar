@@ -1,0 +1,24 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "epreuve-primitives",
+  "label": "Demandes de fournitures",
+  "description": "Application d'épreuve des primitives d'exécution : les agents demandent des fournitures, l'acheteur les commande auprès du fournisseur (appel d'un service externe), les brouillons dont la date de besoin est passée sont classés chaque nuit, et l'acheteur reçoit un rappel chaque lundi.",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "locale": { "language": "fr", "timezone": "Africa/Dakar", "currency": "XOF" },
+  "modules": {
+    "local": ["fournitures"],
+    "catalog": [
+      { "name": "business-lifecycle", "version": "^2.0" },
+      { "name": "planification", "version": "^1.0" },
+      { "name": "integrations", "version": "^1.0" }
+    ]
+  },
+  "roles": {
+    "agent": { "label": "Agent", "description": "Tout agent demande les fournitures dont son service a besoin.", "includes": ["fournitures:demandeur"] },
+    "acheteur": { "label": "Acheteur", "description": "Commande les fournitures demandées auprès du fournisseur.", "includes": ["fournitures:acheteur"] }
+  },
+  "menu": [
+    { "group": "Fournitures", "items": ["fournitures:mes-demandes", "fournitures:demandes-a-commander"] }
+  ]
+}

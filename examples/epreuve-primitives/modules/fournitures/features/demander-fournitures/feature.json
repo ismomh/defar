@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demander-fournitures",
+  "label": "Demander des fournitures",
+  "description": "Saisir une demande de fournitures et la soumettre à l'acheteur ; chaque nuit, les brouillons dont la date de besoin est passée sont classés sans suite.",
+  "menu": [
+    { "id": "mes-demandes", "label": "Demandes de fournitures", "icon": "file", "category": "Fournitures", "screen": "demande-list" }
+  ]
+}
