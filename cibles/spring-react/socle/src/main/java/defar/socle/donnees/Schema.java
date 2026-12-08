@@ -82,10 +82,15 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * {@code defar_notification}, {@code defar_echec} ;</li>
      * <li>2 : plus {@code defar_utilisateur}, l'annuaire de la production (7 décembre 2026) ;</li>
      * <li>3 : plus {@code defar_donnee_initiale}, les lignes des données de référence déjà installées en
-     * production (7 décembre 2026).</li>
+     * production (7 décembre 2026) ;</li>
+     * <li>4 : primitives d'exécution (8 décembre 2026, docs/conception-primitives.md) : colonne
+     * {@code profondeur} de {@code defar_evenement} ; {@code defar_echec} accepte un échec sans abonnement
+     * ni événement (minuteur en échec, chaîne trop longue) et gagne la colonne {@code minuteur} ; plus
+     * {@code defar_minuteur} (état des minuteurs), {@code defar_appel} (file des appels sortants) et
+     * {@code defar_tentative} (journal des tentatives).</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 3;
+    public static final int VERSION_SYSTEME = 4;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -218,9 +223,14 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                     facultatif("contenu", "bytea"),
                     facultatif("depose_par", "text"), requis("depose_le", "timestamptz")),
                     List.of(Nommage.ID), List.of(), List.of()));
-            ajouter(new Table(Nommage.TABLE_EVENEMENTS, List.of(id, rang,
+            List<Colonne> evenements = new java.util.ArrayList<>(List.of(id, rang,
                     requis("evenement", "text"), requis("version", "integer"), facultatif("entite", "text"), facultatif("enregistrement", "text"),
-                    requis("charge", "json"), requis("emis_le", "timestamptz"), new Colonne("livre", "boolean", true, "false", null)),
+                    requis("charge", "json"), requis("emis_le", "timestamptz"), new Colonne("livre", "boolean", true, "false", null)));
+            if (version >= 4) {
+                // Profondeur dans la chaîne des réactions : 0 pour une action, un minuteur ou un tiers.
+                evenements.add(new Colonne("profondeur", "integer", true, "0", null));
+            }
+            ajouter(new Table(Nommage.TABLE_EVENEMENTS, evenements,
                     List.of(Nommage.ID),
                     // La livraison et la reprise périodique lisent les événements en attente, dans l'ordre d'émission.
                     List.of(new Index("ix_" + Nommage.TABLE_EVENEMENTS + "_en_attente", "rang", false, "NOT " + Nommage.citer("livre"))),
@@ -239,10 +249,19 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                     List.of(Nommage.ID),
                     List.of(index(Nommage.TABLE_NOTIFICATIONS, "destinataire", false, "")),
                     List.of()));
-            ajouter(new Table(Nommage.TABLE_ECHECS, List.of(id, rang,
-                    requis("abonnement", "text"), requis("evenement", "text"), requis("evenement_id", "uuid"), requis("survenu_le", "timestamptz"),
-                    requis("code", "text"), facultatif("message", "text"), requis("erreurs", "json")),
-                    List.of(Nommage.ID), List.of(), List.of()));
+            if (version >= 4) {
+                // Un échec de minuteur n'a ni abonnement ni événement ; une chaîne trop longue n'a pas d'abonnement.
+                ajouter(new Table(Nommage.TABLE_ECHECS, List.of(id, rang,
+                        facultatif("abonnement", "text"), facultatif("evenement", "text"), facultatif("evenement_id", "uuid"),
+                        requis("survenu_le", "timestamptz"), requis("code", "text"), facultatif("message", "text"), requis("erreurs", "json"),
+                        facultatif("minuteur", "text")),
+                        List.of(Nommage.ID), List.of(), List.of()));
+            } else {
+                ajouter(new Table(Nommage.TABLE_ECHECS, List.of(id, rang,
+                        requis("abonnement", "text"), requis("evenement", "text"), requis("evenement_id", "uuid"), requis("survenu_le", "timestamptz"),
+                        requis("code", "text"), facultatif("message", "text"), requis("erreurs", "json")),
+                        List.of(Nommage.ID), List.of(), List.of()));
+            }
             if (version >= 2) {
                 // Annuaire : une ligne par identifiant de connexion, réécrite à chaque présentation d'un jeton
                 // (libellé et rôles applicatifs du dernier jeton) ; les rôles en jsonb, cherchés par « @> ».
@@ -259,6 +278,34 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         requis("entite", "text"), requis("identite", "text"), requis("enregistrement", "uuid"), requis("version", "text"),
                         requis("installee_le", "timestamptz"), requis("creee", "boolean")),
                         List.of("entite", "identite"), List.of(), List.of()));
+            }
+            if (version >= 4) {
+                // État des minuteurs : une ligne par minuteur, insérée à l'initialisation (ON CONFLICT DO NOTHING),
+                // relue FOR UPDATE SKIP LOCKED à chaque passage.
+                ajouter(new Table(Nommage.TABLE_MINUTEURS, List.of(
+                        requis("id", "text"), requis("empreinte", "text"), requis("derniere", "timestamptz"), requis("executions", "integer")),
+                        List.of("id"), List.of(), List.of()));
+                // File des appels sortants : le corps est figé à la mise en file ; bail d'une tentative en cours.
+                ajouter(new Table(Nommage.TABLE_APPELS, List.of(id, rang,
+                        requis("service", "text"), requis("operation", "text"), requis("methode", "text"), requis("chemin", "text"),
+                        facultatif("corps", "json"), requis("cle", "text"), requis("etat", "text"), requis("tentative", "integer"),
+                        requis("prochaine", "timestamptz"), facultatif("bail", "timestamptz"), requis("profondeur", "integer"),
+                        requis("evenement", "text"), requis("evenement_id", "uuid"), requis("abonnement", "text"),
+                        facultatif("entite", "text"), facultatif("enregistrement", "text"), requis("valeurs", "json"),
+                        facultatif("derniere_erreur", "json"), requis("cree_le", "timestamptz"), facultatif("termine_le", "timestamptz")),
+                        List.of(Nommage.ID),
+                        List.of(index(Nommage.TABLE_APPELS, "etat", false, "")),
+                        List.of()));
+                // Journal des tentatives (GET /api/essai/appels à l'essai ; suivi en production), sans en-têtes.
+                ajouter(new Table(Nommage.TABLE_TENTATIVES, List.of(id, rang,
+                        requis("appel", "uuid"), requis("service", "text"), requis("operation", "text"), requis("tentative", "integer"),
+                        requis("methode", "text"), requis("chemin", "text"), facultatif("corps", "json"), requis("cle", "text"),
+                        facultatif("statut", "integer"), requis("delai_depasse", "boolean"), requis("interrompue", "boolean"),
+                        requis("issue", "text"), requis("survenue_le", "timestamptz"), requis("evenement", "text"),
+                        requis("evenement_id", "uuid"), requis("abonnement", "text")),
+                        List.of(Nommage.ID),
+                        List.of(index(Nommage.TABLE_TENTATIVES, "appel", false, "")),
+                        List.of()));
             }
         }
 

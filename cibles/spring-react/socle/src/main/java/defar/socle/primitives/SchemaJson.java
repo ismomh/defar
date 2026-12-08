@@ -179,7 +179,7 @@ public final class SchemaJson {
 
     /**
      * Traduction d'un motif ECMAScript du sous-ensemble en motif Java : {@code $} ne correspond qu'à la fin du
-     * texte, {@code \s} prend les blancs d'ECMAScript, {@code \v} est la tabulation verticale, {@code \u{…}}
+     * texte, {@code \s} prend les blancs d'ECMAScript, {@code \v} est la tabulation verticale, {@code \\u{…}} (u suivi d’accolades)
      * s'écrit {@code \x{…}}.
      */
     static String versJava(String motif) {

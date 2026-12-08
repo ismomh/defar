@@ -127,8 +127,21 @@ class ChargeurModeleTest {
 
     @Test
     void formeInattendue() {
-        assertEquals("modèle résolu (flux) : format « defar-modele/2 » inconnu, « defar-modele/1 » attendu",
+        assertEquals("modèle résolu (flux) : format « defar-modele/3 » inconnu, « defar-modele/1 » ou « defar-modele/2 » attendu",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/3\"}")).getMessage());
+        assertEquals("modèle résolu (flux) : un modèle defar-modele/2 porte la liste « capabilities »",
                 assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\"}")).getMessage());
+        assertEquals("modèle résolu (flux) : le socle ne sait pas exécuter element:x:y/1 : capacité requise par le modèle",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"timers/1\",\"element:x:y/1\"]}"))
+                        .getMessage());
+        assertEquals("modèle résolu (flux) : rubrique inconnue dans un modèle defar-modele/1 : timers",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\",\"timers\":[]}")).getMessage());
+        assertEquals("modèle résolu (flux) : rubriques inconnues dans un modèle defar-modele/2 : jobs, extra",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[],\"jobs\":[],\"extra\":1}"))
+                        .getMessage());
+        assertEquals("modèle résolu (flux) : motif hors du sous-ensemble sans retour arrière : m:s op : ^(a|b)$",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"services/1\"],"
+                        + "\"services\":{\"m:s\":{\"operations\":{\"op\":{\"body\":{\"type\":\"string\",\"pattern\":\"^(a|b)$\"}}}}}}")).getMessage());
         assertEquals("modèle résolu : « app » : objet exigé",
                 assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\"}")).getMessage());
         String entite = "{\"format\":\"defar-modele/1\",\"app\":{\"name\":\"x\",\"locale\":{\"language\":\"fr\",\"timezone\":\"UTC\"}},"

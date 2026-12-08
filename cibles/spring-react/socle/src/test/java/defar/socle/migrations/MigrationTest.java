@@ -123,10 +123,11 @@ class MigrationTest {
         Modele v1 = gs().charger();
         // Base créée par un socle d'avant l'annuaire persistant (tables du système en version 1).
         jdbc.execute(Migration.initiale(Schema.de(v1, 1), "v1, socle d'avant").sql());
-        assertEquals(List.of("table « defar_utilisateur » absente", "table « defar_donnee_initiale » absente"), verifier(v1).ecarts());
+        assertEquals(List.of("table « defar_utilisateur » absente", "table « defar_donnee_initiale » absente"),
+                VerificationDeLaBase.verifier(jdbc, Schema.de(v1, 3)).ecarts());
 
-        // Même modèle : la migration suivante n'ajoute que les tables du système.
-        Migration suivante = Migration.suivante(Schema.de(v1, 1), Schema.de(v1), "v1, socle d'après");
+        // Même modèle : la migration suivante n'ajoute que les tables du système (ici jusqu'à la version 3).
+        Migration suivante = Migration.suivante(Schema.de(v1, 1), Schema.de(v1, 3), "v1, socle d'après");
         assertEquals(2, suivante.automatiques());
         assertEquals(List.of(), suivante.aDecider());
         assertTrue(suivante.sql().contains("CREATE TABLE \"defar_utilisateur\" (\n  \"login\" text PRIMARY KEY,\n  \"libelle\" text,\n"
@@ -137,12 +138,47 @@ class MigrationTest {
                 suivante.sql());
         jdbc.update("INSERT INTO \"reservations_type_salle\" (\"id\", \"code\", \"libelle\") VALUES (gen_random_uuid(), 'R', 'Réunion')");
         jdbc.execute(suivante.sql());
-        conforme(v1);
+        VerificationDeLaBase en3 = VerificationDeLaBase.verifier(jdbc, Schema.de(v1, 3));
+        assertEquals(List.of(), en3.ecarts());
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM \"reservations_type_salle\"", Integer.class), "données gardées");
 
         // Base en version 2 (annuaire, sans les données de référence installées) : une seule table à ajouter.
-        assertEquals(1, Migration.suivante(Schema.de(v1, 2), Schema.de(v1), "v2").automatiques());
+        assertEquals(1, Migration.suivante(Schema.de(v1, 2), Schema.de(v1, 3), "v2").automatiques());
         assertTrue(Migration.suivante(Schema.de(v1), Schema.de(v1), "rien").vide(), "tables du système à jour : rien à migrer");
+    }
+
+    /**
+     * Tables du système en version 4 (primitives d'exécution) : une base existante en version 3, avec des
+     * événements et des échecs, reçoit la colonne profondeur, les obligations relâchées de defar_echec, sa
+     * colonne minuteur et les trois tables nouvelles, sans décision à prendre ni donnée perdue ; un échec de
+     * minuteur (sans abonnement ni événement) s'y écrit ensuite.
+     */
+    @Test
+    void uneBaseEnVersion3EstMiseANiveauVersLesTablesDesPrimitives() {
+        Modele v1 = gs().charger();
+        jdbc.execute(Migration.initiale(Schema.de(v1, 3), "v1, socle de l'étape 5").sql());
+        jdbc.update("INSERT INTO \"defar_evenement\" (\"id\", \"evenement\", \"version\", \"charge\", \"emis_le\") VALUES (gen_random_uuid(), 'm:E', 1, '{}', now())");
+        jdbc.update("INSERT INTO \"defar_echec\" (\"id\", \"abonnement\", \"evenement\", \"evenement_id\", \"survenu_le\", \"code\", \"erreurs\")"
+                + " VALUES (gen_random_uuid(), 'm:a', 'm:E', gen_random_uuid(), now(), 'internal', '[]')");
+        assertEquals(List.of("colonne « defar_evenement.profondeur » absente (integer)",
+                "colonne « defar_echec.abonnement » NOT NULL dans la base, facultative dans le modèle",
+                "colonne « defar_echec.evenement » NOT NULL dans la base, facultative dans le modèle",
+                "colonne « defar_echec.evenement_id » NOT NULL dans la base, facultative dans le modèle",
+                "colonne « defar_echec.minuteur » absente (text)", "table « defar_minuteur » absente", "table « defar_appel » absente",
+                "table « defar_tentative » absente"), verifier(v1).ecarts());
+
+        Migration suivante = Migration.suivante(Schema.de(v1, 3), Schema.de(v1), "v1, socle de l'étape 6");
+        assertEquals(List.of(), suivante.aDecider());
+        String sql = suivante.sql();
+        assertTrue(sql.contains("ALTER TABLE \"defar_evenement\" ADD COLUMN \"profondeur\" integer NOT NULL DEFAULT 0"), sql);
+        assertTrue(sql.contains("ALTER TABLE \"defar_echec\" ALTER COLUMN \"abonnement\" DROP NOT NULL"), sql);
+        assertTrue(sql.contains("ALTER TABLE \"defar_echec\" ADD COLUMN \"minuteur\" text"), sql);
+        assertTrue(sql.contains("CREATE TABLE \"defar_minuteur\" (\n  \"id\" text PRIMARY KEY,"), sql);
+        jdbc.execute(sql);
+        conforme(v1);
+        assertEquals(0, jdbc.queryForObject("SELECT \"profondeur\" FROM \"defar_evenement\"", Integer.class), "événement existant : profondeur 0");
+        jdbc.update("INSERT INTO \"defar_echec\" (\"id\", \"minuteur\", \"survenu_le\", \"code\", \"erreurs\") VALUES (gen_random_uuid(), 'm:f/t', now(), 'internal', '[]')");
+        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM \"defar_echec\"", Integer.class), "échec existant gardé, échec de minuteur écrit");
     }
 
     // ---------------------------------------------------------------- ajouts : appliqués d'office

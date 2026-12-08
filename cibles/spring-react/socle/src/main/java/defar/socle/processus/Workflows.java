@@ -25,9 +25,11 @@ final class Workflows {
      * @param quand     garde, ou {@code null}
      * @param circuit   circuit d'approbation qui la soumet à des accords, ou {@code null}
      * @param aLaFin    actions {@code onComplete} ({@code set}, {@code notify}, {@code emit}), telles que le modèle les écrit
+     * @param systeme   transition réservée au système ({@code system: true}) : refusée à tout utilisateur, absente de
+     *                  {@code _allowed} et de l'OpenAPI, franchie par une réaction {@code transition}
      */
     record Transition(String id, String libelle, List<String> depuis, String vers, List<String> roles, Expression quand,
-            List<String> exige, String circuit, List<Map<String, Object>> aLaFin) {
+            List<String> exige, String circuit, List<Map<String, Object>> aLaFin, boolean systeme) {
     }
 
     /**
@@ -87,7 +89,7 @@ final class Workflows {
     private static Transition transition(Map<String, Object> t) {
         return new Transition(texte(t.get("id")), texte(t.get("label")), textes(t.get("from")), texte(t.get("to")), textes(t.get("roles")),
                 expression(t, "when"), textes(t.get("requires")), texte(t.get("approval")),
-                liste(t.get("onComplete")).stream().map(Workflows::objet).toList());
+                liste(t.get("onComplete")).stream().map(Workflows::objet).toList(), Boolean.TRUE.equals(t.get("system")));
     }
 
     private static Circuit circuit(Map<String, Object> c) {

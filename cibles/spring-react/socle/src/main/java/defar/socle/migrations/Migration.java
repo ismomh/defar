@@ -25,7 +25,8 @@ import defar.socle.modele.Modele;
  * <p>Ce qui ne peut pas perdre de données est écrit tel quel : renommages tracés par l'outillage
  * ({@link Correspondance} : {@code ALTER … RENAME}, les données restent), tables, colonnes, index et clés
  * étrangères ajoutés, codes d'énumération ajoutés, contraintes relâchées (index ou clé étrangère retirés,
- * y compris ceux d'une colonne ou d'une table qui n'est plus dans le modèle). Une unicité ajoutée sur une
+ * y compris ceux d'une colonne ou d'une table qui n'est plus dans le modèle ; obligation d'une colonne
+ * retirée, à valeur par défaut inchangée). Une unicité ajoutée sur une
  * colonne existante est précédée d'un contrôle qui arrête la migration, sans rien appliquer, si des
  * doublons existent. Ce qui demande une décision humaine est écrit <b>en commentaire</b>, précédé de
  * « À DÉCIDER » : table ou colonne retirée (renommage non tracé possible), suppression logique retirée,
@@ -380,7 +381,10 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                             "ALTER TABLE " + t + " ALTER COLUMN " + citer(colonne.nom()) + " TYPE " + colonne.type() + " USING "
                                     + citer(colonne.nom()) + "::" + colonne.type(), null);
                 }
-                if (precedente.nonNul() != colonne.nonNul() || !Objects.equals(precedente.defaut(), colonne.defaut())) {
+                if (precedente.nonNul() && !colonne.nonNul() && Objects.equals(precedente.defaut(), colonne.defaut())) {
+                    // Obligation relâchée : aucune donnée ne peut être perdue (tables du système version 4 : defar_echec).
+                    automatiques.add("ALTER TABLE " + t + " ALTER COLUMN " + citer(colonne.nom()) + " DROP NOT NULL");
+                } else if (precedente.nonNul() != colonne.nonNul() || !Objects.equals(precedente.defaut(), colonne.defaut())) {
                     decider("la colonne « " + apres.nom() + "." + colonne.nom() + " » change d'obligation ou de valeur par défaut",
                             "ALTER TABLE " + t + " ALTER COLUMN " + citer(colonne.nom()) + (colonne.nonNul() ? " SET NOT NULL" : " DROP NOT NULL"), null);
                 }

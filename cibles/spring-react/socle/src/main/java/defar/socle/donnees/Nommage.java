@@ -56,6 +56,9 @@ public final class Nommage {
     public static final String TABLE_NOTIFICATIONS = "defar_notification";
     public static final String TABLE_ECHECS = "defar_echec";
     public static final String TABLE_FICHIERS = "defar_fichier";
+    public static final String TABLE_MINUTEURS = "defar_minuteur";
+    public static final String TABLE_APPELS = "defar_appel";
+    public static final String TABLE_TENTATIVES = "defar_tentative";
     /** Annuaire de la production : les utilisateurs qui se sont présentés avec un jeton valide. */
     public static final String TABLE_UTILISATEURS = "defar_utilisateur";
     /** Lignes des données de référence déjà installées en production (une seule installation par ligne). */

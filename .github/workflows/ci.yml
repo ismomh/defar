@@ -136,6 +136,7 @@ jobs:
           npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/gestion-salles
           npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/suivi-achats
           npm run fabriquer -- examples/conges --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/conges
+          npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-primitives
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4

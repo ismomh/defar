@@ -142,6 +142,15 @@ public final class Chargement {
      * @param horloge instant sur lequel figer l'horloge, ou {@code null} pour celui du jeu d'essai
      */
     public Map<String, Map<String, Object>> reinitialiser(Object horloge, List<JeuDeDonnees> donnees) {
+        return reinitialiser(horloge, donnees, Map.of());
+    }
+
+    /**
+     * Réinitialisation de l'essai avec des simulations de services ({@code services} du corps, par service puis
+     * par opération, par-dessus celles du jeu d'essai) ; puis les minuteurs sont initialisés à l'instant de
+     * l'horloge, sans exécution.
+     */
+    public Map<String, Map<String, Object>> reinitialiser(Object horloge, List<JeuDeDonnees> donnees, Map<String, Map<String, Object>> services) {
         if (!moteur.modeEssai()) {
             throw Probleme.introuvable("le mode essai n'est pas actif");
         }
@@ -154,6 +163,7 @@ public final class Chargement {
             charger(moteur.modele.donneesDeReference(), noms);
             charger(moteur.essai().donnees(), noms);
             charger(donnees, noms);
+            moteur.processus().reinitialiserProcessus(services);
             return noms;
         });
     }

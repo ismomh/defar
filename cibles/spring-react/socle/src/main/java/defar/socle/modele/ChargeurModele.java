@@ -6,6 +6,7 @@ import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -16,6 +17,7 @@ import defar.socle.modele.Entite.Comportements;
 import defar.socle.modele.Membre.Calcul;
 import defar.socle.modele.RoleModule.Droits;
 import defar.socle.modele.RoleModule.FiltreDeRole;
+import defar.socle.primitives.SchemaJson;
 
 /**
  * Charge un modèle résolu « defar-modele/1 » (forme fixée par {@code src/resolution.js}) en objets
@@ -51,9 +53,35 @@ public final class ChargeurModele {
             throw new ErreurModele("modèle résolu (" + origine + ") : un objet JSON est attendu");
         }
         Lecture racine = new Lecture((Map<String, Object>) document, "");
-        String format = racine.texteOuNull("format");
-        if (!Modele.FORMAT.equals(format)) {
-            throw new ErreurModele("modèle résolu (" + origine + ") : format « " + format + " » inconnu, « " + Modele.FORMAT + " » attendu");
+        Object brut = ((Map<String, Object>) document).get("format");
+        String format = brut instanceof String texte ? texte : null;
+        if (!Modele.FORMAT.equals(format) && !Modele.FORMAT_2.equals(format)) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : format « " + brut + " » inconnu, « " + Modele.FORMAT + " » ou « "
+                    + Modele.FORMAT_2 + " » attendu");
+        }
+        boolean v2 = Modele.FORMAT_2.equals(format);
+        List<String> inconnues = ((Map<String, Object>) document).keySet().stream()
+                .filter(cle -> !RUBRIQUES_1.contains(cle) && !(v2 && RUBRIQUES_2.contains(cle))).toList();
+        if (!inconnues.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : rubrique" + (inconnues.size() > 1 ? "s" : "") + " inconnue"
+                    + (inconnues.size() > 1 ? "s" : "") + " dans un modèle " + format + " : " + String.join(", ", inconnues));
+        }
+        List<String> capacites = List.of();
+        if (v2) {
+            if (!(((Map<String, Object>) document).get("capabilities") instanceof List<?>)) {
+                throw new ErreurModele("modèle résolu (" + origine + ") : un modèle " + Modele.FORMAT_2 + " porte la liste « capabilities »");
+            }
+            capacites = racine.textes("capabilities");
+            List<String> manquantes = capacites.stream().filter(c -> !Modele.CAPACITES.contains(c)).toList();
+            if (!manquantes.isEmpty()) {
+                throw new ErreurModele("modèle résolu (" + origine + ") : le socle ne sait pas exécuter " + String.join(", ", manquantes)
+                        + " : capacité" + (manquantes.size() > 1 ? "s" : "") + " requise" + (manquantes.size() > 1 ? "s" : "") + " par le modèle");
+            }
+        }
+        Map<String, Map<String, Object>> services = racine.tableBrute("services");
+        List<String> refuses = SchemaJson.motifsRefuses((Map<String, Object>) (Map<String, ?>) services);
+        if (!refuses.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : motif hors du sous-ensemble sans retour arrière : " + String.join(" ; ", refuses));
         }
         return new Modele(
                 application(racine.objet("app")),
@@ -72,8 +100,15 @@ public final class ChargeurModele {
                 racine.tableBrute("notifications"),
                 racine.objetsBruts("elements"),
                 racine.elements("seed", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))),
-                racine.elements("toImplement", ChargeurModele::partieAImplementer));
+                racine.elements("toImplement", ChargeurModele::partieAImplementer),
+                format, capacites, racine.objetsBruts("timers"), services);
     }
+
+    /** Rubriques de premier niveau d'un modèle {@code defar-modele/1}. */
+    private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
+            "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement");
+    /** Rubriques ajoutées par {@code defar-modele/2}. */
+    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "timers", "services");
 
     private static Application application(Lecture app) {
         Lecture locale = app.objet("locale");

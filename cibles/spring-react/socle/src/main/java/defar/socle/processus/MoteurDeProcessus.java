@@ -34,12 +34,36 @@ public final class MoteurDeProcessus implements Processus {
     private final MoteurDeWorkflow workflow;
     private final Evenements evenements;
     private final Notifications notifications;
+    private final Minuteurs minuteurs;
+    private final Appels appels;
+    /** Conservation des appels réussis avant leur purge ({@code DEFAR_APPELS_CONSERVATION}, 30 jours par défaut). */
+    private volatile long conservationDesAppelsMs = 30L * 86_400_000;
 
     public MoteurDeProcessus(Moteur moteur) {
         this.moteur = moteur;
         this.notifications = new Notifications(moteur);
         this.evenements = new Evenements(moteur, notifications);
         this.workflow = new MoteurDeWorkflow(moteur, new Workflows(moteur.modele()), new Approbations(moteur.magasin().jdbc()), evenements, notifications);
+        this.minuteurs = new Minuteurs(moteur, evenements);
+        this.appels = new Appels(moteur, evenements);
+        evenements.brancher(workflow, appels);
+    }
+
+    Appels appels() {
+        return appels;
+    }
+
+    Evenements evenements() {
+        return evenements;
+    }
+
+    Minuteurs lesMinuteurs() {
+        return minuteurs;
+    }
+
+    /** Durée de conservation des appels réussis, avant leur purge par la reprise périodique. */
+    public void reglerConservationDesAppels(java.time.Duration conservation) {
+        this.conservationDesAppelsMs = conservation.toMillis();
     }
 
     // ---------------------------------------------------------------- lecture
@@ -122,10 +146,12 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     /**
-     * Échéances (docs/execution.md, « Échéances ») : un circuit par transaction, pris sans attendre
-     * ({@code SKIP LOCKED}). Un circuit dont le traitement échoue est annulé seul et journalisé ; les autres
-     * passent, leurs événements sont livrés, puis la première erreur est relevée (la reprise périodique la
-     * journalise, le passage suivant réessaie le circuit).
+     * Échéances (docs/execution.md, « Échéances » et « Passage à l'essai ») : un circuit par transaction, pris
+     * sans attendre ({@code SKIP LOCKED}). Un circuit dont le traitement échoue est annulé seul et journalisé ;
+     * les autres passent. Puis les minuteurs : à l'essai, recalage si l'horloge a reculé, puis minuteurs échus ;
+     * en production, minuteurs échus, appels au bail expiré et purge des appels réussis anciens. Puis la
+     * livraison de tous les événements en attente (à l'essai, avec les tentatives d'appel dues), et la première
+     * erreur est relevée (la reprise périodique la journalise, le passage suivant réessaie le circuit).
      */
     @Override
     public void echeances() {
@@ -145,10 +171,38 @@ public final class MoteurDeProcessus implements Processus {
                 }
             }
         }
-        evenements.livrer();
+        if (moteur.modeEssai()) {
+            minuteurs.recaler();
+            minuteurs.passer();
+        } else {
+            minuteurs.passer();
+            try {
+                appels.reprendreLesBauxExpires();
+                appels.purger(conservationDesAppelsMs);
+            } catch (RuntimeException e) {
+                JOURNAL.warn("Appels sortants : baux expirés ou purge interrompus, repris au passage suivant", e);
+            }
+        }
+        evenements.livrerTout();
         if (premiere != null) {
             throw premiere;
         }
+    }
+
+    @Override
+    public void installer() {
+        minuteurs.initialiser();
+    }
+
+    @Override
+    public void reinitialiserProcessus(Map<String, Map<String, Object>> simulations) {
+        appels.simuler(simulations);
+        minuteurs.initialiser();
+    }
+
+    @Override
+    public List<Map<String, Object>> minuteurs() {
+        return moteur.transaction(minuteurs::etat);
     }
 
     // ---------------------------------------------------------------- API
@@ -204,6 +258,7 @@ public final class MoteurDeProcessus implements Processus {
             case "evenements" -> evenements.journal();
             case "notifications" -> notifications.journal();
             case "echecs" -> evenements.echecs();
+            case "appels" -> appels.journal();
             default -> throw new IllegalArgumentException("journal inconnu : " + nom);
         };
     }

@@ -50,6 +50,9 @@ import defar.socle.moteur.AnnuaireEnMemoire;
 import defar.socle.moteur.AnnuairePersistant;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.ReglagesAnnuaire;
+import defar.socle.processus.ConfigurationDesServices;
+import defar.socle.processus.Expediteur;
+import defar.socle.processus.InstallationDesMinuteurs;
 import defar.socle.processus.MoteurDeProcessus;
 import defar.socle.processus.ReprisePeriodique;
 import defar.socle.securite.ReglagesOidc;
@@ -128,7 +131,39 @@ public class SocleMoteurAutoConfiguration {
     @ConditionalOnMissingBean
     @Profile("!" + PROFIL_ESSAI)
     ReprisePeriodique reprisePeriodique(Moteur moteur, JdbcTemplate jdbc, Environment environnement) {
+        if (moteur.processus() instanceof MoteurDeProcessus processus) {
+            processus.reglerConservationDesAppels(environnement.getProperty("defar.appels.conservation", Duration.class, Duration.ofDays(30)));
+        }
         return new ReprisePeriodique(moteur, jdbc, environnement.getProperty("defar.processus.reprise", Duration.class, Duration.ofMinutes(1)));
+    }
+
+    /**
+     * Configuration des services sortants ({@code DEFAR_SERVICE__…}, toutes sources), contrôlée au démarrage : à
+     * l'essai, aucune adresse de service ; en production, toutes les valeurs obligatoires.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    ConfigurationDesServices.Verifiee configurationDesServices(Moteur moteur, Environment environnement) {
+        return ConfigurationDesServices.verifier(moteur.modele(), environnement::getProperty, moteur.modeEssai());
+    }
+
+    /**
+     * Hors essai : expéditeur des appels sortants, sur son propre pool ({@code DEFAR_APPELS_PARALLELES}, 4 par
+     * défaut) ; il ne démarre que si le modèle déclare des services.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @Profile("!" + PROFIL_ESSAI)
+    Expediteur expediteur(Moteur moteur, Environment environnement, ConfigurationDesServices.Verifiee verifiee) {
+        return new Expediteur(moteur, environnement::getProperty, environnement.getProperty("defar.appels.paralleles", Integer.class, 4));
+    }
+
+    /** Hors essai : état des minuteurs initialisé au démarrage, après la vérification de la base. */
+    @Bean
+    @ConditionalOnMissingBean
+    @Profile("!" + PROFIL_ESSAI)
+    InstallationDesMinuteurs installationDesMinuteurs(Moteur moteur, ObjectProvider<VerificationAuDemarrage> verification) {
+        return new InstallationDesMinuteurs(moteur, verification.getIfAvailable());
     }
 
     /**

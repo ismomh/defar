@@ -25,6 +25,11 @@ public final class Modeles {
         return charger("conges");
     }
 
+    /** Modèle de l'application d'épreuve des primitives (defar-modele/2), produit par {@code outils/modeles-de-test.sh}. */
+    public static Modele epreuvePrimitives() {
+        return charger("epreuve-primitives");
+    }
+
     /** Modèle des cas de {@code tests/vecteurs/filtres.json} (README des vecteurs), plus quelques règles nommées. */
     public static Modele vecteurs() {
         return charger("vecteurs");

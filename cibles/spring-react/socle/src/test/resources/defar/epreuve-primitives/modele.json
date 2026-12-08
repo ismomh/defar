@@ -1,0 +1,1175 @@
+{
+  "format": "defar-modele/2",
+  "capabilities": [
+    "services/1",
+    "systemTransitions/1",
+    "timers/1"
+  ],
+  "app": {
+    "name": "epreuve-primitives",
+    "label": "Demandes de fournitures",
+    "description": "Application d'épreuve des primitives d'exécution : les agents demandent des fournitures, l'acheteur les commande auprès du fournisseur (appel d'un service externe), les brouillons dont la date de besoin est passée sont classés chaque nuit, et l'acheteur reçoit un rappel chaque lundi.",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Europe/Paris",
+      "currency": "EUR"
+    },
+    "designSystem": {},
+    "target": {
+      "generator": "spring-react"
+    },
+    "auth": {
+      "provider": null,
+      "user": null
+    }
+  },
+  "modules": {
+    "fournitures": {
+      "name": "fournitures",
+      "label": "Fournitures",
+      "description": "Demandes de fournitures des agents, commande au fournisseur, classement nocturne des brouillons périmés et rappel hebdomadaire de l'acheteur.",
+      "version": "0.1.0",
+      "origin": "local"
+    },
+    "business-lifecycle": {
+      "name": "business-lifecycle",
+      "label": "Cycle de vie métier",
+      "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
+      "version": "2.1.0",
+      "origin": "catalog"
+    },
+    "planification": {
+      "name": "planification",
+      "label": "Planification",
+      "description": "Module du catalogue : type d'élément « job » (traitement planifié), traduit en minuteurs, primitive du noyau (docs/conception-primitives.md, section 7).",
+      "version": "1.0.0",
+      "origin": "catalog"
+    },
+    "integrations": {
+      "name": "integrations",
+      "label": "Intégrations",
+      "description": "Module du catalogue : type d'élément « service » (service externe appelé par l'application), traduit en service, primitive du noyau ; les appels sont faits par la réaction callService des abonnements (docs/conception-primitives.md, section 8).",
+      "version": "1.0.0",
+      "origin": "catalog"
+    }
+  },
+  "roles": {
+    "agent": {
+      "name": "agent",
+      "label": "Agent",
+      "description": "Tout agent demande les fournitures dont son service a besoin.",
+      "includes": [
+        "fournitures:demandeur"
+      ]
+    },
+    "acheteur": {
+      "name": "acheteur",
+      "label": "Acheteur",
+      "description": "Commande les fournitures demandées auprès du fournisseur.",
+      "includes": [
+        "fournitures:acheteur"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Fournitures",
+      "items": [
+        {
+          "id": "fournitures:mes-demandes",
+          "label": "Demandes de fournitures",
+          "icon": "file",
+          "category": "Fournitures",
+          "screen": "fournitures:demande-list",
+          "feature": "fournitures:demander-fournitures"
+        },
+        {
+          "id": "fournitures:demandes-a-commander",
+          "label": "Demandes à commander",
+          "icon": "box",
+          "category": "Fournitures",
+          "screen": "fournitures:demande-commande-list",
+          "feature": "fournitures:commander-fournitures"
+        }
+      ]
+    }
+  ],
+  "enums": {
+    "fournitures:StatutDemande": {
+      "label": "Statut d'une demande de fournitures",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "COMMANDEE",
+          "label": "Commandée"
+        },
+        {
+          "code": "CLASSEE",
+          "label": "Classée sans suite"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "fournitures:DemandeFourniture": {
+      "module": "fournitures",
+      "name": "DemandeFourniture",
+      "label": {
+        "singular": "Demande de fournitures",
+        "plural": "Demandes de fournitures"
+      },
+      "description": "Une demande d'un article, en une quantité, pour une date de besoin.",
+      "display": "article",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "article": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "article",
+          "label": "Article",
+          "required": true,
+          "maxLength": 200
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "quantite",
+          "label": "Quantité",
+          "required": true,
+          "min": 1
+        },
+        "dateBesoin": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateBesoin",
+          "label": "Date de besoin",
+          "required": true
+        },
+        "service": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "service",
+          "label": "Service demandeur",
+          "maxLength": 100
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "fournitures:StatutDemande",
+          "state": true
+        },
+        "numeroCommande": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "numeroCommande",
+          "label": "Numéro de commande",
+          "description": "Rendu par le fournisseur quand il accepte la commande.",
+          "readOnly": true
+        },
+        "livraisonPrevue": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "livraisonPrevue",
+          "label": "Livraison prévue",
+          "description": "Date annoncée par le fournisseur.",
+          "readOnly": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": [
+        "fournitures:demander-fournitures/workflow"
+      ]
+    }
+  },
+  "rules": {
+    "currentUser": {
+      "name": "currentUser",
+      "platform": true,
+      "usage": "filter",
+      "description": "Le champ désigne l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation de l'entité qui désigne un agent"
+        }
+      },
+      "kind": "platform"
+    },
+    "roleMembers": {
+      "name": "roleMembers",
+      "platform": true,
+      "usage": "approver",
+      "description": "Les utilisateurs qui ont un rôle du module.",
+      "params": {
+        "role": {
+          "required": true,
+          "description": "Rôle du module"
+        }
+      },
+      "kind": "platform"
+    },
+    "fournitures:brouillonsPerimes": {
+      "module": "fournitures",
+      "name": "brouillonsPerimes",
+      "feature": "fournitures:demander-fournitures",
+      "usage": "filter",
+      "entity": "fournitures:DemandeFourniture",
+      "label": "Brouillons dont la date de besoin est passée",
+      "description": "La date de besoin est strictement antérieure à aujourd'hui : un brouillon pour aujourd'hui n'est pas encore périmé.",
+      "kind": "expr",
+      "expr": {
+        "and": [
+          {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "BROUILLON"
+            ]
+          },
+          {
+            "<": [
+              {
+                "var": "dateBesoin"
+              },
+              {
+                "today": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fournitures:demandesSoumises": {
+      "module": "fournitures",
+      "name": "demandesSoumises",
+      "feature": "fournitures:commander-fournitures",
+      "usage": "filter",
+      "entity": "fournitures:DemandeFourniture",
+      "label": "Demandes soumises, à commander",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "SOUMISE"
+        ]
+      }
+    },
+    "business-lifecycle:awaitingDecision": {
+      "module": "business-lifecycle",
+      "name": "awaitingDecision",
+      "feature": "business-lifecycle:approbations",
+      "usage": "filter",
+      "entity": null,
+      "label": "En attente de ma décision",
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow",
+      "kind": "toImplement",
+      "element": "business-lifecycle:rules.awaitingDecision"
+    }
+  },
+  "moduleRoles": {
+    "fournitures:demandeur": {
+      "module": "fournitures",
+      "name": "demandeur",
+      "label": "Demandeur",
+      "description": "Agent qui demande des fournitures pour son service.",
+      "features": [
+        "fournitures:demander-fournitures"
+      ],
+      "entities": {
+        "fournitures:DemandeFourniture": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "fournitures:acheteur": {
+      "module": "fournitures",
+      "name": "acheteur",
+      "label": "Acheteur",
+      "description": "Commande les fournitures demandées auprès du fournisseur et suit les commandes.",
+      "features": [
+        "fournitures:demander-fournitures",
+        "fournitures:commander-fournitures"
+      ],
+      "entities": {
+        "fournitures:DemandeFourniture": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    }
+  },
+  "features": {
+    "fournitures:demander-fournitures": {
+      "module": "fournitures",
+      "name": "demander-fournitures",
+      "label": "Demander des fournitures",
+      "description": "Saisir une demande de fournitures et la soumettre à l'acheteur ; chaque nuit, les brouillons dont la date de besoin est passée sont classés sans suite.",
+      "screens": [
+        "fournitures:demande-detail",
+        "fournitures:demande-list"
+      ],
+      "menu": [
+        {
+          "id": "fournitures:mes-demandes",
+          "label": "Demandes de fournitures",
+          "icon": "file",
+          "category": "Fournitures",
+          "screen": "fournitures:demande-list",
+          "feature": "fournitures:demander-fournitures"
+        }
+      ],
+      "api": []
+    },
+    "fournitures:commander-fournitures": {
+      "module": "fournitures",
+      "name": "commander-fournitures",
+      "label": "Commander les fournitures",
+      "description": "Commander au fournisseur les demandes soumises : la commande part vers le service du fournisseur, son numéro et la date de livraison prévue sont rangés sur la demande ; un refus ou un échec définitif remet la demande à commander et prévient l'acheteur ; chaque lundi matin, l'acheteur reçoit un rappel.",
+      "screens": [
+        "fournitures:demande-commande-list",
+        "fournitures:demande-commande"
+      ],
+      "menu": [
+        {
+          "id": "fournitures:demandes-a-commander",
+          "label": "Demandes à commander",
+          "icon": "box",
+          "category": "Fournitures",
+          "screen": "fournitures:demande-commande-list",
+          "feature": "fournitures:commander-fournitures"
+        }
+      ],
+      "api": [
+        {
+          "id": "fournitures:ranger-commande",
+          "label": "Ranger le numéro de commande et la livraison prévue",
+          "operation": "update",
+          "entity": "fournitures:DemandeFourniture",
+          "fields": [
+            "numeroCommande",
+            "livraisonPrevue"
+          ],
+          "visibility": "internal"
+        }
+      ]
+    },
+    "business-lifecycle:approbations": {
+      "module": "business-lifecycle",
+      "name": "approbations",
+      "label": "Approbations",
+      "description": "Règles fournies par le moteur de workflow sur les décisions d'approbation en attente.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    }
+  },
+  "screens": {
+    "fournitures:demande-detail": {
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures",
+      "id": "demande-detail",
+      "title": "Demande de fournitures",
+      "template": "form",
+      "entity": "fournitures:DemandeFourniture",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Fournitures",
+              "Demandes",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande de fournitures",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "article"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "quantite"
+                }
+              },
+              {
+                "field": {
+                  "bind": "dateBesoin"
+                }
+              },
+              {
+                "field": {
+                  "bind": "service"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "numeroCommande"
+                }
+              },
+              {
+                "field": {
+                  "bind": "livraisonPrevue"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "note": {
+            "label": "Classement de nuit",
+            "content": "Un brouillon dont la date de besoin est passée est classé sans suite chaque nuit à 02:00. Soumettez votre demande avant."
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "fournitures:demande-list": {
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures",
+      "id": "demande-list",
+      "title": "Demandes de fournitures",
+      "template": "list",
+      "entity": "fournitures:DemandeFourniture",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Fournitures",
+              "Demandes"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes de fournitures",
+            "subtitle": "Les brouillons dont la date de besoin est passée sont classés sans suite chaque nuit",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle demande",
+                  "operation": "create",
+                  "screen": "fournitures:demande-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "article",
+              "quantite",
+              "dateBesoin",
+              "service",
+              "statut",
+              "numeroCommande"
+            ],
+            "sort": [
+              "-dateBesoin"
+            ],
+            "search": [
+              "article",
+              "service"
+            ],
+            "filters": [
+              "statut"
+            ],
+            "screen": "fournitures:demande-detail",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        }
+      ]
+    },
+    "fournitures:demande-commande-list": {
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "id": "demande-commande-list",
+      "title": "Demandes à commander",
+      "template": "list",
+      "entity": "fournitures:DemandeFourniture",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Fournitures",
+              "Demandes à commander"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes à commander",
+            "subtitle": "Les demandes soumises par les agents"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "article",
+              "quantite",
+              "dateBesoin",
+              "service"
+            ],
+            "filter": "fournitures:demandesSoumises",
+            "sort": [
+              "dateBesoin"
+            ],
+            "search": [
+              "article",
+              "service"
+            ],
+            "screen": "fournitures:demande-commande",
+            "paged": true,
+            "empty": "Aucune demande à commander"
+          }
+        }
+      ]
+    },
+    "fournitures:demande-commande": {
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "id": "demande-commande",
+      "title": "Commande de fournitures",
+      "template": "form",
+      "entity": "fournitures:DemandeFourniture",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Fournitures",
+              "Demandes à commander",
+              "Commande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Commande de fournitures",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "article"
+                }
+              },
+              {
+                "field": {
+                  "bind": "quantite"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "dateBesoin"
+                }
+              },
+              {
+                "field": {
+                  "bind": "service"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "numeroCommande"
+                }
+              },
+              {
+                "field": {
+                  "bind": "livraisonPrevue"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "note": {
+            "label": "Commande au fournisseur",
+            "content": "La commande part vers le service du fournisseur. S'il est indisponible, elle est reprise (après 1 min, 5 min, 15 min, 1 h puis 4 h) ; s'il refuse ou reste indisponible, la demande revient à commander et vous êtes prévenu."
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Commander",
+                  "transition": "commander"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "workflows": [
+    {
+      "id": "fournitures:demander-fournitures/workflow",
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures",
+      "label": "Cycle de vie d'une demande de fournitures",
+      "entity": "fournitures:DemandeFourniture",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "CLASSEE"
+      ],
+      "editableStates": [
+        "BROUILLON"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "roles": [
+            "fournitures:demandeur"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "commander",
+          "label": "Commander au fournisseur",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "COMMANDEE",
+          "roles": [
+            "fournitures:acheteur"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": [
+            {
+              "emit": "fournitures:DemandeCommandee"
+            }
+          ]
+        },
+        {
+          "id": "classer",
+          "label": "Classer sans suite",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "CLASSEE",
+          "system": true,
+          "roles": [],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "rouvrir",
+          "label": "Remettre à commander",
+          "from": [
+            "COMMANDEE"
+          ],
+          "to": "SOUMISE",
+          "system": true,
+          "roles": [],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        }
+      ],
+      "approvals": {}
+    }
+  ],
+  "events": {
+    "fournitures:DemandePerimee": {
+      "module": "fournitures",
+      "name": "DemandePerimee",
+      "label": "Demande périmée",
+      "description": "Un brouillon dont la date de besoin est passée, relevé par le classement de nuit.",
+      "version": 1,
+      "entity": "fournitures:DemandeFourniture",
+      "payload": {
+        "dateBesoin": {
+          "type": "date",
+          "from": "dateBesoin"
+        }
+      },
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    },
+    "fournitures:RappelHebdomadaire": {
+      "module": "fournitures",
+      "name": "RappelHebdomadaire",
+      "label": "Rappel hebdomadaire",
+      "description": "Émis chaque lundi matin, sans enregistrement.",
+      "version": 1,
+      "entity": null,
+      "payload": {},
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    },
+    "fournitures:DemandeCommandee": {
+      "module": "fournitures",
+      "name": "DemandeCommandee",
+      "label": "Demande commandée",
+      "version": 1,
+      "entity": "fournitures:DemandeFourniture",
+      "payload": {
+        "article": {
+          "type": "text",
+          "from": "article",
+          "required": true
+        },
+        "quantite": {
+          "type": "integer",
+          "from": "quantite",
+          "required": true
+        },
+        "dateBesoin": {
+          "type": "date",
+          "from": "dateBesoin",
+          "required": true
+        },
+        "service": {
+          "type": "text",
+          "from": "service"
+        }
+      },
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    },
+    "fournitures:CommandeConfirmee": {
+      "module": "fournitures",
+      "name": "CommandeConfirmee",
+      "label": "Commande confirmée par le fournisseur",
+      "version": 1,
+      "entity": "fournitures:DemandeFourniture",
+      "payload": {
+        "numeroCommande": {
+          "type": "text"
+        },
+        "livraisonPrevue": {
+          "type": "date"
+        }
+      },
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    },
+    "fournitures:CommandeEchouee": {
+      "module": "fournitures",
+      "name": "CommandeEchouee",
+      "label": "Commande échouée",
+      "description": "Le fournisseur a refusé la commande, ou est resté indisponible après toutes les tentatives.",
+      "version": 1,
+      "entity": "fournitures:DemandeFourniture",
+      "payload": {
+        "article": {
+          "type": "text"
+        },
+        "quantite": {
+          "type": "integer"
+        }
+      },
+      "lifecycle": null,
+      "exported": false,
+      "external": false
+    }
+  },
+  "subscriptions": [
+    {
+      "id": "fournitures:classer-demande-perimee",
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures",
+      "label": "Classer sans suite une demande périmée",
+      "event": "fournitures:DemandePerimee",
+      "reaction": {
+        "transition": "classer"
+      }
+    },
+    {
+      "id": "fournitures:passer-commande",
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "label": "Passer la commande au fournisseur",
+      "event": "fournitures:DemandeCommandee",
+      "reaction": {
+        "callService": {
+          "service": "fournitures:fournisseur",
+          "operation": "passerCommande",
+          "with": {
+            "article": {
+              "var": "article"
+            },
+            "quantite": {
+              "var": "quantite"
+            },
+            "livraisonSouhaitee": {
+              "var": "dateBesoin"
+            },
+            "service": {
+              "var": "service"
+            }
+          },
+          "onSuccess": {
+            "emit": "fournitures:CommandeConfirmee",
+            "payload": {
+              "numeroCommande": "/numero",
+              "livraisonPrevue": "/livraisonPrevue"
+            }
+          },
+          "onFailure": {
+            "emit": "fournitures:CommandeEchouee"
+          }
+        }
+      }
+    },
+    {
+      "id": "fournitures:ranger-commande",
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "label": "Ranger le numéro de commande sur la demande",
+      "event": "fournitures:CommandeConfirmee",
+      "reaction": {
+        "callApi": "fournitures:ranger-commande"
+      }
+    },
+    {
+      "id": "fournitures:prevenir-echec-commande",
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "label": "Prévenir l'acheteur d'une commande échouée",
+      "event": "fournitures:CommandeEchouee",
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "fournitures:acheteur"
+          },
+          "template": "fournitures:commande-echouee"
+        }
+      }
+    },
+    {
+      "id": "fournitures:remettre-a-commander",
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "label": "Remettre à commander une demande dont la commande a échoué",
+      "event": "fournitures:CommandeEchouee",
+      "reaction": {
+        "transition": "rouvrir"
+      }
+    },
+    {
+      "id": "fournitures:rappeler-acheteur",
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "label": "Rappeler à l'acheteur les demandes à commander",
+      "event": "fournitures:RappelHebdomadaire",
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "fournitures:acheteur"
+          },
+          "template": "fournitures:rappel-hebdomadaire"
+        }
+      }
+    }
+  ],
+  "timers": [
+    {
+      "id": "fournitures:demander-fournitures/classement",
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures",
+      "label": "Classer les brouillons périmés",
+      "description": "Chaque nuit à 02:00, chaque brouillon dont la date de besoin est passée est classé sans suite.",
+      "schedule": {
+        "frequency": "daily",
+        "at": "02:00"
+      },
+      "emit": "fournitures:DemandePerimee",
+      "forEach": {
+        "entity": "fournitures:DemandeFourniture",
+        "filter": "fournitures:brouillonsPerimes"
+      },
+      "fingerprint": "sha256:c093d7a981f5e4b1cfc041304564ab053fec3c35257e75bd50bd101c1be44d16",
+      "origin": {
+        "type": "planification:job",
+        "version": 1,
+        "element": "fournitures:demander-fournitures/classement"
+      }
+    },
+    {
+      "id": "fournitures:commander-fournitures/rappel",
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "label": "Rappel du lundi",
+      "description": "Chaque lundi à 08:00, l'acheteur est invité à commander les demandes soumises.",
+      "schedule": {
+        "frequency": "weekly",
+        "day": 1,
+        "at": "08:00"
+      },
+      "emit": "fournitures:RappelHebdomadaire",
+      "fingerprint": "sha256:c879945d8ee2aa1392c7b8a2d34bbfffc03afabf9c700b0567c4a7b987c25e22",
+      "origin": {
+        "type": "planification:job",
+        "version": 1,
+        "element": "fournitures:commander-fournitures/rappel"
+      }
+    }
+  ],
+  "services": {
+    "fournitures:fournisseur": {
+      "id": "fournitures:fournisseur",
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures",
+      "label": "Service de commande du fournisseur",
+      "description": "Reçoit les commandes de fournitures ; rend un numéro de commande et une date de livraison prévue.",
+      "config": "DEFAR_SERVICE__FOURNITURES__FOURNISSEUR",
+      "auth": {
+        "kind": "bearer"
+      },
+      "timeout": "PT10S",
+      "retries": 5,
+      "operations": {
+        "passerCommande": {
+          "method": "POST",
+          "path": "/commandes",
+          "pathParams": [],
+          "queryParams": [],
+          "body": {
+            "type": "object",
+            "required": [
+              "article",
+              "quantite",
+              "livraisonSouhaitee"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "article": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "quantite": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "livraisonSouhaitee": {
+                "type": "string",
+                "format": "date"
+              },
+              "service": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 201,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "numero": {
+                  "type": "string"
+                },
+                "livraisonPrevue": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          }
+        }
+      },
+      "origin": {
+        "type": "integrations:service",
+        "version": 1,
+        "element": "fournitures:commander-fournitures/fournisseur",
+        "contract": "sha256:aeac99021fc547f55e7c8a993154d84628fa76662fa6d50400754316d218609a"
+      }
+    }
+  },
+  "notifications": {
+    "approval-requested": {
+      "id": "approval-requested",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Demande d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre décision est attendue : {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} »."
+    },
+    "approval-reminder": {
+      "id": "approval-reminder",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Relance d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Relance : votre décision est attendue pour {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    },
+    "fournitures:rappel-hebdomadaire": {
+      "module": "fournitures",
+      "id": "rappel-hebdomadaire",
+      "label": "Rappel du lundi",
+      "entity": null,
+      "event": "fournitures:RappelHebdomadaire",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Demandes de fournitures à commander",
+      "body": "Pensez à commander les demandes de fournitures soumises.",
+      "screen": null
+    },
+    "fournitures:commande-echouee": {
+      "module": "fournitures",
+      "id": "commande-echouee",
+      "label": "Commande échouée",
+      "entity": null,
+      "event": "fournitures:CommandeEchouee",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "La commande de {{quantite}} × {{article}} a échoué",
+      "body": "Le fournisseur a refusé la commande ou est resté indisponible ; elle reste dans la file des appels en échec.",
+      "screen": null
+    }
+  },
+  "elements": [],
+  "seed": [],
+  "toImplement": [
+    {
+      "element": "business-lifecycle:rules.awaitingDecision",
+      "module": "business-lifecycle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow"
+    }
+  ]
+}

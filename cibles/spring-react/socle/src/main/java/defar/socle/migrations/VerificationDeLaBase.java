@@ -92,6 +92,11 @@ public record VerificationDeLaBase(List<String> ecarts, List<String> avertisseme
                 if (colonne.nonNul() && "YES".equals(presente[1])) {
                     ecarts.add("colonne « " + nom + " » sans NOT NULL dans la base");
                 }
+                // Une table du système dont l'obligation a été relâchée (version 4 : defar_echec) : sans la migration,
+                // l'écriture d'un échec de minuteur échouerait.
+                if (!colonne.nonNul() && "NO".equals(presente[1]) && table.nom().startsWith("defar_")) {
+                    ecarts.add("colonne « " + nom + " » NOT NULL dans la base, facultative dans le modèle");
+                }
                 if (colonne.codes() != null) {
                     String definition = contraintes.get(colonne.contrainteDesCodes(table.nom()));
                     if (definition == null) {

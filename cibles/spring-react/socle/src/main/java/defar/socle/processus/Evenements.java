@@ -7,10 +7,13 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,19 +43,29 @@ import defar.socle.moteur.Vue;
  * transaction, et chaque réaction derrière un point de reprise : une réaction qui échoue est annulée
  * seule et son échec est consigné dans {@code defar_echec}. Un événement resté en attente (arrêt du
  * serveur pendant la livraison) est repris par {@link ReprisePeriodique}.
+ *
+ * <p>Chaque événement porte une <b>profondeur</b> (docs/execution.md, « Événements ») : 0 pour une action,
+ * un minuteur ou un tiers ; celle de l'événement livré + 1 pour ce qu'émet une réaction. Au-delà de
+ * {@link #PROFONDEUR_MAX}, l'événement n'est pas livré ({@code chaine-trop-longue}). En production, la
+ * livraison qui suit une requête est <b>bornée</b> : les événements émis par la requête, leurs descendants,
+ * et avant chacun les événements en attente plus anciens du même enregistrement ; le reste est livré par la
+ * reprise périodique. À l'essai, tout est livré avant la réponse, puis les tentatives d'appel dues.
  */
 final class Evenements {
 
     private static final Logger JOURNAL = LoggerFactory.getLogger(Evenements.class);
-    /** Au-delà, des réactions se répondent sans fin. */
-    static final int MAX_EVENEMENTS_EN_CHAINE = 500;
+    /** Profondeur au-delà de laquelle un événement n'est pas livré (des réactions se répondent sans fin). */
+    static final int PROFONDEUR_MAX = 32;
+    /** Tentatives d'appel au plus par requête, à l'essai ; la suivante fait répondre 500. */
+    static final int MAX_TENTATIVES_PAR_REQUETE = 500;
 
     private static final String TABLE = citer(Nommage.TABLE_EVENEMENTS);
-    private static final String COLONNES = "\"id\", \"evenement\", \"version\", \"entite\", \"enregistrement\", \"charge\", \"emis_le\"";
+    private static final String COLONNES = "\"id\", \"evenement\", \"version\", \"entite\", \"enregistrement\", \"charge\", \"emis_le\", \"profondeur\"";
     private static final String TABLE_ECHECS = citer(Nommage.TABLE_ECHECS);
 
     /** Événement consigné. */
-    record Evenement(String id, String nom, int version, String entite, String enregistrement, Map<String, Object> charge, String emisLe) {
+    record Evenement(String id, String nom, int version, String entite, String enregistrement, Map<String, Object> charge, String emisLe,
+            int profondeur) {
 
         Map<String, Object> enJson() {
             Map<String, Object> json = new LinkedHashMap<>();
@@ -79,6 +92,12 @@ final class Evenements {
     private final Map<String, List<Abonnement>> abonnes = new LinkedHashMap<>();
     /** Une livraison est-elle en cours sur ce fil ? Une réaction qui émet à son tour ne relance pas de livraison : celle en cours prendra ses événements. */
     private final ThreadLocal<Boolean> livraisonEnCours = ThreadLocal.withInitial(() -> false);
+    /** Profondeur de ce qu'émet le fil : celle de l'événement livré + 1 pendant une réaction, 0 sinon. */
+    private final ThreadLocal<Integer> profondeur = ThreadLocal.withInitial(() -> 0);
+    /** Événements émis sur ce fil depuis la dernière livraison : ceux que livre une livraison bornée. */
+    private final ThreadLocal<List<String>> emis = ThreadLocal.withInitial(ArrayList::new);
+    private MoteurDeWorkflow workflow;
+    private Appels appels;
 
     Evenements(Moteur moteur, Notifications notifications) {
         this.moteur = moteur;
@@ -93,6 +112,12 @@ final class Evenements {
             abonnes.computeIfAbsent((String) a.get("event"), e -> new ArrayList<>())
                     .add(new Abonnement((String) a.get("id"), Workflows.expression(a, "when"), Workflows.objet(a.get("reaction"))));
         }
+    }
+
+    /** Branche le moteur de workflow (réaction {@code transition}) et la file des appels (réaction {@code callService}). */
+    void brancher(MoteurDeWorkflow workflow, Appels appels) {
+        this.workflow = workflow;
+        this.appels = appels;
     }
 
     // ---------------------------------------------------------------- émission
@@ -120,26 +145,51 @@ final class Evenements {
         return charge;
     }
 
-    /** Consigne un événement dans la transaction en cours ; il sera livré par {@link #livrer()}. Rend son identifiant. */
+    /**
+     * Consigne un événement dans la transaction en cours, à la profondeur du fil ; il sera livré par
+     * {@link #livrer()}. Rend son identifiant.
+     */
     String emettre(String ref, Map<String, Object> charge, String enregistrement) {
+        return emettre(ref, charge, enregistrement, profondeur.get());
+    }
+
+    /** Consigne un événement à une profondeur donnée (minuteur : 0 ; résultat d'un appel : celle de l'appel + 1). */
+    String emettre(String ref, Map<String, Object> charge, String enregistrement, int profondeurDeLEvenement) {
         Map<String, Object> ev = moteur.modele().evenements().get(ref);
         if (ev == null) {
             throw new IllegalStateException("événement inconnu : " + ref);
         }
         String id = Identifiants.nouveau();
-        jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, ?, CAST(? AS json), ?)", Identifiants.uuid(id), ref,
+        jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, ?, CAST(? AS json), ?, ?)", Identifiants.uuid(id), ref,
                 ev.get("version") instanceof Number version ? version.intValue() : 1, ev.get("entity"), enregistrement, Json.ecrire(charge),
-                moteur.maintenant().atOffset(ZoneOffset.UTC));
+                moteur.maintenant().atOffset(ZoneOffset.UTC), profondeurDeLEvenement);
+        emis.get().add(id);
         return id;
     }
 
     /** Émet un événement du module à propos d'un enregistrement (action {@code emit} d'une transition). */
     void emettreDepuis(String refEvenement, Entite entite, Map<String, Object> enr) {
+        emettreDepuis(refEvenement, entite, enr, profondeur.get());
+    }
+
+    /** Émet un événement à propos d'un enregistrement, à une profondeur donnée (minuteur {@code forEach} : 0). */
+    void emettreDepuis(String refEvenement, Entite entite, Map<String, Object> enr, int profondeurDeLEvenement) {
         Map<String, Object> ev = moteur.modele().evenements().get(refEvenement);
         if (ev == null) {
             throw new IllegalStateException("événement inconnu : " + refEvenement);
         }
-        emettre(refEvenement, chargeDepuis(ev, moteur.vue(entite, enr, Session.SYSTEME)), (String) enr.get(Magasin.ID));
+        emettre(refEvenement, chargeDepuis(ev, moteur.vue(entite, enr, Session.SYSTEME)), (String) enr.get(Magasin.ID), profondeurDeLEvenement);
+    }
+
+    /** Charge utile d'un événement sans enregistrement : chaque champ déclaré à {@code null}. */
+    Map<String, Object> chargeVide(String ref) {
+        Map<String, Object> charge = new LinkedHashMap<>();
+        Map<String, Object> ev = moteur.modele().evenements().get(ref);
+        if (ev == null) {
+            throw new IllegalStateException("événement inconnu : " + ref);
+        }
+        Workflows.objet(ev.get("payload")).keySet().forEach(nom -> charge.put(nom, null));
+        return charge;
     }
 
     /** Événements émis par le cycle de vie d'une entité ({@code lifecycle}) : {@code created}, {@code updated}, {@code deleted}. */
@@ -166,10 +216,13 @@ final class Evenements {
     // ---------------------------------------------------------------- livraison
 
     /**
-     * Livre les événements en attente à leurs abonnés, jusqu'à ce qu'il n'en reste plus (une réaction peut
-     * en émettre d'autres). Sans effet si une livraison est déjà en cours sur ce fil : elle les prendra.
-     * Un seul livreur à la fois, toutes instances confondues (verrou consultatif de transaction) : celui qui
-     * attend reprend au premier événement non livré.
+     * Livraison qui suit une action (écriture, transition, API, événement de tiers). À l'essai : tous les
+     * événements en attente, puis, tant que des tentatives d'appel sont dues, les tentatives contre le
+     * simulateur et une nouvelle livraison (au plus {@link #MAX_TENTATIVES_PAR_REQUETE} tentatives : au-delà,
+     * erreur, les appels restant dans la file). En production : livraison bornée aux événements émis sur ce
+     * fil et à leurs descendants ; une erreur n'en remonte jamais (l'action est acquise, la reprise
+     * périodique reprendra l'événement). Sans effet si une livraison est déjà en cours sur ce fil : elle
+     * prendra ces événements.
      */
     void livrer() {
         if (livraisonEnCours.get()) {
@@ -177,67 +230,183 @@ final class Evenements {
         }
         livraisonEnCours.set(true);
         try {
-            int livres = 0;
-            while (true) {
-                boolean auDela = livres >= MAX_EVENEMENTS_EN_CHAINE;
-                if (!moteur.transaction(() -> livrerLeSuivant(auDela))) {
-                    return;
+            if (moteur.modeEssai()) {
+                emis.remove();
+                int tentatives = 0;
+                while (true) {
+                    livrerToutSansGarde();
+                    List<Appels.Appel> dus = appels.dus();
+                    if (dus.isEmpty()) {
+                        break;
+                    }
+                    for (Appels.Appel appel : dus) {
+                        if (tentatives >= MAX_TENTATIVES_PAR_REQUETE) {
+                            throw new IllegalStateException("plus de " + MAX_TENTATIVES_PAR_REQUETE
+                                    + " tentatives d'appel en une requête : les appels restent dans la file");
+                        }
+                        appels.tenterALEssai(appel);
+                        tentatives++;
+                    }
                 }
-                livres++;
+                return;
+            }
+            try {
+                livrerBorne();
+            } catch (RuntimeException e) {
+                JOURNAL.warn("Livraison interrompue{} : les événements restent à livrer (reprise périodique)",
+                        ErreursTransitoires.est(e) ? " par une erreur transitoire de la base" : "", e);
             }
         } finally {
             livraisonEnCours.set(false);
+            emis.remove();
+        }
+        if (appels != null) {
+            appels.reveiller();
         }
     }
 
     /**
-     * Livre le plus ancien événement en attente ; rend {@code false} s'il n'y en a plus.
-     *
-     * @param auDela la limite d'événements en chaîne est atteinte : un événement de plus est une erreur
+     * Livre tous les événements en attente, dans l'ordre d'émission (reprise périodique ; passage des minuteurs
+     * et échéances à l'essai). Sans effet si une livraison est déjà en cours sur ce fil.
      */
-    private boolean livrerLeSuivant(boolean auDela) {
-        // Un seul livreur à la fois (docs/execution.md, « Événements ») : sans ce verrou, un second livreur (appel
-        // simultané, autre instance, reprise) sauterait l'événement en cours de livraison (SKIP LOCKED) et livrerait
-        // le suivant avant lui. Verrou de transaction, propre au schéma de l'application, même clé que dotnet-react.
+    void livrerTout() {
+        if (moteur.modeEssai()) {
+            livrer();
+            return;
+        }
+        if (livraisonEnCours.get()) {
+            return;
+        }
+        livraisonEnCours.set(true);
+        try {
+            livrerToutSansGarde();
+        } finally {
+            livraisonEnCours.set(false);
+            emis.remove();
+        }
+        if (appels != null) {
+            appels.reveiller();
+        }
+    }
+
+    private void livrerToutSansGarde() {
+        while (moteur.transaction(this::livrerLeSuivant)) {
+            emis.remove();
+        }
+    }
+
+    /**
+     * Livraison bornée (production) : les événements émis sur ce fil, leurs descendants (émis sur ce fil par
+     * les réactions), et avant chacun les événements en attente plus anciens du même enregistrement.
+     */
+    private void livrerBorne() {
+        Set<String> cibles = new LinkedHashSet<>(emis.get());
+        emis.remove();
+        while (!cibles.isEmpty()) {
+            String livre = moteur.transaction(() -> livrerUneCible(cibles));
+            if (livre == null) {
+                return;
+            }
+            cibles.remove(livre);
+            cibles.addAll(emis.get());
+            emis.remove();
+        }
+    }
+
+    /** Livre la plus ancienne cible en attente (ou, avant elle, un événement plus ancien du même enregistrement) ; rend son identifiant. */
+    private String livrerUneCible(Set<String> cibles) {
+        verrouDeLivraison();
+        List<Object> ids = cibles.stream().<Object>map(Identifiants::uuid).toList();
+        List<Evenement> trouves = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE NOT \"livre\" AND \"id\" IN ("
+                + String.join(", ", Collections.nCopies(ids.size(), "?")) + ") ORDER BY \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED",
+                (ligne, n) -> evenement(ligne), ids.toArray());
+        if (trouves.isEmpty()) {
+            return null;
+        }
+        Evenement ev = trouves.get(0);
+        if (ev.entite() != null && ev.enregistrement() != null) {
+            List<Evenement> anterieurs = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE NOT \"livre\" AND \"entite\" = ? AND \"enregistrement\" = ?"
+                    + " AND \"rang\" < (SELECT \"rang\" FROM " + TABLE + " WHERE \"id\" = ?) ORDER BY \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED",
+                    (ligne, n) -> evenement(ligne), ev.entite(), ev.enregistrement(), Identifiants.uuid(ev.id()));
+            if (!anterieurs.isEmpty()) {
+                livrerCelui(anterieurs.get(0));
+                return anterieurs.get(0).id();
+            }
+        }
+        livrerCelui(ev);
+        return ev.id();
+    }
+
+    /**
+     * Un seul livreur à la fois (docs/execution.md, « Événements ») : sans ce verrou, un second livreur (appel
+     * simultané, autre instance, reprise) sauterait l'événement en cours de livraison (SKIP LOCKED) et livrerait
+     * le suivant avant lui. Verrou de transaction, propre au schéma de l'application, même clé que dotnet-react.
+     */
+    private void verrouDeLivraison() {
         jdbc.query("SELECT pg_advisory_xact_lock(hashtext('defar_evenement'), hashtext(current_schema()))", ligne -> null);
+    }
+
+    /** Livre le plus ancien événement en attente ; rend {@code false} s'il n'y en a plus. */
+    private boolean livrerLeSuivant() {
+        verrouDeLivraison();
         List<Evenement> suivant = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE NOT \"livre\" ORDER BY \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED",
                 (ligne, n) -> evenement(ligne));
         if (suivant.isEmpty()) {
             return false;
         }
-        if (auDela) {
-            throw new IllegalStateException("plus de " + MAX_EVENEMENTS_EN_CHAINE + " événements en chaîne : des réactions se répondent sans fin");
-        }
-        Evenement ev = suivant.get(0);
+        livrerCelui(suivant.get(0));
+        return true;
+    }
+
+    /** Livre un événement tenu par la transaction : marqué livré, puis chaque réaction, ou l'échec chaine-trop-longue. */
+    private void livrerCelui(Evenement ev) {
         jdbc.update("UPDATE " + TABLE + " SET \"livre\" = true WHERE \"id\" = ?", Identifiants.uuid(ev.id()));
+        if (ev.profondeur() > PROFONDEUR_MAX) {
+            consignerEchec(null, null, ev.nom(), ev.id(), "chaine-trop-longue", "l'événement " + ev.nom() + " n'est pas livré : plus de "
+                    + PROFONDEUR_MAX + " réactions en chaîne (des réactions se répondent sans fin ?)", List.of());
+            return;
+        }
         for (Abonnement abonnement : abonnes.getOrDefault(ev.nom(), List.of())) {
             reagir(abonnement, ev);
         }
-        return true;
+    }
+
+    /** Consigne un échec (réaction, minuteur, chaîne trop longue) dans la transaction en cours. */
+    void consignerEchec(String minuteur, String abonnement, String evenement, String evenementId, String code, String message,
+            List<Map<String, Object>> erreurs) {
+        jdbc.update("INSERT INTO " + TABLE_ECHECS + " (\"id\", \"minuteur\", \"abonnement\", \"evenement\", \"evenement_id\", \"survenu_le\", \"code\","
+                + " \"message\", \"erreurs\") VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS json))", Identifiants.uuid(Identifiants.nouveau()), minuteur,
+                abonnement, evenement, evenementId == null ? null : Identifiants.uuid(evenementId), moteur.maintenant().atOffset(ZoneOffset.UTC), code,
+                message, Json.ecrire(erreurs == null ? List.of() : erreurs));
     }
 
     /** Exécute la réaction d'un abonnement ; un échec annule cette réaction seule et est consigné. */
     private void reagir(Abonnement abonnement, Evenement ev) {
+        int avant = profondeur.get();
+        profondeur.set(ev.profondeur() + 1);
         try {
             moteur.magasin().pointDeReprise(() -> {
                 if (abonnement.quand() == null || Valeurs.estVrai(moteur.evaluer(abonnement.quand(), ev.charge(), Session.SYSTEME, null))) {
-                    executer(abonnement.reaction(), ev);
+                    executer(abonnement, abonnement.reaction(), ev);
                 }
                 return null;
             });
         } catch (RuntimeException e) {
+            if (ErreursTransitoires.est(e)) {
+                throw e; // toute la livraison de l'événement est annulée, puis reprise
+            }
             Probleme probleme = e instanceof Probleme p ? p : null;
             if (probleme == null) {
                 JOURNAL.warn("Réaction de l'abonnement {} à l'événement {} en échec", abonnement.id(), ev.id(), e);
             }
-            jdbc.update("INSERT INTO " + TABLE_ECHECS + " (\"id\", \"abonnement\", \"evenement\", \"evenement_id\", \"survenu_le\", \"code\", \"message\", \"erreurs\")"
-                    + " VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS json))", Identifiants.uuid(Identifiants.nouveau()), abonnement.id(), ev.nom(),
-                    Identifiants.uuid(ev.id()), moteur.maintenant().atOffset(ZoneOffset.UTC), probleme != null ? probleme.code() : "internal",
-                    e.getMessage(), Json.ecrire(probleme != null ? probleme.erreurs() : List.of()));
+            consignerEchec(null, abonnement.id(), ev.nom(), ev.id(), probleme != null ? probleme.code() : "internal", e.getMessage(),
+                    probleme != null ? probleme.erreurs() : List.of());
+        } finally {
+            profondeur.set(avant);
         }
     }
 
-    private void executer(Map<String, Object> r, Evenement ev) {
+    private void executer(Abonnement abonnement, Map<String, Object> r, Evenement ev) {
         if (r.get("notify") instanceof Map<?, ?> notify) {
             for (String login : notifications.destinataires(notify.get("to"), ev.charge(), Session.SYSTEME)) {
                 notifications.notifier(login, (String) notify.get("template"), ev.charge(), ev.entite(), ev.enregistrement(), Map.of());
@@ -249,6 +418,15 @@ final class Evenements {
             moteur.ecriture().creerParLeSysteme(entite, designerLesLiens(entite, valeurs));
         } else if (r.get("callApi") instanceof String refApi) {
             appelerApi(refApi, ev);
+        } else if (r.get("callService") instanceof Map<?, ?> callService) {
+            appels.mettreEnFile(abonnement.id(), ev, Workflows.objet(callService));
+        } else if (r.containsKey("transition")) {
+            // Transition directe, au nom du système, sur l'enregistrement de l'événement (system: true admis).
+            if (ev.entite() == null || ev.enregistrement() == null) {
+                throw new IllegalStateException("la réaction « " + abonnement.id() + " » franchit une transition : l'événement " + ev.nom()
+                        + " doit porter un enregistrement");
+            }
+            workflow.declencher(Session.SYSTEME, ev.entite(), ev.enregistrement(), String.valueOf(r.get("transition")), Map.of("values", Map.of()));
         } else {
             Map<String, Object> evenement = new LinkedHashMap<>();
             evenement.put("name", ev.nom());
@@ -326,10 +504,13 @@ final class Evenements {
     }
 
     List<Map<String, Object>> echecs() {
-        return jdbc.query("SELECT \"id\", \"abonnement\", \"evenement\", \"evenement_id\", \"survenu_le\", \"code\", \"message\", \"erreurs\" FROM "
-                + TABLE_ECHECS + " ORDER BY \"rang\"", (ligne, n) -> {
+        return jdbc.query("SELECT \"id\", \"minuteur\", \"abonnement\", \"evenement\", \"evenement_id\", \"survenu_le\", \"code\", \"message\","
+                + " \"erreurs\" FROM " + TABLE_ECHECS + " ORDER BY \"rang\"", (ligne, n) -> {
                     Map<String, Object> echec = new LinkedHashMap<>();
                     echec.put("id", ligne.getString("id"));
+                    if (ligne.getString("minuteur") != null) {
+                        echec.put("timer", ligne.getString("minuteur"));
+                    }
                     echec.put("subscription", ligne.getString("abonnement"));
                     echec.put("event", ligne.getString("evenement"));
                     echec.put("eventId", ligne.getString("evenement_id"));
@@ -345,6 +526,6 @@ final class Evenements {
     private static Evenement evenement(ResultSet ligne) throws SQLException {
         return new Evenement(ligne.getString("id"), ligne.getString("evenement"), ligne.getInt("version"), ligne.getString("entite"),
                 ligne.getString("enregistrement"), (Map<String, Object>) Objects.requireNonNullElse(Json.lire(ligne.getString("charge")), Map.of()),
-                Temps.iso(ligne.getObject("emis_le", OffsetDateTime.class).toInstant()));
+                Temps.iso(ligne.getObject("emis_le", OffsetDateTime.class).toInstant()), ligne.getInt("profondeur"));
     }
 }

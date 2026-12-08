@@ -693,6 +693,19 @@ public final class Moteur {
         };
     }
 
+    /**
+     * Enregistrements vivants d'une entité que retient une règle de filtre, lus sans droits (minuteur
+     * {@code forEach}, docs/execution.md, « Minuteurs ») : au plus {@code limite} (le minuteur en demande un de
+     * plus que le maximum admis, pour savoir s'il est dépassé).
+     */
+    public List<Map<String, Object>> retenusParLaRegle(Entite entite, String regle, int limite) {
+        Requete requete = new Requete(modele, entite);
+        requete.si(traducteur(Session.SYSTEME).traduire(Filtre.de(Expression.de(Map.of("rule", regle)), Map.of()), requete.jointures(),
+                contexte(Session.SYSTEME, Map.of(), null)));
+        requete.tranche(limite, 0);
+        return magasin.enregistrements(requete);
+    }
+
     // ---------------------------------------------------------------- filtres
 
     /** Résolution des filtres pour une session : les règles de filtre à implémenter passent par ses îlots. */

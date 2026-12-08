@@ -33,6 +33,7 @@ import defar.socle.moteur.ParametresDeListe;
 import defar.socle.moteur.Probleme;
 import defar.socle.moteur.Session;
 import defar.socle.moteur.Vue;
+import defar.socle.processus.JeuEtSimulations;
 
 /**
  * API du socle, conforme à docs/contrat-api.md. C'est un routeur pur, portage de
@@ -297,7 +298,38 @@ public final class Routeur {
                 declarees.forEach(api -> apis.add((Map<String, Object>) api));
             }
         });
-        return OpenApi.document(meta.application(session), apis, moteur.modeEssai());
+        return OpenApi.document(sansTransitionsSysteme(meta.application(session)), apis, moteur.modeEssai());
+    }
+
+    /**
+     * Métadonnées sans les transitions réservées au système ({@code system: true}) : aucun utilisateur ne peut
+     * les déclencher, l'OpenAPI ne les décrit pas (docs/contrat-api.md).
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> sansTransitionsSysteme(Map<String, Object> application) {
+        Set<String> systeme = new java.util.HashSet<>();
+        for (Map<String, Object> w : modele.workflows()) {
+            if (w.get("transitions") instanceof List<?> transitions) {
+                for (Object t : transitions) {
+                    if (t instanceof Map<?, ?> transition && Boolean.TRUE.equals(transition.get("system"))) {
+                        systeme.add(w.get("entity") + " " + transition.get("id"));
+                    }
+                }
+            }
+        }
+        if (systeme.isEmpty() || !(application.get("workflows") instanceof List<?> workflows)) {
+            return application;
+        }
+        Map<String, Object> copie = new LinkedHashMap<>(application);
+        copie.put("workflows", workflows.stream().map(w -> {
+            Map<String, Object> workflow = new LinkedHashMap<>((Map<String, Object>) w);
+            if (workflow.get("transitions") instanceof List<?> transitions) {
+                workflow.put("transitions", transitions.stream()
+                        .filter(t -> !systeme.contains(workflow.get("entity") + " " + ((Map<?, ?>) t).get("id"))).toList());
+            }
+            return workflow;
+        }).toList());
+        return copie;
     }
 
     // ---------------------------------------------------------------- API déclarées par les fonctionnalités
@@ -395,7 +427,12 @@ public final class Routeur {
         });
         essai("POST", "reinitialiser", c -> {
             Map<String, Object> corps = corpsFacultatif(c.corps());
-            Map<String, Map<String, Object>> noms = moteur.chargement().reinitialiser(corps.get("clock"), jeux(corps.get("given")));
+            List<String> simulationsInvalides = JeuEtSimulations.problemes(corps.get("services"));
+            if (!simulationsInvalides.isEmpty()) {
+                throw Probleme.mauvaiseRequete(String.join(" ; ", simulationsInvalides));
+            }
+            Map<String, Map<String, Object>> noms = moteur.chargement().reinitialiser(corps.get("clock"), jeux(corps.get("given")),
+                    simulations(corps.get("services")));
             Map<String, Object> sortie = new LinkedHashMap<>();
             sortie.put("instant", moteur.instant());
             sortie.put("refs", noms);
@@ -473,7 +510,8 @@ public final class Routeur {
                 return sortie;
             }));
         });
-        for (String journal : List.of("evenements", "notifications", "echecs")) {
+        essai("GET", "minuteurs", c -> Reponse.ok(Map.of("items", moteur.processus().minuteurs())));
+        for (String journal : List.of("evenements", "notifications", "echecs", "appels")) {
             essai("GET", journal, c -> {
                 List<Map<String, Object>> tous = moteur.processus().journal(journal);
                 Map<String, Object> sortie = new LinkedHashMap<>();
@@ -496,6 +534,16 @@ public final class Routeur {
             }
             return Reponse.ok(Map.of("items", items));
         });
+    }
+
+    /** Simulations reçues ({@code services} : service → opération → simulation), déjà contrôlées. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Map<String, Object>> simulations(Object recues) {
+        Map<String, Map<String, Object>> simulations = new LinkedHashMap<>();
+        if (recues instanceof Map<?, ?> parService) {
+            parService.forEach((service, operations) -> simulations.put((String) service, (Map<String, Object>) operations));
+        }
+        return simulations;
     }
 
     /** Jeux de données reçus ({@code [{ entity, rows }]}). */

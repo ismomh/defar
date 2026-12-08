@@ -90,7 +90,10 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_FICHIERS_STOCKAGE` | `base` | `base` ou `disque` |
 | `DEFAR_FICHIERS_DOSSIER` | — | Dossier du stockage `disque` (partagé par les instances) |
 | `DEFAR_FICHIERS_TAILLE_MAXIMALE` | `12MB` | Taille maximale d'un fichier déposé |
-| `DEFAR_REPRISE` | `PT1M` | Intervalle du traitement des échéances et des événements en attente |
+| `DEFAR_REPRISE` | `PT1M` | Intervalle du traitement des échéances, des minuteurs et des événements en attente |
+| `DEFAR_APPELS_PARALLELES` | `4` | Appels sortants envoyés en même temps par une instance (fils de l'expéditeur) |
+| `DEFAR_APPELS_CONSERVATION` | `P30D` | Durée de conservation des appels sortants réussis (les appels en échec restent jusqu'à leur traitement) |
+| `DEFAR_SERVICE__<MODULE>__<SERVICE>__…` | — | Adresse (`__URL`) et secrets de chaque service appelé par l'application : la liste est dans le bon de livraison (« Services et traitements planifiés ») ; une variable obligatoire absente arrête le démarrage en la nommant. `__HTTP_ADMIS=oui` admet une adresse `http:` |
 | `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | `5m` | Délai avant de réécrire dans l'annuaire une personne dont le jeton n'a changé ni de nom ni de rôles (précision de la dernière connexion) |
 | `DEFAR_ANNUAIRE_PERSONNES_0_LOGIN`, `…_LIBELLE`, `…_ROLES` | — | Personnes connues de l'annuaire avant de s'être présentées (`0`, `1`… ; rôles séparés par des virgules) |
 | `DEFAR_ANNUAIRE_CONSERVATION` | — (sans limite) | Durée au-delà de laquelle une personne qui ne s'est plus connectée est oubliée (ex. `90d`) : plus approbatrice ni destinataire, ligne supprimée |

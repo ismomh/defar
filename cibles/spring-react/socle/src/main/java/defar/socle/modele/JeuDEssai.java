@@ -15,8 +15,9 @@ import defar.socle.json.Json;
  * @param horloge  instant sur lequel l'horloge est figée (sans décalage : lu dans le fuseau de l'application), ou {@code null}
  * @param personas utilisateurs fictifs, dans l'ordre du jeu d'essai
  * @param donnees  données d'essai, chargées après les données de référence
+ * @param services réponses simulées des services appelés (service qualifié → opération → simulation), telles qu'écrites
  */
-public record JeuDEssai(String horloge, List<Persona> personas, List<JeuDeDonnees> donnees) {
+public record JeuDEssai(String horloge, List<Persona> personas, List<JeuDeDonnees> donnees, Map<String, Map<String, Object>> services) {
 
     /**
      * Utilisateur fictif.
@@ -39,6 +40,6 @@ public record JeuDEssai(String horloge, List<Persona> personas, List<JeuDeDonnee
         List<Persona> personas = new ArrayList<>(racine.table("personas", (id, p) -> new Persona(id,
                 p.texteOuNull("login") == null ? id : p.texte("login"), p.texteOuNull("label") == null ? id : p.texte("label"), p.textes("roles"))).values());
         return new JeuDEssai(racine.texteOuNull("clock"), List.copyOf(personas),
-                racine.elements("data", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))));
+                racine.elements("data", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))), racine.tableBrute("services"));
     }
 }

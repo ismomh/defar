@@ -39,8 +39,8 @@ class SchemaSqlTest {
 
     @Test
     void uneTableParEntiteEtLesTablesDuSysteme() throws SQLException {
-        assertEquals(List.of("defar_approbation", "defar_donnee_initiale", "defar_echec", "defar_evenement", "defar_fichier", "defar_notification",
-                "defar_utilisateur", "reservations_reservation", "reservations_salle", "reservations_type_salle", "rh_socle_agent", "rh_socle_structure"),
+        assertEquals(List.of("defar_appel", "defar_approbation", "defar_donnee_initiale", "defar_echec", "defar_evenement", "defar_fichier",
+                "defar_minuteur", "defar_notification", "defar_tentative", "defar_utilisateur", "reservations_reservation", "reservations_salle", "reservations_type_salle", "rh_socle_agent", "rh_socle_structure"),
                 lire("SELECT table_name FROM information_schema.tables WHERE table_schema = ? ORDER BY table_name", base.schema()));
     }
 

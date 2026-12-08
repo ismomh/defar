@@ -295,6 +295,13 @@ const cible = {
   contratIlot: (usage) => `${CONTRAT_JAVA.commun}\n\n${CONTRAT_JAVA[usage] ?? ''}`.trim(),
   /** Parties que le socle fournit lui-même (MoteurDeProcessus.EN_ATTENTE_DE_DECISION) : rien à écrire. */
   ilotsIntegres: ['business-lifecycle:rules.awaitingDecision'],
+  /**
+   * Capacités du modèle résolu defar-modele/2 que le socle exécute (docs/conception-primitives.md, étape 6) :
+   * minuteurs (Minuteurs), appels sortants (Appels, Expediteur), transitions système. La configuration des services
+   * se lit dans l'environnement (DEFAR_SERVICE__…) ; en mode essai, une adresse y fait refuser le démarrage.
+   */
+  capacites: ['services/1', 'systemTransitions/1', 'timers/1'],
+  voiesDeConfiguration: ['environnement'],
   /** Le fichier d'un îlot porte le nom de sa classe publique. */
   fichierIlot: ({ element }) => `${classeDeLIlot(element)}.java`,
 
@@ -438,17 +445,18 @@ const cible = {
   /**
    * Démarre l'application construite et attend qu'elle réponde. À l'essai, la base est celle de
    * DEFAR_ESSAI_JDBC_URL, à défaut une base de la grappe locale (créée si besoin, voir outils/postgres-local.sh).
-   * @param {{ dossier: string, port?: number, essai?: boolean, environnement?: Record<string, string> }} options
-   *   port 0 : un port libre ; environnement : variables ajoutées (production : DEFAR_BASE_URL, DEFAR_OIDC_ISSUER…)
+   * @param {{ dossier: string, port?: number, essai?: boolean, environnement?: Record<string, string>, configuration?: { environnement?: Record<string, string> } }} options
+   *   port 0 : un port libre ; environnement : variables ajoutées (production : DEFAR_BASE_URL, DEFAR_OIDC_ISSUER…) ;
+   *   configuration : contrat des cibles (src/fabrication/cibles.js), la voie « environnement » s'ajoute aux variables
    */
-  async demarrer({ dossier: dossierDonne, port = 0, essai = true, environnement = {} }) {
+  async demarrer({ dossier: dossierDonne, port = 0, essai = true, environnement = {}, configuration = {} }) {
     const dossier = resolve(dossierDonne);
     const fiche = JSON.parse(readFileSync(join(dossier, FICHE), 'utf8'));
     if (essai && !fiche.essai) throw new Error('cette application a été assemblée sans jeu d\'essai : assemblez-la avec essai: true');
     const artefact = join(dossier, 'target', `${fiche.artifactId}.${fiche.packaging}`);
     if (!existsSync(artefact)) throw new Error(`${artefact} n'existe pas : construisez d'abord l'application`);
     const ecoute = port || await portLibre();
-    const env = { ...process.env, ...environnement };
+    const env = { ...process.env, ...environnement, ...(configuration.environnement ?? {}) };
     if (essai && !env.DEFAR_ESSAI_JDBC_URL) env.DEFAR_ESSAI_JDBC_URL = baseEssaiLocale(fiche.baseEssai);
     const args = ['-jar', artefact, `--server.port=${ecoute}`, ...(essai ? ['--spring.profiles.active=essai'] : [])];
     mkdirSync(join(dossier, 'target'), { recursive: true });

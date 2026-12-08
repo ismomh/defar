@@ -149,6 +149,9 @@ final class MoteurDeWorkflow {
         if (session.systeme()) {
             return true;
         }
+        if (t.systeme()) {
+            return false; // réservée au système : refusée à tout utilisateur
+        }
         if (t.circuit() != null) {
             return enCours.stream().anyMatch(a -> a.transition.equals(t.id()) && attend(session, a));
         }
@@ -218,6 +221,9 @@ final class MoteurDeWorkflow {
             List<Approbation> enCours = session.systeme() ? List.of() : approbations.ouvertes((String) enr.get(Magasin.ID), false);
             for (Workflow w : deLEntite) {
                 for (Transition t : w.transitions()) {
+                    if (t.systeme() && !session.systeme()) {
+                        continue; // absente de _allowed : ni permise, ni motif
+                    }
                     Map<String, Object> motif = indisponibilite(session, e, enr, w, t, acces, enCours);
                     if (motif == null) {
                         possibles.add(t.id());
@@ -706,6 +712,9 @@ final class MoteurDeWorkflow {
             for (Workflow w : deLEntite) {
                 boolean lisible = session.systeme() || moteur.niveauEntite(session, ref, w.champEtat()) != NiveauAcces.NONE;
                 for (Transition t : w.transitions()) {
+                    if (t.systeme() && !session.systeme()) {
+                        continue; // réservée au système : absente de _allowed
+                    }
                     if (!t.depuis().contains(w.initial())) {
                         Map<String, Object> motif = new LinkedHashMap<>();
                         motif.put("code", "state");

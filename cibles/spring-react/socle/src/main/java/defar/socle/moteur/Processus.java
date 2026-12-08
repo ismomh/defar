@@ -100,4 +100,22 @@ public interface Processus {
 
     /** Mode essai : journal ({@code evenements}, {@code notifications}, {@code echecs}), dans l'ordre d'écriture. */
     List<Map<String, Object>> journal(String nom);
+
+    // ---------------------------------------------------------------- primitives d'exécution
+
+    /** Initialise l'état des minuteurs qui n'en ont pas (démarrage en production), sans exécution. */
+    default void installer() {
+    }
+
+    /**
+     * Fin de la réinitialisation de l'essai : simulations des services (celles du jeu d'essai, puis celles données
+     * par opération par-dessus), puis initialisation des minuteurs à l'instant de l'horloge.
+     */
+    default void reinitialiserProcessus(Map<String, Map<String, Object>> simulations) {
+    }
+
+    /** État des minuteurs ({@code GET /api/essai/minuteurs}) : {@code { id, last, next, runs }}, dans l'ordre du modèle. */
+    default List<Map<String, Object>> minuteurs() {
+        return List.of();
+    }
 }
