@@ -1,70 +1,69 @@
 # Conception : paramètres applicatifs
 
-Document de conception du 8 décembre 2026, **à valider par Ismaël avant tout code**. Il traite le chantier 5 de la note « seize chantiers », au rang 5 de l'ordre validé ([`programme-version-utilisable.md`](programme-version-utilisable.md)), et applique [`conception-capacites.md`](conception-capacites.md) et [`conception-primitives.md`](conception-primitives.md), validés. Lignes au commit `bbaa79e`.
+Document de conception du 8 décembre 2026, **à valider par Ismaël avant tout code**. Il traite le chantier 5 de la note « seize chantiers ». Il suit l'ordre validé de [`programme-version-utilisable.md`](programme-version-utilisable.md) (rang 5, « en même temps » que le rang 3) et applique [`conception-capacites.md`](conception-capacites.md) et [`conception-primitives.md`](conception-primitives.md), tous deux validés. Les numéros de ligne sont ceux du commit `50388b4`.
 
-**Proportion.** Le second pilote n'exige pas ce chantier ([`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md):185, « À ne pas attendre »). D'où une première version petite : une valeur par application, lue par un opérateur, modifiable par un rôle, journalisée.
+**Proportion.** Le second pilote n'exige pas ce chantier : « À ne pas attendre : 3, 5 (sauf ordre gardé, décision 14), … » ([`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md):185). D'où une première version petite : une valeur par application, lue par un opérateur, modifiable par un rôle, journalisée.
 
 ## 1. Décisions qui reviennent à Ismaël
 
 1. **Déclaration : `settings.json` à la racine du module ; désignation `module:nom` ; visibilité par `exports.settings`.**
-   Raison : c'est la forme d'`events.json` (`projet.js`:113-118 ; `module.schema.json`:129-133), qui lève la contradiction « préfixe et exports ». Écartés : `app.json` (note), sans module ; la fonctionnalité, qui n'est pas une unité de visibilité.
-2. **Droit de modifier : une rubrique `settings` par rôle dans `roles.json` (`"seuilValidationDrh": "write"`), comme les droits d'entité.**
-   Raison : l'accès reste dans `roles.json` seulement (`roles.schema.json`:5) ; la page d'administration est générique, comme `/taches` (`App.tsx`:161-162). Écartés : `editableBy` (note) ; une fonctionnalité et un écran d'administration déclarés à la main.
-3. **Lecture : opérateur `{ "setting": "nom" }` de la bibliothèque fermée, argument littéral qualifié à la résolution, évalué avant la requête comme `currentUser`.**
-   Raison : un nom littéral se valide, se renomme et se lie en SQL (`evaluation.js`:535-540 ; `SousEnsembleTraduisible.java`:16-21). Écarté : `{ "var": "_settings.x" }` : `var` lit les paramètres de règle puis les données (`evaluation.js`:211), et chaque outil devrait exclure le préfixe.
-4. **Lieux : toute expression du noyau et des types, sauf les droits. Pas de `timers/2` : périodicité d'un `job`, `timeout` d'étape et bornes d'attribut restent littéraux.**
-   Raison : l'empreinte d'un minuteur se calcule à la résolution (`resolution.js`:347-350) ; un délai raccourci déclencherait d'un coup les relances « dues » (`workflow.js`:499-508). Écarté : `timers/2`, périodicité lue en service.
-5. **Une valeur pour l'application, effet immédiat, lue au moment de l'évaluation, journal des changements.**
-   Raison : pas de dépendance au chantier 4, et l'évaluation reste celle d'aujourd'hui (étape à son ouverture, `workflow.js`:316 ; abonnement à la livraison, `evenements.js`:146). Écartés : valeur par structure, date d'effet, valeur figée à la soumission.
-6. **Types : `integer`, `decimal`, `amount`, `boolean`, `date`, `enum` (du module) ; bornes obligatoires pour les nombres.**
-   Raison : types du domaine (`domain.schema.json`:142-145) qu'une expression compare ; aucune arithmétique de durée dans la bibliothèque (`operateurs.js`:175-221). Écartés : `duration` (un entier avec unité de libellé suffit), référence (c'est une donnée), `text` (libellé non vérifié).
-7. **Noms : clé `settings`, opérateur `setting`, capacité `settings`, capacité d'exécution `settings/1` ; en français et dans le code, « paramètre applicatif » (`ParametreApplicatif`, codes `parametre-applicatif-…`). Amende `conception-capacites.md`:217 (`parameters`).**
-   Raison : `params`/`parametre` sont pris (`rules.schema.json`:38 ; `evaluation.js`:484 ; `validateur.js`:1032, 1042) et « réglage » désigne en Java la configuration technique (`ReglagesDuSocle`…). Écartés : `parameters` ; « réglage ».
-8. **Capacité du noyau, niveau « par défaut » ; le critère de `conception-capacites.md`:70 se lit « s'exécute sur les cibles en service ».**
-   Raison : aucune ressource hors de l'application, et `settings/1` n'est requis que si un paramètre est déclaré, donc `/1` inchangé. Écarté : « au besoin », qui imposerait `activations` sans ressource ni restriction.
-
-L'ordre validé ne change pas (section 14).
+   Raison : c'est la forme d'`events.json` (`projet.js`:113-118 ; `module.schema.json`:129-133). Elle lève la contradiction « préfixe et exports ». Écartés : `app.json` (note), qui n'appartient à aucun module ; la fonctionnalité, qui n'est pas une unité de visibilité.
+2. **Droit : une rubrique `settings` par rôle dans `roles.json`, qui n'accorde que `write`. Les valeurs ne sont pas confidentielles : tout utilisateur connecté peut les lire.**
+   Raison : un filtre qui lit un paramètre en révèle la valeur par tout ou rien (`{"==":[{"setting":"x"},10]}`, paramètre `filter`, `contrat-api.md`:113, 135). Il le fait aussi à travers une règle du modèle appelée par `rule`. Un droit `read` ne protégerait donc rien. Écartés : `editableBy` (note) ; `read` avec `setting` refusé dans un filtre venu du client, car la fuite passe encore par les règles appelées.
+3. **Page d'administration générique `/parametres`, hors de toute fonctionnalité. Son accès est la rubrique `settings` de `roles.json`, comme `/taches` l'est par les approbations (`App.tsx`:161).**
+   Raison : c'est l'entorse relevée par le programme (section 2). On la garde, car l'accès reste déclaré dans `roles.json` seulement. Écarté : une fonctionnalité et un écran d'administration déclarés à la main dans chaque application.
+4. **Lecture : une expression lit la valeur par son nom, `{ "setting": "nom" }`, au moment de l'action, y compris dans un filtre de liste.**
+   Raison : un nom écrit en clair se valide, se renomme et se lie en SQL comme `currentUser` (`evaluation.js`:535-540). Écarté : `{ "var": "_settings.x" }`, parce que `var` lit les paramètres de règle puis les données (`evaluation.js`:211) et que chaque outil devrait exclure ce préfixe.
+5. **Lieux : toute expression du noyau et des types, sauf les droits. Pas de `timers/2` : la périodicité d'un `job`, le `timeout` d'étape et les bornes d'attribut restent littéraux. Le délai variable (« relancer après N jours ») est hors champ.**
+   Raison : l'empreinte d'un minuteur est calculée à la résolution (`resolution.js`:347-350), sans valeur de service. Aucun opérateur traduisible ne retranche N jours d'une date : `daysBetween` est hors du sous-ensemble des filtres (`evaluation.js`:535-537 ; `expressions.md`:78-88). Écartés : `timers/2` ; un filtre `forEach` en `daysBetween`, que le validateur refuse (`filtre-non-traduisible`) parce que `spring-react` le traduit en SQL (`Moteur.java`:729-731).
+6. **Une valeur pour toute l'application, d'effet immédiat, lue à chaque évaluation et journalisée. Un `setting` ne compte pas comme membre cité : changer un paramètre ne fait réévaluer aucun contrôle.**
+   Raison : aucune dépendance au chantier 4, et la règle « un contrôle n'est évalué que si un membre qu'il cite a changé » reste telle quelle (`execution.md`:193). Conséquence assumée, écrite au bon : un seuil de validation abaissé peut bloquer l'écriture d'un enregistrement existant dont un membre cité change, et toute écriture si la validation appelle une règle. Écartés : valeur par structure, date d'effet, valeur figée à la soumission ; réévaluation à chaque écriture.
+7. **Types : `integer`, `decimal`, `amount`, `boolean`, `date`, `enum` (du module) ; bornes obligatoires pour les nombres.**
+   Raison : ce sont des types du domaine (`domain.schema.json`:142-145) qu'une expression compare. Écartés : `duration` (aucune arithmétique de durée, `operateurs.js`:175-221), la référence (c'est une donnée), `text` (libellé non vérifié).
+8. **Noms : `settings` en anglais (clé, opérateur `setting`, capacité, `settings/1`) ; « paramètre applicatif » en français et dans le code.**
+   Raison : `params` et `parametre` sont déjà pris (`rules.schema.json`:38 ; `evaluation.js`:484), et « réglage » désigne la configuration technique en Java (`ReglagesDuSocle`). Cette décision amende `conception-capacites.md`:217 (`parameters`). Écarté : `parameters`.
+9. **Valeur stockée devenue invalide après une mise à jour du modèle (bornes resserrées, code d'énumération retiré, type changé) : retour au défaut, journalisé « Système » et annoncé « À SAVOIR » dans la migration.**
+   Raison : le défaut est valide par construction, le changement reste visible, et l'administrateur peut le reprendre en une minute. Écarté : refuser de démarrer tant qu'une décision manque (`Migration.java`:31-35), une perte de disponibilité pour une seule valeur.
+10. **Ordre : le 5 se réalise après l'étape 6 (faite), les capacités (rang 2) et le découpage de `controles.js` (rang 4), en même temps que le 14 et le 13, comme le prévoit l'ordre validé (`programme-version-utilisable.md`:15, 17). La vue du studio vient après le 14. Comme la décision 6 rend le 4 indépendant du 5, on propose aussi de lever « 4 après le 5 » (l. 18).**
+    Raison : le pilote exige le 4 réduit pour F3 (`analyse-pilote-formulaires.md`:176), pas le 5. Écarté : garder « 4 après le 5 » ; cela reste possible, mais en connaissance du retard pour le pilote.
 
 ## 2. Contradictions et corrections
 
 **Avec `CLAUDE.md` ou un document existant**
 
-- **Accès par `roles.json` seulement** : `editableBy` le contredit (décision 2). Les rôles déjà portés par un élément visent une action ou une visibilité : composant d'écran (`screen.schema.json`:99-103, permis par `CLAUDE.md`), transition (`workflow.schema.json`:65-67). Un paramètre est une donnée : on prend la forme des droits d'entité.
-- **Préfixe et exports** : décision 1.
-- **`conception-capacites.md`:70 et :217** : « par défaut » suppose un usage exécuté dans `/1`, or un paramètre exige `/2` (rubrique inconnue refusée, `moteur.js`:26-31, 44-45) ; le nom y est `parameters`. Décisions 7 et 8 les amendent.
-- **`metamodele.md`:143** : la liste de référence n'est pas « générée avec son écran » ; il est déclaré à la main (`gerer-salles/feature.json`:8). Le précédent d'une page générique est `/notifications`.
-- **`orientation.md`:121, `conception-primitives.md`:889** disent ce chantier différé : à mettre à jour à la réalisation.
-- **Trou voisin** : renommer un rôle ne réécrit pas `{ "hasRole": … }` (aucune occurrence dans `src/references.js` ; `parcourirExpression` ne signale que `var` et `rule`, `operateurs.js`:253-266), alors que le validateur contrôle ce rôle (`validateur-execution.js`:89-93). Le signal ajouté pour `setting` peut le couvrir ; à confirmer par un test.
+- **Accès par `roles.json` seulement** (`CLAUDE.md`). Le programme relève deux entorses (`programme-version-utilisable.md`:258). La première est `editableBy`, levée par la décision 2. La seconde est une page d'administration hors fonctionnalité, gardée par la décision 3 : son accès passe par `roles.json`, mais pas par une fonctionnalité. Les rôles déjà portés par un élément visent une action, comme un composant d'écran (`screen.schema.json`:99-103) ; un paramètre est une donnée.
+- **Préfixe et exports** : levée par la décision 1.
+- **`conception-capacites.md`:70 et :217.** Le niveau « par défaut » est retenu. Le critère « s'exécute dans `/1` » se lit « s'exécute sur les cibles en service », parce qu'un paramètre exige `/2` (`moteur.js`:26-31). `settings/1` n'est requis que si un paramètre est déclaré. Le nom passe à `settings` (décision 8).
+- **`metamodele.md`:143** : la liste de référence n'est pas « générée avec son écran », car cet écran est déclaré à la main (`gerer-salles/feature.json`:8). **`orientation.md`:121** et **`conception-primitives.md`:889** disent ce chantier différé. Ces trois documents seront mis à jour à la réalisation.
+- **Trou voisin** : renommer un rôle ne réécrit pas `{ "hasRole": … }`. `parcourirExpression` ne signale que `var` et `rule` (`operateurs.js`:253-266), alors que le validateur contrôle ce rôle (`validateur-execution.js`:89-93). Le signal ajouté pour `setting` peut couvrir ce cas ; un test le confirmera.
 
 **Affirmations de la note à corriger**
 
-- « Le validateur vérifie le type » : il n'infère pas le type d'une expression (`verifierExpression`, `validateur.js`:459). On vérifie la déclaration ; à l'exécution, une comparaison incompatible lève déjà `type-operande` (`evaluation.js`:425).
-- « Les bornes sont l'enveloppe vérifiée » : seules les valeurs jouées par les scénarios le sont ; le reste va en « Hors du champ ».
-- « Le validateur avertit qu'un paramètre n'est exercé par aucun scénario » : tout avertissement devient une réserve (`chaine.js`:124-125) ; c'est une entrée du relevé (décision 4 des capacités).
-- « 30 jours de congé par an » : c'est déjà une donnée par agent (`SoldeConge.droits`, 24 ou 30, `conges/.../data/soldes.json`:10, 16).
-- « Écran sans rien déclarer » : générique, mais gouverné par `roles.json`.
-- Programme, chantier 5 : le seuil de `conges` est à `saisir-demandes/workflow.json`:115-121 (non 105-111) ; la configuration technique à `spring-react.md`:637-663 (non 493-529).
+- « Le validateur vérifie le type » : il n'infère pas le type d'une expression (`validateur.js`:459). À l'exécution, une comparaison entre valeurs de natures différentes rend `false` **sans signal** (`evaluation.js`:76-86, 289-295). `type-operande` ne vaut que pour les opérateurs de la plateforme (l. 425). D'où un contrôle limité aux cas simples (section 10) ; le reste va en « Hors du champ ».
+- « Les bornes sont l'enveloppe vérifiée » : seules les valeurs jouées le sont.
+- « Le validateur avertit qu'un paramètre n'est exercé par aucun scénario » : tout avertissement devient une réserve (`chaine.js`:124-125). C'est donc une entrée du relevé.
+- « 30 jours de congé par an » : c'est déjà une donnée par agent (`conges/.../data/soldes.json`:10, 16).
+- Programme, chantier 5 : le seuil de `conges` est à `saisir-demandes/workflow.json`:115-121, et la configuration technique à `spring-react.md`:637-663.
 
 ## 3. Ce que ce chantier suppose
 
-- **Des primitives** (faites jusqu'à l'étape 7) : `formatMinimal` (`resolution.js`:445-455) ; `capacitesRequises` et `CAPACITES` (`primitives.js`:278, 284-292) ; rubriques connues des moteurs (`moteur.js`:27-31 ; `ChargeurModele.java`:108-111) et `Modele.CAPACITES` (`Modele.java`:52) ; tables du système versionnées (`Schema.java`:93, version 4) avec insertion sans écrasement (l. 283) ; table dynamique des opérations de l'assistant (étape 8).
-- **Des capacités** (réalisées avant) : `CAPACITES_DU_NOYAU`, relevé, `capacite-non-activee`, `activations`, `NOTIONS_DIFFEREES` (`conception-capacites.md`, sections 6 à 8). Une notion acceptée avant d'être exécutée s'inscrit au différé dans le même commit (l. 162) : on l'évite en livrant ensemble schéma, validateur et moteur de référence (étapes 1-2).
-- **Du découpage de `controles.js`** (rang 4) : la famille nouvelle a son propre module (`FAMILLES`, `controles.js`:676).
+- **Des primitives** (faites jusqu'à l'étape 7) : `formatMinimal` (`resolution.js`:445-455) ; `capacitesRequises` (`primitives.js`:284) ; les rubriques connues (`moteur.js`:29-31 ; `ChargeurModele.java`:111) et `Modele.CAPACITES` (`Modele.java`:52) ; `VERSION_SYSTEME` (`Schema.java`:93) avec insertion sans écrasement (l. 283) ; la table dynamique des opérations de l'assistant (étape 8).
+- **Des capacités** (réalisées avant) : `CAPACITES_DU_NOYAU`, le relevé, `capacite-non-activee`, `activations`, `NOTIONS_DIFFEREES`, et le renommage de `CAPACITES` (`primitives.js`:278) en `CAPACITES_D_EXECUTION` (`conception-capacites.md`:64). Une notion acceptée avant d'être exécutée s'inscrit au différé dans le même commit (l. 162). On l'évite parce que l'étape 1 livre ensemble le schéma, le validateur et la référence.
+- **Du découpage de `controles.js`** : la famille nouvelle a son module (`FAMILLES`, `controles.js`:676).
 
 ## 4. Ce qu'est un paramètre
 
-Une valeur **unique et typée** pour l'application, déclarée avec un défaut et des bornes, changée en service par un rôle sans refabrication, lue par une expression sans parcourir de relation.
+Une valeur **unique et typée** pour l'application, déclarée avec un défaut et des bornes, changée en service par un rôle sans refabrication, lue par une expression sans parcourir de relation. Ce n'est jamais un secret, car tout utilisateur connecté le lit.
 
 | Nature | Exemple | Où | Changée par |
 |---|---|---|---|
-| Constante du modèle | `capacite` ≥ 1, `100` d'une formule | modèle | refabrication |
-| **Paramètre applicatif** | seuil de 50 participants, de 10 jours | `settings.json`, valeur en base | un rôle, en service |
+| Constante du modèle | `capacite` ≥ 1 | modèle | refabrication |
+| **Paramètre applicatif** | seuil de 10 jours | `settings.json`, valeur en base | un rôle, en service |
 | Donnée par enregistrement | `CategorieAchat.plafond` (`achats/domain.json`:40) | entité | droits d'entité |
-| Liste de référence | `TypeSalle`, `JourFerie` | `referenceList` (`domain.schema.json`:111) | droits d'entité |
+| Liste de référence | `TypeSalle` | `referenceList` (`domain.schema.json`:111) | droits d'entité |
 | Configuration d'exploitation | `DEFAR_REPRISE`, secret | variable (`spring-react.md`:637-663) | l'exploitant |
-| Règle | « plus de N jours » | `rules.json` | refabrication |
 
-Critères : ce que la chaîne doit jouer pour vérifier un comportement métier est dans le modèle ; s'il change en service, c'est un paramètre ; s'il dépend de l'hôte ou d'un secret, une variable ; s'il varie par enregistrement, une donnée. Un paramètre ne remplace pas une règle, il en devient l'argument : `{ "rule": ["plusDeJoursQue", { "seuil": { "setting": "seuilValidationDrh" } }] }` (paramètres d'appel évalués, `evaluation.js`:437).
+Un paramètre ne remplace pas une règle, il en devient l'argument : `{ "rule": ["plusDeJoursQue", { "seuil": { "setting": "seuilValidationDrh" } }] }`. Les paramètres d'appel sont évalués (`evaluation.js`:437).
 
 ## 5. Forme source
 
@@ -81,60 +80,68 @@ Critères : ce que la chaîne doit jouer pour vérifier un comportement métier 
 }
 ```
 
-- Nom `^[a-z][A-Za-z0-9]*$` ; `label`, `type`, `default` obligatoires ; `description` s'adresse à l'administrateur ; `min`/`max` obligatoires pour les nombres, facultatifs pour `date` ; `enum` nomme une énumération du module ; `unit` est un libellé.
+- Le nom suit `^[a-z][A-Za-z0-9]*$`. `label`, `type` et `default` sont obligatoires ; `description` s'adresse à l'administrateur. `min` et `max` sont obligatoires pour les nombres, facultatifs pour `date`. `enum` nomme une énumération du module ; `unit` est un libellé.
 - Depuis un autre module : `conges:seuilValidationDrh`, avec `dependsOn` et `uses: ["settings.seuilValidationDrh"]`, contrôlés comme une règle (`validateur.js`:996-1005).
-- Droits, dans `roles.json` du **même** module : `"drh": { …, "settings": { "seuilValidationDrh": "write" } }`. `read` montre la valeur sans la modifier. Les expressions lisent toujours la valeur. Un rôle d'application en hérite par `includes`.
+- Droit, dans `roles.json` du **même** module : `"drh": { …, "settings": { "seuilValidationDrh": "write" } }`. Un rôle d'application en hérite par `includes`.
 
 ## 6. Usage
 
-**Opérateur.** `{ "setting": "nom" | "module:nom" }`, un texte littéral, sinon `arite-operateur` (`validateur.js`:473). Opérateur spécial à côté de `rule` (`operateurs.js`:229) ; `parcourirExpression` le signale par un type `parametre` (validateur, renommage, références).
+**Opérateur.** `{ "setting": "nom" | "module:nom" }`. L'argument est un texte écrit en clair, sinon `arite-operateur` (`validateur.js`:473). C'est un opérateur spécial à côté de `rule` (`operateurs.js`:229). `parcourirExpression` le signale par un type `parametre`, que lisent le validateur, le renommage et les références.
 
-**Évaluation.** Entrée de contexte `parametresApplicatifs: { "module:nom": valeur }` dans les deux évaluateurs (`environnement`, `evaluation.js`:479-504 ; record `Contexte`, `Contexte.java`:20-21), remplie par `contexte()` (`moteur.js`:338-350). Nom absent : `ErreurEvaluation` `parametre-applicatif-inconnu`. Qualification par `reecritures` (`resolution.js`:67). L'opérateur entre dans `TRADUISIBLES` et `CONSTANTS` des deux côtés, sinon un filtre qui l'emploie serait `filtre-non-traduisible` (`spring-react.md`:207).
+**Évaluation.** Les deux évaluateurs reçoivent une entrée de contexte `parametresApplicatifs: { "module:nom": valeur }` (`environnement`, `evaluation.js`:479 ; `Contexte.java`:20-21), remplie par `contexte()` (`moteur.js`:339-350). Un nom absent lève `ErreurEvaluation` `parametre-applicatif-inconnu`. La qualification passe par `reecritures` (`resolution.js`:67). L'opérateur entre dans `TRADUISIBLES` et `CONSTANTS`, des deux côtés (`SousEnsembleTraduisible.java`:16-21) ; il est donc admis dans le `filter` d'un client, comme `currentUser` (décision 2).
 
-**Vecteurs** (`tests/vecteurs/README.md`:28) : lecture, seuil de part et d'autre, passage en paramètre de règle, nom absent (erreur), argument non littéral (refus) dans `expressions.json` ; valeur liée avant la requête dans `filtres.json`.
+**Vecteurs** (`tests/vecteurs/README.md`:28) : lecture, seuil de part et d'autre, passage en paramètre de règle, nom absent (erreur), argument non littéral (refus), dans `expressions.json`. Dans `filtres.json` : `{ ">=": [{ "var": "soumiseLe" }, { "setting": "debutCampagne" }] }`, avec la valeur liée avant la requête.
 
 | Lieu | Admis | Raison |
 |---|---|---|
-| `when` de transition, d'étape, d'abonnement, d'affichage ; règles `condition`, `validation`, `computation` ; `defaultExpr` ; contrainte `expr` ; `with` | oui | évalués en service ; `with` évalué (`moteur.js`:376, 482) |
-| Règle `filter` d'écran, de liste, de `forEach` | oui | l'empreinte du minuteur ne porte que le nom de la règle (`resolution.js`:350) |
-| Filtres de rôle (`roles.schema.json`:73) et règles qu'ils appellent, même indirectement | **non** (`parametre-applicatif-dans-les-droits`) | droits lisibles dans le modèle seul |
-| `schedule` d'un `job` | **non**, pas de `timers/2` | empreinte réinitialisée quand elle change (`modele-resolu.md`:401) ; le schéma refuse déjà un objet |
-| `timeout`, délai d'escalade | **non** | chaîne ISO (`workflow.schema.json`:180) ; recalcul des relances (`workflow.js`:499-508) |
+| `when` de transition, d'étape, d'abonnement, d'affichage ; règles `condition`, `validation`, `computation` ; `defaultExpr` ; contrainte `expr` ; `with` | oui | évalués en service (`moteur.js`:376, 482) |
+| Règle `filter` d'écran, de liste, de `forEach` | oui | l'empreinte ne porte que le nom de la règle (`resolution.js`:350) |
+| Filtres de rôle (`roles.schema.json`:73) et règles qu'ils appellent | **non** (`parametre-applicatif-dans-les-droits`) | des droits lisibles dans le modèle seul |
+| `schedule` d'un `job` | **non**, pas de `timers/2` | le schéma n'admet ni expression ni `{ setting }` dans une périodicité : clés fermées, valeurs sous motif (`job.schema.json`, `$defs.schedule`) |
+| `timeout`, délai d'escalade | **non** | une chaîne ISO (`workflow.schema.json`:180) ; un délai raccourci rattraperait d'un coup les relances (`workflow.js`:499-508) |
 | `min`, `max`, `maxLength` d'attribut | **non** | publiés dans l'OpenAPI (`openapi.js`:41-44) ; une contrainte `expr` suffit |
-| `quorum` | sans objet | `all`/`any` (`workflow.schema.json`:155) |
-| Modèles de notification | non, ici | lisent l'enregistrement et trois variables du moteur (`execution.md`:434) |
+| Modèles de notification | non, ici | ils ne lisent que l'enregistrement et trois variables (`execution.md`:434) |
 
-Délai variable : un `job` quotidien filtré par `{ ">": [{ "daysBetween": [{ "var": "soumiseLe" }, { "today": [] }] }, { "setting": "delaiRelance" }] }` suit la valeur sans toucher à l'empreinte.
+## 7. Portée, moment, stockage
 
-## 7. Portée, moment, stockage, audit
-
-- **Valeur unique.** Une valeur par structure (après le chantier 4) ajouterait une dimension à la valeur stockée, sans changer l'opérateur.
-- **Lue à l'évaluation, jamais figée** : une garde voit la valeur courante (`workflow.js`:59) ; une étape la lit à son ouverture (`workflow.js`:316), donc en séquentiel les étapes non ouvertes d'un circuit en cours voient la nouvelle valeur ; un abonnement la lit à la livraison (`evenements.js`:146). `execution.md` le dira.
-- **Stockage** : une ligne par paramètre modifié (`module`, `nom`, `valeur`, `version`, `modifie_par`, `modifie_le`), absente tant que le défaut s'applique ; « revenir au défaut » l'efface. **Journal** : une ligne par changement (qui, quand, ancienne et nouvelle valeur). C'est le premier journal d'écriture : l'audit ne garde que le dernier auteur (`execution.md`:55).
+- **Valeur unique.** Une valeur par structure ajouterait une dimension au stockage sans changer l'opérateur.
+- **Lue à l'évaluation, jamais figée.** Une garde voit la valeur courante (`workflow.js`:59). Une étape la lit à son ouverture (`workflow.js`:316). Un abonnement la lit à la livraison (`evenements.js`:143-146). Dans une cible, l'unité est **une lecture par transaction** : requête, réaction livrée, exécution d'un minuteur, passage des échéances d'un circuit. La référence, qui reconstruit son contexte à chaque évaluation (`moteur.js`:339-350) et ne s'exécute que sur un fil, s'y conforme.
+- **Validation.** `setting` n'est pas un membre. Il n'entre donc pas dans « les membres qu'il cite » (`execution.md`:193), et `CITES` l'ignore pour l'étape d'un assistant (l. 454) sans passer à `null`. Une règle qui appelle une règle reste évaluée à chaque écriture.
+- **Stockage.** Une ligne par paramètre, créée au premier changement et jamais effacée : `module`, `nom`, `valeur`, `est_defaut`, `version`, `modifie_par`, `modifie_le`. Revenir au défaut met `est_defaut` à vrai et incrémente la version. Sans ligne, `_version` vaut 0. **Journal** : une ligne par changement effectif (qui, quand, ancienne et nouvelle valeur, retour au défaut). C'est le premier journal d'écriture, car l'audit ne garde que le dernier auteur (`execution.md`:55).
+- `execution.md` dira ces quatre points.
 
 ## 8. Modèle résolu, API, client, `spring-react`
 
-**Modèle résolu.** Rubrique `settings` (`{ "module:nom": { module, label, description, type, default, min?, max?, enum?, unit? } }`) après `subscriptions`, avec les primitives ; `capacitesRequises` ajoute `settings/1` si elle n'est pas vide (donc `/2`). Droits dans `moduleRoles`, expressions qualifiées. À tenir : `RUBRIQUES` (`moteur.js`:29-31), `CAPACITES` (`primitives.js`:278), `RUBRIQUES_2` (`ChargeurModele.java`:111), `Modele.CAPACITES`, `modele-resolu.md`.
+**Modèle résolu.** Une rubrique `settings` (`{ "module:nom": { module, label, description, type, default, min?, max?, enum?, unit? } }`) se place après `subscriptions`, avec les primitives. `capacitesRequises` y ajoute `settings/1` si elle n'est pas vide, d'où `/2`. Les droits vont dans `moduleRoles`. À tenir : `RUBRIQUES`, `CAPACITES_D_EXECUTION`, `RUBRIQUES_2`, `Modele.CAPACITES` et `modele-resolu.md`.
 
-**Contrat d'API.** Routes présentes seulement si le modèle déclare des paramètres (sinon `404` « chemin inconnu », OpenAPI d'un `/1` inchangée).
+**Contrat d'API.** Les routes, la clé de `/api/meta/app` et les chemins de l'OpenAPI n'existent que si le modèle déclare des paramètres (sinon `404` « chemin inconnu », clé absente, OpenAPI d'un `/1` inchangée).
 
 | Route | Effet |
 |---|---|
-| `GET /api/settings` | paramètres lisibles : définition, valeur, `isDefault`, `editable`, `_version` |
-| `PUT /api/settings/{module}/{nom}` `{ value, _version }` | `403` sans `write` ; `404` inconnu ou illisible ; `422` type ou bornes ; `409` `conflict` (verrouillage des enregistrements, `contrat-api.md`:182) |
-| `DELETE /api/settings/{module}/{nom}` | retour au défaut |
-| `GET …/history` | journal paginé, auteurs en `{ login, label }` |
+| `GET /api/settings` | tous les paramètres, pour tout utilisateur connecté : définition, valeur, `isDefault`, `editable`, `_version` |
+| `PUT /api/settings/{module}/{nom}` `{ value, _version }` | modifie la valeur |
+| `DELETE /api/settings/{module}/{nom}` `{ _version }` | revient au défaut |
+| `GET /api/settings/{module}/{nom}/history` | journal de ce paramètre, paginé, auteurs en `{ login, label }` ; exige `write` (`403`) |
 
-`/api/meta/app` gagne `settings` ; l'OpenAPI ses chemins ; `POST /api/essai/reinitialiser` (`contrat-api.md`:419) accepte `settings: { "module:nom": valeur }`, contrôlé comme un `PUT`, et vide valeurs et journal.
+**Ordre des contrôles en écriture**, calqué sur `contrat-api.md`:180-185 :
+1. paramètre inconnu (`404`) ;
+2. corps qui n'est pas un objet (`400`) ;
+3. droit `write` absent (`403`) ;
+4. `_version` qui ne correspond plus (`409`, `conflict`). La ligne est verrouillée dès le contrôle 3 : `INSERT … ON CONFLICT DO NOTHING`, puis `SELECT … FOR UPDATE`. De deux premiers `PUT` simultanés, le second rend `409`, jamais `500` ;
+5. type, bornes ou code (`422`).
 
-**Client web.** Page générique `/parametres` à côté de `/taches` (`App.tsx`:161), visible si `/api/meta/app` sert un paramètre : formulaire selon type et bornes, journal. Le client n'évalue aucune expression.
+Une valeur et un `isDefault` inchangés rendent `200` sans écriture ni journal.
 
-**`spring-react`.** Tables `defar_parametre` et `defar_parametre_journal` à la version suivante de `VERSION_SYSTEME`. **Pas de cache** : valeurs lues une fois par action, dans sa transaction, comme l'annuaire (`contrat-api.md`:23) ; cohérence entre instances sans invalidation. Écriture : `SELECT … FOR UPDATE`, bornes, journal, dans la même transaction.
+`/api/meta/app` gagne `settings`, la liste des paramètres que l'utilisateur peut modifier ; elle décide de l'entrée de menu. `POST /api/essai/reinitialiser` (`contrat-api.md`:419) accepte `settings: { "module:nom": valeur }`, contrôlé comme un `PUT`, et vide les valeurs et le journal.
+
+**Client web.** Page générique `/parametres` à côté de `/taches` (`App.tsx`:161), visible si `settings` n'est pas vide : formulaire selon le type et les bornes, journal. Le client n'évalue aucune expression.
+
+**`spring-react`.** Tables `defar_parametre` et `defar_parametre_journal`, à la version suivante de `VERSION_SYSTEME`. **Pas de cache** : la valeur est lue une fois par transaction (section 7), comme l'annuaire (`contrat-api.md`:23), ce qui garde la cohérence entre instances sans invalidation.
 
 ## 9. Capacité
 
-- **Descripteur** (`CAPACITES_DU_NOYAU`) : « Paramètres applicatifs », `level: "default"`, `execution: ["settings/1"]`, `requires: []`, `exploitation` : « Les valeurs modifiées en service sont gardées en base, journalisées, et survivent aux mises à jour du modèle » ; usage : `settings.json` non vide ou opérateur `setting`.
-- **Relevé** : paramètre jamais lu ; qu'aucun rôle n'écrit ; qu'aucun scénario n'exerce hors de son défaut.
+- **Descripteur** (`CAPACITES_DU_NOYAU`, forme de `conception-capacites.md`:99-105) : `label` « Paramètres applicatifs » ; `level: "default"` ; `description` « Des valeurs du modèle qu'un rôle change en service, sans refabrication » ; `execution: ["settings/1"]` ; `requires: []`. `exploitation` contient deux phrases : « Les valeurs modifiées sont gardées en base et journalisées ; elles survivent aux mises à jour du modèle, sauf renommage non tracé ou valeur devenue invalide, qui revient au défaut. » et « Les valeurs sont lisibles par tout utilisateur connecté. » Usage : `settings.json` non vide ou opérateur `setting`.
+- **Relevé** : une rubrique `releve.parametresApplicatifs` (`[{ parametre, lu, modifiablePar, exerce }]`) étend la décision 4 des capacités (`conception-capacites.md`:132-139). Elle signale un paramètre jamais lu, qu'aucun rôle n'écrit, ou qu'aucun scénario n'exerce hors de son défaut.
 - **Désactivation** : tout usage donne `capacite-non-activee`. **Différé** : rien à inscrire (section 3).
 
 ## 10. Outillage
@@ -144,76 +151,93 @@ Délai variable : un `job` quotidien filtré par `{ ">": [{ "daysBetween": [{ "v
 | Code | Gravité | Quand |
 |---|---|---|
 | (schéma) | erreur | forme, nombre sans bornes, `default` du mauvais type |
-| `parametre-applicatif-hors-bornes` | erreur | `min > max`, défaut ou valeur de scénario hors bornes |
-| `reference-inconnue` (existant) | erreur | `setting`, droit de rôle ou `enum` vers un nom absent (comme `hasRole`, `validateur-execution.js`:92) |
+| `parametre-applicatif-hors-bornes` | erreur | `min > max`, défaut hors bornes, valeur hors bornes dans les `settings` d'un scénario ou dans une étape **sans** `refused` |
+| `parametre-applicatif-type-incompatible` | erreur | `setting` comparé (`==`, `<`, `in`…) à un littéral, ou à une `var` d'un attribut typé, de nature différente |
+| `reference-inconnue` (existant) | erreur | `setting`, droit de rôle ou `enum` vers un nom absent (`validateur-execution.js`:92) |
 | `dependance-non-declaree`, `absent-de-uses` (existants) | erreur, avertissement | `module:nom` (`validateur.js`:996-1000) |
 | `parametre-applicatif-non-exporte` | erreur | comme `regle-non-exportee` (l. 1005) |
 | `parametre-applicatif-dans-les-droits` | erreur | `setting` atteint depuis un filtre de rôle |
 
-**Renommage.** Sorte `settings` dans `REFERENCES_NOYAU` (`references.js`:37) et `sorteDeFichier` ; motifs `/settings/*`, `/roles/*/settings/*`, `/exports/settings/*`, `/scenarios/*/settings/*` ; le signal `parametre` couvre toutes les expressions déclarées (noyau et types) ; genre `parametre` dans `renommer` (`edition.js`:291) et la trace (`renommages.js`:17).
+**Renommage.** Une sorte `settings` entre dans `REFERENCES_NOYAU` (`references.js`:37) et `sorteDeFichier`, avec les motifs `/settings/*`, `/roles/*/settings/*`, `/exports/settings/*` et `/scenarios/*/settings/*`. Le signal `parametre` couvre toutes les expressions. Le genre `parametre` entre dans `renommer` (`edition.js`:291) et dans la trace (`fabrication/renommages.js`:17).
 
-**Comparaison.** `COMPARATEURS.settings` (`comparaison.js`:264), `GENRES` (l. 32), `decrireLieu` (`lieux.js`:234) : « paramètre … ajouté (10, de 1 à 60) », « valeur par défaut passée de 10 à 15 », « bornes resserrées », « la DRH peut désormais le modifier ».
+**Comparaison.** `COMPARATEURS.settings` (`comparaison.js`:264), `GENRES` (l. 32) et `decrireLieu` (`lieux.js`:234) produisent des phrases comme « paramètre … ajouté (10, de 1 à 60) », « défaut passé de 10 à 15 », « la DRH peut désormais le modifier ».
 
-**Assistant.** `ajouterParametre`, `modifierParametre`, `supprimerParametre` (refusée tant qu'une expression le lit), `accorderParametre`, `retirerParametre` dans `PARAMETRES`/`OBLIGATOIRES` (`outils.js`:29, 80) ; `exporter` (`edition.js`:378) accepte le genre ; `resumerProjet` les liste.
+**Assistant.** `ajouterParametre`, `modifierParametre`, `supprimerParametre` (refusée tant qu'une expression le lit), `accorderParametre` et `retirerParametre` entrent dans `PARAMETRES` et `OBLIGATOIRES` (`outils.js`:29, 80). `exporter` (`edition.js`:378) accepte le genre.
 
-**Studio** (après le 14) : entrée « Paramètres » sous « Modèle » (`interface.js`:55-59), paramètres lus dans la fiche des règles, colonne dans la matrice des droits, page dans l'aperçu ; lisible sur le projet d'épreuve du 14.
+**Studio** (après le 14) : une entrée « Paramètres » sous « Modèle » (`interface.js`:55-59) et une colonne dans la matrice des droits.
 
 ## 11. Chaîne
 
-- **Scénarios** : `settings: { nom: valeur }` au niveau du scénario, comme `services` (`scenarios.schema.json`:71-77), appliqué à la réinitialisation ; étape `{ "as": "drh", "setting": "seuilValidationDrh", "value": 15 }` jouée par l'API, avec `refused` (`forbidden`, `range`, `conflict`, l. 184) ; `covers` admet `settings.<nom>` (l. 61). Le jeu d'essai part des défauts.
-- **Contrôles dérivés**, famille `parametres-applicatifs` : matrice persona × paramètre ; refus à borne − 1, borne + 1 et mauvais type ; relecture, journal, retour au défaut ; accord avec la référence. Vérifiés par mutation (droit retiré, borne élargie dans le transport, journal non écrit).
-- **Bon** : section « Paramètres applicatifs » sur le modèle de `decrirePrimitives` (`bon-primitives.js`:83) : libellé, type, bornes, **défaut livré**, **rôles qui le modifient**, valeurs jouées ; relevé repris. « Hors du champ » (`chaine.js`:31-38) : valeurs comprises dans les bornes non jouées ; libellés qui recopient une valeur.
+- **Scénarios.** Un scénario peut porter `settings: { nom: valeur }`, comme `services` (`scenarios.schema.json`:71-77), appliqué à la réinitialisation. Une étape `{ "as": "drh", "setting": "seuilValidationDrh", "value": 15 }` se joue par l'API, avec `refused` (`forbidden`, `range`, `conflict`, l. 184). `covers` admet `settings.<nom>` (l. 61). Le jeu d'essai part des défauts.
+- **Contrôles dérivés**, famille `parametres-applicatifs` :
+  - matrice persona × paramètre ;
+  - refus à borne − 1, à borne + 1 et sur un mauvais type ;
+  - relecture, journal, retour au défaut et `_version` ;
+  - **effet** : chaque paramètre lu par un `when` d'affichage ou de transition, ou par le filtre d'une liste d'écran, est posé à son `min` puis à son `max`, et `_allowed` ou la liste sont comparés à la référence.
+
+  Chaque contrôle est vérifié par mutation : droit retiré, borne élargie, journal non écrit, opérateur qui lit le défaut.
+- **Bon.** Une section « Paramètres applicatifs » sur le modèle de `decrirePrimitives` (`bon-primitives.js`:83) donne le libellé, le type, les bornes, le **défaut livré**, les **rôles qui le modifient** et les valeurs jouées ; elle reprend le relevé et dit que les valeurs sont lisibles par tous. Une réserve s'ajoute si un paramètre est lu par une validation : « l'abaisser peut bloquer l'écriture d'enregistrements existants ». « Hors du champ » (`chaine.js`:31-38) reçoit quatre lignes : valeurs non jouées ; effet d'une valeur changée sur une étape, une validation, un abonnement ou un minuteur, vérifié par les seuls scénarios ; comparaisons de natures différentes non détectées ; libellés qui recopient une valeur.
 
 ## 12. Migration (chantier 8)
 
-**Fait ici.** Insertion sans écrasement : une valeur modifiée survit à une nouvelle version, comme les données de référence installées une fois (`spring-react.md`:540-546). `Migration.java` compare les rubriques `settings` : défaut changé en « À SAVOIR » (l. 38-40) ; retrait et type changé en « À DÉCIDER », comme une colonne (l. 32) ; bornes resserrées : `VerificationDeLaBase` refuse de démarrer tant qu'une valeur stockée en sort, la migration proposant en commentaire le retour au défaut ; renommage tracé : `UPDATE` de la clé par `Correspondance.java`.
-**Reste au chantier 8** : porter ces décisions hors du code de la cible. **Risque** : la trace vit sous `.defar/`, ignoré par git (`.gitignore`:11) ; sans elle, un renommage devient retrait plus ajout, et la valeur en service se perd au « À DÉCIDER ».
+**Fait ici.** L'insertion se fait sans écrasement : une valeur modifiée survit à une nouvelle version (`spring-react.md`:540-546). `Migration.java` compare les rubriques `settings`. Il ne produit **aucun « À DÉCIDER »** : un défaut changé, un paramètre retiré (ligne gardée, ignorée) ou une valeur devenue invalide (décision 9) donnent un « À SAVOIR » (l. 38-40). Un renommage tracé produit un `UPDATE` de la clé par `Correspondance.java`.
+
+**Reste au chantier 8** : porter ces décisions hors du code de la cible. **Risque** : la trace vit sous `.defar/`, que git ignore (`.gitignore`:11). Sans elle, un renommage devient un retrait plus un ajout, et la valeur en service revient au défaut.
 
 ## 13. Seuils des applications de référence
 
-Rien n'est modifié par ce chantier ; `gestion-salles` reste en `/1`, valide et inchangé.
+Ce chantier ne modifie que `conges`. `gestion-salles` et `suivi-achats` restent en `/1`, avec leurs candidats laissés tels quels : 50 et 20 participants (`reserver-salle/workflow.json`:69) ; les montants de `demander-achat/workflow.json`:98, 115, 120 ; le 1 000 000 écrit deux fois (`demander-achat/rules.json`:113, 127).
 
-| Valeur | Où | Devient |
-|---|---|---|
-| 50 et 20 participants | `reserver-salle/workflow.json`:69 ; `gerer-salles/subscriptions.json`:8 | candidats, laissés tels quels |
-| 500 000, 2 000 000, 5 000 000 | `demander-achat/workflow.json`:98, 115, 120 | candidats (déjà règle à paramètre) |
-| 1 000 000, écrit deux fois | `demander-achat/rules.json`:113, 127 | candidat : supprime le doublon |
-| 5 jours ouvrés ; 5 000 000 | `demander-achat/rules.json`:64 ; `suivre-budget/subscriptions.json`:14 | candidats |
-| **10 jours ouvrés** | `conges/.../saisir-demandes/workflow.json`:115-121 | **démonstrateur** (déjà `/2`) |
-| P2D, P3D ; `daily 02:00`, `weekly` | workflows ; `classement.json`:6-8, `rappel.json`:6 | non (décision 4) |
-
-**Démonstrateur** (étape 4) : la section 5, le `when` de la section 4, le droit de la DRH ; deux scénarios ajoutés (la DRH abaisse le seuil et une demande de 9 jours passe par elle ; un agent essaie et reçoit `forbidden`), sans toucher aux existants. **Textes qui recopient un seuil** (`conges/.../roles.json`:58, `gestion-salles/.../roles.json`:29) : ils deviennent faux sans signal ; l'assistant ne recopie pas une valeur paramétrée, le bon le dit.
+**Démonstrateur** (étape 4) : le seuil de 10 jours ouvrés (`conges/.../saisir-demandes/workflow.json`:115-121), le droit de la DRH, et deux scénarios ajoutés. Dans le premier, la DRH abaisse le seuil, et une demande de 9 jours passe par elle. Dans le second, un agent essaie et reçoit `forbidden`. Les textes qui recopient un seuil (`conges/.../roles.json`:58) deviennent faux sans signal ; le bon le dit.
 
 ## 14. Compatibilité et ordre de réalisation
 
-**Compatibilité.** Sans `settings.json`, modèle résolu identique octet pour octet (`gestion-salles`, `suivi-achats` en `/1` ; `epreuve-primitives` en `/2`) ; routes, OpenAPI et coquille inchangées ; seul le bon de `conges` change, au démonstrateur ; zéro anomalie sur les quatre projets.
+**Compatibilité.** Sans `settings.json`, le modèle résolu est identique octet pour octet (`gestion-salles`, `suivi-achats` en `/1` ; `epreuve-primitives` en `/2`) ; routes, méta, OpenAPI et coquille sont inchangées ; zéro anomalie sur les quatre projets.
 
-**Ordre**, après l'étape 6 des primitives (faite), les capacités (rang 2), les chantiers 14 et 13 (rang 3) et le découpage de `controles.js` (rang 4) :
+**Ordre** (décision 10). Chaque étape sort avec une CI verte. La CI fabrique `conges` sur `spring-react` (`ci.yml`:138), et le socle refuse une capacité qu'il ne connaît pas (`ChargeurModele.java`:74-78). Le socle précède donc le démonstrateur, comme pour les primitives (étape 6, puis 7).
 
-1. **Spécification et validation** : `metamodele.md`, `schemas.md`, `validateur.md` ; schéma, `exports.settings`, `roles.settings` et cas ; `validateur-parametres.js`, opérateur, signal, descripteur, relevé. Sortie : mutations, une anomalie par cas.
-2. **Évaluateur, résolution, référence** : contexte, vecteurs, rubrique, `settings/1`, routes, journal, réinitialisation, scénarios. Sortie : vecteurs verts, `/1` identique.
-3. **Chaîne** : famille par mutation, section du bon, « Hors du champ ». Sortie : verdicts inchangés.
-4. **Démonstrateur `conges`**, modèles embarqués régénérés.
-5. **`spring-react`** : tables, opérateur Java, routes, migration. Sortie : rang 2 conforme sur `conges` ; une valeur changée survit à une montée de version.
-6. **Client web** : `/parametres` (vitest, Playwright).
-7. **Outillage et documents** : renommage (et `hasRole` si confirmé), comparaison, assistant, studio ; `edition.md`, `assistant.md`, `studio.md`, `orientation.md`:121, `conception-primitives.md`:889, `conception-capacites.md`:70 et :217.
+1. **Spécification, validation et référence, en un commit** : `metamodele.md`, `schemas.md`, `validateur.md`, `execution.md`, `contrat-api.md` ; schéma, `exports.settings`, `roles.settings` ; validateur, opérateur, signal, descripteur, relevé ; contexte, vecteurs, rubrique, routes, journal, réinitialisation, scénarios. Sortie : une anomalie par mutation, vecteurs verts, `/1` identique.
+2. **Chaîne** : famille par mutation, section du bon, « Hors du champ ». Sortie : verdicts inchangés.
+3. **`spring-react`** : tables, opérateur Java, routes, migration, essayés sur un modèle de test du socle ; `cibles/spring-react/AVANCEMENT.md`. Sortie : vecteurs et tests du socle verts.
+4. **Démonstrateur `conges`**, modèles embarqués régénérés. Sortie : rang 2 conforme sur `reference` et sur `spring-react` ; une valeur changée survit à une montée de version.
+5. **Client web** : `/parametres` (vitest, Playwright) ; `clients/web/AVANCEMENT.md`.
+6. **Outillage et documents** : renommage (et `hasRole` si le test le confirme), comparaison, assistant, studio ; `edition.md`, `assistant.md`, `studio.md`, `orientation.md`:121, `conception-primitives.md`:889, `conception-capacites.md`:70 et :217.
 
 ## 15. Tests attendus
 
-- **Schéma** : valides (entier borné, `enum`, `date` sans bornes) ; invalides (nombre sans `min`, `text`, `duration`, nom mal formé, `default` absent).
-- **Validateur**, par mutation de gestion-salles, une anomalie par cas : défaut hors bornes ; `setting` inconnu ; `setting` dans un filtre de rôle, puis via une règle appelée ; paramètre non exporté lu d'un autre module ; droit vers un paramètre absent ; argument non littéral ; `activations.settings: false` avec un usage.
-- **Vecteurs** de la section 6, par les deux évaluateurs.
-- **Référence** : droits `read`, `write`, absent ; `422` aux bornes ; `409` concurrent ; journal ; retour au défaut ; étape ouverte après un changement ; réinitialisation.
-- **Résolution** : `/1` identique sans paramètre, `/2` avec `settings/1` sinon, qualification.
-- **Édition** : renommage dans expressions, `roles.json`, `exports`, scénarios ; phrases ; refus de supprimer un paramètre lu.
-- **`spring-react`** : filtre avec valeur liée ; deux instances ; migration (défaut changé, bornes resserrées qui bloquent le démarrage, renommage tracé).
+- **Schéma** : cas valides (entier borné, `enum`, `date` sans bornes) ; cas invalides (nombre sans `min`, `text`, `duration`, nom mal formé, `default` absent).
+- **Validateur**, par mutation de gestion-salles, une anomalie par cas : défaut hors bornes ; `setting` inconnu ; `setting` comparé à un littéral d'une autre nature ; `setting` dans un filtre de rôle, puis à travers une règle appelée ; paramètre non exporté ; droit vers un paramètre absent ; argument non littéral ; `activations.settings: false` avec un usage ; étape `refused: range` acceptée.
+- **Référence** :
+  - droits `write` et absent ;
+  - `422` aux bornes ;
+  - `409` sur un `_version` périmé, y compris pour `DELETE` ;
+  - journal et retour au défaut ;
+  - étape ouverte après un changement ;
+  - seuil abaissé : la modification d'un membre cité est refusée en `422`, celle d'un membre non cité passe ;
+  - réinitialisation.
+- **Résolution** : `/1` identique sans paramètre ; sinon `/2` avec `settings/1` ; qualification.
+- **Édition** : renommage dans les expressions, `roles.json`, `exports` et scénarios ; refus de supprimer un paramètre lu.
+- **`spring-react`** :
+  - filtre avec valeur liée ;
+  - deux premiers `PUT` simultanés (`409`) ;
+  - deux instances ;
+  - valeur changée entre deux réactions d'un même lot ;
+  - migration : défaut changé, bornes resserrées (retour au défaut journalisé), renommage tracé.
 
 ## 16. Hors champ et points douteux
 
-**Hors champ** : valeur par structure (après le 4) ; date d'effet et historique servi aux expressions ; valeur figée par demande ; paramètre dans les droits, une périodicité, un délai d'étape, une borne d'attribut ou un modèle de notification ; types `text`, `duration`, référence ; transport des valeurs entre environnements ; `dotnet-react`, en pause.
+**Hors champ** :
+- valeur par structure ;
+- date d'effet ;
+- valeur figée par demande ;
+- délai variable et opérateur `addDays` (à proposer à part, traduisible, avec ses vecteurs) ;
+- paramètre dans les droits, une périodicité, un délai d'étape, une borne d'attribut ou un modèle de notification ;
+- valeurs confidentielles ;
+- types `text`, `duration` et référence ;
+- transport des valeurs entre environnements ;
+- `dotnet-react`, en pause.
 
 **Points douteux** :
 - Pas de cache dans `spring-react` : à mesurer au rang de charge (chantier 10).
-- Refuser de démarrer sur des bornes resserrées est sévère ; l'alternative est le retour automatique au défaut, journalisé « Système ».
-- La page générique échappe à l'accès par fonctionnalité, comme `/taches` ; un menu « Administration » unique demanderait une entrée de menu générique.
-- Le refus transitif dans les droits suppose de suivre les règles appelées depuis un filtre de rôle, `with` compris ; parcours à confirmer à l'étape 1.
+- Le refus transitif dans les droits suppose de suivre les règles appelées depuis un filtre de rôle, `with` compris. Ce parcours sera confirmé à l'étape 1.
+- Le contrôle de type ne voit que les cas simples. Une comparaison à travers une règle ou un calcul reste silencieuse.
