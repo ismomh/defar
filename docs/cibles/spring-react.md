@@ -279,7 +279,9 @@ et `demarrer` (rend `{ url, journal, arreter }`). L'assemblage :
 4. copie les îlots Java des modules (`<module>/implementations/spring-react/*.java`) selon leur paquetage,
    qui doit être sous `defar.ilots` ;
 5. joint l'interface web construite (`clients/web/dist`) dans `static/` : elle est servie à la racine, et
-   tout chemin sans extension hors de `/api/` rend `index.html` ;
+   tout chemin sans extension hors de `/api/` rend `index.html`, un fichier absent répond `404`, sauf
+   `/favicon.ico` qui répond `204` sans contenu quand l'interface n'a pas d'icône (`docs/contrat-api.md`,
+   « Authentification » ; `ControleurApi.icone`, sans authentification en production) ;
 6. écrit la migration de la version (« Migrations », renommages tracés compris) et `fabrication.json` (version
    du socle, îlots, migration écrite, décisions en attente de tout l'historique, renommages, remarques « À SAVOIR »).
 

@@ -84,15 +84,9 @@ final class Approbations {
                 lignes -> lignes.next() ? approbation(lignes) : null, Identifiants.uuid(id));
     }
 
-    /**
-     * Tous les circuits ouverts, dans l'ordre d'ouverture.
-     *
-     * @param pourModifier verrouillés jusqu'à la fin de la transaction ; ceux qu'une autre transaction
-     *                     tient déjà sont laissés pour le passage suivant
-     */
-    List<Approbation> toutesOuvertes(boolean pourModifier) {
-        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " ORDER BY \"rang\""
-                + (pourModifier ? " FOR UPDATE SKIP LOCKED" : ""), (ligne, n) -> approbation(ligne));
+    /** Tous les circuits ouverts, dans l'ordre d'ouverture, sans verrou (lecture). */
+    List<Approbation> toutesOuvertes() {
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " ORDER BY \"rang\"", (ligne, n) -> approbation(ligne));
     }
 
     /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? */

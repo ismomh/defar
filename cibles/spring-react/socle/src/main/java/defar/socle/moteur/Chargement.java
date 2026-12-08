@@ -106,7 +106,7 @@ public final class Chargement {
         for (EnAttente a : aCreer) {
             Map<String, Object> valeurs;
             try {
-                valeurs = valeursDeLigne(a.entite(), a.ligne(), aCreer, noms);
+                valeurs = valeursDeLigne(a.entite(), a.ligne(), a.id(), aCreer, noms);
             } catch (Probleme probleme) {
                 journal.accept("donnée de référence de « " + a.entite().ref() + " » laissée de côté : " + probleme.getMessage());
                 continue;
@@ -180,7 +180,7 @@ public final class Chargement {
             }
         }
         for (EnAttente a : attente) {
-            Map<String, Object> valeurs = valeursDeLigne(a.entite(), a.ligne(), attente, noms);
+            Map<String, Object> valeurs = valeursDeLigne(a.entite(), a.ligne(), a.id(), attente, noms);
             // Une ligne déjà chargée (même clé métier) est mise à jour : c'est ainsi que se rechargent les données de référence.
             Map<String, Object> existant = moteur.magasin.lire(a.entite(), a.id());
             if (existant != null) {
@@ -213,8 +213,12 @@ public final class Chargement {
         return Identifiants.deTexte(e.ref() + "/rang:" + rang);
     }
 
-    /** Valeurs d'une ligne : relations résolues ; composition : lignes des enfants, résolues de même. */
-    private Map<String, Object> valeursDeLigne(Entite e, Map<String, Object> ligne, List<EnAttente> attente, Map<String, Map<String, Object>> noms) {
+    /**
+     * Valeurs d'une ligne : relations résolues ; composition : lignes des enfants, résolues de même, chacune avec un
+     * identifiant déterministe dérivé de son parent, de la composition et de son rang (docs/execution.md,
+     * « Données » : les enregistrements des jeux de données ont un identifiant déterministe : le même à chaque réinitialisation).
+     */
+    private Map<String, Object> valeursDeLigne(Entite e, Map<String, Object> ligne, String id, List<EnAttente> attente, Map<String, Map<String, Object>> noms) {
         Map<String, Object> valeurs = new LinkedHashMap<>();
         for (Map.Entry<String, Object> donnee : ligne.entrySet()) {
             String nom = donnee.getKey();
@@ -225,13 +229,13 @@ public final class Chargement {
             if (m == null || m.cache()) {
                 throw Probleme.mauvaiseRequete("jeu de données : « " + nom + " » n'est ni un attribut ni une relation de « " + e.nom() + " »");
             }
-            valeurs.put(nom, valeurDeLigne(m, donnee.getValue(), attente, noms));
+            valeurs.put(nom, valeurDeLigne(m, donnee.getValue(), id, attente, noms));
         }
         return valeurs;
     }
 
     @SuppressWarnings("unchecked")
-    private Object valeurDeLigne(Membre m, Object v, List<EnAttente> attente, Map<String, Map<String, Object>> noms) {
+    private Object valeurDeLigne(Membre m, Object v, String parent, List<EnAttente> attente, Map<String, Map<String, Object>> noms) {
         if (!m.estRelation()) {
             return v;
         }
@@ -241,8 +245,13 @@ public final class Chargement {
             return liste != null ? liste.stream().map(x -> resoudre(cible, x, attente, noms)).toList() : resoudre(cible, v, attente, noms);
         }
         List<Object> enfants = new ArrayList<>();
+        int rang = 0;
         for (Object enfant : liste == null ? List.of() : liste) {
-            enfants.add(valeursDeLigne(cible, (Map<String, Object>) enfant, attente, noms));
+            String id = Identifiants.deTexte(parent + "#" + m.nom() + ":" + rang++);
+            Map<String, Object> valeurs = new LinkedHashMap<>();
+            valeurs.put(Magasin.ID, id);
+            valeurs.putAll(valeursDeLigne(cible, (Map<String, Object>) enfant, id, attente, noms));
+            enfants.add(valeurs);
         }
         return enfants;
     }

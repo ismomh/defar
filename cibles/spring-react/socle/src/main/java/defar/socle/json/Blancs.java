@@ -23,8 +23,8 @@ public final class Blancs {
     /** Ce caractère est-il un blanc pour la référence ? */
     public static boolean estBlanc(char c) {
         return switch (c) {
-            case '\t', '\n', '\u000B', '\f', '\r', ' ', ' ', ' ', ' ', ' ', ' ', ' ', '　', '﻿' -> true;
-            default -> c >= ' ' && c <= ' ';
+            case '\t', '\n', '\u000B', '\f', '\r', ' ', '\u00A0', '\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF' -> true;
+            default -> c >= '\u2000' && c <= '\u200A';
         };
     }
 

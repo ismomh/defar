@@ -43,7 +43,7 @@ Une table en mémoire par entité, plus des tables du système : `_approvals` (c
 
 Chaque opération est **tout ou rien** : le magasin tient un journal d'annulation, et toute erreur annule tout ce que l'opération a écrit (transactions imbriquées absorbées par la plus externe). Une cible obtient la même chose avec une transaction de base de données.
 
-Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution reçoivent `00000000-0000-4000-8000-<compteur>` ; ceux des jeux de données un identifiant **déterministe** (forme v5, dérivé de l'entité et du `_ref`, sinon de la clé métier sous sa forme canonique, sinon du rang). **Seul le caractère opaque des identifiants est garanti** ; les scénarios ne dépendent jamais de leur valeur.
+Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution reçoivent `00000000-0000-4000-8000-<compteur>` ; ceux des jeux de données un identifiant **déterministe** (forme v5, dérivé de l'entité et du `_ref`, sinon de la clé métier sous sa forme canonique, sinon du rang). Les lignes d'une composition décrites dans un jeu de données reçoivent elles aussi un identifiant **stable** : le même à chaque réinitialisation (la référence leur donne le compteur, remis à zéro par la réinitialisation ; `spring-react` le dérive du parent, de la composition et du rang). Un identifiant reçu dans une ligne par l'API n'est jamais repris pour en créer une. **Seul le caractère opaque des identifiants est garanti** ; les scénarios ne dépendent jamais de leur valeur.
 
 ### Comportements
 

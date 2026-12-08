@@ -386,10 +386,10 @@ async function apparierLesDonnees(paire, meta, tous) {
     }
   }
   // Lignes des compositions (sans clé ni `_ref`) : appariées par leur rang sous un parent apparié, lues sans
-  // contrôle de droits des deux côtés (`/api/essai/observer`, enregistrements liés dans l'ordre de création). Un
-  // parent qui a le même identifiant des deux côtés n'est pas dans `apparies` (rien à traduire) : ses lignes
-  // s'apparient aussi (sinon, celles d'un jeu d'essai dont la cible ne dérive pas les identifiants comme la
-  // référence restaient en écart, `lignes.N.id` de suivi-achats).
+  // contrôle de droits des deux côtés (`/api/essai/observer`, enregistrements liés dans l'ordre de création), y
+  // compris sous un parent qui a le même identifiant des deux côtés. L'appariement est gardé d'une réinitialisation
+  // à l'autre : il suppose que chaque serveur redonne les mêmes identifiants aux lignes (le socle Java les tirait au
+  // hasard à chaque réinitialisation, d'où l'ancien écart `lignes.N.id` de suivi-achats).
   for (const [ref, ids] of tous) {
     const compositions = Object.entries(meta.toutes[ref]?.members ?? {})
       .filter(([, m]) => m.kind === 'relation' && m.composition).map(([nom]) => nom);

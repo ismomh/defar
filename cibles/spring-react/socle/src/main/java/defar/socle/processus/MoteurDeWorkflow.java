@@ -348,7 +348,7 @@ final class MoteurDeWorkflow {
         if (login == null) {
             return liste;
         }
-        for (Approbation a : approbations.toutesOuvertes(false)) {
+        for (Approbation a : approbations.toutesOuvertes()) {
             Entite e = moteur.modele().entite(a.entite);
             Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
             if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME)) || !attend(session, a)) {

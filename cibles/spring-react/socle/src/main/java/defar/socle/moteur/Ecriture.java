@@ -35,7 +35,7 @@ public final class Ecriture {
 
     /** Valeur non reçue, ou valeur par défaut qui n'existe pas (le « undefined » du moteur de référence). */
     private static final Object ABSENT = new Object();
-    private static final Pattern TAILLE = Pattern.compile("^(\\d+(?:\\.\\d+)?)\\s*(B|KB|MB|GB)?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TAILLE = Pattern.compile("^(\\d+(?:\\.\\d+)?)[" + Blancs.CLASSE + "]*(B|KB|MB|GB)?$", Pattern.CASE_INSENSITIVE);
     private static final Map<String, Long> UNITES = Map.of("B", 1L, "KB", 1024L, "MB", 1024L * 1024, "GB", 1024L * 1024 * 1024);
 
     private final Moteur moteur;
@@ -397,7 +397,10 @@ public final class Ecriture {
                         existants.remove(id);
                     } else {
                         valeurs.put(m.inverse(), parent.get(Magasin.ID));
-                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, null));
+                        // Un identifiant reçu ne se garde que pour un jeu de données (chargement sans contrôle, identifiant
+                        // déterministe dérivé du parent par Chargement) : un client de l'API ne choisit jamais le sien.
+                        String impose = sansControle && id instanceof String texte ? texte : null;
+                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, impose));
                     }
                 } catch (Probleme probleme) {
                     if (!probleme.code().equals(Probleme.VALIDATION)) {

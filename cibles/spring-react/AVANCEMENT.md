@@ -1211,3 +1211,66 @@ référence »), README du gabarit.
   `node cibles/spring-react/outils/parcours-keycloak.mjs` (télécharge Keycloak depuis Maven Central, environ
   30 s) ; (2) un job « migrations de bout en bout » qui fabrique gestion-salles cinq fois avec un renommage
   accepté et vérifie V3 (RENAME), V5 (pas de RENAME, « À DÉCIDER ») et `--strict` (sortie 3).
+
+## Écarts relevés par la seconde cible, reportés sur le socle Java (8 décembre 2026)
+
+`dotnet-react` est en pause (décision du porteur) : rien n'a été touché sous `cibles/dotnet-react/`, ses outils
+n'ont pas été lancés ; son `AVANCEMENT.md` a seulement été lu (« Écarts de spécification », écarts 32, 42 à 47,
+53 à 58, défauts D23 à D27, « Reste à faire »). Travail commencé dans deux commits intermédiaires (`4eec01c`,
+`d7a9ef2`, coupés par une limite d'usage, non vérifiés), relu, vérifié et complété ici.
+
+### Fait et vérifié
+
+| Point | État avant | Correction | Preuve |
+|---|---|---|---|
+| `/favicon.ico` absent (écart 53) | `404` (Spring), qui fait échouer les parcours exigeant une console sans erreur | `204` sans contenu, sans authentification, si l'interface n'a pas d'icône ; sinon l'icône (`ControleurApi.icone`) ; tout autre fichier absent reste `404`, chemin sans extension → `index.html` | `ControleurApiTest.lIconeAbsenteRepond204SansContenu`, `SecuriteProductionTest.lIconeAbsenteRepond204SansJeton` |
+| Corps illisible avant la résolution (écart 42) | corps fait de blancs tenu pour absent ; `HEAD`/`OPTIONS` lus | corps lu avant tout, blancs → `400` « corps JSON illisible », même sur un chemin inconnu ou sans authentification | `ControleurApiTest.unCorpsIllisibleOuBlancVaut400AvantLaResolution` ; 6 sondes de plus dans `comparer-reference.mjs` |
+| Jeton sans `exp` (écart 56) | déjà refusé (défaut 4 de la relecture adverse de la mise en production) | — ; jetons forgés sondés comme `dotnet-react` (non signé, charge modifiée, signature vide, autre clé, confusion HMAC, `nbf` futur) | `DecodeurDeJetonsTest.unJetonSansDateDExpirationEstRefuse`, `SecuriteProductionTest.unJetonSansDateDExpirationEstRefuse`, `DecodeurDeJetonsTest.unJetonForgeOuPasEncoreValableEstRefuse` |
+| Attribut devenu unique (écart 58, D23) | garde `DO $defar$` + `CREATE UNIQUE INDEX` appliqués d'office | « À DÉCIDER » si l'index peut être refusé par les lignes existantes (colonne qui existait, ou index unique qui perd son filtre des vivants) ; en commentaire : retrait de l'index remplacé, garde avec la requête des doublons, index. D'office sur une colonne nouvelle ou un index restreint aux vivants | `MigrationTest.uneUniciteAjouteeAUnAttributExistantEstADeciderEtGardeeUneFoisDecommentee`, `…lUniciteRendueAToutesLesLignesParLeRetraitDeLaSuppressionLogiqueEstADecider`, `…uneUniciteSurUneColonneNouvelleOuRestreinteAuxVivantsSAppliqueDOffice` ; `spring-react.md`, tableau des migrations |
+| Décisions de tout l'historique au bon (écart 57, D27) | déjà fait (`decisionsEnAttente`, `cible.js`) ; réserve du bon par `chaine.js` ; `fabriquer.js --strict` sortie 3 | — | `tests/renommages-fabrication.test.js` (« les décisions en attente se lisent dans tout l'historique… ») ; `tests/fabrication.test.js` (réserve) |
+| Refus d'une migration non tranchée | déjà fait (callback Flyway `DecisionsEnAttente`, NFC et NFD) | règle écrite pour toute cible dans `docs/fabrication.md` (contrat des cibles) | `MigrationTest` (marque en forme décomposée, Flyway refuse d'appliquer) |
+| Mode essai sur un schéma de production (D25) | `DROP` du schéma à chaque démarrage, sans regarder | refus de démarrer si la base porte l'historique de Flyway (`spring.flyway.table`) ou `defar_migration` (`dotnet-react`) ; rien n'est effacé | `DemarrageEssaiTest` (3 tests) ; `spring-react.md`, « Migrations au démarrage » |
+| Blancs Unicode, `LignesSansDoublon` | `\s`/`trim()`/`strip()` de Java : ni l'espace insécable ni U+FEFF | `json.Blancs` : exactement les blancs de JavaScript (`\s`, `trim()`), employés partout où la référence en ignore (listes `fields`/`measure`, `step`, clés entières, nombres, courriel, adresse web, gabarits de notification, taille de fichier) ; îlot `LignesSansDoublon` aligné (même classe de caractères) | `BlancsTest` (les 65 536 caractères du plan de base comparés à la liste de `/\s/` de Node), `LignesSansDoublonTest` (2 tests, application suivi-achats) |
+| Échéances (écart 54) | une transaction pour tous les circuits : un circuit en échec annulait tout le passage | un circuit par transaction, pris `FOR UPDATE SKIP LOCKED` ; un échec est annulé seul et journalisé, les autres passent, la première erreur est relevée ensuite, le circuit est repris au passage suivant | `EcheancesConcurrentesTest.unCircuitEnEchecNEmpechePasLesEcheancesDesAutres` ; `docs/execution.md` et `spring-react.md` à jour |
+| Somme d'un décimal arrondie (écart 32) | déjà conforme (aucun changement de code) | — | `AgregatsTest.laSommeDUnDecimalEstArrondieALEchelleDeSaColonne` (1,25 + 1,25 → `3` pour `duree`, moyenne `1.25`) |
+| Sondes 42 à 47 | 43 à 47 déjà dans l'outil commun, 42 ajoutée | jouées sur les trois applications : aucun écart | voir ci-dessous |
+| Écart préexistant `lignes.N.id` de suivi-achats | 480 requêtes en écart | **cause** : les lignes de composition d'un jeu de données recevaient un identifiant tiré au hasard à **chaque** réinitialisation, alors que l'outil garde l'appariement d'une réinitialisation à l'autre (la référence redonne les mêmes, son compteur repart de zéro). **Correction** : identifiant dérivé du parent, de la composition et du rang (`Chargement`), repris par `Ecriture.ecrireCompositions` pour un chargement seulement (un client de l'API ne choisit jamais l'identifiant d'une ligne) ; règle écrite dans `docs/execution.md`, « Données » | `EcartsDuContratTest.lesLignesDesDonneesDEssaiOntLeMemeIdentifiantAChaqueReinitialisation` (rouge avant : identifiants différents d'une réinitialisation à l'autre) ; comparaison suivi-achats sans écart |
+
+### Contrôles
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Socle et applications, base comprise | `DEFAR_TEST_JDBC_URL='jdbc:postgresql://127.0.0.1:55432/postgres?user=defar' mvn -q -f cibles/spring-react/pom.xml clean verify` | sortie 0 ; **975 tests** (959 avant), 0 échec, 0 erreur, 0 ignoré |
+| Comparaison différentielle | `outils/comparer-avec-reference.sh --projet <app> --sans-construire` | gestion-salles 5350 requêtes (5344 avant, + 6 sondes), conges 7238 (7232), suivi-achats 13421 (13415) : **aucun écart non expliqué sur les trois** (suivi-achats : 480 requêtes en écart avant la correction des lignes, 0 après) |
+| Scénarios contre le socle | `outils/essai-<app>.sh --sans-construire` puis `npm run scenarios -- examples/<app> --catalogue examples/catalogue --url …` | gestion-salles **22/22**, suivi-achats **45/45**, conges **26/26** |
+| Tests du dépôt | `npm test` | 1946 tests, 1944 réussis, 0 échec, 2 ignorés (CDN et navigateur, sur demande) |
+
+### Choix
+
+- Favicon : route explicite plutôt qu'un réglage du gestionnaire de ressources, pour qu'elle réponde aussi sans
+  interface jointe (mode essai, API seule).
+- Mode essai : on détecte l'historique des migrations des **deux** cibles, puisque le schéma de base est le même.
+- Identifiant des lignes d'un jeu de données : `Identifiants.deTexte("<parent>#<composition>:<rang>")` ; la
+  forme n'est pas garantie (seule la stabilité l'est).
+
+### À reporter sur dotnet-react à sa reprise
+
+- **Mode essai** : refuser aussi un schéma qui porte l'historique de Flyway (`flyway_schema_history`), pas
+  seulement `defar_migration` : une base menée par le socle Java a le même schéma.
+- **Blancs** : `LignesSansDoublon` suit déjà la référence ; vérifier les autres endroits où la cible ignore des
+  blancs (`step`, listes `fields`/`measure`/`group`, clés entières, nombres reçus, courriel, adresse web, gabarits
+  de notification, taille de fichier) : `Trim()` et `char.IsWhiteSpace` de .NET comptent U+0085 et non U+FEFF, la
+  référence l'inverse (`BlancsTest` côté Java donne la liste exacte).
+- **Lignes de composition des jeux de données** (`docs/execution.md`, « Données », règle ajoutée) : identifiant
+  stable d'une réinitialisation à l'autre, et identifiant reçu par l'API jamais repris pour créer une ligne ;
+  vérifier la cible (aucun écart `lignes.N.id` n'avait été signalé par sa comparaison).
+- **Règle commune des migrations non tranchées** désormais écrite dans `docs/fabrication.md` (déjà suivie par
+  la cible).
+- Six sondes « corps illisible avant la résolution » ajoutées à l'outil commun `comparer-reference.mjs`, et
+  appariement des lignes sous un parent de même identifiant : rejouer sa comparaison.
+
+### Non fait
+
+- Parcours Playwright du client web contre le socle Java (l'écart 53 en était la cause attendue) : non joués.
+- Écart 46 (membres d'une étape d'assistant) : aucun exemple ne porte ces cas ; pas de test dédié côté Java.
+- Pas de job de CI ajouté (propositions de la section précédente toujours valables).

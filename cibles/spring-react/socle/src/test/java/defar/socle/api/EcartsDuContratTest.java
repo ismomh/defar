@@ -241,4 +241,42 @@ class EcartsDuContratTest {
             assertNull(tache.get("reject"));
         }
     }
+    /**
+     * Lignes de composition d'un jeu de données (docs/execution.md, « Données » : identifiant déterministe) : les
+     * mêmes identifiants à chaque réinitialisation, dérivés du parent ; un client de l'API, lui, ne choisit jamais
+     * celui d'une ligne qu'il crée. Avant : identifiants tirés au hasard à chaque réinitialisation, d'où l'écart
+     * « lignes.N.id » de la comparaison différentielle de suivi-achats.
+     */
+    @Test
+    void lesLignesDesDonneesDEssaiOntLeMemeIdentifiantAChaqueReinitialisation() {
+        List<Object> avant = identifiantsDesLignes();
+        assertTrue(avant.size() >= 2, avant::toString);
+        assertEquals(200, achats.appeler("POST", "/api/essai/reinitialiser", null, null).statut());
+        assertEquals(avant, identifiantsDesLignes());
+
+        String impose = "11111111-1111-4111-8111-111111111111";
+        Map<String, Object> ligne = new LinkedHashMap<>(Map.of("id", impose, "designation", "Agrafeuse", "quantite", 1, "prixUnitaire", 5000));
+        // Une demande encore modifiable (au brouillon) du jeu d'essai.
+        Reponse modifiee = null;
+        for (Object demande : items(achats.lire(D, "moussa"))) {
+            modifiee = achats.appeler("PATCH", D + "/" + ((Map<?, ?>) demande).get("id"), "moussa", Map.of("lignes", List.of(ligne)));
+            if (modifiee.statut() != 409) {
+                break;
+            }
+        }
+        Reponse vue = modifiee;
+        assertEquals(200, vue.statut(), () -> Json.ecrire(vue.corps()));
+        Object id = valeur(modifiee, "lignes.0.id");
+        assertTrue(id instanceof String && !impose.equals(id), "identifiant reçu ignoré : " + id);
+    }
+
+    private static List<Object> identifiantsDesLignes() {
+        List<Object> ids = new ArrayList<>();
+        for (Object demande : items(achats.lire(D, "moussa"))) {
+            for (Object ligne : (List<?>) ((Map<?, ?>) demande).get("lignes")) {
+                ids.add(((Map<?, ?>) ligne).get("id"));
+            }
+        }
+        return ids;
+    }
 }
