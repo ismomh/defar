@@ -17,6 +17,7 @@ import defar.socle.donnees.Identifiants;
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Requete;
 import defar.socle.expressions.Temps;
+import defar.socle.json.Blancs;
 import defar.socle.json.Nombres;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Membre;
@@ -709,7 +710,7 @@ public final class Ecriture {
             throw Probleme.mauvaiseRequete("l'écran « " + ecran.get("title") + " » n'est pas un assistant : il n'a pas d'étapes");
         }
         List<Set<String>> etapes = Ecrans.etapesDeLAssistant(Ecrans.filtrerParRoles(ecran.get("content"), new java.util.HashSet<>(session.roles())));
-        String texte = step == null ? "" : step.strip();
+        String texte = step == null ? "" : Blancs.sansBlancsAutour(step);
         int n = texte.matches("[0-9]{1,9}") ? Integer.parseInt(texte) : -1;
         if (n < 1 || n > etapes.size()) {
             throw Probleme.mauvaiseRequete("step : un numéro d'étape de 1 à " + etapes.size() + " est attendu");

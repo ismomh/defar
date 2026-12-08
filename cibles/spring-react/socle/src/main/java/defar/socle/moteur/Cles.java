@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.regex.Pattern;
 
 import defar.socle.expressions.Valeurs;
+import defar.socle.json.Blancs;
 import defar.socle.json.Nombres;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Membre;
@@ -17,7 +18,7 @@ import defar.socle.modele.TypeAttribut;
  */
 public final class Cles {
 
-    private static final Pattern ENTIER = Pattern.compile("^\\s*-?\\d+(\\.0*)?\\s*$");
+    private static final Pattern ENTIER = Pattern.compile("^[" + Blancs.CLASSE + "]*-?\\d+(\\.0*)?[" + Blancs.CLASSE + "]*$");
     private static final Pattern DATE = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})$");
     private static final BigDecimal MAX_SUR = BigDecimal.valueOf(9007199254740991L);
 
@@ -58,7 +59,7 @@ public final class Cles {
             if (Valeurs.estNombre(valeur)) {
                 n = Nombres.decimal(valeur);
             } else if (valeur instanceof String texte && ENTIER.matcher(texte).matches()) {
-                n = new BigDecimal(texte.trim());
+                n = new BigDecimal(Blancs.sansBlancsAutour(texte));
             }
             if (n == null || n.stripTrailingZeros().scale() > 0 || n.abs().compareTo(MAX_SUR) > 0) {
                 return null;

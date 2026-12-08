@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Requete;
 import defar.socle.expressions.Temps;
+import defar.socle.json.Blancs;
 import defar.socle.json.ErreurJson;
 import defar.socle.json.Json;
 import defar.socle.modele.ApiDeclaree;
@@ -199,7 +200,7 @@ public final class Routeur {
     }
 
     private static List<String> liste(String valeur) {
-        return valeur == null || valeur.isEmpty() ? List.of() : Arrays.stream(valeur.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList();
+        return valeur == null || valeur.isEmpty() ? List.of() : Arrays.stream(valeur.split(",")).map(Blancs::sansBlancsAutour).filter(x -> !x.isEmpty()).toList();
     }
 
     /** Paramètres d'un agrégat lus dans la requête (docs/contrat-api.md, « Agrégat »). */
@@ -251,7 +252,7 @@ public final class Routeur {
     }
 
     private static List<String> colonnes(String recu) {
-        return recu == null || recu.isEmpty() ? List.of() : Arrays.stream(recu.split(",", -1)).map(String::trim).toList();
+        return recu == null || recu.isEmpty() ? List.of() : Arrays.stream(recu.split(",", -1)).map(Blancs::sansBlancsAutour).toList();
     }
 
     /** Paramètres d'une liste lus dans la requête (docs/contrat-api.md, « Paramètres d'une liste »). */

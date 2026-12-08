@@ -31,6 +31,7 @@ import defar.socle.donnees.Nommage;
 import defar.socle.expressions.Expression;
 import defar.socle.expressions.Temps;
 import defar.socle.expressions.Valeurs;
+import defar.socle.json.Blancs;
 import defar.socle.json.Json;
 import defar.socle.json.Nombres;
 import defar.socle.modele.Entite;
@@ -51,7 +52,7 @@ final class Notifications {
     private static final String TABLE = citer(Nommage.TABLE_NOTIFICATIONS);
     private static final String COLONNES = "\"id\", \"destinataire\", \"modele\", \"libelle\", \"canaux\", \"sujet\", \"corps\", \"entite\", "
             + "\"enregistrement\", \"ecran\", \"emise_le\", \"lue\"";
-    private static final Pattern VARIABLE = Pattern.compile("\\{\\{\\s*([^{}\\s]+)\\s*\\}\\}");
+    private static final Pattern VARIABLE = Pattern.compile("\\{\\{[" + Blancs.CLASSE + "]*([^{}" + Blancs.CLASSE + "]+)[" + Blancs.CLASSE + "]*\\}\\}");
     private static final String CANAL_APPLICATION = "inApp";
 
     private final Moteur moteur;

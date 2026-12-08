@@ -3,7 +3,6 @@ package defar.ilots.achats;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,11 +31,12 @@ class LignesSansDoublonTest {
 
     @Test
     void lesBlancsSontCeuxDeLaReference() {
-        assertEquals(false, valide("Ramette A4", "ramette a4"), "espace insécable");
+        assertEquals(false, valide("Ramette\u00A0A4", "ramette a4"), "espace insécable");
         assertEquals(false, valide("Ramette  A4", " ramette a4 "), "espaces répétés et bords");
-        assertEquals(false, valide(" Ramette A4﻿", "RAMETTE A4"), "cadratin, fine insécable, U+FEFF");
-        assertEquals(false, valide(" x　y", "x y"), "séparateur de ligne, espace idéographique");
+        assertEquals(false, valide("\u2003Ramette\u202FA4\uFEFF", "RAMETTE A4"), "cadratin, fine insécable, U+FEFF");
+        assertEquals(false, valide("\u2028x\u3000y", "x y"), "séparateur de ligne, espace idéographique");
         assertEquals(true, valide("Ramette\u0085A4", "Ramette A4"), "U+0085 n'est pas un blanc pour JavaScript");
+        assertEquals(true, valide("Ramette\u180EA4", "RametteA4"), "U+180E n'est plus un blanc pour JavaScript");
         assertEquals(true, valide("Ramette A4", "Ramette A5"));
     }
 
@@ -45,6 +45,6 @@ class LignesSansDoublonTest {
         assertEquals(false, valide((String) null, null));
         assertEquals(true, new LignesSansDoublon().valider(new ContexteIlot(Map.of(), Map.of(), null, null, null, null, List.of())));
         assertEquals(true, valide());
-        assertEquals(true, Arrays.asList(valide("seule")).get(0));
+        assertEquals(true, valide("seule"));
     }
 }

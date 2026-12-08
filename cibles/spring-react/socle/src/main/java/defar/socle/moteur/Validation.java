@@ -15,6 +15,7 @@ import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Requete;
 import defar.socle.expressions.Temps;
 import defar.socle.expressions.Valeurs;
+import defar.socle.json.Blancs;
 import defar.socle.json.Nombres;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Enumeration;
@@ -32,9 +33,9 @@ final class Validation {
     /** Marque, parmi les variables d'une expression, qu'elle appelle une règle : ce que lit la règle n'est pas connu ici. */
     static final String TOUT = "*";
 
-    private static final Pattern COURRIEL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Pattern COURRIEL = Pattern.compile("^[^@" + Blancs.CLASSE + "]+@[^@" + Blancs.CLASSE + "]+\\.[^@" + Blancs.CLASSE + "]+$");
     private static final Pattern TELEPHONE = Pattern.compile("^\\+?[0-9][0-9 ().-]{2,}$");
-    private static final Pattern ADRESSE_WEB = Pattern.compile("^https?://[^\\s]+$");
+    private static final Pattern ADRESSE_WEB = Pattern.compile("^https?://[^" + Blancs.CLASSE + "]+$");
     private static final Map<String, String> SENS = Map.of("after", "après", "greaterThan", "supérieur à", "before", "avant", "lessThan", "inférieur à");
 
     private final Moteur moteur;

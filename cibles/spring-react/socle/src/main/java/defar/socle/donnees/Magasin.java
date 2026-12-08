@@ -707,7 +707,6 @@ public final class Magasin {
 
     // ---------------------------------------------------------------- schéma
 
-    /** Crée le schéma de l'application ; s'il existe déjà, il est d'abord supprimé (mode essai). */
     /**
      * Vrai si une table de ce nom est visible par le chemin de recherche de la connexion (là où
      * {@link #recreerSchema} supprimerait les tables du modèle).
@@ -716,6 +715,7 @@ public final class Magasin {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT to_regclass(?::text) IS NOT NULL", Boolean.class, citer(nom)));
     }
 
+    /** Crée le schéma de l'application ; s'il existe déjà, il est d'abord supprimé (mode essai). */
     public void recreerSchema() {
         SchemaSql.suppression(modele).forEach(jdbc::execute);
         SchemaSql.instructions(modele).forEach(jdbc::execute);

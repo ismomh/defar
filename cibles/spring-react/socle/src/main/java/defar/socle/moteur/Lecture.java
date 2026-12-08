@@ -30,6 +30,7 @@ import defar.socle.expressions.ErreurEvaluation;
 import defar.socle.expressions.Expression;
 import defar.socle.expressions.SousEnsembleTraduisible;
 import defar.socle.expressions.Valeurs;
+import defar.socle.json.Blancs;
 import defar.socle.json.Nombres;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Membre;
@@ -830,7 +831,7 @@ public final class Lecture {
      */
     public static int nombre(String recu, int parDefaut) {
         try {
-            BigDecimal lu = recu == null || recu.isBlank() ? BigDecimal.ZERO : new BigDecimal(recu.trim());
+            BigDecimal lu = Blancs.estVideOuBlanc(recu) ? BigDecimal.ZERO : new BigDecimal(Blancs.sansBlancsAutour(recu));
             BigDecimal nombre = lu.abs().compareTo(FINI) > 0 ? BigDecimal.ZERO : lu.setScale(0, java.math.RoundingMode.DOWN);
             return nombre.signum() == 0 ? parDefaut : nombre.max(BigDecimal.valueOf(Integer.MIN_VALUE)).min(BigDecimal.valueOf(Integer.MAX_VALUE)).intValue();
         } catch (NumberFormatException e) {
