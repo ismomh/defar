@@ -33,10 +33,10 @@
         "libelle": { "type": "text", "required": true, "maxLength": 150, "label": "Libellé" },
         "famille": { "type": "enum", "enum": "Famille", "required": true },
         "description": { "type": "text", "multiline": true, "maxLength": 1000, "label": "Description" },
-        "siteReserve": { "type": "enum", "enum": "Site", "label": "Site réservé", "help": "Vide : le formulaire est ouvert aux agents de tous les sites." },
-        "version": { "type": "integer", "required": true, "min": 1, "default": 1, "label": "Version en vigueur" },
+        "siteReserve": { "type": "enum", "enum": "Site", "label": "Site réservé", "help": "Indicatif : affiché au catalogue et compté au pilotage. Seule la demande de niveau d'accès est effectivement réservée au Site Nord, par un rôle dédié." },
+        "version": { "type": "integer", "required": true, "min": 1, "default": 1, "label": "Version en vigueur", "help": "Informative : elle n'est pas encore reportée sur les demandes." },
         "comporteTableau": { "type": "boolean", "default": false, "label": "Comporte un tableau" },
-        "actif": { "type": "boolean", "default": true, "label": "Ouvert à la saisie" }
+        "actif": { "type": "boolean", "default": true, "label": "Proposé au catalogue", "help": "Décoché : le formulaire sort du catalogue des agents ; la saisie d'une demande reste possible depuis le menu de sa famille." }
       },
       "relations": {
         "structureDestinataire": { "kind": "manyToOne", "target": "rh-socle:Structure", "required": true, "label": "Structure destinataire", "description": "Structure qui traite les demandes, une fois validées par le chef du demandeur." }

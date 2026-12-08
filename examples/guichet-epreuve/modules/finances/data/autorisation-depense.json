@@ -15,12 +15,12 @@
         {
           "designation": "Bureau",
           "quantite": 12,
-          "prixUnitaire": 95000
+          "prixUnitaire": 380
         },
         {
           "designation": "Fauteuil",
           "quantite": 12,
-          "prixUnitaire": 45000
+          "prixUnitaire": 180
         }
       ]
     },
@@ -36,12 +36,12 @@
         {
           "designation": "Ramette de papier",
           "quantite": 50,
-          "prixUnitaire": 3500
+          "prixUnitaire": 14
         },
         {
           "designation": "Classeur",
           "quantite": 40,
-          "prixUnitaire": 1500
+          "prixUnitaire": 6
         }
       ]
     },
@@ -59,7 +59,7 @@
         {
           "designation": "Caisse à outils",
           "quantite": 2,
-          "prixUnitaire": 38000
+          "prixUnitaire": 152
         }
       ]
     },

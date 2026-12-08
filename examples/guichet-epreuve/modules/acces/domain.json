@@ -14,7 +14,7 @@
         },
         {
           "code": "VALIDEE",
-          "label": "Validée par le chef"
+          "label": "Validée"
         },
         {
           "code": "EN_COURS",
@@ -143,7 +143,7 @@
         "singular": "Demande de niveau d'accès",
         "plural": "Demandes de niveau d'accès"
       },
-      "description": "Demande d'un niveau d'accès aux zones du Site Nord (zones communes, techniques ou protégées), réservée aux agents de ce site : validée par le chef, puis par la sécurité, et traitée par l'Antenne sécurité Nord.",
+      "description": "Formulaire ACC1. Demande d'un niveau d'accès aux zones du Site Nord (zones communes, techniques ou protégées), réservée aux agents de ce site : validée par le chef, puis par la sécurité, et traitée par l'Antenne sécurité Nord.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -341,7 +341,7 @@
         "singular": "Demande d'accès à un répertoire partagé",
         "plural": "Demandes d'accès à un répertoire partagé"
       },
-      "description": "Demande d'ouverture de droits sur un répertoire partagé du réseau interne, validée par le chef puis traitée par le Service sécurité.",
+      "description": "Formulaire ACC2. Demande d'ouverture de droits sur un répertoire partagé du réseau interne, validée par le chef puis traitée par le Service sécurité.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -469,7 +469,7 @@
         "singular": "Demande d'accès à une boîte de courrier partagée",
         "plural": "Demandes d'accès à une boîte de courrier partagée"
       },
-      "description": "Demande d'accès à une boîte de courrier électronique partagée, validée par le chef puis traitée par le Service sécurité.",
+      "description": "Formulaire ACC3. Demande d'accès à une boîte de courrier électronique partagée, validée par le chef puis traitée par le Service sécurité.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -591,7 +591,7 @@
         "singular": "Demande de badges visiteurs",
         "plural": "Demandes de badges visiteurs"
       },
-      "description": "Demande de badges pour des visiteurs attendus sur un site, validée par le chef puis par la sécurité, et traitée par le Service sécurité qui remet les badges.",
+      "description": "Formulaire ACC4. Demande de badges pour des visiteurs attendus sur un site, validée par le chef puis par la sécurité, et traitée par le Service sécurité qui remet les badges.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -658,7 +658,7 @@
           "type": "enum",
           "enum": "Site",
           "required": true,
-          "label": "Site de la visite"
+          "label": "Site visité"
         },
         "dateVisite": {
           "type": "date",
@@ -770,7 +770,7 @@
         "singular": "Restitution de badge",
         "plural": "Restitutions de badge"
       },
-      "description": "Déclaration de restitution (ou de perte) d'un badge d'accès, validée par le chef puis traitée par le Service sécurité.",
+      "description": "Formulaire ACC5. Déclaration de restitution (ou de perte) d'un badge d'accès, validée par le chef puis traitée par le Service sécurité.",
       "display": "intitule",
       "attributes": {
         "statut": {

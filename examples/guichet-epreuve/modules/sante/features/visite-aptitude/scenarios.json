@@ -8,7 +8,7 @@
         {
           "as": "chef-sante",
           "transition": "prendre-en-charge",
-          "on": "visite-aptitude-agent-logistique-sud-validee",
+          "on": "visite-aptitude-responsable-logistique-sud-validee",
           "expect": {
             "values": {
               "statut": "EN_COURS",
@@ -19,7 +19,7 @@
         {
           "as": "chef-sante",
           "transition": "rejeter",
-          "on": "visite-aptitude-agent-logistique-sud-validee",
+          "on": "visite-aptitude-responsable-logistique-sud-validee",
           "with": {
             "motifRefus": "Permis de conduire à présenter avant la visite."
           },
@@ -29,7 +29,7 @@
             },
             "notified": [
               {
-                "to": "agent-logistique-sud",
+                "to": "responsable-logistique-sud",
                 "template": "visite-aptitude-rejetee"
               }
             ]
@@ -96,6 +96,246 @@
             "hidden": [
               "avisAptitude",
               "piece"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "visite-aptitude-circuit-complet",
+      "label": "« Demande de visite d'aptitude » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 2 : saisie d'une demande, puis annulation",
+          "as": "agent-nord-2",
+          "create": "VisiteAptitude",
+          "name": "annulee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "typeAptitude": "TRAVAIL_EN_HAUTEUR",
+            "dateSouhaitee": "2027-01-15",
+            "disponibilites": "Mardi et jeudi matin."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 2 : saisie et soumission d'une demande",
+          "as": "agent-nord-2",
+          "create": "VisiteAptitude",
+          "name": "traitee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "typeAptitude": "TRAVAIL_EN_HAUTEUR",
+            "dateSouhaitee": "2027-01-15",
+            "disponibilites": "Mardi et jeudi matin."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service santé : prise en charge par la structure destinataire",
+          "as": "chef-sante",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-SANTE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service santé : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-sante",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire.",
+            "avisAptitude": "APTE",
+            "dateVisite": "2026-12-14"
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "visite-aptitude-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "visite-aptitude-refus-et-rejet",
+      "label": "« Demande de visite d'aptitude » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Nord 2 : saisie et soumission d'une demande",
+          "as": "agent-nord-2",
+          "create": "VisiteAptitude",
+          "name": "refusee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "typeAptitude": "TRAVAIL_EN_HAUTEUR",
+            "dateSouhaitee": "2027-01-15",
+            "disponibilites": "Mardi et jeudi matin."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 2 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-nord-2",
+          "create": "VisiteAptitude",
+          "name": "rejetee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "typeAptitude": "TRAVAIL_EN_HAUTEUR",
+            "dateSouhaitee": "2027-01-15",
+            "disponibilites": "Mardi et jeudi matin."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service santé : prise en charge par la structure destinataire",
+          "as": "chef-sante",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service santé : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-sante",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "visite-aptitude-rejetee"
+              }
             ]
           }
         }

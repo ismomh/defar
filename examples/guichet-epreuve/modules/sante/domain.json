@@ -14,7 +14,7 @@
         },
         {
           "code": "VALIDEE",
-          "label": "Validée par le chef"
+          "label": "Validée"
         },
         {
           "code": "EN_COURS",
@@ -134,7 +134,7 @@
         "singular": "Questionnaire de reprise",
         "plural": "Questionnaires de reprise"
       },
-      "description": "Questionnaire rempli par l'agent avant sa reprise après une absence : durée et motif de l'absence, état de santé déclaré, besoin d'aménagement du poste. Validé par le chef, puis examiné par le Service santé qui rend un avis de reprise.",
+      "description": "Formulaire SAN1. Questionnaire rempli par l'agent avant sa reprise après une absence : durée et motif de l'absence, état de santé déclaré, besoin d'aménagement du poste. Validé par le chef, puis examiné par le Service santé qui rend un avis de reprise.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -301,7 +301,7 @@
         "singular": "Questionnaire d'accès au site",
         "plural": "Questionnaires d'accès au site"
       },
-      "description": "Questionnaire de santé rempli par l'agent avant d'accéder à un autre site que le sien : fièvre, contact récent, symptômes. Validé par le chef, puis enregistré par le Service santé.",
+      "description": "Formulaire SAN2. Questionnaire de santé rempli par l'agent avant d'accéder à un autre site que le sien : fièvre, contact récent, symptômes. Validé par le chef, puis enregistré par le Service santé.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -456,7 +456,7 @@
         "singular": "Questionnaire visiteur",
         "plural": "Questionnaires visiteurs"
       },
-      "description": "Déclaration par l'agent hôte des visiteurs attendus sur un site, avec pour chacun ses réponses au questionnaire de santé. Validée par le chef, puis enregistrée par le Service santé.",
+      "description": "Formulaire SAN3. Déclaration par l'agent hôte des visiteurs attendus sur un site, avec pour chacun ses réponses au questionnaire de santé. Validée par le chef, puis enregistrée par le Service santé.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -642,7 +642,7 @@
         "singular": "Demande de visite d'aptitude",
         "plural": "Demandes de visite d'aptitude"
       },
-      "description": "Demande d'une visite d'aptitude (embauche, poste à risque, travail en hauteur, conduite). Validée par le chef, puis le Service santé fixe la visite et rend l'avis d'aptitude.",
+      "description": "Formulaire SAN4. Demande d'une visite d'aptitude (embauche, poste à risque, travail en hauteur, conduite). Validée par le chef, puis le Service santé fixe la visite et rend l'avis d'aptitude.",
       "display": "intitule",
       "attributes": {
         "statut": {

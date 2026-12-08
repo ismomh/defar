@@ -36,7 +36,7 @@
       "id": "E6",
       "text": "La demande de niveau d'accès est réservée aux agents du Site Nord.",
       "realizedBy": ["acces:roles.demandeur-nord", "acces:rules.demandeurDuSiteNord", "acces:rules.ficheDuDemandeurNiveauAcces"],
-      "verifiedBy": ["acces:niveau-acces-reserve-site-nord", "acces:niveau-acces-fiche-autre"],
+      "verifiedBy": ["acces:niveau-acces-reserve-site-nord", "acces:niveau-acces-fiche-autre", "acces:niveau-acces-agent-mute"],
       "note": "Palliatif en attendant la condition de rattachement d'un rôle à une structure (chantier 4, décision 12) : un rôle de module dédié, porté par le rôle applicatif agent-site-nord, et une règle sur le site de la fiche du demandeur."
     },
     {
@@ -119,6 +119,15 @@
       "origin": "assistant",
       "status": "toConfirm",
       "requirements": ["E9", "E11"]
+    },
+    {
+      "id": "H5",
+      "text": "Le catalogue est indicatif : retirer un formulaire du catalogue ne bloque pas la saisie de ses demandes, le site réservé n'a d'effet que pour la demande de niveau d'accès (rôle dédié) et la version du formulaire n'est pas reportée sur les demandes. Aucune demande n'est liée à son formulaire du catalogue (condition sur une donnée de référence, à porter au chantier 22 ou au chantier 4).",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": ["E1"],
+      "realizedBy": ["guichet:entities.Formulaire", "guichet:rules.formulairesOuverts"],
+      "verifiedBy": ["guichet:formulaire-ferme"]
     }
   ]
 }

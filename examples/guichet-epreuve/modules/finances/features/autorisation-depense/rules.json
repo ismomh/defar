@@ -85,13 +85,13 @@
       "label": "Au-delà du seuil d'accord budgétaire",
       "usage": "condition",
       "entity": "AutorisationDepense",
-      "description": "Le montant total dépasse 1 000 000 : l'accord budgétaire est requis après la validation du chef.",
+      "description": "Le montant total dépasse 4 000 unités : l'accord budgétaire est requis après la validation du chef.",
       "expr": {
         ">": [
           {
             "var": "montantTotal"
           },
-          1000000
+          4000
         ]
       }
     }

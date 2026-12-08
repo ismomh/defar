@@ -24,6 +24,292 @@
           }
         }
       ]
+    },
+    {
+      "id": "designation-beneficiaires-circuit-complet",
+      "label": "« Désignation de bénéficiaires » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Est 2 : saisie d'une demande, puis annulation",
+          "as": "agent-est-2",
+          "create": "DesignationBeneficiaires",
+          "name": "annulee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-2"
+            },
+            "objet": "CAPITAL_DECES",
+            "dateEffet": "2027-01-01",
+            "beneficiaires": [
+              {
+                "nomComplet": "Conjoint de l'Agent Est 2",
+                "lienParente": "CONJOINT",
+                "quotePart": 60
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Est 2",
+                "lienParente": "ENFANT",
+                "dateNaissance": "2016-07-19",
+                "quotePart": 40
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Est 2 : saisie et soumission d'une demande",
+          "as": "agent-est-2",
+          "create": "DesignationBeneficiaires",
+          "name": "traitee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-2"
+            },
+            "objet": "CAPITAL_DECES",
+            "dateEffet": "2027-01-01",
+            "beneficiaires": [
+              {
+                "nomComplet": "Conjoint de l'Agent Est 2",
+                "lienParente": "CONJOINT",
+                "quotePart": 60
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Est 2",
+                "lienParente": "ENFANT",
+                "dateNaissance": "2016-07-19",
+                "quotePart": 40
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-2"
+            }
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Est : validation",
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : prise en charge par la structure destinataire",
+          "as": "chef-personnel",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-PERS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-personnel",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-2",
+                "template": "designation-beneficiaires-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "designation-beneficiaires-refus-et-rejet",
+      "label": "« Désignation de bénéficiaires » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Est 2 : saisie et soumission d'une demande",
+          "as": "agent-est-2",
+          "create": "DesignationBeneficiaires",
+          "name": "refusee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-2"
+            },
+            "objet": "CAPITAL_DECES",
+            "dateEffet": "2027-01-01",
+            "beneficiaires": [
+              {
+                "nomComplet": "Conjoint de l'Agent Est 2",
+                "lienParente": "CONJOINT",
+                "quotePart": 60
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Est 2",
+                "lienParente": "ENFANT",
+                "dateNaissance": "2016-07-19",
+                "quotePart": 40
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-2"
+            }
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Est : refus motivé à la validation",
+          "as": "chef-site-est",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Est 2 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-est-2",
+          "create": "DesignationBeneficiaires",
+          "name": "rejetee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-2"
+            },
+            "objet": "CAPITAL_DECES",
+            "dateEffet": "2027-01-01",
+            "beneficiaires": [
+              {
+                "nomComplet": "Conjoint de l'Agent Est 2",
+                "lienParente": "CONJOINT",
+                "quotePart": 60
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Est 2",
+                "lienParente": "ENFANT",
+                "dateNaissance": "2016-07-19",
+                "quotePart": 40
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-2"
+            }
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : prise en charge par la structure destinataire",
+          "as": "chef-personnel",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-personnel",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-2",
+                "template": "designation-beneficiaires-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

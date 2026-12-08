@@ -147,7 +147,7 @@
   ],
   "approvals": {
     "validation": {
-      "label": "Validation par le chef",
+      "label": "Validation par le chef puis visa du contrôle",
       "mode": "sequential",
       "onReject": "refuser",
       "onNoApprover": "skip",

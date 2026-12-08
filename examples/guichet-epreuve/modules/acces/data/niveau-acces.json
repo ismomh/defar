@@ -45,10 +45,10 @@
       "statut": "BROUILLON"
     },
     {
-      "_ref": "niveau-acces-gestionnaire-personnel-nord-traitee",
+      "_ref": "niveau-acces-responsable-personnel-nord-traitee",
       "demandeur": "GP-NORD",
       "fiche": {
-        "ref": "fiche-gestionnaire-personnel-nord"
+        "ref": "fiche-responsable-personnel-nord"
       },
       "niveauDemande": "N2",
       "dateDebut": "2026-12-16",
@@ -68,10 +68,10 @@
       "dateTraitement": "2026-12-15"
     },
     {
-      "_ref": "niveau-acces-agent-logistique-nord-refusee",
+      "_ref": "niveau-acces-responsable-logistique-nord-refusee",
       "demandeur": "AL-NORD",
       "fiche": {
-        "ref": "fiche-agent-logistique-nord"
+        "ref": "fiche-responsable-logistique-nord"
       },
       "niveauDemande": "N3",
       "dateDebut": "2027-01-04",

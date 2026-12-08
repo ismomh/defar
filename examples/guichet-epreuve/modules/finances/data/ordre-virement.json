@@ -13,13 +13,13 @@
         {
           "beneficiaire": "Établissement A",
           "compteBeneficiaire": "FICTIF-200001",
-          "montant": 180000,
+          "montant": 720,
           "libelleOperation": "Prestation de nettoyage"
         },
         {
           "beneficiaire": "Établissement B",
           "compteBeneficiaire": "FICTIF-200002",
-          "montant": 95000,
+          "montant": 380,
           "libelleOperation": "Fournitures"
         }
       ]
@@ -35,7 +35,7 @@
         {
           "beneficiaire": "Établissement C",
           "compteBeneficiaire": "FICTIF-200003",
-          "montant": 420000,
+          "montant": 1680,
           "libelleOperation": "Maintenance des équipements"
         }
       ]
@@ -54,13 +54,13 @@
         {
           "beneficiaire": "Établissement A",
           "compteBeneficiaire": "FICTIF-200001",
-          "montant": 60000,
+          "montant": 240,
           "libelleOperation": "Abonnement annuel"
         },
         {
           "beneficiaire": "Organisme B",
           "compteBeneficiaire": "FICTIF-200004",
-          "montant": 35000,
+          "montant": 140,
           "libelleOperation": "Cotisation"
         }
       ]
@@ -77,7 +77,7 @@
         {
           "beneficiaire": "Établissement D",
           "compteBeneficiaire": "FICTIF-200005",
-          "montant": 150000
+          "montant": 600
         }
       ]
     }

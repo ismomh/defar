@@ -12,7 +12,7 @@
           "expect": {
             "values": {
               "statut": "SOUMISE",
-              "montantTotal": 420000
+              "montantTotal": 1680
             },
             "awaiting": [
               "controleur-1",
@@ -77,12 +77,314 @@
               {
                 "beneficiaire": "Établissement A",
                 "compteBeneficiaire": "FICTIF-200001",
-                "montant": 10000
+                "montant": 40
               }
             ]
           },
           "expect": {
             "refused": "pattern"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ordre-virement-circuit-complet",
+      "label": "« Ordre de virement » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : saisie d'une demande, puis annulation",
+          "as": "agent-nord-1",
+          "create": "OrdreVirement",
+          "name": "annulee",
+          "with": {
+            "compteDebite": "FICTIF-100001",
+            "dateExecution": "2027-01-15",
+            "motif": "Règlement de prestations de l'antenne du Site Nord.",
+            "lignes": [
+              {
+                "beneficiaire": "Établissement A",
+                "compteBeneficiaire": "FICTIF-200001",
+                "montant": 720,
+                "libelleOperation": "Prestation de nettoyage"
+              },
+              {
+                "beneficiaire": "Établissement B",
+                "compteBeneficiaire": "FICTIF-200002",
+                "montant": 380,
+                "libelleOperation": "Fournitures"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 1 : saisie et soumission d'une demande",
+          "as": "agent-nord-1",
+          "create": "OrdreVirement",
+          "name": "traitee",
+          "with": {
+            "compteDebite": "FICTIF-100001",
+            "dateExecution": "2027-01-15",
+            "motif": "Règlement de prestations de l'antenne du Site Nord.",
+            "lignes": [
+              {
+                "beneficiaire": "Établissement A",
+                "compteBeneficiaire": "FICTIF-200001",
+                "montant": 720,
+                "libelleOperation": "Prestation de nettoyage"
+              },
+              {
+                "beneficiaire": "Établissement B",
+                "compteBeneficiaire": "FICTIF-200002",
+                "montant": 380,
+                "libelleOperation": "Fournitures"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-controle",
+              "controleur-1"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Service contrôle : validation",
+          "as": "chef-controle",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : prise en charge par la structure destinataire",
+          "as": "chef-tresorerie",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-TRES"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-tresorerie",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "ordre-virement-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ordre-virement-refus-et-rejet",
+      "label": "« Ordre de virement » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : saisie et soumission d'une demande",
+          "as": "agent-nord-1",
+          "create": "OrdreVirement",
+          "name": "refusee",
+          "with": {
+            "compteDebite": "FICTIF-100001",
+            "dateExecution": "2027-01-15",
+            "motif": "Règlement de prestations de l'antenne du Site Nord.",
+            "lignes": [
+              {
+                "beneficiaire": "Établissement A",
+                "compteBeneficiaire": "FICTIF-200001",
+                "montant": 720,
+                "libelleOperation": "Prestation de nettoyage"
+              },
+              {
+                "beneficiaire": "Établissement B",
+                "compteBeneficiaire": "FICTIF-200002",
+                "montant": 380,
+                "libelleOperation": "Fournitures"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 1 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-nord-1",
+          "create": "OrdreVirement",
+          "name": "rejetee",
+          "with": {
+            "compteDebite": "FICTIF-100001",
+            "dateExecution": "2027-01-15",
+            "motif": "Règlement de prestations de l'antenne du Site Nord.",
+            "lignes": [
+              {
+                "beneficiaire": "Établissement A",
+                "compteBeneficiaire": "FICTIF-200001",
+                "montant": 720,
+                "libelleOperation": "Prestation de nettoyage"
+              },
+              {
+                "beneficiaire": "Établissement B",
+                "compteBeneficiaire": "FICTIF-200002",
+                "montant": 380,
+                "libelleOperation": "Fournitures"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-controle",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : prise en charge par la structure destinataire",
+          "as": "chef-tresorerie",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-tresorerie",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "ordre-virement-rejetee"
+              }
+            ]
           }
         }
       ]

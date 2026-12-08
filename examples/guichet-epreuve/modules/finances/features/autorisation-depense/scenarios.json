@@ -6,7 +6,7 @@
       "label": "Une autorisation de dépense au-delà du seuil est validée par le chef du demandeur, puis par le responsable budget, et engagée par le Service budget",
       "steps": [
         {
-          "label": "L'Agent Est 1 chiffre sa dépense : le total dépasse le seuil de 1 000 000",
+          "label": "L'Agent Est 1 chiffre sa dépense : le total dépasse le seuil de 4 000 unités",
           "as": "agent-est-1",
           "create": "AutorisationDepense",
           "name": "ad",
@@ -18,12 +18,12 @@
               {
                 "designation": "Écran de projection",
                 "quantite": 2,
-                "prixUnitaire": 450000
+                "prixUnitaire": 1800
               },
               {
                 "designation": "Table de réunion",
                 "quantite": 1,
-                "prixUnitaire": 380000
+                "prixUnitaire": 1520
               }
             ]
           },
@@ -31,7 +31,7 @@
             "values": {
               "statut": "BROUILLON",
               "demandeur": "AG-EST-1",
-              "montantTotal": 1280000
+              "montantTotal": 5120
             },
             "can": [
               "soumettre",
@@ -155,13 +155,13 @@
               {
                 "designation": "Cartouche d'encre",
                 "quantite": 10,
-                "prixUnitaire": 18000
+                "prixUnitaire": 72
               }
             ]
           },
           "expect": {
             "values": {
-              "montantTotal": 180000
+              "montantTotal": 720
             },
             "can": [
               "soumettre"
@@ -222,6 +222,299 @@
             "values": {
               "statut": "REFUSEE"
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "autorisation-depense-circuit-complet",
+      "label": "« Autorisation de dépense » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Chef du Service logistique et moyens : saisie d'une demande, puis annulation",
+          "as": "chef-logistique",
+          "create": "AutorisationDepense",
+          "name": "annulee",
+          "with": {
+            "objetDepense": "Renouvellement du mobilier du Bâtiment B",
+            "imputation": "LB-04",
+            "dateBesoin": "2027-03-01",
+            "lignes": [
+              {
+                "designation": "Bureau",
+                "quantite": 12,
+                "prixUnitaire": 380
+              },
+              {
+                "designation": "Fauteuil",
+                "quantite": 12,
+                "prixUnitaire": 180
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "chef-logistique",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : saisie et soumission d'une demande",
+          "as": "chef-logistique",
+          "create": "AutorisationDepense",
+          "name": "traitee",
+          "with": {
+            "objetDepense": "Renouvellement du mobilier du Bâtiment B",
+            "imputation": "LB-04",
+            "dateBesoin": "2027-03-01",
+            "lignes": [
+              {
+                "designation": "Bureau",
+                "quantite": 12,
+                "prixUnitaire": 380
+              },
+              {
+                "designation": "Fauteuil",
+                "quantite": 12,
+                "prixUnitaire": 180
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "CH-LOGI"
+            }
+          }
+        },
+        {
+          "as": "chef-logistique",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "directeur-2"
+            ]
+          }
+        },
+        {
+          "label": "Directeur 2 : validation",
+          "as": "directeur-2",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-budget"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Service budget : validation",
+          "as": "chef-budget",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service budget : prise en charge par la structure destinataire",
+          "as": "chef-budget",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-BUDG"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service budget : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-budget",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "chef-logistique",
+                "template": "autorisation-depense-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "autorisation-depense-refus-et-rejet",
+      "label": "« Autorisation de dépense » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Chef du Service logistique et moyens : saisie et soumission d'une demande",
+          "as": "chef-logistique",
+          "create": "AutorisationDepense",
+          "name": "refusee",
+          "with": {
+            "objetDepense": "Renouvellement du mobilier du Bâtiment B",
+            "imputation": "LB-04",
+            "dateBesoin": "2027-03-01",
+            "lignes": [
+              {
+                "designation": "Bureau",
+                "quantite": 12,
+                "prixUnitaire": 380
+              },
+              {
+                "designation": "Fauteuil",
+                "quantite": 12,
+                "prixUnitaire": 180
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "CH-LOGI"
+            }
+          }
+        },
+        {
+          "as": "chef-logistique",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "directeur-2"
+            ]
+          }
+        },
+        {
+          "label": "Directeur 2 : refus motivé à la validation",
+          "as": "directeur-2",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "chef-logistique",
+          "create": "AutorisationDepense",
+          "name": "rejetee",
+          "with": {
+            "objetDepense": "Renouvellement du mobilier du Bâtiment B",
+            "imputation": "LB-04",
+            "dateBesoin": "2027-03-01",
+            "lignes": [
+              {
+                "designation": "Bureau",
+                "quantite": 12,
+                "prixUnitaire": 380
+              },
+              {
+                "designation": "Fauteuil",
+                "quantite": 12,
+                "prixUnitaire": 180
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "CH-LOGI"
+            }
+          }
+        },
+        {
+          "as": "chef-logistique",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "directeur-2",
+          "transition": "valider",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-budget",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service budget : prise en charge par la structure destinataire",
+          "as": "chef-budget",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service budget : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-budget",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "chef-logistique",
+                "template": "autorisation-depense-rejetee"
+              }
+            ]
           }
         }
       ]

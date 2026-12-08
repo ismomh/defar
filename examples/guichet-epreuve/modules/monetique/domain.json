@@ -14,7 +14,7 @@
         },
         {
           "code": "VALIDEE",
-          "label": "Validée par le chef"
+          "label": "Validée"
         },
         {
           "code": "EN_COURS",
@@ -109,6 +109,7 @@
         "singular": "Demande d'assistance monétique",
         "plural": "Demandes d'assistance monétique"
       },
+      "description": "Formulaire MON1. Signalement au Service cartes d'un incident sur une carte (carte bloquée, code oublié) ou sur un terminal de paiement interne, validé par le chef du demandeur.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -270,6 +271,7 @@
         "singular": "Demande de personnalisation de cartes",
         "plural": "Demandes de personnalisation de cartes"
       },
+      "description": "Formulaire MON2. Demande de personnalisation de cartes internes (accès, paiement interne, restauration), carte par carte, validée par le chef du demandeur puis réalisée par le Service cartes.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -288,8 +290,7 @@
           "type": "text",
           "multiline": true,
           "maxLength": 1000,
-          "label": "Motif",
-          "required": true
+          "label": "Motif"
         },
         "piece": {
           "type": "file",
@@ -450,6 +451,7 @@
         "singular": "Mise en opposition d'une carte",
         "plural": "Mises en opposition de cartes"
       },
+      "description": "Formulaire MON3. Mise en opposition d'une carte perdue, volée ou compromise. La demande ne passe pas par le chef : selon la règle interne, elle est visée par le Service contrôle, puis exécutée par le Service cartes.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -596,6 +598,7 @@
         "singular": "Mainlevée d'opposition",
         "plural": "Mainlevées d'opposition"
       },
+      "description": "Formulaire MON4. Levée d'une opposition sur une carte retrouvée ou opposée par erreur, validée par le chef du demandeur, visée par le Service contrôle, puis exécutée par le Service cartes.",
       "display": "intitule",
       "attributes": {
         "statut": {

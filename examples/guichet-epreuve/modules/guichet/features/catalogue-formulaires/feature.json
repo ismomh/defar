@@ -2,7 +2,7 @@
   "$schema": "https://fabrique.local/schemas/feature/v1.json",
   "name": "catalogue-formulaires",
   "label": "Catalogue des formulaires",
-  "description": "Consulter les formulaires ouverts du guichet, par famille, avec la structure qui les traite.",
+  "description": "Consulter les formulaires proposés au catalogue du guichet, par famille, avec la structure qui les traite.",
   "menu": [
     {
       "id": "catalogue",

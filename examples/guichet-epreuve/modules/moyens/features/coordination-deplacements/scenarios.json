@@ -100,6 +100,268 @@
           }
         }
       ]
+    },
+    {
+      "id": "coordination-deplacements-circuit-complet",
+      "label": "« Coordination des déplacements » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Directeur 3 : saisie d'une demande, puis annulation",
+          "as": "directeur-3",
+          "create": "CoordinationDeplacement",
+          "name": "annulee",
+          "with": {
+            "objetMission": "Visite de l'Établissement A",
+            "dateDebut": "2027-02-08",
+            "dateFin": "2027-02-09",
+            "nombreParticipants": 1,
+            "etapes": [
+              {
+                "dateEtape": "2027-02-08",
+                "lieuDepart": "Site Est",
+                "lieuArrivee": "Ville B",
+                "moyenTransport": "TRAIN"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "directeur-3",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Directeur 3 : saisie et soumission d'une demande",
+          "as": "directeur-3",
+          "create": "CoordinationDeplacement",
+          "name": "traitee",
+          "with": {
+            "objetMission": "Visite de l'Établissement A",
+            "dateDebut": "2027-02-08",
+            "dateFin": "2027-02-09",
+            "nombreParticipants": 1,
+            "etapes": [
+              {
+                "dateEtape": "2027-02-08",
+                "lieuDepart": "Site Est",
+                "lieuArrivee": "Ville B",
+                "moyenTransport": "TRAIN"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "DIR-3"
+            }
+          }
+        },
+        {
+          "as": "directeur-3",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "directeur-general"
+            ]
+          }
+        },
+        {
+          "label": "Directeur général : validation",
+          "as": "directeur-general",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-LOGI"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "directeur-3",
+                "template": "coordination-deplacements-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "coordination-deplacements-refus-et-rejet",
+      "label": "« Coordination des déplacements » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Directeur 3 : saisie et soumission d'une demande",
+          "as": "directeur-3",
+          "create": "CoordinationDeplacement",
+          "name": "refusee",
+          "with": {
+            "objetMission": "Visite de l'Établissement A",
+            "dateDebut": "2027-02-08",
+            "dateFin": "2027-02-09",
+            "nombreParticipants": 1,
+            "etapes": [
+              {
+                "dateEtape": "2027-02-08",
+                "lieuDepart": "Site Est",
+                "lieuArrivee": "Ville B",
+                "moyenTransport": "TRAIN"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "DIR-3"
+            }
+          }
+        },
+        {
+          "as": "directeur-3",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "directeur-general"
+            ]
+          }
+        },
+        {
+          "label": "Directeur général : refus motivé à la validation",
+          "as": "directeur-general",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Directeur 3 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "directeur-3",
+          "create": "CoordinationDeplacement",
+          "name": "rejetee",
+          "with": {
+            "objetMission": "Visite de l'Établissement A",
+            "dateDebut": "2027-02-08",
+            "dateFin": "2027-02-09",
+            "nombreParticipants": 1,
+            "etapes": [
+              {
+                "dateEtape": "2027-02-08",
+                "lieuDepart": "Site Est",
+                "lieuArrivee": "Ville B",
+                "moyenTransport": "TRAIN"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "DIR-3"
+            }
+          }
+        },
+        {
+          "as": "directeur-3",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "directeur-general",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "directeur-3",
+                "template": "coordination-deplacements-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

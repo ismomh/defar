@@ -6,8 +6,8 @@
       "label": "Une autre origine des fonds doit être précisée ; le bordereau soumis est validé par le chef du déposant",
       "steps": [
         {
-          "as": "agent-logistique-nord",
-          "update": "versement-especes-agent-logistique-nord-brouillon",
+          "as": "responsable-logistique-nord",
+          "update": "versement-especes-responsable-logistique-nord-brouillon",
           "with": {
             "origineFonds": "AUTRE"
           },
@@ -16,9 +16,9 @@
           }
         },
         {
-          "as": "agent-logistique-nord",
+          "as": "responsable-logistique-nord",
           "transition": "soumettre",
-          "on": "versement-especes-agent-logistique-nord-brouillon",
+          "on": "versement-especes-responsable-logistique-nord-brouillon",
           "expect": {
             "values": {
               "statut": "SOUMISE"
@@ -31,7 +31,7 @@
         {
           "as": "chef-site-nord",
           "transition": "valider",
-          "on": "versement-especes-agent-logistique-nord-brouillon",
+          "on": "versement-especes-responsable-logistique-nord-brouillon",
           "expect": {
             "values": {
               "statut": "VALIDEE"
@@ -43,6 +43,236 @@
           "list": "VersementEspeces",
           "expect": {
             "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "versement-especes-circuit-complet",
+      "label": "« Bordereau de versement d'espèces » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Responsable antenne logistique Nord : saisie d'une demande, puis annulation",
+          "as": "responsable-logistique-nord",
+          "create": "VersementEspeces",
+          "name": "annulee",
+          "with": {
+            "dateVersement": "2027-01-04",
+            "montant": 300,
+            "origineFonds": "CAISSE_SERVICE",
+            "compteCredite": "FICTIF-100004"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "responsable-logistique-nord",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Responsable antenne logistique Nord : saisie et soumission d'une demande",
+          "as": "responsable-logistique-nord",
+          "create": "VersementEspeces",
+          "name": "traitee",
+          "with": {
+            "dateVersement": "2027-01-04",
+            "montant": 300,
+            "origineFonds": "CAISSE_SERVICE",
+            "compteCredite": "FICTIF-100004"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AL-NORD"
+            }
+          }
+        },
+        {
+          "as": "responsable-logistique-nord",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : prise en charge par la structure destinataire",
+          "as": "chef-tresorerie",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-TRES"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-tresorerie",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "responsable-logistique-nord",
+                "template": "versement-especes-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "versement-especes-refus-et-rejet",
+      "label": "« Bordereau de versement d'espèces » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Responsable antenne logistique Nord : saisie et soumission d'une demande",
+          "as": "responsable-logistique-nord",
+          "create": "VersementEspeces",
+          "name": "refusee",
+          "with": {
+            "dateVersement": "2027-01-04",
+            "montant": 300,
+            "origineFonds": "CAISSE_SERVICE",
+            "compteCredite": "FICTIF-100004"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AL-NORD"
+            }
+          }
+        },
+        {
+          "as": "responsable-logistique-nord",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Responsable antenne logistique Nord : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "responsable-logistique-nord",
+          "create": "VersementEspeces",
+          "name": "rejetee",
+          "with": {
+            "dateVersement": "2027-01-04",
+            "montant": 300,
+            "origineFonds": "CAISSE_SERVICE",
+            "compteCredite": "FICTIF-100004"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AL-NORD"
+            }
+          }
+        },
+        {
+          "as": "responsable-logistique-nord",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : prise en charge par la structure destinataire",
+          "as": "chef-tresorerie",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-tresorerie",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "responsable-logistique-nord",
+                "template": "versement-especes-rejetee"
+              }
+            ]
           }
         }
       ]

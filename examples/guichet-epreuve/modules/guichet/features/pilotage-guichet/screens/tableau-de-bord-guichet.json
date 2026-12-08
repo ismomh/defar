@@ -16,7 +16,7 @@
         "content": [
           {
             "kpi": {
-              "label": "Formulaires ouverts",
+              "label": "Formulaires au catalogue",
               "icon": "folder",
               "entity": "Formulaire",
               "filter": "formulairesOuverts"

@@ -20,7 +20,7 @@
       "label": "L'antenne personnel Est rejette une demande validée : le demandeur est prévenu",
       "steps": [
         {
-          "as": "gestionnaire-personnel-est",
+          "as": "responsable-personnel-est",
           "transition": "prendre-en-charge",
           "on": "titres-transport-chef-site-est-validee",
           "expect": {
@@ -31,7 +31,7 @@
           }
         },
         {
-          "as": "gestionnaire-personnel-est",
+          "as": "responsable-personnel-est",
           "transition": "rejeter",
           "on": "titres-transport-chef-site-est-validee",
           "with": {
@@ -57,6 +57,316 @@
             "values": {
               "motifRefus": "Un événement familial ouvre droit au seul titre de l'agent."
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "titres-transport-circuit-complet",
+      "label": "« Demande de titres de transport » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Sud 2 : saisie d'une demande, puis annulation",
+          "as": "agent-sud-2",
+          "create": "DemandeTitresTransport",
+          "name": "annulee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-2"
+            },
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Site Sud",
+            "lieuDestination": "Ville A",
+            "dateDepart": "2027-02-06",
+            "dateRetour": "2027-02-27",
+            "classe": "ECONOMIQUE",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Sud 2",
+                "qualite": "AGENT"
+              },
+              {
+                "nomComplet": "Conjoint de l'Agent Sud 2",
+                "qualite": "CONJOINT"
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Sud 2",
+                "qualite": "ENFANT",
+                "dateNaissance": "2018-03-11"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Sud 2 : saisie et soumission d'une demande",
+          "as": "agent-sud-2",
+          "create": "DemandeTitresTransport",
+          "name": "traitee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-2"
+            },
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Site Sud",
+            "lieuDestination": "Ville A",
+            "dateDepart": "2027-02-06",
+            "dateRetour": "2027-02-27",
+            "classe": "ECONOMIQUE",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Sud 2",
+                "qualite": "AGENT"
+              },
+              {
+                "nomComplet": "Conjoint de l'Agent Sud 2",
+                "qualite": "CONJOINT"
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Sud 2",
+                "qualite": "ENFANT",
+                "dateNaissance": "2018-03-11"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-SUD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-sud"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Sud : validation",
+          "as": "chef-site-sud",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : prise en charge par la structure destinataire",
+          "as": "chef-personnel",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-PERS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-personnel",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-sud-2",
+                "template": "titres-transport-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "titres-transport-refus-et-rejet",
+      "label": "« Demande de titres de transport » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Sud 2 : saisie et soumission d'une demande",
+          "as": "agent-sud-2",
+          "create": "DemandeTitresTransport",
+          "name": "refusee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-2"
+            },
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Site Sud",
+            "lieuDestination": "Ville A",
+            "dateDepart": "2027-02-06",
+            "dateRetour": "2027-02-27",
+            "classe": "ECONOMIQUE",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Sud 2",
+                "qualite": "AGENT"
+              },
+              {
+                "nomComplet": "Conjoint de l'Agent Sud 2",
+                "qualite": "CONJOINT"
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Sud 2",
+                "qualite": "ENFANT",
+                "dateNaissance": "2018-03-11"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-SUD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-sud"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Sud : refus motivé à la validation",
+          "as": "chef-site-sud",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Sud 2 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-sud-2",
+          "create": "DemandeTitresTransport",
+          "name": "rejetee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-2"
+            },
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Site Sud",
+            "lieuDestination": "Ville A",
+            "dateDepart": "2027-02-06",
+            "dateRetour": "2027-02-27",
+            "classe": "ECONOMIQUE",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Sud 2",
+                "qualite": "AGENT"
+              },
+              {
+                "nomComplet": "Conjoint de l'Agent Sud 2",
+                "qualite": "CONJOINT"
+              },
+              {
+                "nomComplet": "Enfant 1 de l'Agent Sud 2",
+                "qualite": "ENFANT",
+                "dateNaissance": "2018-03-11"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-SUD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-sud",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : prise en charge par la structure destinataire",
+          "as": "chef-personnel",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-personnel",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-sud-2",
+                "template": "titres-transport-rejetee"
+              }
+            ]
           }
         }
       ]

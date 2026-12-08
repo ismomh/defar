@@ -92,7 +92,7 @@
     {
       "note": {
         "label": "Version",
-        "content": "Une demande en cours finit sous la version du formulaire en vigueur à sa saisie (décision 4) ; le changement de version se décide avec le Service destinataire."
+        "content": "La version est informative : elle n'est pas encore reportée sur les demandes. Le changement de version se décide avec le Service destinataire."
       }
     },
     {

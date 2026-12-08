@@ -71,6 +71,7 @@ Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signa
 - `clients/web/` : client web générique (en cours). `cibles/spring-react/` : socle Java de la cible (en cours ; `notes/` garde les essais préparatoires). Chaque chantier tient un `AVANCEMENT.md`.
 - `examples/suivi-achats/` : seconde application de référence (deux modules locaux, en cours).
 - `examples/epreuve-primitives/` : application d'épreuve des primitives d'exécution (demandes de fournitures : minuteur `forEach` et minuteur simple, service et ses trois issues, transitions réservées au système ; `defar-modele/2`), fabriquée en CI sur les cibles `reference` et `spring-react` (`docs/conception-primitives.md`, section 19).
+- `examples/guichet-epreuve/` : projet d'épreuve du chantier 14 (studio à l'échelle), **fictif** : un guichet de formulaires internes en option A (7 modules, 45 entités, 69 écrans, 30 workflows, 12 rôles applicatifs, 126 scénarios), décision 16 de `docs/analyse-pilote-formulaires.md`. Rien de réel n'y entre ; le projet réel du pilote vit dans un dépôt privé.
 - `tests/` : `node:test`. Cas valides dans `tests/valides/<schéma>/`, cas invalides dans `tests/invalides/<schéma>/` avec l'erreur attendue (chemin + mot-clé) déclarée dans `tests/invalides/attendus.json`. Le validateur global se teste par mutations de l'exemple de référence : chaque cas introduit une seule incohérence et doit produire exactement l'anomalie attendue (`tests/validateur.test.js`).
 - Lancer les tests : `npm install` puis `npm test`.
 

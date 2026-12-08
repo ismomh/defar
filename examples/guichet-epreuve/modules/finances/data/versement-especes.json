@@ -4,10 +4,10 @@
   "kind": "sample",
   "rows": [
     {
-      "_ref": "versement-especes-agent-logistique-nord-brouillon",
+      "_ref": "versement-especes-responsable-logistique-nord-brouillon",
       "demandeur": "AL-NORD",
       "dateVersement": "2027-01-04",
-      "montant": 75000,
+      "montant": 300,
       "origineFonds": "CAISSE_SERVICE",
       "compteCredite": "FICTIF-100004"
     },
@@ -15,7 +15,7 @@
       "_ref": "versement-especes-agent-est-1-validee",
       "demandeur": "AG-EST-1",
       "dateVersement": "2026-12-21",
-      "montant": 32000,
+      "montant": 128,
       "origineFonds": "AUTRE",
       "precisionOrigine": "Remboursement d'un trop-perçu de frais de mission",
       "statut": "VALIDEE",
@@ -25,7 +25,7 @@
       "_ref": "versement-especes-agent-sud-2-traitee",
       "demandeur": "AG-SUD-2",
       "dateVersement": "2026-12-11",
-      "montant": 140000,
+      "montant": 560,
       "origineFonds": "REGIE",
       "compteCredite": "FICTIF-100002",
       "statut": "TRAITEE",

@@ -8,7 +8,7 @@
       "demandeur": "AG-EST-1",
       "objetReclamation": "REMBOURSEMENT",
       "dateOperation": "2026-11-28",
-      "montantConteste": 18500,
+      "montantConteste": 74,
       "description": "Frais de mission du mois de novembre non remboursés."
     },
     {
@@ -16,7 +16,7 @@
       "demandeur": "AG-NORD-2",
       "objetReclamation": "RETENUE",
       "dateOperation": "2026-11-30",
-      "montantConteste": 25000,
+      "montantConteste": 100,
       "description": "Retenue sur le salaire de novembre sans explication.",
       "statut": "SOUMISE",
       "dateSoumission": "2026-12-16"
@@ -26,7 +26,7 @@
       "demandeur": "AG-SUD-1",
       "objetReclamation": "OPERATION_CONTESTEE",
       "dateOperation": "2026-11-15",
-      "montantConteste": 12000,
+      "montantConteste": 48,
       "description": "Prélèvement en double sur le compte de l'agent.",
       "statut": "TRAITEE",
       "dateSoumission": "2026-12-01",

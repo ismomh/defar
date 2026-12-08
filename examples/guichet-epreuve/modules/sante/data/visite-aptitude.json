@@ -16,10 +16,10 @@
       "dateSoumission": "2026-12-23"
     },
     {
-      "_ref": "visite-aptitude-agent-logistique-sud-validee",
+      "_ref": "visite-aptitude-responsable-logistique-sud-validee",
       "demandeur": "AL-SUD",
       "fiche": {
-        "ref": "fiche-agent-logistique-sud"
+        "ref": "fiche-responsable-logistique-sud"
       },
       "typeAptitude": "CONDUITE",
       "dateSouhaitee": "2027-01-11",

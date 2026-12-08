@@ -13,19 +13,19 @@
             "fiche": {
               "ref": "fiche-agent-nord-1"
             },
-            "revenuMensuel": 800000,
+            "revenuMensuel": 3200,
             "dettes": [
               {
                 "creancier": "Créancier A",
                 "nature": "IMMOBILIER",
-                "capitalRestant": 12000000,
-                "mensualite": 200000,
+                "capitalRestant": 48000,
+                "mensualite": 800,
                 "echeanceFinale": "2035-12-31"
               },
               {
                 "creancier": "Créancier B",
                 "nature": "CONSOMMATION",
-                "mensualite": 80000
+                "mensualite": 320
               }
             ]
           },
@@ -34,7 +34,7 @@
               "statut": "BROUILLON",
               "dateDeclaration": "2027-01-04",
               "fiche.site": "NORD",
-              "totalMensualites": 280000,
+              "totalMensualites": 1120,
               "tauxEndettement": 35
             }
           }
@@ -139,10 +139,282 @@
             "fiche": {
               "ref": "fiche-agent-sud-1"
             },
-            "revenuMensuel": 500000
+            "revenuMensuel": 2000
           },
           "expect": {
             "refused": "ficheDuDemandeurDeclarationEndettement"
+          }
+        }
+      ]
+    },
+    {
+      "id": "declaration-endettement-circuit-complet",
+      "label": "« Déclaration d'endettement » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Est 1 : saisie d'une demande, puis annulation",
+          "as": "agent-est-1",
+          "create": "DeclarationEndettement",
+          "name": "annulee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-1"
+            },
+            "dateDeclaration": "2027-01-04",
+            "revenuMensuel": 2600,
+            "dettes": [
+              {
+                "creancier": "Créancier A",
+                "nature": "CONSOMMATION",
+                "capitalRestant": 3600,
+                "mensualite": 300,
+                "echeanceFinale": "2028-01-31"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Est 1 : saisie et soumission d'une demande",
+          "as": "agent-est-1",
+          "create": "DeclarationEndettement",
+          "name": "traitee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-1"
+            },
+            "dateDeclaration": "2027-01-04",
+            "revenuMensuel": 2600,
+            "dettes": [
+              {
+                "creancier": "Créancier A",
+                "nature": "CONSOMMATION",
+                "capitalRestant": 3600,
+                "mensualite": 300,
+                "echeanceFinale": "2028-01-31"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1"
+            }
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-controle",
+              "controleur-1"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Service contrôle : validation",
+          "as": "chef-controle",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : prise en charge par la structure destinataire",
+          "as": "chef-tresorerie",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-TRES"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-tresorerie",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "declaration-endettement-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "declaration-endettement-refus-et-rejet",
+      "label": "« Déclaration d'endettement » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Est 1 : saisie et soumission d'une demande",
+          "as": "agent-est-1",
+          "create": "DeclarationEndettement",
+          "name": "refusee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-1"
+            },
+            "dateDeclaration": "2027-01-04",
+            "revenuMensuel": 2600,
+            "dettes": [
+              {
+                "creancier": "Créancier A",
+                "nature": "CONSOMMATION",
+                "capitalRestant": 3600,
+                "mensualite": 300,
+                "echeanceFinale": "2028-01-31"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1"
+            }
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-controle",
+              "controleur-1"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Service contrôle : refus motivé à la validation",
+          "as": "chef-controle",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Est 1 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-est-1",
+          "create": "DeclarationEndettement",
+          "name": "rejetee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-est-1"
+            },
+            "dateDeclaration": "2027-01-04",
+            "revenuMensuel": 2600,
+            "dettes": [
+              {
+                "creancier": "Créancier A",
+                "nature": "CONSOMMATION",
+                "capitalRestant": 3600,
+                "mensualite": 300,
+                "echeanceFinale": "2028-01-31"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1"
+            }
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-controle",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : prise en charge par la structure destinataire",
+          "as": "chef-tresorerie",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-tresorerie",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "declaration-endettement-rejetee"
+              }
+            ]
           }
         }
       ]

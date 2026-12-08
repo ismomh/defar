@@ -80,6 +80,228 @@
           }
         }
       ]
+    },
+    {
+      "id": "repertoire-partage-circuit-complet",
+      "label": "« Accès à un répertoire partagé » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Est 2 : saisie d'une demande, puis annulation",
+          "as": "agent-est-2",
+          "create": "RepertoirePartage",
+          "name": "annulee",
+          "with": {
+            "nomRepertoire": "Partage Direction 3",
+            "droitDemande": "CONTROLE_TOTAL"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Est 2 : saisie et soumission d'une demande",
+          "as": "agent-est-2",
+          "create": "RepertoirePartage",
+          "name": "traitee",
+          "with": {
+            "nomRepertoire": "Partage Direction 3",
+            "droitDemande": "CONTROLE_TOTAL"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-2"
+            }
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Est : validation",
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service sécurité : prise en charge par la structure destinataire",
+          "as": "chef-securite",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-SECU"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service sécurité : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-securite",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-2",
+                "template": "repertoire-partage-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "repertoire-partage-refus-et-rejet",
+      "label": "« Accès à un répertoire partagé » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Est 2 : saisie et soumission d'une demande",
+          "as": "agent-est-2",
+          "create": "RepertoirePartage",
+          "name": "refusee",
+          "with": {
+            "nomRepertoire": "Partage Direction 3",
+            "droitDemande": "CONTROLE_TOTAL"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-2"
+            }
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Est : refus motivé à la validation",
+          "as": "chef-site-est",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Est 2 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-est-2",
+          "create": "RepertoirePartage",
+          "name": "rejetee",
+          "with": {
+            "nomRepertoire": "Partage Direction 3",
+            "droitDemande": "CONTROLE_TOTAL"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-2"
+            }
+          }
+        },
+        {
+          "as": "agent-est-2",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service sécurité : prise en charge par la structure destinataire",
+          "as": "chef-securite",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service sécurité : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-securite",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-2",
+                "template": "repertoire-partage-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

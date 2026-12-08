@@ -3,8 +3,8 @@
   "clock": "2027-01-04T08:00",
   "personas": {
     "directeur-general": {
-      "label": "Directeur général (agent A004 du jeu d'essai de rh-socle)",
-      "login": "A004",
+      "label": "Directeur général",
+      "login": "DG-1",
       "roles": [
         "agent",
         "responsable-structure"
@@ -205,8 +205,8 @@
         "agent-site-nord"
       ]
     },
-    "gestionnaire-personnel-nord": {
-      "label": "Gestionnaire personnel Nord",
+    "responsable-personnel-nord": {
+      "label": "Responsable antenne personnel Nord",
       "login": "GP-NORD",
       "roles": [
         "agent",
@@ -215,8 +215,8 @@
         "agent-site-nord"
       ]
     },
-    "agent-logistique-nord": {
-      "label": "Agent logistique Nord",
+    "responsable-logistique-nord": {
+      "label": "Responsable antenne logistique Nord",
       "login": "AL-NORD",
       "roles": [
         "agent",
@@ -258,8 +258,8 @@
         "agent"
       ]
     },
-    "gestionnaire-personnel-sud": {
-      "label": "Gestionnaire personnel Sud",
+    "responsable-personnel-sud": {
+      "label": "Responsable antenne personnel Sud",
       "login": "GP-SUD",
       "roles": [
         "agent",
@@ -267,8 +267,8 @@
         "gestionnaire-personnel"
       ]
     },
-    "agent-logistique-sud": {
-      "label": "Agent logistique Sud",
+    "responsable-logistique-sud": {
+      "label": "Responsable antenne logistique Sud",
       "login": "AL-SUD",
       "roles": [
         "agent",
@@ -308,8 +308,8 @@
         "agent"
       ]
     },
-    "gestionnaire-personnel-est": {
-      "label": "Gestionnaire personnel Est",
+    "responsable-personnel-est": {
+      "label": "Responsable antenne personnel Est",
       "login": "GP-EST",
       "roles": [
         "agent",
@@ -317,8 +317,8 @@
         "gestionnaire-personnel"
       ]
     },
-    "agent-logistique-est": {
-      "label": "Agent logistique Est",
+    "responsable-logistique-est": {
+      "label": "Responsable antenne logistique Est",
       "login": "AL-EST",
       "roles": [
         "agent",
@@ -339,13 +339,18 @@
   },
   "data": [
     {
-      "description": "Structures fictives du guichet : trois directions et leurs services, deux services rattachés à la Direction générale (DG, du jeu d'essai de rh-socle), trois sites et une antenne personnel, logistique et sécurité par site.",
+      "description": "Structures fictives du guichet : la Direction générale (DGE), trois directions et leurs services, deux services rattachés à la Direction générale, trois sites et une antenne personnel, logistique et sécurité par site. Les structures d'essai du catalogue rh-socle restent chargées mais n'entrent pas dans cette hiérarchie.",
       "entity": "rh-socle:Structure",
       "rows": [
         {
+          "code": "DGE",
+          "libelle": "Direction générale",
+          "responsable": "DG-1"
+        },
+        {
           "code": "DIR1",
           "libelle": "Direction 1",
-          "parent": "DG",
+          "parent": "DGE",
           "responsable": "DIR-1"
         },
         {
@@ -363,7 +368,7 @@
         {
           "code": "DIR2",
           "libelle": "Direction 2",
-          "parent": "DG",
+          "parent": "DGE",
           "responsable": "DIR-2"
         },
         {
@@ -381,7 +386,7 @@
         {
           "code": "DIR3",
           "libelle": "Direction 3",
-          "parent": "DG",
+          "parent": "DGE",
           "responsable": "DIR-3"
         },
         {
@@ -399,19 +404,19 @@
         {
           "code": "CART",
           "libelle": "Service cartes",
-          "parent": "DG",
+          "parent": "DGE",
           "responsable": "CH-CART"
         },
         {
           "code": "CTRL",
           "libelle": "Service contrôle",
-          "parent": "DG",
+          "parent": "DGE",
           "responsable": "CH-CTRL"
         },
         {
           "code": "SITE-NORD",
           "libelle": "Site Nord",
-          "parent": "DG",
+          "parent": "DGE",
           "responsable": "CH-NORD"
         },
         {
@@ -435,7 +440,7 @@
         {
           "code": "SITE-SUD",
           "libelle": "Site Sud",
-          "parent": "DG",
+          "parent": "DGE",
           "responsable": "CH-SUD"
         },
         {
@@ -459,7 +464,7 @@
         {
           "code": "SITE-EST",
           "libelle": "Site Est",
-          "parent": "DG",
+          "parent": "DGE",
           "responsable": "CH-EST"
         },
         {
@@ -486,6 +491,12 @@
       "description": "Agents fictifs, désignés par leur fonction.",
       "entity": "rh-socle:Agent",
       "rows": [
+        {
+          "matricule": "DG-1",
+          "nomComplet": "Directeur général",
+          "email": "directeur.general@exemple.test",
+          "structure": "DGE"
+        },
         {
           "matricule": "DIR-1",
           "nomComplet": "Directeur 1",
@@ -598,13 +609,13 @@
           "matricule": "ADM-1",
           "nomComplet": "Administrateur du guichet",
           "email": "administrateur@exemple.test",
-          "structure": "DG"
+          "structure": "DGE"
         },
         {
           "matricule": "PIL-1",
           "nomComplet": "Pilote du guichet",
           "email": "pilote@exemple.test",
-          "structure": "DG"
+          "structure": "DGE"
         },
         {
           "matricule": "CH-NORD",
@@ -626,14 +637,14 @@
         },
         {
           "matricule": "GP-NORD",
-          "nomComplet": "Gestionnaire personnel Nord",
-          "email": "gestionnaire.personnel.nord@exemple.test",
+          "nomComplet": "Responsable antenne personnel Nord",
+          "email": "responsable.personnel.nord@exemple.test",
           "structure": "PERS-NORD"
         },
         {
           "matricule": "AL-NORD",
-          "nomComplet": "Agent logistique Nord",
-          "email": "agent.logistique.nord@exemple.test",
+          "nomComplet": "Responsable antenne logistique Nord",
+          "email": "responsable.logistique.nord@exemple.test",
           "structure": "LOGI-NORD"
         },
         {
@@ -662,14 +673,14 @@
         },
         {
           "matricule": "GP-SUD",
-          "nomComplet": "Gestionnaire personnel Sud",
-          "email": "gestionnaire.personnel.sud@exemple.test",
+          "nomComplet": "Responsable antenne personnel Sud",
+          "email": "responsable.personnel.sud@exemple.test",
           "structure": "PERS-SUD"
         },
         {
           "matricule": "AL-SUD",
-          "nomComplet": "Agent logistique Sud",
-          "email": "agent.logistique.sud@exemple.test",
+          "nomComplet": "Responsable antenne logistique Sud",
+          "email": "responsable.logistique.sud@exemple.test",
           "structure": "LOGI-SUD"
         },
         {
@@ -698,14 +709,14 @@
         },
         {
           "matricule": "GP-EST",
-          "nomComplet": "Gestionnaire personnel Est",
-          "email": "gestionnaire.personnel.est@exemple.test",
+          "nomComplet": "Responsable antenne personnel Est",
+          "email": "responsable.personnel.est@exemple.test",
           "structure": "PERS-EST"
         },
         {
           "matricule": "AL-EST",
-          "nomComplet": "Agent logistique Est",
-          "email": "agent.logistique.est@exemple.test",
+          "nomComplet": "Responsable antenne logistique Est",
+          "email": "responsable.logistique.est@exemple.test",
           "structure": "LOGI-EST"
         },
         {
@@ -722,7 +733,7 @@
       "rows": [
         {
           "_ref": "fiche-directeur-general",
-          "agent": "A004",
+          "agent": "DG-1",
           "fonction": "Directeur général",
           "poste": "Direction générale",
           "dateEmbauche": "2010-09-01",
@@ -937,7 +948,7 @@
           "site": "NORD"
         },
         {
-          "_ref": "fiche-gestionnaire-personnel-nord",
+          "_ref": "fiche-responsable-personnel-nord",
           "agent": "GP-NORD",
           "fonction": "Responsable d'antenne",
           "poste": "Antenne personnel Nord",
@@ -946,7 +957,7 @@
           "site": "NORD"
         },
         {
-          "_ref": "fiche-agent-logistique-nord",
+          "_ref": "fiche-responsable-logistique-nord",
           "agent": "AL-NORD",
           "fonction": "Responsable d'antenne",
           "poste": "Antenne logistique Nord",
@@ -991,7 +1002,7 @@
           "site": "SUD"
         },
         {
-          "_ref": "fiche-gestionnaire-personnel-sud",
+          "_ref": "fiche-responsable-personnel-sud",
           "agent": "GP-SUD",
           "fonction": "Responsable d'antenne",
           "poste": "Antenne personnel Sud",
@@ -1000,7 +1011,7 @@
           "site": "SUD"
         },
         {
-          "_ref": "fiche-agent-logistique-sud",
+          "_ref": "fiche-responsable-logistique-sud",
           "agent": "AL-SUD",
           "fonction": "Responsable d'antenne",
           "poste": "Antenne logistique Sud",
@@ -1045,7 +1056,7 @@
           "site": "EST"
         },
         {
-          "_ref": "fiche-gestionnaire-personnel-est",
+          "_ref": "fiche-responsable-personnel-est",
           "agent": "GP-EST",
           "fonction": "Responsable d'antenne",
           "poste": "Antenne personnel Est",
@@ -1054,7 +1065,7 @@
           "site": "EST"
         },
         {
-          "_ref": "fiche-agent-logistique-est",
+          "_ref": "fiche-responsable-logistique-est",
           "agent": "AL-EST",
           "fonction": "Responsable d'antenne",
           "poste": "Antenne logistique Est",
@@ -1191,7 +1202,7 @@
           "code": "FIN3",
           "libelle": "Bordereau de versement d'espèces",
           "famille": "FINANCES",
-          "description": "Versement d'espèces à la caisse, par coupure.",
+          "description": "Versement d'espèces à la caisse, avec l'origine des fonds.",
           "structureDestinataire": "TRES",
           "version": 1,
           "comporteTableau": false,
@@ -1222,7 +1233,7 @@
           "libelle": "Déclaration d'endettement",
           "famille": "FINANCES",
           "description": "Déclaration des dettes en cours de l'agent, visée par le Service contrôle.",
-          "structureDestinataire": "CTRL",
+          "structureDestinataire": "TRES",
           "version": 1,
           "comporteTableau": true,
           "actif": true

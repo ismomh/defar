@@ -111,6 +111,246 @@
           }
         }
       ]
+    },
+    {
+      "id": "opposition-carte-circuit-complet",
+      "label": "« Mise en opposition d'une carte » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : saisie d'une demande, puis annulation",
+          "as": "agent-nord-1",
+          "create": "OppositionCarte",
+          "name": "annulee",
+          "with": {
+            "referenceCarte": "CARTE-0101",
+            "motifOpposition": "PERTE",
+            "dateConstat": "2026-12-28",
+            "heureConstat": "18:30",
+            "declarationAutorite": false,
+            "motif": "Carte de paiement interne perdue lors du trajet de retour."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 1 : saisie et soumission d'une demande",
+          "as": "agent-nord-1",
+          "create": "OppositionCarte",
+          "name": "traitee",
+          "with": {
+            "referenceCarte": "CARTE-0101",
+            "motifOpposition": "PERTE",
+            "dateConstat": "2026-12-28",
+            "heureConstat": "18:30",
+            "declarationAutorite": false,
+            "motif": "Carte de paiement interne perdue lors du trajet de retour."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-controle",
+              "controleur-1"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Service contrôle : validation",
+          "as": "chef-controle",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service cartes : prise en charge par la structure destinataire",
+          "as": "chef-cartes",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-CART"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service cartes : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-cartes",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "opposition-carte-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "opposition-carte-refus-et-rejet",
+      "label": "« Mise en opposition d'une carte » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : saisie et soumission d'une demande",
+          "as": "agent-nord-1",
+          "create": "OppositionCarte",
+          "name": "refusee",
+          "with": {
+            "referenceCarte": "CARTE-0101",
+            "motifOpposition": "PERTE",
+            "dateConstat": "2026-12-28",
+            "heureConstat": "18:30",
+            "declarationAutorite": false,
+            "motif": "Carte de paiement interne perdue lors du trajet de retour."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-controle",
+              "controleur-1"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Service contrôle : refus motivé à la validation",
+          "as": "chef-controle",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 1 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-nord-1",
+          "create": "OppositionCarte",
+          "name": "rejetee",
+          "with": {
+            "referenceCarte": "CARTE-0101",
+            "motifOpposition": "PERTE",
+            "dateConstat": "2026-12-28",
+            "heureConstat": "18:30",
+            "declarationAutorite": false,
+            "motif": "Carte de paiement interne perdue lors du trajet de retour."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-controle",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service cartes : prise en charge par la structure destinataire",
+          "as": "chef-cartes",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service cartes : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-cartes",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "opposition-carte-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

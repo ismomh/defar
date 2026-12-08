@@ -16,7 +16,7 @@
     {
       "heading": {
         "title": "Catalogue des formulaires",
-        "subtitle": "Les formulaires ouverts à la saisie ; chacun se saisit depuis le menu de sa famille"
+        "subtitle": "Les formulaires proposés au catalogue ; chacun se saisit depuis le menu de sa famille"
       }
     },
     {
@@ -43,13 +43,13 @@
           "siteReserve"
         ],
         "paged": true,
-        "empty": "Aucun formulaire ouvert"
+        "empty": "Aucun formulaire au catalogue"
       }
     },
     {
       "note": {
         "label": "Site réservé",
-        "content": "Un formulaire réservé à un site n'est proposé qu'aux agents de ce site ; la demande de niveau d'accès est réservée au Site Nord."
+        "content": "Le site réservé est indicatif ; seule la demande de niveau d'accès est effectivement réservée au Site Nord, par un rôle dédié."
       }
     }
   ]

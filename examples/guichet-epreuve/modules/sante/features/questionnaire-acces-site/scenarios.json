@@ -42,6 +42,240 @@
           }
         }
       ]
+    },
+    {
+      "id": "questionnaire-acces-site-circuit-complet",
+      "label": "« Questionnaire d'accès au site » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Responsable antenne personnel Nord : saisie d'une demande, puis annulation",
+          "as": "responsable-personnel-nord",
+          "create": "QuestionnaireAccesSite",
+          "name": "annulee",
+          "with": {
+            "siteVisite": "EST",
+            "dateAcces": "2027-01-20",
+            "fievre": false,
+            "contactRecent": false,
+            "symptomes": false
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "responsable-personnel-nord",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Responsable antenne personnel Nord : saisie et soumission d'une demande",
+          "as": "responsable-personnel-nord",
+          "create": "QuestionnaireAccesSite",
+          "name": "traitee",
+          "with": {
+            "siteVisite": "EST",
+            "dateAcces": "2027-01-20",
+            "fievre": false,
+            "contactRecent": false,
+            "symptomes": false
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "GP-NORD"
+            }
+          }
+        },
+        {
+          "as": "responsable-personnel-nord",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service santé : prise en charge par la structure destinataire",
+          "as": "chef-sante",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-SANTE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service santé : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-sante",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "responsable-personnel-nord",
+                "template": "questionnaire-acces-site-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "questionnaire-acces-site-refus-et-rejet",
+      "label": "« Questionnaire d'accès au site » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Responsable antenne personnel Nord : saisie et soumission d'une demande",
+          "as": "responsable-personnel-nord",
+          "create": "QuestionnaireAccesSite",
+          "name": "refusee",
+          "with": {
+            "siteVisite": "EST",
+            "dateAcces": "2027-01-20",
+            "fievre": false,
+            "contactRecent": false,
+            "symptomes": false
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "GP-NORD"
+            }
+          }
+        },
+        {
+          "as": "responsable-personnel-nord",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Responsable antenne personnel Nord : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "responsable-personnel-nord",
+          "create": "QuestionnaireAccesSite",
+          "name": "rejetee",
+          "with": {
+            "siteVisite": "EST",
+            "dateAcces": "2027-01-20",
+            "fievre": false,
+            "contactRecent": false,
+            "symptomes": false
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "GP-NORD"
+            }
+          }
+        },
+        {
+          "as": "responsable-personnel-nord",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service santé : prise en charge par la structure destinataire",
+          "as": "chef-sante",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service santé : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-sante",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "responsable-personnel-nord",
+                "template": "questionnaire-acces-site-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

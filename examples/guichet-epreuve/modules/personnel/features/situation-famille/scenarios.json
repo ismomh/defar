@@ -77,7 +77,7 @@
           }
         },
         {
-          "as": "gestionnaire-personnel-nord",
+          "as": "responsable-personnel-nord",
           "transition": "prendre-en-charge",
           "on": "sf",
           "expect": {
@@ -88,7 +88,7 @@
           }
         },
         {
-          "as": "gestionnaire-personnel-nord",
+          "as": "responsable-personnel-nord",
           "transition": "traiter",
           "on": "sf",
           "with": {
@@ -166,6 +166,268 @@
           "list": "SituationFamille",
           "expect": {
             "count": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "situation-famille-circuit-complet",
+      "label": "« Déclaration de situation de famille » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : saisie d'une demande, puis annulation",
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "name": "annulee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "situationMatrimoniale": "MARIE",
+            "dateEvenement": "2026-12-12",
+            "membres": [
+              {
+                "nomComplet": "Conjoint de l'Agent Nord 1",
+                "lienParente": "CONJOINT",
+                "aCharge": true
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 1 : saisie et soumission d'une demande",
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "name": "traitee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "situationMatrimoniale": "MARIE",
+            "dateEvenement": "2026-12-12",
+            "membres": [
+              {
+                "nomComplet": "Conjoint de l'Agent Nord 1",
+                "lienParente": "CONJOINT",
+                "aCharge": true
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : prise en charge par la structure destinataire",
+          "as": "chef-personnel",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-PERS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-personnel",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "situation-famille-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "situation-famille-refus-et-rejet",
+      "label": "« Déclaration de situation de famille » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : saisie et soumission d'une demande",
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "name": "refusee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "situationMatrimoniale": "MARIE",
+            "dateEvenement": "2026-12-12",
+            "membres": [
+              {
+                "nomComplet": "Conjoint de l'Agent Nord 1",
+                "lienParente": "CONJOINT",
+                "aCharge": true
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 1 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "name": "rejetee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "situationMatrimoniale": "MARIE",
+            "dateEvenement": "2026-12-12",
+            "membres": [
+              {
+                "nomComplet": "Conjoint de l'Agent Nord 1",
+                "lienParente": "CONJOINT",
+                "aCharge": true
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : prise en charge par la structure destinataire",
+          "as": "chef-personnel",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service du personnel : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-personnel",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "situation-famille-rejetee"
+              }
+            ]
           }
         }
       ]

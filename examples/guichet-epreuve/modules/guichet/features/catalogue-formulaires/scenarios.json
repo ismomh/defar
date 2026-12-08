@@ -3,7 +3,7 @@
   "scenarios": [
     {
       "id": "formulaire-ferme",
-      "label": "L'administrateur ferme un formulaire à la saisie : il sort du catalogue des agents, le pilotage le voit toujours",
+      "label": "L'administrateur retire un formulaire du catalogue : il sort du catalogue des agents (la saisie reste possible, hypothèse H5), le pilotage le voit toujours",
       "covers": [
         "rules.formulairesOuverts",
         "roles.administrateur",
@@ -20,7 +20,7 @@
           }
         },
         {
-          "label": "L'administrateur ferme le formulaire PER5",
+          "label": "L'administrateur retire le formulaire PER5 du catalogue",
           "as": "administrateur",
           "update": {
             "entity": "Formulaire",
@@ -64,7 +64,7 @@
           }
         },
         {
-          "label": "Un agent ne peut pas rouvrir un formulaire",
+          "label": "Un agent ne peut pas modifier le catalogue",
           "as": "agent-nord-1",
           "update": {
             "entity": "Formulaire",

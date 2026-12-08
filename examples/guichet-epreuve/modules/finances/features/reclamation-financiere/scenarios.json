@@ -54,6 +54,237 @@
           }
         }
       ]
+    },
+    {
+      "id": "reclamation-financiere-circuit-complet",
+      "label": "« Réclamation financière » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Est 1 : saisie d'une demande, puis annulation",
+          "as": "agent-est-1",
+          "create": "ReclamationFinanciere",
+          "name": "annulee",
+          "with": {
+            "objetReclamation": "REMBOURSEMENT",
+            "dateOperation": "2026-11-28",
+            "montantConteste": 74,
+            "description": "Frais de mission du mois de novembre non remboursés."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Est 1 : saisie et soumission d'une demande",
+          "as": "agent-est-1",
+          "create": "ReclamationFinanciere",
+          "name": "traitee",
+          "with": {
+            "objetReclamation": "REMBOURSEMENT",
+            "dateOperation": "2026-11-28",
+            "montantConteste": 74,
+            "description": "Frais de mission du mois de novembre non remboursés."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1"
+            }
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Est : validation",
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : prise en charge par la structure destinataire",
+          "as": "chef-tresorerie",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-TRES"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-tresorerie",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire.",
+            "suiteDonnee": "FONDEE"
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "reclamation-financiere-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "reclamation-financiere-refus-et-rejet",
+      "label": "« Réclamation financière » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Est 1 : saisie et soumission d'une demande",
+          "as": "agent-est-1",
+          "create": "ReclamationFinanciere",
+          "name": "refusee",
+          "with": {
+            "objetReclamation": "REMBOURSEMENT",
+            "dateOperation": "2026-11-28",
+            "montantConteste": 74,
+            "description": "Frais de mission du mois de novembre non remboursés."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1"
+            }
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Est : refus motivé à la validation",
+          "as": "chef-site-est",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Est 1 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-est-1",
+          "create": "ReclamationFinanciere",
+          "name": "rejetee",
+          "with": {
+            "objetReclamation": "REMBOURSEMENT",
+            "dateOperation": "2026-11-28",
+            "montantConteste": 74,
+            "description": "Frais de mission du mois de novembre non remboursés."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-EST-1"
+            }
+          }
+        },
+        {
+          "as": "agent-est-1",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : prise en charge par la structure destinataire",
+          "as": "chef-tresorerie",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service trésorerie : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-tresorerie",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "reclamation-financiere-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -20,6 +20,19 @@ const CATALOGUE = join(racine, 'examples/catalogue');
 const LOCAUX = ['guichet', 'personnel', 'sante', 'finances', 'acces', 'moyens', 'monetique'];
 
 const local = (nom) => LOCAUX.includes(nom.split(':')[0]);
+// Membres communs à tous les formulaires (option A), et membres partagés par plusieurs d'entre eux.
+const COMMUNS = ['statut', 'dateSoumission', 'motif', 'piece', 'motifRefus', 'observations', 'dateTraitement', 'intitule', 'demandeur', 'agentTraitant'];
+const PARTAGES = ['fiche', 'siteVisite'];
+// Énumérations recopiées dans plusieurs modules (un stateField de business-lifecycle ne lit que les
+// énumérations de son module) : les copies doivent rester identiques.
+const COPIES = { StatutDemande: ['personnel', 'sante', 'finances', 'acces', 'moyens', 'monetique'], Site: ['guichet', 'sante', 'acces', 'moyens'] };
+
+/** Déclaration résolue d'un membre, comparable d'un module à l'autre (énumération sans son module). */
+const declaration = (m, { sansCalcul = false } = {}) => {
+  const { computed, description, ...reste } = m;
+  if (reste.enum) reste.enum = reste.enum.split(':').pop();
+  return sansCalcul ? reste : { ...reste, computed };
+};
 
 describe('projet d\'épreuve du chantier 14 (guichet de formulaires, fictif)', () => {
   let projet;
@@ -50,13 +63,34 @@ describe('projet d\'épreuve du chantier 14 (guichet de formulaires, fictif)', (
     assert.equal(new Set(formulaires).size, 30);
     for (const nom of formulaires) {
       const membres = modele.entities[nom].members;
-      for (const commun of ['statut', 'dateSoumission', 'motif', 'piece', 'motifRefus', 'observations', 'dateTraitement', 'intitule', 'demandeur', 'agentTraitant']) {
-        assert.ok(membres[commun], `${nom}.${commun}`);
-      }
+      for (const commun of COMMUNS) assert.ok(membres[commun], `${nom}.${commun}`);
     }
     // Aucune notion non exécutée : ni capacité, ni partie à implémenter propre au projet.
     assert.equal(modele.capabilities, undefined);
     assert.deepEqual(modele.toImplement.filter((t) => local(t.element)), []);
+  });
+
+  test('option A : membres communs et partagés déclarés à l\'identique, énumérations recopiées identiques', () => {
+    const { modele } = resolu;
+    const formulaires = modele.workflows.map((w) => w.entity);
+    for (const commun of [...COMMUNS, ...PARTAGES]) {
+      const porteurs = formulaires.filter((nom) => modele.entities[nom].members[commun]);
+      // L'intitulé est calculé à partir du nom du formulaire : seule son expression change.
+      const decl = (nom) => declaration(modele.entities[nom].members[commun], { sansCalcul: commun === 'intitule' });
+      for (const nom of porteurs) assert.deepEqual(decl(nom), decl(porteurs[0]), `${nom}.${commun} diffère de ${porteurs[0]}.${commun}`);
+    }
+    for (const [nom, modules] of Object.entries(COPIES)) {
+      const valeurs = (mod) => modele.enums[`${mod}:${nom}`].values.map(({ code, label }) => ({ code, label }));
+      for (const mod of modules) assert.deepEqual(valeurs(mod), valeurs(modules[0]), `${mod}:${nom} diffère de ${modules[0]}:${nom}`);
+    }
+  });
+
+  test('chaque transition de chaque workflow est jouée par au moins un scénario de son formulaire', () => {
+    const { modele, essai } = resolu;
+    const joues = new Set(essai.scenarios.flatMap((s) => s.steps.filter((e) => e.transition).map((e) => `${s.feature} ${e.transition}`)));
+    const absentes = modele.workflows.filter((w) => local(w.entity))
+      .flatMap((w) => w.transitions.map((t) => `${w.feature} ${t.id}`)).filter((t) => !joues.has(t));
+    assert.deepEqual(absentes, []);
   });
 
   test('chaque rôle applicatif est porté par au moins un persona', () => {
@@ -73,7 +107,7 @@ describe('projet d\'épreuve du chantier 14 (guichet de formulaires, fictif)', (
     const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)) });
     const echecs = bilan.resultats.filter((r) => !r.ok).map((r) => `${r.id} : ${r.erreur ?? r.etapes.find((e) => !e.ok)?.erreurs.join(' ; ')}`);
     assert.deepEqual(echecs, []);
-    assert.ok(bilan.total >= 60, `${bilan.total} scénarios`);
+    assert.ok(bilan.total >= 120, `${bilan.total} scénarios`);
     const modules = new Set(bilan.resultats.map((r) => r.id.split(':')[0]));
     assert.deepEqual([...modules].sort(), [...LOCAUX].sort());
     assert.ok(bilan.resultats.some((r) => r.id === 'acces:niveau-acces-reserve-site-nord'));

@@ -98,6 +98,265 @@
           }
         }
       ]
+    },
+    {
+      "id": "vol-hotel-circuit-complet",
+      "label": "« Réservation de vol et d'hôtel » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Sud 2 : saisie d'une demande, puis annulation",
+          "as": "agent-sud-2",
+          "create": "ReservationVolHotel",
+          "name": "annulee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-2"
+            },
+            "objetMission": "Formation interne au Site Est",
+            "lieuDepart": "Ville B",
+            "lieuDestination": "Ville A",
+            "dateAller": "2027-01-18",
+            "dateRetour": "2027-01-21",
+            "classe": "ECONOMIQUE",
+            "hebergement": true,
+            "preferences": "Vol du matin si possible."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Sud 2 : saisie et soumission d'une demande",
+          "as": "agent-sud-2",
+          "create": "ReservationVolHotel",
+          "name": "traitee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-2"
+            },
+            "objetMission": "Formation interne au Site Est",
+            "lieuDepart": "Ville B",
+            "lieuDestination": "Ville A",
+            "dateAller": "2027-01-18",
+            "dateRetour": "2027-01-21",
+            "classe": "ECONOMIQUE",
+            "hebergement": true,
+            "preferences": "Vol du matin si possible."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-SUD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-sud"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Sud : validation",
+          "as": "chef-site-sud",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-LOGI"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire.",
+            "referenceReservation": "RES-FICTIF-0007"
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-sud-2",
+                "template": "vol-hotel-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "vol-hotel-refus-et-rejet",
+      "label": "« Réservation de vol et d'hôtel » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Sud 2 : saisie et soumission d'une demande",
+          "as": "agent-sud-2",
+          "create": "ReservationVolHotel",
+          "name": "refusee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-2"
+            },
+            "objetMission": "Formation interne au Site Est",
+            "lieuDepart": "Ville B",
+            "lieuDestination": "Ville A",
+            "dateAller": "2027-01-18",
+            "dateRetour": "2027-01-21",
+            "classe": "ECONOMIQUE",
+            "hebergement": true,
+            "preferences": "Vol du matin si possible."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-SUD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-sud"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Sud : refus motivé à la validation",
+          "as": "chef-site-sud",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Sud 2 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-sud-2",
+          "create": "ReservationVolHotel",
+          "name": "rejetee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-sud-2"
+            },
+            "objetMission": "Formation interne au Site Est",
+            "lieuDepart": "Ville B",
+            "lieuDestination": "Ville A",
+            "dateAller": "2027-01-18",
+            "dateRetour": "2027-01-21",
+            "classe": "ECONOMIQUE",
+            "hebergement": true,
+            "preferences": "Vol du matin si possible."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-SUD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-sud",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-sud-2",
+                "template": "vol-hotel-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

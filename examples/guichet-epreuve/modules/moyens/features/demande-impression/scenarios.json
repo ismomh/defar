@@ -24,6 +24,134 @@
           }
         }
       ]
+    },
+    {
+      "id": "demande-impression-circuit-complet",
+      "label": "« Demande d'impression » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : annulation de sa demande (jeu d'essai)",
+          "as": "agent-nord-1",
+          "transition": "annuler",
+          "on": "demande-impression-agent-nord-1-brouillon",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Est 1 : sa demande déjà soumise (jeu d'essai, la saisie exige un fichier)",
+          "as": "agent-est-1",
+          "read": "demande-impression-agent-est-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-est"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Est : validation",
+          "as": "chef-site-est",
+          "transition": "valider",
+          "on": "demande-impression-agent-est-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "demande-impression-agent-est-1-soumise",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-LOGI"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "traiter",
+          "on": "demande-impression-agent-est-1-soumise",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-est-1",
+                "template": "demande-impression-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "demande-impression-refus-et-rejet",
+      "label": "« Demande d'impression » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Chef du Site Est : refus motivé à la validation",
+          "as": "chef-site-est",
+          "transition": "refuser",
+          "on": "demande-impression-agent-est-1-soumise",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "demande-impression-directeur-1-validee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "rejeter",
+          "on": "demande-impression-directeur-1-validee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "directeur-1",
+                "template": "demande-impression-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

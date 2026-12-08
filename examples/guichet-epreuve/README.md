@@ -1,6 +1,6 @@
 # guichet-epreuve : projet d'épreuve du chantier 14 (fictif)
 
-**Tout est fictif.** Ce projet invente une organisation à trois sites (Site Nord, Site Sud, Site Est), une Direction générale, trois directions et leurs services, et trente formulaires internes génériques. Aucun nom d'organisation, de lieu, de produit ou de personne réelle n'y figure ; les agents sont désignés par leur fonction (« Agent Nord 1 », « Chef sécurité Sud »), les numéros et adresses sont manifestement factices. Le besoin réel qui l'a inspiré vit hors de ce dépôt public.
+**Tout est fictif.** Ce projet invente une organisation à trois sites (Site Nord, Site Sud, Site Est), une Direction générale, trois directions et leurs services, et trente formulaires internes génériques. Aucun nom d'organisation, de lieu, de produit ou de personne réelle n'y figure ; les agents sont désignés par leur fonction (« Agent Nord 1 », « Chef sécurité Sud »), les numéros et adresses sont manifestement factices et les montants s'expriment en unités de compte fictives, sans lien avec une monnaie réelle. Seules exceptions, hors du projet : les cinq agents d'essai du module `rh-socle` du catalogue, chargés avec lui (voir « Où sont les données »). Le besoin réel qui l'a inspiré vit hors de ce dépôt public.
 
 ## À quoi il sert
 
@@ -26,19 +26,23 @@ La demande de niveau d'accès (famille Accès) est **réservée au Site Nord**. 
 |---|---|---|---|---|---|---|---|
 | 7 locaux + 2 du catalogue | 45 (30 formulaires, 12 lignes de tableau, 3 communes) | ≈ 69 (2 par formulaire, 9 communs) | 30 | ≈ 130 | 12 | 34 | 39 |
 
-Tailles atteintes (8 décembre 2026) : 7 modules locaux, 45 entités (444 attributs, 103 relations), 42 énumérations, 69 écrans, 30 workflows (210 transitions, 35 étapes d'approbation), 148 règles nommées, 34 rôles de module composés en 12 rôles applicatifs, 60 modèles de notification, 39 personas, 116 demandes d'essai et 65 scénarios (dont 2 tenus à l'écart). Le besoin fictif et sa traçabilité sont dans `requirements.json` (14 exigences, 4 hypothèses à confirmer).
+Tailles atteintes (8 décembre 2026) : 7 modules locaux, 45 entités (444 attributs, 103 relations), 42 énumérations, 69 écrans, 30 workflows (210 transitions, 35 étapes d'approbation), 148 règles nommées, 34 rôles de module composés en 12 rôles applicatifs, 60 modèles de notification, 39 personas, 116 demandes d'essai et 126 scénarios (dont 2 tenus à l'écart). Chaque formulaire a deux scénarios de circuit (`<formulaire>-circuit-complet` et `<formulaire>-refus-et-rejet`) : ensemble, les scénarios jouent chacune des 210 transitions. Le besoin fictif et sa traçabilité sont dans `requirements.json` (14 exigences, 5 hypothèses à confirmer).
 
 ## Où sont les données
 
-- `trial.json` : horloge, personas, annuaire (structures et agents), fiches des agents et catalogue des trente formulaires.
+- `trial.json` : horloge, personas, annuaire (structures et agents), fiches des agents et catalogue des trente formulaires. La hiérarchie a sa propre racine, la structure `DGE` « Direction générale », dirigée par l'agent `DG-1` « Directeur général ».
 - `modules/<famille>/data/<formulaire>.json` (`kind: "sample"`) : les demandes d'essai de chaque formulaire, trois ou quatre par formulaire, dans des états variés et sur les trois sites. Elles ne sont pas recopiées dans `trial.json` (elles y seraient chargées deux fois).
-- Les données d'essai du module `rh-socle` du catalogue (cinq agents nommés, structures `DG`, `ETU`, `LOG`) sont toujours chargées : le directeur général est l'agent `A004` de ce jeu, responsable de la structure `DG` du catalogue.
+- Les données d'essai du module `rh-socle` du catalogue (cinq agents nommés, structures `DG`, `ETU`, `LOG`) restent chargées, faute de moyen de les exclure, en attendant la décision 17 (nouvelle version de `rh-socle`) : elles apparaissent dans l'annuaire mais ne servent à aucun persona ni à aucune hiérarchie du guichet.
 
 ## Palliatifs et limites connues
 
 - Aucun cloisonnement par site ni par structure (chantier 4) : tout agent traitant d'une famille voit toutes les demandes transmises de sa famille ; un seul rôle applicatif « Agent traitant » regroupe les traitants des familles Moyens, Accès et Monétique (hypothèses H1 et H2 de `requirements.json`).
 - La réservation de la demande de niveau d'accès au Site Nord passe par un rôle de module dédié et par le site de la fiche du demandeur (exigence E6), en attendant la décision 12.
 - Le chef qui valide un questionnaire de santé en lit les réponses (un approbateur lit chaque membre) ; seul le pilotage en est tenu à l'écart (hypothèse H3).
+- Le catalogue est indicatif (hypothèse H5) : retirer un formulaire du catalogue (« Proposé au catalogue ») ne bloque pas la saisie de ses demandes depuis le menu de sa famille, le site réservé n'a d'effet que pour la demande de niveau d'accès, et la version du formulaire n'est pas reportée sur les demandes. Aucune demande n'est liée à son formulaire du catalogue.
+- Le pilote est aussi agent, donc demandeur dans chaque famille : la condition `roles` du tableau des visiteurs (questionnaire visiteur) ne peut pas le distinguer, et la lecture de cette relation sur la demande d'un autre agent lui est refusée (403), comme le relèvent les quatre avertissements de `npm run maquettes`. Le vrai client donnera la même erreur. À trancher dans `src/` (niveau d'accès d'un membre servi par enregistrement, ou tableau vide sur un 403 de relation) ; le projet n'a pas à changer.
+- Une demande d'impression exige son fichier pour être soumise, et un scénario ne sait pas déposer de fichier : son circuit se joue à partir des demandes d'essai déjà soumises ou validées. Pour la même raison, le registre des spécimens n'a pas de scénario et aucune demande d'essai ne porte de pièce justificative.
+- Les énumérations `StatutDemande` (six modules) et `Site` (quatre modules) sont recopiées : le validateur d'un type d'élément (ici le workflow de `business-lifecycle`) ne lit que les énumérations du module qui le porte (`src/validateur.js`, `contexteElement`), si bien qu'un attribut d'état typé par une énumération importée ne serait pas vérifié. `tests/guichet-epreuve.test.js` vérifie que les copies restent identiques, comme les déclarations des membres communs.
 - Le « Mes demandes » transversal, toutes familles confondues, n'est pas exprimable (une table porte sur une seule entité, chantier 22) : chaque formulaire a son onglet « Mes demandes ».
 
 ## Commandes

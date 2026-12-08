@@ -45,10 +45,10 @@
       "statut": "BROUILLON"
     },
     {
-      "_ref": "restitution-badge-agent-logistique-est-validee",
+      "_ref": "restitution-badge-responsable-logistique-est-validee",
       "demandeur": "AL-EST",
       "fiche": {
-        "ref": "fiche-agent-logistique-est"
+        "ref": "fiche-responsable-logistique-est"
       },
       "numeroBadge": "BDG-00052",
       "motifRestitution": "FIN_AFFECTATION",

@@ -3,7 +3,7 @@
   "roles": {
     "usager": {
       "label": "Usager du guichet",
-      "description": "Tout agent : consulte le catalogue des formulaires ouverts, sa propre fiche et son propre spécimen de signature.",
+      "description": "Tout agent : consulte le catalogue des formulaires proposés, sa propre fiche et son propre spécimen de signature.",
       "features": [
         "catalogue-formulaires",
         "mon-dossier"
@@ -13,7 +13,7 @@
           "access": "read",
           "filter": {
             "rule": "formulairesOuverts",
-            "description": "Seuls les formulaires ouverts à la saisie"
+            "description": "Seuls les formulaires proposés au catalogue"
           }
         },
         "FicheAgent": {

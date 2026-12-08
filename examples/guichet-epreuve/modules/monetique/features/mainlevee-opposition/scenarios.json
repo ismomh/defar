@@ -51,6 +51,256 @@
           }
         }
       ]
+    },
+    {
+      "id": "mainlevee-opposition-circuit-complet",
+      "label": "« Mainlevée d'opposition » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 2 : saisie d'une demande, puis annulation",
+          "as": "agent-nord-2",
+          "create": "MainleveeOpposition",
+          "name": "annulee",
+          "with": {
+            "referenceCarte": "CARTE-0112",
+            "dateOpposition": "2026-12-05",
+            "motifMainlevee": "CARTE_RETROUVEE",
+            "motif": "Carte retrouvée dans le vestiaire du Site Nord."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 2 : saisie et soumission d'une demande",
+          "as": "agent-nord-2",
+          "create": "MainleveeOpposition",
+          "name": "traitee",
+          "with": {
+            "referenceCarte": "CARTE-0112",
+            "dateOpposition": "2026-12-05",
+            "motifMainlevee": "CARTE_RETROUVEE",
+            "motif": "Carte retrouvée dans le vestiaire du Site Nord."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-controle",
+              "controleur-1"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Service contrôle : validation",
+          "as": "chef-controle",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service cartes : prise en charge par la structure destinataire",
+          "as": "chef-cartes",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-CART"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service cartes : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-cartes",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "mainlevee-opposition-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mainlevee-opposition-refus-et-rejet",
+      "label": "« Mainlevée d'opposition » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Nord 2 : saisie et soumission d'une demande",
+          "as": "agent-nord-2",
+          "create": "MainleveeOpposition",
+          "name": "refusee",
+          "with": {
+            "referenceCarte": "CARTE-0112",
+            "dateOpposition": "2026-12-05",
+            "motifMainlevee": "CARTE_RETROUVEE",
+            "motif": "Carte retrouvée dans le vestiaire du Site Nord."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 2 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-nord-2",
+          "create": "MainleveeOpposition",
+          "name": "rejetee",
+          "with": {
+            "referenceCarte": "CARTE-0112",
+            "dateOpposition": "2026-12-05",
+            "motifMainlevee": "CARTE_RETROUVEE",
+            "motif": "Carte retrouvée dans le vestiaire du Site Nord."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-controle",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service cartes : prise en charge par la structure destinataire",
+          "as": "chef-cartes",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service cartes : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-cartes",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "mainlevee-opposition-rejetee"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

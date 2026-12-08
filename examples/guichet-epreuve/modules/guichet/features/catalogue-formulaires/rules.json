@@ -2,7 +2,7 @@
   "$schema": "https://fabrique.local/schemas/rules/v1.json",
   "rules": {
     "formulairesOuverts": {
-      "label": "Formulaires ouverts à la saisie",
+      "label": "Formulaires proposés au catalogue",
       "usage": "filter",
       "entity": "Formulaire",
       "expr": {

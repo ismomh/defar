@@ -2,7 +2,7 @@
   "$schema": "https://fabrique.local/schemas/feature/v1.json",
   "name": "opposition-carte",
   "label": "Mise en opposition d'une carte",
-  "description": "Mise en opposition d'une carte perdue, volée ou compromise. Par urgence, la demande ne passe pas par le chef : elle est visée par le Service contrôle, puis exécutée par le Service cartes.",
+  "description": "Mise en opposition d'une carte perdue, volée ou compromise. La demande ne passe pas par le chef : selon la règle interne, elle est visée par le Service contrôle, puis exécutée par le Service cartes.",
   "menu": [
     {
       "id": "opposition-carte",

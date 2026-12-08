@@ -244,7 +244,329 @@
           "expect": {
             "count": 1,
             "contains": [
-              "niveau-acces-gestionnaire-personnel-nord-traitee"
+              "niveau-acces-responsable-personnel-nord-traitee"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "niveau-acces-agent-mute",
+      "label": "Un agent qui garde le rôle du Site Nord mais dont la fiche passe au Site Sud ne peut plus demander de niveau d'accès",
+      "covers": [
+        "rules.demandeurDuSiteNord"
+      ],
+      "steps": [
+        {
+          "label": "Le Service du personnel enregistre la mutation de l'Agent Nord 1 au Site Sud",
+          "as": "gestionnaire-personnel-1",
+          "update": "fiche-agent-nord-1",
+          "with": {
+            "site": "SUD"
+          },
+          "expect": {
+            "values": {
+              "site": "SUD"
+            }
+          }
+        },
+        {
+          "label": "Sa demande de niveau d'accès est refusée : sa fiche n'est plus au Site Nord",
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-1"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-01-18",
+            "motif": "Accès aux salles de réunion du Bâtiment B."
+          },
+          "expect": {
+            "refused": "demandeurDuSiteNord"
+          }
+        }
+      ]
+    },
+    {
+      "id": "niveau-acces-circuit-complet",
+      "label": "« Demande de niveau d'accès » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 2 : saisie d'une demande, puis annulation",
+          "as": "agent-nord-2",
+          "create": "NiveauAcces",
+          "name": "annulee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-01-18",
+            "zones": [
+              {
+                "zone": "Zone A",
+                "plageHoraire": "JOUR"
+              }
+            ],
+            "motif": "Interventions régulières sur les locaux techniques du Bâtiment B."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 2 : saisie et soumission d'une demande",
+          "as": "agent-nord-2",
+          "create": "NiveauAcces",
+          "name": "traitee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-01-18",
+            "zones": [
+              {
+                "zone": "Zone A",
+                "plageHoraire": "JOUR"
+              }
+            ],
+            "motif": "Interventions régulières sur les locaux techniques du Bâtiment B."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-securite",
+              "chef-securite-est",
+              "chef-securite-nord",
+              "chef-securite-sud"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Service sécurité : validation",
+          "as": "chef-securite",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef sécurité Nord : prise en charge par la structure destinataire",
+          "as": "chef-securite-nord",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-SECU-NORD"
+            }
+          }
+        },
+        {
+          "label": "Chef sécurité Nord : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-securite-nord",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "niveau-acces-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "niveau-acces-refus-et-rejet",
+      "label": "« Demande de niveau d'accès » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Nord 2 : saisie et soumission d'une demande",
+          "as": "agent-nord-2",
+          "create": "NiveauAcces",
+          "name": "refusee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-01-18",
+            "zones": [
+              {
+                "zone": "Zone A",
+                "plageHoraire": "JOUR"
+              }
+            ],
+            "motif": "Interventions régulières sur les locaux techniques du Bâtiment B."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 2 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-nord-2",
+          "create": "NiveauAcces",
+          "name": "rejetee",
+          "with": {
+            "fiche": {
+              "ref": "fiche-agent-nord-2"
+            },
+            "niveauDemande": "N1",
+            "dateDebut": "2027-01-18",
+            "zones": [
+              {
+                "zone": "Zone A",
+                "plageHoraire": "JOUR"
+              }
+            ],
+            "motif": "Interventions régulières sur les locaux techniques du Bâtiment B."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-securite",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef sécurité Nord : prise en charge par la structure destinataire",
+          "as": "chef-securite-nord",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef sécurité Nord : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-securite-nord",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "niveau-acces-rejetee"
+              }
             ]
           }
         }

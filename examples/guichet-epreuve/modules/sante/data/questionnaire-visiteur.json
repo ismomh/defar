@@ -53,7 +53,7 @@
       ]
     },
     {
-      "_ref": "questionnaire-visiteur-agent-logistique-est-en-cours",
+      "_ref": "questionnaire-visiteur-responsable-logistique-est-en-cours",
       "demandeur": "AL-EST",
       "siteVisite": "EST",
       "dateVisite": "2027-01-08",

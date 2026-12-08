@@ -14,7 +14,7 @@
         },
         {
           "code": "VALIDEE",
-          "label": "Validée par le chef"
+          "label": "Validée"
         },
         {
           "code": "EN_COURS",
@@ -113,7 +113,7 @@
         "singular": "Ordre de virement",
         "plural": "Ordres de virement"
       },
-      "description": "Ordre de virement d'un service, détaillé bénéficiaire par bénéficiaire : validé par le chef du demandeur, visé par le Service contrôle, puis exécuté par le Service trésorerie.",
+      "description": "Formulaire FIN1. Ordre de virement d'un service, détaillé bénéficiaire par bénéficiaire : validé par le chef du demandeur, visé par le Service contrôle, puis exécuté par le Service trésorerie.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -288,7 +288,8 @@
         "montant": {
           "type": "amount",
           "required": true,
-          "label": "Montant"
+          "label": "Montant",
+          "help": "Montant en unités de compte fictives (projet d'épreuve)."
         },
         "libelleOperation": {
           "type": "text",
@@ -315,7 +316,7 @@
         "singular": "Demande de virement de salaire",
         "plural": "Demandes de virement de salaire"
       },
-      "description": "Demande de virement du salaire sur un nouveau compte, à partir de la fiche de l'agent : validée par son chef, puis traitée par le Service trésorerie.",
+      "description": "Formulaire FIN2. Demande de virement du salaire sur un nouveau compte, à partir de la fiche de l'agent : validée par son chef, puis traitée par le Service trésorerie.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -479,7 +480,7 @@
         "singular": "Bordereau de versement d'espèces",
         "plural": "Bordereaux de versement d'espèces"
       },
-      "description": "Bordereau accompagnant un versement d'espèces à la caisse : validé par le chef du déposant, puis enregistré par le Service trésorerie.",
+      "description": "Formulaire FIN3. Bordereau accompagnant un versement d'espèces à la caisse : validé par le chef du déposant, puis enregistré par le Service trésorerie.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -502,7 +503,8 @@
         "montant": {
           "type": "amount",
           "required": true,
-          "label": "Montant versé"
+          "label": "Montant versé",
+          "help": "Montant en unités de compte fictives (projet d'épreuve)."
         },
         "origineFonds": {
           "type": "enum",
@@ -631,7 +633,7 @@
         "singular": "Réclamation financière",
         "plural": "Réclamations financières"
       },
-      "description": "Réclamation d'un agent sur une retenue, un remboursement ou une opération : validée par son chef, puis instruite par le Service trésorerie, qui dit si elle est fondée.",
+      "description": "Formulaire FIN4. Réclamation d'un agent sur une retenue, un remboursement ou une opération : validée par son chef, puis instruite par le Service trésorerie, qui dit si elle est fondée.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -659,7 +661,8 @@
         },
         "montantConteste": {
           "type": "amount",
-          "label": "Montant contesté"
+          "label": "Montant contesté",
+          "help": "Montant en unités de compte fictives (projet d'épreuve)."
         },
         "description": {
           "type": "text",
@@ -769,7 +772,7 @@
         "singular": "Autorisation de dépense",
         "plural": "Autorisations de dépense"
       },
-      "description": "Demande d'autorisation d'une dépense, chiffrée ligne par ligne : validée par le chef du demandeur, soumise à l'accord budgétaire au-delà du seuil, puis engagée par le Service budget.",
+      "description": "Formulaire FIN5. Demande d'autorisation d'une dépense, chiffrée ligne par ligne : validée par le chef du demandeur, soumise à l'accord budgétaire au-delà du seuil, puis engagée par le Service budget.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -947,7 +950,8 @@
           "type": "amount",
           "required": true,
           "min": 0,
-          "label": "Prix unitaire"
+          "label": "Prix unitaire",
+          "help": "Montant en unités de compte fictives (projet d'épreuve)."
         },
         "montant": {
           "type": "amount",
@@ -986,7 +990,7 @@
         "singular": "Déclaration d'endettement",
         "plural": "Déclarations d'endettement"
       },
-      "description": "Déclaration par l'agent de ses dettes en cours et de son revenu, à partir de sa fiche : visée par le Service contrôle (sans validation du chef), puis enregistrée par un gestionnaire finances.",
+      "description": "Formulaire FIN6. Déclaration par l'agent de ses dettes en cours et de son revenu, à partir de sa fiche : visée par le Service contrôle (sans validation du chef), puis enregistrée par le Service trésorerie.",
       "display": "intitule",
       "attributes": {
         "statut": {
@@ -1014,7 +1018,8 @@
         "revenuMensuel": {
           "type": "amount",
           "required": true,
-          "label": "Revenu mensuel net"
+          "label": "Revenu mensuel net",
+          "help": "Montant en unités de compte fictives (projet d'épreuve)."
         },
         "totalMensualites": {
           "type": "amount",
@@ -1218,12 +1223,14 @@
         "capitalRestant": {
           "type": "amount",
           "min": 0,
-          "label": "Capital restant dû"
+          "label": "Capital restant dû",
+          "help": "Montant en unités de compte fictives (projet d'épreuve)."
         },
         "mensualite": {
           "type": "amount",
           "required": true,
-          "label": "Mensualité"
+          "label": "Mensualité",
+          "help": "Montant en unités de compte fictives (projet d'épreuve)."
         },
         "echeanceFinale": {
           "type": "date",

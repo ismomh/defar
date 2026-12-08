@@ -34,7 +34,10 @@
       ],
       "when": {
         "rule": "cartesRenseigneesPersonnalisationCartes"
-      }
+      },
+      "requires": [
+        "motif"
+      ]
     },
     {
       "id": "valider",

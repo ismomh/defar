@@ -75,7 +75,7 @@
           }
         },
         {
-          "as": "agent-logistique-sud",
+          "as": "responsable-logistique-sud",
           "transition": "prendre-en-charge",
           "on": "ec",
           "expect": {
@@ -86,7 +86,7 @@
           }
         },
         {
-          "as": "agent-logistique-sud",
+          "as": "responsable-logistique-sud",
           "transition": "traiter",
           "on": "ec",
           "with": {
@@ -97,7 +97,7 @@
           }
         },
         {
-          "as": "agent-logistique-sud",
+          "as": "responsable-logistique-sud",
           "transition": "traiter",
           "on": "ec",
           "with": {
@@ -147,6 +147,257 @@
           "on": "vide",
           "expect": {
             "refused": "transition-not-available"
+          }
+        }
+      ]
+    },
+    {
+      "id": "expedition-courrier-circuit-complet",
+      "label": "« Expédition de courrier » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : saisie d'une demande, puis annulation",
+          "as": "agent-nord-1",
+          "create": "ExpeditionCourrier",
+          "name": "annulee",
+          "with": {
+            "modeEnvoi": "SIMPLE",
+            "dateSouhaitee": "2027-01-12",
+            "plis": [
+              {
+                "destinataire": "Établissement A",
+                "adresse": "Adresse fictive 2, Ville B",
+                "poidsGrammes": 30
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 1 : saisie et soumission d'une demande",
+          "as": "agent-nord-1",
+          "create": "ExpeditionCourrier",
+          "name": "traitee",
+          "with": {
+            "modeEnvoi": "SIMPLE",
+            "dateSouhaitee": "2027-01-12",
+            "plis": [
+              {
+                "destinataire": "Établissement A",
+                "adresse": "Adresse fictive 2, Ville B",
+                "poidsGrammes": 30
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-LOGI"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire.",
+            "referenceEnvoi": "ENV-FICTIF-0042"
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "expedition-courrier-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "expedition-courrier-refus-et-rejet",
+      "label": "« Expédition de courrier » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Nord 1 : saisie et soumission d'une demande",
+          "as": "agent-nord-1",
+          "create": "ExpeditionCourrier",
+          "name": "refusee",
+          "with": {
+            "modeEnvoi": "SIMPLE",
+            "dateSouhaitee": "2027-01-12",
+            "plis": [
+              {
+                "destinataire": "Établissement A",
+                "adresse": "Adresse fictive 2, Ville B",
+                "poidsGrammes": 30
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 1 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-nord-1",
+          "create": "ExpeditionCourrier",
+          "name": "rejetee",
+          "with": {
+            "modeEnvoi": "SIMPLE",
+            "dateSouhaitee": "2027-01-12",
+            "plis": [
+              {
+                "destinataire": "Établissement A",
+                "adresse": "Adresse fictive 2, Ville B",
+                "poidsGrammes": 30
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-1"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "expedition-courrier-rejetee"
+              }
+            ]
           }
         }
       ]
