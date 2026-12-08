@@ -10,6 +10,9 @@
 // dépendance n'a pas été possible ici, d'où ce lecteur, qu'une bibliothèque complète pourra remplacer sans
 // changer l'interface (lireYaml(texte) → valeur JSON).
 
+/** Pose une clé comme propriété propre, « __proto__ » compris (une affectation changerait le prototype). */
+const poser = (objet, cle, valeur) => Object.defineProperty(objet, cle, { value: valeur, enumerable: true, writable: true, configurable: true });
+
 export class ErreurYaml extends Error {
   constructor(message, ligne) {
     super(ligne ? `ligne ${ligne} : ${message}` : message);
@@ -81,6 +84,10 @@ function scalaire(brut, ligne) {
   if (/^(true|True|TRUE)$/.test(t)) return true;
   if (/^(false|False|FALSE)$/.test(t)) return false;
   if (/^[-+]?(0|[1-9][0-9]*)$/.test(t)) return Number(t);
+  // Entiers octaux et hexadécimaux du schéma core (sans signe) ; .inf et .nan n'ont pas d'équivalent JSON.
+  if (/^0o[0-7]+$/.test(t)) return Number.parseInt(t.slice(2), 8);
+  if (/^0x[0-9a-fA-F]+$/.test(t)) return Number.parseInt(t.slice(2), 16);
+  if (/^[-+]?\.(inf|Inf|INF)$|^\.(nan|NaN|NAN)$/.test(t)) throw new ErreurYaml(`« ${t} » (infini ou non-nombre) n'a pas d'équivalent en JSON`, ligne);
   if (/^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$/.test(t)) return Number(t);
   return t;
 }
@@ -126,7 +133,8 @@ function enLigne(texte, ligne) {
         blancs();
         if (texte[i] !== ':') throw new ErreurYaml(`« : » attendu dans ${texte}`, ligne);
         i += 1;
-        resultat[String(cle)] = atome([',', '}']);
+        if (Object.hasOwn(resultat, String(cle))) throw new ErreurYaml(`clé « ${cle} » en double dans ${texte}`, ligne);
+        poser(resultat, String(cle), atome([',', '}']));
       }
       blancs();
       if (texte[i] === ',') { i += 1; continue; }
@@ -210,6 +218,8 @@ export function lireYaml(texte) {
       if (separateurCle(lignes[pos].contenu) >= 0 && t[0] !== '"' && t[0] !== "'" && t[0] !== '[' && t[0] !== '{') throw new ErreurYaml(`clé inattendue sous une valeur en ligne`, lignes[pos].numero);
       total += ` ${lignes[pos].contenu.trim()}`;
     }
+    // Un « : » suivi d'un blanc dans une valeur simple : YAML le refuse (« a: b: c »), le lecteur aussi.
+    if (!/^["'[{]/.test(t) && separateurCle(total) >= 0) throw new ErreurYaml(`« : » suivi d'un blanc dans une valeur simple (${total}) : mettez la valeur entre guillemets`, numero);
     return scalaire(total, numero);
   }
 
@@ -261,12 +271,12 @@ export function lireYaml(texte) {
       if (Object.hasOwn(resultat, cle)) throw new ErreurYaml(`clé « ${cle} » en double`, l.numero);
       pos += 1;
       const enLigneV = valeurEnLigne(l.contenu.slice(s + 1), indent, l.numero);
-      if (enLigneV !== undefined) { resultat[cle] = enLigneV; continue; }
+      if (enLigneV !== undefined) { poser(resultat, cle, enLigneV); continue; }
       pos = utiles(pos);
       const suivante = lignes[pos];
-      if (suivante && suivante.indent > indent) resultat[cle] = bloc(suivante.indent);
-      else if (suivante && suivante.indent === indent && /^-( |$)/.test(suivante.contenu)) resultat[cle] = liste(indent);
-      else resultat[cle] = null;
+      if (suivante && suivante.indent > indent) poser(resultat, cle, bloc(suivante.indent));
+      else if (suivante && suivante.indent === indent && /^-( |$)/.test(suivante.contenu)) poser(resultat, cle, liste(indent));
+      else poser(resultat, cle, null);
     }
     if (pos < lignes.length && lignes[pos].indent > indent) throw new ErreurYaml('indentation incohérente', lignes[pos].numero);
     return resultat;

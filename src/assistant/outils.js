@@ -6,7 +6,7 @@
 // porte sa justification et dit si elle est faite par hypothèse. La plateforme calcule, opération par
 // opération, les changements, et signale ce qui sort du périmètre, ce qui est supposé, ce qui supprime.
 import { appliquerOperations, ErreurEdition, NOMS_OPERATIONS, proposer } from '../edition.js';
-import { chargerTableDesTypes, elementDuModule, schemaDeLOperation, tableDesTypes } from '../operations-types.js';
+import { chargerTableDesTypes, definitionsDeLOperation, elementDuModule, schemaDeLOperation, tableDesTypes } from '../operations-types.js';
 import { clonerEspace, ecrireEspace, ouvrirEspace, validerEspace } from '../espace.js';
 import { comparer } from '../comparaison.js';
 import Ajv from 'ajv/dist/2020.js';
@@ -121,23 +121,44 @@ export const SCHEMA_OPERATION = {
 };
 
 /** Schéma d'une opération apportée par un type (« job.planifier ») : paramètres du type et du noyau. */
-function schemaOperationDeType(def) {
+function schemaOperationDeType(def, nom = def.nom) {
   const s = schemaDeLOperation(def);
   return {
     type: 'object',
     description: `${def.label} (élément de type « ${def.type} », module du catalogue « ${def.module} »)${def.description ? ` : ${def.description}` : ''}`,
-    properties: { op: { const: def.nom }, ...s.properties, ...COMMUN },
+    properties: { op: { const: nom }, ...s.properties, ...COMMUN },
     required: ['op', ...s.required, 'pourquoi'],
+  };
+}
+
+/**
+ * Schéma d'un nom court porté par plusieurs modules (types homonymes) : l'un des schémas de ces modules ;
+ * l'opération appliquée est celle du module que le module visé déclare.
+ */
+function schemaNomPartage(nom, defs) {
+  return {
+    type: 'object',
+    description: `${defs[0].label} : type « ${defs[0].type} » fourni par plusieurs modules du catalogue (${defs.map((d) => `« ${d.module} »`).join(', ')}) ; l'opération appliquée est celle du module que le module visé déclare, ou celle du nom qualifié (${defs.map((d) => d.qualifie).join(', ')})`,
+    properties: { op: { const: nom } },
+    required: ['op'],
+    anyOf: defs.map((d) => schemaOperationDeType(d, nom)),
   };
 }
 
 /**
  * Schéma des opérations offertes à l'assistant : celles du noyau, puis celles des types de tous les modules
  * du catalogue disponibles (déclarés ou non par le projet : docs/conception-capacites.md, décision 6 ; une
- * opération d'un module non déclaré échoue à l'application, code module-du-type-non-declare).
+ * opération d'un module non déclaré échoue à l'application, code module-du-type-non-declare). Chaque
+ * opération de type sous son nom court, stable (« job.planifier ») ; pour un nom porté par plusieurs modules,
+ * leurs noms qualifiés (« planification:job.planifier ») en plus.
  */
 export function schemaOperations(table = null) {
-  return { oneOf: [...SCHEMA_OPERATION.oneOf, ...[...(table?.operations.values() ?? [])].map(schemaOperationDeType)] };
+  const deType = [];
+  for (const [nom, defs] of table?.parNom ?? []) {
+    if (defs.length === 1) deType.push(schemaOperationDeType(defs[0], nom));
+    else deType.push(schemaNomPartage(nom, defs), ...defs.map((d) => schemaOperationDeType(d, d.qualifie)));
+  }
+  return { oneOf: [...SCHEMA_OPERATION.oneOf, ...deType] };
 }
 
 const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json']);
@@ -237,7 +258,7 @@ const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimer
  * chacune, signalements, validation de l'ensemble. Rien n'est écrit.
  */
 export async function preparerProposition(espace, { demande, perimetre = [], operations }) {
-  const lignes = [];
+  const etapes = [];
   let courant = espace;
   for (const [indice, operation] of operations.entries()) {
     let suivant;
@@ -248,18 +269,30 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
       if (e instanceof ErreurEdition) throw new ErreurEdition(e.message, { operation, indice, code: e.code });
       throw e;
     }
-    const signalements = [];
-    if (!dansPerimetre(operation, perimetre, courant)) signalements.push('hors périmètre');
-    if (operation.hypothese) signalements.push('ajouté par hypothèse');
-    if (SUPPRESSIONS.has(operation.op)) signalements.push('suppression');
-    lignes.push({ indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(courant, suivant, { journal }), signalements });
+    etapes.push({ indice, operation, avant: courant, apres: suivant, journal });
     courant = suivant;
   }
   const bilan = await proposer(espace, operations.map(({ pourquoi, hypothese, ...op }) => op));
+  // Opérations pures (sections 6.4 et 15) : appliquées ligne à ligne puis d'un coup, elles donnent le même état.
+  const empreinteApres = empreinteEspace(bilan.espace);
+  if (empreinteEspace(courant) !== empreinteApres) {
+    throw new ErreurEdition('les opérations ne donnent pas deux fois le même résultat (une opération ou une migration d\'un type n\'est pas pure) : la proposition ne peut pas être relue telle qu\'elle serait écrite', { code: 'operation-non-deterministe' });
+  }
+  // Résumés ligne à ligne : avant et après chaque ligne ; les phrases des abonnements et des éléments typés
+  // (chaîne événement → réactions, section 9.4) sont dites sur l'état final de la proposition, dont les lignes
+  // suivantes peuvent ajouter un abonné.
+  const lignes = etapes.map(({ indice, operation, avant, apres, journal }) => {
+    const signalements = [];
+    if (!dansPerimetre(operation, perimetre, avant)) signalements.push('hors périmètre');
+    if (operation.hypothese) signalements.push('ajouté par hypothèse');
+    if (SUPPRESSIONS.has(operation.op)) signalements.push('suppression');
+    return { indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(avant, apres, { journal, phrasesSur: bilan.espace }), signalements };
+  });
   return {
     demande: demande ?? null,
     perimetre,
     lignes,
+    empreinteApres,
     valide: bilan.valide,
     // Lieu lisible de chaque anomalie : dans le projet après la proposition (introduites) ou avant (corrigées).
     introduites: avecLieux(bilan.introduites, lecteurEspace(bilan.espace)),
@@ -355,10 +388,20 @@ const validateursDeType = new WeakMap();
 function validateurDe(op, table = null) {
   validateurs ??= Object.fromEntries(SCHEMA_OPERATION.oneOf.map((s) => [s.properties.op.const, new Ajv({ strict: false, allErrors: true }).compile(s)]));
   if (Object.hasOwn(validateurs, op ?? '')) return validateurs[op];
-  const def = table?.operations.get(op);
-  if (!def) return undefined;
-  if (!validateursDeType.has(def)) validateursDeType.set(def, new Ajv({ strict: false, allErrors: true }).compile(schemaOperationDeType(def)));
-  return validateursDeType.get(def);
+  const defs = table ? definitionsDeLOperation(table, op) : [];
+  if (!defs.length) return undefined;
+  const parDef = defs.map((def) => {
+    if (!validateursDeType.has(def)) validateursDeType.set(def, new Ajv({ strict: false, allErrors: true }).compile(schemaOperationDeType(def)));
+    return validateursDeType.get(def);
+  });
+  // Le schéma porte le nom court ; un nom qualifié (« planification:job.planifier ») est contrôlé comme lui.
+  // Nom porté par plusieurs modules : il suffit que l'un des schémas l'accepte (le module visé tranchera).
+  const valider = (operation) => {
+    const resultats = parDef.map((v, i) => v({ ...operation, op: defs[i].nom }));
+    valider.errors = resultats.some(Boolean) ? null : parDef[0].errors;
+    return resultats.some(Boolean);
+  };
+  return valider;
 }
 const messageAjv = (e) => {
   const ou = e.instancePath ? `« ${e.instancePath.slice(1).replaceAll('/', '.')} »` : 'l\'opération';
@@ -570,7 +613,8 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
         id = `p${compteur}`;
         enMemoire.set(id, { id, ...contenu });
       }
-      return { id, ...p };
+      const { empreinteApres, ...rendu } = p;
+      return { id, ...rendu };
     },
     /** Propositions (abrégées), la plus récente d'abord ; une proposition en attente sur un état passé est « périmée ». */
     propositions() {
@@ -582,7 +626,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     proposition(id) {
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
-      const { empreinte, ...reste } = p;
+      const { empreinte, empreinteApres, ...reste } = p;
       return { ...reste, statut: statutCourant(p, empreinteEspace(actualiser())) };
     },
     /**
@@ -610,6 +654,12 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const choisis = p.operations.map((_, i) => i).filter((i) => indices === null || indices.includes(i));
       const gardees = choisis.map((i) => p.operations[i]).map(({ pourquoi, hypothese, ...op }) => op);
       const { espace: nouveau } = appliquerOperations(espace, gardees);
+      // Ce qui est écrit est ce qui a été relu : même état que celui de la proposition (toutes ses lignes), ou,
+      // pour une partie des lignes ou une proposition d'avant ce contrôle, le même état à deux applications.
+      const attendu = choisis.length === p.operations.length && p.empreinteApres ? p.empreinteApres : empreinteEspace(appliquerOperations(espace, gardees).espace);
+      if (empreinteEspace(nouveau) !== attendu) {
+        throw new ErreurEdition(`la proposition ${id} ne donne plus l'état qui a été relu (une opération ou une migration d'un type n'est pas pure) : rien n'est écrit`, { code: 'operation-non-deterministe' });
+      }
       const { valide, anomalies } = await validerEspace(nouveau);
       espace = nouveau;
       const ecrits = ecrireEspace(clonerEspace(espace));

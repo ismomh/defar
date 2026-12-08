@@ -444,7 +444,7 @@ const COMPARATEURS = {
     const bloc = 'evenements';
     const lisible = (k, v) => (k === 'event' ? L.evenement(module, v) : v);
     // Phrase recomposée (section 9.4 de docs/conception-primitives.md) : ce que fait l'abonnement, suites comprises.
-    const phrase = (a) => (ctx.espace ? { details: [phraseAbonnement(ctx.espace, module, a)] } : {});
+    const phrase = (a) => (ctx.espace ? { details: [phraseAbonnement(ctx.espacePhrases ?? ctx.espace, module, a)] } : {});
     parCle(parId(avant.subscriptions), parId(apres.subscriptions), {
       ajout: (id, a) => sortie({ nature: 'ajout', bloc, fichier, chemin: pointeur('subscriptions', indiceDe(apres.subscriptions, id)), resume: `Ajout de l'abonnement ${guillemets(a.label ?? id)} à ${guillemets(L.evenement(module, a.event))}.`, ...phrase(a) }),
       suppression: (id, a) => sortie({ nature: 'suppression', bloc, fichier, chemin: pointeur('subscriptions', indiceDe(avant.subscriptions, id)), resume: `Suppression de l'abonnement ${guillemets(a.label ?? id)}.` }),
@@ -975,7 +975,7 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   // Élément typé autre qu'un workflow : la phrase de son type (resumer) complète le résumé ; une opération de
   // type qui a laissé un compte rendu (import d'un contrat) l'ajoute.
   const annexe = ctx.annexes?.get(fichier);
-  const phraseType = sorte === 'element' && apres && apres.type !== 'workflow' && ctx.table ? phraseElement(ctx.espace, ctx.table, module, apres) : null;
+  const phraseType = sorte === 'element' && apres && apres.type !== 'workflow' && ctx.table ? phraseElement(ctx.espacePhrases ?? ctx.espace, ctx.table, module, apres) : null;
   const complement = [...(phraseType ? [phraseType] : []), ...(annexe?.element === fichier ? annexe.compteRendu ?? [] : [])];
   const enPlus = complement.length ? { details: complement } : {};
   if (annexe && annexe.element !== fichier) {
@@ -1018,7 +1018,7 @@ export function marquesEcran(apres, fichier, docAvant, docApres) {
  * Compare deux espaces. Les renommages du journal (opérations « renommer ») sont présentés comme un
  * seul changement chacun : on les rejoue sur l'espace d'origine avant de comparer le reste.
  */
-export function comparer(avant, apres, { journal = [] } = {}) {
+export function comparer(avant, apres, { journal = [], phrasesSur = null } = {}) {
   const changements = [];
   // Le détail technique ne manque jamais : à défaut de différences calculées, le pointeur de l'élément.
   const QUOI = { ajout: 'ajouté', suppression: 'retiré', modification: 'modifié' };
@@ -1069,7 +1069,9 @@ export function comparer(avant, apres, { journal = [] } = {}) {
     annexes.set(j.element, { element: j.element, compteRendu: j.fichiers?.length ? [] : j.compteRendu });
     for (const f of j.fichiers ?? []) annexes.set(f, { element: j.element, compteRendu: j.compteRendu });
   }
-  const ctx = { titresEnDouble: titresEnDouble(reference, apres), espace: apres, table, annexes };
+  // Phrases des abonnements et des éléments typés (section 9.4) : sur `phrasesSur` quand il est donné (l'état final
+  // d'une proposition dont on compare une seule ligne : ses lignes suivantes peuvent ajouter un abonné).
+  const ctx = { titresEnDouble: titresEnDouble(reference, apres), espace: apres, espacePhrases: phrasesSur ?? apres, table, annexes };
   const fichiers = [...new Set([...reference.fichiers.keys(), ...apres.fichiers.keys()])].sort();
   for (const fichier of fichiers) {
     const a = reference.fichiers.get(fichier);

@@ -933,6 +933,17 @@ class Verification {
     if (reaction.callApi && [...m.features.values()].every((x) => x.document) && !apis.has(reaction.callApi)) {
       this.erreur('reference-inconnue', fichier, pointeur(...cheminReaction, 'callApi'), `l'API « ${reaction.callApi} » n'est déclarée par aucune fonctionnalité du module`);
     }
+    // API create ou update appelée sur un événement : elle n'écrit, parmi ses champs, que ceux de la charge utile
+    // de même nom. Un champ hors de la charge ne serait jamais écrit, en silence (relecture de l'étape 8 : un
+    // attribut renommé sans le champ de charge homonyme).
+    const api = reaction.callApi ? apis.get(reaction.callApi) : null;
+    // (Une API update sur un événement sans entité est déjà refusée plus bas : reaction-sans-enregistrement.)
+    if (def && ['create', 'update'].includes(api?.operation) && Array.isArray(api.fields) && (api.operation === 'create' || def.entity)) {
+      for (const champ of api.fields.filter((c) => !Object.hasOwn(def.payload ?? {}, c))) {
+        this.erreur('champ-hors-charge', fichier, pointeur(...cheminReaction, 'callApi'),
+          `l'API « ${reaction.callApi} » (${api.operation}) écrit « ${champ} », qui n'est pas un champ de la charge utile de « ${abonnement.event} » : appelée sur cet événement, elle ne l'écrirait jamais (champs de la charge : ${Object.keys(def.payload ?? {}).join(', ') || 'aucun'})`);
+      }
+    }
     // Réactions qui agissent sur l'enregistrement de l'événement (record) : il faut un événement rattaché à une entité.
     const operationApi = reaction.callApi ? apis.get(reaction.callApi)?.operation : null;
     if (def && !def.entity && (reaction.transition !== undefined || ['update', 'transition'].includes(operationApi))) {

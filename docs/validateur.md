@@ -127,6 +127,7 @@ Minuteurs, services et abonnements produits par les traducteurs des types d'él�
 |---|---|---|
 | `service-en-double` | élément `service` | Un nom de service (nom du fichier) est unique dans le module |
 | `reaction-sans-enregistrement` | subscriptions.json | Une réaction qui agit sur l'enregistrement de l'événement (réaction `transition`, `callApi` vers une API `update` ou `transition`) écoute un événement rattaché à une entité |
+| `champ-hors-charge` | subscriptions.json | Une réaction `callApi` vers une API `create` ou `update` (sur un événement rattaché à une entité) n'écrit que les champs de la charge utile de même nom : chaque membre de `fields` de l'API doit être un champ de la charge utile de l'événement écouté, sinon il ne serait jamais écrit (relecture de l'étape 8 des primitives : un attribut renommé sans le champ de charge homonyme) |
 | `service-inconnu`, `operation-inconnue` | subscriptions.json | Le service d'un `callService` est produit par un élément `service` du module ; l'opération figure dans son contrat |
 | `parametre-inconnu`, `parametre-ambigu` | subscriptions.json | Chaque clé de `with` est un paramètre de chemin ou de requête, ou une propriété du corps (ou une propriété libre si le corps l'admet), et pas les deux |
 | `parametre-manquant` | subscriptions.json | Chaque paramètre de chemin, paramètre de requête obligatoire et propriété `required` du corps a une clé dans `with` |

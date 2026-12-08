@@ -1579,6 +1579,7 @@ après (détail : `docs/conception-primitives.md`, section 19) :
 ### Non fait
 
 - ~~`conges` ne reçoit ses primitives qu'à l'étape 7.~~ Fait à l'étape 7 (`docs/conception-primitives.md`, section 19) : `conges` passe en `defar-modele/2` (classement nocturne, déclaration au SIRH en OAuth 2, transition système) ; `modele.json` et `essai.json` de `applications/conges` et des ressources de test du socle régénérés par `outils/modeles-de-test.sh` ; aucune ligne du socle changée. Socle 1253 tests, 0 échec ; fabrication 33/33 scénarios, 1000 contrôles dérivés sur 1000 (`minuteurs` 10/10, `appels` 22/22, `reference` 106/106) ; comparaison différentielle 7606 requêtes, aucun écart non expliqué.
+- Étape 8 des primitives (assistant et studio) : outillage seul, aucune ligne du socle ni des modèles livrés (`modele.json` des trois applications de référence identiques octet pour octet). Seul effet sur cette cible : après la relecture de l'étape 8, le bon des applications à primitives (`conges`, `epreuve-primitives`) dit les traitements planifiés et les services par les phrases du studio (section 9.4), chaîne de fabrication commune (`src/fabrication/`).
 - Aucun écran d'exploitation de la file des appels en échec (lecture et traitement en SQL).
 - Parcours Keycloak et migrations de bout en bout : non rejoués (ni l'authentification ni les migrations des
   tables du modèle n'ont changé ; la migration des tables du système est couverte par `MigrationTest`).

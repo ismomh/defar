@@ -18,7 +18,23 @@ const TABLES = new Set(['paths', 'responses', 'content', 'parameters', 'requestB
 const ECARTES = new Set(['example', 'examples', 'externalDocs', 'tags', 'servers', 'xml', '$comment']);
 const MEMBRE_FUSIONNABLE = new Set(['type', 'properties', 'required', 'title', 'description']);
 
+/** Taille maximale du texte d'un contrat publié (caractères) : au-delà, il n'est pas lu. */
+export const LIMITE_TEXTE = 2_000_000;
+/** Travail maximal de la mise à plat et du compte des formes (schémas visités), pour tout le contrat. */
+export const LIMITE_TRAVAIL = 100_000;
+
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+/** Pose une clé comme propriété propre, « __proto__ » compris (une affectation changerait le prototype). */
+const poser = (objet, cle, valeur) => Object.defineProperty(objet, cle, { value: valeur, enumerable: true, writable: true, configurable: true });
+
+/** Compteur de travail : refuse un contrat dont le traitement dépasserait LIMITE_TRAVAIL schémas visités. */
+function budget(ctx) {
+  let n = 0;
+  return () => {
+    n += 1;
+    if (n > LIMITE_TRAVAIL) ctx.erreur('contrat-hors-sous-ensemble', `le contrat est trop imbriqué : son traitement dépasse ${LIMITE_TRAVAIL} schémas visités (références en cascade) ; le réduire aux opérations et aux propriétés utiles`);
+  };
+}
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 
@@ -28,16 +44,16 @@ function nettoyer(valeur, rubrique = null) {
   if (!estObjet(valeur)) return valeur;
   const resultat = {};
   if (NOMS_LIBRES.has(rubrique)) {
-    for (const [cle, v] of Object.entries(valeur)) resultat[cle] = nettoyer(v);
+    for (const [cle, v] of Object.entries(valeur)) poser(resultat, cle, nettoyer(v));
     return resultat;
   }
   if (TABLES.has(rubrique)) {
-    for (const [cle, v] of Object.entries(valeur)) if (!cle.startsWith('x-')) resultat[cle] = nettoyer(v, rubrique === 'components' ? cle : null);
+    for (const [cle, v] of Object.entries(valeur)) if (!cle.startsWith('x-')) poser(resultat, cle, nettoyer(v, rubrique === 'components' ? cle : null));
     return resultat;
   }
   for (const [cle, v] of Object.entries(valeur)) {
     if (cle.startsWith('x-') || ECARTES.has(cle) || cle === 'nullable') continue;
-    resultat[cle] = nettoyer(v, cle);
+    poser(resultat, cle, nettoyer(v, cle));
   }
   if (valeur.nullable === true && typeof valeur.type === 'string') resultat.type = [valeur.type, 'null'];
   if (typeof valeur.exclusiveMinimum === 'boolean') {
@@ -63,13 +79,18 @@ function cible(contrat, ref) {
  * additionalProperties ni composition, et deux membres ne définissent pas la même propriété différemment.
  * Rend le nombre de mises à plat ; note dans `faits` où elles ont eu lieu.
  */
-function aplatir(contrat, schema, lieu, faits, pile = []) {
-  if (Array.isArray(schema)) { schema.forEach((s, i) => aplatir(contrat, s, `${lieu}[${i}]`, faits, pile)); return; }
+function aplatir(contrat, schema, lieu, faits, pile = [], traites = new WeakSet(), compter = () => {}) {
+  if (Array.isArray(schema)) { schema.forEach((s, i) => aplatir(contrat, s, `${lieu}[${i}]`, faits, pile, traites, compter)); return; }
   if (!estObjet(schema)) return;
+  // Chaque schéma n'est traité qu'une fois, par quelque chemin qu'on l'atteigne (sinon deux références au
+  // même composant, sur n niveaux, font 2^n passages).
+  if (traites.has(schema)) return;
+  traites.add(schema);
+  compter();
   for (const [cle, v] of Object.entries(schema)) {
     if (cle === 'allOf') continue;
-    if (cle === 'properties' && estObjet(v)) for (const [nom, s] of Object.entries(v)) aplatir(contrat, s, `${lieu}.${nom}`, faits, pile);
-    else if (estObjet(v) || Array.isArray(v)) aplatir(contrat, v, lieu, faits, pile);
+    if (cle === 'properties' && estObjet(v)) for (const [nom, s] of Object.entries(v)) aplatir(contrat, s, `${lieu}.${nom}`, faits, pile, traites, compter);
+    else if (estObjet(v) || Array.isArray(v)) aplatir(contrat, v, lieu, faits, pile, traites, compter);
   }
   if (!Array.isArray(schema.allOf)) return;
   const membres = [];
@@ -79,8 +100,8 @@ function aplatir(contrat, schema, lieu, faits, pile = []) {
       if (pile.includes(m.$ref)) return;
       membre = cible(contrat, m.$ref);
       if (!membre) return;
-      aplatir(contrat, membre, m.$ref, faits, [...pile, m.$ref]);
-    } else aplatir(contrat, m, lieu, faits, pile);
+      aplatir(contrat, membre, m.$ref, faits, [...pile, m.$ref], traites, compter);
+    } else aplatir(contrat, m, lieu, faits, pile, traites, compter);
     if (!estObjet(membre) || Object.keys(membre).some((k) => !MEMBRE_FUSIONNABLE.has(k))) return;
     if (membre.type !== undefined && membre.type !== 'object') return;
     membres.push(membre);
@@ -90,20 +111,22 @@ function aplatir(contrat, schema, lieu, faits, pile = []) {
   for (const membre of membres) {
     for (const [nom, s] of Object.entries(membre.properties ?? {})) {
       if (Object.hasOwn(proprietes, nom) && !egal(proprietes[nom], s)) return;
-      proprietes[nom] = structuredClone(s);
+      poser(proprietes, nom, structuredClone(s));
     }
     for (const r of membre.required ?? []) if (!requis.includes(r)) requis.push(r);
   }
   for (const nom of Object.keys(schema.properties ?? {})) if (Object.hasOwn(proprietes, nom)) return;
   const { allOf, ...reste } = schema;
   for (const cle of Object.keys(schema)) delete schema[cle];
+  const fusion = { ...proprietes };
+  for (const [nom, s] of Object.entries(reste.properties ?? {})) poser(fusion, nom, s);
   Object.assign(schema, {
     type: 'object',
     ...(requis.length || reste.required ? { required: [...requis, ...(reste.required ?? []).filter((r) => !requis.includes(r))] } : {}),
     ...(reste.additionalProperties !== undefined ? { additionalProperties: reste.additionalProperties } : {}),
-    properties: { ...proprietes, ...(reste.properties ?? {}) },
+    properties: fusion,
   });
-  for (const [cle, v] of Object.entries(reste)) if (!['type', 'required', 'additionalProperties', 'properties'].includes(cle)) schema[cle] = v;
+  for (const [cle, v] of Object.entries(reste)) if (!['type', 'required', 'additionalProperties', 'properties'].includes(cle)) poser(schema, cle, v);
   faits.push({ lieu, formes: allOf.length });
 }
 
@@ -138,14 +161,24 @@ function decrireAuth(auth) {
   return String(auth.kind);
 }
 
-/** Compositions oneOf/anyOf d'une valeur (corps, réponse), pour le compte rendu métier d'un refus. */
-function formesMultiples(contrat, valeur, pile = []) {
-  if (Array.isArray(valeur)) return valeur.reduce((n, v) => Math.max(n, formesMultiples(contrat, v, pile)), 0);
+/**
+ * Compositions oneOf/anyOf d'une valeur (corps, réponse), pour le compte rendu métier d'un refus. Chaque
+ * référence n'est suivie qu'une fois (`memo` : référence → nombre de formes ; une référence en cours de calcul,
+ * sur un cycle, compte pour 0).
+ */
+function formesMultiples(contrat, valeur, memo = new Map(), compter = () => {}) {
+  if (Array.isArray(valeur)) return valeur.reduce((n, v) => Math.max(n, formesMultiples(contrat, v, memo, compter)), 0);
   if (!estObjet(valeur)) return 0;
+  compter();
   let n = Math.max(Array.isArray(valeur.oneOf) ? valeur.oneOf.length : 0, Array.isArray(valeur.anyOf) ? valeur.anyOf.length : 0);
   for (const [cle, v] of Object.entries(valeur)) {
-    if (cle === '$ref' && typeof v === 'string' && !pile.includes(v)) n = Math.max(n, formesMultiples(contrat, cible(contrat, v), [...pile, v]));
-    else n = Math.max(n, formesMultiples(contrat, v, pile));
+    if (cle === '$ref' && typeof v === 'string') {
+      if (!memo.has(v)) {
+        memo.set(v, 0);
+        memo.set(v, formesMultiples(contrat, cible(contrat, v), memo, compter));
+      }
+      n = Math.max(n, memo.get(v));
+    } else n = Math.max(n, formesMultiples(contrat, v, memo, compter));
   }
   return n;
 }
@@ -158,6 +191,8 @@ function formesMultiples(contrat, valeur, pile = []) {
 export function reduireContrat(source, choisies, ctx) {
   let brut;
   let yaml = false;
+  const compter = budget(ctx);
+  if (typeof source === 'string' && source.length > LIMITE_TEXTE) ctx.erreur('contrat-illisible', `le contrat fait ${source.length} caractères : au-delà de ${LIMITE_TEXTE}, il n'est pas lu ; le réduire aux opérations utiles`);
   if (typeof source === 'string') {
     try { brut = JSON.parse(source); } catch {
       try { brut = ctx.lireDocument(source); yaml = true; } catch (e) { ctx.erreur('contrat-illisible', `le contrat n'est ni un JSON ni un YAML lisible : ${e.message}`); }
@@ -185,17 +220,18 @@ export function reduireContrat(source, choisies, ctx) {
     const garde = METHODES.filter((m) => choisies.includes(element[m]?.operationId));
     if (!garde.length) continue;
     const item = {};
-    for (const [cle, v] of Object.entries(element)) if (!METHODES.includes(cle) || garde.includes(cle)) item[cle] = v;
-    paths[chemin] = item;
+    for (const [cle, v] of Object.entries(element)) if (!METHODES.includes(cle) || garde.includes(cle)) poser(item, cle, v);
+    poser(paths, chemin, item);
   }
 
   // Refus métier : une opération qui accepte ou rend plusieurs formes (oneOf, anyOf).
   const refus = [];
   for (const id of choisies) {
     const { op } = toutes.get(id);
-    const corps = formesMultiples(brut, op.requestBody);
+    const memo = new Map();
+    const corps = formesMultiples(brut, op.requestBody, memo, compter);
     if (corps > 1) refus.push(`l'opération « ${libelleOperation(op)} » accepte ${corps} formes de corps ; une seule peut être utilisée : réduisez le contrat à celle-là`);
-    const reponses = formesMultiples(brut, op.responses);
+    const reponses = formesMultiples(brut, op.responses, memo, compter);
     if (reponses > 1) refus.push(`l'opération « ${libelleOperation(op)} » rend ${reponses} formes de réponse ; une seule peut être lue : réduisez le contrat à celle-là`);
   }
   if (refus.length) ctx.erreur('contrat-hors-sous-ensemble', refus.join(' ; '));
@@ -210,8 +246,9 @@ export function reduireContrat(source, choisies, ctx) {
   });
   // Mises à plat des allOf, dans les opérations gardées puis dans les schémas des composants.
   const faits = [];
-  aplatir(travail, travail.paths, 'paths', faits);
-  for (const [nom, s] of Object.entries(travail.components?.schemas ?? {})) aplatir(travail, s, nom, faits, [`#/components/schemas/${nom}`]);
+  const traites = new WeakSet();
+  aplatir(travail, travail.paths, 'paths', faits, [], traites, compter);
+  for (const [nom, s] of Object.entries(travail.components?.schemas ?? {})) aplatir(travail, s, nom, faits, [`#/components/schemas/${nom}`], traites, compter);
 
   // Composants atteints depuis les opérations gardées ; schémas de sécurité cités.
   const refs = atteintes(travail, travail.paths);
@@ -224,7 +261,7 @@ export function reduireContrat(source, choisies, ctx) {
     if (!estObjet(table)) continue;
     const garde = Object.fromEntries(Object.entries(table).filter(([nom]) => (rubrique === 'securitySchemes' ? schemesCites.has(nom) : refs.has(`#/components/${rubrique}/${nom.replace(/~/g, '~0').replace(/\//g, '~1')}`))));
     ecartes += Object.keys(table).length - Object.keys(garde).length;
-    if (Object.keys(garde).length) components[rubrique] = garde;
+    if (Object.keys(garde).length) poser(components, rubrique, garde);
   }
   const n = choisies.length;
   const info = {

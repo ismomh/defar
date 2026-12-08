@@ -89,18 +89,18 @@ const p = await proposer(espace, operations);
 
 `appliquerOperations` travaille sur une copie. À la première opération impossible (entité absente, nom déjà pris…), elle lève une `ErreurEdition` avec un message pour l'analyste et l'indice de l'opération, et rien n'est gardé. `proposer` ajoute la validation avant et après, les anomalies introduites ou corrigées par les opérations, et les changements résumés.
 
-L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes celles des primitives, et `module-inconnu`, `fonctionnalite-inconnue`, `operation-inconnue` pour tout le monde) ; il est repris par la proposition refusée de l'assistant. Codes des opérations du noyau ajoutées pour les primitives :
+L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes celles des primitives, et `module-inconnu`, `fonctionnalite-inconnue`, `operation-inconnue`, `position-invalide` — une `position` hors de la liste, pour toute opération qui insère — pour tout le monde) ; il est repris par la proposition refusée de l'assistant. Codes des opérations du noyau ajoutées pour les primitives :
 
 | Opération | Codes |
 |---|---|
 | `ajouterEvenement` | `nom-invalide`, `evenement-existant`, `entite-inconnue`, `charge-invalide` |
-| `ajouterAbonnement` | `nom-invalide`, `abonnement-existant`, `evenement-inconnu`, `reaction-invalide` (forme, modèle de notification absent, transition sur un événement sans entité), `service-inconnu`, `transition-inconnue` (absente ou non réservée au système), `api-inconnue` |
-| `ajouterApi` | `nom-invalide`, `api-existante`, `entite-inconnue`, `membre-inconnu` |
-| `definirSimulation` | `service-inconnu`, `simulation-invalide` |
+| `ajouterAbonnement` | `nom-invalide`, `abonnement-existant`, `evenement-inconnu`, `reaction-invalide` (forme, modèle de notification absent, transition sur un événement sans entité), `service-inconnu`, `transition-inconnue` (absente ou non réservée au système), `api-inconnue`, `position-invalide` |
+| `ajouterApi` | `api-invalide` (l'API n'est pas un objet), `nom-invalide`, `api-existante`, `entite-inconnue`, `membre-inconnu`, `position-invalide` |
+| `definirSimulation` | `service-inconnu`, `simulation-invalide` (réponse mal formée, `operation` qui n'est pas un operationId ou qui vaut `__proto__`, `constructor`, `prototype`) |
 
 ## Opérations des types et migrations
 
-Une opération inconnue du noyau est cherchée dans la table des opérations des types (`tableDesTypes(espace.catalogue)`, `src/operations-types.js`), chargée au préalable par `chargerTableDesTypes(catalogue)` (l'assistant et le studio le font à l'ouverture) ; sinon `operation-inconnue`. Le contrat d'une opération de type (paramètres, `appliquer` pure, fichiers cités, contexte) et ses codes sont dans [`types-elements.md`](types-elements.md), « Opérations et migrations ». Le noyau charge l'élément (nommé par son fichier, cherché dans toutes les fonctionnalités du module), appelle l'opération sur des copies gelées, contrôle le résultat par le schéma du type et écrit l'élément et les fichiers annexes qu'il cite (contrat réduit d'un service). Le journal garde `{ op, typeElement, element, fichiers, compteRendu? }`.
+Une opération inconnue du noyau est cherchée dans la table des opérations des types (`tableDesTypes(espace.catalogue)`, `src/operations-types.js`), chargée au préalable par `chargerTableDesTypes(catalogue)` (l'assistant et le studio l'attendent avant de proposer et d'accepter ; elle est rechargée si le catalogue a changé) ; sinon `operation-inconnue`. Son nom court (`job.planifier`) est résolu dans l'état cumulé de la proposition par la dépendance déclarée du module visé ; `module:type.op` est accepté pour lever une ambiguïté (`operation-ambigue` si le module déclare deux fournisseurs du type). Le contrat d'une opération de type (paramètres, `appliquer` pure, fichiers cités, contexte) et ses codes sont dans [`types-elements.md`](types-elements.md), « Opérations et migrations ». Le noyau charge l'élément (nommé par son fichier, cherché dans toutes les fonctionnalités du module), appelle l'opération sur des copies gelées, contrôle le résultat par le schéma du type et écrit l'élément et les fichiers annexes qu'il cite (contrat réduit d'un service). Le journal garde `{ op, typeElement, element, fichiers, compteRendu? }`.
 
 ```js
 await chargerTableDesTypes('examples/catalogue');

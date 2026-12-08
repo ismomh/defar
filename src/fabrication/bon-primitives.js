@@ -77,10 +77,12 @@ const constate = (entree, service, operation) => (entree.service === undefined |
 
 /**
  * Section « Services et traitements planifiés », réserves et lignes « Hors du champ » propres aux
- * primitives.
+ * primitives. `phrases` (phrasesDuProjet, src/phrases-primitives.js) : les phrases du studio, pour que le bon
+ * dise la chaîne minuteur → événement → abonnements → réactions comme lui (section 9.4) ; sans elles (ou pour
+ * un type sans résumé), la phrase d'un minuteur est recomposée du modèle résolu (minuteurEnPhrase).
  * @returns {{ section: object|null, reserves: string[], horsChamp: string[] }}
  */
-export function decrirePrimitives({ modele, essai, projet }) {
+export function decrirePrimitives({ modele, essai, projet, phrases = null }) {
   const reserves = [];
   const horsChamp = [];
   const timers = modele.timers ?? [];
@@ -115,9 +117,13 @@ export function decrirePrimitives({ modele, essai, projet }) {
         reserves.push(`Opération qu'aucun scénario ne constate : ${service.id} ${operation} n'est citée par aucun constat called ; seuls les contrôles dérivés vérifient ses tentatives.`);
       }
     }
+    const phrase = phrases?.elements?.[service.origin?.element] ?? null;
     return {
       id: service.id,
       label: service.label ?? null,
+      ...(phrase ? { phrase } : {}),
+      // Ce que fait l'application avec le service, abonnement par abonnement : l'appel, son succès et son échec.
+      ...(phrases ? { appels: appels.filter((x) => x.reaction.callService.service === service.id).map((a) => phrases.appels?.[a.id]).filter(Boolean) } : {}),
       contrat: fichierDuContrat(projet, service),
       empreinte: service.origin?.contract ?? null,
       authentification: service.auth?.kind ?? 'none',
@@ -131,7 +137,7 @@ export function decrirePrimitives({ modele, essai, projet }) {
   const decritsMinuteurs = timers.map((t) => ({
     id: t.id,
     label: t.label ?? null,
-    phrase: minuteurEnPhrase(modele, t),
+    phrase: phrases?.elements?.[t.origin?.element] ?? minuteurEnPhrase(modele, t),
     emet: t.emit,
     ...(t.forEach ? { pourChaque: t.forEach } : {}),
   }));
@@ -185,6 +191,11 @@ export function primitivesEnMarkdown(section) {
     for (const s of section.services) {
       l.push(`**${cellule(s.label ?? s.id)}** (\`${s.id}\`) — contrat ${s.contrat ? `\`${s.contrat}\`` : 'inconnu'}${s.empreinte ? `, empreinte \`${s.empreinte}\`` : ''} ; authentification ${s.authentification}, délai ${s.delai ?? '—'}, ${s.reprises ?? 0} reprise(s).`);
       l.push('');
+      if (s.phrase) { l.push(s.phrase); l.push(''); }
+      if (s.appels?.length) {
+        for (const a of s.appels) l.push(`- ${a}`);
+        l.push('');
+      }
       l.push('| Opération | Requête | Appelée par | Succès | Échec définitif |');
       l.push('|---|---|---|---|---|');
       for (const o of s.operations) {

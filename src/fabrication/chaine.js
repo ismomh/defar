@@ -16,6 +16,9 @@ import { jouerControles } from './controles.js';
 import { bonEnMarkdown } from './bon.js';
 import { decrirePrimitives, variablesDuService } from './bon-primitives.js';
 import { couvertureExigence } from '../tracabilite.js';
+import { ouvrirEspace } from '../espace.js';
+import { chargerTableDesTypes } from '../operations-types.js';
+import { phrasesDuProjet } from '../phrases-primitives.js';
 
 export const FORMAT_BON = 'defar-bon/1';
 
@@ -293,7 +296,11 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       bon.reserves.push(`Module du catalogue « ${module} » : il se vérifie à sa publication dans le catalogue, pas ici — ${quoi}.`);
     }
     // Primitives d'exécution : section « Services et traitements planifiés », réserves, hors du champ.
-    const primitives = decrirePrimitives({ modele, essai, projet });
+    // Les phrases du studio (section 9.4) : celles des types (resumer) et des abonnements, sur le modèle source.
+    const phrases = (modele.timers?.length || Object.keys(modele.services ?? {}).length)
+      ? phrasesDuProjet(ouvrirEspace(dossierProjet, { catalogue }), await chargerTableDesTypes(catalogue))
+      : null;
+    const primitives = decrirePrimitives({ modele, essai, projet, phrases });
     if (primitives.section) bon.primitives = primitives.section;
     bon.reserves.push(...primitives.reserves);
     bon.horsChamp.push(...primitives.horsChamp);

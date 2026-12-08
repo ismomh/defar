@@ -126,3 +126,25 @@ export function phraseElement(espace, table, module, doc) {
     return `(résumé indisponible : ${messageDe(e)})`;
   }
 }
+
+/**
+ * Phrases d'un projet pour le bon de livraison (section 13, relecture de l'étape 8) : les mêmes que le studio.
+ * Rend { elements: { « module:fonctionnalité/nom » → phrase du type }, appels: { « module:abonnement » → phrase } },
+ * clés des éléments comme `origin.element` du modèle résolu, des abonnements comme leur identifiant résolu.
+ */
+export function phrasesDuProjet(espace, table) {
+  const elements = {};
+  const appels = {};
+  for (const [f, doc] of espace.fichiers) {
+    const element = /^modules\/([^/]+)\/features\/([^/]+)\/([^/]+)\.json$/.exec(f);
+    if (!element) continue;
+    const [, module, fonctionnalite, nom] = element;
+    if (nom === 'subscriptions') {
+      for (const abo of doc?.subscriptions ?? []) if (abo?.id) appels[`${module}:${abo.id}`] = phraseAbonnement(espace, module, abo);
+    } else if (typeof doc?.type === 'string' && !['feature', 'rules', 'scenarios', 'workflow'].includes(nom)) {
+      const phrase = phraseElement(espace, table, module, doc);
+      if (phrase) elements[`${module}:${fonctionnalite}/${nom}`] = phrase;
+    }
+  }
+  return { elements, appels };
+}

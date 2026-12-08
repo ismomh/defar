@@ -7,7 +7,7 @@ import { segments, lire as lirePointeur, ajouter, remplacer, supprimer } from '.
 import { comparer } from './comparaison.js';
 import { estNoeud, proprietesNoeud } from './lieux.js';
 import { ajvPartage } from './schemas.js';
-import { appliquerOperationDeType, elementDuModule, migrerElementsDuType, tableDesTypes } from './operations-types.js';
+import { appliquerOperationDeType, elementDuModule, migrerElementsDuType, operationDeType, tableDesTypes } from './operations-types.js';
 
 /** Erreur levée quand une opération ne peut pas s'appliquer ; le message est destiné à l'analyste. */
 /**
@@ -148,7 +148,7 @@ function segmentsSurs(pointeur) {
 
 function inserer(liste, element, position) {
   const i = position === undefined || position === null ? liste.length : position;
-  if (!Number.isInteger(i) || i < 0 || i > liste.length) echec(`position ${position} hors de la liste (0 à ${liste.length})`);
+  if (!Number.isInteger(i) || i < 0 || i > liste.length) echec(`position ${position} hors de la liste (0 à ${liste.length})`, 'position-invalide');
   liste.splice(i, 0, element);
 }
 
@@ -198,8 +198,8 @@ function scenarioDe(espace, module, id) {
   return echec(`le scénario « ${id} » n'existe pas dans le module « ${module} »`);
 }
 
-function verifierObjet(valeur, quoi) {
-  if (!valeur || typeof valeur !== 'object' || Array.isArray(valeur)) echec(`${quoi} doit être un objet`);
+function verifierObjet(valeur, quoi, code = undefined) {
+  if (!valeur || typeof valeur !== 'object' || Array.isArray(valeur)) echec(`${quoi} doit être un objet`, code);
 }
 
 /** Hypothèse du besoin (requirements.json) : [liste des hypothèses, hypothèse]. */
@@ -787,7 +787,7 @@ const OPERATIONS = {
   },
   ajouterApi(espace, { module, fonctionnalite, api, position }) {
     const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
-    verifierObjet(api, 'l\'API');
+    verifierObjet(api, 'l\'API', 'api-invalide');
     if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(api.id ?? '')) echec(`l'identifiant de l'API « ${api.id} » s'écrit en minuscules et tirets (ex. ranger-reference-sirh)`, 'nom-invalide');
     const prises = fichiersDesFonctionnalites(espace, module, /^feature\.json$/).flatMap(([, , d]) => (d.api ?? []).map((a) => a.id));
     if (prises.includes(api.id)) echec(`l'API « ${api.id} » existe déjà dans le module « ${module} »`, 'api-existante');
@@ -805,9 +805,12 @@ const OPERATIONS = {
     const trouve = elementDuModule(espace, module, service ?? '');
     if (!trouve || trouve[2]?.type !== 'service') echec(`le module « ${module} » n'a pas de service « ${service} »`, 'service-inconnu');
     if (typeof operation !== 'string' || !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(operation)) echec(`« ${operation} » n'est pas un operationId`, 'simulation-invalide');
+    if (['__proto__', 'constructor', 'prototype'].includes(operation)) echec(`« ${operation} » est un nom réservé de JavaScript : il ne peut pas servir d'operationId`, 'simulation-invalide');
     const valider = ajvPartage().getSchema(`${SCHEMAS.trial}#/$defs/simulation`);
     if (!valider(reponse)) echec('la réponse simulée vaut { status, body? }, { timeout: true } ou une liste de ces réponses', 'simulation-invalide');
-    ((essai(espace).services ??= {})[`${module}:${service}`] ??= {})[operation] = structuredClone(reponse);
+    const services = (essai(espace).services ??= {});
+    if (!Object.hasOwn(services, `${module}:${service}`)) services[`${module}:${service}`] = {};
+    Object.defineProperty(services[`${module}:${service}`], operation, { value: structuredClone(reponse), enumerable: true, writable: true, configurable: true });
   },
 
   // ---- Migration des éléments d'un type vers sa version courante (section 15) : tracée, comme un renommage.
@@ -855,11 +858,13 @@ export function appliquerOperations(espace, operations) {
   const journal = [];
   const table = tableDesTypes(copie.catalogue);
   operations.forEach((operation, indice) => {
-    // Opérations du noyau, puis opérations apportées par les types du catalogue (« job.planifier »).
-    const deType = Object.hasOwn(OPERATIONS, operation?.op ?? '') ? null : table.operations.get(operation?.op);
-    const appliquer = deType ? (esp, op) => appliquerOperationDeType(esp, deType, op, table) : OPERATIONS[operation?.op];
-    if (!appliquer) throw new ErreurEdition(`opération inconnue : « ${operation?.op} »`, { operation, indice, code: 'operation-inconnue' });
     try {
+      // Opérations du noyau, puis opérations apportées par les types du catalogue (« job.planifier »), résolues
+      // dans l'état cumulé de la proposition (dépendance déclarée du module visé).
+      const noyau = Object.hasOwn(OPERATIONS, operation?.op ?? '');
+      const deType = noyau ? null : operationDeType(table, copie, operation);
+      const appliquer = deType ? (esp, op) => appliquerOperationDeType(esp, deType, op, table) : noyau ? OPERATIONS[operation.op] : null;
+      if (!appliquer) throw new ErreurEdition(`opération inconnue : « ${operation?.op} »`, { code: 'operation-inconnue' });
       journal.push({ operation, ...(appliquer(copie, operation) ?? {}) });
     } catch (e) {
       throw new ErreurEdition(e.message, { operation, indice, code: e.code });

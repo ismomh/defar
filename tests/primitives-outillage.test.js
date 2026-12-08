@@ -661,7 +661,7 @@ describe('corrections après la relecture de l\'étape 8', () => {
     const a = p.introduites.find((x) => x.code === 'champ-hors-charge');
     assert.ok(a, JSON.stringify(p.introduites));
     assert.equal(a.fichier, 'modules/conges/features/valider-demandes/subscriptions.json');
-    assert.match(a.message, /« refSirh » n'est pas un champ de la charge utile de « AbsenceDeclaree »/);
+    assert.match(a.message, /écrit « refSirh », qui n'est pas un champ de la charge utile de « AbsenceDeclaree »/);
   });
 
   test('détails en phrase d\'une ligne : calculés sur l\'état final de la proposition (9.2)', async () => {

@@ -17,9 +17,16 @@
 // proposition peut ainsi déclarer le module puis utiliser l'opération de son type, ligne après ligne ; le
 // chantier des capacités remplacera seulement l'opération nommée (activerCapacite).
 //
-// Chargement asynchrone (import du code), usage synchrone : `chargerTableDesTypes(catalogue)` charge et garde
-// la table du dossier une fois par processus ; `tableDesTypes(catalogue)` la rend ensuite sans attendre (table
-// vide si elle n'a pas été chargée : seules les opérations du noyau sont alors connues).
+// Noms stables (relecture de l'étape 8) : une opération s'appelle toujours « type.operation », quel que soit le
+// contenu du catalogue ; ajouter au catalogue un module que le projet n'utilise pas ne renomme rien. Le nom court
+// est résolu à l'application par la dépendance déclarée du module visé (comme typeVuDuModule) ; « module:type.op »
+// est accepté en plus pour lever une ambiguïté, qui n'est un refus (operation-ambigue) que si le module visé
+// déclare lui-même deux fournisseurs du type.
+//
+// Chargement asynchrone (import du code), usage synchrone : `chargerTableDesTypes(catalogue)` charge la table du
+// dossier, et la recharge quand le catalogue a changé (signature des module.json et des fichiers de code et de
+// schéma qu'ils désignent, relue à chaque appel) ; `tableDesTypes(catalogue)` rend sans attendre la dernière
+// table chargée (table vide si aucune ne l'a été : seules les opérations du noyau sont alors connues).
 import * as disque from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -42,10 +49,15 @@ const jsonPur = (valeur) => JSON.parse(JSON.stringify(valeur ?? null));
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const NOM_OPERATION = /^[a-z][A-Za-z0-9]*$/;
-const TABLE_VIDE = Object.freeze({ catalogue: null, types: new Map(), operations: new Map(), anomalies: [] });
+/** Fichiers d'une fonctionnalité qui ne sont jamais un élément typé créé par une opération de type. */
+export const NOMS_RESERVES = new Set(['feature', 'rules', 'scenarios', 'subscriptions', 'workflow']);
+/** Paramètres posés par le noyau autour de ceux d'une opération de type : un type ne les redéfinit pas. */
+const PARAMETRES_DU_NOYAU = ['op', 'module', 'element', 'fonctionnalite', 'pourquoi', 'hypothese'];
+const TABLE_VIDE = Object.freeze({ catalogue: null, types: new Map(), operations: new Map(), parNom: new Map(), anomalies: [] });
 
-const tables = new Map(); // dossier réel du catalogue → promesse puis table
-const pretes = new Map(); // dossier réel du catalogue → table chargée
+const tables = new Map(); // dossier réel du catalogue → { signature, promesse }
+const pretes = new Map(); // dossier réel du catalogue → dernière table chargée
+const schemasDeLaTable = new Map(); // $id → JSON du schéma ajouté par la table à l'instance Ajv partagée
 
 const reel = (dossier) => {
   try { return disque.realpathSync(dossier); } catch { return null; }
@@ -58,31 +70,80 @@ export function tableDesTypes(catalogue) {
 }
 
 /**
- * Charge (une fois par processus) les opérations et migrations des types de tous les modules du dossier du
- * catalogue. Rend la table { catalogue, types, operations, anomalies } :
+ * Charge les opérations et migrations des types de tous les modules du dossier du catalogue, et les recharge
+ * quand le catalogue a changé depuis le dernier chargement. Rend la table { catalogue, types, operations,
+ * parNom, anomalies } :
  *  - types : Map « module:type » → { module, type, label, version, schemaId, operations, resumer, migrations } ;
- *  - operations : Map nom (« job.planifier ») → { nom, module, type, cle, label, description, cree, parametres,
- *    obligatoires, appliquer } ; si deux modules fournissent un type du même nom, ses opérations sont nommées
- *    « module:type.operation » ;
- *  - anomalies : [{ module, type, message }] (code illisible, opération mal formée), sans effet sur le reste.
+ *  - operations : Map « module:type.operation » → { nom (« job.planifier »), qualifie, module, type, cle, label,
+ *    description, cree, parametres, obligatoires, appliquer } ;
+ *  - parNom : Map « type.operation » → définitions de ce nom (plusieurs si des modules fournissent un type homonyme) ;
+ *  - anomalies : [{ module, type, message }] (code illisible, opération ou paramètres mal formés), sans effet sur le reste.
  */
 export function chargerTableDesTypes(catalogue) {
   if (!catalogue) return Promise.resolve(TABLE_VIDE);
   const cle = reel(catalogue);
   if (!cle) return Promise.resolve(TABLE_VIDE);
-  if (!tables.has(cle)) {
-    tables.set(cle, construireTable(cle).then((t) => { pretes.set(cle, t); return t; }));
+  const signature = signatureDuCatalogue(cle);
+  const connue = tables.get(cle);
+  if (connue?.signature === signature) return connue.promesse;
+  const promesse = construireTable(cle).then((t) => {
+    if (tables.get(cle)?.promesse === promesse) pretes.set(cle, t);
+    return t;
+  });
+  tables.set(cle, { signature, promesse });
+  return promesse;
+}
+
+/** Empreinte de ce que lit la table : chaque module.json, et taille et date des fichiers qu'il désigne. */
+function signatureDuCatalogue(catalogue) {
+  const parties = [];
+  let dossiers = [];
+  try { dossiers = disque.readdirSync(catalogue).sort(); } catch { return ''; }
+  for (const nomDossier of dossiers) {
+    const dossier = join(catalogue, nomDossier);
+    let texte;
+    try { texte = disque.readFileSync(join(dossier, 'module.json'), 'utf8'); } catch { continue; }
+    parties.push(nomDossier, texte);
+    let module;
+    try { module = JSON.parse(texte); } catch { continue; }
+    for (const def of Object.values(module?.elementTypes ?? {})) {
+      for (const relatif of [def?.schema, def?.operations, ...Object.values(def?.migrations ?? {})]) {
+        if (typeof relatif !== 'string') continue;
+        try {
+          const st = disque.statSync(join(dossier, relatif));
+          parties.push(`${relatif}:${st.size}:${st.mtimeMs}`);
+        } catch { parties.push(`${relatif}:absent`); }
+      }
+    }
   }
-  return tables.get(cle);
+  return empreinte(parties.join('\n'));
 }
 
 async function importer(chemin) {
-  const mod = await import(pathToFileURL(chemin).href);
+  // Le cache des modules ECMAScript est par adresse : la date et la taille du fichier en font partie, pour
+  // qu'un code modifié dans le catalogue soit relu au rechargement de la table.
+  const st = disque.statSync(chemin);
+  const mod = await import(`${pathToFileURL(chemin).href}?v=${st.size}-${st.mtimeMs}`);
   return mod.default;
 }
 
+/** Message d'erreur des paramètres d'une opération de type, ou null s'ils sont bien formés. */
+function defautDesParametres(def, nom) {
+  if (!def.parametres || typeof def.parametres !== 'object' || Array.isArray(def.parametres)) return 'paramètres invalides : « parametres » doit être un objet { nom: schéma JSON }';
+  const redefinis = Object.keys(def.parametres).filter((p) => PARAMETRES_DU_NOYAU.includes(p));
+  if (redefinis.length) return `paramètres invalides : ${redefinis.map((p) => `« ${p} »`).join(', ')} est posé par le noyau`;
+  if (!Array.isArray(def.obligatoires) || def.obligatoires.some((o) => typeof o !== 'string')) return 'paramètres invalides : « obligatoires » doit être une liste de noms';
+  try {
+    const Ajv = ajvPartage().constructor;
+    new Ajv({ strict: false, allErrors: true }).compile(schemaDeLOperation({ ...def, nom }));
+  } catch (e) {
+    return `paramètres invalides (schéma JSON) : ${messageDe(e)}`;
+  }
+  return null;
+}
+
 async function construireTable(catalogue) {
-  const table = { catalogue, types: new Map(), operations: new Map(), anomalies: [] };
+  const table = { catalogue, types: new Map(), operations: new Map(), parNom: new Map(), anomalies: [] };
   const ajv = ajvPartage();
   for (const nomDossier of disque.readdirSync(catalogue).sort()) {
     const dossier = join(catalogue, nomDossier);
@@ -104,6 +165,9 @@ async function construireTable(catalogue) {
         continue;
       }
       const schemaId = schema.$id ?? `https://fabrique.local/types/${nomModule}/${type}/v${version}.json`;
+      const contenu = JSON.stringify({ ...schema, $id: schemaId });
+      if (schemasDeLaTable.has(schemaId) && schemasDeLaTable.get(schemaId) !== contenu) ajv.removeSchema(schemaId); // schéma changé dans le catalogue
+      schemasDeLaTable.set(schemaId, contenu);
       if (!ajv.getSchema(schemaId)) {
         try { ajv.addSchema({ ...schema, $id: schemaId }); ajv.getSchema(schemaId); } catch (e) { ajv.removeSchema(schemaId); signaler(`schéma invalide : ${messageDe(e)}`); continue; }
       }
@@ -123,10 +187,15 @@ async function construireTable(catalogue) {
                 signaler(`opération « ${nom} » mal formée (nom en camelCase, label, appliquer)`);
                 continue;
               }
-              entree.operations[nom] = {
+              const def = {
                 label: op.label, description: op.description ?? null, cree: op.cree === true,
                 parametres: op.parametres ?? {}, obligatoires: op.obligatoires ?? [], appliquer: op.appliquer,
               };
+              // Paramètres compilables (le schéma part tel quel vers l'API et le serveur MCP) et qui ne
+              // redéfinissent pas ceux du noyau ; sinon l'opération est écartée, comme une opération mal formée.
+              const defaut = defautDesParametres(def, `${type}.${nom}`);
+              if (defaut) { signaler(`opération « ${nom} » écartée, ${defaut}`); continue; }
+              entree.operations[nom] = def;
             }
           } catch (e) {
             signaler(`opérations inutilisables : ${messageDe(e)}`);
@@ -147,14 +216,14 @@ async function construireTable(catalogue) {
       table.types.set(`${nomModule}:${type}`, entree);
     }
   }
-  // Noms des opérations : « type.operation », qualifiés par le module en cas d'homonymie de types.
-  const parType = new Map();
-  for (const t of table.types.values()) parType.set(t.type, [...(parType.get(t.type) ?? []), t]);
+  // Noms des opérations : « type.operation » toujours ; « module:type.operation » pour lever une ambiguïté.
   for (const t of table.types.values()) {
-    const homonymes = parType.get(t.type).length > 1;
     for (const [op, def] of Object.entries(t.operations)) {
-      const nom = `${homonymes ? `${t.module}:` : ''}${t.type}.${op}`;
-      table.operations.set(nom, { nom, module: t.module, type: t.type, cle: `${t.module}:${t.type}`, operation: op, ...def });
+      const nom = `${t.type}.${op}`;
+      const qualifie = `${t.module}:${nom}`;
+      const entree = { nom, qualifie, module: t.module, type: t.type, cle: `${t.module}:${t.type}`, operation: op, ...def };
+      table.operations.set(qualifie, entree);
+      table.parNom.set(nom, [...(table.parNom.get(nom) ?? []), entree]);
     }
   }
   return table;
@@ -183,6 +252,30 @@ export function typeVuDuModule(table, espace, module, type) {
   const declares = candidats.filter((t) => moduleDeclare(espace, module, t.module));
   if (declares.length === 1) return declares[0];
   return candidats.length === 1 ? candidats[0] : null;
+}
+
+/** Définitions d'opération de type qu'un nom désigne : « module:type.op » (une) ou « type.op » (toutes). */
+export function definitionsDeLOperation(table, nom) {
+  if (typeof nom !== 'string' || !nom.includes('.')) return [];
+  if (nom.includes(':')) return table.operations.has(nom) ? [table.operations.get(nom)] : [];
+  return table.parNom.get(nom) ?? [];
+}
+
+/**
+ * Définition de l'opération de type à appliquer, résolue dans l'état courant de l'espace : le nom qualifié
+ * désigne la sienne ; un nom court, la seule qui porte ce nom, sinon celle du module fournisseur que le module
+ * visé déclare. Rend null pour un nom inconnu ; refuse (operation-ambigue) si le module visé déclare deux
+ * fournisseurs, (module-du-type-non-declare) s'il n'en déclare aucun parmi plusieurs.
+ */
+export function operationDeType(table, espace, operation) {
+  const defs = definitionsDeLOperation(table, operation?.op);
+  if (defs.length <= 1) return defs[0] ?? null;
+  const declares = defs.filter((d) => moduleDeclare(espace, operation.module, d.module));
+  if (declares.length === 1) return declares[0];
+  const noms = defs.map((d) => `« ${d.qualifie} »`).join(', ');
+  if (declares.length > 1) echec('operation-ambigue', `le module « ${operation.module} » déclare plusieurs modules qui fournissent le type « ${defs[0].type} » : précisez l'opération par son nom qualifié (${noms})`);
+  echec('module-du-type-non-declare', `le type « ${defs[0].type} » est fourni par les modules du catalogue ${defs.map((d) => `« ${d.module} »`).join(', ')}, que le module « ${operation.module} » ne déclare pas : déclarez-en un d'abord dans la même proposition (ajouterDependance, utilise ["elementTypes.${defs[0].type}"])`);
+  return null;
 }
 
 const regleDuModule = (espace, module) => Object.assign({}, ...fichiersDuModule(espace, module)
@@ -269,6 +362,7 @@ export function appliquerOperationDeType(espace, def, operation, table) {
   const desc = espace.fichiers.get(`modules/${module}/module.json`);
   if (!desc) echec('module-inconnu', `le module « ${module} » n'est pas un module local du projet`);
   if (!KEBAB.test(nom)) echec('nom-invalide', `le nom de l'élément « ${nom} » doit être en minuscules, chiffres et tirets (ex. classement) : c'est le nom de son fichier`);
+  if (NOMS_RESERVES.has(nom)) echec('nom-reserve', `« ${nom} » est le nom d'un fichier réservé d'une fonctionnalité (${[...NOMS_RESERVES].map((n) => `${n}.json`).join(', ')}) : choisissez un autre nom pour l'élément`);
   const type = table.types.get(def.cle);
   if (!moduleDeclare(espace, module, def.module)) {
     echec('module-du-type-non-declare', `le type « ${def.type} » vient du module du catalogue « ${def.module} », que le module « ${module} » ne déclare pas : déclarez-le d'abord dans la même proposition (ajouterDependance, module « ${def.module} », utilise ["elementTypes.${def.type}"])`);
@@ -280,6 +374,7 @@ export function appliquerOperationDeType(espace, def, operation, table) {
     if (existant) echec('element-existant', `le module « ${module} » a déjà un élément « ${nom} » (fonctionnalité « ${existant[1]} ») : choisissez un autre nom, ou modifiez-le`);
     fonctionnalite = params.fonctionnalite;
     if (!(desc.features ?? []).includes(fonctionnalite)) echec('fonctionnalite-inconnue', `la fonctionnalité « ${fonctionnalite} » n'existe pas dans le module « ${module} »`);
+    if (espace.fichiers.has(`modules/${module}/features/${fonctionnalite}/${nom}.json`)) echec('element-existant', `la fonctionnalité « ${fonctionnalite} » a déjà un fichier « ${nom}.json » : choisissez un autre nom`);
   } else {
     if (!existant) echec('element-inexistant', `le module « ${module} » n'a pas d'élément « ${nom} » de type « ${def.type} »`);
     [, fonctionnalite, avant] = existant;
@@ -311,12 +406,19 @@ export function appliquerOperationDeType(espace, def, operation, table) {
   if (!valider(doc)) echec('resultat-de-type-invalide', `l'élément rendu par ${def.nom} n'est pas conforme au type « ${def.type} » : ${messagesAjv(valider.errors)}`);
   const fichiers = enveloppe.fichiers ?? {};
   if (!fichiers || typeof fichiers !== 'object' || Array.isArray(fichiers)) echec('resultat-de-type-invalide', `les fichiers rendus par ${def.nom} doivent être un objet { chemin: document }`);
+  const chemin = `modules/${module}/features/${fonctionnalite}/${nom}.json`;
   for (const [rel, contenu] of Object.entries(fichiers)) {
     const sur = typeof rel === 'string' && rel.endsWith('.json') && !/[\\:\0]/.test(rel) && rel.split('/').every((s) => s && !s.startsWith('.')) && !RESERVES.test(rel);
     if (!sur || !cite(doc, rel)) echec('fichier-hors-element', `l'opération ${def.nom} ne peut écrire que les fichiers annexes du module que l'élément cite (« ${rel} » ne l'est pas)`);
     if (!contenu || typeof contenu !== 'object') echec('resultat-de-type-invalide', `le fichier « ${rel} » rendu par ${def.nom} doit être un document JSON`);
+    // Le fichier d'un autre élément n'est jamais réécrit : ni cité par un autre fichier du module, ni présent
+    // sans être cité par la version précédente de l'élément traité (relecture de l'étape 8).
+    const autre = fichiersDuModule(espace, module).find(([f, d]) => f !== chemin && cite(d, rel));
+    if (autre) echec('fichier-d-un-autre-element', `le fichier « ${rel} » est cité par « ${autre[0].slice(`modules/${module}/`.length)} » : l'opération ${def.nom} ne peut pas le réécrire pour l'élément « ${nom} »`);
+    if (espace.fichiers.has(`modules/${module}/${rel}`) && !(avant && cite(avant, rel))) {
+      echec('fichier-d-un-autre-element', `le fichier « ${rel} » existe déjà dans le module « ${module} » sans appartenir à l'élément « ${nom} » : l'opération ${def.nom} ne peut pas le remplacer`);
+    }
   }
-  const chemin = `modules/${module}/features/${fonctionnalite}/${nom}.json`;
   espace.fichiers.set(chemin, doc);
   for (const [rel, contenu] of Object.entries(fichiers)) espace.fichiers.set(`modules/${module}/${rel}`, jsonPur(contenu));
   return {
