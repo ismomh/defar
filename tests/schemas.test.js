@@ -8,7 +8,7 @@ import { creerAjv, valider, validerFichier, formaterErreurs, schemaDuFichier } f
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const ici = fileURLToPath(new URL('.', import.meta.url));
-const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen', 'rules', 'events', 'subscriptions', 'notifications', 'data', 'trial', 'scenarios', 'requirements', 'primitives', 'primitives-resolues', 'workflow', 'job', 'service'];
+const SCHEMAS = ['app', 'module', 'domain', 'feature', 'roles', 'screen', 'rules', 'events', 'subscriptions', 'notifications', 'data', 'trial', 'scenarios', 'requirements', 'primitives', 'primitives-resolues', 'workflow', 'job', 'service', 'settings'];
 const ajv = creerAjv();
 // Types d'éléments fournis par le catalogue d'exemple : leur schéma vit avec le module qui les fournit.
 const SCHEMAS_DE_TYPES = {

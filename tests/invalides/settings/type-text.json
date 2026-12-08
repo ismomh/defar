@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "libelle": {
+      "label": "Libellé",
+      "type": "text",
+      "default": "x"
+    }
+  }
+}

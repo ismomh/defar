@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "delai": {
+      "label": "Délai",
+      "type": "duration",
+      "default": "P3D"
+    }
+  }
+}

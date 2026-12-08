@@ -175,6 +175,8 @@ Les expressions utilisent JSON Logic standard, complété par une **bibliothèqu
 - le validateur global refuse tout opérateur inconnu, pour que les expressions fonctionnent sur toutes les stacks ;
 - un besoin qui ne rentre pas dans la bibliothèque passe par `toImplement`, pas par un nouvel opérateur ad hoc.
 
+À côté de `rule`, l'opérateur spécial `setting` lit la valeur courante d'un **paramètre applicatif** (`{ "setting": "seuilValidationDrh" }`, voir « Paramètres applicatifs » plus bas).
+
 ### Exemple
 
 ```json
@@ -488,6 +490,45 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
   - **étendre** : ajouter des droits, uniquement via les points d'extension du module.
 - Principe : un projet peut toujours être plus strict qu'un module, jamais ouvrir ce que le module n'a pas prévu.
 - L'**authentification** (Keycloak, LDAP…) ne fait pas partie du modèle métier : elle se configure dans le manifeste.
+- **Paramètres applicatifs** : un rôle du module reçoit le droit de les modifier par une rubrique `settings` de `roles.json` (`"settings": { "seuilValidationDrh": "write" }`) ; leurs valeurs sont lisibles par tout utilisateur connecté.
+
+### Paramètres applicatifs
+
+Décidé le 8 décembre 2026 ([`conception-parametres.md`](conception-parametres.md), dix décisions validées). Un **paramètre applicatif** est une valeur unique et typée pour toute l'application, déclarée avec un défaut et des bornes, changée en service par un rôle sans refabrication, et lue par une expression sans parcourir de relation. Ce n'est jamais un secret : tout utilisateur connecté le lit. Il ne remplace pas une règle, il en devient l'argument : `{ "rule": ["plusDeJoursQue", { "seuil": { "setting": "seuilValidationDrh" } }] }`.
+
+| Nature | Où | Changée par |
+|---|---|---|
+| Constante du modèle (`capacite` ≥ 1) | modèle | refabrication |
+| **Paramètre applicatif** (seuil de 10 jours) | `settings.json`, valeur en base | un rôle, en service |
+| Donnée par enregistrement (`CategorieAchat.plafond`) | entité | droits d'entité |
+| Liste de référence (`TypeSalle`) | `referenceList` | droits d'entité |
+| Configuration d'exploitation (secret, adresse) | variable d'environnement | l'exploitant |
+
+**Déclaration** : `settings.json` à la racine du module, facultatif.
+
+```json
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "seuilValidationDrh": {
+      "label": "Jours ouvrés au-delà desquels la DRH valide",
+      "description": "Une demande plus longue passe par la DRH après le chef de service.",
+      "type": "integer", "default": 10, "min": 1, "max": 60, "unit": "jours ouvrés"
+    }
+  }
+}
+```
+
+- Le nom suit `^[a-z][A-Za-z0-9]*$`. `label`, `type` et `default` sont obligatoires ; `description` s'adresse à l'administrateur ; `unit` est un libellé.
+- Types bornés : `integer`, `decimal`, `amount` (avec `min` et `max` obligatoires), `boolean`, `date` (`min` et `max` facultatifs), `enum` (`enum` nomme une énumération du module, le défaut est l'un de ses codes). Ni texte, ni durée, ni référence à un enregistrement.
+- Depuis un autre module : `conges:seuilValidationDrh`, avec la dépendance déclarée, `uses: ["settings.seuilValidationDrh"]` et l'export `exports.settings` du module fournisseur, contrôlés comme une règle.
+- Droit d'écriture : rubrique `settings` d'un rôle de `roles.json` du **même** module, valeur `write` seule ; un rôle d'application en hérite par `includes`.
+
+**Lecture.** `{ "setting": "nom" | "module:nom" }`, l'argument écrit en clair. La valeur est lue **au moment de l'action** (garde, ouverture d'une étape, livraison d'une réaction, écriture validée), jamais figée dans un enregistrement : un changement a un effet immédiat. Admis partout où une expression est évaluée en service (conditions d'affichage et de transition, règles `condition`, `validation`, `computation`, `filter`, `defaultExpr`, contraintes `expr`, `with`) ; **interdit** dans les filtres de rôle et les règles qu'ils appellent (des droits se lisent dans le modèle seul), et sans objet dans une périodicité de `job`, un délai d'étape, une borne d'attribut ou un modèle de notification (ces champs n'admettent pas d'expression).
+
+**Exécution.** Une valeur pour toute l'application ; une ligne par paramètre, créée au premier changement ; chaque changement effectif est **journalisé** (qui, quand, ancienne et nouvelle valeur, retour au défaut). Page générique `/parametres` du client, routes `/api/settings` ([`contrat-api.md`](contrat-api.md), « Paramètres applicatifs ») ; comportement dans [`execution.md`](execution.md). Une valeur devenue invalide après une mise à jour du modèle revient au défaut, et c'est annoncé.
+
+**Capacité.** `settings`, du noyau, niveau par défaut ; son usage (un `settings.json` non vide, ou l'opérateur `setting`) requiert la capacité d'exécution `settings/1` (modèle résolu en `defar-modele/2`). Sans paramètre, rien ne change : modèle résolu, routes, métadonnées et OpenAPI sont identiques.
 
 ## 9. Manifeste et descripteur de module
 
@@ -501,6 +542,7 @@ gestion-salles/
         ├── module.json           # descripteur du module
         ├── domain.json           # entités, énumérations
         ├── roles.json            # rôles du module et leurs droits
+        ├── settings.json         # paramètres applicatifs (facultatif)
         └── features/
             ├── reserver-salle/
             │   ├── feature.json  # libellé, points d'entrée (menus, API)
@@ -600,7 +642,7 @@ Contenu :
 
 - **Identité** : nom (sert de préfixe, ex. `rh-socle:`), libellé, version.
 - **Dépendances** : modules dont il utilise les éléments publics. La contrainte de version est facultative pour un module local (le manifeste fixe les versions) et obligatoire pour un module publié au catalogue (contrôlé à la publication). Quand elle est déclarée, le validateur vérifie que la version retenue par le manifeste la respecte.
-- **Exports** : entités, rôles, API, événements mis à disposition des autres modules.
+- **Exports** : entités, rôles, API, événements, paramètres applicatifs (`settings`) mis à disposition des autres modules.
 - **Types d'éléments fournis** (optionnel, modules du catalogue) : schéma, version, validateur, traducteur, opérations typées et migrations (ex. `workflow`, `job`, `service`) ; voir [`types-elements.md`](types-elements.md).
 - **Descripteur de capacité** (optionnel, modules du catalogue) : bloc `activation`, qui fait du module une capacité que le projet active en le déclarant (voir « Capacités activables » plus bas).
 - **Points d'extension** : ce qu'un projet consommateur peut ajouter, masquer ou surcharger.
@@ -646,6 +688,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | `aggregates` (`measure`, `group` : tableau, `kpi` ou graphique agrégés) | noyau | par défaut | aucune |
 | `files` (types `file`, `image`) | noyau | par défaut | aucune |
 | `externalApi` (API `visibility: "external"`) | noyau | par défaut | aucune |
+| `settings` (`settings.json`, opérateur `setting`) | noyau | par défaut | `settings/1` |
 | `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1` |
 | `planification` (type `job`) | catalogue | au besoin | `timers/1` |
 | `integrations` (type `service`, réaction `callService`) | catalogue | au besoin | `services/1` |

@@ -86,15 +86,16 @@ export function resoudreParametre(v, m, ref, fichier, chemin, { signaler = true,
     erreur('dependance-non-declaree', fichier, chemin, `« ${ref} » : le module « ${m.nom} » ne déclare pas de dépendance vers « ${prefixe} » dans module.json`);
     return null;
   }
-  if (signaler && !sansUses && dep.uses && !dep.uses.includes(`settings.${nom}`)) {
-    v.avertissement('absent-de-uses', fichier, chemin, `« ${ref} » est lu mais settings.${nom} ne figure pas dans uses de la dépendance`);
-  }
+  // Un paramètre non exporté suffit à refuser la lecture : uses n'est regardé qu'ensuite.
   const cible = v.examinable(prefixe);
-  if (!cible) return { def: null, module: null };
-  if (!(cible.module.exports?.settings ?? []).includes(nom)) {
+  if (cible && !(cible.module.exports?.settings ?? []).includes(nom)) {
     erreur('parametre-applicatif-non-exporte', fichier, chemin, `le module « ${prefixe} » n'exporte pas de paramètre applicatif « ${nom} »`);
     return null;
   }
+  if (signaler && !sansUses && dep.uses && !dep.uses.includes(`settings.${nom}`)) {
+    v.avertissement('absent-de-uses', fichier, chemin, `« ${ref} » est lu mais settings.${nom} ne figure pas dans uses de la dépendance`);
+  }
+  if (!cible) return { def: null, module: null };
   return { def: cible.settings?.settings?.[nom] ?? null, module: cible };
 }
 
@@ -247,6 +248,8 @@ export function verifierParametresDuScenario(v, m, scenario, fichier, base) {
   const controler = (ref, valeur, chemin, cheminValeur) => {
     const r = resoudreParametre(v, m, ref, fichier, pointeur(...chemin), { sansUses: true });
     if (!r?.def) return;
+    // Bornes incohérentes (min > max) : déjà signalées sur la déclaration, aucune valeur n'y entrerait.
+    if (r.def.min !== undefined && r.def.max !== undefined && controlerValeur({ type: r.def.type, max: r.def.max }, r.def.min) !== null) return;
     const codes = r.def.type === 'enum' ? codesDeLEnumeration(r.module.domain, r.def.enum) ?? [] : [];
     const probleme = controlerValeur(r.def, valeur, codes);
     if (probleme) v.erreur('parametre-applicatif-hors-bornes', fichier, pointeur(...cheminValeur), `« ${ref} » : ${probleme.message}`);

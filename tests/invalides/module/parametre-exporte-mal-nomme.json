@@ -1,0 +1,10 @@
+{
+  "name": "conges",
+  "label": "Congés",
+  "version": "1.0.0",
+  "exports": {
+    "settings": [
+      "Seuil-DRH"
+    ]
+  }
+}

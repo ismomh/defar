@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "validationDrh": {
+      "label": "Validation par la DRH",
+      "type": "boolean",
+      "default": "oui"
+    }
+  }
+}

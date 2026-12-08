@@ -94,7 +94,8 @@ Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sor
 | `description` | facultatif |
 | `at` | instant de départ, à la place de l'horloge du jeu d'essai |
 | `given` | données ajoutées au jeu d'essai avant la première étape : `[{ "entity", "rows" }]`, lignes comme dans un jeu de données (`_ref` compris) |
-| `covers` | éléments du module que le scénario vérifie : `rules.<nom>`, `subscriptions.<id>`, `roles.<nom>`, `screens.<id>`, `features.<nom>`, `api.<id>`, `events.<Nom>`, `entities.<Entité>.attributes.<attribut>` |
+| `covers` | éléments du module que le scénario vérifie : `rules.<nom>`, `subscriptions.<id>`, `roles.<nom>`, `screens.<id>`, `features.<nom>`, `api.<id>`, `events.<Nom>`, `settings.<nom>`, `entities.<Entité>.attributes.<attribut>` |
+| `settings` | valeurs des paramètres applicatifs au départ du scénario : `{ nom ou module:nom : valeur }`, posées à la réinitialisation (les autres gardent leur défaut ; le jeu d'essai part des défauts) |
 | `holdout` | scénario **tenu à l'écart** : jamais montré à qui écrit une partie à implémenter, joué ensuite pour la vérifier |
 | `steps` | étapes, dans l'ordre |
 
@@ -124,6 +125,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `aggregate: { screen, component }` ou `aggregate: { entity, group, measure, filter, sort, limit }` | — | `GET /api/data/{module}/{Entité}/aggregate` (voir ci-dessous) | aucune |
 | `calendar: { screen, component, period }` | — | `GET /api/meta/app` puis `GET /api/data/{module}/{Entité}` (voir ci-dessous) | aucune |
 | `validate: { screen, step }` | `with`, `on` (enregistrement en modification) | `POST /api/screens/{module}/{écran}/validate?step=n` corps `with` (plus `id` de `on`) | l'instance de `on` |
+| `setting: <paramètre>` | `value`, `version` | `GET /api/settings` (pour lire la `_version` courante, sauf si l'étape donne `version`) puis `PUT /api/settings/{module}/{nom}` `{ "value", "_version" }` | aucune |
 | `wait: <durée>` | — | `POST /api/essai/horloge` `{ "avancer": durée }` (anonyme) | aucune |
 | `emit: <Événement>` | `with` (charge utile), `on` | `POST /api/essai/evenement` `{ event, payload: with, record }` (anonyme) | aucune |
 
@@ -145,6 +147,13 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
   ```
 
 - `validate` : valide à blanc l'étape `step` d'un écran `wizard` (du module du scénario) ; rien n'est enregistré. Les relations de `with` sont traduites comme pour `create`. La réponse est `{ "errors": [...] }`, comparée par `errors`.
+- `setting` : change la valeur d'un paramètre applicatif (nom court, qualifié par le module du scénario, ou `module:nom`) au nom du persona, par l'API. Refus possibles : `forbidden` (pas de droit `write`), `range` (hors des bornes), `format` (mauvais type, code d'énumération inconnu), `conflict` (`version` périmée, donnée par l'étape pour simuler deux administrateurs). Une valeur hors des bornes dans une étape **sans** `refused`, ou dans les `settings` du scénario, est refusée par le validateur (`parametre-applicatif-hors-bornes`).
+
+  ```json
+  { "as": "drh", "setting": "seuilValidationDrh", "value": 8 },
+  { "as": "agent", "setting": "seuilValidationDrh", "value": 8, "expect": { "refused": "forbidden" } }
+  ```
+
 - `wait` : durée ISO 8601 (`P3D`, `PT2H`, `P1W`, `PT30S` ; années, mois, semaines, jours, heures, minutes, secondes, comme les délais des circuits ; les durées sont fixes : un mois vaut 30 jours, une année 365) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
 
 ## Constats (`expect`)
@@ -186,7 +195,7 @@ Règles communes :
 
 Pour chaque scénario :
 
-1. `POST /api/essai/reinitialiser` avec `clock` = `at` du scénario, sinon `clock` du jeu d'essai, `given`, et `services` du scénario s'il en porte : les données sont vidées, l'horloge figée, puis rechargées les données de référence, les données d'essai et `given` ; les simulations du scénario remplacent celles du jeu d'essai pour les opérations qu'il cite ; les minuteurs sont initialisés (sans exécution). Les noms `_ref` rendus (`refs`) deviennent les noms du scénario.
+1. `POST /api/essai/reinitialiser` avec `clock` = `at` du scénario, sinon `clock` du jeu d'essai, `given`, `services` et `settings` du scénario s'il en porte : les données sont vidées, l'horloge figée, puis rechargées les données de référence, les données d'essai et `given` ; les simulations du scénario remplacent celles du jeu d'essai pour les opérations qu'il cite ; les paramètres applicatifs reviennent à leur défaut, puis prennent les valeurs du scénario ; les minuteurs sont initialisés (sans exécution). Les noms `_ref` rendus (`refs`) deviennent les noms du scénario.
 2. Les journaux d'essai (`evenements`, `notifications`, `echecs`, et `appels` si le modèle déclare des services) sont relevés, pour ne compter ensuite que ce que produit chaque étape.
 3. Chaque étape : l'action, puis lecture des nouveautés des journaux, puis les constats.
 4. **La première étape en échec arrête le scénario** (les suivantes en dépendent). Un échec de mise en place (réinitialisation) fait échouer le scénario sans étape.
@@ -229,7 +238,7 @@ Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état 
 
 - `id` → `module:id` ; ajout de `module` et `feature` (qualifiée) ; `covers` → `module:catégorie.nom` ;
 - `given[].entity`, `create`, `list`, `emit` → qualifiés ; les instances `{ entity, key }` de `update`, `delete`, `read`, `on`, `contains`, `excludes` → entité qualifiée (un nom reste un nom) ;
-- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `calendar` et `validate`, `screen` → `module:écran` ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés ; `services` (clés) et `called[].service` → services qualifiés.
+- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `calendar` et `validate`, `screen` → `module:écran` ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés ; `services` (clés) et `called[].service` → services qualifiés ; `settings` (clés) et `setting` d'une étape → paramètres qualifiés.
 
 ```json
 { "id": "reservations:agent-parti", "module": "reservations", "feature": "reservations:reserver-salle",
@@ -271,7 +280,8 @@ L'exécuteur n'utilise que ces points d'entrée ; une cible les sert en mode ess
 | `calendar` | `GET /api/meta/app` (composant servi, retiré s'il n'est pas lisible) puis `GET /api/data/…` avec `sort`, `fields` et un filtre de fenêtre aux bornes d'instant sans décalage, lues dans le fuseau de l'application |
 | `validate` | `POST /api/screens/{module}/{écran}/validate?step=n` → `{ errors }` avec `step` par erreur |
 | `create` + `transition` | `POST /api/data/{module}/{Entité}?transition=t`, une seule transaction |
-| Mise en place | `POST /api/essai/reinitialiser` (`clock`, `given`, `services`) → `refs` |
+| Mise en place | `POST /api/essai/reinitialiser` (`clock`, `given`, `services`, `settings`) → `refs` |
+| `setting` | `GET /api/settings` puis `PUT /api/settings/{module}/{nom}` (servis seulement si le modèle déclare des paramètres applicatifs) |
 | Clé métier → identifiant | `POST /api/essai/resoudre` |
 | `wait` | `POST /api/essai/horloge` `{ "avancer" }`, passage fait avant la réponse (échéances, minuteurs, livraison, tentatives d'appel dues) |
 | `emit` | `POST /api/essai/evenement`, événement livré avant la réponse |

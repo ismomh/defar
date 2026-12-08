@@ -1,0 +1,30 @@
+{
+  "expressions": [
+    {"nom":"setting : lecture d'un entier","expr":{"setting":"conges:seuilValidationDrh"},"donnees":{},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"attendu":10},
+    {"nom":"setting : lecture d'un booléen","expr":{"setting":"conges:validationDrh"},"donnees":{},"contexte":{"parametresApplicatifs":{"conges:validationDrh":false}},"attendu":false},
+    {"nom":"setting : lecture d'une date","expr":{"setting":"conges:debutCampagne"},"donnees":{},"contexte":{"parametresApplicatifs":{"conges:debutCampagne":"2027-01-01"}},"attendu":"2027-01-01"},
+    {"nom":"setting : lecture d'un code d'énumération","expr":{"setting":"achats:circuitParDefaut"},"donnees":{},"contexte":{"parametresApplicatifs":{"achats:circuitParDefaut":"court"}},"attendu":"court"},
+    {"nom":"setting : seuil, valeur au-dessus","expr":{">":[{"var":"jours"},{"setting":"conges:seuilValidationDrh"}]},"donnees":{"jours":11},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"attendu":true},
+    {"nom":"setting : seuil, valeur égale (non strictement au-dessus)","expr":{">":[{"var":"jours"},{"setting":"conges:seuilValidationDrh"}]},"donnees":{"jours":10},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"attendu":false},
+    {"nom":"setting : seuil, valeur en dessous","expr":{">":[{"var":"jours"},{"setting":"conges:seuilValidationDrh"}]},"donnees":{"jours":9},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"attendu":false},
+    {"nom":"setting : seuil abaissé, la même demande passe au-dessus","expr":{">":[{"var":"jours"},{"setting":"conges:seuilValidationDrh"}]},"donnees":{"jours":9},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":8}},"attendu":true},
+    {"nom":"setting : montant décimal comparé à un attribut","expr":{"<=":[{"var":"montant"},{"setting":"achats:plafondSansDevis"}]},"donnees":{"montant":1500.5},"contexte":{"parametresApplicatifs":{"achats:plafondSansDevis":2000}},"attendu":true},
+    {"nom":"setting : date comparée à une date (nature date)","expr":{">=":[{"var":"soumiseLe"},{"setting":"conges:debutCampagne"}]},"donnees":{"soumiseLe":"2026-12-31"},"contexte":{"parametresApplicatifs":{"conges:debutCampagne":"2027-01-01"}},"attendu":false},
+    {"nom":"setting : code d'énumération dans une liste","expr":{"in":[{"setting":"achats:circuitParDefaut"},["court","long"]]},"donnees":{},"contexte":{"parametresApplicatifs":{"achats:circuitParDefaut":"long"}},"attendu":true},
+    {"nom":"setting : booléen dans une condition","expr":{"if":[{"setting":"conges:validationDrh"},"drh","chef"]},"donnees":{},"contexte":{"parametresApplicatifs":{"conges:validationDrh":true}},"attendu":"drh"},
+    {"nom":"setting : passé en paramètre d'une règle","expr":{"rule":["conges:plusDeJoursQue",{"seuil":{"setting":"conges:seuilValidationDrh"}}]},"regles":{"conges:plusDeJoursQue":{">":[{"var":"jours"},{"var":"seuil"}]}},"donnees":{"jours":12},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"attendu":true},
+    {"nom":"setting : passé en paramètre d'une règle, seuil relevé","expr":{"rule":["conges:plusDeJoursQue",{"seuil":{"setting":"conges:seuilValidationDrh"}}]},"regles":{"conges:plusDeJoursQue":{">":[{"var":"jours"},{"var":"seuil"}]}},"donnees":{"jours":12},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":15}},"attendu":false},
+    {"nom":"setting : lu dans une règle appelée (même contexte)","expr":{"rule":"conges:demandeLongue"},"regles":{"conges:demandeLongue":{">":[{"var":"jours"},{"setting":"conges:seuilValidationDrh"}]}},"donnees":{"jours":12},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"attendu":true},
+    {"nom":"setting : nom absent des paramètres applicatifs : erreur","expr":{"setting":"conges:inconnu"},"donnees":{},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"erreur":true},
+    {"nom":"setting : aucun paramètre applicatif dans le contexte : erreur","expr":{"setting":"conges:seuilValidationDrh"},"donnees":{},"erreur":true},
+    {"nom":"setting : nom non qualifié (le modèle résolu qualifie toujours) : erreur","expr":{"setting":"seuilValidationDrh"},"donnees":{},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"erreur":true},
+    {"nom":"setting : argument non littéral (var) : refus","expr":{"setting":{"var":"nom"}},"donnees":{"nom":"conges:seuilValidationDrh"},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"erreur":true},
+    {"nom":"setting : deux arguments : refus","expr":{"setting":["conges:seuilValidationDrh","conges:autre"]},"donnees":{},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10,"conges:autre":1}},"erreur":true},
+    {"nom":"setting : nom vide : refus","expr":{"setting":""},"donnees":{},"contexte":{"parametresApplicatifs":{"":1}},"erreur":true}
+  ],
+  "filtres": [
+    {"nom":"setting : demandes soumises depuis le début de la campagne","filtre":{">=":[{"var":"soumiseLe"},{"setting":"conges:debutCampagne"}]},"contexte":{"parametresApplicatifs":{"conges:debutCampagne":"2027-01-01"}},"enregistrements":[{"id":"d1","soumiseLe":"2026-12-31"},{"id":"d2","soumiseLe":"2027-01-01"},{"id":"d3","soumiseLe":"2027-02-15"},{"id":"d4","soumiseLe":null}],"attendus":["d2","d3"]},
+    {"nom":"setting : demandes au-delà du seuil","filtre":{">":[{"var":"jours"},{"setting":"conges:seuilValidationDrh"}]},"contexte":{"parametresApplicatifs":{"conges:seuilValidationDrh":10}},"enregistrements":[{"id":"d1","jours":9},{"id":"d2","jours":10},{"id":"d3","jours":11}],"attendus":["d3"]},
+    {"nom":"setting : seuil combiné au demandeur courant","filtre":{"and":[{"==":[{"var":"demandeur"},{"currentUser":[]}]},{"<=":[{"var":"jours"},{"setting":"conges:seuilValidationDrh"}]}]},"contexte":{"utilisateur":{"enregistrement":{"id":"a1"},"roles":[]},"parametresApplicatifs":{"conges:seuilValidationDrh":5}},"enregistrements":[{"id":"d1","jours":3,"demandeur":{"id":"a1"}},{"id":"d2","jours":6,"demandeur":{"id":"a1"}},{"id":"d3","jours":2,"demandeur":{"id":"a2"}}],"attendus":["d1"]}
+  ]
+}

@@ -43,7 +43,7 @@ npm run essayer -- <projet> [--catalogue <dossier>] [--port 8080] [--hote 127.0.
 
 ### Stockage (propre à la référence)
 
-Une table en mémoire par entité, plus des tables du système : `_approvals` (circuits), `_events`, `_notifications`, `_failures` (réactions et minuteurs en échec), `_files`, `_timers` (état des minuteurs), `_calls` (file des appels sortants), `_attempts` (journal des tentatives d'appel). Chaque enregistrement stocké porte ses attributs non calculés, les identifiants des relations qu'il porte (voir « côté porteur » dans [`modele-resolu.md`](modele-resolu.md#members)), `_version`, `_deleted`, `_audit` et un rang d'insertion.
+Une table en mémoire par entité, plus des tables du système : `_approvals` (circuits), `_events`, `_notifications`, `_failures` (réactions et minuteurs en échec), `_files`, `_timers` (état des minuteurs), `_calls` (file des appels sortants), `_attempts` (journal des tentatives d'appel), `_settings` (valeurs des paramètres applicatifs) et `_settings_journal` (leur journal ; voir « Paramètres applicatifs »). Chaque enregistrement stocké porte ses attributs non calculés, les identifiants des relations qu'il porte (voir « côté porteur » dans [`modele-resolu.md`](modele-resolu.md#members)), `_version`, `_deleted`, `_audit` et un rang d'insertion.
 
 Chaque opération est **tout ou rien** : le magasin tient un journal d'annulation, et toute erreur annule tout ce que l'opération a écrit (transactions imbriquées absorbées par la plus externe). Une cible obtient la même chose avec une transaction de base de données.
 
@@ -209,6 +209,8 @@ Messages : celui du modèle (`message` de la contrainte ou de la règle) s'il ex
 
 **Non contrôlé par la référence** : `currency`.
 
+**Paramètres applicatifs.** `setting` n'est pas un membre : il n'entre pas dans « les membres qu'il cite ». Une validation qui ne lit qu'un paramètre et des membres inchangés n'est donc pas réévaluée à une écriture ultérieure ; dès qu'un membre cité change, elle l'est avec la valeur courante du paramètre. Abaisser un seuil peut ainsi bloquer la modification d'un membre cité d'un enregistrement existant, sans gêner celle d'un membre non cité. De même, l'étape d'un assistant juge une validation selon les membres qu'elle cite, sans tenir compte des paramètres qu'elle lit.
+
 ## Calculs, valeurs par défaut et vues
 
 - Un attribut calculé n'est **jamais stocké** : il est évalué à chaque lecture, sur l'enregistrement courant (expression, ou partie à implémenter d'usage `computation`).
@@ -217,7 +219,7 @@ Messages : celui du modèle (`message` de la contrainte ou de la règle) s'il ex
 
 ## Expressions et règles
 
-L'évaluation des expressions est spécifiée par [`expressions.md`](expressions.md) et vérifiée par les vecteurs `tests/vecteurs/`. Le contexte d'évaluation fourni par le moteur : données courantes, paramètres de la règle, horloge, fuseau, utilisateur (son enregistrement et ses rôles de module ; rien pour le système) et l'appel des règles nommées.
+L'évaluation des expressions est spécifiée par [`expressions.md`](expressions.md) et vérifiée par les vecteurs `tests/vecteurs/`. Le contexte d'évaluation fourni par le moteur : données courantes, paramètres de la règle, horloge, fuseau, utilisateur (son enregistrement et ses rôles de module ; rien pour le système), l'appel des règles nommées et, si le modèle déclare des paramètres applicatifs, leurs valeurs courantes (`parametresApplicatifs`, `{ "module:nom": valeur }`, lues par l'opérateur `setting` ; entrée absente sinon).
 
 Appel d'une règle (`rules[réf]`) :
 
@@ -429,6 +431,17 @@ Ordre des traitements, le même sur toutes les cibles :
 
 **Passage périodique** (`--horloge-reelle`, propre à la référence) : le même passage que `POST /api/essai/horloge`, chaque minute, hors de toute requête. La borne de 500 tentatives vaut **par passage** : à la 501e, le passage s'arrête, l'erreur est consignée sur la sortie d'erreur, les appels restent dans la file et le passage suivant reprend. Toute autre erreur inattendue d'un passage est traitée de même : elle n'arrête jamais le serveur (`passagePeriodique`, `src/execution/demarrage.js`).
 
+## Paramètres applicatifs
+
+Comportement des routes `/api/settings` ([`contrat-api.md`](contrat-api.md), « Paramètres applicatifs ») ; code : `parametres.js` (référence) et `src/parametres.js` (contrôle d'une valeur, partagé avec le validateur). Rien de tout cela n'existe si le modèle ne déclare aucun paramètre : routes inconnues, contexte sans `parametresApplicatifs`, métadonnées et OpenAPI inchangées.
+
+- **Valeur unique.** Une valeur par paramètre pour toute l'application, sans dimension de structure ni date d'effet.
+- **Lue à l'évaluation, jamais figée (garanti).** Le contexte relit les valeurs à chaque évaluation : une garde voit la valeur courante, une étape d'approbation la lit à son ouverture, un abonnement à la livraison, une validation à l'écriture. Dans une cible, l'unité est une lecture par transaction (requête, réaction livrée, exécution d'un minuteur, passage des échéances d'un circuit) ; la référence, qui reconstruit son contexte à chaque évaluation et ne s'exécute que sur un fil, s'y conforme. Une valeur n'est jamais recopiée dans un enregistrement.
+- **Stockage (garanti dans ses effets).** Une ligne par paramètre (`_settings`, clé `module:nom`), créée au premier changement et jamais effacée : `module`, `nom`, `valeur`, `est_defaut`, `version`, `modifie_par`, `modifie_le`. Revenir au défaut met `est_defaut` à vrai et incrémente la version ; sans ligne, `_version` vaut 0. Une valeur identique à la valeur courante (et `isDefault` inchangé) n'écrit rien.
+- **Journal (garanti).** Une ligne par changement effectif dans `_settings_journal` : qui (login, `null` pour le système), quand (instant de l'horloge de l'application), valeur effective avant et après, retour au défaut. C'est le premier journal d'écriture de la plateforme : l'audit des enregistrements ne garde que le dernier auteur. Valeurs et journal sont écrits dans la même transaction, annulés avec elle.
+- **Droits.** Lecture par tout utilisateur connecté ; écriture et journal réservés aux rôles de module qui ont `write` sur le paramètre (`moduleRoles[…].settings` du modèle résolu ; un rôle d'application en hérite par ses `includes`).
+- **Réinitialisation du mode essai.** Le magasin neuf part des défauts (valeurs et journal vides) ; les `settings` reçus sont contrôlés avant de rien vider, puis posés après les données, chacun en version 1, sans journal.
+
 ## Notifications
 
 - Une notification est produite pour **un** destinataire (login) à partir d'un modèle : `subject` et `body` sont rendus en remplaçant `{{chemin}}` par la valeur lue sur l'enregistrement (ou la charge utile d'un événement), ou par une variable du moteur (`{{_step}}` libellé de l'étape, `{{_entity}}` libellé singulier de l'entité, `{{_since}}` ouverture de l'étape).
@@ -521,6 +534,7 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 | Mode essai | Chargement, Horloge, Événements, Passage à l'essai, Parties à implémenter | `api.js` (routes `essai/…`), `moteur.js` (`reinitialiser`, `avancerHorloge`, `passage`) |
 | Mode essai : minuteurs, appels | Minuteurs, Appels sortants | `minuteurs.js` (`passerMinuteurs`, `etatDesMinuteurs`), `appels.js` (`mettreEnFile`, `tenter`), `api.js` (`essai/minuteurs`, `essai/appels`) |
 | Transitions système | Workflow | `workflow.js` (`autorise`, `transitionsPermises`), `openapi.js` (`openApiPour`) |
+| Paramètres applicatifs | Paramètres applicatifs | `parametres.js` (`lister`, `modifier`, `revenirAuDefaut`, `historique`, `valeursCourantes`, `poserValeursDEssai`), `moteur.js` (`contexte`, `reinitialiser`), `meta.js`, `openapi.js` (`cheminsParametres`) |
 
 ## Écarts connus entre la référence et le contrat
 

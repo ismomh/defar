@@ -9,6 +9,7 @@ Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/
 | `agregats.json` | des enregistrements typés, une requête d'agrégat, les rangées attendues ([`docs/contrat-api.md`](../../docs/contrat-api.md), « Agrégat ») |
 | `calendrier.json` | les calculs d'un calendrier : période d'une vue, filtre de fenêtre, requête de liste, jours d'un élément, ordre et empilement, lignes d'un planning, couleurs ([`docs/contrat-api.md`](../../docs/contrat-api.md), « Calendrier ») |
 | `minuteurs.json` | les échéances d'une périodicité dans un fuseau (dernière et prochaine) et l'état d'un minuteur au fil des passages ([`docs/execution.md`](../../docs/execution.md), « Minuteurs ») |
+| `parametres.json` | l'opérateur `setting` (paramètres applicatifs, capacité `settings/1`) : lecture, seuils, passage en paramètre de règle, nom absent, argument non littéral, filtres avec la valeur liée ([`docs/conception-parametres.md`](../../docs/conception-parametres.md), section 6) |
 | `services.json` | les appels sortants : sous-ensemble de JSON Schema, motifs, contrats, issues, délais, requête sortante, simulateur, conversion de la réponse, noms des variables ([`docs/execution.md`](../../docs/execution.md), « Appels sortants ») |
 
 ## Règle du jeu
@@ -252,6 +253,15 @@ Rejoué par `tests/execution-appels.test.js`. `operations` donne des opérations
 | `configuration` | `module`, `service`, `cle` facultative | nom de la variable d'environnement | `nomDeConfig` (+ `__` + clé) |
 
 Les vecteurs de `requetes` et `charges` comparent des valeurs JSON (l'ordre des clés d'un objet ne compte pas, sauf l'ordre des paramètres dans `path`). Les messages d'erreur ne sont jamais comparés, sauf `contient` pour les contrats (propre au module `integrations`).
+
+## `parametres.json`
+
+Rejoué par `tests/evaluation.test.js`. Les vecteurs de l'opérateur `setting` vivent à part, et non dans `expressions.json` et `filtres.json` : un évaluateur qui ne connaît pas encore la capacité `settings/1` rejoue ces deux fichiers sans changement, et rejoue celui-ci quand il l'acquiert (`spring-react`, étape 3 de la conception). Deux listes :
+
+- `expressions` : la forme de `expressions.json`, plus un champ facultatif `regles` (`{ "module:nom": expression }`) : le registre des règles appelées par `rule`, chacune évaluée avec les paramètres de l'appel et le même contexte (paramètres applicatifs compris) ; une règle absente du registre fait échouer l'évaluation ;
+- `filtres` : la forme de `filtres.json` ; chaque filtre reste dans le sous-ensemble traduisible en requête (`setting` y entre, comme `currentUser`), et la traduction en requête **lie la valeur** du paramètre avant d'exécuter la requête.
+
+Le contexte gagne une entrée `parametresApplicatifs` : `{ "module:nom": valeur }`, les valeurs courantes, les noms qualifiés comme dans le modèle résolu. Un nom absent (ou un contexte sans `parametresApplicatifs`) fait échouer l'évaluation (code `parametre-applicatif-inconnu`), jamais une valeur vide. Un argument qui n'est pas un nom écrit en clair (une `var`, deux noms, un nom vide) est refusé (`arite-operateur`). La valeur lue garde sa nature : un entier, un décimal, un booléen, une date `AAAA-MM-JJ`, un code d'énumération (texte).
 
 ## Ce que les vecteurs ne fixent pas
 

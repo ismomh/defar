@@ -61,6 +61,10 @@ L'horloge (`today`, `now`) est celle de l'application ; en mode essai elle peut 
 
 `{ "rule": "capaciteMax" }` ou `{ "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }` évalue la règle sur l'enregistrement courant, avec les paramètres donnés (eux-mêmes des expressions), et rend son résultat. Une règle « à implémenter » appelle son implémentation ; s'il n'y en a pas, l'évaluation échoue (erreur `not-implemented`), sauf en mode essai où le comportement par défaut de son usage s'applique (voir `docs/execution.md`, « Parties à implémenter »).
 
+## Paramètres applicatifs
+
+`{ "setting": "conges:seuilValidationDrh" }` rend la valeur courante du paramètre applicatif nommé ([`metamodele.md`](metamodele.md), « Paramètres applicatifs »), lue dans l'entrée `parametresApplicatifs` du contexte (`{ "module:nom": valeur }`) ; le modèle résolu qualifie toujours le nom. L'argument est un nom **écrit en clair** : une `var`, deux noms ou un texte vide sont refusés (`arite-operateur`). Un nom absent du contexte (ou un contexte sans paramètres applicatifs) fait échouer l'évaluation (`parametre-applicatif-inconnu`), jamais une valeur vide. La valeur garde la nature de son type : nombre (`integer`, `decimal`, `amount`), booléen, date `AAAA-MM-JJ`, code d'énumération (texte). Elle est lue au moment de l'évaluation : un changement a un effet immédiat. C'est un opérateur spécial, comme `rule` ; il peut être passé en paramètre d'une règle (`{ "rule": ["plusDeJoursQue", { "seuil": { "setting": "seuilValidationDrh" } }] }`). Vecteurs : `tests/vecteurs/parametres.json`.
+
 ## Erreurs d'évaluation
 
 Une expression qui ne peut pas être évaluée lève une erreur au message en français, qui porte un **code** et
@@ -69,7 +73,8 @@ mêmes codes : `operateur-inconnu`, `arite-operateur` (nombre d'opérandes), `ty
 inattendu), `variable-invalide` (nom de variable qui n'est ni un texte ni un rang entier positif ou nul),
 `depassement` (nombre hors de la portée de la cible), `regle-sans-registre` (appel de règle sans registre),
 `regle-en-echec` (règle dont l'évaluation a échoué ; ou le code de l'erreur de la règle, `not-implemented` par
-exemple), `contexte-invalide` (fuseau de l'application inconnu). Ni les vecteurs (`tests/vecteurs/README.md`,
+exemple), `contexte-invalide` (fuseau de l'application inconnu), `parametre-applicatif-inconnu` (paramètre
+applicatif absent du contexte). Ni les vecteurs (`tests/vecteurs/README.md`,
 « Erreur attendue ») ni le contrat d'API ne comparent ces codes : ils servent aux journaux et aux diagnostics,
 et une cible peut refuser une expression plus tôt (à la validation, à la traduction en requête).
 
@@ -78,7 +83,7 @@ et une cible peut refuser une expression plus tôt (à la validation, à la trad
 Un filtre (règle d'usage `filter`, filtre d'un rôle, filtre d'un écran, paramètre `filter` de l'API) doit pouvoir s'exécuter dans la base de données. Il se limite à :
 
 - `var` vers un attribut, ou à travers des relations vers **un** enregistrement (`salle.type.code`) ;
-- les littéraux, `today`, `now`, `currentUser`, `hasRole` (évalués avant la requête) ;
+- les littéraux, `today`, `now`, `currentUser`, `hasRole`, `setting` (évalués avant la requête : la valeur d'un paramètre applicatif est liée à la requête) ;
 - `==`, `!=`, `<`, `<=`, `>`, `>=` (dont la forme à trois arguments) ;
 - `in` : appartenance d'une variable à une liste littérale, ou sous-chaîne dans une variable texte (sans tenir compte de la casse, comme en mémoire : écart 5) ;
 - `and`, `or`, `!` ;

@@ -24,7 +24,7 @@ En programme : `resoudreProjet(projet)` rend `{ modele, essai }`. Le jeu d'essai
 
 ## Format minimal et capacités requises
 
-La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise aucune capacité au-delà de celles de `/1` : le document est alors **inchangé**, octet pour octet, par rapport à la résolution d'avant les primitives d'exécution ([`conception-primitives.md`](conception-primitives.md), section 5). Sinon elle écrit `"format": "defar-modele/2"`, une liste triée `capabilities` juste après `format`, et les rubriques `timers` et `services` juste après `subscriptions` (présentes même vides) :
+La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise aucune capacité au-delà de celles de `/1` : le document est alors **inchangé**, octet pour octet, par rapport à la résolution d'avant les primitives d'exécution ([`conception-primitives.md`](conception-primitives.md), section 5). Sinon elle écrit `"format": "defar-modele/2"`, une liste triée `capabilities` juste après `format`, et les rubriques `timers` et `services` juste après `subscriptions` (présentes même vides), suivies de `settings` si le projet déclare des paramètres applicatifs (absente sinon) :
 
 ```json
 { "format": "defar-modele/2", "capabilities": ["services/1", "systemTransitions/1", "timers/1"], "app": { … }, …,
@@ -36,6 +36,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `timers/1` | `timers` n'est pas vide |
 | `services/1` | `services` n'est pas vide, ou une réaction `callService` existe |
 | `systemTransitions/1` | une transition porte `system: true` ou une réaction `transition` existe |
+| `settings/1` | `settings` n'est pas vide (au moins un paramètre applicatif déclaré) |
 | `element:<module fournisseur>:<type>/<version>` | un élément typé non traduit figure dans `elements` |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
@@ -61,6 +62,7 @@ Les expressions (JSON Logic + bibliothèque d'opérateurs, [`expressions.md`](ex
 
 - `{ "rule": "nom" }` et `{ "rule": ["nom", { paramètres }] }` : la règle est qualifiée ; chaque paramètre est lui-même une expression **sauf s'il est une chaîne**, qui reste un nom (champ, rôle) : c'est le cas du paramètre `field` de `currentUser`. Le paramètre `role` de `roleMembers` est qualifié par le module (`"role": "reservations:gestionnaire"`).
 - `{ "hasRole": "gestionnaire" }` : le rôle est qualifié (`reservations:gestionnaire`).
+- `{ "setting": "seuilValidationDrh" }` : le paramètre applicatif est qualifié (`conges:seuilValidationDrh`).
 
 Le même traitement s'applique aux paramètres `with` d'une règle d'appel, d'un filtre de rôle et d'un approbateur par règle. **Conséquence pour une cible** : une valeur de paramètre qui est une chaîne se transmet telle quelle ; toute autre valeur s'évalue sur l'enregistrement courant avant l'appel.
 
@@ -85,6 +87,7 @@ Le même traitement s'applique aux paramètres `with` d'une règle d'appel, d'un
 | `subscriptions` | tableau | abonnements et leurs réactions (écrits par l'analyste ou produits par un traducteur) |
 | `timers` | tableau | `/2` seulement : minuteurs (type `job` de `planification`) |
 | `services` | `{ "module:nom": … }` | `/2` seulement : services externes appelés (type `service` de `integrations`) |
+| `settings` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : paramètres applicatifs |
 | `notifications` | `{ réf: … }` | modèles de notification (intégrés et des modules) |
 | `elements` | tableau | éléments typés sans traducteur, recopiés tels quels (chacun requiert sa capacité) |
 | `seed` | tableau | données de référence (`kind: "seed"`) |
@@ -283,6 +286,7 @@ Règles des modules : `module`, `name`, `feature`, `usage`, `entity` (qualifiée
 - La forme courte `"Salle": "read"` est développée. `create`, `update`, `delete` sont **calculés** : vrais si `access` vaut `write` et que le rôle ne les a pas mis à `false`, toujours faux sinon.
 - `attributes` : niveau propre à un membre (`none`, `read`, `write`), qui remplace `access` pour ce membre ; `{}` par défaut.
 - `filter` : `null` (tout), `{ "expr": … }`, `{ "rule": réf, "with": { … } }`, ou `{ "toImplement": true, "element": "module:roles.<rôle>.<Entité>", "description" }`.
+- `settings` (seulement si le rôle en a) : droits sur les paramètres applicatifs du module, `{ "module:nom": "write" }`.
 
 ### `features`
 
@@ -425,6 +429,24 @@ Chaque élément d'une fonctionnalité est aiguillé par le **module qui fournit
 - `config` : préfixe des variables d'environnement qui donnent l'adresse et les secrets (jamais dans le modèle) : `DEFAR_SERVICE__` + module + `__` + service, en majuscules, `-` remplacé par `_` ; chaque variable ajoute `__` + sa clé (`__URL`, `__JETON`, `__CLE`, `__UTILISATEUR`, `__MOT_DE_PASSE`, `__CLIENT_ID`, `__CLIENT_SECRET`, `__JETON_URL`, `__PORTEE`, `__METHODE`, `__HTTP_ADMIS`). Les noms de modules et de services étant en kebab-case, un segment converti ne contient jamais `__` : le découpage sur `__` rend module, service et clé sans ambiguïté (`nomDeConfig`, `src/primitives.js`).
 - `origin.contract` : `sha256:` du contrat lu par le traducteur, en JSON canonique (la même empreinte depuis le disque et depuis l'espace de travail du studio).
 - Sémantique des appels : [`conception-primitives.md`](conception-primitives.md), section 8, en attendant [`execution.md`](execution.md).
+
+### `settings`
+
+Paramètres applicatifs ([`metamodele.md`](metamodele.md), « Paramètres applicatifs »), rubrique présente seulement si le projet en déclare au moins un (elle rend alors le modèle `/2`, capacité `settings/1`), placée après `services`.
+
+```json
+"settings": {
+  "conges:seuilValidationDrh": {
+    "module": "conges", "label": "Jours ouvrés au-delà desquels la DRH valide",
+    "description": "Une demande plus longue passe par la DRH après le chef de service.",
+    "type": "integer", "default": 10, "min": 1, "max": 60, "unit": "jours ouvrés"
+  }
+}
+```
+
+- Clés `module:nom`, dans l'ordre des modules puis de `settings.json`.
+- `description`, `min`, `max`, `enum` et `unit` sont absents s'ils ne sont pas déclarés ; `enum` est qualifié (`conges:TypeConge`).
+- Les droits d'écriture vivent dans `moduleRoles[…].settings` ; la lecture est ouverte à tout utilisateur connecté. Les valeurs courantes ne font pas partie du modèle : la cible les garde en base ([`execution.md`](execution.md), « Paramètres applicatifs »).
 
 ### `events`
 

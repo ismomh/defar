@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "circuitParDefaut": {
+      "label": "Circuit proposé par défaut",
+      "type": "enum",
+      "enum": "Circuit",
+      "default": "court"
+    }
+  }
+}

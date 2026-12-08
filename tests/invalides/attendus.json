@@ -168,5 +168,16 @@
   "primitives-resolues/variables-ambigues.json": { "chemin": "/services/conges:sirh/config", "motCle": "pattern" },
   "primitives-resolues/cle-d-api-sans-en-tete.json": { "chemin": "/services/conges:sirh/auth", "motCle": "required" },
   "primitives-resolues/reponse-hors-2xx.json": { "chemin": "/services/conges:sirh/operations/ping/response/status", "motCle": "maximum" },
-  "primitives-resolues/mensuel-le-29.json": { "chemin": "/timers/0/schedule/day", "motCle": "maximum" }
+  "primitives-resolues/mensuel-le-29.json": { "chemin": "/timers/0/schedule/day", "motCle": "maximum" },
+  "settings/nombre-sans-min.json": { "chemin": "/settings/seuil", "motCle": "required" },
+  "settings/type-text.json": { "chemin": "/settings/libelle/type", "motCle": "enum" },
+  "settings/type-duration.json": { "chemin": "/settings/delai/type", "motCle": "enum" },
+  "settings/nom-mal-forme.json": { "chemin": "/settings/Seuil-DRH", "motCle": "pattern" },
+  "settings/sans-default.json": { "chemin": "/settings/seuil", "motCle": "required" },
+  "settings/default-mauvais-type.json": { "chemin": "/settings/validationDrh/default", "motCle": "type" },
+  "settings/enum-sans-enumeration.json": { "chemin": "/settings/circuit", "motCle": "required" },
+  "settings/vide.json": { "chemin": "/settings", "motCle": "minProperties" },
+  "roles/droit-parametre-lecture.json": { "chemin": "/roles/agent/settings/seuilValidationDrh", "motCle": "const" },
+  "module/parametre-exporte-mal-nomme.json": { "chemin": "/exports/settings/0", "motCle": "pattern" },
+  "scenarios/version-sans-parametre.json": { "chemin": "/scenarios/0/steps/0", "motCle": "dependentRequired" }
 }

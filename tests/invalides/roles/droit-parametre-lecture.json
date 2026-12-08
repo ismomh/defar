@@ -1,0 +1,10 @@
+{
+  "roles": {
+    "agent": {
+      "label": "Agent",
+      "settings": {
+        "seuilValidationDrh": "read"
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluer, estVrai, operateursNonTraduisibles, ErreurEvaluation } from '../src/evaluation.js';
 import {
-  OPERATEURS_STANDARD, OPERATEURS_PLATEFORME as op, OPERATEUR_REGLE, parcourirExpression,
+  OPERATEURS_STANDARD, OPERATEURS_PLATEFORME as op, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, parcourirExpression,
   lireDate, lireInstant, lireHeure, dateDansFuseau, verifierFuseau, fuseauDuServeur,
 } from '../src/operateurs.js';
 import { pointeur } from '../src/anomalies.js';
@@ -11,6 +11,13 @@ import { pointeur } from '../src/anomalies.js';
 const lireVecteurs = (nom) => JSON.parse(readFileSync(new URL(`./vecteurs/${nom}`, import.meta.url), 'utf8'));
 const EXPRESSIONS = lireVecteurs('expressions.json');
 const FILTRES = lireVecteurs('filtres.json');
+const PARAMETRES = lireVecteurs('parametres.json');
+
+/** Registre de règles d'un vecteur (regles : nom → expression, évaluée avec les paramètres de l'appel). */
+const registreDe = (regles) => (regles ? (ref, params, ctx) => {
+  if (!Object.hasOwn(regles, ref)) throw new ErreurEvaluation(`règle inconnue : ${ref}`, { code: 'regle-inconnue' });
+  return evaluer(regles[ref], { ...ctx, params });
+} : undefined);
 
 /** Erreur levée par une évaluation qui doit échouer (le test échoue si elle réussit). */
 function erreurDe(expr, contexte) {
@@ -64,6 +71,54 @@ describe('vecteurs de conformité : filtres (tests/vecteurs/filtres.json)', () =
       assert.deepStrictEqual(retenus, f.attendus);
     });
   }
+});
+
+describe('vecteurs de conformité : paramètres applicatifs (tests/vecteurs/parametres.json)', () => {
+  for (const v of PARAMETRES.expressions) {
+    test(v.nom, () => {
+      const contexte = { ...v.contexte, donnees: v.donnees, params: v.params, regles: registreDe(v.regles) };
+      if (v.erreur) erreurDe(v.expr, contexte);
+      else assert.deepStrictEqual(evaluer(v.expr, contexte), v.attendu);
+    });
+  }
+  for (const f of PARAMETRES.filtres) {
+    test(`filtre — ${f.nom}`, () => {
+      const retenus = f.enregistrements
+        .filter((enregistrement) => estVrai(evaluer(f.filtre, { ...f.contexte, donnees: enregistrement })))
+        .map((enregistrement) => enregistrement.id);
+      assert.deepStrictEqual(retenus, f.attendus);
+    });
+  }
+
+  test('tenue : forme documentée, noms uniques, filtres traduisibles, nom absent et argument non littéral couverts', () => {
+    const champs = new Set(['nom', 'expr', 'donnees', 'params', 'contexte', 'regles', 'attendu', 'erreur']);
+    const champsFiltre = new Set(['nom', 'filtre', 'enregistrements', 'contexte', 'attendus']);
+    const champsContexte = new Set(['horloge', 'fuseau', 'utilisateur', 'parametresApplicatifs']);
+    const noms = [...PARAMETRES.expressions, ...PARAMETRES.filtres].map((v) => v.nom);
+    assert.deepEqual(noms.filter((nom, i) => noms.indexOf(nom) !== i), []);
+    for (const v of PARAMETRES.expressions) {
+      assert.deepEqual(Object.keys(v).filter((c) => !champs.has(c)), [], v.nom);
+      assert.notEqual('attendu' in v, 'erreur' in v, v.nom);
+      assert.deepEqual(Object.keys(v.contexte ?? {}).filter((c) => !champsContexte.has(c)), [], v.nom);
+      assert.ok(operateursDe(v.expr).has(OPERATEUR_PARAMETRE) || Object.values(v.regles ?? {}).some((e) => operateursDe(e).has(OPERATEUR_PARAMETRE)), v.nom);
+    }
+    for (const f of PARAMETRES.filtres) {
+      assert.deepEqual(Object.keys(f).filter((c) => !champsFiltre.has(c)), [], f.nom);
+      assert.deepEqual(Object.keys(f.contexte ?? {}).filter((c) => !champsContexte.has(c)), [], f.nom);
+      assert.deepEqual(operateursNonTraduisibles(f.filtre), [], f.nom);
+      assert.ok(operateursDe(f.filtre).has(OPERATEUR_PARAMETRE), f.nom);
+    }
+    const erreurs = PARAMETRES.expressions.filter((v) => v.erreur);
+    assert.ok(erreurs.some((v) => typeof v.expr.setting === 'string'), 'nom absent');
+    assert.ok(erreurs.some((v) => typeof v.expr.setting === 'object'), 'argument non littéral');
+  });
+
+  test('un nom absent lève parametre-applicatif-inconnu ; un argument non littéral, arite-operateur', () => {
+    assert.equal(erreurDe({ setting: 'conges:inconnu' }, { parametresApplicatifs: { 'conges:seuil': 1 } }).code, 'parametre-applicatif-inconnu');
+    assert.equal(erreurDe({ setting: 'conges:seuil' }, {}).code, 'parametre-applicatif-inconnu');
+    assert.equal(erreurDe({ setting: { var: 'nom' } }, { donnees: { nom: 'conges:seuil' }, parametresApplicatifs: { 'conges:seuil': 1 } }).code, 'arite-operateur');
+    assert.throws(() => evaluer(1, { parametresApplicatifs: [] }), (e) => e.code === 'contexte-invalide');
+  });
 });
 
 describe('tenue des fichiers de vecteurs', () => {
@@ -120,7 +175,9 @@ describe('tenue des fichiers de vecteurs', () => {
     const employes = new Set();
     for (const v of EXPRESSIONS) operateursDe(v.expr, employes);
     for (const f of FILTRES) operateursDe(f.filtre, employes);
-    const attendus = [...OPERATEURS_STANDARD, ...Object.keys(op), OPERATEUR_REGLE];
+    // setting a son propre fichier (parametres.json), que les cibles rejouent avec la capacité settings/1.
+    for (const v of PARAMETRES.expressions) operateursDe(v.expr, employes);
+    const attendus = [...OPERATEURS_STANDARD, ...Object.keys(op), OPERATEUR_REGLE, OPERATEUR_PARAMETRE];
     assert.deepEqual(attendus.filter((o) => !employes.has(o)), []);
   });
 

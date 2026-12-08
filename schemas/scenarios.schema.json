@@ -118,7 +118,7 @@
         "list": { "description": "Liste les instances de cette entité visibles par le persona.", "$ref": "#/$defs/entityRef" },
         "aggregate": { "$ref": "#/$defs/aggregate" },
         "wait": { "description": "Laisse passer du temps (durée ISO 8601, ex. P3D, PT2H, P1W ; un mois vaut 30 jours, une année 365) : relances et échéances se déclenchent.", "type": "string", "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$" },
-        "setting": { "description": "Modifie la valeur de ce paramètre applicatif (nom court ou « module:nom ») par l'API (PUT /api/settings/{module}/{nom}), avec la valeur de value ; refusée par forbidden (droit absent), range (hors des bornes, mauvais type, code inconnu) ou conflict (version périmée).", "$ref": "../settings/v1.json#/$defs/settingRef" },
+        "setting": { "description": "Modifie la valeur de ce paramètre applicatif (nom court ou « module:nom ») par l'API (PUT /api/settings/{module}/{nom}), avec la valeur de value ; refusée par forbidden (droit absent), range (hors des bornes), format (mauvais type, code inconnu) ou conflict (version périmée).", "$ref": "../settings/v1.json#/$defs/settingRef" },
         "value": { "description": "Avec setting : la nouvelle valeur." },
         "version": { "description": "Avec setting : la version (_version) envoyée ; par défaut, celle que lit le persona juste avant (GET /api/settings). Une version périmée fait refuser l'étape (conflict).", "type": "integer", "minimum": 0 },
         "emit": { "description": "Simule l'arrivée de cet événement (du module ou « module:Evenement »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },

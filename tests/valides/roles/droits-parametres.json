@@ -1,0 +1,14 @@
+{
+  "roles": {
+    "drh": {
+      "label": "DRH",
+      "features": [
+        "valider-conges"
+      ],
+      "settings": {
+        "seuilValidationDrh": "write",
+        "debutCampagne": "write"
+      }
+    }
+  }
+}
