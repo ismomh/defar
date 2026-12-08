@@ -643,7 +643,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | Capacité | Fournie par | Niveau | Capacités d'exécution que son usage peut requérir |
 |---|---|---|---|
 | `notifications` (`notifications.json`, réaction `notify`) | noyau | par défaut | aucune |
-| `aggregates` (`measure`, `group`, `chart`) | noyau | par défaut | aucune |
+| `aggregates` (`measure`, `group` : tableau, `kpi` ou graphique agrégés) | noyau | par défaut | aucune |
 | `files` (types `file`, `image`) | noyau | par défaut | aucune |
 | `externalApi` (API `visibility: "external"`) | noyau | par défaut | aucune |
 | `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1` |
@@ -707,7 +707,7 @@ Un événement peut être émis :
 ### Livraison
 
 - Les événements sont livrés aux abonnés après la transaction qui les émet, depuis une file durable écrite dans cette transaction (patron *outbox*), par le socle de la cible ([`execution.md`](execution.md)). Il n'y a pas de transport configurable : publier vers un tiers s'écrit par un abonnement `callService`.
-- Options déclaratives : garantie (au moins une fois), ordre par entité (garanti pour la livraison aux abonnés, pas pour les appels sortants qui en découlent) ; `retries` et `deadLetter` sont sans effet pour les réactions (avertissement `option-sans-effet`) : la reprise et la file d'erreurs sont celles des appels sortants ([`conception-primitives.md`](conception-primitives.md), section 16).
+- Options déclaratives : garantie (au moins une fois), ordre par entité (garanti pour la livraison aux abonnés, pas pour les appels sortants qui en découlent) ; `retries` et `deadLetter` sont sans effet pour les réactions : ce sont des notions acceptées sans effet, rendues au relevé du validateur et mises en réserve au bon de livraison, une par lieu, sans avertissement ([`validateur.md`](validateur.md), « Capacités » ; elles quitteront le schéma au prochain changement d'`events`) ; la reprise et la file d'erreurs sont celles des appels sortants ([`conception-primitives.md`](conception-primitives.md), section 16).
 
 ### Mise en œuvre (décisions du 1er décembre 2026)
 

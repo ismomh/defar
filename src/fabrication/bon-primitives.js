@@ -3,8 +3,8 @@
 // (capacités requises, chaque service avec son contrat, son empreinte, ses opérations utilisées et les
 // variables à fournir, chaque minuteur en phrase), les réserves propres aux primitives et les lignes de
 // « Hors du champ » qui ne valent que pour elles. Tout se déduit du modèle résolu et des scénarios ; rien
-// n'est ajouté au bon d'un modèle sans primitive, hors la réserve sur les options d'événement sans effet
-// (section 16), qui vaut pour tout modèle.
+// n'est ajouté au bon d'un modèle sans primitive. Les options d'événement sans effet (section 16), qui valent
+// pour tout modèle, sont des notions différées : bon-capacites.js en fait les réserves.
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
@@ -89,11 +89,9 @@ export function decrirePrimitives({ modele, essai, projet, phrases = null }) {
   const services = Object.values(modele.services ?? {});
   const appels = (modele.subscriptions ?? []).filter((a) => a.reaction?.callService);
 
-  // Options d'événement déclarées sans effet (section 16) : aucune cible ne reprend une réaction ni ne tient de file d'erreurs.
-  for (const [ref, ev] of Object.entries(modele.events ?? {})) {
-    const sans = ['retries', 'deadLetter'].filter((o) => ev.delivery?.[o] !== undefined && ev.delivery?.[o] !== false && ev.delivery?.[o] !== null);
-    if (sans.length) reserves.push(`Options d'événement sans effet : ${ref} déclare ${sans.map((o) => `delivery.${o}`).join(' et ')}, mais une réaction en échec n'est jamais reprise ni mise en file d'erreurs ; elle est consignée, sans rejeu (la reprise n'existe que pour les appels sortants).`);
-  }
+  // Les options d'événement sans effet (delivery.retries, delivery.deadLetter : section 16) ne sont plus une
+  // réserve d'ici : elles sont des notions différées (NOTIONS_DIFFEREES, src/capacites.js), dont le bon fait une
+  // réserve par lieu (bon-capacites.js ; docs/conception-capacites.md, section 8).
 
   const capacites = modele.capabilities ?? [];
   if (!timers.length && !services.length && !capacites.length) return { section: null, reserves, horsChamp };

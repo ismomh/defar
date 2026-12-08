@@ -242,7 +242,7 @@ describe('opérations des types : un refus par code', () => {
     }
   });
 
-  test('module-du-type-non-declare : l\'opération est offerte, son application le refuse en nommant ajouterDependance', () => {
+  test('module-du-type-non-declare : l\'opération est offerte, son application le refuse en nommant activerCapacite', () => {
     const salles = ouvrirEspace(join(racine, 'examples/gestion-salles'), { catalogue: CATALOGUE });
     const op = { op: 'job.planifier', module: 'reservations', fonctionnalite: 'reserver-salle', element: 'purge', label: 'Purger', periodicite: { daily: '03:00' }, evenement: 'ReservationValidee' };
     try {
@@ -250,9 +250,12 @@ describe('opérations des types : un refus par code', () => {
       assert.fail('refus attendu');
     } catch (e) {
       assert.equal(e.code, 'module-du-type-non-declare');
-      assert.match(e.message, /ajouterDependance, module « planification »/);
+      // planification est une capacité (bloc activation) : l'opération qui la déclare est activerCapacite
+      // (docs/conception-capacites.md, décision 6 ; chantier 15, étape 5).
+      assert.match(e.message, /activerCapacite, capacité « planification » \(Traitements planifiés\), module « reservations », version « \^1\.1 »/);
     }
-    // Déclarer le module puis utiliser l'opération de son type, dans la même proposition.
+    // Déclarer le module puis utiliser l'opération de son type, dans la même proposition : ajouterDependance
+    // reste une déclaration permise (activation implicite, dite « capacité activée » par la comparaison).
     const declare = { op: 'ajouterDependance', module: 'reservations', dependance: 'planification', version: '^1.0', utilise: ['elementTypes.job'] };
     const evtSansEntite = { op: 'ajouterEvenement', module: 'reservations', evenement: 'PurgeDemandee', label: 'Purge demandée' };
     const { espace } = appliquerOperations(salles, [declare, evtSansEntite, { ...op, evenement: 'PurgeDemandee' }]);

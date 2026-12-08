@@ -293,9 +293,11 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
  * Descripteurs des modules du dossier du catalogue (un sous-dossier par module, avec son module.json),
  * comme resumerCatalogue de l'assistant : seule la lecture des module.json, sans code. Un module.json
  * illisible ou invalide est ignoré ici : un module non déclaré n'est pas l'affaire du projet, et celui
- * qui l'est est signalé par son chargement.
+ * qui l'est est signalé par son chargement. Synchrone : les opérations d'édition (activerCapacite, garde
+ * des opérations génériques) et la comparaison la lisent aussi, sur le disque par défaut.
+ * @returns {{ [nom: string]: { version, label, activation, elementTypes: string[] } }} vide sans catalogue
  */
-function lireCatalogueDisponible(catalogue, fs, ajv) {
+export function lireCatalogueDisponible(catalogue, fs = disque, ajv = ajvPartage()) {
   const disponibles = {};
   if (!catalogue || !fs.existsSync(catalogue)) return disponibles;
   let noms;

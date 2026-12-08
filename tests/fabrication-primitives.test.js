@@ -375,13 +375,18 @@ describe('fabrication d\'une application à primitives', () => {
     for (const attendu of [`- **Classer les brouillons périmés** (\`conges:saisir-demandes/classement\`) — ${minuteur.phrase}`, service.phrase, `- ${service.appels[0]}`]) assert.ok(markdown.includes(attendu), attendu);
   });
 
-  test('bon d\'une application sans primitive : ni section ni hors du champ nouveaux ; les options d\'événement sans effet sont une réserve', async () => {
+  test('bon d\'une application sans primitive : ni section ni hors du champ des primitives ; les options d\'événement sans effet sont une réserve par lieu', async () => {
     const bon = await fabriquer({ dossierProjet: join(racine, 'examples/gestion-salles'), catalogue: CATALOGUE, jusquA: 1 });
     assert.equal(bon.modele.format, 'defar-modele/1');
     assert.ok(!('capacites' in bon.modele) && !('primitives' in bon) && !('capacites' in bon.cible));
-    assert.equal(bon.horsChamp.length, 6);
-    assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Options d\'événement sans effet')), [
-      'Options d\'événement sans effet : reservations:ReservationValidee déclare delivery.retries et delivery.deadLetter, mais une réaction en échec n\'est jamais reprise ni mise en file d\'erreurs ; elle est consignée, sans rejeu (la reprise n\'existe que pour les appels sortants).',
+    // Six lignes fixes, puis designSystem et delivery du manifeste (capacités activables, section 8) ; aucune des primitives.
+    assert.equal(bon.horsChamp.length, 8);
+    assert.ok(!bon.horsChamp.some((h) => /minuteurs|service appelé|plusieurs instances|Livraison bornée/.test(h)));
+    // Depuis l'étape 4 des capacités activables, la réserve vient des notions différées (src/capacites.js), une par lieu.
+    assert.ok(!bon.reserves.some((r) => r.startsWith('Options d\'événement sans effet')));
+    assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Notion sans effet')).map((r) => r.split(' — ')[1].split(' : ')[0]), [
+      'modules/reservations/events.json /events/ReservationValidee/delivery/retries',
+      'modules/reservations/events.json /events/ReservationValidee/delivery/deadLetter',
     ]);
   });
 

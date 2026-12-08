@@ -86,7 +86,7 @@ export function systemeDeFichiers(espace) {
   };
 }
 
-/** Valide l'espace tel qu'il est en mémoire. Renvoie { valide, anomalies }. */
+/** Valide l'espace tel qu'il est en mémoire. Renvoie { valide, anomalies, releve } (voir verifierProjet). */
 export async function validerEspace(espace) {
   const projet = await chargerProjet(espace.dossier, { catalogue: espace.catalogue ?? undefined, fs: systemeDeFichiers(espace) });
   return verifierProjet(projet);

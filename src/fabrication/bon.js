@@ -1,6 +1,7 @@
 // Bon de livraison (docs/fabrication.md) : ce qui a été vérifié, par quoi, avec quel résultat — et ce
 // qui ne l'a pas été. Il remplace la relecture du code : c'est lui qu'on signe.
 import { primitivesEnMarkdown } from './bon-primitives.js';
+import { capacitesEnMarkdown } from './bon-capacites.js';
 
 const MARQUES = { réussi: '✔', échoué: '✘', 'non exécuté': '—' };
 const duree = (ms) => (ms === undefined ? '' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
@@ -74,6 +75,7 @@ export function bonEnMarkdown(bon) {
   }
   l.push('');
 
+  if (bon.capacites) l.push(...capacitesEnMarkdown(bon));
   if (bon.primitives) l.push(...primitivesEnMarkdown(bon.primitives));
 
   if (bon.exigences) {

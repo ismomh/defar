@@ -118,7 +118,7 @@ L'audit (`A1-audit-metamodele.md`) a montré que le métamodèle était un bon l
 | Circuits d'approbation exécutables | Sémantique écrite, `onReject`, `onNoApprover`, `editableStates` dans le type `workflow` |
 | Sémantique d'exécution (droits cumulés, moment des validations, transitions, événements) | `docs/execution.md` |
 
-À différer explicitement, avec un signalement du validateur quand le modèle les utilise : rapports mis en page, tâches planifiées, paramètres applicatifs, intégrations sortantes, cloisonnement par structure (`dataScope`), historisation, délégation, API externes, personnalisations autres que `hide`. Note du 8 décembre 2026 : ce signalement n'a jamais été mis en place (aucun code d'anomalie ne l'émet, et `dataScope` est accepté sans être exécuté) ; les tâches planifiées et les intégrations sortantes sont en réalisation (primitives) ; voir [`programme-version-utilisable.md`](programme-version-utilisable.md).
+À différer explicitement, avec un signalement du validateur quand le modèle les utilise : rapports mis en page, tâches planifiées, paramètres applicatifs, intégrations sortantes, cloisonnement par structure (`dataScope`), historisation, délégation, API externes, personnalisations autres que `hide`. Note du 8 décembre 2026 : ce signalement n'a jamais été mis en place (aucun code d'anomalie ne l'émet, et `dataScope` est accepté sans être exécuté) ; les tâches planifiées et les intégrations sortantes sont en réalisation (primitives) ; voir [`programme-version-utilisable.md`](programme-version-utilisable.md). Mis en place le 8 décembre 2026 par les capacités activables ([`conception-capacites.md`](conception-capacites.md), section 8) : les API externes ne sont pas à différer, elles sont exécutées (capacité `externalApi`, par défaut) ; tâches planifiées et intégrations sortantes sont exécutées (primitives), comme capacités du catalogue au besoin (`planification`, `integrations`) ; le cloisonnement par `dataScope` est refusé par le validateur (erreur `notion-differee`) jusqu'au chantier 4 ; l'historisation, la délégation et les personnalisations autres que `hide` sont acceptées sans effet, relevées par le validateur et mises en réserve au bon de livraison ; rapports mis en page et paramètres applicatifs n'ont pas encore de schéma (chantiers 2 et 5).
 
 ## Décisions révisées
 
@@ -158,6 +158,7 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 | 7. Seconde application de référence, intégration continue, évolutions de wf | Fait : `suivi-achats`, puis `conges` cadrée par l'assistant lors du premier essai pilote ; intégration continue ; wf jusqu'à 0.11.1 |
 | 8. Seconde cible `dotnet-react` | Conforme (étapes 0 à 5), puis **en pause** depuis le 8 décembre 2026 (décision du porteur ; [`cibles/seconde-cible.md`](cibles/seconde-cible.md)) |
 | 9. Primitives d'exécution : minuteurs, appels sortants, types `job` et `service` | Fait : conception validée le 8 décembre 2026 ([`conception-primitives.md`](conception-primitives.md)), étapes 1 à 8 réalisées (référence, `spring-react`, assistant et studio) |
+| 10. Capacités activables par projet : `activations`, descripteurs du catalogue, différé signalé | Fait : conception validée le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.md)), étapes 1 à 7 réalisées (relevé et contrôles du validateur, section « Capacités du projet » du bon, `activerCapacite` et `desactiverCapacite`, assistant et studio) ; aucun modèle résolu ni moteur ne change, hors la version des trois modules du catalogue qui portent un descripteur |
 
 ### Vers une première version utilisable
 
@@ -167,7 +168,7 @@ Le premier pilote (`conges`) a montré que la chaîne fonctionne, mais aussi que
 
 0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous passent au chantier 8.
 1. Primitives d'exécution (chantier 1) : faites (étapes 1 à 8). Les conceptions de 15 et 5 sont validées, celle du 4 est écrite ; le projet d'épreuve du 14 se construit.
-2. Capacités activables par projet (15) : conception validée le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.md)) ; la réalisation vient après l'étape 8 des primitives.
+2. Capacités activables par projet (15) : faites (conception validée et réalisée le 8 décembre 2026, [`conception-capacites.md`](conception-capacites.md), étapes 1 à 7).
 3. Studio à l'échelle (14), puis édition directe par l'analyste (13), après l'étape 8.
 4. Découpage de `src/fabrication/controles.js` en un module par famille, préalable aux familles nouvelles.
 5. Paramètres applicatifs (5) : conception validée le 8 décembre 2026 ([`conception-parametres.md`](conception-parametres.md)) ; réalisation après les capacités et le découpage de `controles.js`.

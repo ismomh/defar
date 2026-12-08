@@ -95,6 +95,8 @@ describe('domaine', () => {
       'reference-inconnue', '/entities/Reservation/constraints/0/than'],
     ['cloisonnement sur un membre inconnu', (p) => { dom(p).Salle.behaviors = { dataScope: 'agence' }; },
       'reference-inconnue', '/entities/Salle/behaviors/dataScope'],
+    ['cloisonnement, notion différée bloquante', (p) => { dom(p).Salle.behaviors = { dataScope: 'type' }; },
+      'notion-differee', '/entities/Salle/behaviors/dataScope'],
     ['opérateur hors bibliothèque', (p) => {
       dom(p).Reservation.attributes.duree.computed.expr = { heuresEntre: [{ var: 'debut' }, { var: 'fin' }] };
     }, 'operateur-inconnu', '/entities/Reservation/attributes/duree/computed/expr'],

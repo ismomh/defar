@@ -15,6 +15,9 @@ import { jouerScenariosEspace } from './scenarios.js';
 import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
 import { lecteurEspace } from '../lieux.js';
+import { etatDesCapacites } from '../capacites.js';
+import { lireCatalogueDisponible } from '../projet.js';
+import { controlerSelection, liensDActivation, refusApplication } from './liens-capacites.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +46,8 @@ const PARAMETRES = {
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
   ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
+  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
+  desactiverCapacite: { capacite: texte('Capacité à désactiver : du noyau (écrit false dans activations) ou module du catalogue (retiré du manifeste, avec les dépendances qui le visent)') },
   ajouterFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
   ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
   exporter: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'role', 'regle', 'evenement'] }, element: texte('Nom de l\'élément exporté'), acces: { type: 'string', enum: ['read', 'write'], description: 'Pour une entité : accès accordé aux autres modules (défaut read)' } },
@@ -91,6 +96,7 @@ const OBLIGATOIRES = {
   accorderFonctionnalite: ['module', 'role', 'fonctionnalite'], retirerFonctionnalite: ['module', 'role', 'fonctionnalite'],
   renommer: ['module', 'genre', 'ancien', 'nouveau'],
   creerApplication: ['nom', 'label'], ajouterModule: ['module', 'label'], ajouterDependance: ['module', 'dependance'],
+  activerCapacite: ['capacite'], desactiverCapacite: ['capacite'],
   ajouterFonctionnalite: ['module', 'fonctionnalite', 'label'], ajouterRole: ['module', 'role', 'label'], ajouterRoleApplication: ['role', 'label', 'inclut'], exporter: ['module', 'genre', 'element'],
   modifierDroits: ['module', 'role', 'entite'], retirerDroits: ['module', 'role', 'entite'],
   ajouterEcran: ['module', 'fonctionnalite', 'ecran', 'titre'], modifierEcran: ['module', 'ecran', 'changements'],
@@ -188,6 +194,9 @@ function fonctionnaliteOu(espace, module, predicat) {
 export function cibleDe(op, espace = null) {
   if (OPERATIONS_JEU_D_ESSAI.has(op.op) || (op.op === 'ajouterEnregistrement' && !op.module)) return { module: null, fichier: 'trial.json' };
   if (OPERATIONS_MANIFESTE.has(op.op)) return { module: null, fichier: 'app.json' };
+  // Une activation écrit toujours app.json (activations ou modules.catalog) : elle vaut pour tout le projet ;
+  // avec un module, elle touche aussi son module.json (dansPerimetre exige alors les deux).
+  if (op.op === 'activerCapacite' || op.op === 'desactiverCapacite') return { module: null, fichier: 'app.json' };
   if (OPERATIONS_BESOIN.has(op.op)) return { module: null, fichier: 'requirements.json' };
   if (OPERATIONS_ECRAN.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f) => f === `screens/${op.ecran}.json`) };
   if (op.op === 'modifierRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
@@ -237,6 +246,7 @@ export function cibleDe(op, espace = null) {
  */
 export function dansPerimetre(op, perimetre, espace = null) {
   const c = cibleDe(op, espace);
+  if (op.op === 'activerCapacite' && op.module !== undefined && !perimetre.some((p) => p.module === op.module)) return false;
   // Les fichiers de la racine (manifeste app.json, jeu d'essai trial.json) n'appartiennent à aucun module :
   // ils sont couverts par { application: true }.
   if (c.module === null) return FICHIERS_APPLICATION.has(c.fichier) && perimetre.some((p) => p.application === true);
@@ -288,10 +298,14 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
     if (SUPPRESSIONS.has(operation.op)) signalements.push('suppression');
     return { indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(avant, apres, { journal, phrasesSur: bilan.espace }), signalements };
   });
+  // Lignes d'activation et lignes qui s'en servent (conception-capacites.md, section 9) : le studio les coche
+  // ensemble, accepter refuse les secondes sans la première.
+  const liens = await liensDActivation(espace, operations.map(({ pourquoi, hypothese, ...op }) => op), lignes);
   return {
     demande: demande ?? null,
     perimetre,
     lignes,
+    liens,
     empreinteApres,
     valide: bilan.valide,
     // Lieu lisible de chaque anomalie : dans le projet après la proposition (introduites) ou avant (corrigées).
@@ -342,6 +356,9 @@ export function resumerCatalogue(dossier) {
       exports: m.exports ?? {}, elementTypes: Object.keys(m.elementTypes ?? {}), extensionPoints: m.extensionPoints ?? {},
       fichiers: fichiersJson(join(dossier, nom)).map((f) => `${nom}/${f}`),
     };
+    // Capacité (bloc activation, docs/conception-capacites.md) : ce que l'activer suppose, et la contrainte de
+    // version que prendrait activerCapacite. Un module sans bloc est un module de contenu (ajouterDependance).
+    if (m.activation) modules[m.name ?? nom].activation = { ...m.activation, contrainte: m.version ? `^${m.version.split('.').slice(0, 2).join('.')}` : null };
     // Opérations typées des types du module (table chargée) : ce que l'assistant peut proposer pour eux.
     const operations = [...tableDesTypes(dossier).operations.values()].filter((o) => o.module === (m.name ?? nom));
     if (operations.length) modules[m.name ?? nom].operations = Object.fromEntries(operations.map((o) => [o.nom, o.label]));
@@ -571,6 +588,14 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       return fiche;
     }),
     resumer: () => resumerProjet(actualiser()),
+    /**
+     * Capacités du projet (étape 6 des capacités) : chaque capacité disponible, activée ou non, avec son niveau
+     * et ses usages (etatDesCapacites), et les notions acceptées sans effet (relevé du validateur).
+     */
+    async capacites() {
+      const { releve } = await validerEspace(actualiser());
+      return { capacites: etatDesCapacites({ app: espace.fichiers.get('app.json'), releve, disponibles: lireCatalogueDisponible(espace.catalogue) }), differees: releve.differees };
+    },
     lire: (fichier) => {
       actualiser();
       if (!espace.fichiers.has(fichier)) throw new ErreurEdition(`le fichier « ${fichier} » n'existe pas`);
@@ -653,7 +678,13 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       }
       const choisis = p.operations.map((_, i) => i).filter((i) => indices === null || indices.includes(i));
       const gardees = choisis.map((i) => p.operations[i]).map(({ pourquoi, hypothese, ...op }) => op);
-      const { espace: nouveau } = appliquerOperations(espace, gardees);
+      let nouveau;
+      try {
+        ({ espace: nouveau } = appliquerOperations(espace, gardees));
+      } catch (e) {
+        // Une ligne retenue échoue faute de la ligne qui active sa capacité : le refus la nomme.
+        throw refusApplication(p, choisis, e, espace.catalogue) ?? e;
+      }
       // Ce qui est écrit est ce qui a été relu : même état que celui de la proposition (toutes ses lignes), ou,
       // pour une partie des lignes ou une proposition d'avant ce contrôle, le même état à deux applications.
       const attendu = choisis.length === p.operations.length && p.empreinteApres ? p.empreinteApres : empreinteEspace(appliquerOperations(espace, gardees).espace);
@@ -661,6 +692,9 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
         throw new ErreurEdition(`la proposition ${id} ne donne plus l'état qui a été relu (une opération ou une migration d'un type n'est pas pure) : rien n'est écrit`, { code: 'operation-non-deterministe' });
       }
       const { valide, anomalies } = await validerEspace(nouveau);
+      // Acceptation partielle : pas d'anomalie de capacité (noyau ou catalogue) que la proposition entière
+      // n'a pas (section 9) ; le refus nomme la ligne d'activation écartée, rien n'est écrit.
+      await controlerSelection(espace, p, choisis, anomalies, nouveau);
       espace = nouveau;
       const ecrits = ecrireEspace(clonerEspace(espace));
       const ou = cible();

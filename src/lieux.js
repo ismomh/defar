@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { segments } from './pointeurs.js';
 import { analyserColonne, libelleColonne, listeDe } from './agregats.js';
+import { CAPACITES_DU_NOYAU } from './capacites.js';
 
 export const guillemets = (texte) => `« ${texte} »`;
 
@@ -244,6 +245,9 @@ export function decrireLieu(fichier, chemin = '', lire = () => undefined) {
     if (s[0] === 'modules' && s[2] !== undefined) {
       const m = doc?.modules?.[s[1]]?.[s[2]];
       ajouter(`${s[1] === 'catalog' ? 'module du catalogue' : 'module'} ${guillemets(typeof m === 'string' ? m : m?.name ?? Number(s[2]) + 1)}`);
+    } else if (s[0] === 'activations') {
+      // Capacité du noyau activée ou désactivée par le projet (docs/conception-capacites.md, section 9).
+      ajouter(s[1] ? `capacité ${guillemets(Object.hasOwn(CAPACITES_DU_NOYAU, s[1]) ? CAPACITES_DU_NOYAU[s[1]].label : s[1])}` : 'activations des capacités');
     } else if (s[0] === 'roles' && s[1]) ajouter(`rôle de l'application ${guillemets(doc?.roles?.[s[1]]?.label ?? s[1])}`);
     else if (s[0] === 'menu' && s[1] !== undefined) ajouter(`menu ${guillemets(doc?.menu?.[s[1]]?.group ?? Number(s[1]) + 1)}`);
     return parties.join(', ');

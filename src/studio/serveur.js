@@ -31,6 +31,9 @@ import { pageStudio, politiqueStudio } from './page.js';
 import { nomFichierRevue, pageDeRevue, POLITIQUE } from './revue.js';
 import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
+import { etatDesCapacites } from '../capacites.js';
+import { lireCatalogueDisponible } from '../projet.js';
+import { tableDesTypes } from '../operations-types.js';
 
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -95,7 +98,15 @@ async function resumerPourLaPage(espace, session) {
       .filter(([, , d]) => typeof d?.type === 'string' && d.type !== 'workflow').map(([f, x, d]) => ({ fonctionnalite: f, nom: x.slice(0, -5), type: d.type, label: d.label ?? x.slice(0, -5) })),
   }));
   const exigences = espace.fichiers.get('requirements.json');
-  const { valide, anomalies } = await validerEspace(espace);
+  const { valide, anomalies, releve } = await validerEspace(espace);
+  // Capacités (docs/conception-capacites.md, décision 6 et section 9) : la carte « Capacités du projet », les vues
+  // et les opérations des types des seules capacités activées (déclarées dans modules.catalog).
+  const disponibles = lireCatalogueDisponible(espace.catalogue);
+  const declares = new Set((app.modules?.catalog ?? []).map((c) => c?.name));
+  const typesActifs = new Set([...declares].flatMap((n) => disponibles[n]?.elementTypes ?? []));
+  const operationsTypes = [...tableDesTypes(espace.catalogue).operations.values()]
+    .filter((o) => declares.has(o.module))
+    .map((o) => ({ nom: o.nom, label: o.label ?? o.nom, module: o.module, type: o.type, capacite: disponibles[o.module]?.activation?.label ?? null }));
   const brouillon = session.brouillon();
   return {
     cible: session.cible(),
@@ -108,6 +119,12 @@ async function resumerPourLaPage(espace, session) {
     } : null,
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
     modules,
+    capacites: etatDesCapacites({ app, releve, disponibles }),
+    differees: releve.differees.length,
+    // Vues du groupe « Modèle » qu'une capacité activée fournit : le menu masque les autres quand le modèle
+    // n'en décrit aucun élément (interface.js, itemsMenu).
+    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow') },
+    operationsTypes,
     validation: {
       valide,
       erreurs: anomalies.filter((a) => a.gravite === 'erreur').length,

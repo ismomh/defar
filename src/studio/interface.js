@@ -47,6 +47,10 @@
     const actif = vue === 'revue' ? 'propositions' : vue;
     const k = comptesModele(projet);
     const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
+    // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
+    // leurs éléments n'est pas activée et que le modèle n'en décrit aucun (projet.vues, calculé par le serveur ;
+    // sans lui, tout est montré comme avant).
+    const montrer = (cle, nombre) => nombre > 0 || projet?.vues?.[cle] !== false;
     const entree = (cle, libelle, lien, compteur = '') => `${actif === cle ? '*' : ''}[${ICONES[cle]}]${entreeMenu(libelle)}@${lien}${compteur ? `{${String(compteur).replace(/[{}|]/g, '')}}` : ''}`;
     return [
       '# Projet',
@@ -55,11 +59,12 @@
       entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
       '# Modèle',
       entree('objets', 'Objets gérés', '#/modele/objets', String(k.objets)),
-      entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles)),
+      ...(montrer('cycles', k.cycles) ? [entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles))] : []),
       entree('ecrans', 'Écrans', '#/modele/ecrans', String(k.ecrans)),
       entree('droits', 'Droits', '#/modele/droits', String(k.droits)),
-      // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit.
-      ...(automatismes ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
+      // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
+      // capacité activée en fournit le type (projet.vues.automatismes).
+      ...(automatismes || projet?.vues?.automatismes === true ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
       '# Travail',
       entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
       entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
@@ -129,6 +134,33 @@
    * @param {Set<number>} selection lignes du périmètre cochées
    * @param {Record<number, 'garder'|'ecarter'>} decisions décision sur chaque ligne à trancher
    */
+  /**
+   * Lignes à cocher avec la ligne `indice` (liens d'activation de la proposition, calculés par la plateforme :
+   * conception-capacites.md, section 9) : la retenir retient les lignes qui activent les capacités dont elle se
+   * sert ; écarter une ligne d'activation écarte les lignes qui s'en servent. Rend les indices à changer dans
+   * le même sens (sans `indice`), de proche en proche.
+   */
+  function lignesLiees(p, indice, retenir) {
+    const liens = p?.liens ?? [];
+    const vues = new Set([indice]);
+    const file = [indice];
+    while (file.length) {
+      const i = file.shift();
+      const suivantes = retenir
+        ? liens.filter((l) => l.lignes.includes(i)).map((l) => l.activation)
+        : liens.filter((l) => l.activation === i).flatMap((l) => l.lignes);
+      for (const j of suivantes) if (!vues.has(j)) { vues.add(j); file.push(j); }
+    }
+    vues.delete(indice);
+    return [...vues].sort((a, b) => a - b);
+  }
+
+  /** Liens d'activation rompus par les lignes retenues : une ligne retenue sans la ligne qui active sa capacité. */
+  function liensRompus(p, retenues) {
+    const r = new Set(retenues);
+    return (p?.liens ?? []).filter((l) => !r.has(l.activation) && l.lignes.some((j) => r.has(j)));
+  }
+
   function etatRevue(p, selection, decisions = {}) {
     const lignes = p?.lignes ?? [];
     const perimetre = lignes.filter((l) => !aTrancher(l));
@@ -139,7 +171,8 @@
       ...points.filter((l) => decisions[l.indice] === 'garder'),
     ].map((l) => l.indice).sort((a, b) => a - b);
     const modifiable = p?.statut === 'en attente';
-    const raison = !modifiable ? 'décidée' : enAttente.length ? 'à trancher' : !retenues.length ? 'rien retenu' : null;
+    const rompus = liensRompus(p, retenues);
+    const raison = !modifiable ? 'décidée' : enAttente.length ? 'à trancher' : !retenues.length ? 'rien retenu' : rompus.length ? 'lignes liées' : null;
     return {
       total: lignes.length,
       perimetre: perimetre.map((l) => l.indice),
@@ -148,9 +181,12 @@
       retenues,
       pret: modifiable && raison === null,
       raison,
+      liensRompus: rompus.map((l) => l.activation),
       libelle: raison === 'à trancher'
         ? `Tranchez ${enAttente.length > 1 ? `les ${enAttente.length} points en attente` : 'le point en attente'}`
-        : `${pluriel(retenues.length, 'ligne retenue', 'lignes retenues')} sur ${lignes.length}`,
+        : raison === 'lignes liées'
+          ? `Retenez aussi ${rompus.map((l) => `l'activation de la capacité « ${l.label ?? l.capacite} »`).join(', ')}, dont se servent des lignes retenues`
+          : `${pluriel(retenues.length, 'ligne retenue', 'lignes retenues')} sur ${lignes.length}`,
       attente: points.length ? (enAttente.length ? `${enAttente.length} sur ${points.length} en attente de votre décision` : 'tout est tranché') : '',
     };
   }
@@ -270,5 +306,5 @@
     };
   }
 
-  racine.defarStudio = { OPERATIONS, SIGNALEMENTS, ORIGINES, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences };
+  racine.defarStudio = { OPERATIONS, SIGNALEMENTS, ORIGINES, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, lignesLiees, liensRompus, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences };
 })(globalThis);

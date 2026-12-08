@@ -8,6 +8,9 @@ import { comparer } from './comparaison.js';
 import { estNoeud, proprietesNoeud } from './lieux.js';
 import { ajvPartage } from './schemas.js';
 import { appliquerOperationDeType, elementDuModule, migrerElementsDuType, operationDeType, tableDesTypes } from './operations-types.js';
+import { CAPACITES_DU_NOYAU, NOTIONS_DU_COEUR, capaciteActive, contrainteProposee } from './capacites.js';
+import { lireCatalogueDisponible } from './projet.js';
+import { respecte } from './versions.js';
 
 /** Erreur levée quand une opération ne peut pas s'appliquer ; le message est destiné à l'analyste. */
 /**
@@ -233,6 +236,134 @@ function refuserTypesDElements(espace, fichier, chemin, valeur) {
   }
 }
 
+// ---------------------------------------------------------------- capacités (docs/conception-capacites.md, section 9)
+
+/** Libellé d'une capacité pour un message : « Libellé » (nom). */
+const nommerCapacite = (label, nom) => (label ? `« ${label} » (${nom})` : `« ${nom} »`);
+
+/**
+ * Capacité visée par activerCapacite ou desactiverCapacite : du noyau (CAPACITES_DU_NOYAU), ou module du
+ * dossier du catalogue qui porte un bloc activation (descripteur lu sur le disque, décision 7 : disponible =
+ * présent dans le dossier). Refuse une notion du cœur, un module de contenu et un nom inconnu, en le disant.
+ * Rend { origine: 'noyau' | 'catalogue', label, requires, descripteur? }.
+ */
+function capaciteVisee(espace, capacite) {
+  if (typeof capacite !== 'string' || !capacite) echec('précisez la capacité (ex. notifications, planification)', 'capacite-inconnue');
+  if (Object.hasOwn(CAPACITES_DU_NOYAU, capacite)) {
+    const def = CAPACITES_DU_NOYAU[capacite];
+    return { origine: 'noyau', label: def.label, level: def.level, requires: def.requires ?? [] };
+  }
+  if (Object.hasOwn(NOTIONS_DU_COEUR, capacite)) {
+    echec(`« ${capacite} » (${NOTIONS_DU_COEUR[capacite]}) fait partie du cœur : toujours actif, il ne s'active ni ne se désactive`, 'capacite-du-coeur');
+  }
+  const disponibles = lireCatalogueDisponible(espace.catalogue);
+  const d = Object.hasOwn(disponibles, capacite) ? disponibles[capacite] : null;
+  if (d?.activation) return { origine: 'catalogue', label: d.activation.label, level: d.activation.level, requires: d.activation.requires ?? [], descripteur: d };
+  if (d) echec(`« ${capacite} » est un module de contenu du catalogue, pas une capacité : un module local le déclare par ajouterDependance`, 'capacite-inconnue');
+  const duCatalogue = Object.entries(disponibles).filter(([, x]) => x.activation).map(([n]) => n);
+  const ailleurs = !espace.catalogue
+    ? ' ; sans catalogue, aucune capacité du catalogue n\'est connue'
+    : `, capacités du catalogue ${duCatalogue.join(', ') || '(aucune)'}`;
+  return echec(`« ${capacite} » n'est pas une capacité disponible (capacités du noyau ${Object.keys(CAPACITES_DU_NOYAU).join(', ')}${ailleurs})`, 'capacite-inconnue');
+}
+
+/** Exigences (requires) d'une capacité : la première qui n'est pas active fait refuser, en la nommant (sans cascade). */
+function refuserExigenceManquante(espace, app, nom, visee) {
+  const manquante = visee.requires.find((r) => !capaciteActive(app, r));
+  if (!manquante) return;
+  const libelle = Object.hasOwn(CAPACITES_DU_NOYAU, manquante)
+    ? CAPACITES_DU_NOYAU[manquante].label
+    : lireCatalogueDisponible(espace.catalogue)[manquante]?.activation?.label;
+  echec(`la capacité ${nommerCapacite(visee.label, nom)} requiert la capacité ${nommerCapacite(libelle, manquante)}, qui n'est pas activée : `
+    + `activez-la d'abord, dans la même proposition (activerCapacite, capacité « ${manquante} »)`, 'capacite-requise-non-active');
+}
+
+/**
+ * Refus communs à toute déclaration d'une capacité du catalogue (activerCapacite, ajouterDependance vers une
+ * capacité que le manifeste ne déclare pas encore, qui l'active aussi) : exigence (requires) non active,
+ * version manquante ou que la contrainte n'admet pas, module local homonyme.
+ */
+function refuserDeclarationDeCapacite(espace, app, capacite, visee, version) {
+  const nom = nommerCapacite(visee.label, capacite);
+  refuserExigenceManquante(espace, app, capacite, visee);
+  const d = visee.descripteur;
+  const contrainte = contrainteProposee(d.version);
+  if (!version) echec(`la version est obligatoire pour activer ${nom}, module du catalogue${contrainte ? ` (version disponible ${d.version} : « ${contrainte} »)` : ''}`, 'version-obligatoire');
+  if (d.version && !respecte(d.version, version)) echec(`la contrainte « ${version} » n'admet pas la version de ${nom} disponible au catalogue (${d.version})${contrainte ? ` : prenez « ${contrainte} »` : ''}`, 'version-non-satisfaite');
+  if ((app.modules?.local ?? []).includes(capacite)) echec(`un module local du projet s'appelle déjà « ${capacite} » : la capacité du catalogue ne peut pas être déclarée à côté`, 'module-homonyme');
+}
+
+/**
+ * Déclare la dépendance d'un module local envers un autre module, et un module du catalogue dans le manifeste
+ * (modules.catalog) : le code commun d'ajouterDependance et d'activerCapacite. exigerNouveau : refuser une
+ * dépendance qui existe déjà pour tout cela (ajouterDependance) ; sinon la compléter sans refus. Une capacité
+ * du catalogue que le manifeste ne déclare pas encore est activée par cette déclaration : mêmes refus
+ * qu'activerCapacite (refuserDeclarationDeCapacite), pour que l'opération voisine ne les contourne pas.
+ */
+function declarerDependance(espace, { module, dependance, version, utilise = [] }, { exigerNouveau = true } = {}) {
+  const chemin = fichierModule(espace, module, 'module.json');
+  const desc = espace.fichiers.get(chemin);
+  if (dependance === module) echec('un module ne dépend pas de lui-même');
+  const app = manifeste(espace);
+  const local = (app.modules?.local ?? []).includes(dependance);
+  if (!local && !(app.modules?.catalog ?? []).some((c) => c?.name === dependance)) {
+    const d = lireCatalogueDisponible(espace.catalogue)[dependance];
+    if (d?.activation) {
+      refuserDeclarationDeCapacite(espace, app, dependance, { label: d.activation.label, requires: d.activation.requires ?? [], descripteur: d }, version);
+    }
+  }
+  const existante = (desc.dependsOn ??= []).find((d) => d.module === dependance);
+  if (!local && !version && !existante) echec(`la version est obligatoire pour « ${dependance} », qui n'est pas un module local`);
+  if (existante) {
+    const nouveaux = utilise.filter((u) => !(existante.uses ?? []).includes(u));
+    if (!nouveaux.length && exigerNouveau) echec(`« ${module} » dépend déjà de « ${dependance} » pour tout cela`);
+    if (nouveaux.length) (existante.uses ??= []).push(...nouveaux);
+    if (version && !local) existante.version = version;
+  } else {
+    desc.dependsOn.push({ module: dependance, ...(version && !local ? { version } : {}), ...(utilise.length ? { uses: [...utilise] } : {}) });
+  }
+  // Un module du catalogue est aussi déclaré dans le manifeste, avec sa contrainte de version.
+  if (!local && !((app.modules ??= {}).catalog ??= []).some((c) => c.name === dependance)) app.modules.catalog.push({ name: dependance, version });
+}
+
+/**
+ * Garde des opérations génériques sur app.json (section 9) : elles n'écrivent pas activations (chemin, ou
+ * fichier entier dont les activations changent) et n'ajoutent pas à modules.catalog un module du catalogue
+ * qui porte un bloc activation. L'activation est toujours une ligne typée, soumise à l'analyste (décision 6).
+ * Écrire app.json entier reste permis quand ces deux parties ne changent pas. avant : app.json avant l'opération.
+ */
+function refuserActivationGenerique(espace, fichier, avant) {
+  if (fichier !== 'app.json') return;
+  const apres = espace.fichiers.get('app.json');
+  if (JSON.stringify(avant?.activations) !== JSON.stringify(apres?.activations)) {
+    echec('les activations des capacités du noyau (activations d\'app.json) ne s\'écrivent pas par une opération générique : '
+      + 'activerCapacite ou desactiverCapacite, une ligne que l\'analyste accepte', 'activation-reservee');
+  }
+  const noms = (app) => new Set((Array.isArray(app?.modules?.catalog) ? app.modules.catalog : []).map((c) => c?.name));
+  const avantNoms = noms(avant);
+  const ajoutes = [...noms(apres)].filter((n) => !avantNoms.has(n));
+  if (!ajoutes.length) return;
+  if (!espace.catalogue) {
+    // Sans catalogue, rien ne dit si le module ajouté est une capacité : l'ajout passe par une ligne typée.
+    echec(`sans catalogue, on ne sait pas si « ${ajoutes[0]} » est une capacité : un module ne s'ajoute pas à modules.catalog par une opération générique `
+      + `(activerCapacite pour une capacité, ajouterDependance pour un module de contenu)`, 'activation-reservee');
+  }
+  const disponibles = lireCatalogueDisponible(espace.catalogue);
+  const capacite = ajoutes.find((n) => Object.hasOwn(disponibles, n) && disponibles[n].activation);
+  if (!capacite) return;
+  const d = disponibles[capacite];
+  const contrainte = contrainteProposee(d.version);
+  echec(`« ${capacite} » est la capacité du catalogue « ${d.activation.label} » : elle s'active par activerCapacite `
+    + `(capacité « ${capacite} »${contrainte ? `, version « ${contrainte} »` : ''}), pas en l'ajoutant à modules.catalog par une opération générique`, 'activation-reservee');
+}
+
+/** Applique une opération générique en place puis la garde des capacités sur app.json. */
+function avecGardeDesCapacites(espace, fichier, appliquer) {
+  const avant = fichier === 'app.json' ? structuredClone(espace.fichiers.get('app.json')) : undefined;
+  appliquer();
+  refuserActivationGenerique(espace, fichier, avant);
+}
+
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
     const d = domaine(espace, module);
@@ -348,23 +479,72 @@ const OPERATIONS = {
     ((app.modules ??= {}).local ??= []).push(module);
   },
   ajouterDependance(espace, { module, dependance, version, utilise = [] }) {
-    const chemin = fichierModule(espace, module, 'module.json');
-    const desc = espace.fichiers.get(chemin);
-    if (dependance === module) echec('un module ne dépend pas de lui-même');
+    declarerDependance(espace, { module, dependance, version, utilise });
+  },
+
+  // ---- Capacités (docs/conception-capacites.md, section 9) : activer et désactiver, toujours par une ligne typée.
+  // Pas de recherche des usages (une opération est synchrone, charger un projet ne l'est pas) : ceux qui
+  // restent après une désactivation sortent en capacite-non-activee parmi les introduites de proposer.
+  activerCapacite(espace, { capacite, module, version }) {
     const app = manifeste(espace);
-    const local = (app.modules?.local ?? []).includes(dependance);
-    const existante = (desc.dependsOn ??= []).find((d) => d.module === dependance);
-    if (!local && !version && !existante) echec(`la version est obligatoire pour « ${dependance} », qui n'est pas un module local`);
-    if (existante) {
-      const nouveaux = utilise.filter((u) => !(existante.uses ?? []).includes(u));
-      if (!nouveaux.length) echec(`« ${module} » dépend déjà de « ${dependance} » pour tout cela`);
-      (existante.uses ??= []).push(...nouveaux);
-      if (version && !local) existante.version = version;
-    } else {
-      desc.dependsOn.push({ module: dependance, ...(version && !local ? { version } : {}), ...(utilise.length ? { uses: [...utilise] } : {}) });
+    const visee = capaciteVisee(espace, capacite);
+    const nom = nommerCapacite(visee.label, capacite);
+    if (visee.origine === 'noyau' && (module !== undefined || version !== undefined)) {
+      echec(`la capacité ${nom} est du noyau : elle s'active pour tout le projet, sans module ni version`, 'parametres-invalides');
     }
-    // Un module du catalogue est aussi déclaré dans le manifeste, avec sa contrainte de version.
-    if (!local && !(app.modules.catalog ??= []).some((c) => c.name === dependance)) app.modules.catalog.push({ name: dependance, version });
+    if (capaciteActive(app, capacite)) {
+      if (visee.origine === 'catalogue' && module !== undefined) {
+        const desc = espace.fichiers.get(fichierModule(espace, module, 'module.json'));
+        if (!(desc.dependsOn ?? []).some((d) => d?.module === capacite)) {
+          const utilise = visee.descripteur.elementTypes.map((t) => `"elementTypes.${t}"`).join(', ');
+          echec(`la capacité ${nom} est déjà activée (modules.catalog) : pour que le module « ${module} » s'en serve, ajoutez-lui la dépendance (ajouterDependance, module « ${module} », dependance « ${capacite} »${utilise ? `, utilise [${utilise}]` : ''})`, 'capacite-deja-active');
+        }
+      }
+      const comment = visee.origine === 'catalogue' ? 'déclarée dans modules.catalog' : Object.hasOwn(app.activations ?? {}, capacite) ? 'activations d\'app.json' : 'par son niveau, « par défaut »';
+      echec(`la capacité ${nom} est déjà activée (${comment})`, 'capacite-deja-active');
+    }
+    if (visee.origine === 'noyau') {
+      refuserExigenceManquante(espace, app, capacite, visee);
+      // Retire un false (capacité par défaut), ou écrit true (capacité au besoin).
+      if (app.activations?.[capacite] === false && visee.level !== 'onDemand') {
+        delete app.activations[capacite];
+        if (!Object.keys(app.activations).length) delete app.activations;
+      } else (app.activations ??= {})[capacite] = true;
+      return;
+    }
+    const d = visee.descripteur;
+    refuserDeclarationDeCapacite(espace, app, capacite, visee, version);
+    if (module !== undefined) {
+      // Le module visé s'en sert : dépendance avec les types fournis (uses), par le code d'ajouterDependance.
+      declarerDependance(espace, { module, dependance: capacite, version, utilise: d.elementTypes.map((t) => `elementTypes.${t}`) }, { exigerNouveau: false });
+    } else {
+      ((app.modules ??= {}).catalog ??= []).push({ name: capacite, version });
+    }
+  },
+  desactiverCapacite(espace, { capacite }) {
+    const app = manifeste(espace);
+    const visee = capaciteVisee(espace, capacite);
+    const nom = nommerCapacite(visee.label, capacite);
+    if (!capaciteActive(app, capacite)) {
+      const comment = visee.origine === 'catalogue' ? 'son module n\'est pas déclaré dans modules.catalog' : Object.hasOwn(app.activations ?? {}, capacite) ? 'activations d\'app.json' : 'par son niveau, « au besoin »';
+      echec(`la capacité ${nom} n'est pas activée (${comment})`, 'capacite-deja-inactive');
+    }
+    if (visee.origine === 'noyau') {
+      (app.activations ??= {})[capacite] = false;
+      return;
+    }
+    // Catalogue : retirer le module du manifeste et les dépendances des modules locaux qui le visent.
+    app.modules.catalog = app.modules.catalog.filter((c) => c?.name !== capacite);
+    if (!app.modules.catalog.length) delete app.modules.catalog;
+    const dependancesRetirees = [];
+    for (const local of app.modules?.local ?? []) {
+      const desc = espace.fichiers.get(`modules/${local}/module.json`);
+      if (!Array.isArray(desc?.dependsOn) || !desc.dependsOn.some((d) => d?.module === capacite)) continue;
+      desc.dependsOn = desc.dependsOn.filter((d) => d?.module !== capacite);
+      if (!desc.dependsOn.length) delete desc.dependsOn;
+      dependancesRetirees.push(local);
+    }
+    return dependancesRetirees.length ? { dependancesRetirees } : undefined;
   },
   ajouterFonctionnalite(espace, { module, fonctionnalite, label, description }) {
     const desc = espace.fichiers.get(fichierModule(espace, module, 'module.json'));
@@ -820,27 +1000,34 @@ const OPERATIONS = {
 
   // Opérations génériques, pour ce qui n'a pas d'opération typée (cas rares : préférer les opérations typées).
   // Elles n'écrivent pas elementTypes d'un module.json : il désigne du code exécuté par l'outillage (section 6.4
-  // de docs/conception-primitives.md).
+  // de docs/conception-primitives.md) ; ni activations d'app.json, ni un module du catalogue porteur d'un bloc
+  // activation dans modules.catalog : activerCapacite et desactiverCapacite (docs/conception-capacites.md, section 9).
   ajouter(espace, { fichier, chemin, valeur }) {
     if (!cheminDeProjetValide(fichier)) echec(`« ${fichier} » n'est pas un fichier de métadonnées du projet (chemin relatif, sans « .. » ni dossier caché, extension .json)`);
     refuserTypesDElements(espace, fichier, chemin, valeur);
-    if (!espace.fichiers.has(fichier)) {
-      if (chemin !== '') echec(`le fichier « ${fichier} » n'existe pas`);
-      espace.fichiers.set(fichier, structuredClone(valeur));
-      return;
-    }
-    ajouter(espace.fichiers.get(fichier), segments(chemin), structuredClone(valeur));
+    avecGardeDesCapacites(espace, fichier, () => {
+      if (!espace.fichiers.has(fichier)) {
+        if (chemin !== '') echec(`le fichier « ${fichier} » n'existe pas`);
+        espace.fichiers.set(fichier, structuredClone(valeur));
+        return;
+      }
+      ajouter(espace.fichiers.get(fichier), segments(chemin), structuredClone(valeur));
+    });
   },
   remplacer(espace, { fichier, chemin, valeur }) {
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
     refuserTypesDElements(espace, fichier, chemin, valeur);
-    if (chemin === '') espace.fichiers.set(fichier, structuredClone(valeur));
-    else remplacer(espace.fichiers.get(fichier), segments(chemin), structuredClone(valeur));
+    avecGardeDesCapacites(espace, fichier, () => {
+      if (chemin === '') espace.fichiers.set(fichier, structuredClone(valeur));
+      else remplacer(espace.fichiers.get(fichier), segments(chemin), structuredClone(valeur));
+    });
   },
   supprimer(espace, { fichier, chemin }) {
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
-    if (chemin === '') espace.fichiers.delete(fichier);
-    else supprimer(espace.fichiers.get(fichier), segments(chemin));
+    avecGardeDesCapacites(espace, fichier, () => {
+      if (chemin === '') espace.fichiers.delete(fichier);
+      else supprimer(espace.fichiers.get(fichier), segments(chemin));
+    });
   },
 };
 

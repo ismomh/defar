@@ -14,6 +14,9 @@ import { renommerDansEspace, sorteDeFichier } from './references.js';
 import { pointeur } from './anomalies.js';
 import { migrerElementsDuType, tableDesTypes, typeVuDuModule } from './operations-types.js';
 import { phraseAbonnement, phraseElement } from './phrases-primitives.js';
+import { CAPACITES_DU_NOYAU, activeeDansLeNoyau } from './capacites.js';
+import { ROUTES_GARDEES } from './fabrication/bon-capacites.js';
+import { lireCatalogueDisponible } from './projet.js';
 import {
   accord, contexteComposant, decrireComposant, decrireLieu, entiteDuComposant, enumerer, estNoeud, guillemets, lecteurEspace, libelles,
   nomComposant, pluriel, proprietesNoeud, typeNoeud,
@@ -951,6 +954,67 @@ function phrasesManifeste(avant, apres) {
   return phrases;
 }
 
+const NIVEAUX_CAPACITE = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };
+
+/**
+ * Capacités activées ou désactivées entre deux versions du manifeste (docs/conception-capacites.md, section 9),
+ * tirées de la différence d'état quelle que soit l'opération (activerCapacite, desactiverCapacite,
+ * ajouterDependance) : activations pour le noyau, modules.catalog pour un module du catalogue qui porte un bloc
+ * activation (descripteurs lus dans le dossier du catalogue). Rend { phrases, details, modules } :
+ * - phrases : « capacité « Traitements planifiés » activée », « capacité « Notifications » désactivée » ;
+ * - details : par capacité, sa description, ses capacités d'exécution, ses phrases d'exploitation et ce que
+ *   dira le bon de livraison ;
+ * - modules : modules d'avant et d'après sans les déclarations de capacités ajoutées ou retirées, pour que
+ *   « modules modifiés » ne se dise que s'il reste autre chose.
+ */
+export function capacitesDuManifeste(avant = {}, apres = {}, catalogue = null) {
+  const phrases = [];
+  const details = [];
+  const decrire = (label, nom, level, origine, description) => `Capacité ${guillemets(label ?? nom)} (${nom}), ${NIVEAUX_CAPACITE[level] ?? level}, ${origine === 'noyau' ? 'du noyau' : 'du catalogue'}${description ? ` : ${description.replace(/\.$/, '')}` : ''}.`;
+  const activee = (def, nom, origine) => {
+    const execution = def.execution ?? [];
+    details.push(decrire(def.label, nom, def.level, origine, def.description));
+    if (execution.length) details.push(`Capacités d'exécution que son usage peut requérir de la cible : ${execution.join(', ')}.`);
+    for (const e of def.exploitation ?? []) details.push(`Exploitation : ${e}`);
+    details.push(`Le bon de livraison la reprend dans « Capacités du projet » (état, usages, capacités d'exécution${(def.exploitation ?? []).length ? ', et ces phrases d\'exploitation dès qu\'elle est utilisée' : ''}).`);
+  };
+  for (const [nom, def] of Object.entries(CAPACITES_DU_NOYAU)) {
+    const a = activeeDansLeNoyau(avant ?? {}, nom);
+    const b = activeeDansLeNoyau(apres ?? {}, nom);
+    const ecriteAvant = avant?.activations?.[nom];
+    const ecriteApres = apres?.activations?.[nom];
+    if (a !== b) {
+      phrases.push(`capacité ${guillemets(def.label)} ${b ? 'activée' : 'désactivée'}`);
+      if (b) activee(def, nom, 'noyau');
+      else {
+        details.push(`Capacité ${guillemets(def.label)} (${nom}) désactivée : interdite dans le modèle ; l'application fabriquée garde ses routes (${(ROUTES_GARDEES[nom] ?? []).join(' ; ')}).`);
+        details.push('Le bon de livraison la dit désactivée dans « Capacités du projet » et l\'ajoute à « Hors du champ » : ces routes restent servies, désactiver interdit la capacité dans le modèle sans la retirer de l\'application (décision 9).');
+      }
+    } else if (ecriteAvant !== ecriteApres) {
+      phrases.push(`activation de la capacité ${guillemets(def.label)} ${ecriteApres === undefined ? 'retirée' : `écrite (${ecriteApres})`}, sans changement : ${b ? 'activée' : 'désactivée'}${ecriteApres === undefined ? ' par son niveau' : ''}`);
+    }
+  }
+  const catalogueDe = (app) => (Array.isArray(app?.modules?.catalog) ? app.modules.catalog : []);
+  const nomsAvant = new Set(catalogueDe(avant).map((c) => c?.name));
+  const nomsApres = new Set(catalogueDe(apres).map((c) => c?.name));
+  const changes = [...nomsApres].filter((n) => !nomsAvant.has(n)).concat([...nomsAvant].filter((n) => !nomsApres.has(n)));
+  const disponibles = changes.length ? lireCatalogueDisponible(catalogue) : {};
+  const capacites = new Set();
+  for (const nom of changes) {
+    const activation = Object.hasOwn(disponibles, nom) ? disponibles[nom].activation : null;
+    if (!activation) continue;
+    capacites.add(nom);
+    const ajoutee = nomsApres.has(nom);
+    phrases.push(`capacité ${guillemets(activation.label)} ${ajoutee ? 'activée' : 'désactivée'}`);
+    if (ajoutee) activee(activation, nom, 'catalogue');
+    else details.push(`Capacité ${guillemets(activation.label)} (${nom}) désactivée : son module quitte le projet ; les éléments de ses types qui restent deviennent des anomalies.`);
+  }
+  const sansCapacites = (app) => (app?.modules && capacites.size
+    ? { ...app.modules, ...(Array.isArray(app.modules.catalog) ? { catalog: app.modules.catalog.filter((c) => !capacites.has(c?.name)) } : {}) }
+    : app?.modules);
+  return { phrases, details, modules: { avant: sansCapacites(avant), apres: sansCapacites(apres) } };
+}
+
 /** Comparaison des fichiers sans comparateur dédié (écran, élément typé, manifeste, descripteur…). */
 function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, ctx = {}) {
   const blocs = { screen: 'ecrans', element: 'elements', app: 'projet', module: 'module', trial: 'projet', data: 'donnees', notifications: 'notifications' };
@@ -993,11 +1057,17 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie); return; }
   const diff = technique(avant, apres);
   const objets = (v) => v && typeof v === 'object' && !Array.isArray(v);
-  const ignorer = sorte === 'app' ? ['menu', 'auth'] : [];
+  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules'] : [];
+  // Manifeste : les capacités activées ou désactivées sont dites à part (avec leurs détails) ; « modules
+  // modifiés » ne se dit que s'il reste autre chose que leurs déclarations.
+  const capacites = sorte === 'app' && objets(avant) && objets(apres) ? capacitesDuManifeste(avant, apres, ctx.espace?.catalogue ?? null) : null;
   const phrases = objets(avant) && objets(apres)
-    ? [...(sorte === 'app' ? phrasesManifeste(avant, apres) : []), ...phrasesProprietes(PROPRIETES_DIVERSES, avant, apres, { ignorer })]
+    ? [...(sorte === 'app' ? phrasesManifeste(avant, apres) : []), ...(capacites?.phrases ?? []),
+      ...(capacites ? phrasesProprietes(PROPRIETES_DIVERSES, { modules: capacites.modules.avant }, { modules: capacites.modules.apres }) : []),
+      ...phrasesProprietes(PROPRIETES_DIVERSES, avant, apres, { ignorer })]
     : [pluriel(diff.length, 'changement')];
-  sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom}${deuxPoints(phrases)}.`, technique: diff, ...enPlus });
+  const details = [...(enPlus.details ?? []), ...(capacites?.details ?? [])];
+  sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom}${deuxPoints(phrases)}.`, technique: diff, ...(details.length ? { details } : {}) });
 }
 
 /**

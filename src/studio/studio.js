@@ -255,7 +255,32 @@ ${aTraiter.length ? `<div class="studio-liste">${aTraiter.join('')}</div>` : '<p
 </section>
 <section class="studio-section" aria-labelledby="studio-qui"><h2 id="studio-qui">Qui fait quoi</h2>
 ${quiFaitQuoi}
-</section>`);
+</section>
+${carteCapacites(p)}`);
+  }
+
+  const NIVEAUX_CAPACITE = { default: 'par défaut', onDemand: 'au besoin', core: 'cœur' };
+  /**
+   * Carte « Capacités du projet » (docs/conception-capacites.md, section 9) : chaque capacité disponible, son
+   * niveau, son origine, son état et ses usages ; une capacité s'active ou se désactive par une proposition
+   * (activerCapacite, desactiverCapacite), jamais ici.
+   */
+  function carteCapacites(p) {
+    const capacites = p.capacites ?? [];
+    if (!capacites.length) return '';
+    const etatCapacite = (c) => {
+      if (!c.verifiee) return 'déclarée, non vérifiée (sans le catalogue)';
+      if (c.origine === 'catalogue') return c.activee ? 'activée' : 'disponible, non activée';
+      if (c.activee) return c.source === 'activations' ? 'activée (écrit dans le manifeste)' : 'activée (par défaut)';
+      return c.source === 'activations' ? 'désactivée : interdite dans le modèle ; l\'application garde ses routes' : 'non activée (au besoin)';
+    };
+    const lignes = capacites.map((c) => `  ${cellule(c.label ?? c.capacite)} <span class="studio-petit">${cellule(c.capacite)}</span> | ${cellule(NIVEAUX_CAPACITE[c.level] ?? '—')} | ${c.origine === 'noyau' ? 'plateforme' : 'catalogue'} | ${c.activee ? '<wf-badge variant="success">' : '<wf-badge variant="neutral">'}${cellule(etatCapacite(c))}</wf-badge> | ${c.usages ? pluriel(c.usages, 'usage') : '—'}`);
+    return `<section class="studio-section" aria-labelledby="studio-capacites" data-capacites><h2 id="studio-capacites">Capacités du projet</h2>
+<wf-table columns="Capacité|Niveau|Origine|État|Usages">
+${lignes.join('\n')}
+</wf-table>
+<p class="studio-petit">Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit).${p.differees ? ` ${pluriel(p.differees, 'notion acceptée sans effet', 'notions acceptées sans effet')} dans l'application de référence : voir les informations du validateur.` : ''}</p>
+</section>`;
   }
 
   function badgesAbreges(x) {
@@ -310,10 +335,27 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     return `${details}${suite}${vide}${pourquoi && l.pourquoi ? `<p><strong>Pourquoi :</strong> ${echapper(l.pourquoi)}</p>` : ''}${technique([...new Set(brut)])}`;
   }
 
+  /**
+   * Liens d'activation d'une ligne (calculés par la plateforme) : la ligne qui active une capacité et celles qui
+   * s'en servent se cochent ensemble (conception-capacites.md, section 9).
+   */
+  function mentionLien(l) {
+    const liens = etat.proposition?.liens ?? [];
+    const titre = (i) => titreLigne(etat.proposition.lignes[i] ?? { changements: [], operation: { op: '' } });
+    const active = liens.filter((x) => x.activation === l.indice);
+    const sert = liens.filter((x) => x.lignes.includes(l.indice));
+    const textes = [
+      ...active.map((x) => `Active la capacité « ${x.label ?? x.capacite} », dont se ${x.lignes.length > 1 ? `servent ${x.lignes.length} lignes` : 'sert une ligne'} : elles se cochent ensemble.`),
+      ...sert.map((x) => `Se sert de la capacité « ${x.label ?? x.capacite} », activée par la ligne « ${titre(x.activation)} » : elles se cochent ensemble.`),
+    ];
+    return textes.length ? `<p class="studio-petit" data-lien="${l.indice}">${textes.map(echapper).join(' ')}</p>` : '';
+  }
+
   /** Ligne du périmètre de la demande : une case, cochée d'office. */
   function ligneCase(l) {
     return `<div class="studio-ligne" data-ligne="${l.indice}">
   <div class="studio-ligne-tete"><wf-checkbox data-indice="${l.indice}" label="${echapper(titreLigne(l))}"${etat.selection.has(l.indice) ? ' checked' : ''}></wf-checkbox><span class="studio-sorte">${echapper(sorteLigne(l))}</span></div>
+  ${mentionLien(l)}
   <div class="studio-ligne-detail">${detailLigne(l)}</div>
 </div>`;
   }
@@ -331,6 +373,7 @@ ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${ce
     const aides = l.signalements.map((s) => SIGNALEMENTS[s]?.aide).filter(Boolean);
     return `<div class="studio-point" data-ligne="${l.indice}" data-point="${l.indice}">
   <div class="studio-point-texte">${etiquettes}<strong>${echapper(titreLigne(l))}</strong><span>${echapper([l.pourquoi && `Pourquoi : ${l.pourquoi}`, ...aides].filter(Boolean).join(' · '))}</span></div>
+  ${mentionLien(l)}
   ${detailLigne(l, { pourquoi: false })}
   ${decision(l)}
 </div>`;
@@ -520,7 +563,24 @@ ${caches}
   <wf-input data-champ="perimetre" label="Périmètre (JSON)" rows="3" value="${echapper(f.perimetre)}" placeholder='[{ "module": "reservations", "entite": "Reservation" }]' hint="Liste de { module } ou { module, entite | fonctionnalite | role | regle | enumeration }"></wf-input>
   <wf-input data-champ="operations" label="Opérations (JSON)" rows="14" value="${echapper(f.operations)}" placeholder='[{ "op": "ajouterAttribut", … , "pourquoi": "…" }]' hint="Chaque opération : op, ses paramètres, pourquoi (obligatoire), hypothese (facultatif)"></wf-input>
   <div class="studio-actions"><wf-button primary icon="arrow-right" data-action="preparer">Préparer la proposition</wf-button></div>
-</wf-card>`);
+</wf-card>
+${operationsDesTypes()}`);
+  }
+
+  /**
+   * Opérations apportées par les types des capacités activées (job.planifier…) : celles d'une capacité non
+   * activée sont masquées (décision 6) ; la carte le dit, avec l'opération qui active.
+   */
+  function operationsDesTypes() {
+    const ops = etat.projet.operationsTypes ?? [];
+    const inactives = (etat.projet.capacites ?? []).filter((c) => c.origine === 'catalogue' && !c.activee && c.disponible);
+    if (!ops.length && !inactives.length) return '';
+    return `<wf-card title="Opérations des types d'éléments" data-operations-types>
+  ${ops.length ? `<wf-table columns="Opération|Ce qu'elle fait|Capacité">
+${ops.map((o) => `  ${cellule(o.nom)} | ${cellule(o.label)} | ${cellule(o.capacite ?? o.module)}`).join('\n')}
+  </wf-table>` : '<p class="studio-petit">Aucune capacité activée n\'apporte d\'opération.</p>'}
+  ${inactives.length ? `<p class="studio-petit">${echapper(`Capacités disponibles non activées, dont les opérations ne sont pas montrées : ${inactives.map((c) => `${c.label ?? c.capacite} (${c.capacite})`).join(', ')}. Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version).`)}</p>` : ''}
+</wf-card>`;
   }
 
   function exemple() {
@@ -1558,7 +1618,37 @@ ${jeu}
   /** Décision sur une ligne à trancher (wf-segmented « Garder | Écarter »). */
   function decider(indice, choix) {
     etat.decisions[indice] = choix;
-    majSelection();
+    if (!suivreLiens(indice, choix === 'garder')) majSelection();
+  }
+
+  /**
+   * Coche ensemble les lignes liées à la ligne `indice` (S.lignesLiees) : case du périmètre ou décision d'une
+   * ligne à trancher. Si une autre ligne change, la page est redessinée (rend true) ; sinon rien (false).
+   */
+  function suivreLiens(indice, retenir) {
+    const p = etat.proposition;
+    let change = false;
+    for (const k of S.lignesLiees(p, indice, retenir)) {
+      const l = p.lignes.find((x) => x.indice === k);
+      if (!l) continue;
+      if (S.aTrancher(l)) {
+        const voulu = retenir ? 'garder' : 'ecarter';
+        if (etat.decisions[k] !== voulu) { etat.decisions[k] = voulu; change = true; }
+      } else if (retenir !== etat.selection.has(k)) {
+        if (retenir) etat.selection.add(k); else etat.selection.delete(k);
+        change = true;
+      }
+    }
+    if (change) {
+      // Redessiner sans perdre le défilement (page et colonne des lignes).
+      const corps = document.querySelector('.studio-revue-corps')?.scrollTop ?? 0;
+      const fenetre = window.scrollY;
+      dessiner();
+      const nouveau = document.querySelector('.studio-revue-corps');
+      if (nouveau) nouveau.scrollTop = corps;
+      window.scrollTo(0, fenetre);
+    }
+    return change;
   }
 
   /**
@@ -1655,7 +1745,7 @@ ${jeu}
     if (!hote) return;
     const i = Number(hote.dataset.indice);
     if (ev.target.checked) etat.selection.add(i); else etat.selection.delete(i);
-    majSelection();
+    if (!suivreLiens(i, ev.target.checked)) majSelection();
   });
   document.addEventListener('input', (ev) => {
     const hote = ev.target.closest('[data-champ]');

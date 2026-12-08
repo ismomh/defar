@@ -1,12 +1,15 @@
 // Contrôles des capacités activables (docs/conception-capacites.md, section 7 ; docs/validateur.md,
 // « Capacités ») et relevé rendu par verifierProjet à côté des anomalies (décision 4).
 //
-// Codes : capacite-non-activee, dependance-de-capacite, activation-hors-catalogue ; le message de
+// Codes : capacite-non-activee, dependance-de-capacite, activation-hors-catalogue, capacite-homonyme, notion-differee ;
+// le message de dependance-absente-du-manifeste est enrichi par messageDependanceAbsente, celui de
 // type-element-inconnu est enrichi par messageTypeInconnu (appelé par resoudreType). Les usages d'un
 // module du catalogue comptent, mais l'anomalie va sur ce que l'analyste a écrit (app.json). Sans
 // catalogue, les modules du catalogue ne sont pas chargés : aucune anomalie ne porte sur eux.
 import { pointeur } from './anomalies.js';
-import { CAPACITES_DU_NOYAU, activeeDansLeNoyau, releverCapacites } from './capacites.js';
+import {
+  CAPACITES_DU_NOYAU, NOTIONS_DIFFEREES, activeeDansLeNoyau, contrainteProposee, modulesExamines, notionsDifferees, releverCapacites,
+} from './capacites.js';
 
 /** Nombre d'usages cités dans le message de capacite-non-activee. */
 const USAGES_CITES = 5;
@@ -35,6 +38,17 @@ export function verifierCapacites(v) {
         `le module local « ${m.nom} » déclare un bloc activation : seul un module du catalogue est une capacité (le projet l'active en le déclarant dans modules.catalog)`);
     }
   }
+
+  // Un module du catalogue qui porte un bloc activation sous le nom d'une capacité du noyau : les deux se
+  // confondraient (activations, requires, relevé). L'analyste ne peut pas modifier le module : l'anomalie
+  // va sur sa déclaration dans app.json.
+  (app.modules.catalog ?? []).forEach(({ name }, i) => {
+    const m = v.examinable(name);
+    if (m?.origine !== 'catalogue' || !m.module.activation || !CAPACITES_DU_NOYAU[name]) return;
+    v.erreur('capacite-homonyme', 'app.json', pointeur('modules', 'catalog', i),
+      `le module du catalogue « ${name} » se déclare capacité sous le nom d'une capacité du noyau ${nommer(CAPACITES_DU_NOYAU[name].label, name)} : `
+      + `un nom de capacité du noyau est réservé ; retirez ce module ou prenez-en une version renommée`);
+  });
 
   // Capacité du noyau utilisée sans être activée : une anomalie par capacité, sur le premier usage du
   // projet, ou sur app.json si seuls des modules du catalogue s'en servent.
@@ -85,6 +99,26 @@ export function verifierCapacites(v) {
     verifierExigences(name, m.module.activation.label, m.module.activation.requires, 'app.json', pointeur('modules', 'catalog', i));
   });
 
+  // Notion différée bloquante (section 8) : elle promet une restriction qu'aucune cible n'applique. Pas
+  // de cascade : un lieu déjà en anomalie (cloisonnement sur un membre inconnu) n'en reçoit pas d'autre.
+  // Dans un module du catalogue, l'anomalie va sur sa déclaration dans app.json, qui le nomme.
+  const examine = (nom) => Boolean(v.examinable(nom));
+  const dejaSignale = (fichier, chemin) => v.anomalies.some((a) => a.gravite === 'erreur' && a.fichier === fichier && a.chemin === chemin);
+  for (const d of notionsDifferees(projet, modulesExamines(projet, examine))) {
+    if (d.effet !== 'bloquante' || dejaSignale(d.fichier, d.chemin)) continue;
+    const def = NOTIONS_DIFFEREES[d.notion];
+    const promesse = `la notion « ${def.label} » (${d.notion}) est acceptée par le schéma, mais ni l'application de référence ni aucune cible ne l'applique (${def.sonde})`;
+    const suite = def.executeePar ? ` ; elle viendra avec le ${def.executeePar}` : '';
+    const m = d.module ? v.modules.get(d.module) : null;
+    if (m?.origine === 'catalogue') {
+      const i = (app.modules.catalog ?? []).findIndex((x) => x.name === d.module);
+      v.erreur('notion-differee', 'app.json', pointeur('modules', 'catalog', Math.max(i, 0)),
+        `le module du catalogue « ${d.module} » se sert d'une notion différée (${d.fichier} ${d.chemin}) : ${promesse}${suite} ; retirez ce module ou prenez une version qui ne s'en sert pas`);
+    } else {
+      v.erreur('notion-differee', d.fichier, d.chemin, `${promesse}${suite} ; retirez-la`);
+    }
+  }
+
   return releve;
 }
 
@@ -92,6 +126,31 @@ export function verifierCapacites(v) {
 function moduleDuFichier(v, fichier) {
   for (const m of v.modules.values()) if (m.affiche && fichier.startsWith(`${m.affiche}/`)) return m.nom;
   return undefined;
+}
+
+/** Contrainte de version proposée pour un module du catalogue disponible : « ^majeure.mineure », ou null. */
+const contrainteDe = (d) => contrainteProposee(d.version);
+
+/**
+ * Phrase qui nomme une capacité du catalogue disponible mais non activée (décision 6) : « il vient de la
+ * capacité « Libellé » (nom), disponible au catalogue mais non activée : activez-la (activerCapacite…) ».
+ * nomModule : module dont l'usage est en cause, cité dans l'opération quand il est connu.
+ */
+function phraseCapaciteDisponible(nom, d, nomModule) {
+  const contrainte = contrainteDe(d);
+  return `il vient de la capacité ${nommer(d.activation.label, nom)}, disponible au catalogue mais non activée : activez-la`
+    + `${nomModule ? ' d\'abord' : ''} (activerCapacite, capacité « ${nom} »${nomModule ? `, module « ${nomModule} »` : ''}${contrainte ? `, version « ${contrainte} »` : ''})`;
+}
+
+/**
+ * Complément du message de dependance-absente-du-manifeste quand le module visé est une capacité du
+ * dossier du catalogue (bloc activation) : la dépendance écrite est un usage de cette capacité, non
+ * activée faute de déclaration dans modules.catalog. Chaîne vide sinon (module de contenu, inconnu, ou
+ * catalogue non fourni).
+ */
+export function messageDependanceAbsente(projet, nom) {
+  const d = projet.catalogueDisponible?.[nom];
+  return d?.activation ? ` ; ${phraseCapaciteDisponible(nom, d)}` : '';
 }
 
 /**
@@ -104,13 +163,11 @@ export function messageTypeInconnu(v, m, type) {
   if (!disponibles.length) return '';
   const declares = new Set((v.app.modules.catalog ?? []).map((d) => d.name));
   const phrases = disponibles.map(([nom, d]) => {
-    const contrainte = d.version ? `^${d.version.split('.').slice(0, 2).join('.')}` : null;
+    const contrainte = contrainteDe(d);
     if (declares.has(nom)) {
       return `le module du catalogue « ${nom} », déclaré par le projet, le fournit : ajoutez-le aux dépendances du module « ${m.nom} » (ajouterDependance, module « ${m.nom} », dependance « ${nom} », utilise ["elementTypes.${type}"])`;
     }
-    if (d.activation) {
-      return `il vient de la capacité ${nommer(d.activation.label, nom)}, disponible au catalogue mais non activée : activez-la d'abord (activerCapacite, capacité « ${nom} », module « ${m.nom} »${contrainte ? `, version « ${contrainte} »` : ''})`;
-    }
+    if (d.activation) return phraseCapaciteDisponible(nom, d, m.nom);
     return `il vient du module du catalogue « ${nom} », que le projet ne déclare pas : déclarez-le (ajouterDependance, module « ${m.nom} », dependance « ${nom} »${contrainte ? `, version « ${contrainte} »` : ''}, utilise ["elementTypes.${type}"])`;
   });
   return ` ; ${phrases.join(' ; ')}`;

@@ -11,7 +11,7 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
 |---|---|---|---|
 | 0 | **Clore le chantier 7** : le constat est fait ci-dessous, et ses trous passent au chantier 8 | maintenant (ce document) | — |
 | 1 | **Chantier 1, primitives** : étapes 3 à 8 de la section 19 | fait (8 décembre 2026) | conceptions de 15, 5 et 4 (des documents seulement) ; projet d'épreuve du 14 (des données seulement) |
-| 2 | **Chantier 15, capacités** | conception tout de suite ; réalisation après l'étape 8 | — |
+| 2 | **Chantier 15, capacités** | fait (8 décembre 2026 : conception validée, étapes 1 à 7 réalisées, [`conception-capacites.md`](conception-capacites.md)) | — |
 | 3 | **Chantier 14, studio à l'échelle**, puis **chantier 13, édition directe** | après l'étape 8 | 5 et 4, avec un coût de fusion sur l'outillage |
 | 4 | **Préalable technique** : découper `src/fabrication/controles.js` en un module par famille | après l'étape 5 des primitives | — |
 | 5 | **Chantier 5, paramètres** | réalisation après l'étape 6 | — |
@@ -251,7 +251,7 @@ Verdicts : **V** vrai, **F** faux, **PF** partiellement faux, **?** invérifiabl
 
 ## Affirmations de la note à corriger
 
-- **« Le validateur signale aujourd'hui l'usage d'une notion différée »** (règle commune 7 ; chantiers 4, 5 et 15). C'est faux : aucun signalement n'existe. Il n'y a donc rien à retirer, et c'est au chantier 15 de créer le mécanisme s'il est voulu.
+- **« Le validateur signale aujourd'hui l'usage d'une notion différée »** (règle commune 7 ; chantiers 4, 5 et 15). C'est faux : aucun signalement n'existe. Il n'y a donc rien à retirer, et c'est au chantier 15 de créer le mécanisme s'il est voulu. *Créé par le chantier 15 (8 décembre 2026) : table fermée du différé, erreur `notion-differee` pour `dataScope`, relevé et réserves pour les notions sans effet.*
 - **`dataScope` est « différé »** : il est pire que différé. Il est accepté, recopié au modèle résolu, puis retiré en silence par `spring-react` (`Meta.java`:164-165), et le bon ne dit rien.
 - **« Rien ne garantit qu'un agrégat respecte le cloisonnement »** (chantier 4) : la famille `agregats` vérifie déjà la cohérence avec les listes, filtres de rôle compris (`controles.js`:459).
 - **La reprise de données « sort de Hors du champ »** (chantier 3) : la ligne existante vise la migration entre versions (chantier 8). La reprise depuis un ancien outil demande une ligne à elle.

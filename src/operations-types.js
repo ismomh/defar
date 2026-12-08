@@ -13,9 +13,10 @@
 // **disponibles** : tous les modules du dossier du catalogue, déclarés ou non par le projet. Le schéma des
 // opérations offert à l'assistant n'est donc pas filtré par ce que le projet déclare ; c'est l'application d'une
 // opération qui échoue (module-du-type-non-declare) si le module fournisseur n'est pas déclaré dans l'état
-// cumulé de la proposition (manifeste et dépendances du module), en nommant l'opération qui le déclare. Une
-// proposition peut ainsi déclarer le module puis utiliser l'opération de son type, ligne après ligne ; le
-// chantier des capacités remplacera seulement l'opération nommée (activerCapacite).
+// cumulé de la proposition (manifeste et dépendances du module), en nommant l'opération qui le déclare
+// (remedeDeclaration) : activerCapacite pour une capacité que le manifeste ne déclare pas, ajouterDependance
+// pour un module déclaré mais absent des dépendances du module, ou pour un module de contenu. Une proposition
+// peut ainsi activer la capacité puis utiliser l'opération de son type, ligne après ligne.
 //
 // Noms stables (relecture de l'étape 8) : une opération s'appelle toujours « type.operation », quel que soit le
 // contenu du catalogue ; ajouter au catalogue un module que le projet n'utilise pas ne renomme rien. Le nom court
@@ -53,7 +54,7 @@ const NOM_OPERATION = /^[a-z][A-Za-z0-9]*$/;
 export const NOMS_RESERVES = new Set(['feature', 'rules', 'scenarios', 'subscriptions', 'workflow']);
 /** Paramètres posés par le noyau autour de ceux d'une opération de type : un type ne les redéfinit pas. */
 const PARAMETRES_DU_NOYAU = ['op', 'module', 'element', 'fonctionnalite', 'pourquoi', 'hypothese'];
-const TABLE_VIDE = Object.freeze({ catalogue: null, types: new Map(), operations: new Map(), parNom: new Map(), anomalies: [] });
+const TABLE_VIDE = Object.freeze({ catalogue: null, types: new Map(), operations: new Map(), parNom: new Map(), modules: new Map(), anomalies: [] });
 
 const tables = new Map(); // dossier réel du catalogue → { signature, promesse }
 const pretes = new Map(); // dossier réel du catalogue → dernière table chargée
@@ -77,6 +78,7 @@ export function tableDesTypes(catalogue) {
  *  - operations : Map « module:type.operation » → { nom (« job.planifier »), qualifie, module, type, cle, label,
  *    description, cree, parametres, obligatoires, appliquer } ;
  *  - parNom : Map « type.operation » → définitions de ce nom (plusieurs si des modules fournissent un type homonyme) ;
+ *  - modules : Map nom → { version, label, activation (bloc activation ou null) } de chaque module du dossier ;
  *  - anomalies : [{ module, type, message }] (code illisible, opération ou paramètres mal formés), sans effet sur le reste.
  */
 export function chargerTableDesTypes(catalogue) {
@@ -143,7 +145,7 @@ function defautDesParametres(def, nom) {
 }
 
 async function construireTable(catalogue) {
-  const table = { catalogue, types: new Map(), operations: new Map(), parNom: new Map(), anomalies: [] };
+  const table = { catalogue, types: new Map(), operations: new Map(), parNom: new Map(), modules: new Map(), anomalies: [] };
   const ajv = ajvPartage();
   for (const nomDossier of disque.readdirSync(catalogue).sort()) {
     const dossier = join(catalogue, nomDossier);
@@ -154,6 +156,8 @@ async function construireTable(catalogue) {
       continue;
     }
     const nomModule = module.name ?? nomDossier;
+    // Descripteur du module, pour nommer l'opération qui le déclare (activerCapacite pour une capacité).
+    table.modules.set(nomModule, { version: typeof module.version === 'string' ? module.version : null, label: module.label ?? null, activation: module.activation ?? null });
     for (const [type, def] of Object.entries(module.elementTypes ?? {})) {
       const signaler = (message) => table.anomalies.push({ module: nomModule, type, message });
       const version = def.version ?? 1;
@@ -274,8 +278,25 @@ export function operationDeType(table, espace, operation) {
   if (declares.length === 1) return declares[0];
   const noms = defs.map((d) => `« ${d.qualifie} »`).join(', ');
   if (declares.length > 1) echec('operation-ambigue', `le module « ${operation.module} » déclare plusieurs modules qui fournissent le type « ${defs[0].type} » : précisez l'opération par son nom qualifié (${noms})`);
-  echec('module-du-type-non-declare', `le type « ${defs[0].type} » est fourni par les modules du catalogue ${defs.map((d) => `« ${d.module} »`).join(', ')}, que le module « ${operation.module} » ne déclare pas : déclarez-en un d'abord dans la même proposition (ajouterDependance, utilise ["elementTypes.${defs[0].type}"])`);
+  echec('module-du-type-non-declare', `le type « ${defs[0].type} » est fourni par les modules du catalogue ${defs.map((d) => `« ${d.module} »`).join(', ')}, que le module « ${operation.module} » ne déclare pas : déclarez-en un d'abord, dans la même proposition (${defs.map((d) => remedeDeclaration(table, espace, operation.module, d.module, d.type)).join(' ; ou ')})`);
   return null;
+}
+
+/**
+ * L'opération qui déclare le module fournisseur d'un type pour un module consommateur (décision 6 de
+ * docs/conception-capacites.md) : activerCapacite si le fournisseur est une capacité (bloc activation) que le
+ * manifeste ne déclare pas ; ajouterDependance s'il est déclaré mais absent des dépendances du module, ou si
+ * c'est un module de contenu. Les paramètres sont donnés, version proposée comprise (« ^majeure.mineure »).
+ */
+export function remedeDeclaration(table, espace, consommateur, fournisseur, type) {
+  const app = espace.fichiers.get('app.json');
+  const declare = (app?.modules?.catalog ?? []).some((c) => c?.name === fournisseur);
+  const m = table.modules?.get(fournisseur);
+  const contrainte = m?.version ? `^${m.version.split('.').slice(0, 2).join('.')}` : null;
+  const version = contrainte ? `, version « ${contrainte} »` : '';
+  if (!declare && m?.activation) return `activerCapacite, capacité « ${fournisseur} » (${m.activation.label}), module « ${consommateur} »${version}`;
+  if (declare) return `ajouterDependance, module « ${consommateur} », dependance « ${fournisseur} », utilise ["elementTypes.${type}"]`;
+  return `ajouterDependance, module « ${consommateur} », dependance « ${fournisseur} »${version}, utilise ["elementTypes.${type}"]`;
 }
 
 const regleDuModule = (espace, module) => Object.assign({}, ...fichiersDuModule(espace, module)
@@ -365,7 +386,7 @@ export function appliquerOperationDeType(espace, def, operation, table) {
   if (NOMS_RESERVES.has(nom)) echec('nom-reserve', `« ${nom} » est le nom d'un fichier réservé d'une fonctionnalité (${[...NOMS_RESERVES].map((n) => `${n}.json`).join(', ')}) : choisissez un autre nom pour l'élément`);
   const type = table.types.get(def.cle);
   if (!moduleDeclare(espace, module, def.module)) {
-    echec('module-du-type-non-declare', `le type « ${def.type} » vient du module du catalogue « ${def.module} », que le module « ${module} » ne déclare pas : déclarez-le d'abord dans la même proposition (ajouterDependance, module « ${def.module} », utilise ["elementTypes.${def.type}"])`);
+    echec('module-du-type-non-declare', `le type « ${def.type} » vient du module du catalogue « ${def.module} », que le module « ${module} » ne déclare pas : déclarez-le d'abord, dans la même proposition (${remedeDeclaration(table, espace, module, def.module, def.type)})`);
   }
   const existant = elementDuModule(espace, module, nom);
   let fonctionnalite;
@@ -442,7 +463,8 @@ export function migrerElementsDuType(espace, table, { module, type: nomType }) {
   if (!candidats.length) echec('type-inconnu', `aucun module du catalogue ne fournit le type « ${nomType} »`);
   const type = typeVuDuModule(table, espace, module, nomType);
   if (!type || !moduleDeclare(espace, module, type.module)) {
-    echec('module-du-type-non-declare', `le type « ${nomType} » vient du module du catalogue « ${(type ?? candidats[0]).module} », que le module « ${module} » ne déclare pas`);
+    const fournisseur = (type ?? candidats[0]).module;
+    echec('module-du-type-non-declare', `le type « ${nomType} » vient du module du catalogue « ${fournisseur} », que le module « ${module} » ne déclare pas : déclarez-le d'abord (${remedeDeclaration(table, espace, module, fournisseur, nomType)})`);
   }
   const migrations = [];
   for (const [fichier, doc] of fichiersDuModule(espace, module)) {

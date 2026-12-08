@@ -15,7 +15,7 @@ Premier jalon du studio (voir [`studio.md`](studio.md), « Ordre de réalisation
 ```js
 import { ouvrirEspace, validerEspace, ecrireEspace } from './src/espace.js';
 const espace = ouvrirEspace('examples/gestion-salles', { catalogue: 'examples/catalogue' });
-await validerEspace(espace);   // { valide, anomalies } — même validateur que npm run valider
+await validerEspace(espace);   // { valide, anomalies, releve } — même validateur que npm run valider
 ecrireEspace(espace);          // écrit les fichiers modifiés, supprime ceux qui ont disparu
 ```
 
@@ -40,6 +40,8 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `creerApplication` | `nom`, `label`, `description`, `version` (0.1.0), `cible` (spring-react), `langue` (fr), `fuseau`, `devise` — crée `app.json` dans un projet vide |
 | `ajouterModule` | `module`, `label`, `description`, `version` — crée `module.json`, `domain.json`, `roles.json` et inscrit le module dans `app.json` (`modules.local`) |
 | `ajouterDependance` | `module`, `dependance`, `version` (obligatoire pour un module du catalogue, à la première déclaration), `utilise` (éléments exportés) — complète une dépendance existante ; un module du catalogue est aussi déclaré dans `app.json` (`modules.catalog`) |
+| `activerCapacite` | `capacite`, `module` et `version` (capacité du catalogue) — active une capacité (voir « Capacités ») : du noyau, retire le `false` d'`activations` (capacité par défaut) ou y écrit `true` (au besoin) ; du catalogue, déclare son module dans `modules.catalog` (`version` obligatoire) et, avec `module`, ajoute à ce module local la dépendance et les types fournis (`uses: ["elementTypes.<t>"…]`), par le code d'`ajouterDependance` |
+| `desactiverCapacite` | `capacite` — du noyau, écrit `false` dans `activations` ; du catalogue, retire son module de `modules.catalog` et les dépendances des modules locaux qui le visent (le journal garde `dependancesRetirees`) ; ne cherche pas les usages, qui sortent en anomalies introduites |
 | `ajouterFonctionnalite` | `module`, `fonctionnalite`, `label`, `description` — crée `features/<nom>/feature.json` et l'inscrit dans `module.json` |
 | `ajouterRole` | `module`, `role`, `label`, `description`, `fonctionnalites`, `entites` (droits, forme de `roles.json`) |
 | `exporter` | `module`, `genre` (`entite`, `role`, `regle`, `evenement`), `element`, `acces` (entité : `read` ou `write`) |
@@ -76,7 +78,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `<type>.<opération>` | `module`, `element`, `fonctionnalite` (opération qui crée) et les paramètres de l'opération — opérations apportées par les types du catalogue (`job.planifier`, `job.modifierPlanification`, `service.declarerService`, `service.importerContrat`, `service.choisirOperations`) |
 | `confirmerHypothese` | `identifiant` (`H1`) — passe l'hypothèse de `requirements.json` à `confirmed` ; refusée si elle l'est déjà |
 | `rejeterHypothese` | `identifiant`, `motif` (facultatif) — passe l'hypothèse au statut `rejected` et garde le motif dans `rejectionReason` (l'hypothèse reste dans le besoin, pour mémoire) ; refusée pour une hypothèse confirmée ou déjà rejetée. `confirmerHypothese` accepte une hypothèse rejetée (l'analyste revient sur sa décision). Ces deux opérations sont réservées à l'analyste (page « Besoin » du studio) : l'assistant ne peut pas les proposer |
-| `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour les rares cas sans opération typée. L'assistant ne peut pas s'en servir sur un fichier de scénarios (il ne voit pas les scénarios tenus à l'écart). `ajouter` et `remplacer` n'écrivent pas `elementTypes` d'un `module.json` (chemin sous `/elementTypes`, ou fichier entier dont les types changent) : ils désignent du code exécuté par l'outillage, réservé aux modules du catalogue |
+| `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour les rares cas sans opération typée. L'assistant ne peut pas s'en servir sur un fichier de scénarios (il ne voit pas les scénarios tenus à l'écart). `ajouter` et `remplacer` n'écrivent pas `elementTypes` d'un `module.json` (chemin sous `/elementTypes`, ou fichier entier dont les types changent) : ils désignent du code exécuté par l'outillage, réservé aux modules du catalogue. Les trois n'écrivent pas `activations` d'`app.json` et n'ajoutent pas à `modules.catalog` un module porteur d'un bloc `activation` (voir « Capacités ») |
 
 Une opération générique ne vise qu'un fichier `.json` du projet : chemin relatif, sans `..` ni dossier caché (`cheminDeProjetValide`, `src/espace.js`, vérifié aussi par `ecrireEspace`). L'espace ignore les dossiers cachés (`.defar/`, `.git`).
 
@@ -97,6 +99,29 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `ajouterAbonnement` | `nom-invalide`, `abonnement-existant`, `evenement-inconnu`, `reaction-invalide` (forme, modèle de notification absent, transition sur un événement sans entité), `service-inconnu`, `transition-inconnue` (absente ou non réservée au système), `api-inconnue`, `position-invalide` |
 | `ajouterApi` | `api-invalide` (l'API n'est pas un objet), `nom-invalide`, `api-existante`, `entite-inconnue`, `membre-inconnu`, `position-invalide` |
 | `definirSimulation` | `service-inconnu`, `simulation-invalide` (réponse mal formée, `operation` qui n'est pas un operationId ou qui vaut `__proto__`, `constructor`, `prototype`) |
+| `activerCapacite` | `capacite-inconnue` (ni du noyau ni présente au catalogue avec un bloc `activation` : nom inconnu, module de contenu, catalogue non fourni), `capacite-du-coeur`, `capacite-deja-active`, `capacite-requise-non-active`, `parametres-invalides` (`module` ou `version` pour une capacité du noyau), `version-obligatoire`, `version-non-satisfaite`, `module-homonyme`, `module-inconnu` |
+| `desactiverCapacite` | `capacite-inconnue`, `capacite-du-coeur`, `capacite-deja-inactive` |
+| `ajouter`, `remplacer`, `supprimer` | `activation-reservee` (garde des capacités, sur `app.json`) |
+
+## Capacités
+
+Opérations des capacités activables ([`conception-capacites.md`](conception-capacites.md), section 9 ; capacités du noyau et du catalogue : [`metamodele.md`](metamodele.md), « Capacités activables ») :
+
+```js
+appliquerOperations(espace, [
+  { op: 'activerCapacite', capacite: 'planification', module: 'reservations', version: '^1.1' },
+  { op: 'ajouterEvenement', module: 'reservations', evenement: 'PurgeDemandee', label: 'Purge demandée' },
+  { op: 'job.planifier', module: 'reservations', fonctionnalite: 'reserver-salle', element: 'purge', label: 'Purger',
+    periodicite: { daily: '03:00' }, evenement: 'PurgeDemandee' },
+]);
+```
+
+- **Disponible.** Une capacité du noyau (`notifications`, `aggregates`, `files`, `externalApi`), ou un module du dossier du catalogue qui porte un bloc `activation` : les descripteurs sont relus sur le disque (`lireCatalogueDisponible`, `src/projet.js`), sans code. Une notion du cœur (`events`, `roles`, `screens`…, `NOTIONS_DU_COEUR` de `src/capacites.js`) est refusée en le disant (`capacite-du-coeur`), un module de contenu (`rh-socle`) aussi (`capacite-inconnue`, qui renvoie à `ajouterDependance`).
+- **`activerCapacite`** échoue si la capacité est déjà active (pour une capacité du catalogue déjà déclarée, le message nomme `ajouterDependance` quand le module visé ne s'en sert pas encore) ou si l'une de ses exigences (`requires`) ne l'est pas : le message nomme la capacité à activer d'abord, dans la même proposition ; il n'y a pas de cascade. La version proposée dans les messages est `^majeure.mineure` de la version disponible ; une contrainte qui ne l'admet pas est refusée.
+- **`desactiverCapacite`** ne cherche pas les usages : une opération est synchrone, charger un projet ne l'est pas. Les usages qui restent sortent dans les `introduites` de `proposer` : `capacite-non-activee` pour une capacité du noyau, les erreurs de type ou de dépendance pour une capacité du catalogue, `dependance-de-capacite` si une capacité active la requiert. Désactiver est un interdit de conception : l'application fabriquée garde ses routes (décision 9).
+- **Garde des opérations génériques.** `ajouter`, `remplacer` et `supprimer` refusent (`activation-reservee`) d'écrire `activations` d'`app.json` (chemin sous `/activations`, ou fichier entier dont les activations changent, ou supprimé) et d'ajouter à `modules.catalog` un module du catalogue qui porte un bloc `activation`, y compris en écrivant `app.json` entier. Écrire `app.json` entier reste permis quand ces deux parties ne changent pas ; changer la contrainte de version d'une capacité déclarée aussi. L'activation est toujours une ligne typée, que l'analyste accepte (décision 6). `ajouterDependance` reste une déclaration permise d'un module du catalogue, capacité comprise ; quand elle déclare une capacité que le manifeste ne déclare pas encore, elle l'active et passe par les mêmes refus qu'`activerCapacite` (`capacite-requise-non-active`, `version-obligatoire`, `version-non-satisfaite`, `module-homonyme`). Sans catalogue, on ne sait pas si un module est une capacité : tout ajout à `modules.catalog` par une opération générique est alors refusé (`activation-reservee`, qui nomme `activerCapacite` et `ajouterDependance`).
+- **Opérations des types.** Une opération de type dont le module fournisseur n'est pas déclaré échoue (`module-du-type-non-declare`) en nommant l'opération qui le déclare (`remedeDeclaration`, `src/operations-types.js`) : `activerCapacite` (avec le module visé et la version proposée) pour une capacité que le manifeste ne déclare pas, `ajouterDependance` pour un module déclaré mais absent des dépendances du module visé, ou pour un module de contenu. Même remède pour `migrerElements`.
+- **Comparaison.** Tirée de la différence d'état du manifeste, quelle que soit l'opération (`ajouterDependance` compris) : « Modification du manifeste du projet : capacité « Traitements planifiés » activée. », « … : capacité « Notifications » désactivée. ». Les détails donnent la description de la capacité, ses capacités d'exécution, ses phrases d'exploitation et ce que dira le bon (section « Capacités du projet » ; pour une capacité du noyau désactivée, les routes gardées et la ligne « Hors du champ »). Une activation écrite sans changer l'état est dite telle quelle (« activation de la capacité « Agrégats » écrite (true), sans changement : activée »). « modules modifiés » ne se dit que s'il reste autre chose que la déclaration des capacités (`capacitesDuManifeste`, `src/comparaison.js`). `decrireLieu('app.json', '/activations/files')` rend « Manifeste du projet, capacité « Fichiers » ».
 
 ## Opérations des types et migrations
 
@@ -112,7 +137,7 @@ appliquerOperations(espace, [
 ]);
 ```
 
-Un module fournisseur non déclaré n'empêche pas l'opération d'être offerte, mais fait échouer son application (`module-du-type-non-declare`, avec l'opération qui le déclare) ; la déclaration et l'usage peuvent tenir dans la même proposition, dans cet ordre.
+Un module fournisseur non déclaré n'empêche pas l'opération d'être offerte, mais fait échouer son application (`module-du-type-non-declare`, avec l'opération qui le déclare : `activerCapacite` pour une capacité, voir « Capacités ») ; la déclaration et l'usage peuvent tenir dans la même proposition, dans cet ordre.
 
 `migrerElements { module, type }` fait passer tous les éléments périmés de ce type du module à la version courante du type, par les migrations du module fournisseur (`type-inconnu`, `module-du-type-non-declare`, `migration-manquante`, `migration-en-echec`, `aucun-element-a-migrer`). C'est une opération tracée, comme un renommage : le journal garde `{ typeElement, migrations: [{ fichier, de, vers }] }`, et la comparaison la rejoue sur l'état d'origine pour en faire **un seul changement** (« Migration de 1 élément de type « Traitement planifié » du module « conges » vers la version 2 du type (depuis la version 1). »). Démonstration éprouvée par les tests (`tests/primitives-outillage.test.js`) : un catalogue de test `planification` 2.0.0 dont le type `job` passe en version 2 (`daily: "02:00"` devient `daily: { at: "02:00" }`) ; `conges` passe sa dépendance à `^2.0` (`remplacer`, faute d'opération typée pour changer une version) puis `migrerElements { module: "conges", type: "job" }`, par une proposition acceptée et consignée dans le registre ; les minuteurs résolus ne changent que par `origin.version` et l'empreinte.
 

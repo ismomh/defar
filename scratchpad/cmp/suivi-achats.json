@@ -1,0 +1,5529 @@
+{
+  "format": "defar-modele/1",
+  "app": {
+    "name": "suivi-achats",
+    "label": "Suivi des achats",
+    "description": "Demandes d'achat d'un organisme : saisie par les agents, approbation selon le montant, engagement du budget, commande et réception.",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Africa/Dakar",
+      "currency": "XOF"
+    },
+    "designSystem": {
+      "theme": "institutionnel",
+      "primaryColor": "#14532D"
+    },
+    "target": {
+      "generator": "spring-react",
+      "generatorVersion": "1.x",
+      "options": {
+        "basePackage": "org.exemple.achats",
+        "packaging": "jar"
+      }
+    },
+    "auth": {
+      "provider": "keycloak",
+      "user": {
+        "entity": "rh-socle:Agent",
+        "login": "matricule",
+        "email": "email"
+      }
+    }
+  },
+  "modules": {
+    "achats": {
+      "name": "achats",
+      "label": "Achats",
+      "description": "Demandes d'achat, circuit d'approbation, commandes et réceptions.",
+      "version": "0.1.0",
+      "origin": "local"
+    },
+    "budget": {
+      "name": "budget",
+      "label": "Budget",
+      "description": "Lignes budgétaires par exercice, structure et catégorie d'achat ; engagement des demandes approuvées.",
+      "version": "0.1.0",
+      "origin": "local"
+    },
+    "rh-socle": {
+      "name": "rh-socle",
+      "label": "Socle RH",
+      "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
+      "version": "1.4.2",
+      "origin": "catalog"
+    },
+    "business-lifecycle": {
+      "name": "business-lifecycle",
+      "label": "Cycle de vie métier",
+      "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
+      "version": "2.2.0",
+      "origin": "catalog"
+    }
+  },
+  "roles": {
+    "agent": {
+      "name": "agent",
+      "label": "Agent",
+      "description": "Tout agent peut déposer des demandes d'achat.",
+      "includes": [
+        "achats:demandeur"
+      ]
+    },
+    "chef-service": {
+      "name": "chef-service",
+      "label": "Chef de service",
+      "description": "Dépose ses demandes et suit celles de son service.",
+      "includes": [
+        "achats:demandeur",
+        "achats:responsable"
+      ]
+    },
+    "acheteur": {
+      "name": "acheteur",
+      "label": "Acheteur",
+      "includes": [
+        "achats:acheteur",
+        "rh-socle:lecteur"
+      ]
+    },
+    "controleur-budgetaire": {
+      "name": "controleur-budgetaire",
+      "label": "Contrôleur budgétaire",
+      "includes": [
+        "achats:controleur",
+        "budget:gestionnaire"
+      ]
+    },
+    "directeur": {
+      "name": "directeur",
+      "label": "Directeur",
+      "includes": [
+        "achats:directeur",
+        "budget:lecteur"
+      ]
+    },
+    "magasinier": {
+      "name": "magasinier",
+      "label": "Magasinier",
+      "includes": [
+        "achats:receptionnaire"
+      ]
+    },
+    "administrateur": {
+      "name": "administrateur",
+      "label": "Administrateur",
+      "includes": [
+        "achats:administrateur",
+        "rh-socle:administrateur"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Achats",
+      "items": [
+        {
+          "id": "achats:mes-demandes",
+          "label": "Mes demandes",
+          "icon": "file",
+          "category": "Achats",
+          "screen": "achats:demande-list",
+          "feature": "achats:demander-achat"
+        },
+        {
+          "id": "achats:demandes-a-approuver",
+          "label": "Demandes à approuver",
+          "icon": "check",
+          "category": "Achats",
+          "screen": "achats:demande-approbation",
+          "feature": "achats:approuver-demandes"
+        },
+        {
+          "id": "achats:commandes",
+          "label": "Commandes",
+          "icon": "download",
+          "category": "Achats",
+          "screen": "achats:commande-list",
+          "feature": "achats:traiter-commandes"
+        },
+        {
+          "id": "achats:receptions",
+          "label": "Réceptions",
+          "icon": "inbox",
+          "category": "Achats",
+          "screen": "achats:reception-list",
+          "feature": "achats:receptionner"
+        }
+      ]
+    },
+    {
+      "group": "Pilotage",
+      "items": [
+        {
+          "id": "achats:pilotage-achats",
+          "label": "Pilotage des achats",
+          "icon": "chart",
+          "category": "Pilotage",
+          "screen": "achats:pilotage-achats",
+          "feature": "achats:traiter-commandes"
+        },
+        {
+          "id": "budget:tableau-de-bord-budget",
+          "label": "Budget",
+          "icon": "chart",
+          "category": "Pilotage",
+          "screen": "budget:budget-tableau-de-bord",
+          "feature": "budget:suivre-budget"
+        },
+        {
+          "id": "budget:lignes-budgetaires",
+          "label": "Lignes budgétaires",
+          "icon": "menu",
+          "category": "Pilotage",
+          "screen": "budget:ligne-budgetaire-list",
+          "feature": "budget:suivre-budget"
+        }
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        {
+          "id": "achats:fournisseurs",
+          "label": "Fournisseurs",
+          "icon": "building",
+          "category": "Administration",
+          "screen": "achats:fournisseur-list",
+          "feature": "achats:traiter-commandes"
+        },
+        {
+          "id": "achats:categories-achat",
+          "label": "Catégories d'achat",
+          "icon": "menu",
+          "category": "Administration",
+          "screen": "achats:categorie-list",
+          "feature": "achats:administrer-referentiels"
+        },
+        {
+          "id": "achats:unites-mesure",
+          "label": "Unités de mesure",
+          "icon": "menu",
+          "category": "Administration",
+          "screen": "achats:unite-list",
+          "feature": "achats:administrer-referentiels"
+        },
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        },
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ]
+    }
+  ],
+  "enums": {
+    "achats:StatutDemande": {
+      "label": "Statut d'une demande d'achat",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VISEE",
+          "label": "Visée"
+        },
+        {
+          "code": "APPROUVEE",
+          "label": "Approuvée"
+        },
+        {
+          "code": "COMMANDEE",
+          "label": "Commandée"
+        },
+        {
+          "code": "RECUE",
+          "label": "Reçue"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    },
+    "achats:Urgence": {
+      "label": "Degré d'urgence",
+      "values": [
+        {
+          "code": "NORMALE",
+          "label": "Normale"
+        },
+        {
+          "code": "URGENTE",
+          "label": "Urgente"
+        }
+      ]
+    },
+    "budget:StatutEngagement": {
+      "label": "Statut d'un engagement",
+      "values": [
+        {
+          "code": "ENGAGE",
+          "label": "Engagé"
+        },
+        {
+          "code": "SOLDE",
+          "label": "Soldé"
+        },
+        {
+          "code": "ANNULE",
+          "label": "Annulé"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "achats:UniteMesure": {
+      "module": "achats",
+      "name": "UniteMesure",
+      "label": {
+        "singular": "Unité de mesure",
+        "plural": "Unités de mesure"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 10,
+          "pattern": "[A-Z]{1,10}"
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 50
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "achats:CategorieAchat": {
+      "module": "achats",
+      "name": "CategorieAchat",
+      "label": {
+        "singular": "Catégorie d'achat",
+        "plural": "Catégories d'achat"
+      },
+      "description": "Famille d'achats : elle porte le plafond d'une demande et le référent qui décide des gros montants.",
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 10,
+          "pattern": "[A-Z]{3,10}"
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 100
+        },
+        "plafond": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "plafond",
+          "label": "Plafond par demande",
+          "help": "Vide : pas de plafond.",
+          "currency": "XOF",
+          "min": 0
+        },
+        "referent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "referent",
+          "label": "Référent",
+          "description": "Agent qui décide des demandes de 2 000 000 F CFA et plus dans cette catégorie."
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "achats:Fournisseur": {
+      "module": "achats",
+      "name": "Fournisseur",
+      "label": {
+        "singular": "Fournisseur",
+        "plural": "Fournisseurs"
+      },
+      "display": "raisonSociale",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": false,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "help": "F suivi de trois chiffres.",
+          "required": true,
+          "unique": true,
+          "pattern": "F[0-9]{3}"
+        },
+        "raisonSociale": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "raisonSociale",
+          "label": "Raison sociale",
+          "required": true,
+          "maxLength": 150
+        },
+        "email": {
+          "kind": "attribute",
+          "type": "email",
+          "name": "email",
+          "label": "Adresse électronique"
+        },
+        "telephone": {
+          "kind": "attribute",
+          "type": "phone",
+          "name": "telephone",
+          "label": "Téléphone"
+        },
+        "siteWeb": {
+          "kind": "attribute",
+          "type": "url",
+          "name": "siteWeb",
+          "label": "Site web"
+        },
+        "evaluation": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "evaluation",
+          "label": "Évaluation interne",
+          "help": "De 1 (à éviter) à 5 (excellent) ; réservée aux acheteurs.",
+          "min": 1,
+          "max": 5
+        },
+        "actif": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "actif",
+          "label": "Actif",
+          "default": true
+        },
+        "categories": {
+          "kind": "relation",
+          "relation": "manyToMany",
+          "target": "achats:CategorieAchat",
+          "name": "categories",
+          "label": "Catégories fournies"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "achats:DemandeAchat": {
+      "module": "achats",
+      "name": "DemandeAchat",
+      "label": {
+        "singular": "Demande d'achat",
+        "plural": "Demandes d'achat"
+      },
+      "description": "Besoin exprimé par un agent, chiffré ligne par ligne.",
+      "display": "objet",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200
+        },
+        "justification": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "justification",
+          "label": "Justification",
+          "multiline": true,
+          "maxLength": 2000
+        },
+        "categorie": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "achats:CategorieAchat",
+          "reference": true,
+          "name": "categorie",
+          "label": "Catégorie",
+          "required": true
+        },
+        "urgence": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "urgence",
+          "label": "Urgence",
+          "default": "NORMALE",
+          "enum": "achats:Urgence"
+        },
+        "dateBesoin": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateBesoin",
+          "label": "Date du besoin",
+          "required": true,
+          "notInPast": true
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "achats:StatutDemande",
+          "state": true
+        },
+        "dateSoumission": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateSoumission",
+          "label": "Date de soumission",
+          "readOnly": true
+        },
+        "motifRefus": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "motifRefus",
+          "label": "Motif du refus",
+          "multiline": true,
+          "maxLength": 1000
+        },
+        "referenceCommande": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "referenceCommande",
+          "label": "N° du bon de commande",
+          "unique": true,
+          "maxLength": 30
+        },
+        "livraisonPrevue": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "livraisonPrevue",
+          "label": "Livraison prévue"
+        },
+        "devis": {
+          "kind": "attribute",
+          "type": "file",
+          "name": "devis",
+          "label": "Devis",
+          "accept": [
+            "application/pdf"
+          ],
+          "maxSize": "200KB"
+        },
+        "total": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "total",
+          "label": "Total",
+          "currency": "XOF",
+          "computed": {
+            "expr": {
+              "reduce": [
+                {
+                  "map": [
+                    {
+                      "var": "lignes"
+                    },
+                    {
+                      "var": "montant"
+                    }
+                  ]
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    {
+                      "var": "current"
+                    }
+                  ]
+                },
+                0
+              ]
+            },
+            "description": "Somme des montants des lignes"
+          }
+        },
+        "joursOuvresAvantBesoin": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "joursOuvresAvantBesoin",
+          "label": "Jours ouvrés avant le besoin",
+          "computed": {
+            "toImplement": true,
+            "element": "achats:entities.DemandeAchat.attributes.joursOuvresAvantBesoin",
+            "description": "Nombre de jours ouvrés (du lundi au vendredi) entre aujourd'hui et la date du besoin : aujourd'hui ne compte pas, la date du besoin compte si elle est ouvrée. Zéro si la date du besoin est aujourd'hui ou passée ; vide si elle n'est pas renseignée."
+          }
+        },
+        "demandeur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "demandeur",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "fournisseur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "achats:Fournisseur",
+          "name": "fournisseur",
+          "label": "Fournisseur retenu"
+        },
+        "lignes": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "achats:LigneDemande",
+          "name": "lignes",
+          "label": "Lignes",
+          "composition": true,
+          "inverse": "_DemandeAchat_lignes"
+        },
+        "receptions": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "achats:Reception",
+          "name": "receptions",
+          "label": "Réceptions",
+          "inverse": "demande"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus doit être motivé"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "justification",
+          "when": {
+            "==": [
+              {
+                "var": "urgence"
+              },
+              "URGENTE"
+            ]
+          },
+          "message": "Une demande urgente doit être justifiée"
+        },
+        {
+          "rule": "after",
+          "field": "livraisonPrevue",
+          "than": "dateSoumission",
+          "message": "La livraison ne peut pas être prévue avant la soumission de la demande"
+        },
+        {
+          "rule": "expr",
+          "description": "Le fournisseur retenu est actif et fournit la catégorie de la demande.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "fournisseur"
+                  }
+                ]
+              },
+              {
+                "and": [
+                  {
+                    "var": "fournisseur.actif"
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": "categorie.code"
+                      },
+                      {
+                        "map": [
+                          {
+                            "var": "fournisseur.categories"
+                          },
+                          {
+                            "var": "code"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "Le fournisseur retenu doit être actif et fournir la catégorie de la demande"
+        }
+      ],
+      "validations": [
+        "achats:lignesSansDoublon",
+        "achats:plafondCategorie"
+      ],
+      "workflows": [
+        "achats:demander-achat/workflow"
+      ]
+    },
+    "achats:LigneDemande": {
+      "module": "achats",
+      "name": "LigneDemande",
+      "label": {
+        "singular": "Ligne de demande",
+        "plural": "Lignes de demande"
+      },
+      "display": "designation",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "designation": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "designation",
+          "label": "Désignation",
+          "required": true,
+          "maxLength": 200
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "decimal",
+          "name": "quantite",
+          "label": "Quantité",
+          "required": true,
+          "precision": 12,
+          "scale": 3
+        },
+        "unite": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "achats:UniteMesure",
+          "reference": true,
+          "name": "unite",
+          "label": "Unité"
+        },
+        "prixUnitaire": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "prixUnitaire",
+          "label": "Prix unitaire",
+          "required": true,
+          "currency": "XOF",
+          "scale": 2,
+          "min": 0
+        },
+        "remise": {
+          "kind": "attribute",
+          "type": "decimal",
+          "name": "remise",
+          "label": "Remise (%)",
+          "default": 0,
+          "scale": 1
+        },
+        "montant": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "montant",
+          "label": "Montant",
+          "currency": "XOF",
+          "computed": {
+            "expr": {
+              "rule": "achats:montantLigne"
+            },
+            "description": "Quantité × prix unitaire, remise déduite"
+          }
+        },
+        "_DemandeAchat_lignes": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "achats:DemandeAchat",
+          "name": "_DemandeAchat_lignes",
+          "label": "Demande d'achat",
+          "hidden": true,
+          "inverse": "lignes"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "greaterThan",
+          "field": "quantite",
+          "value": 0,
+          "message": "La quantité doit être positive"
+        },
+        {
+          "rule": "between",
+          "field": "remise",
+          "min": 0,
+          "max": 100,
+          "message": "La remise est un pourcentage entre 0 et 100"
+        }
+      ],
+      "validations": [],
+      "workflows": []
+    },
+    "achats:Reception": {
+      "module": "achats",
+      "name": "Reception",
+      "label": {
+        "singular": "Réception",
+        "plural": "Réceptions"
+      },
+      "description": "Livraison constatée pour une demande commandée.",
+      "display": "numeroBon",
+      "key": "numeroBon",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "numeroBon": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "numeroBon",
+          "label": "N° du bon de livraison",
+          "required": true,
+          "unique": true,
+          "maxLength": 30
+        },
+        "dateReception": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateReception",
+          "label": "Date de réception",
+          "required": true,
+          "default": {
+            "expr": {
+              "today": []
+            }
+          }
+        },
+        "complete": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "complete",
+          "label": "Livraison complète",
+          "help": "Cochée : la demande est soldée.",
+          "default": false
+        },
+        "observations": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "observations",
+          "label": "Observations",
+          "multiline": true,
+          "maxLength": 1000
+        },
+        "demande": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "achats:DemandeAchat",
+          "name": "demande",
+          "label": "Demande",
+          "required": true,
+          "inverse": "receptions"
+        },
+        "receptionnaire": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "receptionnaire",
+          "label": "Réceptionnaire",
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        }
+      },
+      "constraints": [
+        {
+          "rule": "expr",
+          "expr": {
+            "==": [
+              {
+                "var": "demande.statut"
+              },
+              "COMMANDEE"
+            ]
+          },
+          "message": "On ne réceptionne qu'une demande commandée"
+        }
+      ],
+      "validations": [],
+      "workflows": []
+    },
+    "budget:Exercice": {
+      "module": "budget",
+      "name": "Exercice",
+      "label": {
+        "singular": "Exercice",
+        "plural": "Exercices"
+      },
+      "display": "libelle",
+      "key": "annee",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": false,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "annee": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "annee",
+          "label": "Année",
+          "required": true,
+          "unique": true,
+          "min": 2000,
+          "max": 2100
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 50
+        },
+        "debut": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "debut",
+          "label": "Début",
+          "required": true
+        },
+        "fin": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "fin",
+          "label": "Fin",
+          "required": true
+        },
+        "ouvert": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "ouvert",
+          "label": "Ouvert",
+          "default": true
+        }
+      },
+      "constraints": [
+        {
+          "rule": "after",
+          "field": "fin",
+          "than": "debut",
+          "message": "La fin de l'exercice doit suivre son début"
+        }
+      ],
+      "validations": [],
+      "workflows": []
+    },
+    "budget:LigneBudgetaire": {
+      "module": "budget",
+      "name": "LigneBudgetaire",
+      "label": {
+        "singular": "Ligne budgétaire",
+        "plural": "Lignes budgétaires"
+      },
+      "description": "Dotation d'une structure pour une catégorie d'achat sur un exercice.",
+      "display": "code",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "help": "Année, structure, catégorie (ex. 2027-ETU-INFO).",
+          "required": true,
+          "unique": true,
+          "maxLength": 30,
+          "pattern": "[0-9]{4}-[A-Z]{2,10}-[A-Z]{3,10}"
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "maxLength": 150
+        },
+        "dotation": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "dotation",
+          "label": "Dotation",
+          "required": true,
+          "currency": "XOF",
+          "min": 0
+        },
+        "engage": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "engage",
+          "label": "Engagé",
+          "currency": "XOF",
+          "computed": {
+            "expr": {
+              "reduce": [
+                {
+                  "filter": [
+                    {
+                      "var": "engagements"
+                    },
+                    {
+                      "!=": [
+                        {
+                          "var": "statut"
+                        },
+                        "ANNULE"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    {
+                      "var": "current.montant"
+                    }
+                  ]
+                },
+                0
+              ]
+            },
+            "description": "Somme des engagements non annulés"
+          }
+        },
+        "disponible": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "disponible",
+          "label": "Disponible",
+          "currency": "XOF",
+          "computed": {
+            "expr": {
+              "-": [
+                {
+                  "var": "dotation"
+                },
+                {
+                  "var": "engage"
+                }
+              ]
+            },
+            "description": "Dotation moins engagé"
+          }
+        },
+        "tauxEngagement": {
+          "kind": "attribute",
+          "type": "decimal",
+          "name": "tauxEngagement",
+          "label": "Taux d'engagement (%)",
+          "scale": 2,
+          "computed": {
+            "expr": {
+              "/": [
+                {
+                  "*": [
+                    {
+                      "var": "engage"
+                    },
+                    100
+                  ]
+                },
+                {
+                  "var": "dotation"
+                }
+              ]
+            },
+            "description": "Part de la dotation engagée, en pourcentage"
+          }
+        },
+        "exercice": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "budget:Exercice",
+          "name": "exercice",
+          "label": "Exercice",
+          "required": true
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure",
+          "required": true
+        },
+        "categorie": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "achats:CategorieAchat",
+          "name": "categorie",
+          "label": "Catégorie d'achat",
+          "required": true
+        },
+        "engagements": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "budget:Engagement",
+          "name": "engagements",
+          "label": "Engagements",
+          "inverse": "ligne"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "unique",
+          "fields": [
+            "exercice",
+            "structure",
+            "categorie"
+          ],
+          "message": "Il existe déjà une ligne pour cet exercice, cette structure et cette catégorie"
+        }
+      ],
+      "validations": [],
+      "workflows": []
+    },
+    "budget:Engagement": {
+      "module": "budget",
+      "name": "Engagement",
+      "label": {
+        "singular": "Engagement",
+        "plural": "Engagements"
+      },
+      "description": "Montant réservé sur une ligne budgétaire pour une demande d'achat approuvée.",
+      "display": "objet",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200
+        },
+        "montant": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "montant",
+          "label": "Montant",
+          "required": true,
+          "currency": "XOF",
+          "min": 0
+        },
+        "dateEngagement": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateEngagement",
+          "label": "Date d'engagement",
+          "required": true,
+          "default": {
+            "expr": {
+              "today": []
+            }
+          }
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "default": "ENGAGE",
+          "enum": "budget:StatutEngagement"
+        },
+        "ligne": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "budget:LigneBudgetaire",
+          "name": "ligne",
+          "label": "Ligne budgétaire",
+          "required": true,
+          "inverse": "engagements"
+        },
+        "demande": {
+          "kind": "relation",
+          "relation": "oneToOne",
+          "target": "achats:DemandeAchat",
+          "name": "demande",
+          "label": "Demande d'achat"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "budget:AlerteBudgetaire": {
+      "module": "budget",
+      "name": "AlerteBudgetaire",
+      "label": {
+        "singular": "Alerte budgétaire",
+        "plural": "Alertes budgétaires"
+      },
+      "description": "Engagement important à examiner par le contrôle budgétaire.",
+      "display": "objet",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200
+        },
+        "montant": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "montant",
+          "label": "Montant",
+          "required": true,
+          "currency": "XOF"
+        },
+        "traitee": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "traitee",
+          "label": "Traitée",
+          "default": false
+        },
+        "commentaire": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "commentaire",
+          "label": "Commentaire",
+          "multiline": true,
+          "maxLength": 1000
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure"
+        },
+        "categorie": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "achats:CategorieAchat",
+          "name": "categorie",
+          "label": "Catégorie d'achat"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Structure": {
+      "module": "rh-socle",
+      "name": "Structure",
+      "label": {
+        "singular": "Structure",
+        "plural": "Structures"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 200
+        },
+        "parent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "parent",
+          "label": "Parent"
+        },
+        "responsable": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "responsable",
+          "label": "Responsable"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Agent": {
+      "module": "rh-socle",
+      "name": "Agent",
+      "label": {
+        "singular": "Agent",
+        "plural": "Agents"
+      },
+      "display": "nomComplet",
+      "key": "matricule",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "matricule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "matricule",
+          "label": "Matricule",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "nomComplet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nomComplet",
+          "label": "Nom complet",
+          "required": true,
+          "maxLength": 200
+        },
+        "email": {
+          "kind": "attribute",
+          "type": "email",
+          "name": "email",
+          "label": "Adresse électronique"
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {
+    "currentUser": {
+      "name": "currentUser",
+      "platform": true,
+      "usage": "filter",
+      "description": "Le champ désigne l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation de l'entité qui désigne un agent"
+        }
+      },
+      "kind": "platform"
+    },
+    "roleMembers": {
+      "name": "roleMembers",
+      "platform": true,
+      "usage": "approver",
+      "description": "Les utilisateurs qui ont un rôle du module.",
+      "params": {
+        "role": {
+          "required": true,
+          "description": "Rôle du module"
+        }
+      },
+      "kind": "platform"
+    },
+    "achats:montantLigne": {
+      "module": "achats",
+      "name": "montantLigne",
+      "feature": "achats:demander-achat",
+      "usage": "computation",
+      "entity": "achats:LigneDemande",
+      "label": "Montant d'une ligne",
+      "kind": "expr",
+      "expr": {
+        "/": [
+          {
+            "*": [
+              {
+                "var": "quantite"
+              },
+              {
+                "var": "prixUnitaire"
+              },
+              {
+                "-": [
+                  100,
+                  {
+                    "var": "remise"
+                  }
+                ]
+              }
+            ]
+          },
+          100
+        ]
+      }
+    },
+    "achats:aDesLignes": {
+      "module": "achats",
+      "name": "aDesLignes",
+      "feature": "achats:demander-achat",
+      "usage": "condition",
+      "entity": "achats:DemandeAchat",
+      "label": "Demande chiffrée",
+      "kind": "expr",
+      "expr": {
+        ">": [
+          {
+            "var": "total"
+          },
+          0
+        ]
+      }
+    },
+    "achats:delaiSuffisant": {
+      "module": "achats",
+      "name": "delaiSuffisant",
+      "feature": "achats:demander-achat",
+      "usage": "condition",
+      "entity": "achats:DemandeAchat",
+      "label": "Délai de prévenance respecté",
+      "kind": "expr",
+      "expr": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": "urgence"
+              },
+              "URGENTE"
+            ]
+          },
+          {
+            ">=": [
+              {
+                "var": "joursOuvresAvantBesoin"
+              },
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "achats:soumissible": {
+      "module": "achats",
+      "name": "soumissible",
+      "feature": "achats:demander-achat",
+      "usage": "condition",
+      "entity": "achats:DemandeAchat",
+      "label": "Demande prête à être soumise",
+      "message": "La demande doit comporter au moins une ligne chiffrée et, sauf urgence, précéder le besoin d'au moins cinq jours ouvrés",
+      "kind": "expr",
+      "expr": {
+        "and": [
+          {
+            "rule": "achats:aDesLignes"
+          },
+          {
+            "rule": "achats:delaiSuffisant"
+          }
+        ]
+      }
+    },
+    "achats:montantAuMoins": {
+      "module": "achats",
+      "name": "montantAuMoins",
+      "feature": "achats:demander-achat",
+      "usage": "condition",
+      "entity": "achats:DemandeAchat",
+      "label": "Montant au moins égal à un seuil",
+      "params": {
+        "seuil": {
+          "required": true,
+          "description": "Montant à atteindre, en F CFA"
+        }
+      },
+      "kind": "expr",
+      "expr": {
+        ">=": [
+          {
+            "var": "total"
+          },
+          {
+            "var": "seuil"
+          }
+        ]
+      }
+    },
+    "achats:devisExige": {
+      "module": "achats",
+      "name": "devisExige",
+      "feature": "achats:demander-achat",
+      "usage": "condition",
+      "entity": "achats:DemandeAchat",
+      "label": "Devis exigé",
+      "kind": "call",
+      "rule": "achats:montantAuMoins",
+      "with": {
+        "seuil": 1000000
+      }
+    },
+    "achats:devisManquant": {
+      "module": "achats",
+      "name": "devisManquant",
+      "feature": "achats:demander-achat",
+      "usage": "condition",
+      "entity": "achats:DemandeAchat",
+      "label": "Devis à joindre",
+      "kind": "expr",
+      "expr": {
+        "and": [
+          {
+            ">=": [
+              {
+                "var": "total"
+              },
+              1000000
+            ]
+          },
+          {
+            "!": [
+              {
+                "var": "devis"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "achats:lignesSansDoublon": {
+      "module": "achats",
+      "name": "lignesSansDoublon",
+      "feature": "achats:demander-achat",
+      "usage": "validation",
+      "entity": "achats:DemandeAchat",
+      "label": "Pas de ligne en double",
+      "description": "Deux lignes d'une même demande ne portent pas la même désignation. La comparaison ne tient compte ni de la casse, ni des espaces en début, en fin ou répétés (« Ramette  A4 » et « ramette a4 » sont la même désignation). Une demande sans ligne est valide.",
+      "message": "Deux lignes de la demande portent la même désignation",
+      "kind": "toImplement",
+      "element": "achats:rules.lignesSansDoublon"
+    },
+    "achats:plafondCategorie": {
+      "module": "achats",
+      "name": "plafondCategorie",
+      "feature": "achats:demander-achat",
+      "usage": "validation",
+      "entity": "achats:DemandeAchat",
+      "label": "Plafond de la catégorie respecté",
+      "message": "Le total de la demande dépasse le plafond de sa catégorie",
+      "kind": "expr",
+      "expr": {
+        "or": [
+          {
+            "!": [
+              {
+                "var": "categorie.plafond"
+              }
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "total"
+              },
+              {
+                "var": "categorie.plafond"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "achats:chefDuDemandeur": {
+      "module": "achats",
+      "name": "chefDuDemandeur",
+      "feature": "achats:demander-achat",
+      "usage": "approver",
+      "entity": "achats:DemandeAchat",
+      "label": "Chef de service du demandeur",
+      "kind": "call",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "achats:controleursBudget": {
+      "module": "achats",
+      "name": "controleursBudget",
+      "feature": "achats:demander-achat",
+      "usage": "approver",
+      "entity": null,
+      "label": "Contrôleurs budgétaires",
+      "kind": "call",
+      "rule": "roleMembers",
+      "with": {
+        "role": "achats:controleur"
+      }
+    },
+    "achats:referentCategorie": {
+      "module": "achats",
+      "name": "referentCategorie",
+      "feature": "achats:demander-achat",
+      "usage": "approver",
+      "entity": "achats:DemandeAchat",
+      "label": "Référent de la catégorie d'achat",
+      "kind": "expr",
+      "expr": {
+        "var": "categorie.referent"
+      }
+    },
+    "achats:mesDemandes": {
+      "module": "achats",
+      "name": "mesDemandes",
+      "feature": "achats:demander-achat",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Mes demandes",
+      "kind": "call",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "achats:demandesDeMonService": {
+      "module": "achats",
+      "name": "demandesDeMonService",
+      "feature": "achats:demander-achat",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Demandes de mon service",
+      "kind": "call",
+      "rule": "rh-socle:sameStructureAs",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "achats:aTraiter": {
+      "module": "achats",
+      "name": "aTraiter",
+      "feature": "achats:approuver-demandes",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Demandes qui attendent ma décision",
+      "kind": "call",
+      "rule": "business-lifecycle:awaitingDecision",
+      "with": {}
+    },
+    "achats:enCoursDApprobation": {
+      "module": "achats",
+      "name": "enCoursDApprobation",
+      "feature": "achats:approuver-demandes",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Demandes en cours d'approbation",
+      "kind": "expr",
+      "expr": {
+        "in": [
+          {
+            "var": "statut"
+          },
+          [
+            "SOUMISE",
+            "VISEE"
+          ]
+        ]
+      }
+    },
+    "achats:urgentesEnCours": {
+      "module": "achats",
+      "name": "urgentesEnCours",
+      "feature": "achats:approuver-demandes",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Demandes urgentes en cours d'approbation",
+      "kind": "expr",
+      "expr": {
+        "and": [
+          {
+            "==": [
+              {
+                "var": "urgence"
+              },
+              "URGENTE"
+            ]
+          },
+          {
+            "rule": "achats:enCoursDApprobation"
+          }
+        ]
+      }
+    },
+    "achats:aCommander": {
+      "module": "achats",
+      "name": "aCommander",
+      "feature": "achats:traiter-commandes",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Demandes à commander",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "APPROUVEE"
+        ]
+      }
+    },
+    "achats:commandesEnCours": {
+      "module": "achats",
+      "name": "commandesEnCours",
+      "feature": "achats:traiter-commandes",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Commandes en cours de livraison",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "COMMANDEE"
+        ]
+      }
+    },
+    "achats:suiviCommandes": {
+      "module": "achats",
+      "name": "suiviCommandes",
+      "feature": "achats:traiter-commandes",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Demandes à commander ou en cours de livraison",
+      "kind": "expr",
+      "expr": {
+        "or": [
+          {
+            "rule": "achats:aCommander"
+          },
+          {
+            "rule": "achats:commandesEnCours"
+          }
+        ]
+      }
+    },
+    "achats:enRetard": {
+      "module": "achats",
+      "name": "enRetard",
+      "feature": "achats:traiter-commandes",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Livraisons en retard",
+      "kind": "expr",
+      "expr": {
+        "and": [
+          {
+            "rule": "achats:commandesEnCours"
+          },
+          {
+            "<": [
+              {
+                "var": "livraisonPrevue"
+              },
+              {
+                "today": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "achats:fournisseursActifs": {
+      "module": "achats",
+      "name": "fournisseursActifs",
+      "feature": "achats:traiter-commandes",
+      "usage": "filter",
+      "entity": "achats:Fournisseur",
+      "label": "Fournisseurs actifs",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "actif"
+          },
+          true
+        ]
+      }
+    },
+    "achats:aReceptionner": {
+      "module": "achats",
+      "name": "aReceptionner",
+      "feature": "achats:receptionner",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "label": "Demandes commandées ou reçues",
+      "kind": "expr",
+      "expr": {
+        "in": [
+          {
+            "var": "statut"
+          },
+          [
+            "COMMANDEE",
+            "RECUE"
+          ]
+        ]
+      }
+    },
+    "budget:exerciceOuvert": {
+      "module": "budget",
+      "name": "exerciceOuvert",
+      "feature": "budget:suivre-budget",
+      "usage": "filter",
+      "entity": "budget:LigneBudgetaire",
+      "label": "Lignes des exercices ouverts",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "exercice.ouvert"
+          },
+          true
+        ]
+      }
+    },
+    "budget:enDepassement": {
+      "module": "budget",
+      "name": "enDepassement",
+      "feature": "budget:suivre-budget",
+      "usage": "filter",
+      "entity": "budget:LigneBudgetaire",
+      "label": "Lignes en dépassement",
+      "kind": "expr",
+      "expr": {
+        "<": [
+          {
+            "var": "disponible"
+          },
+          0
+        ]
+      }
+    },
+    "budget:engagementsEnCours": {
+      "module": "budget",
+      "name": "engagementsEnCours",
+      "feature": "budget:suivre-budget",
+      "usage": "filter",
+      "entity": "budget:Engagement",
+      "label": "Engagements en cours",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "ENGAGE"
+        ]
+      }
+    },
+    "budget:alertesATraiter": {
+      "module": "budget",
+      "name": "alertesATraiter",
+      "feature": "budget:suivre-budget",
+      "usage": "filter",
+      "entity": "budget:AlerteBudgetaire",
+      "label": "Alertes à traiter",
+      "kind": "expr",
+      "expr": {
+        "!=": [
+          {
+            "var": "traitee"
+          },
+          true
+        ]
+      }
+    },
+    "rh-socle:managerOf": {
+      "module": "rh-socle",
+      "name": "managerOf",
+      "feature": "rh-socle:structures",
+      "usage": "approver",
+      "entity": null,
+      "label": "Responsable hiérarchique",
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.managerOf"
+    },
+    "rh-socle:sameStructureAs": {
+      "module": "rh-socle",
+      "name": "sameStructureAs",
+      "feature": "rh-socle:structures",
+      "usage": "filter",
+      "entity": null,
+      "label": "Même structure que l'utilisateur connecté",
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.sameStructureAs"
+    },
+    "business-lifecycle:awaitingDecision": {
+      "module": "business-lifecycle",
+      "name": "awaitingDecision",
+      "feature": "business-lifecycle:approbations",
+      "usage": "filter",
+      "entity": null,
+      "label": "En attente de ma décision",
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow",
+      "kind": "toImplement",
+      "element": "business-lifecycle:rules.awaitingDecision"
+    }
+  },
+  "moduleRoles": {
+    "achats:demandeur": {
+      "module": "achats",
+      "name": "demandeur",
+      "label": "Demandeur",
+      "description": "Agent qui dépose des demandes d'achat et suit les siennes.",
+      "features": [
+        "achats:demander-achat"
+      ],
+      "entities": {
+        "achats:DemandeAchat": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {
+            "fournisseur": "read",
+            "referenceCommande": "read",
+            "livraisonPrevue": "read"
+          },
+          "filter": {
+            "rule": "currentUser",
+            "with": {
+              "field": "demandeur"
+            }
+          }
+        },
+        "achats:Reception": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": {
+            "expr": {
+              "==": [
+                {
+                  "var": "demande.demandeur"
+                },
+                {
+                  "currentUser": []
+                }
+              ]
+            }
+          }
+        },
+        "achats:Fournisseur": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "evaluation": "none"
+          },
+          "filter": null
+        },
+        "achats:CategorieAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:UniteMesure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "achats:responsable": {
+      "module": "achats",
+      "name": "responsable",
+      "label": "Responsable de service",
+      "description": "Vise les demandes de ses agents et suit celles de son périmètre.",
+      "features": [
+        "achats:demander-achat",
+        "achats:approuver-demandes"
+      ],
+      "entities": {
+        "achats:DemandeAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": {
+            "toImplement": true,
+            "element": "achats:roles.responsable.DemandeAchat",
+            "description": "Les demandes des agents de la structure dont l'utilisateur est responsable, et de toutes les structures qui en dépendent, à tous les niveaux. Rien s'il n'est responsable d'aucune structure."
+          }
+        },
+        "achats:Fournisseur": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "evaluation": "none"
+          },
+          "filter": null
+        },
+        "achats:CategorieAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:UniteMesure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "achats:acheteur": {
+      "module": "achats",
+      "name": "acheteur",
+      "label": "Acheteur",
+      "description": "Passe les commandes des demandes approuvées et tient les fournisseurs à jour.",
+      "features": [
+        "achats:demander-achat",
+        "achats:approuver-demandes",
+        "achats:traiter-commandes",
+        "achats:receptionner"
+      ],
+      "entities": {
+        "achats:DemandeAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": {
+            "expr": {
+              "in": [
+                {
+                  "var": "statut"
+                },
+                [
+                  "APPROUVEE",
+                  "COMMANDEE",
+                  "RECUE"
+                ]
+              ]
+            }
+          }
+        },
+        "achats:Fournisseur": {
+          "access": "write",
+          "create": false,
+          "update": true,
+          "delete": false,
+          "attributes": {
+            "code": "read"
+          },
+          "filter": null
+        },
+        "achats:Reception": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:CategorieAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:UniteMesure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "achats:controleur": {
+      "module": "achats",
+      "name": "controleur",
+      "label": "Contrôleur budgétaire",
+      "description": "Vise les demandes de 500 000 F CFA et plus.",
+      "features": [
+        "achats:approuver-demandes"
+      ],
+      "entities": {
+        "achats:DemandeAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:Fournisseur": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:CategorieAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:UniteMesure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "achats:directeur": {
+      "module": "achats",
+      "name": "directeur",
+      "label": "Directeur",
+      "description": "Décide des demandes les plus importantes, peut refuser toute demande en cours et suit l'activité.",
+      "features": [
+        "achats:demander-achat",
+        "achats:approuver-demandes",
+        "achats:traiter-commandes"
+      ],
+      "entities": {
+        "achats:DemandeAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:Reception": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:Fournisseur": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:CategorieAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:UniteMesure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "achats:receptionnaire": {
+      "module": "achats",
+      "name": "receptionnaire",
+      "label": "Réceptionnaire",
+      "description": "Constate les livraisons.",
+      "features": [
+        "achats:receptionner"
+      ],
+      "entities": {
+        "achats:Reception": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:DemandeAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": {
+            "rule": "achats:aReceptionner",
+            "with": {}
+          }
+        },
+        "achats:Fournisseur": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "evaluation": "none"
+          },
+          "filter": null
+        },
+        "achats:CategorieAchat": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:UniteMesure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "achats:administrateur": {
+      "module": "achats",
+      "name": "administrateur",
+      "label": "Administrateur des achats",
+      "description": "Tient les listes de référence et le fichier des fournisseurs.",
+      "features": [
+        "achats:administrer-referentiels",
+        "achats:traiter-commandes"
+      ],
+      "entities": {
+        "achats:CategorieAchat": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:UniteMesure": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "achats:Fournisseur": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "budget:gestionnaire": {
+      "module": "budget",
+      "name": "gestionnaire",
+      "label": "Gestionnaire du budget",
+      "description": "Tient les exercices et les lignes budgétaires, suit les engagements et traite les alertes.",
+      "features": [
+        "budget:suivre-budget"
+      ],
+      "entities": {
+        "budget:Exercice": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "budget:LigneBudgetaire": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "budget:Engagement": {
+          "access": "write",
+          "create": false,
+          "update": true,
+          "delete": false,
+          "attributes": {
+            "objet": "read",
+            "montant": "read",
+            "dateEngagement": "read",
+            "ligne": "read",
+            "demande": "read"
+          },
+          "filter": null
+        },
+        "budget:AlerteBudgetaire": {
+          "access": "write",
+          "create": false,
+          "update": true,
+          "delete": false,
+          "attributes": {
+            "objet": "read",
+            "montant": "read",
+            "structure": "read",
+            "categorie": "read"
+          },
+          "filter": null
+        }
+      }
+    },
+    "budget:lecteur": {
+      "module": "budget",
+      "name": "lecteur",
+      "label": "Lecteur du budget",
+      "description": "Consulte les lignes budgétaires et leurs engagements.",
+      "features": [
+        "budget:suivre-budget"
+      ],
+      "entities": {
+        "budget:Exercice": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "budget:LigneBudgetaire": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "budget:Engagement": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "budget:AlerteBudgetaire": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:lecteur": {
+      "module": "rh-socle",
+      "name": "lecteur",
+      "label": "Lecteur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "email": "none"
+          },
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:administrateur": {
+      "module": "rh-socle",
+      "name": "administrateur",
+      "label": "Administrateur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures",
+        "rh-socle:agent-carriere"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    }
+  },
+  "features": {
+    "achats:demander-achat": {
+      "module": "achats",
+      "name": "demander-achat",
+      "label": "Demander un achat",
+      "description": "Saisir une demande d'achat ligne par ligne, la soumettre et suivre ses demandes.",
+      "screens": [
+        "achats:demande-assistant",
+        "achats:demande-detail",
+        "achats:demande-list"
+      ],
+      "menu": [
+        {
+          "id": "achats:mes-demandes",
+          "label": "Mes demandes",
+          "icon": "file",
+          "category": "Achats",
+          "screen": "achats:demande-list",
+          "feature": "achats:demander-achat"
+        }
+      ],
+      "api": [
+        {
+          "id": "achats:creer-demande",
+          "label": "Déposer une demande",
+          "operation": "create",
+          "entity": "achats:DemandeAchat",
+          "fields": [
+            "objet",
+            "categorie",
+            "dateBesoin",
+            "urgence",
+            "justification",
+            "lignes"
+          ],
+          "visibility": "internal"
+        },
+        {
+          "id": "achats:consulter-demande",
+          "label": "Consulter une demande",
+          "operation": "read",
+          "entity": "achats:DemandeAchat",
+          "fields": [
+            "objet",
+            "statut",
+            "total",
+            "dateBesoin",
+            "demandeur"
+          ],
+          "visibility": "internal"
+        },
+        {
+          "id": "achats:soumettre-demande",
+          "label": "Soumettre une demande",
+          "operation": "transition",
+          "entity": "achats:DemandeAchat",
+          "transition": "soumettre",
+          "visibility": "internal"
+        }
+      ]
+    },
+    "achats:approuver-demandes": {
+      "module": "achats",
+      "name": "approuver-demandes",
+      "label": "Approuver les demandes",
+      "description": "Viser, approuver ou refuser les demandes qui attendent une décision.",
+      "screens": [
+        "achats:demande-approbation"
+      ],
+      "menu": [
+        {
+          "id": "achats:demandes-a-approuver",
+          "label": "Demandes à approuver",
+          "icon": "check",
+          "category": "Achats",
+          "screen": "achats:demande-approbation",
+          "feature": "achats:approuver-demandes"
+        }
+      ],
+      "api": []
+    },
+    "achats:traiter-commandes": {
+      "module": "achats",
+      "name": "traiter-commandes",
+      "label": "Traiter les commandes",
+      "description": "Passer les commandes des demandes approuvées, suivre les livraisons et tenir le fichier des fournisseurs.",
+      "screens": [
+        "achats:commande-list",
+        "achats:fournisseur-detail",
+        "achats:fournisseur-list",
+        "achats:pilotage-achats"
+      ],
+      "menu": [
+        {
+          "id": "achats:commandes",
+          "label": "Commandes",
+          "icon": "download",
+          "category": "Achats",
+          "screen": "achats:commande-list",
+          "feature": "achats:traiter-commandes"
+        },
+        {
+          "id": "achats:pilotage-achats",
+          "label": "Pilotage des achats",
+          "icon": "chart",
+          "category": "Pilotage",
+          "screen": "achats:pilotage-achats",
+          "feature": "achats:traiter-commandes"
+        },
+        {
+          "id": "achats:fournisseurs",
+          "label": "Fournisseurs",
+          "icon": "building",
+          "category": "Administration",
+          "screen": "achats:fournisseur-list",
+          "feature": "achats:traiter-commandes"
+        }
+      ],
+      "api": [
+        {
+          "id": "achats:commandes-en-cours",
+          "label": "Commandes en cours",
+          "description": "Commandes passées et non encore livrées, pour le portail des fournisseurs.",
+          "operation": "list",
+          "entity": "achats:DemandeAchat",
+          "fields": [
+            "objet",
+            "referenceCommande",
+            "fournisseur",
+            "livraisonPrevue",
+            "total"
+          ],
+          "filter": "achats:commandesEnCours",
+          "sort": [
+            "livraisonPrevue"
+          ],
+          "visibility": "external",
+          "version": 1,
+          "auth": "apiKey"
+        }
+      ]
+    },
+    "achats:receptionner": {
+      "module": "achats",
+      "name": "receptionner",
+      "label": "Réceptionner les livraisons",
+      "description": "Constater les livraisons ; une livraison complète solde la demande.",
+      "screens": [
+        "achats:reception-detail",
+        "achats:reception-list"
+      ],
+      "menu": [
+        {
+          "id": "achats:receptions",
+          "label": "Réceptions",
+          "icon": "inbox",
+          "category": "Achats",
+          "screen": "achats:reception-list",
+          "feature": "achats:receptionner"
+        }
+      ],
+      "api": [
+        {
+          "id": "achats:enregistrer-reception",
+          "label": "Enregistrer une réception",
+          "description": "Dépôt d'un bon de livraison par l'application du magasin.",
+          "operation": "create",
+          "entity": "achats:Reception",
+          "fields": [
+            "numeroBon",
+            "demande",
+            "dateReception",
+            "complete",
+            "observations"
+          ],
+          "visibility": "external",
+          "version": 2,
+          "auth": "oauth2"
+        },
+        {
+          "id": "achats:solder-demande",
+          "label": "Solder une demande",
+          "description": "Solde la demande désignée par son identifiant : si elle est commandée, elle passe à l'état « Reçue » ; dans tout autre état, ou si la demande n'existe pas, rien ne change. Rend l'identifiant reçu, le statut de la demande après l'appel (vide si elle n'existe pas) et « soldee » (vrai si l'appel l'a fait passer à « Reçue »).",
+          "operation": "custom",
+          "inputs": {
+            "demande": {
+              "type": "text",
+              "required": true,
+              "description": "Identifiant de la demande"
+            }
+          },
+          "outputs": {
+            "demande": {
+              "type": "text",
+              "required": true
+            },
+            "statut": {
+              "type": "text",
+              "description": "Vide si la demande n'existe pas"
+            },
+            "soldee": {
+              "type": "boolean",
+              "required": true
+            }
+          },
+          "visibility": "internal"
+        }
+      ]
+    },
+    "achats:administrer-referentiels": {
+      "module": "achats",
+      "name": "administrer-referentiels",
+      "label": "Administrer les listes de référence",
+      "description": "Tenir à jour les catégories d'achat et les unités de mesure.",
+      "screens": [
+        "achats:categorie-list",
+        "achats:unite-list"
+      ],
+      "menu": [
+        {
+          "id": "achats:categories-achat",
+          "label": "Catégories d'achat",
+          "icon": "menu",
+          "category": "Administration",
+          "screen": "achats:categorie-list",
+          "feature": "achats:administrer-referentiels"
+        },
+        {
+          "id": "achats:unites-mesure",
+          "label": "Unités de mesure",
+          "icon": "menu",
+          "category": "Administration",
+          "screen": "achats:unite-list",
+          "feature": "achats:administrer-referentiels"
+        }
+      ],
+      "api": []
+    },
+    "budget:suivre-budget": {
+      "module": "budget",
+      "name": "suivre-budget",
+      "label": "Suivre le budget",
+      "description": "Tenir les lignes budgétaires, suivre les engagements nés des demandes approuvées et traiter les alertes.",
+      "screens": [
+        "budget:budget-tableau-de-bord",
+        "budget:ligne-budgetaire-detail",
+        "budget:ligne-budgetaire-list"
+      ],
+      "menu": [
+        {
+          "id": "budget:tableau-de-bord-budget",
+          "label": "Budget",
+          "icon": "chart",
+          "category": "Pilotage",
+          "screen": "budget:budget-tableau-de-bord",
+          "feature": "budget:suivre-budget"
+        },
+        {
+          "id": "budget:lignes-budgetaires",
+          "label": "Lignes budgétaires",
+          "icon": "menu",
+          "category": "Pilotage",
+          "screen": "budget:ligne-budgetaire-list",
+          "feature": "budget:suivre-budget"
+        }
+      ],
+      "api": [
+        {
+          "id": "budget:disponible-par-ligne",
+          "label": "Disponible par ligne budgétaire",
+          "operation": "list",
+          "entity": "budget:LigneBudgetaire",
+          "fields": [
+            "code",
+            "dotation",
+            "engage",
+            "disponible"
+          ],
+          "filter": "budget:exerciceOuvert",
+          "sort": [
+            "code"
+          ],
+          "visibility": "internal"
+        }
+      ]
+    },
+    "rh-socle:consulter-agents": {
+      "module": "rh-socle",
+      "name": "consulter-agents",
+      "label": "Consulter les agents",
+      "screens": [
+        "rh-socle:agent-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:structures": {
+      "module": "rh-socle",
+      "name": "structures",
+      "label": "Structures",
+      "screens": [
+        "rh-socle:structure-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:agent-carriere": {
+      "module": "rh-socle",
+      "name": "agent-carriere",
+      "label": "Carrière d'un agent",
+      "screens": [],
+      "menu": [],
+      "api": []
+    },
+    "business-lifecycle:approbations": {
+      "module": "business-lifecycle",
+      "name": "approbations",
+      "label": "Approbations",
+      "description": "Règles fournies par le moteur de workflow sur les décisions d'approbation en attente.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    }
+  },
+  "screens": {
+    "achats:demande-assistant": {
+      "module": "achats",
+      "feature": "achats:demander-achat",
+      "id": "demande-assistant",
+      "title": "Nouvelle demande d'achat",
+      "template": "wizard",
+      "entity": "achats:DemandeAchat",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Achats",
+              "Mes demandes",
+              "Nouvelle demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Nouvelle demande d'achat",
+            "subtitle": "Le besoin, les lignes chiffrées, puis l'envoi"
+          }
+        },
+        {
+          "wizard": {
+            "label": "Nouvelle demande d'achat",
+            "content": [
+              {
+                "step": {
+                  "label": "Besoin",
+                  "description": "Ce que vous voulez acheter, et pour quand",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "objet"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "categorie"
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "dateBesoin"
+                            }
+                          },
+                          {
+                            "radio": {
+                              "label": "Urgence",
+                              "bind": "urgence",
+                              "inline": true
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "justification",
+                        "hint": "Obligatoire pour une demande urgente",
+                        "rows": 4
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "step": {
+                  "label": "Lignes",
+                  "description": "Une ligne par article, avec son prix",
+                  "content": [
+                    {
+                      "table": {
+                        "relation": "lignes",
+                        "bind": [
+                          "designation",
+                          "quantite",
+                          "unite",
+                          "prixUnitaire",
+                          "remise",
+                          "montant"
+                        ],
+                        "empty": "Ajoutez au moins une ligne"
+                      }
+                    },
+                    {
+                      "row": {
+                        "align": "end",
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "total"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "step": {
+                  "label": "Devis",
+                  "description": "À partir de 1 000 000 F CFA",
+                  "when": "achats:devisExige",
+                  "content": [
+                    {
+                      "note": {
+                        "label": "Pourquoi",
+                        "content": "Une demande d'au moins 1 000 000 F CFA est accompagnée du devis du fournisseur pressenti."
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "devis"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "step": {
+                  "label": "Récapitulatif",
+                  "content": [
+                    {
+                      "columns": {
+                        "cols": 2,
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "objet"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "categorie"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "dateBesoin"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "joursOuvresAvantBesoin"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "urgence"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "total"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "alert": {
+                        "variant": "warning",
+                        "title": "Devis à joindre",
+                        "content": "Joignez le devis avant de soumettre.",
+                        "when": "achats:devisManquant"
+                      }
+                    },
+                    {
+                      "note": {
+                        "label": "Circuit",
+                        "content": "Chef de service, contrôle budgétaire à partir de 500 000 F CFA, puis référent de la catégorie ou directeur à partir de 2 000 000 F CFA."
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "slots": {
+              "actions": [
+                {
+                  "button": {
+                    "ghost": true,
+                    "content": "Abandonner",
+                    "operation": "cancel"
+                  }
+                },
+                {
+                  "button": {
+                    "content": "Enregistrer en brouillon",
+                    "operation": "save"
+                  }
+                },
+                {
+                  "button": {
+                    "primary": true,
+                    "content": "Soumettre la demande",
+                    "transition": "soumettre"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "achats:demande-detail": {
+      "module": "achats",
+      "feature": "achats:demander-achat",
+      "id": "demande-detail",
+      "title": "Demande d'achat",
+      "template": "form",
+      "entity": "achats:DemandeAchat",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Achats",
+              "Mes demandes",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande d'achat",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stepper": {
+            "steps": [
+              "Brouillon",
+              "Soumise",
+              "Visée",
+              "Approuvée",
+              "Commandée",
+              "Reçue"
+            ],
+            "current": 1
+          }
+        },
+        {
+          "alert": {
+            "variant": "warning",
+            "title": "Devis à joindre",
+            "content": "À partir de 1 000 000 F CFA, joignez un devis à la demande.",
+            "when": "achats:devisManquant"
+          }
+        },
+        {
+          "tabs": {
+            "content": [
+              {
+                "tab": {
+                  "label": "Besoin",
+                  "active": true,
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "objet"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "categorie"
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "dateBesoin"
+                            }
+                          },
+                          {
+                            "radio": {
+                              "label": "Urgence",
+                              "bind": "urgence",
+                              "inline": true
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "joursOuvresAvantBesoin"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "justification",
+                        "hint": "Obligatoire pour une demande urgente",
+                        "rows": 4
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "devis"
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "avatar": {
+                              "bind": "demandeur",
+                              "size": "sm"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "demandeur"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "tab": {
+                  "label": "Lignes",
+                  "content": [
+                    {
+                      "table": {
+                        "relation": "lignes",
+                        "bind": [
+                          "designation",
+                          "quantite",
+                          "unite",
+                          "prixUnitaire",
+                          "remise",
+                          "montant"
+                        ],
+                        "empty": "Aucune ligne"
+                      }
+                    },
+                    {
+                      "row": {
+                        "align": "end",
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "total"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "tab": {
+                  "label": "Commande et livraison",
+                  "content": [
+                    {
+                      "columns": {
+                        "cols": 3,
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "fournisseur"
+                            }
+                          },
+                          {
+                            "input": {
+                              "label": "N° du bon de commande",
+                              "bind": "referenceCommande",
+                              "placeholder": "BC-2027-001"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "livraisonPrevue"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "table": {
+                        "relation": "receptions",
+                        "bind": [
+                          "numeroBon",
+                          "dateReception",
+                          "complete",
+                          "observations"
+                        ],
+                        "sort": [
+                          "-dateReception"
+                        ],
+                        "screen": "achats:reception-detail",
+                        "empty": "Aucune réception"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "tab": {
+                  "label": "Suivi",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "dateSoumission"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "motifRefus"
+                      }
+                    },
+                    {
+                      "timeline": {
+                        "content": [
+                          "Soumission | Par le demandeur",
+                          "Visa | Chef de service et contrôle budgétaire",
+                          "* Décision | Référent de la catégorie ou directeur",
+                          "Commande | Par un acheteur",
+                          "Réception | Par le magasin"
+                        ]
+                      }
+                    },
+                    {
+                      "note": {
+                        "label": "Circuit",
+                        "content": "Chef de service, contrôle budgétaire à partir de 500 000 F CFA, puis référent de la catégorie ou directeur à partir de 2 000 000 F CFA."
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Annuler la demande",
+                  "transition": "annuler"
+                }
+              },
+              {
+                "button": {
+                  "danger": true,
+                  "content": "Refuser",
+                  "transition": "refuser"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Viser",
+                  "transition": "viser"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Approuver",
+                  "transition": "approuver"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "download",
+                  "content": "Commander",
+                  "transition": "commander",
+                  "roles": [
+                    "achats:acheteur"
+                  ]
+                }
+              },
+              {
+                "button": {
+                  "content": "Solder",
+                  "transition": "recevoir",
+                  "roles": [
+                    "achats:acheteur"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "modal": {
+            "title": "Refuser la demande",
+            "closed": true,
+            "content": [
+              {
+                "row": {
+                  "content": [
+                    {
+                      "icon": {
+                        "name": "warning",
+                        "size": 20
+                      }
+                    },
+                    "Le demandeur pourra corriger sa demande et la soumettre de nouveau."
+                  ]
+                }
+              },
+              {
+                "field": {
+                  "bind": "motifRefus",
+                  "hint": "Obligatoire"
+                }
+              }
+            ],
+            "slots": {
+              "actions": [
+                {
+                  "button": {
+                    "ghost": true,
+                    "content": "Annuler",
+                    "operation": "cancel"
+                  }
+                },
+                {
+                  "button": {
+                    "danger": true,
+                    "content": "Refuser",
+                    "transition": "refuser"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "achats:demande-list": {
+      "module": "achats",
+      "feature": "achats:demander-achat",
+      "id": "demande-list",
+      "title": "Mes demandes d'achat",
+      "template": "list",
+      "entity": "achats:DemandeAchat",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Achats",
+              "Mes demandes"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Mes demandes d'achat",
+            "subtitle": "Les demandes que vous avez déposées",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle demande",
+                  "operation": "create",
+                  "screen": "achats:demande-assistant"
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "icon": "download",
+                  "content": "Exporter",
+                  "operation": "export"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "categorie",
+              "total",
+              "dateBesoin",
+              "urgence",
+              "statut"
+            ],
+            "filter": "achats:mesDemandes",
+            "sort": [
+              "-dateBesoin"
+            ],
+            "search": [
+              "objet",
+              "justification"
+            ],
+            "filters": [
+              "statut",
+              "categorie",
+              "urgence"
+            ],
+            "screen": "achats:demande-detail",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        }
+      ]
+    },
+    "achats:demande-approbation": {
+      "module": "achats",
+      "feature": "achats:approuver-demandes",
+      "id": "demande-approbation",
+      "title": "Demandes à approuver",
+      "template": "masterDetail",
+      "entity": "achats:DemandeAchat",
+      "content": [
+        {
+          "heading": {
+            "title": "Demandes à approuver",
+            "subtitle": "Les demandes qui attendent votre décision"
+          }
+        },
+        {
+          "columns": {
+            "cols": 2,
+            "content": [
+              {
+                "col": {
+                  "title": "En attente",
+                  "content": [
+                    {
+                      "table": {
+                        "bind": [
+                          "objet",
+                          "demandeur.nomComplet",
+                          "total",
+                          "urgence",
+                          "dateSoumission"
+                        ],
+                        "filter": "achats:aTraiter",
+                        "sort": [
+                          "dateSoumission"
+                        ],
+                        "search": [
+                          "objet"
+                        ],
+                        "selectable": true,
+                        "empty": "Aucune demande à approuver"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "col": {
+                  "title": "Demande",
+                  "content": [
+                    {
+                      "card": {
+                        "title": "Détail",
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "objet"
+                            }
+                          },
+                          {
+                            "row": {
+                              "content": [
+                                {
+                                  "field": {
+                                    "bind": "categorie"
+                                  }
+                                },
+                                {
+                                  "field": {
+                                    "bind": "dateBesoin"
+                                  }
+                                },
+                                {
+                                  "field": {
+                                    "bind": "urgence"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "justification"
+                            }
+                          },
+                          {
+                            "accordion": {
+                              "title": "Lignes de la demande",
+                              "open": true,
+                              "content": [
+                                {
+                                  "table": {
+                                    "relation": "lignes",
+                                    "bind": [
+                                      "designation",
+                                      "quantite",
+                                      "prixUnitaire",
+                                      "montant"
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "total"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "motifRefus",
+                              "hint": "Obligatoire pour refuser"
+                            }
+                          }
+                        ],
+                        "slots": {
+                          "footer": [
+                            {
+                              "button": {
+                                "danger": true,
+                                "content": "Refuser",
+                                "transition": "refuser"
+                              }
+                            },
+                            {
+                              "button": {
+                                "primary": true,
+                                "content": "Viser",
+                                "transition": "viser"
+                              }
+                            },
+                            {
+                              "button": {
+                                "primary": true,
+                                "content": "Approuver",
+                                "transition": "approuver"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "achats:commande-list": {
+      "module": "achats",
+      "feature": "achats:traiter-commandes",
+      "id": "commande-list",
+      "title": "Commandes",
+      "template": "list",
+      "entity": "achats:DemandeAchat",
+      "content": [
+        {
+          "heading": {
+            "title": "Commandes",
+            "subtitle": "Demandes approuvées à commander, et commandes en cours de livraison",
+            "content": [
+              {
+                "dropdown": {
+                  "label": "Actions",
+                  "icon": "more",
+                  "items": [
+                    "Exporter la liste",
+                    "Imprimer"
+                  ],
+                  "align": "end",
+                  "ghost": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "categorie",
+              "total",
+              "statut",
+              "fournisseur",
+              "referenceCommande",
+              "livraisonPrevue"
+            ],
+            "filter": "achats:suiviCommandes",
+            "sort": [
+              "livraisonPrevue",
+              "dateBesoin"
+            ],
+            "search": [
+              "objet",
+              "referenceCommande"
+            ],
+            "filters": [
+              "statut",
+              "categorie",
+              "fournisseur"
+            ],
+            "screen": "achats:demande-detail",
+            "paged": true,
+            "empty": "Aucune commande à traiter"
+          }
+        },
+        {
+          "drawer": {
+            "title": "Filtres",
+            "side": "right",
+            "closed": true,
+            "content": [
+              {
+                "select": {
+                  "label": "Statut",
+                  "bind": "statut",
+                  "placeholder": "Tous"
+                }
+              },
+              {
+                "select": {
+                  "label": "Fournisseur",
+                  "bind": "fournisseur",
+                  "placeholder": "Tous"
+                }
+              }
+            ],
+            "slots": {
+              "actions": [
+                {
+                  "button": {
+                    "ghost": true,
+                    "content": "Réinitialiser"
+                  }
+                },
+                {
+                  "button": {
+                    "primary": true,
+                    "content": "Appliquer"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "toast": {
+            "variant": "success",
+            "title": "Commande passée",
+            "floating": true,
+            "closable": true,
+            "content": "Le demandeur est prévenu."
+          }
+        }
+      ]
+    },
+    "achats:fournisseur-detail": {
+      "module": "achats",
+      "feature": "achats:traiter-commandes",
+      "id": "fournisseur-detail",
+      "title": "Fournisseur",
+      "template": "form",
+      "entity": "achats:Fournisseur",
+      "content": [
+        {
+          "heading": {
+            "title": "Fournisseur",
+            "content": [
+              {
+                "badge": {
+                  "variant": "info",
+                  "content": "Fichier des fournisseurs"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "columns": {
+            "cols": 2,
+            "content": [
+              {
+                "card": {
+                  "title": "Identité",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "code"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "raisonSociale"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "categories"
+                      }
+                    },
+                    {
+                      "switch": {
+                        "label": "Fournisseur actif",
+                        "bind": "actif"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "card": {
+                  "title": "Contact",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "email"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "telephone"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "siteWeb",
+                        "placeholder": "https://"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "evaluation",
+                        "hint": "De 1 à 5"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete",
+                  "roles": [
+                    "achats:administrateur"
+                  ]
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Annuler",
+                  "operation": "cancel"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "achats:fournisseur-list": {
+      "module": "achats",
+      "feature": "achats:traiter-commandes",
+      "id": "fournisseur-list",
+      "title": "Fournisseurs",
+      "template": "list",
+      "entity": "achats:Fournisseur",
+      "content": [
+        {
+          "heading": {
+            "title": "Fournisseurs",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Ajouter un fournisseur",
+                  "operation": "create",
+                  "screen": "achats:fournisseur-detail",
+                  "roles": [
+                    "achats:administrateur"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "raisonSociale",
+              "categories",
+              "evaluation",
+              "actif"
+            ],
+            "sort": [
+              "raisonSociale"
+            ],
+            "search": [
+              "raisonSociale",
+              "code"
+            ],
+            "filters": [
+              "actif"
+            ],
+            "screen": "achats:fournisseur-detail",
+            "paged": true,
+            "empty": "Aucun fournisseur"
+          }
+        }
+      ]
+    },
+    "achats:pilotage-achats": {
+      "module": "achats",
+      "feature": "achats:traiter-commandes",
+      "id": "pilotage-achats",
+      "title": "Pilotage des achats",
+      "template": "dashboard",
+      "entity": null,
+      "content": [
+        {
+          "heading": {
+            "title": "Pilotage des achats",
+            "subtitle": "Où en sont les demandes et les livraisons"
+          }
+        },
+        {
+          "columns": {
+            "cols": 3,
+            "content": [
+              {
+                "kpi": {
+                  "label": "En cours d'approbation",
+                  "icon": "inbox",
+                  "entity": "achats:DemandeAchat",
+                  "filter": "achats:enCoursDApprobation"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "Urgentes en cours",
+                  "icon": "warning",
+                  "entity": "achats:DemandeAchat",
+                  "filter": "achats:urgentesEnCours"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "À commander",
+                  "icon": "file",
+                  "entity": "achats:DemandeAchat",
+                  "filter": "achats:aCommander"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "Livraisons en retard",
+                  "icon": "warning",
+                  "entity": "achats:DemandeAchat",
+                  "filter": "achats:enRetard"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "Fournisseurs actifs",
+                  "icon": "building",
+                  "entity": "achats:Fournisseur",
+                  "filter": "achats:fournisseursActifs"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "Demandes de mon service",
+                  "icon": "users",
+                  "entity": "achats:DemandeAchat",
+                  "filter": "achats:demandesDeMonService"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "columns": {
+            "cols": 2,
+            "content": [
+              {
+                "card": {
+                  "title": "Livraisons en retard",
+                  "content": [
+                    {
+                      "table": {
+                        "entity": "achats:DemandeAchat",
+                        "bind": [
+                          "objet",
+                          "fournisseur.raisonSociale",
+                          "livraisonPrevue",
+                          "total"
+                        ],
+                        "filter": "achats:enRetard",
+                        "sort": [
+                          "livraisonPrevue"
+                        ],
+                        "screen": "achats:demande-detail",
+                        "empty": "Aucune livraison en retard"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "card": {
+                  "title": "Fournisseurs",
+                  "content": [
+                    {
+                      "list": {
+                        "entity": "achats:Fournisseur",
+                        "bind": [
+                          "raisonSociale",
+                          "evaluation"
+                        ],
+                        "filter": "achats:fournisseursActifs",
+                        "sort": [
+                          "-evaluation",
+                          "raisonSociale"
+                        ],
+                        "screen": "achats:fournisseur-detail",
+                        "chevron": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "placeholder": {
+            "kind": "chart",
+            "label": "Montants approuvés par catégorie",
+            "height": 240
+          }
+        }
+      ]
+    },
+    "achats:reception-detail": {
+      "module": "achats",
+      "feature": "achats:receptionner",
+      "id": "reception-detail",
+      "title": "Réception",
+      "template": "form",
+      "entity": "achats:Reception",
+      "content": [
+        {
+          "heading": {
+            "title": "Réception"
+          }
+        },
+        {
+          "card": {
+            "title": "Bon de livraison",
+            "content": [
+              {
+                "field": {
+                  "bind": "numeroBon"
+                }
+              },
+              {
+                "field": {
+                  "bind": "demande"
+                }
+              },
+              {
+                "row": {
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "dateReception"
+                      }
+                    },
+                    {
+                      "checkbox": {
+                        "label": "Livraison complète",
+                        "bind": "complete"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "field": {
+                  "bind": "observations",
+                  "rows": 3
+                }
+              },
+              {
+                "field": {
+                  "bind": "receptionnaire"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "achats:reception-list": {
+      "module": "achats",
+      "feature": "achats:receptionner",
+      "id": "reception-list",
+      "title": "Réceptions",
+      "template": "list",
+      "entity": "achats:Reception",
+      "content": [
+        {
+          "heading": {
+            "title": "Réceptions",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Enregistrer une réception",
+                  "operation": "create",
+                  "screen": "achats:reception-detail",
+                  "roles": [
+                    "achats:receptionnaire"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "numeroBon",
+              "demande.objet",
+              "dateReception",
+              "complete",
+              "receptionnaire.nomComplet"
+            ],
+            "sort": [
+              "-dateReception"
+            ],
+            "search": [
+              "numeroBon",
+              "observations"
+            ],
+            "filters": [
+              "complete"
+            ],
+            "screen": "achats:reception-detail",
+            "paged": true,
+            "empty": "Aucune réception"
+          }
+        }
+      ]
+    },
+    "achats:categorie-list": {
+      "module": "achats",
+      "feature": "achats:administrer-referentiels",
+      "id": "categorie-list",
+      "title": "Catégories d'achat",
+      "template": "list",
+      "entity": "achats:CategorieAchat",
+      "content": [
+        {
+          "heading": {
+            "title": "Catégories d'achat",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Ajouter",
+                  "operation": "create"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle",
+              "plafond",
+              "referent"
+            ],
+            "sort": [
+              "libelle"
+            ],
+            "search": [
+              "libelle",
+              "code"
+            ]
+          }
+        }
+      ]
+    },
+    "achats:unite-list": {
+      "module": "achats",
+      "feature": "achats:administrer-referentiels",
+      "id": "unite-list",
+      "title": "Unités de mesure",
+      "template": "list",
+      "entity": "achats:UniteMesure",
+      "content": [
+        {
+          "heading": {
+            "title": "Unités de mesure",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Ajouter",
+                  "operation": "create"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle"
+            ],
+            "sort": [
+              "libelle"
+            ]
+          }
+        }
+      ]
+    },
+    "budget:budget-tableau-de-bord": {
+      "module": "budget",
+      "feature": "budget:suivre-budget",
+      "id": "budget-tableau-de-bord",
+      "title": "Budget",
+      "template": "dashboard",
+      "entity": null,
+      "content": [
+        {
+          "heading": {
+            "title": "Budget",
+            "subtitle": "Engagements de l'exercice ouvert"
+          }
+        },
+        {
+          "columns": {
+            "cols": 3,
+            "content": [
+              {
+                "kpi": {
+                  "label": "Lignes en dépassement",
+                  "icon": "warning",
+                  "entity": "budget:LigneBudgetaire",
+                  "filter": "budget:enDepassement"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "Engagements en cours",
+                  "icon": "lock",
+                  "entity": "budget:Engagement",
+                  "filter": "budget:engagementsEnCours"
+                }
+              },
+              {
+                "kpi": {
+                  "label": "Alertes à traiter",
+                  "icon": "bell",
+                  "entity": "budget:AlerteBudgetaire",
+                  "filter": "budget:alertesATraiter"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "card": {
+            "title": "Lignes budgétaires de l'exercice",
+            "content": [
+              {
+                "table": {
+                  "entity": "budget:LigneBudgetaire",
+                  "bind": [
+                    "code",
+                    "structure.libelle",
+                    "categorie.libelle",
+                    "dotation",
+                    "engage",
+                    "disponible",
+                    "tauxEngagement"
+                  ],
+                  "filter": "budget:exerciceOuvert",
+                  "sort": [
+                    "-tauxEngagement",
+                    "code"
+                  ],
+                  "search": [
+                    "code",
+                    "libelle"
+                  ],
+                  "filters": [
+                    "structure",
+                    "categorie"
+                  ],
+                  "screen": "budget:ligne-budgetaire-detail",
+                  "empty": "Aucune ligne budgétaire"
+                }
+              }
+            ],
+            "slots": {
+              "footer": [
+                {
+                  "progress": {
+                    "label": "Avancement de l'exercice",
+                    "value": 1,
+                    "max": 12,
+                    "show-value": true
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "card": {
+            "title": "Alertes",
+            "content": [
+              {
+                "list": {
+                  "entity": "budget:AlerteBudgetaire",
+                  "bind": [
+                    "objet",
+                    "montant"
+                  ],
+                  "filter": "budget:alertesATraiter",
+                  "icon": "bell"
+                }
+              },
+              {
+                "empty": {
+                  "icon": "check",
+                  "title": "Rien à signaler"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "budget:ligne-budgetaire-detail": {
+      "module": "budget",
+      "feature": "budget:suivre-budget",
+      "id": "ligne-budgetaire-detail",
+      "title": "Ligne budgétaire",
+      "template": "form",
+      "entity": "budget:LigneBudgetaire",
+      "content": [
+        {
+          "heading": {
+            "title": "Ligne budgétaire"
+          }
+        },
+        {
+          "columns": {
+            "cols": 2,
+            "content": [
+              {
+                "card": {
+                  "title": "Imputation",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "code"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "libelle"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "exercice"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "structure"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "categorie"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "card": {
+                  "title": "Montants",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "dotation"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "engage"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "disponible"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "tauxEngagement"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "card": {
+            "title": "Engagements",
+            "content": [
+              {
+                "table": {
+                  "relation": "engagements",
+                  "bind": [
+                    "objet",
+                    "montant",
+                    "dateEngagement",
+                    "statut"
+                  ],
+                  "sort": [
+                    "-dateEngagement"
+                  ],
+                  "empty": "Aucun engagement"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete",
+                  "roles": [
+                    "budget:gestionnaire"
+                  ]
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save",
+                  "roles": [
+                    "budget:gestionnaire"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "budget:ligne-budgetaire-list": {
+      "module": "budget",
+      "feature": "budget:suivre-budget",
+      "id": "ligne-budgetaire-list",
+      "title": "Lignes budgétaires",
+      "template": "list",
+      "entity": "budget:LigneBudgetaire",
+      "content": [
+        {
+          "heading": {
+            "title": "Lignes budgétaires",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Ajouter une ligne",
+                  "operation": "create",
+                  "screen": "budget:ligne-budgetaire-detail",
+                  "roles": [
+                    "budget:gestionnaire"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "exercice",
+              "structure",
+              "categorie",
+              "dotation",
+              "engage",
+              "disponible"
+            ],
+            "sort": [
+              "code"
+            ],
+            "search": [
+              "code",
+              "libelle"
+            ],
+            "filters": [
+              "exercice",
+              "structure",
+              "categorie"
+            ],
+            "screen": "budget:ligne-budgetaire-detail",
+            "paged": true,
+            "empty": "Aucune ligne budgétaire"
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:consulter-agents",
+      "id": "agent-list",
+      "title": "Agents",
+      "template": "list",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Agents"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "matricule",
+              "nomComplet",
+              "structure.libelle"
+            ],
+            "paged": true
+          }
+        }
+      ]
+    },
+    "rh-socle:structure-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:structures",
+      "id": "structure-list",
+      "title": "Structures",
+      "template": "list",
+      "entity": "rh-socle:Structure",
+      "content": [
+        {
+          "heading": {
+            "title": "Structures"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle",
+              "parent",
+              "responsable"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "workflows": [
+    {
+      "id": "achats:demander-achat/workflow",
+      "module": "achats",
+      "feature": "achats:demander-achat",
+      "label": "Cycle de vie d'une demande d'achat",
+      "entity": "achats:DemandeAchat",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "RECUE",
+        "ANNULEE"
+      ],
+      "editableStates": [
+        "BROUILLON",
+        "REFUSEE"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON",
+            "REFUSEE"
+          ],
+          "to": "SOUMISE",
+          "roles": [
+            "achats:demandeur"
+          ],
+          "when": {
+            "rule": "achats:soumissible"
+          },
+          "requires": [],
+          "approval": null,
+          "onComplete": [
+            {
+              "set": {
+                "field": "dateSoumission",
+                "value": {
+                  "today": []
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "viser",
+          "label": "Viser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VISEE",
+          "roles": [],
+          "requires": [],
+          "approval": "visa",
+          "onComplete": []
+        },
+        {
+          "id": "approuver",
+          "label": "Approuver",
+          "from": [
+            "VISEE"
+          ],
+          "to": "APPROUVEE",
+          "roles": [],
+          "requires": [],
+          "approval": "decision",
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "achats:demande-approuvee"
+              }
+            },
+            {
+              "emit": "achats:DemandeApprouvee"
+            }
+          ]
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE",
+            "VISEE"
+          ],
+          "to": "REFUSEE",
+          "roles": [
+            "achats:directeur"
+          ],
+          "requires": [
+            "motifRefus"
+          ],
+          "approval": null,
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "achats:demande-refusee"
+              }
+            }
+          ]
+        },
+        {
+          "id": "annuler",
+          "label": "Annuler la demande",
+          "from": [
+            "SOUMISE",
+            "VISEE"
+          ],
+          "to": "ANNULEE",
+          "roles": [
+            "achats:demandeur"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "commander",
+          "label": "Commander",
+          "from": [
+            "APPROUVEE"
+          ],
+          "to": "COMMANDEE",
+          "roles": [
+            "achats:acheteur"
+          ],
+          "requires": [
+            "fournisseur",
+            "referenceCommande",
+            "livraisonPrevue"
+          ],
+          "approval": null,
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "achats:demande-commandee"
+              }
+            }
+          ]
+        },
+        {
+          "id": "recevoir",
+          "label": "Solder",
+          "from": [
+            "COMMANDEE"
+          ],
+          "to": "RECUE",
+          "roles": [
+            "achats:acheteur"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "achats:demande-recue"
+              }
+            },
+            {
+              "emit": "achats:DemandeSoldee"
+            }
+          ]
+        }
+      ],
+      "approvals": {
+        "visa": {
+          "id": "visa",
+          "label": "Visa de la demande",
+          "mode": "parallel",
+          "quorum": "all",
+          "onReject": "refuser",
+          "onNoApprover": "skip",
+          "allowSelfApproval": false,
+          "steps": [
+            {
+              "label": "Chef de service",
+              "approver": {
+                "rule": "achats:chefDuDemandeur",
+                "with": {}
+              },
+              "timeout": "P2D",
+              "onTimeout": "remind"
+            },
+            {
+              "label": "Contrôle budgétaire",
+              "approver": {
+                "rule": "achats:controleursBudget",
+                "with": {}
+              },
+              "when": {
+                "rule": [
+                  "achats:montantAuMoins",
+                  {
+                    "seuil": 500000
+                  }
+                ]
+              },
+              "timeout": "P3D",
+              "onTimeout": "escalate",
+              "escalateTo": {
+                "role": "achats:directeur"
+              }
+            }
+          ]
+        },
+        "decision": {
+          "id": "decision",
+          "label": "Décision d'achat",
+          "mode": "parallel",
+          "quorum": "any",
+          "onReject": "refuser",
+          "onNoApprover": "block",
+          "allowSelfApproval": false,
+          "steps": [
+            {
+              "label": "Référent de la catégorie",
+              "approver": {
+                "rule": "achats:referentCategorie",
+                "with": {}
+              },
+              "when": {
+                "rule": [
+                  "achats:montantAuMoins",
+                  {
+                    "seuil": 2000000
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Directeur",
+              "approver": {
+                "role": "achats:directeur"
+              },
+              "when": {
+                "rule": [
+                  "achats:montantAuMoins",
+                  {
+                    "seuil": 5000000
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "events": {
+    "achats:DemandeApprouvee": {
+      "module": "achats",
+      "name": "DemandeApprouvee",
+      "label": "Demande approuvée",
+      "description": "Une demande d'achat a franchi tout le circuit d'approbation.",
+      "version": 1,
+      "entity": "achats:DemandeAchat",
+      "payload": {
+        "objet": {
+          "type": "text",
+          "from": "objet"
+        },
+        "demandeur": {
+          "type": "text",
+          "from": "demandeur.matricule",
+          "required": true
+        },
+        "structure": {
+          "type": "text",
+          "from": "demandeur.structure.code",
+          "description": "Code de la structure du demandeur"
+        },
+        "categorie": {
+          "type": "text",
+          "from": "categorie.code",
+          "required": true
+        },
+        "montant": {
+          "type": "amount",
+          "from": "total",
+          "required": true
+        },
+        "urgence": {
+          "type": "enum",
+          "from": "urgence"
+        }
+      },
+      "lifecycle": null,
+      "exported": true,
+      "external": false,
+      "delivery": {
+        "orderedByEntity": true,
+        "retries": 5,
+        "deadLetter": true
+      }
+    },
+    "achats:DemandeSoldee": {
+      "module": "achats",
+      "name": "DemandeSoldee",
+      "label": "Demande soldée",
+      "description": "La livraison d'une demande est complète : la dépense peut être liquidée.",
+      "version": 1,
+      "entity": "achats:DemandeAchat",
+      "payload": {
+        "objet": {
+          "type": "text",
+          "from": "objet"
+        },
+        "commande": {
+          "type": "text",
+          "from": "referenceCommande"
+        },
+        "fournisseur": {
+          "type": "text",
+          "from": "fournisseur",
+          "description": "Code du fournisseur"
+        },
+        "montant": {
+          "type": "amount",
+          "from": "total",
+          "required": true
+        }
+      },
+      "lifecycle": null,
+      "exported": true,
+      "external": true
+    },
+    "achats:ReceptionEnregistree": {
+      "module": "achats",
+      "name": "ReceptionEnregistree",
+      "label": "Réception enregistrée",
+      "version": 1,
+      "entity": "achats:Reception",
+      "payload": {
+        "numeroBon": {
+          "type": "text",
+          "from": "numeroBon",
+          "required": true
+        },
+        "demande": {
+          "type": "text",
+          "from": "demande",
+          "required": true,
+          "description": "Identifiant de la demande livrée"
+        },
+        "complete": {
+          "type": "boolean",
+          "from": "complete"
+        }
+      },
+      "lifecycle": {
+        "on": "created"
+      },
+      "exported": false,
+      "external": false
+    },
+    "achats:FournisseurModifie": {
+      "module": "achats",
+      "name": "FournisseurModifie",
+      "label": "Activité d'un fournisseur modifiée",
+      "version": 1,
+      "entity": "achats:Fournisseur",
+      "payload": {
+        "code": {
+          "type": "text",
+          "from": "code",
+          "required": true
+        },
+        "raisonSociale": {
+          "type": "text",
+          "from": "raisonSociale"
+        },
+        "actif": {
+          "type": "boolean",
+          "from": "actif"
+        }
+      },
+      "lifecycle": {
+        "on": "updated",
+        "fields": [
+          "actif"
+        ]
+      },
+      "exported": false,
+      "external": false
+    },
+    "budget:EngagementCree": {
+      "module": "budget",
+      "name": "EngagementCree",
+      "label": "Engagement créé",
+      "description": "Un montant vient d'être engagé sur une ligne budgétaire.",
+      "version": 1,
+      "entity": "budget:Engagement",
+      "payload": {
+        "objet": {
+          "type": "text",
+          "from": "objet"
+        },
+        "ligne": {
+          "type": "text",
+          "from": "ligne.code",
+          "required": true
+        },
+        "montant": {
+          "type": "amount",
+          "from": "montant",
+          "required": true
+        },
+        "disponible": {
+          "type": "amount",
+          "from": "ligne.disponible",
+          "description": "Disponible de la ligne après l'engagement"
+        }
+      },
+      "lifecycle": {
+        "on": "created"
+      },
+      "exported": true,
+      "external": false
+    },
+    "rh-socle:AgentParti": {
+      "module": "rh-socle",
+      "name": "AgentParti",
+      "label": "Agent parti",
+      "description": "Un agent a quitté l'organisation.",
+      "version": 1,
+      "entity": "rh-socle:Agent",
+      "payload": {
+        "matricule": {
+          "type": "text",
+          "from": "matricule",
+          "required": true
+        },
+        "structure": {
+          "type": "text",
+          "from": "structure.code"
+        }
+      },
+      "lifecycle": {
+        "on": "deleted"
+      },
+      "exported": true,
+      "external": false
+    }
+  },
+  "subscriptions": [
+    {
+      "id": "achats:prevenir-acheteurs",
+      "module": "achats",
+      "feature": "achats:traiter-commandes",
+      "label": "Prévenir les acheteurs qu'une demande est à commander",
+      "event": "achats:DemandeApprouvee",
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "achats:acheteur"
+          },
+          "template": "achats:demande-a-commander"
+        }
+      }
+    },
+    {
+      "id": "achats:signaler-fournisseur-inactif",
+      "module": "achats",
+      "feature": "achats:traiter-commandes",
+      "label": "Signaler aux acheteurs qu'un fournisseur n'est plus actif",
+      "event": "achats:FournisseurModifie",
+      "when": {
+        "==": [
+          {
+            "var": "actif"
+          },
+          false
+        ]
+      },
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "achats:acheteur"
+          },
+          "template": "achats:fournisseur-desactive"
+        }
+      }
+    },
+    {
+      "id": "achats:solder-a-reception",
+      "module": "achats",
+      "feature": "achats:receptionner",
+      "label": "Solder la demande quand la livraison est complète",
+      "event": "achats:ReceptionEnregistree",
+      "when": {
+        "var": "complete"
+      },
+      "reaction": {
+        "callApi": "achats:solder-demande"
+      }
+    },
+    {
+      "id": "budget:engager-budget",
+      "module": "budget",
+      "feature": "budget:suivre-budget",
+      "label": "Engager le budget d'une demande approuvée",
+      "event": "achats:DemandeApprouvee",
+      "reaction": {
+        "toImplement": true,
+        "element": "budget:subscriptions.engager-budget",
+        "description": "Créer un engagement du montant de la demande approuvée (même objet, lié à la demande quand l'événement la désigne) sur la ligne budgétaire de l'exercice ouvert dont les dates contiennent aujourd'hui, pour la catégorie de la demande et la structure du demandeur. Si cette structure n'a pas de ligne pour la catégorie, prendre la ligne de la structure parente la plus proche qui en a une. Une demande qui a déjà un engagement n'est pas engagée une seconde fois. Sans exercice ouvert ou sans ligne budgétaire, l'engagement est impossible : la réaction échoue."
+      }
+    },
+    {
+      "id": "budget:alerter-gros-engagement",
+      "module": "budget",
+      "feature": "budget:suivre-budget",
+      "label": "Ouvrir une alerte pour les engagements de 5 000 000 F CFA et plus",
+      "event": "achats:DemandeApprouvee",
+      "when": {
+        ">=": [
+          {
+            "var": "montant"
+          },
+          5000000
+        ]
+      },
+      "reaction": {
+        "create": {
+          "entity": "budget:AlerteBudgetaire",
+          "set": {
+            "objet": {
+              "var": "objet"
+            },
+            "montant": {
+              "var": "montant"
+            },
+            "structure": {
+              "var": "structure"
+            },
+            "categorie": {
+              "var": "categorie"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "budget:signaler-depassement",
+      "module": "budget",
+      "feature": "budget:suivre-budget",
+      "label": "Prévenir les gestionnaires quand une ligne passe en dépassement",
+      "event": "budget:EngagementCree",
+      "when": {
+        "<": [
+          {
+            "var": "disponible"
+          },
+          0
+        ]
+      },
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "budget:gestionnaire"
+          },
+          "template": "budget:budget-depasse"
+        }
+      }
+    }
+  ],
+  "notifications": {
+    "approval-requested": {
+      "id": "approval-requested",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Demande d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre décision est attendue : {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} »."
+    },
+    "approval-reminder": {
+      "id": "approval-reminder",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Relance d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Relance : votre décision est attendue pour {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    },
+    "achats:demande-approuvee": {
+      "module": "achats",
+      "id": "demande-approuvee",
+      "label": "Demande approuvée",
+      "entity": "achats:DemandeAchat",
+      "event": null,
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre demande « {{objet}} » est approuvée",
+      "body": "Montant : {{total}} F CFA. Elle est transmise au service des achats.",
+      "screen": "achats:demande-detail"
+    },
+    "achats:demande-refusee": {
+      "module": "achats",
+      "id": "demande-refusee",
+      "label": "Demande refusée",
+      "entity": "achats:DemandeAchat",
+      "event": null,
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre demande « {{objet}} » est refusée",
+      "body": "Motif : {{motifRefus}}. Vous pouvez la corriger et la soumettre de nouveau.",
+      "screen": "achats:demande-detail"
+    },
+    "achats:demande-commandee": {
+      "module": "achats",
+      "id": "demande-commandee",
+      "label": "Commande passée",
+      "entity": "achats:DemandeAchat",
+      "event": null,
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{objet}} » est commandée",
+      "body": "Bon de commande {{referenceCommande}} chez {{fournisseur.raisonSociale}} ; livraison prévue le {{livraisonPrevue}}.",
+      "screen": "achats:demande-detail"
+    },
+    "achats:demande-recue": {
+      "module": "achats",
+      "id": "demande-recue",
+      "label": "Livraison complète",
+      "entity": "achats:DemandeAchat",
+      "event": null,
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "La livraison de « {{objet}} » est complète",
+      "body": "Statut de la demande : {{statut}}.",
+      "screen": "achats:demande-detail"
+    },
+    "achats:demande-a-commander": {
+      "module": "achats",
+      "id": "demande-a-commander",
+      "label": "Demande à commander",
+      "entity": null,
+      "event": "achats:DemandeApprouvee",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "À commander : {{objet}}",
+      "body": "{{montant}} F CFA, catégorie {{categorie}}, demandée par {{demandeur}} ({{structure}}).",
+      "screen": "achats:commande-list"
+    },
+    "achats:fournisseur-desactive": {
+      "module": "achats",
+      "id": "fournisseur-desactive",
+      "label": "Fournisseur désactivé",
+      "entity": null,
+      "event": "achats:FournisseurModifie",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Le fournisseur {{raisonSociale}} n'est plus actif",
+      "body": "Code {{code}} : il ne peut plus être retenu pour une commande.",
+      "screen": "achats:fournisseur-list"
+    },
+    "budget:budget-depasse": {
+      "module": "budget",
+      "id": "budget-depasse",
+      "label": "Ligne budgétaire dépassée",
+      "entity": null,
+      "event": "budget:EngagementCree",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Dépassement de la ligne {{ligne}}",
+      "body": "L'engagement « {{objet}} » de {{montant}} F CFA porte le disponible à {{disponible}} F CFA.",
+      "screen": "budget:ligne-budgetaire-list"
+    }
+  },
+  "elements": [],
+  "seed": [
+    {
+      "entity": "achats:UniteMesure",
+      "rows": [
+        {
+          "code": "U",
+          "libelle": "Unité"
+        },
+        {
+          "code": "LOT",
+          "libelle": "Lot"
+        },
+        {
+          "code": "H",
+          "libelle": "Heure"
+        },
+        {
+          "code": "J",
+          "libelle": "Jour"
+        },
+        {
+          "code": "M",
+          "libelle": "Mètre"
+        },
+        {
+          "code": "KG",
+          "libelle": "Kilogramme"
+        }
+      ]
+    }
+  ],
+  "toImplement": [
+    {
+      "element": "achats:entities.DemandeAchat.attributes.joursOuvresAvantBesoin",
+      "module": "achats",
+      "kind": "computed",
+      "usage": "computation",
+      "entity": "achats:DemandeAchat",
+      "description": "Nombre de jours ouvrés (du lundi au vendredi) entre aujourd'hui et la date du besoin : aujourd'hui ne compte pas, la date du besoin compte si elle est ouvrée. Zéro si la date du besoin est aujourd'hui ou passée ; vide si elle n'est pas renseignée."
+    },
+    {
+      "element": "achats:roles.responsable.DemandeAchat",
+      "module": "achats",
+      "kind": "roleFilter",
+      "usage": "filter",
+      "entity": "achats:DemandeAchat",
+      "description": "Les demandes des agents de la structure dont l'utilisateur est responsable, et de toutes les structures qui en dépendent, à tous les niveaux. Rien s'il n'est responsable d'aucune structure."
+    },
+    {
+      "element": "achats:rules.lignesSansDoublon",
+      "module": "achats",
+      "kind": "rule",
+      "usage": "validation",
+      "entity": "achats:DemandeAchat",
+      "description": "Deux lignes d'une même demande ne portent pas la même désignation. La comparaison ne tient compte ni de la casse, ni des espaces en début, en fin ou répétés (« Ramette  A4 » et « ramette a4 » sont la même désignation). Une demande sans ligne est valide.",
+      "message": "Deux lignes de la demande portent la même désignation"
+    },
+    {
+      "element": "achats:api.solder-demande",
+      "module": "achats",
+      "kind": "api",
+      "usage": "api",
+      "description": "Solde la demande désignée par son identifiant : si elle est commandée, elle passe à l'état « Reçue » ; dans tout autre état, ou si la demande n'existe pas, rien ne change. Rend l'identifiant reçu, le statut de la demande après l'appel (vide si elle n'existe pas) et « soldee » (vrai si l'appel l'a fait passer à « Reçue »).",
+      "inputs": {
+        "demande": {
+          "type": "text",
+          "required": true,
+          "description": "Identifiant de la demande"
+        }
+      },
+      "outputs": {
+        "demande": {
+          "type": "text",
+          "required": true
+        },
+        "statut": {
+          "type": "text",
+          "description": "Vide si la demande n'existe pas"
+        },
+        "soldee": {
+          "type": "boolean",
+          "required": true
+        }
+      }
+    },
+    {
+      "element": "budget:subscriptions.engager-budget",
+      "module": "budget",
+      "kind": "reaction",
+      "usage": "reaction",
+      "event": "achats:DemandeApprouvee",
+      "description": "Créer un engagement du montant de la demande approuvée (même objet, lié à la demande quand l'événement la désigne) sur la ligne budgétaire de l'exercice ouvert dont les dates contiennent aujourd'hui, pour la catégorie de la demande et la structure du demandeur. Si cette structure n'a pas de ligne pour la catégorie, prendre la ligne de la structure parente la plus proche qui en a une. Une demande qui a déjà un engagement n'est pas engagée une seconde fois. Sans exercice ouvert ou sans ligne budgétaire, l'engagement est impossible : la réaction échoue."
+    },
+    {
+      "element": "rh-socle:rules.managerOf",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "approver",
+      "entity": null,
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "rh-socle:rules.sameStructureAs",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "business-lifecycle:rules.awaitingDecision",
+      "module": "business-lifecycle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow"
+    }
+  ]
+}

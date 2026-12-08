@@ -262,3 +262,77 @@ describe('cas variés : le résumé dit exactement ce qui a changé', () => {
     assert.ok(c.some((x) => x.technique.includes('/roles/gestionnaire/features/0 retiré')));
   });
 });
+
+// Capacités activables (docs/conception-capacites.md, section 9 ; chantier 15, étape 5) : tirées de la
+// différence d'état du manifeste, quelle que soit l'opération.
+describe('comparaison : capacités activées ou désactivées, quelle que soit l\'opération', () => {
+  const salles = () => base;
+  const changementsDe = (espace, operations) => {
+    const { espace: apres, journal } = appliquerOperations(espace, operations);
+    return comparer(espace, apres, { journal });
+  };
+  const manifeste = (changements) => changements.find((c) => c.fichier === 'app.json');
+
+  test('activerCapacite : « capacité « Traitements planifiés » activée », capacités d\'exécution, exploitation et bon en détail', () => {
+    const c = manifeste(changementsDe(salles(), [{ op: 'activerCapacite', capacite: 'planification', module: M, version: '^1.1' }]));
+    assert.equal(c.resume, 'Modification du manifeste du projet : capacité « Traitements planifiés » activée.');
+    assert.deepEqual(c.details, [
+      'Capacité « Traitements planifiés » (planification), au besoin, du catalogue : Exécuter à heure fixe un traitement qui émet un événement.',
+      'Capacités d\'exécution que son usage peut requérir de la cible : timers/1.',
+      'Exploitation : Une seule instance exécute les échéances, ou un verrou partagé.',
+      'Exploitation : L\'horloge des serveurs est à l\'heure : une échéance part à l\'heure dite, dans le fuseau de l\'application.',
+      'Le bon de livraison la reprend dans « Capacités du projet » (état, usages, capacités d\'exécution, et ces phrases d\'exploitation dès qu\'elle est utilisée).',
+    ]);
+    assert.ok(c.technique.includes('/modules/catalog/2 ajouté'));
+  });
+
+  test('ajouterDependance vers une capacité : la même phrase', () => {
+    const c = manifeste(changementsDe(salles(), [{ op: 'ajouterDependance', module: M, dependance: 'planification', version: '^1.1', utilise: ['elementTypes.job'] }]));
+    assert.equal(c.resume, 'Modification du manifeste du projet : capacité « Traitements planifiés » activée.');
+  });
+
+  test('desactiverCapacite du noyau : « désactivée », routes gardées et « Hors du champ » en détail', () => {
+    const c = manifeste(changementsDe(salles(), [{ op: 'desactiverCapacite', capacite: 'notifications' }]));
+    assert.equal(c.resume, 'Modification du manifeste du projet : capacité « Notifications » désactivée.');
+    assert.deepEqual(c.details, [
+      'Capacité « Notifications » (notifications) désactivée : interdite dans le modèle ; l\'application fabriquée garde ses routes (GET /api/notifications ; GET /api/notifications/count ; POST /api/notifications/{id}/read ; la page des notifications du client).',
+      'Le bon de livraison la dit désactivée dans « Capacités du projet » et l\'ajoute à « Hors du champ » : ces routes restent servies, désactiver interdit la capacité dans le modèle sans la retirer de l\'application (décision 9).',
+    ]);
+  });
+
+  test('desactiverCapacite du catalogue : « désactivée » ; la dépendance retirée est dite au descripteur du module', () => {
+    const tous = changementsDe(salles(), [{ op: 'desactiverCapacite', capacite: 'business-lifecycle' }]);
+    assert.equal(manifeste(tous).resume, 'Modification du manifeste du projet : capacité « Cycle de vie et approbations » désactivée.');
+    assert.ok(tous.some((c) => c.resume === 'Modification du descripteur du module « Réservations » : dépendances modifiées.'), JSON.stringify(tous.map((c) => c.resume)));
+  });
+
+  test('capacité activée et autre changement des modules : « modules modifiés » s\'y ajoute ; seule la version : pas de capacité', () => {
+    const c = manifeste(changementsDe(salles(), [
+      { op: 'activerCapacite', capacite: 'planification', version: '^1.1' },
+      { op: 'remplacer', fichier: 'app.json', chemin: '/modules/catalog/0/version', valeur: '^1.5' },
+    ]));
+    assert.equal(c.resume, 'Modification du manifeste du projet : capacité « Traitements planifiés » activée ; modules modifiés.');
+    const v = manifeste(changementsDe(salles(), [{ op: 'remplacer', fichier: 'app.json', chemin: '/modules/catalog/1/version', valeur: '^2.2' }]));
+    assert.equal(v.resume, 'Modification du manifeste du projet : modules modifiés.');
+    assert.equal(v.details, undefined);
+  });
+
+  test('lieu : une activation nomme sa capacité', () => {
+    assert.equal(decrireLieu('app.json', '/activations/files'), 'Manifeste du projet, capacité « Fichiers »');
+    assert.equal(decrireLieu('app.json', '/activations'), 'Manifeste du projet, activations des capacités');
+    assert.equal(decrireLieu('app.json', '/modules/catalog/1', lecteurEspace(base)), 'Manifeste du projet, module du catalogue « business-lifecycle »');
+  });
+
+  test('activation écrite sans changer l\'état (états comparés directement) : dite telle quelle', () => {
+    const e = salles();
+    const apres = { ...e, fichiers: new Map(e.fichiers) };
+    apres.fichiers.set('app.json', { ...e.fichiers.get('app.json'), activations: { aggregates: true } });
+    const c = manifeste(comparer(e, apres));
+    assert.equal(c.resume, 'Modification du manifeste du projet : activation de la capacité « Agrégats » écrite (true), sans changement : activée.');
+    assert.equal(manifeste(comparer(apres, e)).resume, 'Modification du manifeste du projet : activation de la capacité « Agrégats » retirée, sans changement : activée par son niveau.');
+  });
+
+  test('une capacité activée puis désactivée dans la même proposition : aucun changement', () => {
+    assert.deepEqual(changementsDe(salles(), [{ op: 'desactiverCapacite', capacite: 'aggregates' }, { op: 'activerCapacite', capacite: 'aggregates' }]), []);
+  });
+});

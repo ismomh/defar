@@ -16,7 +16,7 @@ import {
   indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude,
 } from './validateur-execution.js';
 import { verifierBesoin } from './validateur-besoin.js';
-import { verifierCapacites, messageTypeInconnu } from './validateur-capacites.js';
+import { verifierCapacites, messageDependanceAbsente, messageTypeInconnu } from './validateur-capacites.js';
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
 import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
 
@@ -240,7 +240,7 @@ class Verification {
       }
       if (!this.modules.has(dep.module)) {
         this.erreur('dependance-absente-du-manifeste', fichier, pointeur('dependsOn', i, 'module'),
-          `« ${dep.module} » n'est pas déclaré dans le manifeste du projet`);
+          `« ${dep.module} » n'est pas déclaré dans le manifeste du projet${messageDependanceAbsente(this.projet, dep.module)}`);
         return;
       }
       if (m.origine === 'catalogue' && !dep.version) {

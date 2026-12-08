@@ -15,6 +15,7 @@ import { chargerCible, cibleDeReference, fichiersDeLIlot } from './cibles.js';
 import { jouerControles } from './controles.js';
 import { bonEnMarkdown } from './bon.js';
 import { decrirePrimitives, variablesDuService } from './bon-primitives.js';
+import { decrireCapacites } from './bon-capacites.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
 import { chargerTableDesTypes } from '../operations-types.js';
@@ -120,12 +121,21 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   // Rang 0 — le modèle est valide.
   const valide = await rang(0, async () => {
     projet = await chargerProjet(dossierProjet, { catalogue });
-    const { valide: ok, anomalies } = verifierProjet(projet);
+    const { valide: ok, anomalies, releve } = verifierProjet(projet);
     const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
     const avertissements = anomalies.filter((a) => a.gravite !== 'erreur');
     bon.application = projet.app ? { name: projet.app.name, label: projet.app.label, version: projet.app.version } : null;
     // Une exigence sans scénario est reprise, avec son verdict, dans la section « Exigences » du bon.
     for (const a of avertissements.filter((x) => x.code !== 'exigence-sans-scenario')) bon.reserves.push(`Avertissement du validateur (${a.code}) — ${a.fichier}${a.chemin ? ` ${a.chemin}` : ''} : ${a.message}`);
+    // Capacités activables (docs/conception-capacites.md, section 10) : le relevé passe au bon. Une notion sans
+    // effet est une réserve, par lieu ; une notion bloquante est une erreur (notion-differee), qui fait échouer le rang.
+    if (projet.app) {
+      const capacites = decrireCapacites({ releve, projet });
+      bon.capacites = capacites.capacites;
+      bon.differees = capacites.differees;
+      bon.reserves.push(...capacites.reserves);
+      bon.horsChamp.push(...capacites.horsChamp);
+    }
     if (!ok) return { ok: false, resume: `${erreurs.length} erreur(s)`, echecs: erreurs.map((a) => `${a.fichier}${a.chemin ? ` ${a.chemin}` : ''} : ${a.message} (${a.code})`) };
     ({ modele, essai } = resoudreProjet(projet));
     const texte = JSON.stringify(modele);

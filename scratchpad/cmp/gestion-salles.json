@@ -1,0 +1,2014 @@
+{
+  "format": "defar-modele/1",
+  "app": {
+    "name": "gestion-salles",
+    "label": "Gestion des salles",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Africa/Dakar",
+      "currency": "XOF"
+    },
+    "designSystem": {
+      "theme": "institutionnel",
+      "primaryColor": "#0B3D6E"
+    },
+    "target": {
+      "generator": "spring-react",
+      "generatorVersion": "1.x",
+      "options": {
+        "basePackage": "org.exemple.salles",
+        "packaging": "jar"
+      }
+    },
+    "auth": {
+      "provider": "keycloak",
+      "user": {
+        "entity": "rh-socle:Agent",
+        "login": "matricule",
+        "email": "email"
+      }
+    }
+  },
+  "modules": {
+    "reservations": {
+      "name": "reservations",
+      "label": "Réservations",
+      "version": "0.1.0",
+      "origin": "local"
+    },
+    "rh-socle": {
+      "name": "rh-socle",
+      "label": "Socle RH",
+      "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
+      "version": "1.4.2",
+      "origin": "catalog"
+    },
+    "business-lifecycle": {
+      "name": "business-lifecycle",
+      "label": "Cycle de vie métier",
+      "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
+      "version": "2.2.0",
+      "origin": "catalog"
+    }
+  },
+  "roles": {
+    "agent": {
+      "name": "agent",
+      "label": "Agent",
+      "includes": [
+        "reservations:demandeur"
+      ]
+    },
+    "gestionnaire-salles": {
+      "name": "gestionnaire-salles",
+      "label": "Gestionnaire des salles",
+      "includes": [
+        "reservations:gestionnaire",
+        "rh-socle:lecteur"
+      ]
+    },
+    "directeur": {
+      "name": "directeur",
+      "label": "Directeur",
+      "includes": [
+        "reservations:directeur"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Réservations",
+      "items": [
+        {
+          "id": "reservations:mes-reservations",
+          "label": "Mes réservations",
+          "icon": "calendar",
+          "category": "Réservations",
+          "screen": "reservations:reservation-list",
+          "feature": "reservations:reserver-salle"
+        },
+        {
+          "id": "reservations:reservations-a-valider",
+          "label": "Réservations à valider",
+          "icon": "check",
+          "category": "Réservations",
+          "screen": "reservations:reservation-validation",
+          "feature": "reservations:valider-reservation"
+        },
+        {
+          "id": "reservations:planning-salles",
+          "label": "Planning des salles",
+          "icon": "calendar",
+          "category": "Réservations",
+          "screen": "reservations:planning-salles",
+          "feature": "reservations:valider-reservation"
+        }
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        {
+          "id": "reservations:salles",
+          "label": "Salles",
+          "icon": "building",
+          "category": "Administration",
+          "screen": "reservations:salle-list",
+          "feature": "reservations:gerer-salles"
+        },
+        {
+          "id": "reservations:types-salle",
+          "label": "Types de salle",
+          "icon": "menu",
+          "category": "Administration",
+          "screen": "reservations:type-salle-list",
+          "feature": "reservations:gerer-salles"
+        },
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ]
+    }
+  ],
+  "enums": {
+    "reservations:StatutReservation": {
+      "label": "Statut d'une réservation",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "REJETEE",
+          "label": "Rejetée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "reservations:TypeSalle": {
+      "module": "reservations",
+      "name": "TypeSalle",
+      "label": {
+        "singular": "Type de salle",
+        "plural": "Types de salle"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 100
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "reservations:Salle": {
+      "module": "reservations",
+      "name": "Salle",
+      "label": {
+        "singular": "Salle",
+        "plural": "Salles"
+      },
+      "description": "Salle de réunion réservable.",
+      "display": "nom",
+      "key": "nom",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "nom": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nom",
+          "label": "Nom",
+          "required": true,
+          "unique": true,
+          "maxLength": 100
+        },
+        "type": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "reservations:TypeSalle",
+          "reference": true,
+          "name": "type",
+          "label": "Type",
+          "required": true
+        },
+        "capacite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "capacite",
+          "label": "Capacité",
+          "required": true,
+          "min": 1
+        },
+        "localisation": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "localisation",
+          "label": "Localisation",
+          "multiline": true
+        },
+        "photo": {
+          "kind": "attribute",
+          "type": "image",
+          "name": "photo",
+          "label": "Photo",
+          "accept": [
+            "image/png",
+            "image/jpeg"
+          ],
+          "maxSize": "2MB"
+        },
+        "active": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "active",
+          "label": "Active",
+          "default": true
+        },
+        "reservations": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "reservations:Reservation",
+          "name": "reservations",
+          "label": "Reservations",
+          "inverse": "salle"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "reservations:Reservation": {
+      "module": "reservations",
+      "name": "Reservation",
+      "label": {
+        "singular": "Réservation",
+        "plural": "Réservations"
+      },
+      "display": "objet",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200
+        },
+        "debut": {
+          "kind": "attribute",
+          "type": "datetime",
+          "name": "debut",
+          "label": "Début",
+          "required": true,
+          "notInPast": true
+        },
+        "fin": {
+          "kind": "attribute",
+          "type": "datetime",
+          "name": "fin",
+          "label": "Fin",
+          "required": true
+        },
+        "participants": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "participants",
+          "label": "Participants",
+          "min": 1
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "reservations:StatutReservation",
+          "state": true
+        },
+        "commentaire": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "commentaire",
+          "label": "Commentaire",
+          "multiline": true,
+          "maxLength": 1000
+        },
+        "duree": {
+          "kind": "attribute",
+          "type": "decimal",
+          "name": "duree",
+          "label": "Durée (heures)",
+          "computed": {
+            "expr": {
+              "hoursBetween": [
+                {
+                  "var": "debut"
+                },
+                {
+                  "var": "fin"
+                }
+              ]
+            },
+            "description": "Durée en heures entre début et fin"
+          }
+        },
+        "salle": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "reservations:Salle",
+          "name": "salle",
+          "label": "Salle",
+          "required": true,
+          "inverse": "reservations"
+        },
+        "demandeur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "demandeur",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        }
+      },
+      "constraints": [
+        {
+          "rule": "after",
+          "field": "fin",
+          "than": "debut",
+          "message": "La fin doit être après le début"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "commentaire",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REJETEE"
+            ]
+          },
+          "message": "Un commentaire est obligatoire en cas de rejet"
+        }
+      ],
+      "validations": [
+        "reservations:pasDeChevauchement"
+      ],
+      "workflows": [
+        "reservations:reserver-salle/workflow"
+      ]
+    },
+    "rh-socle:Structure": {
+      "module": "rh-socle",
+      "name": "Structure",
+      "label": {
+        "singular": "Structure",
+        "plural": "Structures"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 200
+        },
+        "parent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "parent",
+          "label": "Parent"
+        },
+        "responsable": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "responsable",
+          "label": "Responsable"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Agent": {
+      "module": "rh-socle",
+      "name": "Agent",
+      "label": {
+        "singular": "Agent",
+        "plural": "Agents"
+      },
+      "display": "nomComplet",
+      "key": "matricule",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "matricule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "matricule",
+          "label": "Matricule",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "nomComplet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nomComplet",
+          "label": "Nom complet",
+          "required": true,
+          "maxLength": 200
+        },
+        "email": {
+          "kind": "attribute",
+          "type": "email",
+          "name": "email",
+          "label": "Adresse électronique"
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {
+    "currentUser": {
+      "name": "currentUser",
+      "platform": true,
+      "usage": "filter",
+      "description": "Le champ désigne l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation de l'entité qui désigne un agent"
+        }
+      },
+      "kind": "platform"
+    },
+    "roleMembers": {
+      "name": "roleMembers",
+      "platform": true,
+      "usage": "approver",
+      "description": "Les utilisateurs qui ont un rôle du module.",
+      "params": {
+        "role": {
+          "required": true,
+          "description": "Rôle du module"
+        }
+      },
+      "kind": "platform"
+    },
+    "reservations:capaciteMax": {
+      "module": "reservations",
+      "name": "capaciteMax",
+      "feature": "reservations:reserver-salle",
+      "usage": "condition",
+      "entity": "reservations:Reservation",
+      "label": "Capacité de la salle respectée",
+      "message": "Le nombre de participants dépasse la capacité de la salle",
+      "kind": "expr",
+      "expr": {
+        "<=": [
+          {
+            "var": "participants"
+          },
+          {
+            "var": "salle.capacite"
+          }
+        ]
+      }
+    },
+    "reservations:pasDeChevauchement": {
+      "module": "reservations",
+      "name": "pasDeChevauchement",
+      "feature": "reservations:reserver-salle",
+      "usage": "validation",
+      "entity": "reservations:Reservation",
+      "label": "Pas de double réservation",
+      "description": "Une salle ne peut pas être réservée deux fois sur des créneaux qui se chevauchent. Deux créneaux qui se suivent (l'un finit quand l'autre commence) ne se chevauchent pas. Les réservations rejetées ou annulées ne comptent pas ; les brouillons comptent.",
+      "message": "La salle est déjà réservée sur ce créneau",
+      "kind": "toImplement",
+      "element": "reservations:rules.pasDeChevauchement"
+    },
+    "reservations:chefDuDemandeur": {
+      "module": "reservations",
+      "name": "chefDuDemandeur",
+      "feature": "reservations:reserver-salle",
+      "usage": "approver",
+      "entity": "reservations:Reservation",
+      "label": "Chef de service du demandeur",
+      "kind": "call",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "reservations:mesReservations": {
+      "module": "reservations",
+      "name": "mesReservations",
+      "feature": "reservations:reserver-salle",
+      "usage": "filter",
+      "entity": "reservations:Reservation",
+      "label": "Mes réservations",
+      "kind": "call",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "reservations:aTraiter": {
+      "module": "reservations",
+      "name": "aTraiter",
+      "feature": "reservations:valider-reservation",
+      "usage": "filter",
+      "entity": "reservations:Reservation",
+      "label": "Réservations qui attendent ma décision",
+      "kind": "call",
+      "rule": "business-lifecycle:awaitingDecision",
+      "with": {}
+    },
+    "reservations:validees": {
+      "module": "reservations",
+      "name": "validees",
+      "feature": "reservations:valider-reservation",
+      "usage": "filter",
+      "entity": "reservations:Reservation",
+      "label": "Réservations validées",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "VALIDEE"
+        ]
+      }
+    },
+    "reservations:reservationsPlanifiees": {
+      "module": "reservations",
+      "name": "reservationsPlanifiees",
+      "feature": "reservations:valider-reservation",
+      "usage": "filter",
+      "entity": "reservations:Reservation",
+      "label": "Réservations soumises ou validées",
+      "kind": "expr",
+      "expr": {
+        "in": [
+          {
+            "var": "statut"
+          },
+          [
+            "SOUMISE",
+            "VALIDEE"
+          ]
+        ]
+      }
+    },
+    "rh-socle:managerOf": {
+      "module": "rh-socle",
+      "name": "managerOf",
+      "feature": "rh-socle:structures",
+      "usage": "approver",
+      "entity": null,
+      "label": "Responsable hiérarchique",
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.managerOf"
+    },
+    "rh-socle:sameStructureAs": {
+      "module": "rh-socle",
+      "name": "sameStructureAs",
+      "feature": "rh-socle:structures",
+      "usage": "filter",
+      "entity": null,
+      "label": "Même structure que l'utilisateur connecté",
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.sameStructureAs"
+    },
+    "business-lifecycle:awaitingDecision": {
+      "module": "business-lifecycle",
+      "name": "awaitingDecision",
+      "feature": "business-lifecycle:approbations",
+      "usage": "filter",
+      "entity": null,
+      "label": "En attente de ma décision",
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow",
+      "kind": "toImplement",
+      "element": "business-lifecycle:rules.awaitingDecision"
+    }
+  },
+  "moduleRoles": {
+    "reservations:demandeur": {
+      "module": "reservations",
+      "name": "demandeur",
+      "label": "Demandeur",
+      "description": "Agent qui réserve des salles pour ses réunions.",
+      "features": [
+        "reservations:reserver-salle"
+      ],
+      "entities": {
+        "reservations:Reservation": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": {
+            "rule": "currentUser",
+            "with": {
+              "field": "demandeur"
+            }
+          }
+        },
+        "reservations:Salle": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "reservations:TypeSalle": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "reservations:gestionnaire": {
+      "module": "reservations",
+      "name": "gestionnaire",
+      "label": "Gestionnaire des salles",
+      "description": "Confirme les réservations et administre les salles.",
+      "features": [
+        "reservations:reserver-salle",
+        "reservations:valider-reservation",
+        "reservations:gerer-salles"
+      ],
+      "entities": {
+        "reservations:Reservation": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "reservations:Salle": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "reservations:TypeSalle": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "reservations:directeur": {
+      "module": "reservations",
+      "name": "directeur",
+      "label": "Directeur",
+      "description": "Approuve les réservations de plus de 50 participants.",
+      "features": [
+        "reservations:valider-reservation"
+      ],
+      "entities": {
+        "reservations:Reservation": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "reservations:Salle": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "reservations:TypeSalle": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:lecteur": {
+      "module": "rh-socle",
+      "name": "lecteur",
+      "label": "Lecteur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "email": "none"
+          },
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:administrateur": {
+      "module": "rh-socle",
+      "name": "administrateur",
+      "label": "Administrateur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures",
+        "rh-socle:agent-carriere"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    }
+  },
+  "features": {
+    "reservations:reserver-salle": {
+      "module": "reservations",
+      "name": "reserver-salle",
+      "label": "Réserver une salle",
+      "description": "Créer une réservation, la soumettre et suivre ses demandes.",
+      "screens": [
+        "reservations:reservation-detail",
+        "reservations:reservation-list"
+      ],
+      "menu": [
+        {
+          "id": "reservations:mes-reservations",
+          "label": "Mes réservations",
+          "icon": "calendar",
+          "category": "Réservations",
+          "screen": "reservations:reservation-list",
+          "feature": "reservations:reserver-salle"
+        }
+      ],
+      "api": [
+        {
+          "id": "reservations:creer-reservation",
+          "label": "Créer une réservation",
+          "operation": "create",
+          "entity": "reservations:Reservation",
+          "fields": [
+            "objet",
+            "salle",
+            "debut",
+            "fin",
+            "participants"
+          ],
+          "visibility": "internal"
+        },
+        {
+          "id": "reservations:soumettre-reservation",
+          "operation": "transition",
+          "entity": "reservations:Reservation",
+          "transition": "soumettre",
+          "visibility": "internal"
+        }
+      ]
+    },
+    "reservations:valider-reservation": {
+      "module": "reservations",
+      "name": "valider-reservation",
+      "label": "Valider une réservation",
+      "description": "Examiner les réservations soumises, les valider ou les rejeter.",
+      "screens": [
+        "reservations:planning-salles",
+        "reservations:reservation-validation"
+      ],
+      "menu": [
+        {
+          "id": "reservations:reservations-a-valider",
+          "label": "Réservations à valider",
+          "icon": "check",
+          "category": "Réservations",
+          "screen": "reservations:reservation-validation",
+          "feature": "reservations:valider-reservation"
+        },
+        {
+          "id": "reservations:planning-salles",
+          "label": "Planning des salles",
+          "icon": "calendar",
+          "category": "Réservations",
+          "screen": "reservations:planning-salles",
+          "feature": "reservations:valider-reservation"
+        }
+      ],
+      "api": [
+        {
+          "id": "reservations:reservations-validees",
+          "label": "Réservations validées",
+          "description": "Planning des salles pour le service logistique d'un prestataire.",
+          "operation": "list",
+          "entity": "reservations:Reservation",
+          "fields": [
+            "objet",
+            "salle",
+            "debut",
+            "fin",
+            "participants"
+          ],
+          "filter": "reservations:validees",
+          "sort": [
+            "debut"
+          ],
+          "visibility": "external",
+          "version": 1,
+          "auth": "oauth2"
+        }
+      ]
+    },
+    "reservations:gerer-salles": {
+      "module": "reservations",
+      "name": "gerer-salles",
+      "label": "Gérer les salles",
+      "description": "Administrer les salles et la liste de référence des types de salle.",
+      "screens": [
+        "reservations:salle-detail",
+        "reservations:salle-list",
+        "reservations:type-salle-list"
+      ],
+      "menu": [
+        {
+          "id": "reservations:salles",
+          "label": "Salles",
+          "icon": "building",
+          "category": "Administration",
+          "screen": "reservations:salle-list",
+          "feature": "reservations:gerer-salles"
+        },
+        {
+          "id": "reservations:types-salle",
+          "label": "Types de salle",
+          "icon": "menu",
+          "category": "Administration",
+          "screen": "reservations:type-salle-list",
+          "feature": "reservations:gerer-salles"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:consulter-agents": {
+      "module": "rh-socle",
+      "name": "consulter-agents",
+      "label": "Consulter les agents",
+      "screens": [
+        "rh-socle:agent-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:structures": {
+      "module": "rh-socle",
+      "name": "structures",
+      "label": "Structures",
+      "screens": [
+        "rh-socle:structure-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:agent-carriere": {
+      "module": "rh-socle",
+      "name": "agent-carriere",
+      "label": "Carrière d'un agent",
+      "screens": [],
+      "menu": [],
+      "api": []
+    },
+    "business-lifecycle:approbations": {
+      "module": "business-lifecycle",
+      "name": "approbations",
+      "label": "Approbations",
+      "description": "Règles fournies par le moteur de workflow sur les décisions d'approbation en attente.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    }
+  },
+  "screens": {
+    "reservations:reservation-detail": {
+      "module": "reservations",
+      "feature": "reservations:reserver-salle",
+      "id": "reservation-detail",
+      "title": "Réservation",
+      "template": "form",
+      "entity": "reservations:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Réservation",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tabs": {
+            "content": [
+              {
+                "tab": {
+                  "label": "Général",
+                  "active": true,
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "objet"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "salle"
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "debut"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "fin"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "duree"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "demandeur"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "tab": {
+                  "label": "Participants",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "participants",
+                        "hint": "Ne doit pas dépasser la capacité de la salle"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "commentaire"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              },
+              {
+                "button": {
+                  "danger": true,
+                  "content": "Rejeter",
+                  "transition": "rejeter"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Valider",
+                  "transition": "valider"
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Annuler la réservation",
+                  "transition": "annuler"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "reservations:reservation-list": {
+      "module": "reservations",
+      "feature": "reservations:reserver-salle",
+      "id": "reservation-list",
+      "title": "Mes réservations",
+      "template": "list",
+      "entity": "reservations:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Mes réservations",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle réservation",
+                  "operation": "create",
+                  "screen": "reservations:reservation-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "salle",
+              "debut",
+              "fin",
+              "statut"
+            ],
+            "filter": "reservations:mesReservations",
+            "sort": [
+              "-debut"
+            ],
+            "search": [
+              "objet"
+            ],
+            "filters": [
+              "statut",
+              "salle"
+            ],
+            "screen": "reservations:reservation-detail",
+            "paged": true,
+            "empty": "Aucune réservation"
+          }
+        }
+      ]
+    },
+    "reservations:planning-salles": {
+      "module": "reservations",
+      "feature": "reservations:valider-reservation",
+      "id": "planning-salles",
+      "title": "Planning des salles",
+      "template": "calendar",
+      "entity": "reservations:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Planning des salles",
+            "subtitle": "Réservations soumises ou validées, salle par salle"
+          }
+        },
+        {
+          "calendar": {
+            "id": "planning",
+            "label": "Planning des salles",
+            "from": "debut",
+            "to": "fin",
+            "lane": "salle",
+            "color": "statut",
+            "filter": "reservations:reservationsPlanifiees",
+            "filters": [
+              "salle",
+              "statut"
+            ],
+            "screen": "reservations:reservation-detail",
+            "view": "week",
+            "empty": "Aucune réservation sur la période"
+          }
+        }
+      ]
+    },
+    "reservations:reservation-validation": {
+      "module": "reservations",
+      "feature": "reservations:valider-reservation",
+      "id": "reservation-validation",
+      "title": "Réservations à valider",
+      "template": "masterDetail",
+      "entity": "reservations:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Réservations à valider",
+            "subtitle": "Les réservations qui attendent votre décision"
+          }
+        },
+        {
+          "columns": {
+            "cols": 2,
+            "content": [
+              {
+                "table": {
+                  "bind": [
+                    "objet",
+                    "salle.nom",
+                    "debut",
+                    "demandeur.nomComplet"
+                  ],
+                  "filter": "reservations:aTraiter",
+                  "sort": [
+                    "debut"
+                  ],
+                  "selectable": true,
+                  "empty": "Aucune réservation à valider"
+                }
+              },
+              {
+                "card": {
+                  "title": "Détail",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "objet"
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "debut"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "fin"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "participants"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "commentaire",
+                        "hint": "Obligatoire en cas de rejet"
+                      }
+                    }
+                  ],
+                  "slots": {
+                    "footer": [
+                      {
+                        "button": {
+                          "danger": true,
+                          "content": "Rejeter",
+                          "transition": "rejeter"
+                        }
+                      },
+                      {
+                        "button": {
+                          "primary": true,
+                          "content": "Valider",
+                          "transition": "valider"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "reservations:salle-detail": {
+      "module": "reservations",
+      "feature": "reservations:gerer-salles",
+      "id": "salle-detail",
+      "title": "Salle",
+      "template": "form",
+      "entity": "reservations:Salle",
+      "content": [
+        {
+          "heading": {
+            "title": "Salle"
+          }
+        },
+        {
+          "columns": {
+            "cols": 2,
+            "content": [
+              {
+                "card": {
+                  "title": "Identité",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "nom"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "type"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "capacite"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "active"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "card": {
+                  "title": "Emplacement",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "localisation"
+                      }
+                    },
+                    {
+                      "field": {
+                        "bind": "photo"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "reservations:salle-list": {
+      "module": "reservations",
+      "feature": "reservations:gerer-salles",
+      "id": "salle-list",
+      "title": "Salles",
+      "template": "list",
+      "entity": "reservations:Salle",
+      "content": [
+        {
+          "heading": {
+            "title": "Salles",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Ajouter une salle",
+                  "operation": "create",
+                  "screen": "reservations:salle-detail"
+                }
+              },
+              {
+                "button": {
+                  "ghost": true,
+                  "icon": "download",
+                  "content": "Exporter",
+                  "operation": "export"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "nom",
+              "type",
+              "capacite",
+              "active"
+            ],
+            "sort": [
+              "nom"
+            ],
+            "search": [
+              "nom",
+              "localisation"
+            ],
+            "filters": [
+              "type",
+              "active"
+            ],
+            "screen": "reservations:salle-detail",
+            "paged": true
+          }
+        }
+      ]
+    },
+    "reservations:type-salle-list": {
+      "module": "reservations",
+      "feature": "reservations:gerer-salles",
+      "id": "type-salle-list",
+      "title": "Types de salle",
+      "template": "list",
+      "entity": "reservations:TypeSalle",
+      "content": [
+        {
+          "heading": {
+            "title": "Types de salle",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Ajouter",
+                  "operation": "create"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle"
+            ],
+            "sort": [
+              "libelle"
+            ]
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:consulter-agents",
+      "id": "agent-list",
+      "title": "Agents",
+      "template": "list",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Agents"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "matricule",
+              "nomComplet",
+              "structure.libelle"
+            ],
+            "paged": true
+          }
+        }
+      ]
+    },
+    "rh-socle:structure-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:structures",
+      "id": "structure-list",
+      "title": "Structures",
+      "template": "list",
+      "entity": "rh-socle:Structure",
+      "content": [
+        {
+          "heading": {
+            "title": "Structures"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle",
+              "parent",
+              "responsable"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "workflows": [
+    {
+      "id": "reservations:reserver-salle/workflow",
+      "module": "reservations",
+      "feature": "reservations:reserver-salle",
+      "label": "Cycle de vie d'une réservation",
+      "entity": "reservations:Reservation",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "REJETEE",
+        "ANNULEE"
+      ],
+      "editableStates": [
+        "BROUILLON"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "roles": [
+            "reservations:demandeur"
+          ],
+          "when": {
+            "rule": "reservations:capaciteMax"
+          },
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "roles": [],
+          "requires": [],
+          "approval": "circuit-validation",
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "reservations:reservation-validee"
+              }
+            },
+            {
+              "emit": "reservations:ReservationValidee"
+            }
+          ]
+        },
+        {
+          "id": "rejeter",
+          "label": "Rejeter",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REJETEE",
+          "roles": [
+            "reservations:gestionnaire"
+          ],
+          "requires": [
+            "commentaire"
+          ],
+          "approval": null,
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "reservations:reservation-rejetee"
+              }
+            }
+          ]
+        },
+        {
+          "id": "annuler",
+          "label": "Annuler",
+          "from": [
+            "SOUMISE",
+            "VALIDEE"
+          ],
+          "to": "ANNULEE",
+          "roles": [
+            "reservations:demandeur",
+            "reservations:gestionnaire"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        }
+      ],
+      "approvals": {
+        "circuit-validation": {
+          "id": "circuit-validation",
+          "label": "Validation d'une réservation",
+          "mode": "sequential",
+          "quorum": "all",
+          "onReject": "rejeter",
+          "onNoApprover": "skip",
+          "allowSelfApproval": false,
+          "steps": [
+            {
+              "label": "Chef de service",
+              "approver": {
+                "rule": "reservations:chefDuDemandeur",
+                "with": {}
+              },
+              "timeout": "P2D",
+              "onTimeout": "remind"
+            },
+            {
+              "label": "Gestionnaire des salles",
+              "approver": {
+                "role": "reservations:gestionnaire"
+              }
+            },
+            {
+              "label": "Directeur",
+              "approver": {
+                "role": "reservations:directeur"
+              },
+              "when": {
+                ">": [
+                  {
+                    "var": "participants"
+                  },
+                  50
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "events": {
+    "reservations:ReservationValidee": {
+      "module": "reservations",
+      "name": "ReservationValidee",
+      "label": "Réservation validée",
+      "description": "Une réservation a franchi le circuit de validation.",
+      "version": 1,
+      "entity": "reservations:Reservation",
+      "payload": {
+        "objet": {
+          "type": "text",
+          "from": "objet"
+        },
+        "salle": {
+          "type": "text",
+          "from": "salle.nom"
+        },
+        "debut": {
+          "type": "datetime",
+          "from": "debut",
+          "required": true
+        },
+        "fin": {
+          "type": "datetime",
+          "from": "fin",
+          "required": true
+        },
+        "participants": {
+          "type": "integer",
+          "from": "participants"
+        }
+      },
+      "lifecycle": null,
+      "exported": true,
+      "external": false,
+      "delivery": {
+        "orderedByEntity": true,
+        "retries": 5,
+        "deadLetter": true
+      }
+    },
+    "rh-socle:AgentParti": {
+      "module": "rh-socle",
+      "name": "AgentParti",
+      "label": "Agent parti",
+      "description": "Un agent a quitté l'organisation.",
+      "version": 1,
+      "entity": "rh-socle:Agent",
+      "payload": {
+        "matricule": {
+          "type": "text",
+          "from": "matricule",
+          "required": true
+        },
+        "structure": {
+          "type": "text",
+          "from": "structure.code"
+        }
+      },
+      "lifecycle": {
+        "on": "deleted"
+      },
+      "exported": true,
+      "external": false
+    }
+  },
+  "subscriptions": [
+    {
+      "id": "reservations:liberer-salles-agent-parti",
+      "module": "reservations",
+      "feature": "reservations:reserver-salle",
+      "label": "Libérer les salles d'un agent qui quitte l'organisation",
+      "event": "rh-socle:AgentParti",
+      "reaction": {
+        "toImplement": true,
+        "element": "reservations:subscriptions.liberer-salles-agent-parti",
+        "description": "Annuler les réservations soumises ou validées dont l'agent est le demandeur et qui n'ont pas encore commencé, et supprimer ses brouillons. Les réservations déjà commencées ou closes ne changent pas."
+      }
+    },
+    {
+      "id": "reservations:preparer-salle",
+      "module": "reservations",
+      "feature": "reservations:gerer-salles",
+      "label": "Prévenir les gestionnaires pour préparer la salle",
+      "event": "reservations:ReservationValidee",
+      "when": {
+        ">": [
+          {
+            "var": "participants"
+          },
+          20
+        ]
+      },
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "reservations:gestionnaire"
+          },
+          "template": "reservations:preparer-salle"
+        }
+      }
+    }
+  ],
+  "notifications": {
+    "approval-requested": {
+      "id": "approval-requested",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Demande d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre décision est attendue : {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} »."
+    },
+    "approval-reminder": {
+      "id": "approval-reminder",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Relance d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Relance : votre décision est attendue pour {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    },
+    "reservations:reservation-validee": {
+      "module": "reservations",
+      "id": "reservation-validee",
+      "label": "Réservation validée",
+      "entity": "reservations:Reservation",
+      "event": null,
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre réservation « {{objet}} » est validée",
+      "body": "La salle {{salle.nom}} vous est réservée du {{debut}} au {{fin}}.",
+      "screen": "reservations:reservation-detail"
+    },
+    "reservations:reservation-rejetee": {
+      "module": "reservations",
+      "id": "reservation-rejetee",
+      "label": "Réservation rejetée",
+      "entity": "reservations:Reservation",
+      "event": null,
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre réservation « {{objet}} » est rejetée",
+      "body": "Motif : {{commentaire}}",
+      "screen": "reservations:reservation-detail"
+    },
+    "reservations:preparer-salle": {
+      "module": "reservations",
+      "id": "preparer-salle",
+      "label": "Salle à préparer",
+      "entity": null,
+      "event": "reservations:ReservationValidee",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Salle {{salle}} à préparer pour {{participants}} participants",
+      "body": "Réunion « {{objet}} », du {{debut}} au {{fin}}.",
+      "screen": null
+    }
+  },
+  "elements": [],
+  "seed": [
+    {
+      "entity": "reservations:TypeSalle",
+      "rows": [
+        {
+          "code": "REUNION",
+          "libelle": "Salle de réunion"
+        },
+        {
+          "code": "FORMATION",
+          "libelle": "Salle de formation"
+        },
+        {
+          "code": "CONFERENCE",
+          "libelle": "Salle de conférence"
+        }
+      ]
+    }
+  ],
+  "toImplement": [
+    {
+      "element": "reservations:rules.pasDeChevauchement",
+      "module": "reservations",
+      "kind": "rule",
+      "usage": "validation",
+      "entity": "reservations:Reservation",
+      "description": "Une salle ne peut pas être réservée deux fois sur des créneaux qui se chevauchent. Deux créneaux qui se suivent (l'un finit quand l'autre commence) ne se chevauchent pas. Les réservations rejetées ou annulées ne comptent pas ; les brouillons comptent.",
+      "message": "La salle est déjà réservée sur ce créneau"
+    },
+    {
+      "element": "reservations:subscriptions.liberer-salles-agent-parti",
+      "module": "reservations",
+      "kind": "reaction",
+      "usage": "reaction",
+      "event": "rh-socle:AgentParti",
+      "description": "Annuler les réservations soumises ou validées dont l'agent est le demandeur et qui n'ont pas encore commencé, et supprimer ses brouillons. Les réservations déjà commencées ou closes ne changent pas."
+    },
+    {
+      "element": "rh-socle:rules.managerOf",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "approver",
+      "entity": null,
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "rh-socle:rules.sameStructureAs",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "business-lifecycle:rules.awaitingDecision",
+      "module": "business-lifecycle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow"
+    }
+  ]
+}

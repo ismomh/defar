@@ -61,19 +61,36 @@ export function valider(ajv, schema, document) {
     delete e.parentSchema;
     if (typeof messageMetier === 'string') {
       e.message = messageMetier;
-      continue;
-    }
-    // ajv-i18n ne traduit pas encore ce mot-clé de la draft 2020-12.
-    if (e.keyword === 'unevaluatedProperties') {
+    } else if (e.keyword === 'unevaluatedProperties') {
+      // ajv-i18n ne traduit pas encore ce mot-clé de la draft 2020-12.
       e.message = `propriété non prévue : ${e.params.unevaluatedProperty}`;
     } else if (e.keyword === 'additionalProperties') {
       e.message = `propriété non prévue : ${e.params.additionalProperty}`;
     }
+    // Nom de propriété refusé (propertyNames) : le message cite la clé fautive.
+    if (typeof e.propertyName === 'string') e.message = `« ${e.propertyName} » : ${e.message}`;
   }
   return { valide, erreurs, erreursBrutes };
 }
 
 const RESUMES = new Set(['anyOf', 'oneOf', 'if']);
+
+const segmentDePointeur = (cle) => cle.replaceAll('~', '~0').replaceAll('/', '~1');
+
+/**
+ * Nom de propriété refusé : Ajv rend, au même endroit (l'objet), l'erreur du sous-schéma de propertyNames
+ * (enum, pattern…, qui porte propertyName) et une erreur propertyNames générique. On garde la première,
+ * reportée sur la clé fautive (<objet>/<clé>), et on écarte la seconde : une faute, une erreur, au lieu
+ * de la clé.
+ */
+function reporterNomsDePropriete(toutes) {
+  const reportees = new Set(toutes.filter((e) => typeof e.propertyName === 'string').map((e) => `${e.instancePath}|${e.propertyName}`));
+  return toutes
+    .filter((e) => !(e.keyword === 'propertyNames' && reportees.has(`${e.instancePath}|${e.params?.propertyName}`)))
+    .map((e) => (typeof e.propertyName === 'string'
+      ? { ...e, instancePath: `${e.instancePath}/${segmentDePointeur(e.propertyName)}` }
+      : e));
+}
 
 /**
  * Réduit le bruit des unions (anyOf / oneOf) pour l'affichage :
@@ -81,14 +98,17 @@ const RESUMES = new Set(['anyOf', 'oneOf', 'if']);
  *  2. à un même endroit, les erreurs de type et les résumés (anyOf, oneOf, if) sont écartés
  *     dès qu'une erreur plus parlante existe (required, enum, pattern…) ;
  *  3. les erreurs de type restantes au même endroit sont fusionnées en une seule ;
- *  4. un oneOf satisfait par plusieurs branches est gardé seul (voir plus bas).
+ *  4. un oneOf satisfait par plusieurs branches est gardé seul (voir plus bas) ;
+ *  5. un nom de propriété refusé donne une seule erreur, sur la clé, jamais écartée par la règle 1
+ *     (reporterNomsDePropriete).
  */
-export function simplifierErreurs(toutes) {
+export function simplifierErreurs(brutes) {
+  const toutes = reporterNomsDePropriete(brutes);
   // Un oneOf satisfait par plusieurs branches est l'erreur réelle : les échecs des autres branches
   // (ex. « requiert la propriété rule ») ne feraient qu'égarer.
   const ambigus = toutes.filter((e) => e.keyword === 'oneOf' && Array.isArray(e.params?.passingSchemas));
   const erreurs = toutes.filter((e) => !ambigus.some((o) => e !== o && e.schemaPath.startsWith(`${o.schemaPath}/`)));
-  const plusProfonde = (e) => erreurs.some((f) => f.instancePath.startsWith(`${e.instancePath}/`));
+  const plusProfonde = (e) => typeof e.propertyName !== 'string' && erreurs.some((f) => f.instancePath.startsWith(`${e.instancePath}/`));
   const restantes = erreurs.filter((e) => !plusProfonde(e));
   const parChemin = Map.groupBy(restantes, (e) => e.instancePath);
   const resultat = [];

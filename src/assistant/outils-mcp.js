@@ -7,7 +7,7 @@ import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { masquerAnomalies, masquerProposition, masquerTenusAEcart, verifierPourAssistant } from './scenarios.js';
 
 /** Consigne générale donnée au client à l'initialisation du serveur MCP. */
-export const INSTRUCTIONS = 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume), proposez des changements par opérations typées (proposer), jouez les scénarios (scenarios_jouer, au besoin sur la proposition avant acceptation), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter). Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
+export const INSTRUCTIONS = 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume), proposez des changements par opérations typées (proposer), jouez les scénarios (scenarios_jouer, au besoin sur la proposition avant acceptation), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter). Une capacité non activée (projet_resume, « capacites ») s\'active par une ligne activerCapacite placée avant les lignes qui s\'en servent, dans la même proposition ; une capacité « onDemand » ne s\'active qu\'en citant dans le pourquoi le besoin qui l\'exige. Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
 
 /** Consigne du serveur lancé en mode Discuter (--mode discuter) : lecture seule. */
 export const INSTRUCTIONS_DISCUTER = 'Outils pour lire une application defar décrite par un modèle, en mode Discuter : répondez aux questions de l\'analyste d\'après le projet (projet_resume, projet_lire, projet_valider, scenarios_jouer, catalogue_resume, reference_lire). Aucun outil ne propose ni ne modifie : pour une évolution, l\'analyste passe en mode Proposer. Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
@@ -55,9 +55,10 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
   const outils = [
     {
       name: 'projet_resume',
-      description: 'Résumé du projet : modules, entités avec leurs attributs et relations, énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités. À appeler en premier.',
+      description: 'Résumé du projet : modules, entités avec leurs attributs et relations, énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités ; capacités (chacune disponible, activée ou non, avec son niveau « default » ou « onDemand » et ses usages) et notions acceptées sans effet. À appeler en premier.',
       inputSchema: { type: 'object', properties: {} },
-      executer: () => session.resumer(),
+      // Capacités : seulement quand la session sait les dire (une session de test peut n'avoir que resumer).
+      executer: async () => ({ ...session.resumer(), ...(session.capacites ? await session.capacites() : {}) }),
     },
     {
       name: 'projet_fichiers',
@@ -74,7 +75,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
     },
     {
       name: 'catalogue_resume',
-      description: 'Modules du catalogue réutilisables par une dépendance : version, éléments exportés (entités, rôles, règles, événements), types d\'éléments fournis (ex. workflow), points d\'extension et fichiers.',
+      description: 'Modules du catalogue réutilisables par une dépendance : version, éléments exportés (entités, rôles, règles, événements), types d\'éléments fournis (ex. workflow) et leurs opérations, points d\'extension et fichiers. Un module qui porte « activation » est une capacité : il se déclare par activerCapacite (niveau, capacités d\'exécution, exigences d\'exploitation, contrainte de version proposée), jamais par ajouter.',
       inputSchema: { type: 'object', properties: {} },
       executer: () => session.catalogue(),
     },
