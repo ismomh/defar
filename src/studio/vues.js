@@ -11,6 +11,8 @@ import { lecteurEspace, libelles } from '../lieux.js';
 import { rendusEcrans } from './vues-ecrans.js';
 import { vuesDroits } from './vues-droits.js';
 import { libelleParDefaut } from '../resolution.js';
+import { tableDesTypes, typeVuDuModule } from '../operations-types.js';
+import { phraseAbonnement, phraseElement } from '../phrases-primitives.js';
 
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plusieurs', manyToMany: 'plusieurs vers plusieurs', oneToOne: 'une vers une' };
@@ -249,6 +251,72 @@ export function diagrammesWorkflows(avant, apres, changements = comparer(avant, 
   return resultats;
 }
 
+/** Éléments typés des fonctionnalités, autres que les workflows (job, service…) : [fichier, document]. */
+function elementsTypes(espace) {
+  return [...espace.fichiers].filter(([f, d]) => /^modules\/[^/]+\/features\/[^/]+\/[^/]+\.json$/.test(f) && typeof d?.type === 'string' && d.type !== 'workflow'
+    && !/\/(feature|rules|scenarios|subscriptions)\.json$/.test(f));
+}
+
+/**
+ * Automatismes (docs/conception-primitives.md, sections 9.4 et 14.3) : chaque élément typé autre qu'un
+ * workflow (traitement planifié, service externe…) lu par sa phrase, celle de son type (resumer), le JSON en
+ * dépliant ; puis les abonnements que ne recompose aucune de ces phrases (réactions aux événements des cycles
+ * de vie), chacun en une phrase. Avec `tout` (vues de l'état seul), tous ; sinon ceux qui changent.
+ */
+export function automatismes(avant, apres, changements = comparer(avant, apres), { tout = false } = {}) {
+  const resumes = indexChangements(changements);
+  const table = tableDesTypes(apres.catalogue ?? avant.catalogue);
+  const ea = new Map(elementsTypes(avant));
+  const eb = new Map(elementsTypes(apres));
+  const elements = [];
+  for (const fichier of [...new Set([...ea.keys(), ...eb.keys()])].sort()) {
+    const a = ea.get(fichier);
+    const b = eb.get(fichier);
+    if (!tout && egal(a, b)) continue;
+    const doc = b ?? a;
+    const espace = b ? apres : avant;
+    const [, module, , fonctionnalite, nomFichier] = fichier.split('/');
+    const type = typeVuDuModule(table, espace, module, doc.type);
+    elements.push({
+      fichier, module, fonctionnalite, nom: nomFichier.replace(/\.json$/, ''), type: doc.type,
+      typeLabel: type?.label ?? doc.type, label: doc.label ?? nomFichier.replace(/\.json$/, ''), description: doc.description ?? null,
+      phrase: phraseElement(espace, table, module, doc) ?? `Élément de type « ${doc.type} » : son type ne fournit pas de résumé.`,
+      document: JSON.stringify(doc, null, 2),
+      nature: marque(a, b),
+      details: resumes(fichier, '', { exact: true }),
+    });
+  }
+  // Abonnements recomposés ailleurs : ceux d'un événement émis par un traitement planifié (phrase du job), ou
+  // par l'issue d'un appel (phrase de l'abonnement qui appelle le service).
+  const couverts = (espace) => {
+    const evts = new Set();
+    for (const [f, d] of elementsTypes(espace)) if (d.type === 'job' && d.emit) evts.add(`${f.split('/')[1]}:${d.emit}`);
+    for (const [f, d] of espace.fichiers) {
+      if (!f.endsWith('/subscriptions.json')) continue;
+      for (const abo of d?.subscriptions ?? []) {
+        const appel = abo.reaction?.callService;
+        for (const evt of [appel?.onSuccess?.emit, appel?.onFailure?.emit]) if (evt) evts.add(`${f.split('/')[1]}:${evt}`);
+      }
+    }
+    return evts;
+  };
+  const reactions = [];
+  const listes = (espace) => [...espace.fichiers].filter(([f]) => /^modules\/[^/]+\/features\/[^/]+\/subscriptions\.json$/.test(f));
+  const deja = couverts(apres);
+  for (const [fichier, d] of listes(apres)) {
+    const [, module, , fonctionnalite] = fichier.split('/');
+    const avantDoc = avant.fichiers.get(fichier);
+    (d.subscriptions ?? []).forEach((abo, i) => {
+      const qualifie = abo.event?.includes(':') ? abo.event : `${module}:${abo.event}`;
+      if (deja.has(qualifie)) return;
+      const ancien = (avantDoc?.subscriptions ?? []).find((x) => x.id === abo.id);
+      if (!tout && egal(ancien, abo)) return;
+      reactions.push({ fichier, module, fonctionnalite, id: abo.id, label: abo.label ?? abo.id, evenement: abo.event, phrase: phraseAbonnement(apres, module, abo), nature: marque(ancien, abo), details: resumes(fichier, `/subscriptions/${i}`) });
+    });
+  }
+  return { elements, reactions };
+}
+
 /**
  * Vues métier d'un changement entre deux espaces : fiches d'entité, cycles de vie, écrans (rendu wf avant et
  * après, src/studio/vues-ecrans.js) et droits (src/studio/vues-droits.js). Seuls les fichiers des modules
@@ -261,8 +329,12 @@ export function vuesMetier(avant, apres) {
     workflows: diagrammesWorkflows(avant, apres, changements),
     ecrans: rendusEcrans(avant, apres, changements),
     droits: vuesDroits(avant, apres),
+    // Automatismes (éléments typés autres que les workflows, réactions aux événements) : présents s'il y en a.
+    ...avecAutomatismes(automatismes(avant, apres, changements)),
   };
 }
+
+const avecAutomatismes = (a) => (a.elements.length || a.reactions.length ? { automatismes: a } : {});
 
 /**
  * Vues de l'état seul d'un espace (groupe « Modèle » du studio) : les mêmes calculs que les vues d'un
@@ -275,5 +347,6 @@ export function vuesEtat(espace) {
     workflows: diagrammesWorkflows(espace, espace, [], { tout: true }).map(({ avant, ...w }) => w),
     ecrans: rendusEcrans(espace, espace, [], { tout: true }).map(({ avant, ...e }) => e),
     droits: vuesDroits(espace, espace, { tout: true }),
+    automatismes: automatismes(espace, espace, [], { tout: true }),
   };
 }

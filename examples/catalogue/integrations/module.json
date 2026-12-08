@@ -11,7 +11,8 @@
       "version": 1,
       "schema": "schemas/service.schema.json",
       "validator": "validators/service.js",
-      "resolver": "resolvers/service.js"
+      "resolver": "resolvers/service.js",
+      "operations": "operations/service.js"
     }
   }
 }

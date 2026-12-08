@@ -56,6 +56,7 @@ export function moteurApi({
       // en appellerait un quand même (nom inventé ou repris de l'historique) reçoit un résultat en erreur.
       const boite = boiteAOutils({ dossier, catalogue, evenement, mode, conversation });
       // Liste d'outils stable d'un appel à l'autre, et consigne fixe par mode : le préfixe se met en cache.
+      await boite.types();
       const tools = boite.outils.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema }));
       const systeme = consigneSysteme(boite.mode);
       const messages = [{ role: 'user', content: messageAnalyste({ demande, suite, brouillon, element, mode: boite.mode }) }];

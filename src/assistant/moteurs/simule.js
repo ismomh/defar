@@ -76,6 +76,7 @@ export function moteurSimule({ script = null } = {}) {
     async lancer({ demande, suite = null, element = null, mode = 'proposer', conversation = null, dossier, catalogue, signal, evenement = () => {} }) {
       const source = chargerScript(script);
       const boite = boiteAOutils({ dossier, catalogue, evenement, mode, conversation });
+      await boite.types();
       // Le script voit aussi le message complet que recevrait un vrai moteur (élément visé et mode compris).
       const contexte = { dossier, element, mode: boite.mode, suite, message: messageAnalyste({ demande, suite, element, mode: boite.mode }) };
       const etapes = typeof source === 'function' ? source(demande, contexte) : source;

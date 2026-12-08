@@ -6,6 +6,7 @@
 // porte sa justification et dit si elle est faite par hypothèse. La plateforme calcule, opération par
 // opération, les changements, et signale ce qui sort du périmètre, ce qui est supposé, ce qui supprime.
 import { appliquerOperations, ErreurEdition, NOMS_OPERATIONS, proposer } from '../edition.js';
+import { chargerTableDesTypes, elementDuModule, schemaDeLOperation, tableDesTypes } from '../operations-types.js';
 import { clonerEspace, ecrireEspace, ouvrirEspace, validerEspace } from '../espace.js';
 import { comparer } from '../comparaison.js';
 import Ajv from 'ajv/dist/2020.js';
@@ -71,6 +72,11 @@ const PARAMETRES = {
   ajouterEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: objet('Entrée : id, label, icon, category, screen'), position: { type: 'integer', minimum: 0 } },
   ajouterGroupeMenu: { groupe: texte('Nom du groupe du menu de l\'application (ajoute des entrées s\'il existe)'), icone: texte('Icône wf'), depuis: texte('Module dont reprendre toutes les entrées'), entrees: { type: 'array', items: { type: 'string' }, description: 'Entrées choisies (module:entrée)' }, position: { type: 'integer', minimum: 0 } },
   definirAuthentification: { fournisseur: { type: 'string', enum: ['keycloak', 'oidc', 'ldap', 'database'] }, entite: texte('Entité des utilisateurs, qualifiée (ex. rh-socle:Agent)'), login: texte('Attribut de connexion'), email: texte('Attribut d\'adresse e-mail'), parametres: objet('Paramètres du fournisseur') },
+  ajouterEvenement: { module: texte('Module local'), evenement: texte('Nom de l\'événement, au passé (PascalCase, ex. DemandeValidee)'), label: texte('Libellé'), description: texte('Description'), entite: texte('Entité du module concernée ; sans entité pour un événement de minuteur sans pourChaque'), charge: objet('Charge utile : { champ: { type, from?, required?, description? } } ; from = attribut de l\'entité recopié'), version: { type: 'integer', minimum: 1, description: 'Version de la charge utile (défaut 1)' }, externe: { type: 'boolean', description: 'Publié hors de l\'application' }, livraison: objet('Options de livraison (delivery)') },
+  ajouterAbonnement: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte l\'abonnement (subscriptions.json)'), abonnement: texte('Identifiant (kebab-case, ex. declarer-absence-sirh)'), label: texte('Ce que fait l\'abonnement, à l\'infinitif (ex. Déclarer l\'absence au SIRH) : il compose la phrase lue par l\'analyste'), evenement: texte('Événement écouté : Nom, ou module:Nom pour celui d\'une dépendance'), quand: objet('Condition sur la charge utile (JSON Logic)'), reaction: objet('Une seule réaction : { notify: { to, template } }, { create: { entity, set } }, { callApi: "<api>" }, { transition: "<transition system>" }, { callService: { service, operation, with, onSuccess: { emit, payload }, onFailure: { emit } } } ou { toImplement: "…" }'), position: { type: 'integer', minimum: 0 } },
+  ajouterApi: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui déclare l\'API (feature.json)'), api: objet('API, forme de feature.json (id, label, operation, entity, fields, transition…)'), position: { type: 'integer', minimum: 0 } },
+  definirSimulation: { module: texte('Module local du service'), service: texte('Service (nom de l\'élément de type service)'), operation: texte('Opération du contrat (operationId)'), reponse: { description: 'Réponse simulée en essai : { status, body? }, { timeout: true } ou une liste de ces réponses (tentatives successives)' } },
+  migrerElements: { module: texte('Module local'), type: texte('Type d\'élément dont migrer les éléments vers la version courante (ex. job)') },
   confirmerHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin (requirements.json, ex. H3)') },
   rejeterHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin'), motif: texte('Pourquoi l\'analyste la rejette') },
   ajouter: { fichier: texte('Fichier du projet (chemin relatif)'), chemin: texte('Pointeur JSON ; « - » = fin d\'une liste ; vide = fichier entier'), valeur: { description: 'Valeur à ajouter' } },
@@ -98,12 +104,14 @@ const OBLIGATOIRES = {
   ajouterEnregistrement: ['valeurs'], ajouterPersona: ['persona', 'label', 'roles'], modifierPersona: ['persona', 'changements'], definirHorloge: ['horloge'],
   ajouterNotification: ['module', 'notification', 'definition'], ajouterEntreeMenu: ['module', 'fonctionnalite', 'entree'],
   ajouterGroupeMenu: ['groupe'], definirAuthentification: ['fournisseur'],
+  ajouterEvenement: ['module', 'evenement', 'label'], ajouterAbonnement: ['module', 'fonctionnalite', 'abonnement', 'evenement', 'reaction'],
+  ajouterApi: ['module', 'fonctionnalite', 'api'], definirSimulation: ['module', 'service', 'operation', 'reponse'], migrerElements: ['module', 'type'],
   confirmerHypothese: ['identifiant'], rejeterHypothese: ['identifiant'],
   ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
 };
 for (const nom of NOMS_OPERATIONS) if (!PARAMETRES[nom]) throw new Error(`opération sans schéma d'outil : ${nom}`);
 
-/** Schéma JSON d'une opération : c'est ce que l'assistant remplit, jamais du JSON libre. */
+/** Schéma JSON d'une opération du noyau : c'est ce que l'assistant remplit, jamais du JSON libre. */
 export const SCHEMA_OPERATION = {
   oneOf: NOMS_OPERATIONS.map((op) => ({
     type: 'object',
@@ -111,6 +119,26 @@ export const SCHEMA_OPERATION = {
     required: ['op', ...OBLIGATOIRES[op], 'pourquoi'],
   })),
 };
+
+/** Schéma d'une opération apportée par un type (« job.planifier ») : paramètres du type et du noyau. */
+function schemaOperationDeType(def) {
+  const s = schemaDeLOperation(def);
+  return {
+    type: 'object',
+    description: `${def.label} (élément de type « ${def.type} », module du catalogue « ${def.module} »)${def.description ? ` : ${def.description}` : ''}`,
+    properties: { op: { const: def.nom }, ...s.properties, ...COMMUN },
+    required: ['op', ...s.required, 'pourquoi'],
+  };
+}
+
+/**
+ * Schéma des opérations offertes à l'assistant : celles du noyau, puis celles des types de tous les modules
+ * du catalogue disponibles (déclarés ou non par le projet : docs/conception-capacites.md, décision 6 ; une
+ * opération d'un module non déclaré échoue à l'application, code module-du-type-non-declare).
+ */
+export function schemaOperations(table = null) {
+  return { oneOf: [...SCHEMA_OPERATION.oneOf, ...[...(table?.operations.values() ?? [])].map(schemaOperationDeType)] };
+}
 
 const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json']);
 const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese']);
@@ -157,6 +185,13 @@ export function cibleDe(op, espace = null) {
     if (reste === 'roles.json' && seg[0] === 'roles' && seg[1]) return { module, role: seg[1] };
     if (reste === 'domain.json' && seg[0] === 'enums' && seg[1]) return { module, enumeration: seg[1] };
     return { module, fichier: reste };
+  }
+  if (op.op === 'ajouterEvenement') return { module: op.module, fichier: 'events.json' };
+  if (op.op === 'definirSimulation') return { module: null, fichier: 'trial.json' };
+  if (typeof op.op === 'string' && op.op.includes('.')) {
+    // Opération d'un type : la fonctionnalité donnée (création) ou celle qui porte l'élément.
+    const trouve = espace && op.module && op.element ? elementDuModule(espace, op.module, op.element) : null;
+    return { module: op.module, ...(op.fonctionnalite ?? trouve?.[1] ? { fonctionnalite: op.fonctionnalite ?? trouve[1] } : {}) };
   }
   const c = { module: op.module };
   if (op.op === 'ajouterFonctionnalite') return { module: op.module, fonctionnalite: op.fonctionnalite };
@@ -210,7 +245,7 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
     try {
       ({ espace: suivant, journal } = appliquerOperations(courant, [operation]));
     } catch (e) {
-      if (e instanceof ErreurEdition) throw new ErreurEdition(e.message, { operation, indice });
+      if (e instanceof ErreurEdition) throw new ErreurEdition(e.message, { operation, indice, code: e.code });
       throw e;
     }
     const signalements = [];
@@ -274,6 +309,9 @@ export function resumerCatalogue(dossier) {
       exports: m.exports ?? {}, elementTypes: Object.keys(m.elementTypes ?? {}), extensionPoints: m.extensionPoints ?? {},
       fichiers: fichiersJson(join(dossier, nom)).map((f) => `${nom}/${f}`),
     };
+    // Opérations typées des types du module (table chargée) : ce que l'assistant peut proposer pour eux.
+    const operations = [...tableDesTypes(dossier).operations.values()].filter((o) => o.module === (m.name ?? nom));
+    if (operations.length) modules[m.name ?? nom].operations = Object.fromEntries(operations.map((o) => [o.nom, o.label]));
   }
   return { modules };
 }
@@ -288,7 +326,7 @@ export function lireDansCatalogue(dossier, fichier) {
 }
 
 const RACINE_PLATEFORME = fileURLToPath(new URL('../..', import.meta.url));
-const DOSSIERS_REFERENCE = ['docs', 'schemas', 'examples/gestion-salles', 'examples/suivi-achats'];
+const DOSSIERS_REFERENCE = ['docs', 'schemas', 'examples/gestion-salles', 'examples/suivi-achats', 'examples/epreuve-primitives'];
 
 /**
  * Documentation de référence de la plateforme, en lecture seule (spécification, schémas, exemples) :
@@ -313,9 +351,14 @@ export function lireReference(fichier) {
 
 /** Un validateur par opération : un message précis plutôt que les erreurs d'un oneOf. */
 let validateurs = null;
-function validateurDe(op) {
+const validateursDeType = new WeakMap();
+function validateurDe(op, table = null) {
   validateurs ??= Object.fromEntries(SCHEMA_OPERATION.oneOf.map((s) => [s.properties.op.const, new Ajv({ strict: false, allErrors: true }).compile(s)]));
-  return validateurs[op];
+  if (Object.hasOwn(validateurs, op ?? '')) return validateurs[op];
+  const def = table?.operations.get(op);
+  if (!def) return undefined;
+  if (!validateursDeType.has(def)) validateursDeType.set(def, new Ajv({ strict: false, allErrors: true }).compile(schemaOperationDeType(def)));
+  return validateursDeType.get(def);
 }
 const messageAjv = (e) => {
   const ou = e.instancePath ? `« ${e.instancePath.slice(1).replaceAll('/', '.')} »` : 'l\'opération';
@@ -329,7 +372,7 @@ const messageAjv = (e) => {
  * Vérifie la forme d'une demande de proposition (celle de l'outil proposer) avant de l'appliquer :
  * opérations conformes à leur schéma, périmètre bien formé. Lève une ErreurEdition sinon.
  */
-export function verifierEntree(entree) {
+export function verifierEntree(entree, table = null) {
   if (!entree || typeof entree !== 'object') throw new ErreurEdition('proposition illisible : un objet { demande, perimetre, operations } est attendu');
   if (entree.demande !== undefined && entree.demande !== null && typeof entree.demande !== 'string') throw new ErreurEdition('la demande doit être un texte');
   if (entree.perimetre !== undefined && (!Array.isArray(entree.perimetre) || entree.perimetre.some((p) => !p || (typeof p.module !== 'string' && p.application !== true)))) {
@@ -337,8 +380,8 @@ export function verifierEntree(entree) {
   }
   if (!Array.isArray(entree.operations) || entree.operations.length === 0) throw new ErreurEdition('la proposition doit contenir au moins une opération');
   entree.operations.forEach((operation, indice) => {
-    const valider = validateurDe(operation?.op);
-    if (!valider) throw new ErreurEdition(`opération inconnue : « ${operation?.op} »`, { operation, indice });
+    const valider = validateurDe(operation?.op, table);
+    if (!valider) throw new ErreurEdition(`opération inconnue : « ${operation?.op} »`, { operation, indice, code: 'operation-inconnue' });
     if (!valider(operation)) {
       const messages = [...new Set(valider.errors.filter((e) => e.instancePath !== '/op').map(messageAjv))];
       throw new ErreurEdition(`opération ${operation.op} mal formée : ${messages.join(' ; ')}`, { operation, indice });
@@ -420,8 +463,12 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const p = trouver(id);
     if (p?.decision) marquer(id, { decision: { ...p.decision, ...complement } });
   };
+  // Opérations des types du catalogue : chargées dès l'ouverture (import du code), attendues avant tout usage.
+  const types = chargerTableDesTypes(catalogue);
   return {
     get espace() { return espace; },
+    /** Table des types du catalogue (opérations typées, migrations, résumés), une fois chargée. */
+    types: () => types,
     /** Dossier du projet (absolu), que l'espace courant soit le projet ou son brouillon. */
     dossier: racine,
     /** Relit le projet sur le disque (session avec registre) ; rend l'espace. */
@@ -498,6 +545,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
      * le laisserait, sans rien écrire.
      */
     async jouerScenarios({ fonctionnalite, scenario, proposition } = {}) {
+      await chargerTableDesTypes(catalogue);
       actualiser();
       let cible = espace;
       if (proposition) {
@@ -510,7 +558,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       return { ...(proposition ? { proposition } : {}), ...(await jouerScenariosEspace(cible, { fonctionnalite, scenario })) };
     },
     async proposer(entree, { source: origine = source } = {}) {
-      verifierEntree(entree);
+      verifierEntree(entree, await chargerTableDesTypes(catalogue));
       actualiser();
       const p = await preparerProposition(espace, entree);
       const b = cible() === 'brouillon' ? brouillonOuvert(racine) : null;
@@ -542,6 +590,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
      * brouillon ouvert, sinon dans le projet ; avec `brouillon: true`, un brouillon est ouvert au besoin.
      */
     accepter: (id, indices = null, { brouillon: versBrouillon = false } = {}) => enFile(async () => {
+      await chargerTableDesTypes(catalogue);
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
       if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);

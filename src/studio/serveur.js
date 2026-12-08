@@ -89,6 +89,10 @@ async function resumerPourLaPage(espace, session) {
       .filter(([, , w]) => w?.type === 'workflow').map(([f, x, w]) => ({
         fonctionnalite: f, nom: x.slice(0, -5), label: w.label ?? f, etats: new Set([w.initial, ...[].concat(w.final ?? []), ...(w.transitions ?? []).flatMap((t) => [...[].concat(t.from ?? []), t.to])].filter(Boolean)).size,
       })),
+    // Automatismes : éléments typés autres que les workflows (traitements planifiés, services externes…), pour
+    // le compteur du menu (l'entrée n'apparaît que s'il y en a).
+    automatismes: Object.entries(m.fonctionnalites).flatMap(([f, d]) => d.fichiers.filter((x) => /^[^/]+\.json$/.test(x) && !/^(feature|rules|scenarios|subscriptions)\.json$/.test(x)).map((x) => [f, x, espace.fichiers.get(`modules/${nom}/features/${f}/${x}`)]))
+      .filter(([, , d]) => typeof d?.type === 'string' && d.type !== 'workflow').map(([f, x, d]) => ({ fonctionnalite: f, nom: x.slice(0, -5), type: d.type, label: d.label ?? x.slice(0, -5) })),
   }));
   const exigences = espace.fichiers.get('requirements.json');
   const { valide, anomalies } = await validerEspace(espace);
@@ -486,6 +490,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         return diffuseur.abonner(req, res);
       }
       if (chemin.startsWith('/api/')) {
+        // Opérations, migrations et résumés des types du catalogue : chargés une fois, avant toute requête.
+        await session.types();
         if (!jetonValide(req.headers['x-defar-jeton'] ?? url.searchParams.get('jeton'))) throw new ErreurHttp(401, 'jeton absent ou invalide : ouvrez le studio par l\'adresse affichée à son lancement');
         if (req.method === 'POST' && !/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new ErreurHttp(415, 'corps JSON attendu (content-type: application/json)');
         let r;

@@ -14,7 +14,7 @@
 
   // Icônes du menu (wf 0.11 et suivantes).
   const ICONES = {
-    accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield',
+    accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', automatismes: 'clock',
     assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
   };
 
@@ -46,6 +46,7 @@
     const f = projet?.brouillon;
     const actif = vue === 'revue' ? 'propositions' : vue;
     const k = comptesModele(projet);
+    const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
     const entree = (cle, libelle, lien, compteur = '') => `${actif === cle ? '*' : ''}[${ICONES[cle]}]${entreeMenu(libelle)}@${lien}${compteur ? `{${String(compteur).replace(/[{}|]/g, '')}}` : ''}`;
     return [
       '# Projet',
@@ -57,6 +58,8 @@
       entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles)),
       entree('ecrans', 'Écrans', '#/modele/ecrans', String(k.ecrans)),
       entree('droits', 'Droits', '#/modele/droits', String(k.droits)),
+      // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit.
+      ...(automatismes ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
       '# Travail',
       entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
       entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),

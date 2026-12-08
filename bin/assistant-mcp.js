@@ -38,6 +38,8 @@ const echouer = (id, code, message) => ecrire({ jsonrpc: '2.0', id, error: { cod
 
 async function traiter(message) {
   const { id, method, params } = message;
+  // Opérations des types du catalogue (job.planifier…) : chargées avant de lister ou d'appeler les outils.
+  await session.types();
   if (method === 'initialize') {
     return repondre(id, {
       protocolVersion: params?.protocolVersion ?? '2025-06-18',

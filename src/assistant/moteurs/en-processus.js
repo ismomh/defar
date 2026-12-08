@@ -20,6 +20,8 @@ export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 
   return {
     outils,
     mode: outils.mode,
+    /** Attend la table des types du catalogue (opérations typées dans le schéma de proposer). */
+    types: () => session.types(),
     async appeler(nom, entree = {}) {
       evenement({ type: 'outil', outil: nom, entree: abregerEntree(nom, entree) });
       const r = await executerOutil(outils, nom, entree);

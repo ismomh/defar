@@ -12,6 +12,7 @@
       "schema": "schemas/job.schema.json",
       "validator": "validators/job.js",
       "resolver": "resolvers/job.js",
+      "operations": "operations/job.js",
       "references": [
         {
           "motif": "/forEach/entity",

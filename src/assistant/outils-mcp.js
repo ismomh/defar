@@ -1,7 +1,8 @@
 // Outils de l'assistant exposés à un modèle d'IA (docs/assistant.md) : partagés par le serveur MCP
 // (bin/assistant-mcp.js) et par les moteurs du studio qui appellent les outils dans le processus (moteurs
 // « api » et « simulé », src/assistant/moteurs/). Les scénarios tenus à l'écart restent cachés à l'IA.
-import { lireReference, SCHEMA_OPERATION } from './outils.js';
+import { lireReference, schemaOperations } from './outils.js';
+import { tableDesTypes } from '../operations-types.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { masquerAnomalies, masquerProposition, masquerTenusAEcart, verifierPourAssistant } from './scenarios.js';
 
@@ -116,18 +117,23 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
     {
       name: 'proposer',
       description: 'Propose des changements, sous forme d\'opérations typées, pour répondre à une demande de l\'analyste. Rien n\'est écrit : la plateforme applique les opérations sur une copie, calcule un résumé par changement, signale ce qui sort du périmètre déclaré, ce qui est supposé et ce qui supprime, et valide le résultat. Si des anomalies sont introduites, corrigez-les par une nouvelle proposition complète. Quand un point est ambigu, demandez un exemple concret à l\'analyste plutôt que de supposer.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          demande: { type: 'string', description: 'La demande de l\'analyste, telle qu\'il l\'a formulée.' },
-          perimetre: PERIMETRE,
-          operations: { type: 'array', items: SCHEMA_OPERATION, minItems: 1 },
-        },
-        required: ['demande', 'perimetre', 'operations'],
+      // Les opérations des types du catalogue (« job.planifier ») s'ajoutent à celles du noyau dès que la table
+      // des types est chargée (session.types(), attendue au démarrage des serveurs et des moteurs).
+      get inputSchema() {
+        return {
+          type: 'object',
+          properties: {
+            demande: { type: 'string', description: 'La demande de l\'analyste, telle qu\'il l\'a formulée.' },
+            perimetre: PERIMETRE,
+            operations: { type: 'array', items: schemaOperations(tableDesTypes(session.espace?.catalogue)), minItems: 1 },
+          },
+          required: ['demande', 'perimetre', 'operations'],
+        };
       },
       // La réponse ne répète pas les opérations (l'assistant vient de les écrire) : une grosse proposition
       // resterait sinon illisible pour le client, qui n'y verrait plus la validité ni les anomalies.
       executer: async (entree) => {
+        await session.types?.();
         verifierPourAssistant(entree, session.actualiser());
         const proposee = await session.proposer(entree);
         // Un renommage met à jour les scénarios tenus à l'écart : ces changements et leurs anomalies sont masqués.

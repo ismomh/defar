@@ -12,6 +12,8 @@
 import { clonerEspace } from './espace.js';
 import { renommerDansEspace, sorteDeFichier } from './references.js';
 import { pointeur } from './anomalies.js';
+import { migrerElementsDuType, tableDesTypes, typeVuDuModule } from './operations-types.js';
+import { phraseAbonnement, phraseElement } from './phrases-primitives.js';
 import {
   accord, contexteComposant, decrireComposant, decrireLieu, entiteDuComposant, enumerer, estNoeud, guillemets, lecteurEspace, libelles,
   nomComposant, pluriel, proprietesNoeud, typeNoeud,
@@ -421,7 +423,8 @@ const COMPARATEURS = {
   events(L, module, fichier, avant, apres, sortie) {
     const bloc = 'evenements';
     parCle(avant.events, apres.events, {
-      ajout: (nom, e) => sortie({ nature: 'ajout', bloc, fichier, chemin: pointeur('events', nom), resume: `Ajout de l'événement ${guillemets(e.label ?? nom)} sur ${guillemets(L.entite(module, e.entity))}.` }),
+      ajout: (nom, e) => sortie({ nature: 'ajout', bloc, fichier, chemin: pointeur('events', nom),
+        resume: `Ajout de l'événement ${guillemets(e.label ?? nom)}${e.entity ? ` sur ${guillemets(L.entite(module, e.entity))}` : ', sans entité'}.` }),
       suppression: (nom, e) => sortie({ nature: 'suppression', bloc, fichier, chemin: pointeur('events', nom), resume: `Suppression de l'événement ${guillemets(e.label ?? nom)}.` }),
       modification: (nom, a, b) => {
         const phrases = phrasesProprietes(PROPRIETES_EVENEMENT, a, b, { ignorer: ['payload'], lisible: (k, v) => (k === 'entity' ? L.entite(module, v) : v) });
@@ -437,16 +440,18 @@ const COMPARATEURS = {
     });
   },
 
-  subscriptions(L, module, fichier, avant, apres, sortie) {
+  subscriptions(L, module, fichier, avant, apres, sortie, ctx = {}) {
     const bloc = 'evenements';
     const lisible = (k, v) => (k === 'event' ? L.evenement(module, v) : v);
+    // Phrase recomposée (section 9.4 de docs/conception-primitives.md) : ce que fait l'abonnement, suites comprises.
+    const phrase = (a) => (ctx.espace ? { details: [phraseAbonnement(ctx.espace, module, a)] } : {});
     parCle(parId(avant.subscriptions), parId(apres.subscriptions), {
-      ajout: (id, a) => sortie({ nature: 'ajout', bloc, fichier, chemin: pointeur('subscriptions', indiceDe(apres.subscriptions, id)), resume: `Ajout de l'abonnement ${guillemets(a.label ?? id)} à ${guillemets(L.evenement(module, a.event))}.` }),
+      ajout: (id, a) => sortie({ nature: 'ajout', bloc, fichier, chemin: pointeur('subscriptions', indiceDe(apres.subscriptions, id)), resume: `Ajout de l'abonnement ${guillemets(a.label ?? id)} à ${guillemets(L.evenement(module, a.event))}.`, ...phrase(a) }),
       suppression: (id, a) => sortie({ nature: 'suppression', bloc, fichier, chemin: pointeur('subscriptions', indiceDe(avant.subscriptions, id)), resume: `Suppression de l'abonnement ${guillemets(a.label ?? id)}.` }),
       modification: (id, a, b) => {
         const i = indiceDe(apres.subscriptions, id);
         sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('subscriptions', i),
-          resume: `Modification de l'abonnement ${guillemets(b.label ?? id)}${deuxPoints(phrasesProprietes(PROPRIETES_DIVERSES, a, b, { lisible }))}.`, technique: technique(a, b, 'subscriptions', i) });
+          resume: `Modification de l'abonnement ${guillemets(b.label ?? id)}${deuxPoints(phrasesProprietes(PROPRIETES_DIVERSES, a, b, { lisible }))}.`, technique: technique(a, b, 'subscriptions', i), ...phrase(b) });
       },
     });
   },
@@ -946,7 +951,11 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   // « du » ou « de l' » selon le nom qui suit.
   const deNom = {
     screen: () => `de l'écran ${doc.title ? titreEcran(doc, fichier, ctx) : nomFichier}`,
-    element: () => (doc.type === 'workflow' ? `du workflow ${guillemets(doc.label ?? nomFichier)}` : `de l'élément ${doc.type} ${guillemets(doc.label ?? nomFichier)}`),
+    element: () => {
+      if (doc.type === 'workflow') return `du workflow ${guillemets(doc.label ?? nomFichier)}`;
+      const type = ctx.table ? typeVuDuModule(ctx.table, ctx.espace, module, doc.type) : null;
+      return `de l'élément ${guillemets(doc.label ?? nomFichier)} (${type ? type.label.charAt(0).toLowerCase() + type.label.slice(1) : `type ${doc.type}`})`;
+    },
     app: () => 'du manifeste du projet',
     trial: () => "du jeu d'essai",
     module: () => `du descripteur du module ${guillemets(doc.label ?? module)}`,
@@ -954,7 +963,22 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
     notifications: () => `des notifications du module ${guillemets(L.module(module))}`,
     scenarios: () => `des scénarios ${nomFichier}`,
   }[sorte]?.() ?? `du fichier ${guillemets(fichier)}`;
-  if (avant === undefined) { sortie({ nature: 'ajout', bloc, fichier, chemin: '', resume: `Ajout ${deNom}.` }); return; }
+  // Élément typé autre qu'un workflow : la phrase de son type (resumer) complète le résumé ; une opération de
+  // type qui a laissé un compte rendu (import d'un contrat) l'ajoute.
+  const annexe = ctx.annexes?.get(fichier);
+  const phraseType = sorte === 'element' && apres && apres.type !== 'workflow' && ctx.table ? phraseElement(ctx.espace, ctx.table, module, apres) : null;
+  const complement = [...(phraseType ? [phraseType] : []), ...(annexe?.element === fichier ? annexe.compteRendu ?? [] : [])];
+  const enPlus = complement.length ? { details: complement } : {};
+  if (annexe && annexe.element !== fichier) {
+    // Fichier annexe écrit par une opération de type (contrat d'un service) : décrit par l'élément qui le cite.
+    const element = ctx.espace?.fichiers.get(annexe.element);
+    const qui = `${guillemets(element?.label ?? annexe.element.split('/').at(-1).replace(/\.json$/, ''))}`;
+    sortie({ nature: avant === undefined ? 'ajout' : apres === undefined ? 'suppression' : 'modification', bloc: 'elements', fichier, chemin: '',
+      resume: `${avant === undefined ? 'Ajout' : 'Remplacement'} du fichier ${nomFichier}, cité par l'élément ${qui}.`,
+      ...(annexe.compteRendu?.length ? { details: annexe.compteRendu } : {}), technique: technique(avant ?? {}, apres ?? {}) });
+    return;
+  }
+  if (avant === undefined) { sortie({ nature: 'ajout', bloc, fichier, chemin: '', resume: `Ajout ${deNom}.`, ...enPlus }); return; }
   if (apres === undefined) { sortie({ nature: 'suppression', bloc, fichier, chemin: '', resume: `Suppression ${deNom}.` }); return; }
   if (sorte === 'screen') { comparerEcran(L, module, fichier, avant, apres, sortie, ctx); return; }
   if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie); return; }
@@ -964,7 +988,7 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   const phrases = objets(avant) && objets(apres)
     ? [...(sorte === 'app' ? phrasesManifeste(avant, apres) : []), ...phrasesProprietes(PROPRIETES_DIVERSES, avant, apres, { ignorer })]
     : [pluriel(diff.length, 'changement')];
-  sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom}${deuxPoints(phrases)}.`, technique: diff });
+  sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom}${deuxPoints(phrases)}.`, technique: diff, ...enPlus });
 }
 
 /**
@@ -1012,8 +1036,30 @@ export function comparer(avant, apres, { journal = [] } = {}) {
         ...(liste.length ? { technique: liste.map((m) => `${m.fichier} ${pointeur(...m.chemin)} : ${m.avant} → ${m.apres}`) } : {}) });
     }
   }
+  // Migrations d'éléments (opération migrerElements) : un changement chacune, rejouée sur l'espace d'origine.
+  const migrations = journal.filter((j) => j.operation.op === 'migrerElements' && j.migrations?.length);
+  const table = tableDesTypes(apres.catalogue);
+  if (migrations.length) {
+    if (reference === avant) reference = clonerEspace(avant);
+    for (const { operation, migrations: liste, typeElement } of migrations) {
+      migrerElementsDuType(reference, table, operation);
+      const type = table.types.get(typeElement);
+      const versions = [...new Set(liste.map((m) => m.de))].sort().join(', ');
+      sortie({ nature: 'modification', bloc: 'elements', fichier: '', chemin: '',
+        resume: `Migration ${pluriel(liste.length, 'élément', 'éléments')} de type ${guillemets(type?.label ?? operation.type)} du module ${guillemets(operation.module)} vers la version ${type?.version ?? '?'} du type (depuis la version ${versions}).`,
+        details: liste.map((m) => `${decrireLieu(m.fichier, '', lecteurEspace(apres))} : version ${m.de} → ${m.vers}`),
+        technique: liste.map((m) => `${m.fichier} : $schema v${m.de} → v${m.vers}`) });
+    }
+  }
   const L = libelles(lecteurEspace(apres));
-  const ctx = { titresEnDouble: titresEnDouble(reference, apres) };
+  // Fichiers écrits par une opération de type : l'élément, et les annexes qu'il cite (contrat d'un service).
+  const annexes = new Map();
+  for (const j of journal) {
+    if (!j.typeElement || !j.element) continue;
+    annexes.set(j.element, { element: j.element, compteRendu: j.compteRendu });
+    for (const f of j.fichiers ?? []) annexes.set(f, { element: j.element, compteRendu: j.compteRendu });
+  }
+  const ctx = { titresEnDouble: titresEnDouble(reference, apres), espace: apres, table, annexes };
   const fichiers = [...new Set([...reference.fichiers.keys(), ...apres.fichiers.keys()])].sort();
   for (const fichier of fichiers) {
     const a = reference.fichiers.get(fichier);
@@ -1022,7 +1068,7 @@ export function comparer(avant, apres, { journal = [] } = {}) {
     const { sorte, module } = sorteDeFichier(fichier);
     const comparateur = COMPARATEURS[sorte];
     const avantFichier = changements.length;
-    if (comparateur) comparateur(L, module, fichier, a ?? {}, b ?? {}, sortie);
+    if (comparateur) comparateur(L, module, fichier, a ?? {}, b ?? {}, sortie, ctx);
     else comparaisonGenerique(L, sorte, module, fichier, a, b, sortie, ctx);
     // Un fichier créé sans contenu (domaine ou rôles d'un nouveau module) : une création, pas une modification de forme.
     if (changements.length === avantFichier && a === undefined) {
