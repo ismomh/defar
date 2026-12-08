@@ -30,7 +30,7 @@ export interface ProprietesDeSaisie {
   /** Saisie obligatoire : pas de bouton pour vider. */
   obligatoire?: boolean;
   /** Présentation demandée par l'écran (composant wf lié par bind) : boutons radio, case à cocher. */
-  presentation?: 'radio' | 'radioEnLigne' | 'case';
+  presentation?: 'radio' | 'radioEnLigne' | 'segmente' | 'case';
 }
 
 const estLien = (v: unknown): v is Lien => v !== null && typeof v === 'object' && typeof (v as Lien).id === 'string';
@@ -122,8 +122,8 @@ export function Saisie(p: ProprietesDeSaisie) {
     }
     case 'enumeration': {
       const options = (membre.enum ? meta.enums[membre.enum]?.values : undefined)?.map((v) => ({ value: v.code, label: v.label })) ?? [];
-      if (p.presentation === 'radio' || p.presentation === 'radioEnLigne') {
-        return <Radio.Group id={id} aria-label={nomAccessible} className={p.presentation === 'radio' ? 'df-radio-vertical' : undefined} value={typeof valeur === 'string' ? valeur : undefined} onChange={(e) => onChange(e.target.value)} options={options} />;
+      if (p.presentation === 'radio' || p.presentation === 'radioEnLigne' || p.presentation === 'segmente') {
+        return <Radio.Group id={id} aria-label={nomAccessible} optionType={p.presentation === 'segmente' ? 'button' : 'default'} className={p.presentation === 'radio' ? 'df-radio-vertical' : p.presentation === 'segmente' ? 'df-segmente' : undefined} value={typeof valeur === 'string' ? valeur : undefined} onChange={(e) => onChange(e.target.value)} options={options} />;
       }
       return <Select {...communs} className="df-liste" value={typeof valeur === 'string' && valeur ? valeur : undefined} onChange={(v) => onChange(v ?? null)} options={options} allowClear={!p.obligatoire} placeholder={invite ?? 'Choisir…'} showSearch={options.length > 8 ? { optionFilterProp: 'label' } : false} />;
     }

@@ -64,6 +64,7 @@ enregistrer({
   select: saisie(s.ListeLibre),
   checkbox: saisie(s.CaseLibre),
   radio: saisie(s.RadioLibre),
+  segmented: saisie(s.SegmenteLibre),
   switch: saisie(s.InterrupteurLibre),
   // information
   badge: s.Pastille,

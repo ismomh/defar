@@ -117,6 +117,19 @@ describe('composants statiques', () => {
     expect(screen.getByText('Premier volet')).toBeTruthy();
   });
 
+  it('dessine un contrôle segmenté de wf, libre ou lié à une énumération, sans choix par défaut', () => {
+    const { container } = dessiner([{ segmented: { label: 'Vue', items: ['Liste', 'Carte'] } }]);
+    const boutons = within(container).getAllByRole('radio') as HTMLInputElement[];
+    expect(boutons.map((b) => [b.value, b.checked])).toEqual([['Liste', false], ['Carte', false]]);
+    const marque = dessiner([{ segmented: { items: ['Liste', '*Carte'] } }]).container;
+    expect((within(marque).getAllByRole('radio') as HTMLInputElement[]).map((b) => b.checked)).toEqual([false, true]);
+    const lie = dessiner([{ segmented: { bind: 'priorite' } }], { enregistrement: COMMANDE });
+    const radios = within(lie.container.querySelector('[data-champ="priorite"]') as HTMLElement).getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((r) => [r.value, r.checked])).toEqual([['BASSE', true], ['HAUTE', false]]);
+    fireEvent.click(radios[1]!);
+    expect(lie.formulaire!.definir).toHaveBeenCalledWith('priorite', 'HAUTE');
+  });
+
   it("fait suivre aux étapes l'état de l'enregistrement quand elles reprennent les états du workflow", () => {
     const etapes = { stepper: { steps: ['Brouillon', 'Validée', 'Close'], current: 1 } };
     const validee = dessiner([etapes], { enregistrement: COMMANDE });

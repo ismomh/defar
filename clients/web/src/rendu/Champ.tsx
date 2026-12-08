@@ -160,7 +160,7 @@ export function Champ({ c }: { c: Composant }) {
         invite={texte(c, 'placeholder')}
         lignes={nombre(c, 'rows')}
         obligatoire={champ.obligatoire}
-        presentation={c.nom === 'radio' ? (booleen(c, 'inline') ? 'radioEnLigne' : 'radio') : c.nom === 'checkbox' ? 'case' : undefined}
+        presentation={c.nom === 'radio' ? (booleen(c, 'inline') ? 'radioEnLigne' : 'radio') : c.nom === 'segmented' ? 'segmente' : c.nom === 'checkbox' ? 'case' : undefined}
       />
     );
   }

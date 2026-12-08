@@ -292,6 +292,26 @@ export function RadioLibre({ c }: { c: Composant }) {
   return <ElementDeFormulaire c={c} id={id}><Radio.Group id={id} options={options} defaultValue={choisie} className={booleen(c, 'inline') ? undefined : 'df-radio-vertical'} /></ElementDeFormulaire>;
 }
 
+/** Contrôle segmenté de wf : choix exclusif en boutons accolés ; sans option marquée (« * » ou value), rien n'est choisi. */
+export function SegmenteLibre({ c }: { c: Composant }) {
+  const id = useId();
+  const entrees = liste(c, 'items').map((o) => entree(o));
+  const valeur = texte(c, 'value');
+  const choisie = valeur !== undefined ? entrees.find((e) => e.libelle === valeur)?.libelle : entrees.find((e) => e.actif)?.libelle;
+  const groupe = (
+    <Radio.Group
+      id={id}
+      aria-label={texte(c, 'label')}
+      className={booleen(c, 'block') ? 'df-segmente df-segmente-plein' : 'df-segmente'}
+      optionType="button"
+      options={entrees.map((e) => ({ value: e.libelle, label: e.libelle }))}
+      defaultValue={choisie}
+      disabled={booleen(c, 'disabled')}
+    />
+  );
+  return texte(c, 'label') ? <ElementDeFormulaire c={c} id={id}>{groupe}</ElementDeFormulaire> : groupe;
+}
+
 export function InterrupteurLibre({ c }: { c: Composant }) {
   const id = useId();
   return <div className="df-case"><Switch id={id} defaultChecked={booleen(c, 'checked')} disabled={booleen(c, 'disabled')} /> <label htmlFor={id}>{texte(c, 'label') ?? <Contenu noeuds={c.contenu} />}</label></div>;
