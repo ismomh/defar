@@ -10,7 +10,7 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
 | # | Quoi | Quand | Ce qui avance en même temps |
 |---|---|---|---|
 | 0 | **Clore le chantier 7** : le constat est fait ci-dessous, et ses trous passent au chantier 8 | maintenant (ce document) | — |
-| 1 | **Chantier 1, primitives** : étapes 3 à 8 de la section 19 | en cours | conceptions de 15, 5 et 4 (des documents seulement) ; projet d'épreuve du 14 (des données seulement) |
+| 1 | **Chantier 1, primitives** : étapes 3 à 8 de la section 19 | fait (8 décembre 2026) | conceptions de 15, 5 et 4 (des documents seulement) ; projet d'épreuve du 14 (des données seulement) |
 | 2 | **Chantier 15, capacités** | conception tout de suite ; réalisation après l'étape 8 | — |
 | 3 | **Chantier 14, studio à l'échelle**, puis **chantier 13, édition directe** | après l'étape 8 | 5 et 4, avec un coût de fusion sur l'outillage |
 | 4 | **Préalable technique** : découper `src/fabrication/controles.js` en un module par famille | après l'étape 5 des primitives | — |
