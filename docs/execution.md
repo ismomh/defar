@@ -88,6 +88,16 @@ Garanti :
 - **Fonctionnalités** : l'accès à une fonctionnalité (écran, API déclarée) vient de `moduleRoles.*.features`.
 - Les expressions et les parties à implémenter **voient tout** : les droits ne s'appliquent qu'aux échanges avec l'utilisateur.
 
+### Portée d'un rôle
+
+Garanti, fixé par `tests/vecteurs/portee.json` ([`conception-cloisonnement.md`](conception-cloisonnement.md), décisions 2 et 10, section 7). Évaluateur de référence : `src/portee.js`. Il calcule, sur l'arbre que déclare le bloc `organization` (rubrique `organization` du modèle résolu), l'ensemble des structures que couvre une portée pour une personne, et dit si un enregistrement y appartient. Il sert à `for` (étape 2 du chantier) et à `scope` (étape 4) ; aucun droit ne l'emploie encore.
+
+- **Rattachement** : la structure de la fiche de la personne (entité `members`, relation `members.structure`). Sans fiche, ou fiche sans structure : rien dans une portée restreinte.
+- **`structure`** : la structure de rattachement seule. **`descendants`** : elle et la fermeture par `parent` de ce qui en dépend. **`{ level }`** : le sous-arbre (fermeture comprise) de la structure de rattachement si elle est de ce niveau (« ou soi-même »), sinon de son premier ancêtre de ce niveau, sinon rien ; un niveau plus bas que le rattachement ne descend pas. **`all`** : aucune restriction.
+- **Données imparfaites** : les parcours s'arrêtent sur une boucle de `parent` (des données chargées en base peuvent en contenir malgré la garde de l'écriture) et sur un parent inconnu (structure orpheline, traitée comme une racine pour la remontée) ; une structure sans niveau ne compte pour aucun niveau mais se traverse.
+- **Structure d'un enregistrement** : la valeur au bout du chemin (`["structure"]`, `["beneficiaire", "structure"]`), vide dès qu'un maillon est vide. Un enregistrement de structure vide n'appartient qu'à la portée `all`.
+- La portée se calcule **à chaque requête** : un rattachement changé ou une structure déplacée vaut dès la requête suivante. `spring-react` la calculera en base (`WITH RECURSIVE`) ; les deux chemins doivent rendre les ensembles des vecteurs.
+
 ## Lecture
 
 Forme d'un enregistrement : [contrat, « Enregistrement »](contrat-api.md#enregistrement). Garanti en plus :

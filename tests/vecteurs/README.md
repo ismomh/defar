@@ -10,6 +10,7 @@ Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/
 | `calendrier.json` | les calculs d'un calendrier : période d'une vue, filtre de fenêtre, requête de liste, jours d'un élément, ordre et empilement, lignes d'un planning, couleurs ([`docs/contrat-api.md`](../../docs/contrat-api.md), « Calendrier ») |
 | `minuteurs.json` | les échéances d'une périodicité dans un fuseau (dernière et prochaine) et l'état d'un minuteur au fil des passages ([`docs/execution.md`](../../docs/execution.md), « Minuteurs ») |
 | `parametres.json` | l'opérateur `setting` (paramètres applicatifs, capacité `settings/1`) : lecture, seuils, passage en paramètre de règle, nom absent, argument non littéral, filtres avec la valeur liée ([`docs/conception-parametres.md`](../../docs/conception-parametres.md), section 6) |
+| `portee.json` | la portée d'un rôle sur l'arbre des structures (cloisonnement par structure) : ensemble de chaque forme (`structure`, `descendants`, `{ level }`, `all`), appartenance d'un enregistrement, rattachement absent, enregistrement sans structure, chemin, boucle, orpheline, profondeur 4 ([`docs/execution.md`](../../docs/execution.md), « Portée d'un rôle ») |
 | `services.json` | les appels sortants : sous-ensemble de JSON Schema, motifs, contrats, issues, délais, requête sortante, simulateur, conversion de la réponse, noms des variables ([`docs/execution.md`](../../docs/execution.md), « Appels sortants ») |
 
 ## Règle du jeu
@@ -262,6 +263,18 @@ Rejoué par `tests/evaluation.test.js`, et par le socle `spring-react` : `Vecteu
 - `filtres` : la forme de `filtres.json`, sur l'entité `Reservation` et les données de `filtres.json` (section `filtres.json` ci-dessus), avec des paramètres de module `vecteurs` (une date, un entier, un booléen, un code d'énumération) ; chaque filtre reste dans le sous-ensemble traduisible en requête (`setting` y entre, comme `currentUser`), et la traduction en requête **lie la valeur** du paramètre avant d'exécuter la requête.
 
 Le contexte gagne une entrée `parametresApplicatifs` : `{ "module:nom": valeur }`, les valeurs courantes, les noms qualifiés comme dans le modèle résolu. Un nom absent (ou un contexte sans `parametresApplicatifs`) fait échouer l'évaluation (code `parametre-applicatif-inconnu`), jamais une valeur vide. Un argument qui n'est pas un nom écrit en clair (une `var`, deux noms, un nom vide) est refusé (`arite-operateur`). La valeur lue garde sa nature : un entier, un décimal, un booléen, une date `AAAA-MM-JJ`, un code d'énumération (texte).
+
+## `portee.json`
+
+Rejoué par `tests/portee.test.js` (`src/portee.js`) ; `spring-react` le rejouera en mémoire et en base (`WITH RECURSIVE`) quand il calculera la portée ([`docs/conception-cloisonnement.md`](../../docs/conception-cloisonnement.md), décision 10 et étape 5). Trois clés :
+
+| Clé | Contenu |
+|---|---|
+| `organisations` | des arbres de structures, par nom : `[{ id, parent, niveau }]`, `parent` un identifiant ou `null`, `niveau` un code de l'énumération des niveaux ou `null`. `exemple` est l'organisation fictive de la conception (section 3) : une racine `DG`, des directions et leurs services, deux sites et leurs antennes, une unité et un poste sans niveau sous `ANT-SEC-N` (profondeur 4), une orpheline (parent inexistant) et une seconde racine ; `boucle` porte une boucle de deux structures et une structure parente d'elle-même |
+| `ensembles` | `organisation`, `rattachement` (identifiant de la structure de la personne, ou `null` : personne sans fiche ou fiche sans structure), `portee` (forme de `scope` : `"structure"`, `"descendants"`, `{ "level": "<code>" }`, `"all"`), `attendu` : `{ "tout": true }` (aucune restriction) ou `{ "structures": [ … ] }`, les identifiants dans l'ordre de l'organisation, comparés sans tenir compte de l'ordre |
+| `appartenances` | les mêmes entrées, plus `enregistrement` (avec ses enregistrements liés imbriqués, ou un identifiant au dernier maillon), `chemin` facultatif (relations vers-un jusqu'à la structure, `["structure"]` par défaut) et `attendu` : l'enregistrement est-il dans la portée |
+
+Comment rejouer : la portée se calcule comme le dit [`docs/execution.md`](../../docs/execution.md) (« Portée d'un rôle ») : `descendants` est la fermeture par `parent` ; `{ level }` prend la structure de rattachement si elle est de ce niveau, sinon son premier ancêtre de ce niveau, et rien s'il n'y en a pas ; les parcours s'arrêtent sur une boucle et sur un parent inconnu ; une personne sans rattachement n'a rien dans une portée restreinte ; un enregistrement dont la structure est vide (ou dont un maillon du chemin est vide) n'appartient qu'à `all`. Un vecteur « (choix) » : un code de niveau absent de l'énumération donne une portée vide (le validateur le refuse avant, `niveau-inconnu`).
 
 ## Ce que les vecteurs ne fixent pas
 

@@ -68,7 +68,8 @@ class SchemaSqlTest {
         List<Object> unicite = lire("SELECT indexdef FROM pg_indexes WHERE schemaname = ? AND indexname = ?", base.schema(), "ux_rh_socle_agent_matricule");
         assertEquals(1, unicite.size());
         assertTrue(unicite.get(0).toString().contains("UNIQUE") && unicite.get(0).toString().contains("WHERE (NOT _supprime)"), unicite.get(0).toString());
-        assertEquals(List.of("ck_reservations_reservation_statut"),
+        // rh-socle 1.5.0 : le niveau d'une structure (énumération NiveauStructure, docs/conception-cloisonnement.md).
+        assertEquals(List.of("ck_reservations_reservation_statut", "ck_rh_socle_structure_niveau"),
                 lire("SELECT constraint_name FROM information_schema.table_constraints WHERE table_schema = ? AND constraint_type = 'CHECK'"
                         + " AND constraint_name LIKE 'ck\\_%' ORDER BY constraint_name", base.schema()));
     }

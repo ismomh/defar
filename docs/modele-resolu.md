@@ -38,6 +38,8 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `systemTransitions/1` | une transition porte `system: true` ou une réaction `transition` existe |
 | `settings/1` | `settings` n'est pas vide (au moins un paramètre applicatif déclaré) |
 | `element:<module fournisseur>:<type>/<version>` | un élément typé non traduit figure dans `elements` |
+| `organization/1` (à venir : étape 2 du cloisonnement) | un rôle de module porte `for` ; ajoute la rubrique `organization` |
+| `dataScope/1` (à venir : étape 4 du cloisonnement) | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1` |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
@@ -119,7 +121,7 @@ Il n'y a pas de rubrique `approvals` (les circuits vivent dans leur workflow) ni
 ```json
 {
   "reservations": { "name": "reservations", "label": "Réservations", "version": "0.1.0", "origin": "local" },
-  "rh-socle": { "name": "rh-socle", "label": "Socle RH", "description": "Module du catalogue : …", "version": "1.4.2", "origin": "catalog" }
+  "rh-socle": { "name": "rh-socle", "label": "Socle RH", "description": "Module du catalogue : …", "version": "1.5.0", "origin": "catalog" }
 }
 ```
 
@@ -287,6 +289,19 @@ Règles des modules : `module`, `name`, `feature`, `usage`, `entity` (qualifiée
 - `attributes` : niveau propre à un membre (`none`, `read`, `write`), qui remplace `access` pour ce membre ; `{}` par défaut.
 - `filter` : `null` (tout), `{ "expr": … }`, `{ "rule": réf, "with": { … } }`, ou `{ "toImplement": true, "element": "module:roles.<rôle>.<Entité>", "description" }`.
 - `settings` (seulement si le rôle en a) : droits sur les paramètres applicatifs du module, `{ "module:nom": "write" }`.
+
+### `organization`
+
+Spécifiée le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloisonnement.md), section 8) ; **émise seulement quand la capacité `organization/1` est requise**, ce qui arrive avec `for` (étape 2 du chantier) : jusque-là, et pour tout projet qui ne s'en sert pas, la rubrique est absente et le modèle résolu inchangé, même si un module du catalogue déclare une organisation (`rh-socle` 1.5.0). Elle se place après `moduleRoles`, parmi les rubriques d'un modèle `/2`.
+
+```json
+"organization": {
+  "module": "rh-socle", "entity": "rh-socle:Structure", "parent": "parent", "level": "niveau",
+  "members": { "entity": "rh-socle:Agent", "structure": "structure" }
+}
+```
+
+Recopie du bloc `organization` du module qui le porte, entités qualifiées ; `level` absent si le bloc n'en a pas. La structure se désigne par la clé de son entité (`entities["rh-socle:Structure"].key`). Le calcul de la portée est dans [`execution.md`](execution.md), « Portée d'un rôle ».
 
 ### `features`
 

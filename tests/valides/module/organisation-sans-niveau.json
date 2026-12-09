@@ -1,0 +1,11 @@
+{
+  "name": "annuaire",
+  "label": "Annuaire",
+  "version": "2.0.0",
+  "exports": { "entities": { "Personne": "read", "Unite": "read" } },
+  "organization": {
+    "entity": "Unite",
+    "parent": "uniteMere",
+    "members": { "entity": "Personne", "structure": "unite" }
+  }
+}

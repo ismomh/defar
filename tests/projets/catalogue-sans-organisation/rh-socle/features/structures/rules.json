@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "managerOf": {
+      "label": "Responsable hiérarchique",
+      "usage": "approver",
+      "params": { "of": { "required": true, "description": "Agent dont on cherche le responsable" } },
+      "source": "sirh",
+      "toImplement": true,
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente."
+    },
+    "sameStructureAs": {
+      "label": "Même structure que l'utilisateur connecté",
+      "usage": "filter",
+      "params": { "field": { "required": true, "field": true, "description": "Attribut ou relation qui désigne un agent" } },
+      "source": "sirh",
+      "toImplement": true,
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté."
+    }
+  }
+}

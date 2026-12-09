@@ -179,5 +179,9 @@
   "settings/vide.json": { "chemin": "/settings", "motCle": "minProperties" },
   "roles/droit-parametre-lecture.json": { "chemin": "/roles/agent/settings/seuilValidationDrh", "motCle": "const" },
   "module/parametre-exporte-mal-nomme.json": { "chemin": "/exports/settings/0", "motCle": "pattern" },
-  "scenarios/version-sans-parametre.json": { "chemin": "/scenarios/0/steps/0", "motCle": "dependentRequired" }
+  "scenarios/version-sans-parametre.json": { "chemin": "/scenarios/0/steps/0", "motCle": "dependentRequired" },
+  "module/organisation-sans-parent.json": { "chemin": "/organization", "motCle": "required" },
+  "module/organisation-entite-qualifiee.json": { "chemin": "/organization/entity", "motCle": "pattern" },
+  "module/organisation-champ-inconnu.json": { "chemin": "/organization", "motCle": "additionalProperties" },
+  "module/organisation-personnes-sans-rattachement.json": { "chemin": "/organization/members", "motCle": "required" }
 }

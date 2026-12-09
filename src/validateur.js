@@ -20,6 +20,7 @@ import { verifierCapacites, messageDependanceAbsente, messageTypeInconnu } from 
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
 import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
 import { verifierParametres, resoudreParametre, verifierTypesDesParametres } from './validateur-parametres.js';
+import { verifierOrganisation } from './validateur-organisation.js';
 
 /** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
 function fuseauConnu(fuseau) {
@@ -117,6 +118,7 @@ class Verification {
       this.verifierReglesInutilisees(m);
       verifierCompletude(this, m);
     }
+    verifierOrganisation(this);
     verifierEssai(this);
     verifierSimulations(this);
     verifierBesoin(this);

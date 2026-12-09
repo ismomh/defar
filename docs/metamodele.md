@@ -490,6 +490,7 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
   - **étendre** : ajouter des droits, uniquement via les points d'extension du module.
 - Principe : un projet peut toujours être plus strict qu'un module, jamais ouvrir ce que le module n'a pas prévu.
 - L'**authentification** (Keycloak, LDAP…) ne fait pas partie du modèle métier : elle se configure dans le manifeste.
+- **Cloisonnement par structure** : le noyau calcule la portée d'un rôle sur l'arbre des structures que déclare un module du catalogue (bloc `organization`, voir « Organisation ») ; décidé le 9 décembre 2026, réalisé par étapes.
 - **Paramètres applicatifs** : un rôle du module reçoit le droit de les modifier par une rubrique `settings` de `roles.json` (`"settings": { "seuilValidationDrh": "write" }`) ; leurs valeurs sont lisibles par tout utilisateur connecté.
 
 ### Paramètres applicatifs
@@ -645,6 +646,7 @@ Contenu :
 - **Exports** : entités, rôles, API, événements, paramètres applicatifs (`settings`) mis à disposition des autres modules.
 - **Types d'éléments fournis** (optionnel, modules du catalogue) : schéma, version, validateur, traducteur, opérations typées et migrations (ex. `workflow`, `job`, `service`) ; voir [`types-elements.md`](types-elements.md).
 - **Descripteur de capacité** (optionnel, modules du catalogue) : bloc `activation`, qui fait du module une capacité que le projet active en le déclarant (voir « Capacités activables » plus bas).
+- **Organisation** (optionnel, modules du catalogue, un seul par projet) : bloc `organization`, qui déclare l'arbre des structures et le rattachement des personnes (voir « Organisation » plus bas).
 - **Points d'extension** : ce qu'un projet consommateur peut ajouter, masquer ou surcharger.
 - **Fonctionnalités** : liste des dossiers de `features/`.
 
@@ -712,6 +714,33 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 **Contrôles** ([`validateur.md`](validateur.md), « Capacités ») : une capacité du noyau utilisée sans être activée est une erreur (`capacite-non-activee`), comme une capacité activée qui en requiert une qui ne l'est pas (`dependance-de-capacite`). Une capacité activée et inutilisée, ou une notion acceptée sans effet dans l'application de référence (`delivery.retries`, `history`…), n'est **pas** une anomalie : `verifierProjet` la rend dans un **relevé**, repris par le studio et le bon de livraison. Une notion acceptée sans effet qui promet une restriction (`dataScope`) est une erreur (`notion-differee`).
 
 **Désactiver** une capacité est un interdit de conception : le modèle ne peut plus s'en servir, mais l'application fabriquée garde ses routes (`POST /files`, `/notifications`) ; le bon le dit.
+
+### Organisation
+
+Décidé le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloisonnement.md), quatorze décisions validées ; réalisé par étapes). Le **noyau connaît une forme, l'arbre de structures, et sait calculer la portée d'un rôle sur cet arbre ; il ne connaît aucune source**. C'est un module du catalogue qui décrit son organisation, dans un bloc `organization` de son `module.json` (décision 4) ; `rh-socle` le porte depuis sa version 1.5.0 :
+
+```json
+"organization": { "entity": "Structure", "parent": "parent", "level": "niveau",
+                  "members": { "entity": "Agent", "structure": "structure" } }
+```
+
+- `entity` : l'entité des structures, désignée par sa clé (`key`, de texte : `Structure.code`) ; `parent` : sa relation vers-un, **facultative**, vers elle-même (la structure parente ; vide pour une racine) ; `level` (facultatif) : un attribut d'énumération qui porte le niveau, dont les codes sont les niveaux de l'organisation (`rh-socle:NiveauStructure` : `DIRECTION`, `SERVICE`, `SITE`, `ANTENNE`, `UNITE`) ; `members` : l'entité des personnes, qui doit être celle d'`auth.user` du projet, et sa relation vers-un de rattachement vers l'entité des structures. **Une seule structure de rattachement par personne.**
+- Le bloc est refusé dans un module local ; un projet en a un au plus ; il ne nomme que des éléments de son module, **exportés** (les deux entités, l'énumération des niveaux). Un niveau propre à une organisation demande une nouvelle version du module : le point d'extension `add` n'est pas exécuté.
+- Le site est un niveau de l'arbre (décision 3) : un site dépend de la direction générale, ses antennes dépendent de lui. Organisation fictive d'exemple (`tests/vecteurs/portee.json`) : `DG` ; ses directions et leurs services ; `SITE-NORD` et `SITE-SUD` (niveau `SITE`) et leurs antennes (`ANT-SEC-N`…).
+- Écrire l'organisation (structures, leur `parent`, leur niveau, leur clé, le rattachement des personnes) est une fonction de confiance, réservée aux rôles transverses (décision 5) ; `Structure` et `Agent` portent `audit`.
+
+**Portée d'un rôle** (décision 2). Pour une personne rattachée à une structure S :
+
+| Forme | Ensemble des structures |
+|---|---|
+| `"structure"` | S seule |
+| `"descendants"` | S et tout ce qui en dépend (fermeture par `parent`) |
+| `{ "level": "SITE" }` | le sous-arbre de S si S est de ce niveau, sinon celui de son premier ancêtre de ce niveau ; rien s'il n'y en a pas |
+| `"all"` | tout, y compris ce qui n'a pas de structure |
+
+Une personne sans fiche ou sans structure n'a rien dans une portée restreinte ; un enregistrement sans structure n'appartient qu'à la portée `all`. Le calcul (sémantique commune à la référence et aux cibles) est dans [`execution.md`](execution.md), « Portée d'un rôle », fixé par les vecteurs `tests/vecteurs/portee.json`.
+
+**Ce qui s'en sert, par étapes du chantier.** La condition de rattachement d'un rôle, `for: { "structure": "<clé>", "includeDescendants": true }`, qui réserve un rôle aux personnes rattachées sous une structure (étape 2, capacité de projet `organization`, capacité d'exécution `organization/1`) ; la portée `scope` d'un rôle et le cloisonnement d'une entité par `behaviors.dataScope`, un chemin de relations vers-un jusqu'à l'entité des structures (étape 4, `dataScope/1`). D'ici là, le bloc seul ne promet rien et ne change pas le modèle résolu ; `behaviors.dataScope` reste refusé (`notion-differee`).
 
 ### Validation globale
 

@@ -192,6 +192,19 @@ Paramètres applicatifs ([`conception-parametres.md`](conception-parametres.md),
 
 **Relevé.** Quand le projet déclare au moins un paramètre, `releve.parametresApplicatifs` liste `{ parametre, lu, modifiablePar, exerce }` (`parametre` qualifié ; `lu` : une expression du modèle le lit ; `modifiablePar` : rôles de module qui ont `write` ; `exerce` : un scénario le pose hors de son défaut, par `settings` ou par une étape `setting` acceptée) ; `formaterReleve` signale en « Information » un paramètre jamais lu, qu'aucun rôle n'écrit ou qu'aucun scénario n'exerce. Sans paramètre, la clé est absente.
 
+### Organisation
+
+Bloc `organization` de `module.json` ([`conception-cloisonnement.md`](conception-cloisonnement.md), décision 4 et section 9 ; vocabulaire dans [`metamodele.md`](metamodele.md), « Organisation »). Code : `src/validateur-organisation.js` (`verifierOrganisation`, appelé après les modules). Une seule anomalie par bloc : la première de l'ordre références, exports, forme. Tests par mutation de gestion-salles avec le catalogue d'exemple (`rh-socle` 1.5.0 porte le bloc) : `tests/validateur-organisation.test.js`.
+
+| Code | Fichier | Vérification |
+|---|---|---|
+| `reference-inconnue` (existant) | module.json (`/organization/entity`, `/parent`, `/level`, `/members/entity`, `/members/structure`) | Chaque nom désigne un élément du module : entité des structures, relation `parent` de cette entité, attribut de niveau, entité des personnes, relation de rattachement |
+| `entite-non-exportee` (existant) | module.json (`/organization/entity`, `/organization/members/entity`) | L'entité des structures et celle des personnes sont exportées (`exports.entities`) |
+| `element-non-exporte` (existant) | module.json (`/organization/level`) | L'énumération des niveaux est exportée (`exports.enums`) |
+| `organisation-incoherente` | module.json (`/organization`, `/organization/…`) ; app.json (`/modules/catalog/<i>`, `/auth/user/entity`) | Le bloc est dans un module du catalogue (sinon sur le module local, `/organization`) ; l'entité des structures a une clé (`key`) de texte ; `parent` est une relation vers-un **facultative** de l'entité vers elle-même (une racine n'a pas de parent ; la cible peut s'écrire qualifiée du nom du module) ; le niveau est un attribut `enum` ; le rattachement est une relation vers-un des personnes vers l'entité des structures ; un seul module du projet porte une organisation (le second est signalé sur sa déclaration dans `app.json`, sans examen de son bloc) ; l'entité des personnes est celle d'`auth.user` quand le manifeste en déclare une connue (sinon `app.json` `/auth/user/entity` ; une entité d'`auth.user` inconnue est déjà signalée ailleurs) |
+
+Les codes `capacite-non-activee`, `cloisonnement-sans-organisation`, `dependance-non-declaree`, `portee-non-declaree`, `niveau-inconnu` et les autres codes de la section 9 de la conception portent sur `for`, `scope` et `dataScope`, qui entrent aux étapes 2 et 4 du chantier ; `behaviors.dataScope` reste refusé par `notion-differee` jusqu'à l'étape 4.
+
 ## Blocs de l'exécution
 
 `src/validateur-execution.js` vérifie les blocs qui rendent le modèle exécutable : identité des utilisateurs (`auth.user`), clés métier et valeurs par défaut du domaine, modèles de notification, jeux de données (`data/*.json`), jeu d'essai (`trial.json`), scénarios (`scenarios.json`) et complétude. Ses fonctions sont appelées par `verifierProjet`, dans la même passe que les vérifications ci-dessus. Les tests par mutation sont dans `tests/validateur-execution.test.js` (au moins une mutation par code).

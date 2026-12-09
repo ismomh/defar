@@ -1955,7 +1955,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : code, libelle, parent, responsable."
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : code, libelle, niveau, parent, responsable."
           },
           {
             "name": "measure",
@@ -3615,6 +3615,22 @@
             ],
             "maxLength": 200,
             "title": "Libellé",
+            "readOnly": true
+          },
+          "niveau": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DIRECTION",
+              "SERVICE",
+              "SITE",
+              "ANTENNE",
+              "UNITE",
+              null
+            ],
+            "title": "Niveau",
             "readOnly": true
           },
           "parent": {

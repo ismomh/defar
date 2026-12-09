@@ -51,6 +51,13 @@ export const REFERENCES_NOYAU = {
     ref('/exports/settings/*', 'parametre'),
     ref('/extensionPoints/*', 'cle-element'),
     ref('/dependsOn/{d}/uses/*', 'element', { module: '@/dependsOn/{d}/module' }),
+    // Bloc organization (module du catalogue seulement : un module local ne peut pas le porter, mais la règle
+    // vaut pour toute référence entre fichiers ; docs/conception-cloisonnement.md, décision 4).
+    ref('/organization/entity', 'entite'),
+    ref('/organization/parent', 'membre', { entite: '@/organization/entity' }),
+    ref('/organization/level', 'membre', { entite: '@/organization/entity' }),
+    ref('/organization/members/entity', 'entite'),
+    ref('/organization/members/structure', 'membre', { entite: '@/organization/members/entity' }),
   ],
   domain: [
     ref('/entities/*', 'cle-entite'),

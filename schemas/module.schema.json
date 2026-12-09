@@ -28,6 +28,10 @@
       "description": "Descripteur de capacité (modules du catalogue seulement) : le module est une capacité que le projet active en le déclarant dans modules.catalog (docs/conception-capacites.md). Sans ce bloc, le module est un module de contenu.",
       "$ref": "#/$defs/activation"
     },
+    "organization": {
+      "description": "Organisation que le module déclare (modules du catalogue seulement, un seul par projet) : l'arbre des structures et le rattachement des personnes, que le noyau sait parcourir pour calculer la portée d'un rôle (docs/conception-cloisonnement.md, décision 4). Ne nomme que des éléments du module, exportés.",
+      "$ref": "#/$defs/organization"
+    },
     "extensionPoints": {
       "description": "Ce qu'un projet consommateur peut ajouter, masquer ou surcharger. Clé : chemin de l'élément (ex. « entities.Salle.attributes »).",
       "type": "object",
@@ -102,6 +106,27 @@
         }
       },
       "required": ["label", "level"],
+      "additionalProperties": false
+    },
+    "organization": {
+      "description": "Forme de l'organisation : entité des structures, relation vers la structure parente, attribut de niveau facultatif (énumération exportée), entité des personnes et relation vers leur structure de rattachement. La clé de l'entité des structures (key) désigne une structure dans les données (for, jeu d'essai).",
+      "type": "object",
+      "properties": {
+        "entity": { "description": "Entité des structures, du module (ex. Structure).", "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+        "parent": { "description": "Relation vers-un de l'entité des structures vers elle-même : la structure parente (vide pour une racine).", "$ref": "../domain/v1.json#/$defs/memberName" },
+        "level": { "description": "Attribut d'énumération de l'entité des structures qui porte son niveau (ex. niveau, codes de NiveauStructure) ; facultatif : sans lui, la portée { level } n'a pas de sens.", "$ref": "../domain/v1.json#/$defs/memberName" },
+        "members": {
+          "description": "Personnes rattachées : entité (celle d'auth.user du projet) et relation vers-un vers l'entité des structures.",
+          "type": "object",
+          "properties": {
+            "entity": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+            "structure": { "$ref": "../domain/v1.json#/$defs/memberName" }
+          },
+          "required": ["entity", "structure"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["entity", "parent", "members"],
       "additionalProperties": false
     },
     "semver": {

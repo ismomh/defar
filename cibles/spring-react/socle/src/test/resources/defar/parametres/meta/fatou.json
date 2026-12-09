@@ -970,6 +970,14 @@
           "maxLength": 200,
           "access": "read"
         },
+        "niveau": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "niveau",
+          "label": "Niveau",
+          "enum": "rh-socle:NiveauStructure",
+          "access": "read"
+        },
         "parent": {
           "kind": "relation",
           "relation": "manyToOne",
@@ -1064,6 +1072,31 @@
         {
           "code": "ANNULEE",
           "label": "Annulée"
+        }
+      ]
+    },
+    "rh-socle:NiveauStructure": {
+      "label": "Niveau d'une structure",
+      "values": [
+        {
+          "code": "DIRECTION",
+          "label": "Direction"
+        },
+        {
+          "code": "SERVICE",
+          "label": "Service"
+        },
+        {
+          "code": "SITE",
+          "label": "Site"
+        },
+        {
+          "code": "ANTENNE",
+          "label": "Antenne"
+        },
+        {
+          "code": "UNITE",
+          "label": "Unité"
         }
       ]
     },

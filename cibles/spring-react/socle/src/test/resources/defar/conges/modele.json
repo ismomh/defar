@@ -40,7 +40,7 @@
       "name": "rh-socle",
       "label": "Socle RH",
       "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
-      "version": "1.4.2",
+      "version": "1.5.0",
       "origin": "catalog"
     },
     "business-lifecycle": {
@@ -221,6 +221,31 @@
         {
           "code": "ANNULEE",
           "label": "Annulée"
+        }
+      ]
+    },
+    "rh-socle:NiveauStructure": {
+      "label": "Niveau d'une structure",
+      "values": [
+        {
+          "code": "DIRECTION",
+          "label": "Direction"
+        },
+        {
+          "code": "SERVICE",
+          "label": "Service"
+        },
+        {
+          "code": "SITE",
+          "label": "Site"
+        },
+        {
+          "code": "ANTENNE",
+          "label": "Antenne"
+        },
+        {
+          "code": "UNITE",
+          "label": "Unité"
         }
       ]
     }
@@ -618,6 +643,13 @@
           "label": "Libellé",
           "required": true,
           "maxLength": 200
+        },
+        "niveau": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "niveau",
+          "label": "Niveau",
+          "enum": "rh-socle:NiveauStructure"
         },
         "parent": {
           "kind": "relation",

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "agent-carriere",
+  "label": "Carrière d'un agent",
+  "menu": [{ "id": "carriere", "label": "Carrière", "category": "RH", "screen": "agent-carriere" }]
+}

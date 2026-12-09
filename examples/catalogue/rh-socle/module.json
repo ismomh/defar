@@ -3,12 +3,15 @@
   "name": "rh-socle",
   "label": "Socle RH",
   "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "exports": {
     "entities": {
       "Agent": "read",
       "Structure": "read"
     },
+    "enums": [
+      "NiveauStructure"
+    ],
     "roles": [
       "lecteur",
       "administrateur"
@@ -20,6 +23,15 @@
     "events": [
       "AgentParti"
     ]
+  },
+  "organization": {
+    "entity": "Structure",
+    "parent": "parent",
+    "level": "niveau",
+    "members": {
+      "entity": "Agent",
+      "structure": "structure"
+    }
   },
   "extensionPoints": {
     "entities.Agent.attributes": "add",

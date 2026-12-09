@@ -1,0 +1,31 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "entities": {
+    "Structure": {
+      "label": { "singular": "Structure", "plural": "Structures" },
+      "display": "libelle",
+      "key": "code",
+      "attributes": {
+        "code": { "type": "text", "required": true, "unique": true, "maxLength": 20 },
+        "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 200 }
+      },
+      "relations": {
+        "parent": { "kind": "manyToOne", "target": "Structure" },
+        "responsable": { "kind": "manyToOne", "target": "Agent" }
+      }
+    },
+    "Agent": {
+      "label": { "singular": "Agent", "plural": "Agents" },
+      "display": "nomComplet",
+      "key": "matricule",
+      "attributes": {
+        "matricule": { "type": "text", "required": true, "unique": true, "maxLength": 20 },
+        "nomComplet": { "label": "Nom complet", "type": "text", "required": true, "maxLength": 200 },
+        "email": { "label": "Adresse électronique", "type": "email" }
+      },
+      "relations": {
+        "structure": { "kind": "manyToOne", "target": "Structure", "required": true }
+      }
+    }
+  }
+}
