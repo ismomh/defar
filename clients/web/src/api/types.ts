@@ -187,6 +187,11 @@ export interface MetaApplication {
   entities: Record<Reference, Entite>;
   enums: Record<Reference, Enumeration>;
   workflows: Workflow[];
+  /**
+   * Paramètres applicatifs que l'utilisateur peut modifier, dans l'ordre du modèle ; absent si le modèle
+   * n'en déclare aucun (docs/contrat-api.md, « Métadonnées »). Il décide de l'entrée « Paramètres » du menu.
+   */
+  settings?: Reference[];
 }
 
 // ---------------------------------------------------------------- données
@@ -319,6 +324,42 @@ export interface Agregat {
   rows: Record<string, unknown>[];
   total: number;
   truncated: boolean;
+}
+
+// ---------------------------------------------------------------- paramètres applicatifs
+
+export type TypeDeParametre = 'integer' | 'decimal' | 'amount' | 'boolean' | 'date' | 'enum';
+
+/** Paramètre applicatif (docs/contrat-api.md, « Paramètres applicatifs ») : définition et valeur courante. */
+export interface Parametre {
+  /** Référence qualifiée « module:nom ». */
+  id: Reference;
+  module: string;
+  name: string;
+  label: string;
+  description?: string;
+  type: TypeDeParametre;
+  default: unknown;
+  min?: number | string;
+  max?: number | string;
+  /** Énumération qualifiée (type enum). */
+  enum?: Reference;
+  unit?: string;
+  value: unknown;
+  isDefault: boolean;
+  /** Un rôle de l'utilisateur a le droit write. */
+  editable: boolean;
+  _version: number;
+}
+
+/** Entrée du journal d'un paramètre, la plus récente d'abord. */
+export interface ChangementDeParametre {
+  at: string;
+  by: Acteur;
+  before: unknown;
+  after: unknown;
+  /** Retour au défaut. */
+  reset: boolean;
 }
 
 // ---------------------------------------------------------------- workflow, notifications

@@ -1,8 +1,8 @@
 // Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
-  Agregat, Enregistrement, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page, ParametresDeListe,
-  ParametresDAgregat, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
+  Agregat, ChangementDeParametre, Enregistrement, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page,
+  Parametre, ParametresDeListe, ParametresDAgregat, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
 } from './types';
 
 /** « module:Nom » → { module, nom }. */
@@ -26,6 +26,12 @@ function corpsDeTransition(corps: { values?: Valeurs; _version?: number }): { va
 export function cheminDesDonnees(entite: Reference): string {
   const { module, nom } = decouperReference(entite);
   return `/data/${segment(module)}/${segment(nom)}`;
+}
+
+/** Chemin d'un paramètre applicatif : /settings/{module}/{nom}. */
+export function cheminDuParametre(ref: Reference): string {
+  const { module, nom } = decouperReference(ref);
+  return `/settings/${segment(module)}/${segment(nom)}`;
 }
 
 /** Paramètres d'une liste, tels qu'ils s'écrivent dans l'URL. */
@@ -155,6 +161,27 @@ export class Api {
 
   async nombreDeTaches(signal?: AbortSignal): Promise<number> {
     return (await this.http.get<{ count: number }>('/tasks/count', undefined, signal)).count;
+  }
+
+  // ---- paramètres applicatifs (routes servies seulement si le modèle en déclare)
+  /** Tous les paramètres, lisibles par tout utilisateur connecté, dans l'ordre du modèle. */
+  async parametres(signal?: AbortSignal): Promise<Parametre[]> {
+    return (await this.http.get<{ items: Parametre[] }>('/settings', undefined, signal)).items;
+  }
+
+  /** Change la valeur ; la version lue fait refuser (409) un changement fait entre-temps par un autre. */
+  modifierParametre(ref: Reference, valeur: unknown, version: number): Promise<Parametre> {
+    return this.http.appeler('PUT', cheminDuParametre(ref), { corps: { value: valeur, _version: version } });
+  }
+
+  /** Ramène le paramètre à son défaut. */
+  revenirAuDefaut(ref: Reference, version: number): Promise<Parametre> {
+    return this.http.appeler('DELETE', cheminDuParametre(ref), { corps: { _version: version } });
+  }
+
+  /** Journal du paramètre, le plus récent d'abord ; réservé au droit write (403 sinon). */
+  journalDuParametre(ref: Reference, parametres: { page?: number; size?: number } = {}, signal?: AbortSignal): Promise<Page<ChangementDeParametre>> {
+    return this.http.get(`${cheminDuParametre(ref)}/history`, parametres, signal);
   }
 
   // ---- notifications

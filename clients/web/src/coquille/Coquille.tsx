@@ -4,7 +4,7 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu } from 'antd';
-import { CarryOutOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
+import { CarryOutOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons';
 import type { EntreeDeMenu, GroupeDeMenu, MetaApplication, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { cles, initiales } from '../outils';
@@ -29,6 +29,18 @@ export function entreeDeMenu(meta: MetaApplication, ecran: Reference | null): { 
     }
   }
   return parFonctionnalite;
+}
+
+/** Clé de l'entrée « Paramètres » du menu, et groupe qui la porte. */
+export const ENTREE_PARAMETRES = 'df-parametres';
+const GROUPE_ADMINISTRATION = 'Administration';
+
+/**
+ * Groupe « Administration » du menu : l'entrée « Paramètres » n'y figure que si l'utilisateur peut modifier
+ * au moins un paramètre applicatif (meta.settings, docs/contrat-api.md) ; la page reste lisible par adresse.
+ */
+export function avecEntreeParametres(meta: Pick<MetaApplication, 'settings'>): boolean {
+  return (meta.settings?.length ?? 0) > 0;
 }
 
 /** Première entrée du menu : la page d'accueil. */
@@ -61,6 +73,7 @@ function FilDAriane() {
   const elements: { title: ReactNode; key: string }[] = [];
   if (pathname === adresses.taches) elements.push({ key: 'taches', title: 'Mes tâches' });
   else if (pathname === adresses.notifications) elements.push({ key: 'notifications', title: 'Notifications' });
+  else if (pathname === adresses.parametres) elements.push({ key: 'parametres', title: 'Paramètres' });
   else if (ecran && ref) {
     // Un écran qui dessine son propre fil d'Ariane le garde.
     let propre = false;
@@ -92,17 +105,27 @@ export function Coquille() {
   const [etroit, setEtroit] = useState(false);
 
   const taches = useQuery({ queryKey: cles.nombreDeTaches(cle), queryFn: ({ signal }) => api.nombreDeTaches(signal), refetchInterval: RAFRAICHISSEMENT });
-  const courante = entreeDeMenu(meta, ref)?.entree.id;
-  const entrees = useMemo(() => meta.menu.map((groupe, i) => ({
-    type: 'group' as const,
-    key: `groupe-${i}`,
-    label: groupe.group,
-    children: groupe.items.map((entree) => ({
-      key: entree.id,
-      icon: icone(entree.icon ?? 'file-text'),
-      label: <Link to={adresses.ecran(entree.screen)}>{entree.label}</Link>,
-    })),
-  })), [meta.menu]);
+  const courante = pathname === adresses.parametres ? ENTREE_PARAMETRES : entreeDeMenu(meta, ref)?.entree.id;
+  const entrees = useMemo(() => {
+    const groupes = meta.menu.map((groupe, i) => ({
+      type: 'group' as const,
+      key: `groupe-${i}`,
+      label: groupe.group,
+      children: groupe.items.map((entree) => ({
+        key: entree.id,
+        icon: icone(entree.icon ?? 'file-text'),
+        label: <Link to={adresses.ecran(entree.screen)}>{entree.label}</Link>,
+      })),
+    }));
+    if (avecEntreeParametres(meta)) {
+      // « Paramètres » rejoint le groupe « Administration » du modèle s'il en a un, sinon il le crée en dernier.
+      const parametres = { key: ENTREE_PARAMETRES, icon: <SettingOutlined />, label: <Link to={adresses.parametres}>Paramètres</Link> };
+      const administration = groupes.find((g) => g.label.trim().toLowerCase() === GROUPE_ADMINISTRATION.toLowerCase());
+      if (administration) administration.children.push(parametres);
+      else groupes.push({ type: 'group', key: 'groupe-administration', label: GROUPE_ADMINISTRATION, children: [parametres] });
+    }
+    return groupes;
+  }, [meta]);
 
   const nom = meta.app.label ?? meta.app.name;
   return (

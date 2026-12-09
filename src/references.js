@@ -22,7 +22,10 @@
 // les paramètres déclarés « field » par la règle appelée nomment un membre de l'entité ; valeurs
 // (valeurs d'une instance : clés des membres, et lignes des compositions rattachées à leur entité) ;
 // cle-element-qualifie (clé « module:chemin d'élément », comme dans provenance.json) et
-// element-qualifie (valeur « module:chemin d'élément », comme dans requirements.json).
+// element-qualifie (valeur « module:chemin d'élément », comme dans requirements.json) ; parametre (paramètre
+// applicatif, « nom » ou « module:nom », docs/conception-parametres.md) et cle-parametre (sa clé : définition dans
+// settings.json, droit write dans roles.json, valeur posée par un scénario). Dans les expressions, un paramètre lu
+// ({ "setting": … }) et un rôle écrit en clair dans hasRole suivent aussi le renommage.
 //
 // Les chemins à travers les relations suivent aussi les attributs de type reference (categorie.code).
 import * as disque from 'node:fs';
@@ -45,6 +48,7 @@ export const REFERENCES_NOYAU = {
     ref('/exports/entities/*', 'cle-entite'),
     ref('/exports/roles/*', 'role'),
     ref('/exports/rules/*', 'regle'),
+    ref('/exports/settings/*', 'parametre'),
     ref('/extensionPoints/*', 'cle-element'),
     ref('/dependsOn/{d}/uses/*', 'element', { module: '@/dependsOn/{d}/module' }),
   ],
@@ -74,6 +78,10 @@ export const REFERENCES_NOYAU = {
     ref('/roles/*/entities/{e}/filter/expr', 'expression', { entite: '{e}' }),
     ref('/roles/*/entities/{e}/filter', 'appel-regle', { entite: '{e}' }),
     ref('/roles/*/entities/*/filter/rule', 'regle'),
+    ref('/roles/*/settings/*', 'cle-parametre'),
+  ],
+  settings: [
+    ref('/settings/*', 'cle-parametre'),
   ],
   events: [
     ref('/events/*/entity', 'entite'),
@@ -150,6 +158,8 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/{s}/steps/{e}/aggregate/measure', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
     ref('/scenarios/{s}/steps/{e}/aggregate/sort', 'tri', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
     ref('/scenarios/*/covers/*', 'element'),
+    ref('/scenarios/*/settings/*', 'cle-parametre'),
+    ref('/scenarios/*/steps/*/setting', 'parametre'),
     ref('/scenarios/*', 'scenario'),
   ],
   trial: [
@@ -173,7 +183,7 @@ export function sorteDeFichier(chemin) {
   const m = /^modules\/([^/]+)\/(.+)$/.exec(chemin);
   if (!m) return { sorte: null, module: null };
   const [, module, reste] = m;
-  const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events', 'notifications.json': 'notifications' };
+  const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events', 'notifications.json': 'notifications', 'settings.json': 'settings' };
   if (directs[reste]) return { sorte: directs[reste], module };
   if (/^data\/[^/]+\.json$/.test(reste)) return { sorte: 'data', module };
   if (/^implementations\/[^/]+\/provenance\.json$/.test(reste)) return { sorte: 'provenance', module };
@@ -347,6 +357,7 @@ export function reecrireElement(texte, cible) {
   }
   if (cible.genre === 'regle' && categorie === 'rules' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'role' && categorie === 'roles' && parties[1] === cible.ancien) i = 1;
+  if (cible.genre === 'parametre' && categorie === 'settings' && parties[1] === cible.ancien) i = 1;
   if (i < 0) return null;
   parties[i] = cible.nouveau;
   return parties.join('.');
@@ -357,9 +368,39 @@ const resoudre = (valeur, moduleParDefaut) => {
   return i < 0 ? { module: moduleParDefaut, nom: valeur } : { module: valeur.slice(0, i), nom: valeur.slice(i + 1) };
 };
 
+/** Descripteurs de références d'un fichier : ceux du noyau pour sa sorte, ceux de son type pour un élément typé. */
+function descripteursDuFichier(espace, sorte, moduleFichier, document) {
+  if (sorte !== 'element') return REFERENCES_NOYAU[sorte] ?? [];
+  return typeof document?.type === 'string' ? referencesDuType(espace, moduleFichier, document.type) : [];
+}
+
+/**
+ * Lectures d'un paramètre applicatif ({ "setting": "nom" } ou « module:nom ») dans les expressions de tout
+ * l'espace, types d'éléments compris : [{ fichier, chemin }], chemin = pointeur (liste de segments) de l'objet
+ * { setting: … }. Sert à refuser la suppression d'un paramètre encore lu (supprimerParametre, docs/edition.md).
+ */
+export function lecturesDuParametre(espace, module, nom) {
+  const lectures = [];
+  for (const [fichier, document] of espace.fichiers) {
+    const { sorte, module: moduleFichier } = sorteDeFichier(fichier);
+    if (!sorte) continue;
+    for (const d of descripteursDuFichier(espace, sorte, moduleFichier, document)) {
+      if (d.genre !== 'expression' && d.genre !== 'expression-regles') continue;
+      for (const c of correspondances(document, d.motif)) {
+        parcourirExpression(c.valeur, (type, chemin, details) => {
+          if (type !== 'parametre') return;
+          const r = resoudre(details.ref, moduleFichier);
+          if (r.module === module && r.nom === nom) lectures.push({ fichier, chemin: [...c.chemin, ...chemin.map(String)] });
+        });
+      }
+    }
+  }
+  return lectures;
+}
+
 /**
  * Renomme un élément d'un module local dans tout l'espace (définition et références).
- * cible = { genre: 'entite' | 'membre' | 'role' | 'regle', module, ancien, nouveau, entite? (pour un membre) }.
+ * cible = { genre: 'entite' | 'membre' | 'role' | 'regle' | 'parametre', module, ancien, nouveau, entite? (pour un membre) }.
  * Modifie l'espace en place et renvoie la liste des modifications [{ fichier, chemin, avant, apres }].
  * Les structures (relations entre entités) sont lues avant toute modification.
  */
@@ -491,9 +532,7 @@ export function renommerDansEspace(espace, cible) {
   for (const [fichier, document] of espace.fichiers) {
     const { sorte, module: moduleFichier } = sorteDeFichier(fichier);
     if (!sorte) continue;
-    const descripteurs = sorte === 'element'
-      ? (typeof document.type === 'string' ? referencesDuType(espace, moduleFichier, document.type) : [])
-      : REFERENCES_NOYAU[sorte];
+    const descripteurs = descripteursDuFichier(espace, sorte, moduleFichier, document);
 
     for (const d of descripteurs) {
       for (const c of correspondances(document, d.motif)) {
@@ -540,6 +579,16 @@ export function renommerDansEspace(espace, cible) {
                 const appel = lire(v, chemin);
                 if (Array.isArray(appel.rule)) noter(fichier, [...c.chemin, ...chemin.map(String), 'rule', '0'], details.ref, nouvelleRef(details.ref));
                 else noter(fichier, [...c.chemin, ...chemin.map(String), 'rule'], details.ref, nouvelleRef(details.ref));
+              } else if (type === 'parametre' && cible.genre === 'parametre' && estCible(resoudre(details.ref, moduleFichier))) {
+                // { "setting": "nom" } ou { "setting": ["nom"] } : le nom écrit en clair, préfixe gardé.
+                const lu = lire(v, chemin);
+                const suite = Array.isArray(lu.setting) ? ['setting', '0'] : ['setting'];
+                noter(fichier, [...c.chemin, ...chemin.map(String), ...suite], details.ref, nouvelleRef(details.ref));
+              } else if (type === 'role' && cible.genre === 'role' && moduleFichier === cible.module && details.ref === cible.ancien) {
+                // { "hasRole": "rôle" } : un rôle du module du fichier (trou voisin de conception-parametres.md, section 2).
+                const lu = lire(v, chemin);
+                const suite = Array.isArray(lu.hasRole) ? ['hasRole', '0'] : ['hasRole'];
+                noter(fichier, [...c.chemin, ...chemin.map(String), ...suite], details.ref, cible.nouveau);
               }
             });
             break;
@@ -640,6 +689,12 @@ export function renommerDansEspace(espace, cible) {
             break;
           case 'cle-regle':
             if (cible.genre === 'regle' && moduleFichier === cible.module && cle === cible.ancien) noter(fichier, c.chemin, cle, cible.nouveau, true);
+            break;
+          case 'parametre':
+            if (cible.genre === 'parametre' && typeof v === 'string' && estCible(resoudre(v, moduleFichier))) noter(fichier, c.chemin, v, nouvelleRef(v));
+            break;
+          case 'cle-parametre':
+            if (cible.genre === 'parametre' && estCible(resoudre(cle, moduleFichier))) noter(fichier, c.chemin, cle, nouvelleRef(cle), true);
             break;
           case 'element':
           case 'cle-element':

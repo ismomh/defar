@@ -1432,6 +1432,64 @@ export class Joueur {
     }
   }
 
+  // ---------------------------------------------------------------- paramètres applicatifs
+
+  /**
+   * Étape setting par la page « Paramètres » (/parametres) : saisie de la valeur dans la carte du paramètre,
+   * puis « Enregistrer ». Un refus forbidden se constate à ce que la carte ne propose aucune saisie ; un refus
+   * du serveur (range, format) au message affiché sous le champ. Une étape qui impose sa version (conflit)
+   * se joue par l'API : la page envoie toujours la version qu'elle vient de lire.
+   */
+  private async regler(etape: Etape): Promise<void> {
+    const x = etape.expect ?? {};
+    const refus = x.refused !== undefined && x.refused !== false;
+    const ref = String(etape.setting);
+    const definition = (this.modele.settings ?? {})[ref] as Objet | undefined;
+    if (etape.version !== undefined) {
+      await this.parApi(etape, 'version imposée par l\'étape : la page envoie toujours la version qu\'elle vient de lire');
+      return;
+    }
+    if (!definition) throw new Error(`paramètre applicatif inconnu du modèle : ${ref}`);
+    await this.page.goto('/parametres');
+    const carte = this.page.locator(`[data-parametre="${ref}"]`);
+    await expect(carte, `carte du paramètre ${ref}`).toBeVisible();
+    await this.repos();
+    const champ = carte.locator('.df-champ[data-champ="value"]');
+    if (!(await champ.count())) {
+      expect(refus && ['forbidden', true].includes(x.refused), `la page « Paramètres » ne propose pas de modifier ${ref}`).toBe(true);
+      await this.parApi(etape, 'vérification du refus par l\'API');
+      this.constats.pop();
+      this.note('action', 'indirect', 'paramètre en lecture seule : la page « Paramètres » ne propose aucune saisie');
+      return;
+    }
+    await this.saisir(champ, { kind: 'attribute', type: definition.type, enum: definition.enum }, etape.value);
+    const enregistrer = carte.locator('[data-operation="save"]');
+    if (await enregistrer.isDisabled()) {
+      // Valeur égale à celle affichée : la page n'a rien à enregistrer (fixer un paramètre à son défaut se fait par l'API).
+      await this.parApi(etape, 'valeur égale à la valeur affichée : la page ne propose pas de l\'enregistrer');
+      return;
+    }
+    const chemin = `/api/settings/${ref.replace(':', '/')}`;
+    const attente = this.page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === chemin);
+    await enregistrer.click();
+    const reponse = await attente;
+    const status = reponse.status();
+    const corps = await reponse.json().catch(() => null) as Objet | null;
+    expect(status, `erreur de l'application : ${corps?.detail}`).toBeLessThan(500);
+    if (refus) {
+      expect(status, 'le changement devait être refusé').toBeGreaterThanOrEqual(400);
+      if (typeof x.refused === 'string') expect(motifs(corps)).toContain(x.refused);
+      this.tolerer(status, chemin);
+      const affiche = status === 422 ? carte.getByRole('alert') : carte.locator('.ant-alert');
+      await expect(affiche.first(), 'refus affiché dans la carte du paramètre').toBeVisible();
+      this.note('action', 'ecran', `refus affiché : ${propre(await affiche.first().innerText())}`);
+      return;
+    }
+    expect(status, `le changement a été refusé : ${corps?.code} — ${corps?.detail}`).toBeLessThan(400);
+    await expect(carte.locator('.df-parametre-valeur'), 'valeur relue dans la carte').toHaveAttribute('data-valeur', JSON.stringify(etape.value));
+    this.note('action', 'ecran', 'modifié par la page « Paramètres »');
+  }
+
   // ---------------------------------------------------------------- une étape
 
   async jouer(etape: Etape, rang: number): Promise<void> {
@@ -1477,8 +1535,7 @@ export class Joueur {
     } else if (etape.aggregate) {
       await this.agreger(etape);
     } else if (etape.setting) {
-      // La page /parametres arrive à l'étape 5 des paramètres applicatifs (docs/conception-parametres.md).
-      await this.parApi(etape, 'paramètre applicatif : le client web n\'a pas encore de page « Paramètres »');
+      await this.regler(etape);
     } else {
       await this.parApi(etape, 'événement d\'un tiers : il n\'a pas d\'écran');
       this.constats[this.constats.length - 1]!.mode = 'api';

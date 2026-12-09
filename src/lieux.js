@@ -97,6 +97,12 @@ export function libelles(lire = () => undefined) {
     const [m, n] = separer(module, nom);
     return domaine(m)?.enums?.[n];
   };
+  /** Libellé d'un code d'une énumération du module (valeur d'un paramètre de type enum…), sinon le code. */
+  const codeEnumeration = (module, nomEnum, code) => {
+    const e = typeof nomEnum === 'string' ? enumeration(module, nomEnum) : null;
+    const v = Array.isArray(e?.values) ? e.values.find((x) => x.code === code) : null;
+    return v?.label ?? code;
+  };
   /** Libellé d'une valeur d'énumération (état d'un workflow…). */
   const valeur = (module, nomEntite, attribut, code) => {
     const { module: m, def } = definitionEntite(module, nomEntite);
@@ -134,8 +140,13 @@ export function libelles(lire = () => undefined) {
     return lire(`modules/${m}/events.json`)?.events?.[n]?.label ?? nom;
   };
   const notification = (module, nom) => lire(`modules/${module}/notifications.json`)?.notifications?.[nom]?.label ?? nom;
+  /** Paramètre applicatif (settings.json) : son libellé, sinon son nom (docs/conception-parametres.md). */
+  const parametre = (module, nom) => {
+    const [m, n] = separer(module, nom);
+    return lire(`modules/${m}/settings.json`)?.settings?.[n]?.label ?? nom;
+  };
   const module = (nom) => lire(`modules/${nom}/module.json`)?.label ?? nom;
-  return { entite, membre, valeur, typeDe, fonctionnalite, role, regle, evenement, notification, module, definitionEntite };
+  return { entite, membre, valeur, codeEnumeration, typeDe, fonctionnalite, role, regle, evenement, notification, parametre, module, definitionEntite };
 }
 
 /**
@@ -292,10 +303,15 @@ export function decrireLieu(fichier, chemin = '', lire = () => undefined) {
       const r = doc?.roles?.[s[1]];
       if (s[2] === 'features' && s[3] !== undefined) ajouter(`accès à ${guillemets(L.fonctionnalite(module, r?.features?.[s[3]] ?? s[3]))}`);
       else if (s[2] === 'entities' && s[3]) ajouter(`droits sur ${guillemets(L.entite(module, s[3]))}`);
+      else if (s[2] === 'settings' && s[3]) ajouter(`droit de modifier le paramètre ${guillemets(L.parametre(module, s[3]))}`);
+      else if (s[2] === 'settings') ajouter('paramètres modifiables');
     } else ajouter(`Rôles du module ${guillemets(L.module(module))}`);
   } else if (reste === 'events.json') {
     ajouter(s[0] === 'events' && s[1] ? `Événement ${guillemets(L.evenement(module, s[1]))}` : `Événements du module ${guillemets(L.module(module))}`);
     if (s[2] === 'payload' && s[3]) ajouter(`champ ${guillemets(s[3])} de la charge utile`);
+  } else if (reste === 'settings.json') {
+    // Paramètres applicatifs (docs/conception-parametres.md).
+    ajouter(s[0] === 'settings' && s[1] ? `Paramètre applicatif ${guillemets(L.parametre(module, s[1]))}` : `Paramètres applicatifs du module ${guillemets(L.module(module))}`);
   } else if (reste === 'notifications.json') {
     ajouter(s[0] === 'notifications' && s[1] ? `Notification ${guillemets(doc?.notifications?.[s[1]]?.label ?? s[1])}` : `Notifications du module ${guillemets(L.module(module))}`);
   } else if (/^data\/[^/]+\.json$/.test(reste)) {

@@ -157,7 +157,9 @@ Capacité `settings/1` ([`conception-parametres.md`](../conception-parametres.md
 [`contrat-api.md`](../contrat-api.md), « Paramètres applicatifs »), portage de `src/execution/parametres.js`
 (`defar.socle.moteur.ParametresApplicatifs`) : mêmes réponses, mêmes refus, mêmes messages. Les routes
 (`GET /api/settings`, `PUT` et `DELETE /api/settings/{module}/{nom}`, `GET …/history`), la clé `settings` de
-`/api/meta/app` et les chemins de l'OpenAPI n'existent que si le modèle déclare un paramètre.
+`/api/meta/app` et les chemins de l'OpenAPI n'existent que si le modèle déclare un paramètre. La clé `enums`
+de `/api/meta/app` sert aussi, après les autres, les énumérations des paramètres de type `enum` qu'aucun membre
+servi ne cite (`api.Meta`, étape 5 : la page `/parametres` du client écrit leurs libellés).
 
 - **Stockage** (tables du système, version 5) : `defar_parametre`, une ligne par paramètre changé au moins
   une fois, clé `(module, nom)`, valeur `jsonb` (vide au défaut), `est_defaut`, `version`, auteur et instant ;
@@ -530,7 +532,7 @@ avec `3` sans rien construire tant qu'il en reste : c'est l'option d'une chaîne
 Le renommage est une opération tracée de l'outillage ([`edition.md`](../edition.md)) ; le modèle résolu
 (`defar-modele/1`) décrit un état et n'en dit rien. La fabrication recueille la trace dans les propositions
 acceptées du projet (`<projet>/.defar/propositions/*.json`, studio ou assistant ; `src/fabrication/renommages.js`) :
-les lignes `renommer` des genres `entite` et `membre` (rôles et règles ne touchent pas la base), dans l'ordre
+les lignes `renommer` des genres `entite`, `membre` et `parametre` (rôles et règles ne touchent pas la base), dans l'ordre
 des décisions, sans les lignes refusées ni celles d'un brouillon abandonné ou non publié. `--renommages
 <fichier>` y ajoute une trace écrite à part, au même format :
 
@@ -573,8 +575,8 @@ changent, mais une valeur peut changer de sens. Rien n'y demande de décision (`
 décision 9 de [`conception-parametres.md`](../conception-parametres.md)) :
 
 - **renommage tracé** (genre `parametre` de la trace : `{ "genre": "parametre", "module": …, "ancien": …,
-  "nouveau": … }`, mêmes règles d'ambiguïté que les entités ; la fabrication ne la recueille pas encore dans
-  les propositions, étape 6 du chantier, d'ici là `--renommages`) : `UPDATE` de la clé dans `defar_parametre` et
+  "nouveau": … }`, mêmes règles d'ambiguïté que les entités ; recueillie dans les propositions comme les autres genres depuis
+  l'étape 6 du chantier, ou passée par `--renommages`) : `UPDATE` de la clé dans `defar_parametre` et
   `defar_parametre_journal`, écrit tel quel ; la valeur et son journal suivent. Une ligne laissée sous le nom
   d'arrivée par un paramètre retiré d'une version antérieure est effacée juste avant (sans quoi la clé
   primaire refuserait le renommage) ; son journal reste. Sans trace, c'est un retrait et un ajout : la valeur

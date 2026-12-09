@@ -294,7 +294,7 @@ Forme exacte (une seconde cible la compare en boîte noire à la référence) :
 
 - `app` ne garde que `name`, `label`, `version`, `locale` et `designSystem` (absent s'il est vide) : ni `description`, ni `target`, ni `auth` ;
 - `entities` : d'abord les entités qu'un rôle de l'utilisateur ouvre, dans l'ordre du modèle, puis les lignes de composition, dans l'ordre où on les rencontre en parcourant en largeur les entités déjà servies ; une entité porte `referenceList` seulement s'il est vrai, ni `constraints` ni `validations` ; les lignes de composition n'ont pas de `workflows` ;
-- `enums` : les énumérations citées par un membre servi, dans l'ordre de leur première citation (entités dans l'ordre ci-dessus, membres dans l'ordre du modèle) ;
+- `enums` : les énumérations citées par un membre servi, dans l'ordre de leur première citation (entités dans l'ordre ci-dessus, membres dans l'ordre du modèle), puis celles des paramètres applicatifs de type `enum` qui n'y sont pas encore, dans l'ordre du modèle : tout utilisateur connecté lit les paramètres, et la page `/parametres` du client écrit leurs libellés ;
 - une transition ne porte `approval` que s'il n'est pas nul, et `reject: true` que si elle est le `onReject` d'un circuit du workflow ;
 - dans `/api/meta/session`, `moduleRoles` suit l'ordre des rôles applicatifs puis de leurs `includes` (sans doublon), sans tri.
 

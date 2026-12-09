@@ -718,8 +718,10 @@ describe('opérateurs de la plateforme : implémentations de référence et éva
       return liste;
     };
     assert.deepEqual(signalements({ '==': [{ var: 'demandeur' }, { currentUser: [] }] }), [{ type: 'variable', nom: 'demandeur' }]);
-    assert.deepEqual(signalements({ hasRole: ['gestionnaire'] }), []);
-    assert.deepEqual(signalements({ hasRole: 'gestionnaire' }), []);
+    // hasRole : le rôle écrit en clair est signalé, pour que le renommage d'un rôle le réécrive (conception-parametres.md, section 2).
+    assert.deepEqual(signalements({ hasRole: ['gestionnaire'] }), [{ type: 'role', ref: 'gestionnaire' }]);
+    assert.deepEqual(signalements({ hasRole: 'gestionnaire' }), [{ type: 'role', ref: 'gestionnaire' }]);
+    assert.deepEqual(signalements({ hasRole: [{ var: 'role' }] }), [{ type: 'variable', nom: 'role' }]);
     assert.deepEqual(signalements({ hasRole: [] }), [{ type: 'arite', op: 'hasRole', attendu: 1, obtenu: 0 }]);
     assert.deepEqual(signalements({ currentUser: ['x'] }), [{ type: 'arite', op: 'currentUser', attendu: 0, obtenu: 1 }]);
   });

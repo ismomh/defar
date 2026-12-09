@@ -7,18 +7,20 @@
 // où ils ont été faits, au format « defar-renommages/1 » que lisent les cibles (spring-react : OutilMigrations
 // --renommages). Le modèle résolu (defar-modele/1) n'en dit rien : il décrit un état, pas un historique.
 //
-// Retenu : les lignes « renommer » (genres entite et membre ; les rôles et règles ne touchent pas la base) des
+// Retenu : les lignes « renommer » (genres entite, membre et parametre : la valeur en service d'un paramètre
+// applicatif, docs/conception-parametres.md, section 12 ; les rôles et règles ne touchent pas la base) des
 // propositions acceptées, sauf celles d'un brouillon abandonné ou encore ouvert (le projet ne les a pas). La cible
 // rapporte la trace au modèle de la version précédente et écarte ce qui ne s'y applique pas sans ambiguïté.
 import { readFileSync } from 'node:fs';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 
 export const FORMAT_RENOMMAGES = 'defar-renommages/1';
-const GENRES = new Set(['entite', 'membre']);
+const GENRES = new Set(['entite', 'membre', 'parametre']);
 const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 
 /**
- * Renommages d'entités et de membres faits sur le projet par l'outillage (propositions acceptées), dans l'ordre.
+ * Renommages d'entités, de membres et de paramètres applicatifs faits sur le projet par l'outillage (propositions
+ * acceptées), dans l'ordre.
  * @returns {{ format: string, renommages: { genre, module, entite?, ancien, nouveau, source, date }[] }}
  */
 export function renommagesDuProjet(dossierProjet) {

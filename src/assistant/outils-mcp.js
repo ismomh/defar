@@ -55,7 +55,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
   const outils = [
     {
       name: 'projet_resume',
-      description: 'Résumé du projet : modules, entités avec leurs attributs et relations, énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités ; capacités (chacune disponible, activée ou non, avec son niveau « default » ou « onDemand » et ses usages) et notions acceptées sans effet. À appeler en premier.',
+      description: 'Résumé du projet : modules, entités avec leurs attributs et relations, énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités ; paramètres applicatifs de chaque module (libellé, type, défaut, bornes) et ceux que chaque rôle peut modifier ; capacités (chacune disponible, activée ou non, avec son niveau « default » ou « onDemand » et ses usages) et notions acceptées sans effet. À appeler en premier.',
       inputSchema: { type: 'object', properties: {} },
       // Capacités : seulement quand la session sait les dire (une session de test peut n'avoir que resumer).
       executer: async () => ({ ...session.resumer(), ...(session.capacites ? await session.capacites() : {}) }),

@@ -76,6 +76,17 @@ test('pages d\'erreur : adresse inconnue, enregistrement introuvable', async ({ 
   messages.length = 0;
 });
 
+test('sans paramètre applicatif : pas d\'entrée « Paramètres », la page est introuvable sans appel au serveur', async ({ page }) => {
+  const appels: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/settings')) appels.push(r.url()); });
+  await connecter(page, 'fatou');
+  await expect(menu(page, 'Salles')).toBeVisible();
+  await expect(menu(page, 'Paramètres')).toHaveCount(0);
+  await page.goto('/parametres');
+  await expect(page.getByText('Page introuvable')).toBeVisible();
+  expect(appels).toEqual([]);
+});
+
 test('adresse partageable : la connexion ramène à la page demandée', async ({ page }) => {
   await connecter(page, 'fatou', '/e/reservations/salle-list');
   await expect(page.getByRole('heading', { name: 'Salles', level: 1 })).toBeVisible();

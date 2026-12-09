@@ -1742,10 +1742,19 @@ paramètres de `tests/projets/parametres.js` (`avecParametresDuSocle`, dont `seu
 | Comparaison différentielle | `outils/comparer-avec-reference.sh --projet conges --sans-construire` | 7606 requêtes, aucun écart non expliqué (les routes `/api/settings` ne sont pas jouées par cet outil) |
 | Modèles embarqués | `outils/modeles-de-test.sh` puis `cmp` | seuls ceux de `conges` changent ; identiques 19, différents 0 après régénération |
 
+### Page du client (étape 5)
+
+- `api.Meta` sert dans `enums`, après les énumérations citées par un membre servi, celles des paramètres de type
+  `enum` (comme `src/execution/meta.js`) : la page `/parametres` du client écrit leurs libellés. Le modèle de
+  test `parametres` gagne un neuvième paramètre, `niveauDAlerte`, d'une énumération qu'aucun membre ne cite
+  (`tests/projets/parametres.js`) ; seul le dossier `socle/src/test/resources/defar/parametres` est régénéré.
+  `ParametresApplicatifsTest` (méta identique à la référence, persona par persona, et énumération servie en
+  dernier) échoue sans la ligne de `Meta`, passe avec. Maven : BUILD SUCCESS, socle **1317 tests, 0 échec**.
+
 ### Non fait
 
-- Page `/parametres` du client web (étape 5).
-- Le genre `parametre` de la trace des renommages est lu par le socle, mais la chaîne ne le produit pas encore
-  (étape 6, `src/fabrication/renommages.js`) : d'ici là, un paramètre renommé est retiré puis ajouté (valeur
-  ramenée au défaut, annoncée), sauf trace passée par `--renommages`.
+- ~~Le genre `parametre` de la trace des renommages est lu par le socle, mais la chaîne ne le produit pas encore~~
+  Fait à l'étape 6 : la trace recueille le genre `parametre` (`src/fabrication/renommages.js`,
+  `tests/edition-parametres.test.js`) ; un paramètre renommé par une proposition acceptée garde sa valeur en
+  service. Seule une montée de version avec renommage jouée contre Keycloak reste à faire.
 - Parcours Keycloak et migrations de bout en bout non rejoués avec un paramètre.

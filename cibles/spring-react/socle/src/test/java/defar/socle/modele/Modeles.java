@@ -31,7 +31,7 @@ public final class Modeles {
     }
 
     /**
-     * gestion-salles et six paramètres applicatifs (defar-modele/2, capacité settings/1), produit par
+     * gestion-salles et neuf paramètres applicatifs (defar-modele/2, capacité settings/1), produit par
      * {@code outils/modeles-de-test.sh} ({@code outils/modele-parametres.mjs}).
      */
     public static Modele parametres() {

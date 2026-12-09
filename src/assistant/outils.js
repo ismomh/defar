@@ -42,15 +42,20 @@ const PARAMETRES = {
   ajouterValeurEnumeration: { module: texte('Module local'), enumeration: texte('Énumération'), code: texte('Code (MAJUSCULES)'), label: texte('Libellé') },
   accorderFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
   retirerFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
-  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle'] }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
+  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre'], description: 'parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
   ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
-  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
+  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
   desactiverCapacite: { capacite: texte('Capacité à désactiver : du noyau (écrit false dans activations) ou module du catalogue (retiré du manifeste, avec les dépendances qui le visent)') },
   ajouterFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
   ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
-  exporter: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'role', 'regle', 'evenement'] }, element: texte('Nom de l\'élément exporté'), acces: { type: 'string', enum: ['read', 'write'], description: 'Pour une entité : accès accordé aux autres modules (défaut read)' } },
+  exporter: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'role', 'regle', 'evenement', 'parametre'] }, element: texte('Nom de l\'élément exporté'), acces: { type: 'string', enum: ['read', 'write'], description: 'Pour une entité : accès accordé aux autres modules (défaut read)' } },
+  ajouterParametre: { module: texte('Module local'), parametre: texte('Nom du paramètre applicatif (camelCase, ex. seuilValidationDrh)'), definition: objet('Forme de settings.json : label, description, type (integer, decimal, amount, boolean, date, enum), default, min et max (obligatoires pour un nombre), enum (énumération du module), unit') },
+  modifierParametre: { module: texte('Module local'), parametre: texte('Paramètre applicatif'), changements: objet('Propriétés à changer (label, description, default, min, max, unit…) ; null retire') },
+  supprimerParametre: { module: texte('Module local'), parametre: texte('Paramètre applicatif ; refusé tant qu\'une expression le lit. Ses droits write et son export sont retirés avec lui : déclarez au périmètre les rôles qui avaient ce droit') },
+  accorderParametre: { module: texte('Module local'), role: texte('Rôle du module'), parametre: texte('Paramètre applicatif du module que ce rôle pourra modifier en service (droit write ; la lecture est ouverte à tous)') },
+  retirerParametre: { module: texte('Module local'), role: texte('Rôle du module'), parametre: texte('Paramètre applicatif') },
   ajouterRoleApplication: { role: texte('Nom du rôle applicatif (kebab-case)'), label: texte('Libellé'), description: texte('Description'), inclut: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Rôles de module inclus (module:rôle)' } },
   modifierDroits: { module: texte('Module local'), role: texte('Rôle existant du module'), entite: texte('Entité du module'), acces: { type: 'string', enum: ['read', 'write', 'none'], description: 'Accès à l\'entité : read (consultation), write (consultation, création, modification, suppression), none' }, attributs: objet('Exceptions par attribut ou relation : { nom: read | write | none } ; null retire l\'exception'), filtre: { type: ['object', 'null'], description: 'Filtre des données visibles, forme de roles.json ({ rule, … }) ; null le retire' }, creation: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de créer ; null rétablit' }, modification: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de modifier ; null rétablit' }, suppression: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de supprimer ; null rétablit' } },
   retirerDroits: { module: texte('Module local'), role: texte('Rôle du module'), entite: texte('Entité') },
@@ -98,6 +103,8 @@ const OBLIGATOIRES = {
   creerApplication: ['nom', 'label'], ajouterModule: ['module', 'label'], ajouterDependance: ['module', 'dependance'],
   activerCapacite: ['capacite'], desactiverCapacite: ['capacite'],
   ajouterFonctionnalite: ['module', 'fonctionnalite', 'label'], ajouterRole: ['module', 'role', 'label'], ajouterRoleApplication: ['role', 'label', 'inclut'], exporter: ['module', 'genre', 'element'],
+  ajouterParametre: ['module', 'parametre', 'definition'], modifierParametre: ['module', 'parametre', 'changements'], supprimerParametre: ['module', 'parametre'],
+  accorderParametre: ['module', 'role', 'parametre'], retirerParametre: ['module', 'role', 'parametre'],
   modifierDroits: ['module', 'role', 'entite'], retirerDroits: ['module', 'role', 'entite'],
   ajouterEcran: ['module', 'fonctionnalite', 'ecran', 'titre'], modifierEcran: ['module', 'ecran', 'changements'],
   ajouterComposant: ['module', 'ecran', 'composant'], retirerComposant: ['module', 'ecran', 'composant'],
@@ -217,6 +224,9 @@ export function cibleDe(op, espace = null) {
     return { module, fichier: reste };
   }
   if (op.op === 'ajouterEvenement') return { module: op.module, fichier: 'events.json' };
+  // Paramètres applicatifs : leur fichier ; un droit write touche aussi le rôle (toucher aux droits est un changement à part).
+  if (['ajouterParametre', 'modifierParametre', 'supprimerParametre'].includes(op.op)) return { module: op.module, fichier: 'settings.json' };
+  if (op.op === 'accorderParametre' || op.op === 'retirerParametre') return { module: op.module, role: op.role };
   if (op.op === 'definirSimulation') return { module: null, fichier: 'trial.json' };
   if (typeof op.op === 'string' && op.op.includes('.')) {
     // Opération d'un type : la fonctionnalité donnée (création) ou celle qui porte l'élément.
@@ -230,6 +240,7 @@ export function cibleDe(op, espace = null) {
     if (op.genre === 'entite') c.entite = op.ancien;
     else if (op.genre === 'membre') c.entite = op.entite;
     else if (op.genre === 'role') c.role = op.ancien;
+    else if (op.genre === 'parametre') c.fichier = 'settings.json';
     else c.regle = op.ancien;
   } else if (op.entite) c.entite = op.entite;
   if (op.role) c.role = op.role;
@@ -247,6 +258,13 @@ export function cibleDe(op, espace = null) {
 export function dansPerimetre(op, perimetre, espace = null) {
   const c = cibleDe(op, espace);
   if (op.op === 'activerCapacite' && op.module !== undefined && !perimetre.some((p) => p.module === op.module)) return false;
+  // Supprimer un paramètre retire avec lui le droit write des rôles qui l'avaient : chacun de ces rôles doit
+  // être déclaré, comme pour accorderParametre ou retirerParametre (toucher aux droits est un changement à part).
+  if (op.op === 'supprimerParametre' && espace) {
+    const roles = Object.entries(espace.fichiers.get(`modules/${op.module}/roles.json`)?.roles ?? {})
+      .filter(([, r]) => r?.settings && Object.hasOwn(r.settings, op.parametre)).map(([nom]) => nom);
+    if (!roles.every((role) => perimetre.some((p) => p.module === op.module && p.role === role))) return false;
+  }
   // Les fichiers de la racine (manifeste app.json, jeu d'essai trial.json) n'appartiennent à aucun module :
   // ils sont couverts par { application: true }.
   if (c.module === null) return FICHIERS_APPLICATION.has(c.fichier) && perimetre.some((p) => p.application === true);
@@ -261,7 +279,7 @@ export function dansPerimetre(op, perimetre, espace = null) {
   });
 }
 
-const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese']);
+const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese', 'supprimerParametre', 'retirerParametre']);
 
 /**
  * Prépare une proposition : opérations appliquées une à une sur une copie, changements calculés pour
@@ -314,7 +332,10 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
   };
 }
 
-/** Résumé du projet pour l'assistant : modules, entités et leurs membres, rôles, fonctionnalités. */
+/**
+ * Résumé du projet pour l'assistant : modules, entités et leurs membres, rôles, fonctionnalités, et paramètres
+ * applicatifs (type, défaut, bornes ; rôles qui les modifient, en parametres d'un rôle) quand le module en déclare.
+ */
 export function resumerProjet(espace) {
   const modules = {};
   for (const [f, doc] of espace.fichiers) {
@@ -325,7 +346,15 @@ export function resumerProjet(espace) {
       for (const [n, e] of Object.entries(doc.entities ?? {})) mod.entites[n] = { label: e.label?.singular ?? n, attributs: Object.fromEntries(Object.entries(e.attributes ?? {}).map(([a, d]) => [a, d.type])), relations: Object.fromEntries(Object.entries(e.relations ?? {}).map(([r, d]) => [r, `${d.kind ?? d.type} → ${d.target}`])) };
       mod.enumerations = Object.keys(doc.enums ?? {});
     } else if (m[2] === 'roles.json') {
-      for (const [n, r] of Object.entries(doc.roles ?? {})) mod.roles[n] = { label: r.label ?? n, fonctionnalites: r.features ?? [] };
+      for (const [n, r] of Object.entries(doc.roles ?? {})) {
+        mod.roles[n] = { label: r.label ?? n, fonctionnalites: r.features ?? [], ...(r.settings && Object.keys(r.settings).length ? { parametres: Object.keys(r.settings) } : {}) };
+      }
+    } else if (m[2] === 'settings.json') {
+      mod.parametres = Object.fromEntries(Object.entries(doc.settings ?? {}).map(([n, d]) => [n, {
+        label: d?.label ?? n, type: d?.type, defaut: d?.default,
+        ...(d?.min !== undefined ? { min: d.min } : {}), ...(d?.max !== undefined ? { max: d.max } : {}),
+        ...(d?.enum ? { enum: d.enum } : {}), ...(d?.unit ? { unite: d.unit } : {}),
+      }]));
     } else {
       const fct = /^features\/([^/]+)\/(.*)$/.exec(m[2]);
       if (fct) (mod.fonctionnalites[fct[1]] ??= { fichiers: [] }).fichiers.push(fct[2]);

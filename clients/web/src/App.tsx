@@ -28,6 +28,7 @@ dayjs.locale('fr');
 // coquille n'en paient pas le poids ; le morceau d'une page est téléchargé à la première visite.
 const PageEcran = lazy(() => import('./ecrans/PageEcran').then((m) => ({ default: m.PageEcran })));
 const PageTaches = lazy(() => import('./coquille/Taches').then((m) => ({ default: m.PageTaches })));
+const PageParametres = lazy(() => import('./coquille/Parametres').then((m) => ({ default: m.PageParametres })));
 const differee = (page: ReactNode) => <Suspense fallback={<Skeleton active paragraph={{ rows: 8 }} className="df-attente-de-page" />}>{page}</Suspense>;
 
 /** Langue, fuseau et devise de l'application, avec des replis sûrs. */
@@ -159,6 +160,8 @@ function ApplicationDe({ cle }: { cle: string }) {
         { path: 'e/:module/:ecran/nouveau', element: differee(<PageEcran creation />) },
         { path: 'e/:module/:ecran/:id', element: differee(<PageEcran />) },
         { path: 'taches', element: differee(<PageTaches />) },
+        // Paramètres applicatifs : lisibles par tout utilisateur connecté ; l'entrée de menu suit meta.settings.
+        { path: 'parametres', element: differee(<PageParametres />) },
         { path: 'notifications', element: <PageNotifications /> },
         { path: '*', element: <PageDErreur sorte="introuvable" /> },
       ],
@@ -192,5 +195,6 @@ function Accueil() {
   const { meta } = useApplication();
   const premiere = premiereEntree(meta);
   if (premiere) return <Navigate to={adresses.ecran(premiere.screen)} replace />;
+  if (meta.settings?.length) return <Navigate to={adresses.parametres} replace />;
   return <Empty className="df-vide-bloc" description="Votre profil ne donne accès à aucun écran de cette application." />;
 }

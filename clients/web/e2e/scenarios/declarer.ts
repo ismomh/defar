@@ -12,7 +12,7 @@ import { Joueur, type Scenario } from '../joueur';
 const racine = fileURLToPath(new URL('../../../..', import.meta.url));
 
 /** Modèle résolu et jeu d'essai (scénarios compris) d'une application d'exemple. */
-function resoudre(application: string): { modele: Record<string, unknown>; essai: { scenarios: Scenario[] } & Record<string, unknown> } {
+export function resoudre(application: string): { modele: Record<string, unknown>; essai: { scenarios: Scenario[] } & Record<string, unknown> } {
   const sortie = mkdtempSync(join(tmpdir(), `defar-${application}-`));
   execFileSync('node', ['bin/resoudre.js', `examples/${application}`, '-c', 'examples/catalogue', '--sortie', sortie], { cwd: racine, stdio: 'pipe' });
   const lire = (nom: string) => JSON.parse(readFileSync(join(sortie, nom), 'utf8'));

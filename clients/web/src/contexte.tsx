@@ -41,6 +41,7 @@ export const adresses = {
   accueil: '/',
   taches: '/taches',
   notifications: '/notifications',
+  parametres: '/parametres',
   ecran(ref: string): string {
     const i = ref.indexOf(':');
     return `/e/${encodeURIComponent(ref.slice(0, i))}/${encodeURIComponent(ref.slice(i + 1))}`;

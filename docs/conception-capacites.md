@@ -67,7 +67,7 @@ Une réaction du noyau compte comme usage de la capacité de l'élément visé (
 
 **Principe.**
 - **Cœur** : sans quoi aucune application de gestion n'existe ; jamais désactivable (le schéma refuse son nom dans `activations`).
-- **Par défaut** : fréquente, et son usage ordinaire s'exécute dans `/1` sur les cibles en service. Aucune ressource à fournir hors de l'application (hôte à joindre, secret, ponctualité, instance unique). Ce qu'elle expose ou stocke est dit au bon.
+- **Par défaut** : fréquente, et son usage ordinaire s'exécute dans `/1` sur les cibles en service (amendé par [`conception-parametres.md`](conception-parametres.md), section 2 : lire « s'exécute sur les cibles en service », puisque `settings`, par défaut, exige `/2` dès qu'un paramètre est déclaré). Aucune ressource à fournir hors de l'application (hôte à joindre, secret, ponctualité, instance unique). Ce qu'elle expose ou stocke est dit au bon.
 - **Au besoin** : une telle ressource à fournir, une restriction sensible, ou un usage rare.
 
 Exceptions dites : `systemTransitions/1` de `business-lifecycle` est une capacité d'exécution, pas une ressource. Les fichiers vont en base par défaut (`application.properties`:33 du gabarit), le dossier partagé (`spring-react.md`:666) n'est qu'une option. `externalApi` s'expose sans rien demander à l'exploitation.
@@ -321,7 +321,7 @@ Amendement du 8 décembre 2026 (`conception-paramètres`, décision 8, validée)
 
 *Ce qui reste.*
 
-- **Chantier 5 (paramètres)** : déclarer la capacité `settings` du noyau, par défaut (amendement ci-dessus) : entrée de `CAPACITES_DU_NOYAU` avec ses usages, nom dans l'énumération d'`activations` (le test d'accord le demande), capacité d'exécution `settings/1`, routes gardées au bon. Rien n'en est créé par ce chantier.
+- **Chantier 5 (paramètres)** : déclarer la capacité `settings` du noyau, par défaut (amendement ci-dessus) : entrée de `CAPACITES_DU_NOYAU` avec ses usages, nom dans l'énumération d'`activations` (le test d'accord le demande), capacité d'exécution `settings/1`, routes gardées au bon. Rien n'en est créé par ce chantier. *Fait par le chantier 5 le 8 décembre 2026 (étape 1) ; les routes gardées au bon sont vides : désactiver `settings` n'en laisse aucune, puisqu'elles n'existent que si le modèle déclare un paramètre (étape 2).*
 - **Chantier 4 (cloisonnement)** : retirer `behaviors.dataScope` de `NOTIONS_DIFFEREES` et inverser sa sonde, déclarer la capacité au besoin et `dataScope/1` (section 8, « Règle de retrait »).
 - **Prochain changement du schéma `events`** : retirer `retries` et `deadLetter`, avec leurs entrées au différé et leurs sondes.
 - **Chaque chantier suivant** : son descripteur, son entrée au différé tant que la référence ne l'exécute pas (tableau de cette section).

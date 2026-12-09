@@ -38,7 +38,7 @@ import defar.socle.modele.Modeles;
 
 /**
  * Paramètres applicatifs sur le socle (docs/conception-parametres.md, étape 3 ; docs/contrat-api.md,
- * « Paramètres applicatifs »), sur le modèle de test {@code parametres} : gestion-salles et six paramètres
+ * « Paramètres applicatifs »), sur le modèle de test {@code parametres} : gestion-salles et neuf paramètres
  * écrits par le gestionnaire (fatou), dont un lu par le filtre d'une liste et un par la condition d'un
  * abonnement. Routes et refus dans l'ordre du contrat, journal, réinitialisation de l'essai, métadonnées et
  * OpenAPI identiques à celles du moteur de référence, valeur liée dans un filtre, deux premiers {@code PUT}

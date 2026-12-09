@@ -2,10 +2,11 @@
 // objets JSON sérialisables : ce sont elles que produisent les vues du studio, les correctifs rapides
 // et l'assistant IA (sous forme d'appels d'outils). Elles ne s'appliquent qu'aux modules locaux.
 import { cheminDeProjetValide, clonerEspace, validerEspace } from './espace.js';
-import { renommerDansEspace } from './references.js';
+import { lecturesDuParametre, renommerDansEspace } from './references.js';
 import { segments, lire as lirePointeur, ajouter, remplacer, supprimer } from './pointeurs.js';
 import { comparer } from './comparaison.js';
-import { estNoeud, proprietesNoeud } from './lieux.js';
+import { decrireLieu, estNoeud, lecteurEspace, proprietesNoeud } from './lieux.js';
+import { pointeur } from './anomalies.js';
 import { ajvPartage } from './schemas.js';
 import { appliquerOperationDeType, elementDuModule, migrerElementsDuType, operationDeType, tableDesTypes } from './operations-types.js';
 import { CAPACITES_DU_NOYAU, NOTIONS_DU_COEUR, capaciteActive, contrainteProposee } from './capacites.js';
@@ -87,6 +88,7 @@ const SCHEMAS = {
   notifications: 'https://fabrique.local/schemas/notifications/v1.json',
   trial: 'https://fabrique.local/schemas/trial/v1.json',
   events: 'https://fabrique.local/schemas/events/v1.json',
+  settings: 'https://fabrique.local/schemas/settings/v1.json',
   subscriptions: 'https://fabrique.local/schemas/subscriptions/v1.json',
   workflow: 'https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json',
 };
@@ -364,6 +366,32 @@ function avecGardeDesCapacites(espace, fichier, appliquer) {
   refuserActivationGenerique(espace, fichier, avant);
 }
 
+// ---------------------------------------------------------------- paramètres applicatifs (docs/conception-parametres.md)
+
+/** Nom d'un paramètre applicatif : camelCase (motif settingName du schéma). */
+function verifierNomParametre(nom) {
+  if (typeof nom !== 'string' || !/^[a-z][A-Za-z0-9]*$/.test(nom)) echec(`le nom du paramètre « ${nom} » doit être en camelCase, sans accent ni tiret (ex. seuilValidationDrh)`, 'parametres-invalides');
+}
+
+/** settings.json d'un module local (créé vide si `creer`), ou échec s'il n'en a pas. */
+function parametresDuModule(espace, module, { creer = false } = {}) {
+  const chemin = fichierModule(espace, module, 'settings.json');
+  if (!espace.fichiers.has(chemin)) {
+    if (!creer) echec(`le module « ${module} » ne déclare aucun paramètre applicatif (settings.json)`, 'parametre-inconnu');
+    espace.fichiers.set(chemin, { $schema: SCHEMAS.settings, settings: {} });
+  }
+  const doc = espace.fichiers.get(chemin);
+  doc.settings ??= {};
+  return doc;
+}
+
+/** Définition d'un paramètre du module, ou échec. */
+function parametreDe(espace, module, nom) {
+  const def = parametresDuModule(espace, module).settings[nom];
+  if (!def) echec(`le paramètre « ${nom} » n'existe pas dans le module « ${module} »`, 'parametre-inconnu');
+  return def;
+}
+
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
     const d = domaine(espace, module);
@@ -450,6 +478,12 @@ const OPERATIONS = {
         .flatMap(([, doc]) => Object.keys(doc.rules ?? {}));
       if (!noms.includes(ancien)) echec(`la règle « ${ancien} » n'existe pas dans le module « ${module} »`);
       if (noms.includes(nouveau)) echec(`la règle « ${nouveau} » existe déjà dans le module « ${module} »`);
+    } else if (genre === 'parametre') {
+      // Paramètre applicatif : définition, droits write, export, lectures { setting }, scénarios et besoin
+      // (REFERENCES_NOYAU) ; la trace des renommages garde la valeur en service (fabrication/renommages.js).
+      parametreDe(espace, module, ancien);
+      verifierNomParametre(nouveau);
+      if (parametresDuModule(espace, module).settings[nouveau]) echec(`le paramètre « ${nouveau} » existe déjà dans le module « ${module} »`);
     } else {
       echec(`on ne sait pas encore renommer un élément de genre « ${genre} »`);
     }
@@ -567,8 +601,9 @@ const OPERATIONS = {
   },
   exporter(espace, { module, genre, element, acces = 'read' }) {
     const desc = espace.fichiers.get(fichierModule(espace, module, 'module.json'));
-    const cle = { entite: 'entities', role: 'roles', regle: 'rules', evenement: 'events' }[genre];
-    if (!cle) echec(`on ne sait pas exporter un élément de genre « ${genre} » (entite, role, regle, evenement)`);
+    const cle = { entite: 'entities', role: 'roles', regle: 'rules', evenement: 'events', parametre: 'settings' }[genre];
+    if (!cle) echec(`on ne sait pas exporter un élément de genre « ${genre} » (entite, role, regle, evenement, parametre)`);
+    if (genre === 'parametre') parametreDe(espace, module, element);
     const exports = (desc.exports ??= {});
     if (cle === 'entities') {
       if (!['read', 'write'].includes(acces)) echec('l\'accès exporté à une entité vaut read ou write');
@@ -578,6 +613,64 @@ const OPERATIONS = {
       if ((exports[cle] ?? []).includes(element)) echec(`« ${element} » est déjà exporté par « ${module} »`);
       (exports[cle] ??= []).push(element);
     }
+  },
+  // ---- Paramètres applicatifs (docs/conception-parametres.md, section 10) : déclaration, droit write, suppression.
+  ajouterParametre(espace, { module, parametre, definition }) {
+    verifierNomParametre(parametre);
+    verifierObjet(definition, 'la définition du paramètre', 'parametres-invalides');
+    const doc = parametresDuModule(espace, module, { creer: true });
+    if (doc.settings[parametre]) echec(`le paramètre « ${parametre} » existe déjà dans le module « ${module} »`, 'parametre-existant');
+    doc.settings[parametre] = structuredClone(definition);
+  },
+  modifierParametre(espace, { module, parametre, changements }) {
+    const def = parametreDe(espace, module, parametre);
+    verifierObjet(changements, 'changements', 'parametres-invalides');
+    fusionner(def, structuredClone(changements));
+  },
+  supprimerParametre(espace, { module, parametre }) {
+    parametreDe(espace, module, parametre);
+    // Refusée tant qu'une expression le lit (section 10) : l'analyste voit d'abord ce qui en dépend.
+    const lectures = lecturesDuParametre(espace, module, parametre);
+    if (lectures.length) {
+      const lire = lecteurEspace(espace);
+      const lieux = [...new Set(lectures.map((l) => decrireLieu(l.fichier, pointeur(...l.chemin), lire)))];
+      echec(`le paramètre « ${parametre} » est encore lu par ${lectures.length > 1 ? `${lectures.length} expressions` : 'une expression'} (${lieux.join(' ; ')}) : `
+        + 'retirez d\'abord ces lectures, ou remplacez-les par une valeur écrite', 'parametre-encore-lu');
+    }
+    const chemin = `modules/${module}/settings.json`;
+    const doc = espace.fichiers.get(chemin);
+    delete doc.settings[parametre];
+    if (!Object.keys(doc.settings).length) espace.fichiers.delete(chemin);
+    // Son droit write et son export n'ont plus d'objet : retirés avec lui ; une valeur posée par un scénario
+    // ou un élément du besoin qui le cite restent, et sortent en anomalies de la proposition.
+    const droitsRetires = [];
+    for (const [nom, r] of Object.entries(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {})) {
+      if (!r?.settings || !Object.hasOwn(r.settings, parametre)) continue;
+      delete r.settings[parametre];
+      if (!Object.keys(r.settings).length) delete r.settings;
+      droitsRetires.push(nom);
+    }
+    const exports = espace.fichiers.get(`modules/${module}/module.json`).exports;
+    const exporte = Array.isArray(exports?.settings) && exports.settings.includes(parametre);
+    if (exporte) {
+      exports.settings = exports.settings.filter((n) => n !== parametre);
+      if (!exports.settings.length) delete exports.settings;
+    }
+    return droitsRetires.length || exporte ? { ...(droitsRetires.length ? { droitsRetires } : {}), ...(exporte ? { exportRetire: true } : {}) } : undefined;
+  },
+  accorderParametre(espace, { module, role, parametre }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`);
+    parametreDe(espace, module, parametre);
+    if (r.settings?.[parametre] === 'write') echec(`le rôle « ${role} » peut déjà modifier le paramètre « ${parametre} »`);
+    (r.settings ??= {})[parametre] = 'write';
+  },
+  retirerParametre(espace, { module, role, parametre }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`);
+    if (!r.settings || !Object.hasOwn(r.settings, parametre)) echec(`le rôle « ${role} » ne peut pas modifier le paramètre « ${parametre} »`);
+    delete r.settings[parametre];
+    if (!Object.keys(r.settings).length) delete r.settings;
   },
   ajouterRoleApplication(espace, { role, label, description, inclut }) {
     const app = manifeste(espace);

@@ -1,5 +1,5 @@
 // Modèle de test du socle pour les paramètres applicatifs (docs/conception-parametres.md, étape 3) :
-// gestion-salles et six paramètres (tests/projets/parametres.js, avecParametresDuSocle), résolu en
+// gestion-salles et neuf paramètres (tests/projets/parametres.js, avecParametresDuSocle), résolu en
 // defar-modele/2 (capacité settings/1) dans socle/src/test/resources/defar/parametres/ : modele.json,
 // essai.json, et par persona le document OpenAPI et /api/meta/app du moteur de référence, que le socle doit
 // rendre à l'identique (ParametresApplicatifsTest), et parite.json : une suite de requêtes sur la date bornée

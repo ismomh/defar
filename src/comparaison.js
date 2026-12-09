@@ -34,7 +34,7 @@ const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plu
 const ACCES = { read: 'lecture', write: 'lecture et écriture', none: 'aucun accès' };
 const USAGES = { validation: 'validation', computation: 'calcul', condition: 'condition', approver: 'approbateur', filter: 'filtre' };
 // « Renommage de l'entité… », « du rôle… » : complément du nom, article contracté compris.
-const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle' };
+const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif' };
 
 // Noms des propriétés en clair, avec leur genre (m, f, mp, fp) pour accorder « ajouté », « retiré »…
 const COMMUNES = { label: ['libellé', 'm'], description: ['description', 'f'], title: ['titre', 'm'], name: ['nom', 'm'], version: ['version', 'f'] };
@@ -373,7 +373,11 @@ const COMPARATEURS = {
     const bloc = 'roles';
     const emettre = (c) => sortie({ bloc, fichier, ...c });
     parCle(avant.roles, apres.roles, {
-      ajout: (nom, r) => emettre({ nature: 'ajout', chemin: pointeur('roles', nom), resume: `Ajout du rôle ${guillemets(r.label ?? nom)}, accès à ${pluriel((r.features ?? []).length, 'fonctionnalité')}.` }),
+      ajout: (nom, r) => {
+        const parametres = Object.keys(r.settings ?? {}).length;
+        const enPlus = parametres ? `, peut modifier ${pluriel(parametres, 'paramètre applicatif', 'paramètres applicatifs')}` : '';
+        emettre({ nature: 'ajout', chemin: pointeur('roles', nom), resume: `Ajout du rôle ${guillemets(r.label ?? nom)}, accès à ${pluriel((r.features ?? []).length, 'fonctionnalité')}${enPlus}.` });
+      },
       suppression: (nom, r) => emettre({ nature: 'suppression', chemin: pointeur('roles', nom), resume: `Suppression du rôle ${guillemets(r.label ?? nom)}.` }),
       modification: (nom, a, b) => {
         const libelle = b.label ?? nom;
@@ -395,11 +399,64 @@ const COMPARATEURS = {
             emettre({ nature: 'modification', chemin: pointeur('roles', nom, 'entities', e), resume, technique: technique(x, y, 'roles', nom, 'entities', e) });
           },
         });
-        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities'] });
+        // Droit de modifier un paramètre applicatif (rubrique settings, seul write existe).
+        parCle(a.settings, b.settings, {
+          ajout: (n) => emettre({ nature: 'ajout', chemin: pointeur('roles', nom, 'settings', n), resume: `Le rôle ${guillemets(libelle)} peut désormais modifier le paramètre ${guillemets(L.parametre(module, n))}.` }),
+          suppression: (n) => emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'settings', n), resume: `Le rôle ${guillemets(libelle)} ne peut plus modifier le paramètre ${guillemets(L.parametre(module, n))}.` }),
+          modification: (n, x, y) => emettre({ nature: 'modification', chemin: pointeur('roles', nom, 'settings', n),
+            resume: `Droit du rôle ${guillemets(libelle)} sur le paramètre ${guillemets(L.parametre(module, n))} : ${valeurSimple(x)} → ${valeurSimple(y)}.` }),
+        });
+        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings'] });
         if (proprietes.length) {
           emettre({ nature: 'modification', chemin: pointeur('roles', nom), resume: `Modification du rôle ${guillemets(libelle)} : ${proprietes.join(' ; ')}.`,
-            technique: technique({ ...a, features: undefined, entities: undefined }, { ...b, features: undefined, entities: undefined }, 'roles', nom) });
+            technique: technique({ ...a, features: undefined, entities: undefined, settings: undefined }, { ...b, features: undefined, entities: undefined, settings: undefined }, 'roles', nom) });
         }
+      },
+    });
+  },
+
+  // Paramètres applicatifs (settings.json ; docs/conception-parametres.md, section 10) : défaut livré, bornes, type.
+  settings(L, module, fichier, avant, apres, sortie) {
+    const bloc = 'parametres';
+    const unite = (d) => (d?.unit ? ` ${d.unit}` : '');
+    const valeur = (d, v) => {
+      if (v === undefined || v === null) return '—';
+      if (typeof v === 'boolean') return v ? 'oui' : 'non';
+      if (d?.type === 'enum') return guillemets(L.codeEnumeration(module, d.enum, v));
+      return `${v}${unite(d)}`;
+    };
+    const bornes = (d) => {
+      if (d?.min !== undefined && d?.max !== undefined) return `de ${d.min} à ${d.max}${unite(d)}`;
+      if (d?.min !== undefined) return `au moins ${d.min}${unite(d)}`;
+      if (d?.max !== undefined) return `au plus ${d.max}${unite(d)}`;
+      return null;
+    };
+    const typeDe = (d) => L.typeDe(module, d, { ...TYPES, enum: 'liste' });
+    const nomDe = (nom, d) => guillemets(d?.label ?? nom);
+    parCle(avant.settings, apres.settings, {
+      ajout: (nom, d) => sortie({ nature: 'ajout', bloc, fichier, chemin: pointeur('settings', nom),
+        resume: `Ajout du paramètre applicatif ${nomDe(nom, d)} (${[typeDe(d), `défaut ${valeur(d, d.default)}`, bornes(d)].filter(Boolean).join(', ')}).` }),
+      suppression: (nom, d) => sortie({ nature: 'suppression', bloc, fichier, chemin: pointeur('settings', nom),
+        resume: `Suppression du paramètre applicatif ${nomDe(nom, d)} (sa valeur en service est oubliée).` }),
+      modification: (nom, a, b) => {
+        const phrases = [];
+        if (!egal(a.type, b.type) || !egal(a.enum, b.enum)) phrases.push(`type passé de ${guillemets(typeDe(a))} à ${guillemets(typeDe(b))}`);
+        if (!egal(a.default, b.default)) phrases.push(`défaut passé de ${valeur(a, a.default)} à ${valeur(b, b.default)}`);
+        for (const [cle, nomBorne] of [['min', 'minimum'], ['max', 'maximum']]) {
+          if (egal(a[cle], b[cle])) continue;
+          if (a[cle] === undefined) phrases.push(`${nomBorne} ajouté : ${b[cle]}${unite(b)}`);
+          else if (b[cle] === undefined) phrases.push(`${nomBorne} retiré (il valait ${a[cle]}${unite(a)})`);
+          else phrases.push(`${nomBorne} passé de ${a[cle]} à ${b[cle]}${unite(b)}`);
+        }
+        phrases.push(...phrasesProprietes({ ...COMMUNES, unit: ['unité', 'f'] }, a, b, { ignorer: ['type', 'enum', 'default', 'min', 'max'] }));
+        // Décision 9 : une valeur en service devenue invalide revient au défaut à la mise à jour.
+        const compare = (x, y) => (typeof x === 'string' && typeof y === 'string' ? x.localeCompare(y) : Number(x) - Number(y));
+        const resserre = !egal(a.type, b.type) || !egal(a.enum, b.enum)
+          || (b.min !== undefined && (a.min === undefined || compare(b.min, a.min) > 0))
+          || (b.max !== undefined && (a.max === undefined || compare(b.max, a.max) < 0));
+        sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('settings', nom), resume: `Modification du paramètre applicatif ${nomDe(nom, b)}${deuxPoints(phrases)}.`,
+          technique: technique(a, b, 'settings', nom),
+          ...(resserre ? { details: ['Une valeur changée en service qui sort de la nouvelle définition revient au défaut à la mise à jour, journalisée « Système ».'] } : {}) });
       },
     });
   },
@@ -1089,6 +1146,20 @@ export function marquesEcran(apres, fichier, docAvant, docApres) {
 }
 
 /**
+ * Libellés lus dans l'espace « après » ; un paramètre applicatif qui n'y existe plus (supprimé, et son droit
+ * retiré en cascade) est nommé par son libellé de l'espace « avant ».
+ */
+function libellesAvecRepli(apres, avant) {
+  const L = libelles(lecteurEspace(apres));
+  const Lavant = libelles(lecteurEspace(avant));
+  const existe = (espace, module, nom) => {
+    const [m, n] = nom.includes(':') ? nom.split(':') : [module, nom];
+    return Boolean(espace.fichiers.get(`modules/${m}/settings.json`)?.settings?.[n]);
+  };
+  return { ...L, parametre: (module, nom) => (existe(apres, module, nom) || !existe(avant, module, nom) ? L.parametre(module, nom) : Lavant.parametre(module, nom)) };
+}
+
+/**
  * Compare deux espaces. Les renommages du journal (opérations « renommer ») sont présentés comme un
  * seul changement chacun : on les rejoue sur l'espace d'origine avant de comparer le reste.
  */
@@ -1113,7 +1184,8 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
       }
       const liste = modifications ?? [];
       const lieux = [...new Set(liste.map((m) => decrireLieu(m.fichier, pointeur(...m.chemin), lireApres)))];
-      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles' }[operation.genre], fichier: '', chemin: '',
+      if (operation.genre === 'parametre') quoi = `du paramètre applicatif ${guillemets(L.parametre(operation.module, operation.ancien))}${L.parametre(operation.module, operation.ancien) === operation.ancien ? '' : ` (${operation.ancien})`}`;
+      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres' }[operation.genre], fichier: '', chemin: '',
         resume: `Renommage ${quoi} en ${guillemets(operation.nouveau)} (${pluriel(liste.length, 'référence mise à jour', 'références mises à jour')}).`,
         ...(lieux.length ? { details: lieux } : {}),
         ...(liste.length ? { technique: liste.map((m) => `${m.fichier} ${pointeur(...m.chemin)} : ${m.avant} → ${m.apres}`) } : {}) });
@@ -1134,7 +1206,7 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
         technique: liste.map((m) => `${m.fichier} : $schema v${m.de} → v${m.vers}`) });
     }
   }
-  const L = libelles(lecteurEspace(apres));
+  const L = libellesAvecRepli(apres, avant);
   // Fichiers écrits par une opération de type : l'élément, et les annexes qu'il cite (contrat d'un service).
   const annexes = new Map();
   for (const j of journal) {

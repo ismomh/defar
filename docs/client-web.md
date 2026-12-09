@@ -17,7 +17,7 @@ Pile : React 19, TypeScript strict, Vite, Ant Design 6, TanStack Query, React Ro
 | `modele/` | Lecture du modèle servi : chemins de `bind`, déduction d'un champ, tableaux d'un écran, workflows, valeurs lues et écrites |
 | `rendu/` | Moteur de rendu : nœuds wf normalisés, registre des composants, repli, champs, tableaux, boutons |
 | `ecrans/` | Page d'un écran, formulaire (lecture, saisie, écriture), panneau d'approbation, pages d'erreur |
-| `coquille/` | Barre du haut, menu, fil d'Ariane, tâches, notifications, connexion |
+| `coquille/` | Barre du haut, menu, fil d'Ariane, tâches, notifications, paramètres applicatifs, connexion |
 | `essai/` | Barre du mode essai (persona, horloge, réinitialisation), montrée si `trial` est vrai |
 
 Démarrage : `meta/public` donne le nom, le thème, la langue, le fuseau, la devise et le mode
@@ -25,7 +25,33 @@ d'authentification ; une fois quelqu'un connecté, `meta/session` et `meta/app` 
 le modèle qu'il voit. Les données lues sont gardées par utilisateur et invalidées après chaque écriture.
 
 Routes : `/e/{module}/{écran}`, `/e/{module}/{écran}/nouveau`, `/e/{module}/{écran}/{id}`, `/taches`,
-`/notifications`. Sur un écran maître-détail, l'identifiant de l'adresse est la ligne choisie.
+`/notifications`, `/parametres`. Sur un écran maître-détail, l'identifiant de l'adresse est la ligne choisie.
+
+### Paramètres applicatifs
+
+Page générique `/parametres` (`coquille/Parametres.tsx`, logique dans `modele/parametres.ts` ;
+[`conception-parametres.md`](conception-parametres.md), décision 3), hors de toute fonctionnalité :
+
+- Elle n'existe que si `/api/meta/app` porte la clé `settings` (le modèle déclare des paramètres) ; sinon,
+  « Page introuvable » sans appel au serveur. L'entrée « Paramètres » du menu n'apparaît que si cette liste
+  n'est pas vide (l'utilisateur peut modifier au moins un paramètre) ; elle rejoint le groupe
+  « Administration » du modèle s'il en a un, sinon elle le crée en dernier. Sans écran, l'accueil y mène.
+- Tout utilisateur connecté lit les valeurs (`GET /api/settings`), par module : libellé, description,
+  valeur actuelle avec son unité, défaut livré, valeurs admises, « Valeur par défaut » ou « Modifiée ».
+- Avec le droit `write` (`editable`) : saisie selon le type, avec les composants des écrans (nombre,
+  montant, booléen, date, énumération), sans bornes dans le composant ; « Enregistrer » envoie `PUT` avec la
+  `_version` lue ; « Revenir au défaut », après confirmation, envoie `DELETE`. Un refus `422` (type, bornes,
+  code) s'affiche sous le champ ; un `409` (changé entre-temps) sur « Enregistrer » relit la valeur, garde
+  la saisie et l'explique : un second « Enregistrer » part sur la nouvelle version. Un `409` sur « Revenir
+  au défaut » relit la valeur et y cale la saisie : personne n'a saisi l'ancienne valeur, qui écraserait le
+  changement de l'autre. « Enregistrer » reste inactif tant que la saisie égale la valeur affichée, conflit
+  ou non. Tout ce qui a été lu est relu après
+  un changement, puisqu'un paramètre change ce que le serveur rend ailleurs.
+- Journal (droit `write`), lu à l'ouverture et paginé : quand, par qui, et le changement : « 10 → 8 »,
+  « Retour au défaut : 8 → 10 », ou « Fixé à 10 : ne suit plus le défaut livré » pour l'entrée dont
+  `before` et `after` sont égaux sans retour au défaut ([`contrat-api.md`](contrat-api.md)).
+- Les libellés d'une énumération viennent de `enums` de `/api/meta/app`, qui sert aussi celles des
+  paramètres ; à défaut, le code s'affiche.
 
 ## Rendu des écrans
 
@@ -132,7 +158,12 @@ simulations `services` du scénario à `POST /api/essai/reinitialiser`, contrôl
 `failed` fait échouer l'étape) et, quand le modèle a des minuteurs ou des services, fait une attente `wait`
 en un seul appel à l'horloge (constat `api`) : la barre d'essai la découperait en plusieurs passages (« + 1
 jour », puis « + 1 heure »), qui traiteraient les échéances à d'autres instants (`docs/execution.md`,
-« Passage à l'essai »). `DEFAR_COUVERTURE=<dossier>` écrit un fichier de couverture par
+« Passage à l'essai »). Paramètres applicatifs : le joueur transmet les `settings` du scénario à la
+réinitialisation et fait une étape `setting` par la page `/parametres` (saisie dans la carte du paramètre,
+« Enregistrer », valeur relue ; refus `range` ou `format` constaté au message sous le champ) ; `forbidden` se
+constate à ce que la carte ne propose aucune saisie (`indirect`, vérifié par l'API) ; une étape qui impose
+sa `version` (conflit simulé) passe par l'API, la page envoyant toujours la version qu'elle vient de lire
+(`e2e/parametres-conges.spec.ts`). `DEFAR_COUVERTURE=<dossier>` écrit un fichier de couverture par
 scénario. `e2e/robustesse.spec.ts` couvre ce qui casse d'habitude : double clic, retour arrière,
 rechargement d'une page profonde, 401, 500, serveur injoignable, liste vide ou très longue, dates autour
 de minuit, changement de persona en pleine saisie, fenêtre de 390 px.
@@ -164,7 +195,7 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 
 Les pages et les composants lourds sont chargés à la demande (`import()`), avec un squelette pendant le
 chargement : la page d'écran et son registre de composants (`App.tsx`, `rendu/index.ts` enregistré par
-`PageEcran`), « Mes tâches », la barre du mode essai (seulement pour une application à l'essai), la
+`PageEcran`), « Mes tâches », « Paramètres », la barre du mode essai (seulement pour une application à l'essai), la
 bibliothèque OIDC (seulement au premier appel du fournisseur d'identité), les agrégats et graphiques, le
 calendrier, l'assistant. React, le routeur et TanStack Query forment un morceau à part (`react`), stable
 d'une version du client à l'autre. Ant Design n'est pas regroupé : un groupe le chargerait en entier dès la

@@ -15,7 +15,7 @@ node bin/resoudre.js examples/suivi-achats -c examples/catalogue -o "$CIBLE/socl
 node bin/resoudre.js examples/conges -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/conges"
 # Application d'épreuve des primitives (defar-modele/2 : minuteurs, appels sortants, transitions système).
 node bin/resoudre.js examples/epreuve-primitives -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-primitives"
-# Paramètres applicatifs (defar-modele/2, settings/1) : gestion-salles et six paramètres, avec l'OpenAPI et
+# Paramètres applicatifs (defar-modele/2, settings/1) : gestion-salles et neuf paramètres, avec l'OpenAPI et
 # /api/meta/app du moteur de référence par persona (ParametresApplicatifsTest).
 node "$CIBLE/outils/modele-parametres.mjs" "$CIBLE/socle/src/test/resources/defar/parametres"
 node bin/resoudre.js examples/gestion-salles -c examples/catalogue -o "$CIBLE/applications/gestion-salles/src/main/resources/defar"

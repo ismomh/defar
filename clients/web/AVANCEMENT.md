@@ -100,13 +100,26 @@ Points ouverts :
   des conditions d'avant la frappe ; la validation finale du serveur reste la garde.
 - `achats:commande-controlee` instable dans Playwright (voir plus haut) : à stabiliser dans le joueur.
 
+## Paramètres applicatifs (9 décembre 2026)
+
+Étape 5 de `docs/conception-parametres.md` (note « Étape 5 réalisée », avec ses écarts) ; `docs/client-web.md`, « Paramètres applicatifs ».
+
+- Page générique `/parametres` (`coquille/Parametres.tsx`, chargée à la demande ; mise en forme dans `modele/parametres.ts`) : n'existe que si `/api/meta/app` porte `settings` (sinon « Page introuvable » sans appel) ; entrée « Paramètres » du menu seulement si cette liste n'est pas vide, dans le groupe « Administration » du modèle s'il en a un ; fil d'Ariane « Paramètres ».
+- Lecture pour tout connecté : une carte par paramètre (région nommée par son titre), libellé, description, valeur actuelle avec son unité, défaut livré, valeurs admises, « Valeur par défaut » ou « Modifiée ».
+- Écriture avec le droit `write` : saisie par les composants des écrans (`Saisie`, attribut équivalent au paramètre), `PUT` avec la `_version` lue, « Revenir au défaut » après confirmation (`DELETE`). `422` : message du serveur sous le champ (`role="alert"`) ; `409` : alerte « Changé entre-temps », valeur relue ; sur « Enregistrer », saisie gardée et second envoi sur la nouvelle version ; sur « Revenir au défaut », saisie calée sur la valeur relue (relecture de l'étape 6 : l'ancienne valeur restait dans le champ et un clic l'aurait renvoyée) ; « Enregistrer » inactif tant que la saisie égale la valeur affichée. Tout ce qui a été lu est relu après un changement.
+- Journal (droit `write`), lu à l'ouverture, paginé par 10 : « 10 → 8 », « Retour au défaut : 8 → 10 », « Fixé à 10 : ne suit plus le défaut livré » (entrée `before` = `after`, `reset` faux).
+- Serveur (les deux moteurs) : `enums` de `/api/meta/app` sert aussi les énumérations des paramètres qu'aucun membre servi ne cite, pour que la page écrive leurs libellés.
+- Joueur : l'étape `setting` d'un scénario se fait par la page (`ecran`) ; `forbidden` se constate à l'absence de saisie (`indirect`) ; une `version` imposée ou une valeur égale à celle affichée passent par l'API. Dans `conges`, l'étape de la DRH est faite à l'écran, les deux refus sont `indirect`.
+- Vérifié : `npm run build` sans erreur ; Vitest 20 fichiers, **261 tests** (244 avant : `modele/parametres.test.ts` 5, `coquille/Parametres.test.tsx` 12 ; 262 après la relecture de l'étape 6, avec le `409` du retour au défaut) ; Playwright : `e2e/parametres-conges.spec.ts` (5 parcours : DRH avec 422, journal et retour au défaut ; 409 ; agent en lecture seule ; 390 px sans débordement ; joueur sur un scénario écrit dans le test, `range` à l'écran et `version` imposée par l'API), `e2e/essai.spec.ts` + 1 (gestion-salles sans paramètre : ni entrée ni appel) ; parcours complet (les trois applications, client construit, serveur de référence) : **158 réussis, 0 échec**, en 17,2 min (152 avant).
+- Choix : bornes écrites au-dessus du champ, pas imposées par le composant ; pas de validation à blanc (le contrat n'en a pas pour un paramètre) ; fixer un paramètre à la valeur affichée n'est pas proposé (« Enregistrer » inactif tant que rien ne change).
+
 ## En cours
 
 - Rien.
 
 ## Reste à faire
 
-- Paramètres applicatifs (étape 5 de `docs/conception-parametres.md`) : page `/parametres`. D'ici là, le joueur Playwright fait par l'API (`PUT /api/settings/…`, mode « api » dans la couverture) l'étape `setting` d'un scénario, et passe les `settings` d'un scénario à la réinitialisation : c'est ce qui garde verts les deux scénarios du seuil de la DRH ajoutés à `conges` à l'étape 4 (8 décembre 2026).
+- Paramètres applicatifs : la page `/parametres` n'a pas été rejouée contre le serveur Java (même raison que ci-dessous) ; sa parité de contrat est gardée côté socle par `ParametresApplicatifsTest`.
 - Afficher les attributs calculés pendant une création (total d'un assistant) : demande que le serveur rende les valeurs calculées à la validation.
 - Calendrier : vue jour, glisser-déposer ; plus de 200 éléments sur une période.
 - Joueur : lire les rangées d'un agrégat sur le tableau ou le graphique dessiné (aujourd'hui par l'API).

@@ -36,7 +36,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterEnumeration` | `module`, `enumeration`, `label`, `valeurs` (`[{ code, label }]`) |
 | `ajouterValeurEnumeration` | `module`, `enumeration`, `code`, `label` |
 | `accorderFonctionnalite`, `retirerFonctionnalite` | `module`, `role`, `fonctionnalite` |
-| `renommer` | `module`, `genre` (`entite`, `membre`, `role`, `regle`), `ancien`, `nouveau`, `entite` (pour un membre) |
+| `renommer` | `module`, `genre` (`entite`, `membre`, `role`, `regle`, `parametre`), `ancien`, `nouveau`, `entite` (pour un membre) |
 | `creerApplication` | `nom`, `label`, `description`, `version` (0.1.0), `cible` (spring-react), `langue` (fr), `fuseau`, `devise` — crée `app.json` dans un projet vide |
 | `ajouterModule` | `module`, `label`, `description`, `version` — crée `module.json`, `domain.json`, `roles.json` et inscrit le module dans `app.json` (`modules.local`) |
 | `ajouterDependance` | `module`, `dependance`, `version` (obligatoire pour un module du catalogue, à la première déclaration), `utilise` (éléments exportés) — complète une dépendance existante ; un module du catalogue est aussi déclaré dans `app.json` (`modules.catalog`) |
@@ -44,7 +44,11 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `desactiverCapacite` | `capacite` — du noyau, écrit `false` dans `activations` ; du catalogue, retire son module de `modules.catalog` et les dépendances des modules locaux qui le visent (le journal garde `dependancesRetirees`) ; ne cherche pas les usages, qui sortent en anomalies introduites |
 | `ajouterFonctionnalite` | `module`, `fonctionnalite`, `label`, `description` — crée `features/<nom>/feature.json` et l'inscrit dans `module.json` |
 | `ajouterRole` | `module`, `role`, `label`, `description`, `fonctionnalites`, `entites` (droits, forme de `roles.json`) |
-| `exporter` | `module`, `genre` (`entite`, `role`, `regle`, `evenement`), `element`, `acces` (entité : `read` ou `write`) |
+| `exporter` | `module`, `genre` (`entite`, `role`, `regle`, `evenement`, `parametre`), `element`, `acces` (entité : `read` ou `write`) |
+| `ajouterParametre` | `module`, `parametre` (camelCase), `definition` (forme de `settings.json` : `label`, `type`, `default`, `min` et `max` pour un nombre, `enum`, `unit`, `description`) — crée `settings.json` au besoin (voir « Paramètres applicatifs ») |
+| `modifierParametre` | `module`, `parametre`, `changements` (`null` retire) |
+| `supprimerParametre` | `module`, `parametre` — refusée tant qu'une expression le lit ; retire aussi ses droits `write` et son export |
+| `accorderParametre`, `retirerParametre` | `module`, `role`, `parametre` — droit `write` du rôle (rubrique `settings` de `roles.json`) |
 | `ajouterRoleApplication` | `role`, `label`, `description`, `inclut` (`module:rôle`) — rôle applicatif du manifeste |
 | `modifierDroits` | `module`, `role` (existant), `entite`, `acces` (`read`, `write`, `none`), `attributs` (`{ membre: accès }`, `null` retire l'exception), `filtre` (`{ rule, … }`, `null` le retire), `creation`, `modification`, `suppression` (`false` retire ce droit à un accès `write`, `null` le rétablit) — droits d'un rôle existant ; forme courte (`"read"`) quand il ne reste que l'accès |
 | `retirerDroits` | `module`, `role`, `entite` |
@@ -101,6 +105,9 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `definirSimulation` | `service-inconnu`, `simulation-invalide` (réponse mal formée, `operation` qui n'est pas un operationId ou qui vaut `__proto__`, `constructor`, `prototype`) |
 | `activerCapacite` | `capacite-inconnue` (ni du noyau ni présente au catalogue avec un bloc `activation` : nom inconnu, module de contenu, catalogue non fourni), `capacite-du-coeur`, `capacite-deja-active`, `capacite-requise-non-active`, `parametres-invalides` (`module` ou `version` pour une capacité du noyau), `version-obligatoire`, `version-non-satisfaite`, `module-homonyme`, `module-inconnu` |
 | `desactiverCapacite` | `capacite-inconnue`, `capacite-du-coeur`, `capacite-deja-inactive` |
+| `ajouterParametre` | `parametres-invalides` (nom qui n'est pas en camelCase, définition qui n'est pas un objet), `parametre-existant`, `module-inconnu` |
+| `modifierParametre`, `accorderParametre`, `exporter` (genre `parametre`), `renommer` (genre `parametre`) | `parametre-inconnu` (paramètre ou `settings.json` absent) ; `renommer` aussi `parametres-invalides` (nouveau nom mal formé) |
+| `supprimerParametre` | `parametre-inconnu`, `parametre-encore-lu` (le message nomme chaque lieu de lecture) |
 | `ajouter`, `remplacer`, `supprimer` | `activation-reservee` (garde des capacités, sur `app.json`) |
 
 ## Capacités
@@ -116,12 +123,32 @@ appliquerOperations(espace, [
 ]);
 ```
 
-- **Disponible.** Une capacité du noyau (`notifications`, `aggregates`, `files`, `externalApi`), ou un module du dossier du catalogue qui porte un bloc `activation` : les descripteurs sont relus sur le disque (`lireCatalogueDisponible`, `src/projet.js`), sans code. Une notion du cœur (`events`, `roles`, `screens`…, `NOTIONS_DU_COEUR` de `src/capacites.js`) est refusée en le disant (`capacite-du-coeur`), un module de contenu (`rh-socle`) aussi (`capacite-inconnue`, qui renvoie à `ajouterDependance`).
+- **Disponible.** Une capacité du noyau (`notifications`, `aggregates`, `files`, `externalApi`, `settings`), ou un module du dossier du catalogue qui porte un bloc `activation` : les descripteurs sont relus sur le disque (`lireCatalogueDisponible`, `src/projet.js`), sans code. Une notion du cœur (`events`, `roles`, `screens`…, `NOTIONS_DU_COEUR` de `src/capacites.js`) est refusée en le disant (`capacite-du-coeur`), un module de contenu (`rh-socle`) aussi (`capacite-inconnue`, qui renvoie à `ajouterDependance`).
 - **`activerCapacite`** échoue si la capacité est déjà active (pour une capacité du catalogue déjà déclarée, le message nomme `ajouterDependance` quand le module visé ne s'en sert pas encore) ou si l'une de ses exigences (`requires`) ne l'est pas : le message nomme la capacité à activer d'abord, dans la même proposition ; il n'y a pas de cascade. La version proposée dans les messages est `^majeure.mineure` de la version disponible ; une contrainte qui ne l'admet pas est refusée.
-- **`desactiverCapacite`** ne cherche pas les usages : une opération est synchrone, charger un projet ne l'est pas. Les usages qui restent sortent dans les `introduites` de `proposer` : `capacite-non-activee` pour une capacité du noyau, les erreurs de type ou de dépendance pour une capacité du catalogue, `dependance-de-capacite` si une capacité active la requiert. Désactiver est un interdit de conception : l'application fabriquée garde ses routes (décision 9).
+- **`desactiverCapacite`** ne cherche pas les usages : une opération est synchrone, charger un projet ne l'est pas. Les usages qui restent sortent dans les `introduites` de `proposer` : `capacite-non-activee` pour une capacité du noyau, les erreurs de type ou de dépendance pour une capacité du catalogue, `dependance-de-capacite` si une capacité active la requiert. Désactiver est un interdit de conception : l'application fabriquée garde ses routes (décision 9), sauf `settings`, dont les routes et la page n'existent que si le modèle déclare un paramètre, ce que la désactivation interdit.
 - **Garde des opérations génériques.** `ajouter`, `remplacer` et `supprimer` refusent (`activation-reservee`) d'écrire `activations` d'`app.json` (chemin sous `/activations`, ou fichier entier dont les activations changent, ou supprimé) et d'ajouter à `modules.catalog` un module du catalogue qui porte un bloc `activation`, y compris en écrivant `app.json` entier. Écrire `app.json` entier reste permis quand ces deux parties ne changent pas ; changer la contrainte de version d'une capacité déclarée aussi. L'activation est toujours une ligne typée, que l'analyste accepte (décision 6). `ajouterDependance` reste une déclaration permise d'un module du catalogue, capacité comprise ; quand elle déclare une capacité que le manifeste ne déclare pas encore, elle l'active et passe par les mêmes refus qu'`activerCapacite` (`capacite-requise-non-active`, `version-obligatoire`, `version-non-satisfaite`, `module-homonyme`). Sans catalogue, on ne sait pas si un module est une capacité : tout ajout à `modules.catalog` par une opération générique est alors refusé (`activation-reservee`, qui nomme `activerCapacite` et `ajouterDependance`).
 - **Opérations des types.** Une opération de type dont le module fournisseur n'est pas déclaré échoue (`module-du-type-non-declare`) en nommant l'opération qui le déclare (`remedeDeclaration`, `src/operations-types.js`) : `activerCapacite` (avec le module visé et la version proposée) pour une capacité que le manifeste ne déclare pas, `ajouterDependance` pour un module déclaré mais absent des dépendances du module visé, ou pour un module de contenu. Même remède pour `migrerElements`.
 - **Comparaison.** Tirée de la différence d'état du manifeste, quelle que soit l'opération (`ajouterDependance` compris) : « Modification du manifeste du projet : capacité « Traitements planifiés » activée. », « … : capacité « Notifications » désactivée. ». Les détails donnent la description de la capacité, ses capacités d'exécution, ses phrases d'exploitation et ce que dira le bon (section « Capacités du projet » ; pour une capacité du noyau désactivée, les routes gardées et la ligne « Hors du champ »). Une activation écrite sans changer l'état est dite telle quelle (« activation de la capacité « Agrégats » écrite (true), sans changement : activée »). « modules modifiés » ne se dit que s'il reste autre chose que la déclaration des capacités (`capacitesDuManifeste`, `src/comparaison.js`). `decrireLieu('app.json', '/activations/files')` rend « Manifeste du projet, capacité « Fichiers » ».
+
+## Paramètres applicatifs
+
+Opérations des paramètres applicatifs ([`conception-parametres.md`](conception-parametres.md), section 10 ; forme source : [`metamodele.md`](metamodele.md), « Paramètres applicatifs ») :
+
+```js
+appliquerOperations(espace, [
+  { op: 'ajouterParametre', module: 'conges', parametre: 'seuilValidationDrh',
+    definition: { label: 'Jours ouvrés au-delà desquels la DRH valide', type: 'integer', default: 10, min: 1, max: 60, unit: 'jours ouvrés' } },
+  { op: 'accorderParametre', module: 'conges', role: 'drh', parametre: 'seuilValidationDrh' },
+]);
+// Puis une expression le lit : dans conges, le when de l'étape « DRH » du circuit de validation,
+// { "rule": ["plusDeJoursQue", { "seuil": { "setting": "seuilValidationDrh" } }] }.
+```
+
+- **Lecture** : il n'y a pas d'opération propre ; une expression lit le paramètre par `{ "setting": "nom" }` (ou `module:nom` depuis un autre module, avec `exporter` genre `parametre` et `ajouterDependance … utilise: ["settings.nom"]`).
+- **`supprimerParametre`** cherche les lectures dans toutes les expressions de l'espace, éléments typés compris (`lecturesDuParametre`, `src/references.js`) et refuse (`parametre-encore-lu`) en nommant leurs lieux. Sans lecture, il retire la définition (et `settings.json` s'il devient vide), les droits `write` du module et l'export ; le journal garde `droitsRetires` et `exportRetire`. Une valeur posée par un scénario ou un élément du besoin qui le cite restent : ils sortent en anomalies introduites.
+- **Renommage** (`renommer`, genre `parametre`) : définition, droits `write` (`/roles/*/settings/*`), export (`/exports/settings/*`), `uses` des autres modules (`settings.<nom>`), lectures `{ setting }` de toutes les expressions, valeurs d'un scénario (`/scenarios/*/settings/*`, clé `nom` ou `module:nom`), étapes `setting`, `covers` et `realizedBy` du besoin. La proposition acceptée entre dans la trace des renommages (genre `parametre`, `src/fabrication/renommages.js`) : la migration de `spring-react` garde la valeur en service sous le nouveau nom (`Correspondance`, [`cibles/spring-react.md`](cibles/spring-react.md)) ; sans trace, la valeur revient au défaut.
+- **Comparaison** : « Ajout du paramètre applicatif « Jours ouvrés au-delà desquels la DRH valide » (nombre entier, défaut 10 jours ouvrés, de 1 à 60 jours ouvrés). », « Modification du paramètre applicatif « … » : défaut passé de 10 jours ouvrés à 12 jours ouvrés ; maximum passé de 60 à 30 jours ouvrés. » (avec, si la définition se resserre — minimum relevé, maximum abaissé, type ou liste changés —, le détail « Une valeur changée en service qui sort de la nouvelle définition revient au défaut à la mise à jour, journalisée « Système ». »), « Le rôle « DRH » peut désormais modifier le paramètre « … ». », « … ne peut plus modifier le paramètre « … ». », « Suppression du paramètre applicatif « … » (sa valeur en service est oubliée). ». Bloc `parametres`. `decrireLieu` rend « Paramètre applicatif « … » » et « Rôle « DRH », droit de modifier le paramètre « … » ».
+- **Vérification** (`tests/edition-parametres.test.js`) : renommer le seuil de `conges` met à jour ses onze références (workflow, droit, deux scénarios, besoin) sans anomalie ; dans `suivi-achats`, un paramètre d'`achats` lu par `budget` sous `achats:nom` suit, avec son `uses` et son export, sans toucher un homonyme de `budget` ; la suppression d'un paramètre lu est refusée, celle d'un paramètre non lu revient à l'état de départ ; la proposition acceptée entre dans la trace des renommages.
 
 ## Opérations des types et migrations
 
@@ -161,10 +188,11 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 | `entite`, `cle-entite` | Entité (`Salle`, ou `module:Entite`) |
 | `membre`, `cle-membre` | Attribut ou relation de l'entité de référence |
 | `chemin` | Attribut ou chemin à travers des relations (`salle.nom`), depuis l'entité de référence |
-| `expression` | JSON Logic : variables (chemins depuis l'entité de référence) et appels de règles |
-| `expression-regles` | JSON Logic dont on ne suit que les appels de règles |
+| `expression` | JSON Logic : variables (chemins depuis l'entité de référence), appels de règles, paramètres lus (`{ "setting": … }`) et rôles écrits en clair dans `hasRole` |
+| `expression-regles` | JSON Logic dont on ne suit que les appels de règles, les paramètres lus et les rôles de `hasRole` |
 | `role`, `cle-role`, `role-qualifie` | Rôle du module, ou `module:rôle` |
 | `regle`, `cle-regle` | Règle du module, ou `module:règle` |
+| `parametre`, `cle-parametre` | Paramètre applicatif du module, ou `module:nom` (export, étape `setting`, définition, droit `write`, valeur d'un scénario) |
 | `element`, `cle-element` | Chemin d'élément (`entities.Salle.attributes`, `entities.Salle.attributes.nom`, `rules.capaciteMax`, `roles.responsable.DemandeAchat`) |
 | `cle-element-qualifie` | Clé `module:chemin d'élément` (`reservations:rules.pasDeChevauchement`, dans `provenance.json`) |
 | `element-qualifie` | Valeur `module:chemin d'élément` (`conges:rules.soldeSuffisant`, dans `realizedBy` de `requirements.json`) |
@@ -180,6 +208,8 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 Les chemins sont suivis relation par relation, et à travers les attributs de type `reference`. Renommer `capacite` dans `Salle` met aussi à jour `{ "var": "salle.capacite" }` dans une règle sur `Reservation` ; renommer `plafond` dans `CategorieAchat` met à jour `categorie.plafond` dans une règle sur `DemandeAchat`, où `categorie` est un attribut `reference`.
 
 **Blocs de l'exécution.** Les références des jeux de données (entité, membres des lignes, lignes des compositions), des modèles de notification (entité, `{{chemins}}`), des scénarios (entités de `given` et des étapes, membres de `given`, `with`, `expect.values` et `expect.hidden`, règle `filter`, `covers`) des registres `provenance.json` (`<module>/implementations/<cible>/provenance.json`) et du besoin (`requirements.json` : `realizedBy` des exigences et des hypothèses) sont dans `REFERENCES_NOYAU`. Les scénarios cités par `verifiedBy` ne se renomment pas (aucune opération ne renomme un scénario). Dans `trial.json`, les entités et les membres des lignes de `data` sont des références ; les rôles applicatifs et les logins des personas ne sont touchés par aucun renommage.
+
+**Opérateurs qui nomment un élément.** `parcourirExpression` (`src/operateurs.js`) signale `{ "setting": "nom" }` (type `parametre`) et le rôle écrit en clair de `{ "hasRole": "rôle" }` (type `role`) : renommer un paramètre ou un rôle les réécrit dans toutes les expressions, celles des types d'éléments comprises. Le second comble un trou relevé par [`conception-parametres.md`](conception-parametres.md) (section 2, « Trou voisin ») : avant le 8 décembre 2026, renommer un rôle laissait `{ "hasRole": "ancien" }`, que le validateur signalait ensuite (`reference-inconnue`).
 
 **Types d'éléments.** Un module qui fournit un type déclare ses références dans `elementTypes.<type>.references`, dans le même format : `business-lifecycle` le fait pour `workflow` (rôles des transitions, variables des conditions, règles d'approbateur…). Le noyau renomme ainsi dans un workflow sans en connaître la structure.
 
@@ -230,9 +260,9 @@ Usages : `avecLieux` (`src/anomalies.js`) ajoute un champ `lieu` aux anomalies i
 
 ## Limites et suites
 
-- Renommage limité aux entités, membres, rôles et règles ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs.
+- Renommage limité aux entités, membres, rôles, règles et paramètres applicatifs ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs.
 - Les fichiers des parties à implémenter (`<module>/implementations/<cible>/rules.capaciteMax.js`…) ne sont pas dans l'espace (seuls les fichiers JSON le sont) : un renommage met à jour leur clé dans `provenance.json`, mais ni le nom du fichier ni son contenu. Il faut les renommer à part.
-- Opérations typées pour les écrans, workflows, règles, scénarios, données, personas, droits, notifications, menus, authentification, événements, abonnements, API d'une fonctionnalité, simulations et éléments des types qui apportent leurs opérations (`job`, `service`) ; restent génériques : contraintes d'entité, changement de la version d'une dépendance, suppression d'un écran, d'une règle, d'un scénario, d'un abonnement ou d'un élément typé. Les types sans `resumer` sont résumés propriété par propriété.
+- Opérations typées pour les écrans, workflows, règles, scénarios, données, personas, droits, notifications, menus, authentification, événements, abonnements, API d'une fonctionnalité, simulations et éléments des types qui apportent leurs opérations (`job`, `service`), et paramètres applicatifs ; restent génériques : contraintes d'entité, changement de la version d'une dépendance, suppression d'un écran, d'une règle, d'un scénario, d'un abonnement ou d'un élément typé. Les types sans `resumer` sont résumés propriété par propriété.
 - Pas de renommage des événements, des services ni des éléments typés (nom de fichier) : il touche l'état persistant d'un minuteur et les variables d'un service (section 14.2 de [`conception-primitives.md`](conception-primitives.md)).
 - Les résumés ne disent pas encore si un changement sort du périmètre d'une demande ni s'il a été ajouté par hypothèse : il faudra comparer les changements au périmètre annoncé par l'assistant.
 - La validation des éléments d'un type fourni par un module local reste lue sur le disque pour son validateur JavaScript.

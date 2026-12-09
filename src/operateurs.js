@@ -248,10 +248,11 @@ const argumentsDe = (valeur) => (Array.isArray(valeur) ? valeur : [valeur]);
  * Parcourt une expression JSON Logic et signale :
  *  - les opérateurs inconnus ou appelés avec une mauvaise arité ;
  *  - chaque variable lue hors d'un opérateur de liste (pour vérifier qu'elle existe).
- * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable' | 'regle' | 'parametre'
+ * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable' | 'regle' | 'parametre' | 'role'
  * (appel d'une règle nommée : details = { ref, params } ; chemin = celui de l'objet { rule: … } ; lecture d'un
  * paramètre applicatif : details = { ref }, le nom tel qu'écrit, « nom » ou « module:nom », chemin = celui de
- * l'objet { setting: … }).
+ * l'objet { setting: … } ; rôle écrit en clair dans hasRole : details = { ref }, chemin = celui de l'objet
+ * { hasRole: … }).
  * Le chemin est une liste de segments relative à la racine de l'expression.
  */
 export function parcourirExpression(expr, signaler, chemin = [], dansListe = false) {
@@ -296,6 +297,8 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
   } else if (plateforme) {
     const n = args === null || (Array.isArray(args) && args.length === 0) ? 0 : argumentsDe(args).length;
     if (n !== plateforme.arite) signaler('arite', chemin, { op, attendu: plateforme.arite, obtenu: n });
+    // hasRole : le rôle du module écrit en clair, que le renommage d'un rôle réécrit.
+    else if (op === 'hasRole' && typeof argumentsDe(args)[0] === 'string') signaler('role', chemin, { ref: argumentsDe(args)[0] });
   }
   if (OPERATEURS_DE_LISTE.has(op) && Array.isArray(args)) {
     // Le premier argument (la liste) se lit dans le contexte courant, les suivants sur chaque élément.
