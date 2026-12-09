@@ -1,12 +1,14 @@
 # Conception : cloisonnement par structure
 
-Document de conception du 8 décembre 2026, **à valider avant tout code**. Il traite le chantier 4 de la note « seize chantiers ». Il suit l'ordre et les six décisions validés de [`programme-version-utilisable.md`](programme-version-utilisable.md). Il applique [`conception-capacites.md`](conception-capacites.md) et [`conception-parametres.md`](conception-parametres.md), validées (pour les paramètres : la décision 10 lève « 4 après le 5 », la décision 6 exclut toute valeur par structure).
+Document de conception du 8 décembre 2026. **Validé par Ismaël le 9 décembre 2026 : les quatorze décisions de la section 1 sont retenues telles que recommandées, dont la clé `includeDescendants` de la décision 8 et l'ordre en deux temps de la décision 13.** Il traite le chantier 4 de la note « seize chantiers ». Il suit l'ordre et les six décisions validés de [`programme-version-utilisable.md`](programme-version-utilisable.md). Il applique [`conception-capacites.md`](conception-capacites.md) et [`conception-parametres.md`](conception-parametres.md), validées (pour les paramètres : la décision 10 lève « 4 après le 5 », la décision 6 exclut toute valeur par structure).
 
 **Ce qui vient de l'analyse du pilote, validée par Ismaël le 8 décembre 2026** ([`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md), commit `ca6b79d`) : un seul axe, où le site est un niveau de la hiérarchie (décision 6) ; une condition de rattachement `for` sur un rôle (décision 12) ; les affectations explicites laissées à cette conception (décision 13) ; une nouvelle version de `rh-socle` (décision 17). Ces points sont acquis. Les décisions 2, 3 et 8 ci-dessous ne soumettent que ce qu'elles y ajoutent : les formes exactes de la portée (2), la place des antennes sous leur site, à confirmer sur l'organigramme réel (3), l'étendue de `for` et sa clé `includeDescendants`, qui **amende** la forme `scope: "descendants"` de l'analyse (8). La décision 13 tranche une contradiction d'ordre entre documents validés.
 
 Les numéros de ligne sont ceux du commit `7798ab4`. Ceux de `src/assistant` et `src/studio` ont pu bouger avec l'étape 8 des primitives, réalisée depuis (commit `99cbae6`).
 
 ## 1. Décisions qui reviennent à Ismaël
+
+Décision du 9 décembre 2026 : les quatorze recommandations sont retenues.
 
 1. **Une portée par rôle, qui se compose par un « et » avec le filtre, à l'intérieur de chaque rôle. Elle ne fait que restreindre. Le système et les approbateurs ne changent pas.**
    Raison : les droits s'additionnent rôle par rôle (`moteur.js`:524-547). Un « et » sur la session annulerait un rôle transverse dès qu'un autre rôle est restreint ; un « ou » annulerait la restriction. Écarté : une portée globale à la session.
