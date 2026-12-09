@@ -513,3 +513,10 @@ Hors de ce chantier : ce que la section 13 laisse hors champ ; au chantier 8, le
 - **Contrat** : il renvoie à `execution.md` pour le comportement complet (ordre interne des contrôles, reste ouvert) et ne reprend que ce qu'un client observe.
 - **`dotnet-react`**, en pause, n'est ni modifié ni lancé ; la rubrique de l'`AVANCEMENT.md` le prépare. Le client web n'est pas touché.
 - **Réserve de la décision 3.** Inchangée : l'épreuve reste fictive ; F3, `includeDescendants` et les niveaux restent à confronter à l'organigramme réel du pilote, hors du dépôt. Le défaut `includeDescendants: false` reste **à confirmer par Ismaël**.
+
+### Confirmations du 9 décembre 2026 (par délégation, à revoir par Ismaël)
+
+Sur demande du porteur (« recommande et applique »), les deux points laissés « à confirmer » par les notes ci-dessus sont tranchés ainsi :
+
+- **Le défaut `includeDescendants: false` est confirmé.** Raison : une condition `for` ne vaut alors jamais pour plus de monde que ce qu'écrit l'analyste ; l'oubli inverse est signalé par l'avertissement `condition-sans-descendants` (`docs/validateur.md`) quand la structure nommée a des filles dans le jeu d'essai, et `conditionnerRole` écrit toujours la clé, si bien que la condition se relit sans connaître le défaut. Changer le défaut élargirait en silence les rôles déjà écrits. Rien ne change dans le code, les schémas ni les projets.
+- **Décision 3 retenue : les antennes dépendent de leur site.** Raison : un seul parent par structure, un `for: { structure: <site>, includeDescendants: true }` qui couvre tout le personnel du site, et un « chef de service » par `managerOf` qui reste celui de la chaîne réelle de l'arbre. Le contrôle sur l'organigramme réel devient la **première tâche du temps 1 du pilote, dans le dépôt privé** : si l'organigramme réel la contredit (antennes rattachées à leur service central), l'organigramme réel l'emporte et la décision est reprise avant la saisie de F3, seul formulaire qui en dépend. Le dépôt public reste fictif.

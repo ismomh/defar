@@ -10,7 +10,7 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Pour `cibles/spring-react`,
 
 Les décisions 1 à 8 répondent aux points de la section 10 de la note ; les décisions 9 à 18 viennent de l'analyse.
 
-Décision du 8 décembre 2026 : les recommandations 2 à 18 sont retenues ; la décision 1 (dépôt privé, analyste, structure qui valide) reste à prendre par Ismaël.
+Décision du 8 décembre 2026 : les recommandations 2 à 18 sont retenues ; la décision 1 (dépôt privé, analyste, structure qui valide) reste à prendre par Ismaël. *Le 9 décembre 2026, sa recommandation est retenue par délégation, à revoir par Ismaël (section 9).*
 
 1. **Dépôt du pilote, analyste et structure qui valide les trois formulaires** (points 1 et 8 de la note). Choix d'Ismaël seul. Le studio et la chaîne prennent déjà un chemin de projet en argument.
 2. **Modélisation : l'option A pour le pilote, et l'« interface d'entités » (A+I) comme trajectoire** (chantier 22). Recommandation : oui.
@@ -242,3 +242,12 @@ En option A, l'épreuve dépasse la cible du chantier 14 en entités et en modul
 - Aucun code, aucun schéma modifié, aucune réalisation des primitives interrompue, aucun fichier modifié hors de ce document, rien sous `cibles/dotnet-react`.
 - Aucun document, gabarit ou nom réel dans ce dépôt ; le projet du pilote n'est pas créé ici.
 - Le pilote n'aborde ni Santé et Finances, ni l'intérim, ni le courriel, ni le lot, ni l'évolution d'un formulaire en service, ni les délais par étape, ni la signature à certificat.
+
+## 9. Décision 1 : recommandation retenue par délégation (9 décembre 2026, à revoir par Ismaël)
+
+Sur demande du porteur (« recommande et applique »). Aucun nom réel n'entre ici : les personnes et la structure sont nommées dans le dépôt privé seulement.
+
+- **Dépôt.** Un dépôt GitHub **privé** distinct, au nom générique (proposé : `defar-pilote-formulaires`), qui contient le projet defar du pilote (`app.json`, modules, `requirements.json`, jeu d'essai **fictif ou anonymisé**), la note de besoin et le journal du pilote. Il utilise defar par un clone à une version datée de ce dépôt et le catalogue `examples/catalogue` (puis `rh-socle` à sa version livrée). Raison : le studio et la chaîne prennent déjà un chemin de projet en argument ; rien de réel ne transite par le dépôt public, et les bons de livraison du pilote restent privés. Sa création n'est pas faite d'ici : elle demande l'accord explicite du porteur.
+- **Analyste.** Une personne **du métier**, non développeuse, de la structure qui instruit les formulaires : c'est l'utilisateur visé par le studio, et la mesure du pilote (« le temps du troisième formulaire comparé au premier », section 6) n'a de sens que si elle n'est pas faite par le porteur. Ismaël l'accompagne au premier formulaire seulement, puis se tient en retrait ; ses interventions sont notées au journal.
+- **Structure qui valide.** La structure **propriétaire des trois formulaires**, celle qui les instruit au quotidien : elle relit les scénarios et signe le bon de livraison. La direction informatique est consultée pour la mise en production (rang 10), pas pour la validation fonctionnelle.
+- **Première tâche du temps 1** (dans le dépôt privé) : confronter l'organigramme réel à la décision 3 de [`conception-cloisonnement.md`](conception-cloisonnement.md) (antennes sous leur site), avant la saisie de F3.
