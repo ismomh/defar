@@ -229,6 +229,9 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 | `appel-regle`, `parametres-regle` | Appel `{ rule, …paramètres }` : les paramètres déclarés `field` par la règle nomment un membre |
 | `valeurs` | Valeurs d'une instance (ligne d'un jeu de données, `given`) : clés des membres, et lignes des compositions rattachées à leur entité cible |
 | `scenario` | Étapes d'un scénario : `with`, `expect.values` (chemins permis) et `expect.hidden`, rattachés à l'entité de l'instance que l'étape désigne (`create`, `list`, nom donné par le jeu d'essai, `given` ou une étape précédente, ou `{ entity, key }`) |
+| `transition` | Identifiant d'une transition (bouton `transition` d'un écran), rattachée au cycle de vie du module qui la porte : celui de la fonctionnalité de l'écran, sinon celui de l'entité de l'écran, sinon le seul candidat. **Lu par l'index « où est utilisé » seulement** |
+| `ecran` | Identifiant d'un écran du module (`screen` d'un bouton, d'un lien ou d'une ligne de tableau). **Index seulement** |
+| `fonctionnalite` | Nom d'une fonctionnalité du module (`features` d'un rôle dans `roles.json`). **Index seulement** |
 
 - **Entité de référence** (option `entite`) : `{x}` (segment mémorisé), `@/pointeur/{x}` (valeur ailleurs dans le document), `^cle` (clé sœur du nœud trouvé) ou `~composant` (écrans : entité du composant qui porte l'attribut, c'est-à-dire son `entity`, la cible de sa `relation`, sinon l'entité de l'écran).
 - **Module visé** (option `module`) : pour un chemin d'élément, `^cle` ou `@/pointeur/{x}` (`uses` d'une dépendance : `@/dependsOn/{d}/module`).
@@ -241,9 +244,25 @@ Les chemins sont suivis relation par relation, et à travers les attributs de ty
 
 **Types d'éléments.** Un module qui fournit un type déclare ses références dans `elementTypes.<type>.references`, dans le même format : `business-lifecycle` le fait pour `workflow` (rôles des transitions, variables des conditions, règles d'approbateur…). Le noyau renomme ainsi dans un workflow sans en connaître la structure.
 
+Les trois derniers genres (chantier 14, [`conception-studio-echelle.md`](conception-studio-echelle.md), décision 9) ne servent qu'à l'index « où est utilisé » : le renommage les traverse sans rien écrire, puisque transitions, écrans et fonctionnalités ne se renomment pas encore. Un test renomme les mêmes éléments avec et sans ces trois descripteurs sur les six projets d'exemple et obtient les mêmes fichiers.
+
 **Vérification.** Les tests renomment douze éléments de `gestion-salles` (entités, attributs, relations, rôles, règles) et vérifient à chaque fois que le projet reste valide, sans aucune anomalie. Sur `suivi-achats`, un test par sorte de référence de l'exécution (dépendances, attributs `reference`, `covers`, compositions des jeux de données et des scénarios, tableaux d'écran sur une relation ou une entité propre, `provenance.json`). Renommer tour à tour chacun des 115 éléments renommables de `suivi-achats` (entités, membres, rôles, règles) laisse le projet sans anomalie.
 
 Corrigé le 5 décembre 2026 : les `uses` d'une dépendance (`dependsOn`) cherchaient le module visé au mauvais endroit et n'étaient jamais renommés ; les `covers` de la forme `entities.<Entité>.attributes.<membre>` n'étaient pas renommés ; les chemins ne traversaient pas les attributs `reference` ; les lignes des compositions (jeux de données, `given`, `with`) et les `bind`, `sort`, `search` et `filters` d'un tableau qui affiche une relation ou déclare sa propre entité étaient rattachés à la mauvaise entité.
+
+## Où est utilisé
+
+`indexDesUtilisations(espace)` (`src/utilisations.js`, chantier 14, [`conception-studio-echelle.md`](conception-studio-echelle.md), décision 9 et section 8) rend, pour chaque élément du modèle, les éléments qui le citent : `pour(element)` → `[{ source, causes, via? }]`. Il se calcule sur les fichiers, sans exécuter le modèle, en **inversant les descripteurs du renommage** (`REFERENCES_NOYAU` et `references` des types d'éléments), lus avec les mêmes lecteurs (`outilsDesReferences` de `src/references.js`, partagés avec le renommage) : l'index ne peut donc pas diverger de ce que le renommage sait suivre. Un nouveau descripteur d'un **genre déjà connu** (`entite`, `membre`, `role`, `regle`, `ecran`…) ajouté à `REFERENCES_NOYAU` paraît de lui-même dans « Utilisé par » ; un **genre nouveau** demande son cas dans `src/utilisations.js` (le `switch` sur `d.genre` de `indexDesUtilisations`), comme il demande le sien dans `src/references.js` pour le renommage, sans quoi l'index l'ignore. Les genres `ecran`, `transition` et `fonctionnalite` sont lus par l'index et laissés de côté par le renommage (un écran, une transition, une fonctionnalité ne se renomment pas encore).
+
+- **Éléments cités** : entités, membres (et leur entité), rôles, règles, paramètres, écrans (y compris par les entrées de menu d'une fonctionnalité, `menu/*/screen` de `feature.json` : l'écran d'entrée est « utilisé par » sa fonctionnalité, cause « entrée de menu » dans le studio), transitions, fonctionnalités, entités du catalogue que vise une relation du projet.
+- **Éléments qui citent** (`elementDuLieu(espace, fichier, chemin)`, aussi utilisé pour mener d'une anomalie à son élément) : entité, rôle, rôle applicatif, paramètre, écran, règle, cycle de vie, automatisme, abonnement, scénario, jeu d'essai, besoin, dépendances de `module.json`. Le menu de `app.json` n'est pas indexé.
+- **Second saut** : un écran qui cite une règle (`when` d'un composant, `filter` d'un tableau) est rapporté aussi aux membres, rôles, paramètres et entité que cite l'expression de la règle, avec la règle passée (`via`).
+- **Tenus à l'écart** : un scénario `holdout` n'est jamais lu, pour qu'il ne fuie ni vers le studio ni vers l'IA.
+- **Usages** : « Utilisé par » de la fiche d'un élément dans le studio et dans l'outil `element_lire` de l'assistant ; écrans touchés indirectement d'une proposition ou d'un brouillon, groupés par cause (`ecransTouchesParCause`, `src/studio/touches.js`) ; le chantier 13 s'en servira pour confirmer une suppression ou un renommage.
+
+Sur `guichet-epreuve`, `rh-socle:Agent` est cité par 33 écrans, 210 boutons de transition et 157 liens vers un écran sont rattachés, plus les 36 entrées de menu des fonctionnalités. Tests : `tests/studio-fiches.test.js` (un cas par genre, les trois genres de l'index, le second saut, les boutons rattachés des six projets, les scénarios tenus à l'écart jamais lus).
+
+**Empreintes** (`src/empreintes.js`) : `empreintesFichiers(espace)` et `fichiersChanges(avant, apres)` par fichier, `empreinteElement(espace, element)` sur le seul contenu d'un élément (inchangée quand un autre fichier change), `empreinteDossier` et `empreinteImplementations` pour le catalogue et les parties à implémenter. Le studio les sert ; la péremption d'une proposition reste globale (`empreinteEspace`) jusqu'au chantier 13.
 
 ## Comparaison et résumés
 
@@ -288,7 +307,7 @@ Usages : `avecLieux` (`src/anomalies.js`) ajoute un champ `lieu` aux anomalies i
 
 ## Limites et suites
 
-- Renommage limité aux entités, membres, rôles, règles et paramètres applicatifs ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs.
+- Renommage limité aux entités, membres, rôles, règles et paramètres applicatifs ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs. L'index « où est utilisé » lit déjà les transitions, les écrans et les fonctionnalités, sans les renommer.
 - Les fichiers des parties à implémenter (`<module>/implementations/<cible>/rules.capaciteMax.js`…) ne sont pas dans l'espace (seuls les fichiers JSON le sont) : un renommage met à jour leur clé dans `provenance.json`, mais ni le nom du fichier ni son contenu. Il faut les renommer à part.
 - Opérations typées pour les écrans, workflows, règles, scénarios, données, personas, droits, notifications, menus, authentification, événements, abonnements, API d'une fonctionnalité, simulations et éléments des types qui apportent leurs opérations (`job`, `service`), paramètres applicatifs et cloisonnement (entité, portée et condition d'un rôle) ; restent génériques : contraintes d'entité, changement de la version d'une dépendance, suppression d'un écran, d'une règle, d'un scénario, d'un abonnement ou d'un élément typé. Les types sans `resumer` sont résumés propriété par propriété.
 - La clé de structure d'un `for` est une donnée et ne suit aucun renommage ; les codes de niveau d'une portée sont des codes d'énumération du catalogue, que l'outillage ne renomme pas (chantier 8).

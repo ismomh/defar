@@ -1,0 +1,80 @@
+// Adresses des éléments du modèle dans le studio (docs/conception-studio-echelle.md, décision 3 et section 5) :
+// une adresse par élément, faite de sa sorte, de son module et de son nom, sans identifiant caché. L'index du
+// modèle ne transporte pas l'adresse : elle se calcule ici, côté serveur (recherche, « Utilisé par ») comme côté
+// client. Module ES sans dépendance, que le client chargera tel quel (décision 7).
+//
+// Une adresse dont l'élément a été renommé ne suit pas le renommage : elle ne désigne plus rien (« introuvable »).
+
+const seg = (v) => encodeURIComponent(String(v));
+const lireSeg = (v) => { try { return decodeURIComponent(v); } catch { return null; } };
+
+/** Vues du groupe « Modèle » où un module s'ouvre par `#/modele/<vue>/<module>` (résumé du module). */
+const VUES_MODULE = new Set(['objets', 'cycles', 'ecrans', 'automatismes', 'parametres', 'regles']);
+
+/** Préfixe des rôles applicatifs : « @ » ne peut pas commencer un nom de module (kebabName). */
+export const APPLICATION = '@application';
+
+/**
+ * Adresse (ancre du studio) d'un élément, ou null pour une sorte qui n'a pas de vue où s'ouvrir (écran d'un module
+ * du catalogue, règle dont on ne connaît pas la fonctionnalité…). Élément : { sorte, module, nom, fonctionnalite?,
+ * cycle?, entite? (membre) }. Une fonctionnalité et ses règles s'ouvrent dans la vue « Fonctionnalités et règles »
+ * (#/modele/regles), qui n'a pas d'entrée au menu : on y vient par les liens, la recherche et l'adresse.
+ */
+export function adresseDe(e) {
+  if (!e || typeof e !== 'object') return null;
+  const { sorte, module, nom, fonctionnalite } = e;
+  switch (sorte) {
+    // Un module s'ouvre dans « Objets gérés », ou dans la vue `vue` du groupe « Modèle » (résumé du module, colonne
+    // d'objet ouverte sur son groupe).
+    case 'module': return `#/modele/${VUES_MODULE.has(e.vue) ? e.vue : 'objets'}/${seg(module)}`;
+    case 'entite': return `#/modele/objets/${seg(module)}/${seg(nom)}`;
+    case 'membre': return `#/modele/objets/${seg(module)}/${seg(e.entite)}?membre=${seg(nom)}`;
+    case 'cycle': return `#/modele/cycles/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}`;
+    case 'transition': return `#/modele/cycles/${seg(module)}/${seg(fonctionnalite)}/${seg(e.cycle)}/${seg(nom)}`;
+    case 'ecran': return fonctionnalite ? `#/modele/ecrans/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
+    case 'droits': return `#/modele/droits/${seg(module)}`;
+    case 'droitsApplication': return '#/modele/droits';
+    case 'role': return `#/modele/droits/${seg(module)}/${seg(nom)}`;
+    case 'roleApplicatif': return `#/modele/droits/${APPLICATION}/${seg(nom)}`;
+    case 'parametre': return `#/modele/parametres/${seg(module)}/${seg(nom)}`;
+    case 'structure': return `#/modele/structures/${seg(nom)}`;
+    case 'automatisme': return `#/modele/automatismes/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}`;
+    case 'fonctionnalite': return module ? `#/modele/regles/${seg(module)}/${seg(nom)}` : null;
+    case 'regle': return module && fonctionnalite ? `#/modele/regles/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
+    default: return null;
+  }
+}
+
+/** Élément désigné par une adresse (l'inverse de adresseDe), ou null si elle n'en désigne aucun. */
+export function elementDeLAdresse(adresse) {
+  const m = /^#\/modele\/([a-z]+)((?:\/[^/?#]+)*)(?:\?(.*))?$/.exec(String(adresse ?? ''));
+  if (!m) return null;
+  const [, vue, chemin, requete] = m;
+  const p = chemin.split('/').slice(1).map(lireSeg);
+  if (p.some((x) => x === null || x === '')) return null;
+  const q = new URLSearchParams(requete ?? '');
+  if (vue === 'objets') {
+    if (p.length === 1) return { sorte: 'module', module: p[0], nom: p[0] };
+    if (p.length === 2) return q.get('membre') ? { sorte: 'membre', module: p[0], entite: p[1], nom: q.get('membre') } : { sorte: 'entite', module: p[0], nom: p[1] };
+  }
+  // Module ouvert dans une autre vue que « Objets gérés » : { sorte: 'module', module, nom, vue }.
+  if (p.length === 1 && vue !== 'objets' && VUES_MODULE.has(vue)) return { sorte: 'module', module: p[0], nom: p[0], vue };
+  if (vue === 'cycles') {
+    if (p.length === 3) return { sorte: 'cycle', module: p[0], fonctionnalite: p[1], nom: p[2] };
+    if (p.length === 4) return { sorte: 'transition', module: p[0], fonctionnalite: p[1], cycle: p[2], nom: p[3] };
+  }
+  if (vue === 'ecrans' && p.length === 3) return { sorte: 'ecran', module: p[0], fonctionnalite: p[1], nom: p[2] };
+  if (vue === 'droits') {
+    if (p.length === 2 && p[0] === APPLICATION) return { sorte: 'roleApplicatif', nom: p[1] };
+    if (p.length === 1 && p[0] !== APPLICATION) return { sorte: 'droits', module: p[0] };
+    if (p.length === 2) return { sorte: 'role', module: p[0], nom: p[1] };
+  }
+  if (vue === 'parametres' && p.length === 2) return { sorte: 'parametre', module: p[0], nom: p[1] };
+  if (vue === 'structures' && p.length === 1) return { sorte: 'structure', nom: p[0] };
+  if (vue === 'automatismes' && p.length === 3) return { sorte: 'automatisme', module: p[0], fonctionnalite: p[1], nom: p[2] };
+  if (vue === 'regles') {
+    if (p.length === 2) return { sorte: 'fonctionnalite', module: p[0], nom: p[1] };
+    if (p.length === 3) return { sorte: 'regle', module: p[0], fonctionnalite: p[1], nom: p[2] };
+  }
+  return null;
+}

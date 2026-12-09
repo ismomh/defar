@@ -342,12 +342,12 @@ describe('studio : matrice des rôles (colonne « Portée », badge « réservé
     const ligne = d.fonctionnalites.lignes.find((l) => l.role === 'gestionnaire-materiel');
     assert.deepEqual(ligne.portee, { avant: 'Tout son niveau « Site »', apres: 'Sa structure et en dessous', marque: 'modification' });
     const nord = d.fonctionnalites.lignes.find((l) => l.role === 'demandeur-nord');
-    assert.deepEqual(nord.reserve, { avant: 'réservé à SITE-NORD et en dessous', apres: 'réservé à SITE-NORD et en dessous', marque: null });
+    assert.deepEqual(nord.reserve, { avant: 'réservé à « Site Nord » et en dessous', apres: 'réservé à « Site Nord » et en dessous', marque: null, cle: 'SITE-NORD' });
     assert.deepEqual(nord.portee, { avant: null, apres: null, marque: null });
     // Page de revue exportée : la colonne et la pastille.
     const html = pageDeRevue({ app: { label: 'Épreuve' }, proposition: { id: 'p1', demande: 'portée', statut: 'en attente', lignes: [], operations: [] }, vues: { entites: [], workflows: [], ecrans: [], droits: [d] }, date: '2026-12-09T10:00:00Z' });
     assert.match(html, /<th scope="col">Portée<\/th>/);
-    assert.match(html, /réservé à SITE-NORD et en dessous/);
+    assert.match(html, /réservé à « Site Nord » et en dessous/);
     assert.match(html, /<strong>Sa structure et en dessous<\/strong>/);
   });
 

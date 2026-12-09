@@ -1,7 +1,8 @@
 // Page de revue exportée (studio, « Demander une revue », docs/studio.md) : un seul fichier HTML, en lecture
 // seule, qui reprend la revue d'une proposition en attente pour un relecteur qui n'a pas le studio : la demande,
-// les lignes dans le périmètre, les points à trancher avec leur raison, « Ce que verra l'utilisateur » pour
-// chaque persona du jeu d'essai qui voit un écran touché, et les vues métier.
+// les lignes dans le périmètre, les points à trancher avec leur raison, « Ce que verra l'utilisateur » (chaque écran
+// touché une fois, vu par un persona qui le voit, les autres nommés ; personas demandés en plus à la suite), et les
+// vues métier.
 //
 // Autonome : styles en ligne (jetons --atelier-* repris de studio.css, clair et sombre), aucun script, aucun
 // appel réseau (une politique de sécurité du contenu interdit scripts, images distantes, cadres et formulaires),
@@ -12,19 +13,12 @@
 // pas les scénarios. Rien n'est inventé : chaque libellé et chaque nombre vient du registre des propositions,
 // des vues calculées par la plateforme ou du moteur de référence.
 import { readFileSync } from 'node:fs';
-import { createContext, runInContext } from 'node:vm';
 import { echapper } from '../maquettes/html.js';
 import { CSS_WF_STATIQUE, rendreStatique } from './wf-statique.js';
+// Règles d'interface du studio (module ES partagé avec la page du studio).
+import * as S from './interface.js';
 
 const ICI = new URL('.', import.meta.url);
-
-/** Règles d'interface du studio (interface.js, script classique), lues dans un bac à sable. */
-function reglesInterface() {
-  const bac = createContext({});
-  runInContext(readFileSync(new URL('./interface.js', ICI), 'utf8'), bac);
-  return bac.defarStudio;
-}
-const S = reglesInterface();
 
 /**
  * Jetons du système de design repris de studio.css (une seule source) : déclarations --atelier-* du thème
@@ -43,12 +37,14 @@ export function jetonsAtelier(css = readFileSync(new URL('./studio.css', ICI), '
 
 /** Nom du fichier d'une revue : <proposition>-<horodatage>.html (horodatage ISO, « : » et « . » remplacés par « - »). */
 export const nomFichierRevue = (id, date) => `${id}-${String(date).replace(/[:.]/g, '-')}.html`;
+/** Nom du fichier de la revue d'un brouillon entier : brouillon-<horodatage>.html (docs/conception-studio-echelle.md, section 8). */
+export const nomFichierRevueBrouillon = (date) => nomFichierRevue('brouillon', date);
 
 /** Date lisible (fr-FR, date longue et heure). */
 export const dateLisible = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '—');
 
 const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
-const MARQUES = { ajout: ['success', 'Ajouté'], modification: ['warning', 'Modifié'], suppression: ['error', 'Supprimé'], deplacement: ['info', 'Déplacé'] };
+const MARQUES = { ajout: ['success', 'Ajouté'], modification: ['warning', 'Modifié'], suppression: ['error', 'Supprimé'], deplacement: ['info', 'Déplacé'], renommage: ['info', 'Renommé'] };
 const pastille = (variante, t) => `<span class="w-pastille est-${variante}">${echapper(t)}</span>`;
 const marque = (m) => (m && MARQUES[m] ? pastille(...MARQUES[m]) : '');
 const STATUTS = { 'en attente': 'warning', 'acceptée': 'success' };
@@ -86,36 +82,63 @@ function tableAnomalies(anomalies) {
 
 // ---- Ce que verra l'utilisateur --------------------------------------------------------------------
 
-const NATURES_ECRAN = { ajout: ['success', 'Nouvel écran'], modification: ['warning', 'Écran modifié'], indirect: ['neutral', 'Montre une entité modifiée'] };
+const NATURES_ECRAN = { ajout: ['success', 'Nouvel écran'], modification: ['warning', 'Écran modifié'], indirect: ['neutral', 'Touché indirectement'] };
+// Rôles du persona par leurs libellés (rôles applicatifs du modèle), jamais leurs clés techniques.
+const libelleRoles = (p) => (p.rolesLibelles?.length ? ` (${p.rolesLibelles.join(', ')})` : '');
 
-function sectionApercu({ apercus, apercuIndisponible, personasSansEcran = [], vues }) {
-  if (apercuIndisponible) return `<div class="w-alerte est-info"><strong>Aperçu indisponible.</strong> ${echapper(apercuIndisponible)}</div>`;
-  if (!apercus.length) return '<p class="r-petit">Aucun écran touché : la proposition ne change aucun écran ni aucune entité affichée.</p>';
-  const ecransVues = new Map((vues?.ecrans ?? []).map((e) => [`${e.module}:${e.ecran}`, e]));
-  const blocs = apercus.map(({ persona, apercu }) => {
-    const roles = persona.roles?.length ? ` (${persona.roles.join(', ')})` : '';
-    const ecrans = (apercu.ecrans ?? []).map((e) => {
-      const [variante, nature] = NATURES_ECRAN[e.nature] ?? NATURES_ECRAN.indirect;
-      const composants = ecransVues.get(e.ref)?.composants ?? [];
-      return `<section class="r-ecran">
+/** Légende des conditions d'un écran (rôles et règles de `when`), en texte : la page exportée n'a pas de lien vers le studio. */
+const legende = (conditions = []) => (conditions.length
+  ? `<ul class="r-legende">${conditions.map((c) => `<li>${echapper(c.texte)}${c.sorte === 'when' && c.regle?.description ? ` <span class="r-petit">(${echapper(c.regle.description)})</span>` : ''}${c.masque && c.sorte === 'when' ? ' <span class="r-petit">(fausse ici : masqué)</span>' : ''}</li>`).join('')}</ul>`
+  : '');
+
+/** Un écran rendu : titre et nature, persona qui le voit, rendu statique, légende, composants masqués, changements. */
+function ecranRendu(e, { vuPar, aussi = [], composants = [] }) {
+  const [variante, nature] = NATURES_ECRAN[e.nature] ?? NATURES_ECRAN.indirect;
+  const masques = S.phraseMasques(e.masques);
+  return `<section class="r-ecran">
   <h4>${echapper(`Écran « ${e.titre} »`)} ${pastille(variante, nature)}</h4>
-  <p class="r-petit">${echapper(`${e.page} · tel que le voit ${persona.label}`)}</p>
+  <p class="r-petit">${echapper(`${e.page} · tel que le voit ${vuPar.label}${libelleRoles(vuPar)}`)}${aussi.length ? `<br>${echapper(`Le voient aussi : ${S.listeBornee(aussi, 8)}.`)}` : ''}</p>
+  ${e.causes?.length ? `<p class="r-petit">${echapper(`Touché par : ${e.causes.join(' ; ')}.`)}</p>` : ''}
+  ${e.neMontrePas ? `<p class="r-petit">${echapper(`Pour ${vuPar.label}, l'écran ne montre pas l'élément touché : il est dans des composants réservés à d'autres rôles.`)}</p>` : ''}
   <div class="w-ecran">${rendreStatique(e.noeuds ?? [])}</div>
-  ${e.sansEnregistrement ? `<p class="r-petit">${echapper(`Pour ${persona.label}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici.`)}</p>` : ''}
+  ${legende(e.conditions)}
+  ${masques ? `<p class="r-petit">${echapper(`${masques}.`)}</p>` : ''}
+  ${e.sansEnregistrement ? `<p class="r-petit">${echapper(`Pour ${vuPar.label}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici.`)}</p>` : ''}
   ${composants.length ? `<ul class="r-changements">${composants.map((c) => `<li>${marque(c.nature)} ${echapper(c.resume)}</li>`).join('')}</ul>` : ''}
 </section>`;
-    }).join('\n');
-    const caches = apercu.caches?.length ? `<p class="r-petit">${echapper(`Écrans touchés que ce persona ne voit pas (droits) : ${apercu.caches.join(', ')}.`)}</p>` : '';
-    return `<section class="r-persona">
-  <h3>${echapper(`Vu par ${persona.label}${roles}`)} <span class="r-petit">${echapper(pluriel(persona.visibles ?? (apercu.ecrans ?? []).length, 'écran touché', 'écrans touchés'))}</span></h3>
-  ${ecrans}
-  ${caches}
-</section>`;
-  }).join('\n');
-  const horloge = apercus[0]?.apercu?.horloge;
-  return `<p class="r-petit">Le modèle après la proposition entière est exécuté par le moteur de référence avec le jeu d'essai${horloge ? ` (horloge au ${echapper(String(horloge).replace('T', ' '))})` : ''} ; chaque écran touché est rendu pour chaque persona qui le voit, liens retirés.</p>
-${blocs}
-${personasSansEcran.length ? `<p class="r-petit">${echapper(`Personas qui ne voient aucun écran touché : ${personasSansEcran.join(', ')}.`)}</p>` : ''}`;
+}
+
+/** Écran nommé sans être montré : vu par des personas dont aucun n'a de page à montrer. */
+const ecranNomme = (e) => `<li><strong>${echapper(`Écran « ${e.titre} »`)}</strong> ${pastille(...(NATURES_ECRAN[e.nature] ?? NATURES_ECRAN.indirect))} <span class="r-petit">${echapper(`${S.majuscule(e.raison)}. ${S.phraseVoientAussi(e, { max: 8, debut: 'Le voient' })}`)}</span></li>`;
+
+/**
+ * « Ce que verra l'utilisateur » (docs/conception-studio-echelle.md, décision 6) : chaque écran touché une fois, vu
+ * par un persona qui le voit, les autres personas qui le voient nommés ; les écrans touchés indirectement, repliés par
+ * cause ; les personas demandés en plus, à la suite.
+ */
+function sectionApercu({ apercu, vues, sujet = 'la proposition' }) {
+  if (!apercu) return '<p class="r-petit">Aperçu non calculé.</p>';
+  if (apercu.indisponible) return `<div class="w-alerte est-info"><strong>Aperçu indisponible.</strong> ${echapper(apercu.indisponible)}</div>`;
+  if (!apercu.touches) return `<p class="r-petit">Aucun écran touché : ${echapper(sujet)} ne change aucun écran ni aucun élément qu'un écran affiche.</p>`;
+  const ecransVues = new Map((vues?.ecrans ?? []).map((e) => [`${e.module}:${e.ecran}`, e]));
+  const rendu = (e) => ecranRendu(e, { vuPar: e.vuPar, aussi: e.aussi, composants: ecransVues.get(e.ref)?.composants ?? [] });
+  const modifies = apercu.ecrans.length ? `<h3>${echapper(`Écrans modifiés (${apercu.ecrans.length})`)}</h3>${apercu.ecrans.map(rendu).join('\n')}` : '';
+  const nonMontres = apercu.nonMontres?.length
+    ? `<h3>${echapper(`Écrans touchés sans page à montrer (${apercu.nonMontres.length})`)}</h3><ul class="r-nommes">${apercu.nonMontres.map(ecranNomme).join('')}</ul>` : '';
+  const indirects = apercu.indirects?.length
+    ? `<h3>${echapper(`Écrans touchés indirectement (${apercu.indirects.reduce((n, g) => n + g.ecrans.length, 0)})`)}</h3>${apercu.indirects.map((g) => `<details class="r-groupe"><summary>${echapper(g.texte)}</summary>${g.ecrans.map(rendu).join('\n')}</details>`).join('\n')}` : '';
+  const enPlus = (apercu.personasEnPlus ?? []).map(({ persona, ecrans }) => `<section class="r-persona">
+  <h3>${echapper(`Vu aussi par ${persona.label}${libelleRoles(persona)}`)} <span class="r-petit">${echapper(pluriel(ecrans.length, 'écran touché', 'écrans touchés'))}</span></h3>
+  ${ecrans.length ? ecrans.map((e) => (e.html !== undefined ? ecranRendu(e, { vuPar: persona, composants: ecransVues.get(e.ref)?.composants ?? [] }) : `<ul class="r-nommes">${ecranNomme({ ...e, autres: [persona.label] })}</ul>`)).join('\n') : '<p class="r-petit">Ce persona ne voit aucun écran touché.</p>'}
+</section>`).join('\n');
+  const vus = apercu.ecrans.length + (apercu.indirects ?? []).reduce((n, g) => n + g.ecrans.length, 0);
+  return `<p class="r-petit">Le modèle après ${echapper(sujet === 'la proposition' ? 'la proposition entière' : sujet)} est exécuté par le moteur de référence avec le jeu d'essai${apercu.horloge ? ` (horloge au ${echapper(S.horlogeEnClair(apercu.horloge))})` : ''}. ${echapper(`${pluriel(apercu.touches, 'écran touché', 'écrans touchés')}, ${pluriel(vus, 'montré', 'montrés')} une fois chacun, tel que le voit un persona qui le voit ; les autres personas qui le voient sont nommés. Liens retirés.`)}</p>
+${modifies}
+${nonMontres}
+${indirects}
+${enPlus}
+${apercu.caches?.length ? `<p class="r-petit">${echapper(`Écrans touchés qu'aucun persona ne voit : ${apercu.caches.join(', ')}.`)}</p>` : ''}
+${apercu.personasSansEcran?.length ? `<p class="r-petit">${echapper(`Personas qui ne voient aucun écran touché : ${S.listeBornee(apercu.personasSansEcran, 12)}.`)}</p>` : ''}`;
 }
 
 // ---- Vues métier ------------------------------------------------------------------------------------
@@ -125,7 +148,7 @@ const tableau = (entetes, lignes) => `<div class="w-table"><table><thead><tr>${e
 function ficheEntite(e) {
   const membres = [...(e.attributs ?? []), ...(e.relations ?? [])];
   return `<section class="w-carte">
-  <div class="w-carte-tete"><div><p class="w-carte-titre">${echapper(`${e.label} (${e.module}:${e.entite})`)}</p>${e.referenceList ? '<p class="w-sous-titre">liste de référence</p>' : ''}</div>${e.nature && e.nature !== 'modification' ? marque(e.nature) : ''}</div>
+  <div class="w-carte-tete"><div><p class="w-carte-titre">${echapper(e.label)}</p><p class="w-sous-titre">${echapper([e.ancien ? `renommée : ${e.module}:${e.ancien} → ${e.module}:${e.entite}` : `${e.module}:${e.entite}`, e.referenceList && 'liste de référence'].filter(Boolean).join(' · '))}</p></div>${e.nature && e.nature !== 'modification' ? marque(e.nature) : ''}</div>
   ${tableau(['Champ', 'Type', 'Obligatoire', 'Changement'], membres.map((a) => [
     `${echapper(a.label ?? a.nom)} <span class="r-petit">${echapper(a.nom)}</span>`,
     echapper(a.type),
@@ -164,9 +187,12 @@ function droits(d) {
     : !l.reserve.apres ? ` ${pastille('error', `plus ${l.reserve.avant}`)}` : ` ${pastille(l.reserve.marque ? 'warning' : 'info', l.reserve.apres)}`);
   const portee = (l) => (!l.portee.marque ? echapper(l.portee.apres ?? l.portee.avant ?? '—')
     : `<strong>${echapper(l.portee.apres ?? 'aucune')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.portee.avant ?? 'aucune')}</span>`);
-  const matrice = m ? `<p class="w-carte-titre">Rôles et fonctionnalités</p>${tableau(['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)], m.lignes.map((l) => [
+  const parametres = (l) => (!l.parametres?.marque ? echapper(l.parametres?.apres ?? l.parametres?.avant ?? '—')
+    : `<strong>${echapper(l.parametres.apres ?? 'aucun')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.parametres.avant ?? 'aucun')}</span>`);
+  const matrice = m ? `<p class="w-carte-titre">Rôles et fonctionnalités</p>${tableau(['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)], m.lignes.map((l) => [
     `${roleLigne(l, true)}${m.avecPortee ? reserve(l) : ''}`,
     ...(m.avecPortee ? [portee(l)] : []),
+    ...(m.avecParametres ? [parametres(l)] : []),
     ...l.cases.map((c) => (c.marque ? `<strong>${c.apres ? 'Oui' : 'Non'}</strong> ${pastille(c.marque === 'accorde' ? 'success' : 'error', c.marque === 'accorde' ? 'accordé' : 'retiré')}` : c.apres ? 'Oui' : '—')),
   ]))}` : '';
   const entites = (d.entites ?? []).map((e) => `<p class="w-carte-titre">${echapper(`Droits sur ${e.label}`)}</p>${tableau(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)], e.lignes.map((l) => [
@@ -180,12 +206,12 @@ function droits(d) {
   return `<section class="w-carte"><div class="w-carte-tete"><div><p class="w-carte-titre">${echapper(`Droits : ${d.label}`)}</p><p class="w-sous-titre">${echapper(`module ${d.module}`)}</p></div></div>${matrice}${entites}</section>`;
 }
 
-function sectionVues(v) {
+function sectionVues(v, sujet = 'la proposition') {
   if (!v) return '<p class="r-petit">Vues métier non calculées.</p>';
   if (v.indisponible) return `<div class="w-alerte est-info"><strong>Vues métier indisponibles.</strong> ${echapper(v.indisponible)}</div>`;
   const ecrans = v.ecrans ?? [];
   const lesDroits = v.droits ?? [];
-  if (!v.entites.length && !v.workflows.length && !ecrans.length && !lesDroits.length) return '<p class="r-petit">La proposition ne touche ni entité, ni cycle de vie, ni écran, ni droit.</p>';
+  if (!v.entites.length && !v.workflows.length && !ecrans.length && !lesDroits.length) return `<p class="r-petit">${echapper(S.majuscule(sujet))} ne touche ni entité, ni cycle de vie, ni écran, ni droit.</p>`;
   const groupe = (titre, html) => (html ? `<h3>${echapper(titre)}</h3><div class="r-cartes">${html}</div>` : '');
   return `<p class="r-petit">Entités, cycles de vie, écrans et droits touchés, avant et après, calculés par la plateforme à partir du modèle.</p>
 ${groupe('Objets gérés', v.entites.map(ficheEntite).join(''))}
@@ -205,13 +231,11 @@ export const POLITIQUE = "default-src 'none'; style-src 'unsafe-inline'; img-src
  * @param {{ label?: string, nom?: string, version?: string }} d.app
  * @param {object} d.proposition proposition complète, déjà passée par masquerProposition
  * @param {object} d.vues vues métier de la proposition entière
- * @param {Array<{ persona: { id, label, roles, visibles }, apercu }>} d.apercus aperçus des personas qui voient un écran touché
- * @param {string|null} [d.apercuIndisponible]
- * @param {string[]} [d.personasSansEcran]
+ * @param {object} d.apercu « Ce que verra l'utilisateur », chaque écran une fois (revueParEcran, apercu.js)
  * @param {string} d.date date de la demande de revue (ISO)
  * @returns {string} document HTML complet
  */
-export function pageDeRevue({ app = {}, proposition: p, vues, apercus = [], apercuIndisponible = null, personasSansEcran = [], date }) {
+export function pageDeRevue({ app = {}, proposition: p, vues, apercu = null, date }) {
   const { clair, sombre } = jetonsAtelier();
   const nomApp = app.label ?? app.nom ?? 'Application';
   const perimetre = p.lignes.filter((l) => !S.aTrancher(l));
@@ -269,7 +293,7 @@ ${CSS_WF_STATIQUE}
 </section>
 <section aria-labelledby="r-apercu">
   <h2 id="r-apercu">Ce que verra l'utilisateur</h2>
-  ${sectionApercu({ apercus, apercuIndisponible, personasSansEcran, vues })}
+  ${sectionApercu({ apercu, vues })}
 </section>
 <section aria-labelledby="r-vues">
   <h2 id="r-vues">Modèle : vues métier</h2>
@@ -281,6 +305,107 @@ ${retours.length ? `<section aria-labelledby="r-retours">
 </section>` : ''}
 <footer class="r-pied">
   <p>${echapper(`Page produite par le studio defar le ${dateLisible(date)}, à partir du registre des propositions (${p.id}), du modèle et de son jeu d'essai.`)} Elle se lit sans le studio et ne change rien au projet. Pour donner votre avis, répondez à l'analyste : il enregistre votre retour dans le studio, où la proposition reste à accepter ou à refuser.</p>
+</footer>
+</main>
+</body>
+</html>
+`;
+}
+
+// ---- Revue d'un brouillon entier -------------------------------------------------------------------
+
+/** Changement de la différence finale : une ligne, avec ses détails et son détail technique replié. */
+const changementBrouillon = (c) => `<article class="r-ligne">
+  <div class="r-ligne-tete"><strong>${echapper(c.resume)}</strong><span class="r-sorte">${c.horsEtapes ? `${pastille('warning', 'hors des étapes')} ` : ''}${echapper(S.sorteLigne({ changements: [c], operation: { op: '' } }))}</span></div>
+  ${detailLigne({ changements: [c] })}
+</article>`;
+
+/**
+ * Page de revue d'un brouillon entier (docs/conception-studio-echelle.md, décision 10, section 8) : même forme que
+ * celle d'une proposition. Les étapes en lecture, la différence finale entre le projet et la copie de travail (les
+ * changements faits hors des étapes signalés), le contrôle, « Ce que verra l'utilisateur » (chaque écran touché une
+ * fois) et les vues métier. Publier le brouillon reste le geste de l'analyste, dans le studio.
+ * @param {object} d
+ * @param {{ label?: string, nom?: string }} d.app
+ * @param {object} d.relecture relecture du brouillon, déjà masquée (relectureDuBrouillon, `masquer`)
+ * @param {object} d.vues vues métier de la différence finale
+ * @param {object} d.apercu « Ce que verra l'utilisateur », chaque écran une fois (revueParEcran)
+ * @param {string} d.date date de la demande de revue (ISO)
+ * @returns {string} document HTML complet
+ */
+export function pageDeRevueBrouillon({ app = {}, relecture: r, vues, apercu = null, date }) {
+  const { clair, sombre } = jetonsAtelier();
+  const nomApp = app.label ?? app.nom ?? 'Application';
+  const b = r.brouillon;
+  const actives = r.etapes.filter((e) => e.statut !== 'annulée');
+  const annulees = r.etapes.length - actives.length;
+  const c = r.controle;
+  const controle = c.introduites.length
+    ? `<div class="w-alerte est-warning"><strong>${echapper(`Publier le brouillon introduirait ${pluriel(c.introduites.length, 'anomalie')} dans le projet.`)}</strong></div>${tableAnomalies(c.introduites)}`
+    : `<div class="w-alerte est-success">${c.valide ? 'Le modèle reste valide.' : 'Aucune anomalie introduite (le projet en avait déjà).'}</div>`;
+  const corrigees = c.corrigees.length ? `<p class="r-petit">${echapper(`${pluriel(c.corrigees.length, 'anomalie corrigée', 'anomalies corrigées')} par le brouillon.`)}</p>` : '';
+  const etapes = actives.length
+    ? `<div class="w-table"><table><thead><tr><th scope="col">Étape</th><th scope="col">Origine</th><th scope="col">Demande</th><th scope="col">Changements</th></tr></thead><tbody>${actives.map((e) => `<tr><td>${echapper(`Étape ${e.numero} · proposition ${e.proposition}`)}</td><td>${echapper(S.ORIGINES[e.source] ?? e.source ?? '—')}</td><td>${echapper(e.demande ?? '—')}</td><td>${echapper(e.changementsInconnus ? 'non détaillés' : String(e.changements))}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="r-petit">Aucune étape : le brouillon n\'a reçu aucune proposition.</p>';
+  const h = r.horsEtapes;
+  const hors = h ? `<div class="w-alerte est-warning"><strong>${echapper(h.changements ? `${pluriel(h.changements.length, 'changement fait', 'changements faits')} à la main dans le brouillon, hors des étapes${h.etape ? ` (depuis l'étape ${h.etape})` : ' (depuis son ouverture)'}.` : 'Le brouillon a été modifié à la main, hors des étapes (non détaillé).')}</strong> Ils ne viennent d'aucune proposition ; ils sont dans la différence ci-dessous, marqués « hors des étapes ».</div>${h.changements?.length ? `<ul class="r-resumes">${h.changements.map((x) => `<li>${echapper(x.resume)}</li>`).join('')}</ul>` : ''}` : '';
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${POLITIQUE}">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="studio defar">
+<title>${echapper(`Revue du brouillon « ${b.nom} » · ${nomApp}`)}</title>
+<style>
+:root {
+  color-scheme: light dark;
+  ${clair.join('\n  ')}
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    ${sombre.join('\n    ')}
+  }
+}
+${CSS_REVUE}
+${CSS_WF_STATIQUE}
+</style>
+</head>
+<body>
+<header class="r-barre">
+  <p class="r-fil"><strong>${echapper(nomApp)}</strong><span aria-hidden="true">/</span><span>Brouillon</span><span aria-hidden="true">/</span><span>${echapper(b.id)}</span></p>
+  <span class="r-etat">${echapper(`Revue demandée le ${dateLisible(date)}`)}</span>
+  <span class="w-pastille est-neutral">Lecture seule</span>
+</header>
+<main class="r-page">
+<section class="r-entete" aria-labelledby="r-demande">
+  <p class="r-petit">${echapper(`Brouillon ${b.id} · ouvert le ${dateLisible(b.ouvert)} · ${pluriel(actives.length, 'étape')}${annulees ? `, ${annulees} annulée${annulees > 1 ? 's' : ''} par un retour en arrière` : ''}`)} · ${pastille('info', 'en revue')}</p>
+  <h1 id="r-demande">${echapper(`Brouillon « ${b.nom} »`)}</h1>
+  ${controle}
+  ${corrigees}
+  <p class="r-petit">${echapper(`${pluriel(r.changements.length, 'changement')} par rapport au projet : la différence entre le projet et le brouillon tel qu'il est, quelles que soient les étapes qui l'ont produite.`)} Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA.</p>
+</section>
+<section aria-labelledby="r-etapes">
+  <h2 id="r-etapes">${echapper(`Étapes (${actives.length})`)}</h2>
+  <p class="r-petit">Chaque proposition acceptée dans le brouillon en est une étape. Elles sont données pour mémoire : la revue porte sur leur effet d'ensemble.</p>
+  ${etapes}
+  ${hors}
+</section>
+<section aria-labelledby="r-changements">
+  <h2 id="r-changements">${echapper(`Changements par rapport au projet (${r.changements.length})`)}</h2>
+  ${r.changements.length ? r.changements.map(changementBrouillon).join('\n') : '<p class="r-petit">Aucun changement : le brouillon est identique au projet.</p>'}
+</section>
+<section aria-labelledby="r-apercu">
+  <h2 id="r-apercu">Ce que verra l'utilisateur</h2>
+  ${sectionApercu({ apercu, vues, sujet: 'le brouillon' })}
+</section>
+<section aria-labelledby="r-vues">
+  <h2 id="r-vues">Modèle : vues métier</h2>
+  ${sectionVues(vues, 'le brouillon')}
+</section>
+<footer class="r-pied">
+  <p>${echapper(`Page produite par le studio defar le ${dateLisible(date)}, à partir du brouillon ${b.id}, du projet et de son jeu d'essai.`)} Elle se lit sans le studio et ne change rien au projet. Pour donner votre avis, répondez à l'analyste : c'est lui qui publie le brouillon dans le projet, ou l'abandonne, depuis le studio.</p>
 </footer>
 </main>
 </body>
@@ -319,6 +444,10 @@ code { font-family: var(--atelier-mono); }
 .r-technique summary { cursor: pointer; color: var(--atelier-ink-secondary); font: var(--atelier-caption); }
 .r-technique ul { margin: var(--atelier-space-1) 0; padding-left: var(--atelier-space-5); font: var(--atelier-caption); overflow-wrap: anywhere; }
 .r-persona { margin: var(--atelier-space-4) 0; }
+.r-groupe { margin: var(--atelier-space-2) 0; }
+.r-groupe > summary { cursor: pointer; font: var(--atelier-body-strong); }
+.r-legende, .r-nommes { margin: 0; padding-left: var(--atelier-space-5); font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
+.r-nommes { padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: var(--atelier-space-1); }
 .r-ecran { display: flex; flex-direction: column; gap: var(--atelier-space-2); margin: var(--atelier-space-3) 0 var(--atelier-space-5); }
 .r-cartes { display: flex; flex-direction: column; gap: var(--atelier-space-3); }
 .r-retour { margin: 0 0 var(--atelier-space-3); padding: var(--atelier-space-3) var(--atelier-space-4); border-left: 2px solid var(--atelier-accent); background: var(--atelier-surface-detail); }

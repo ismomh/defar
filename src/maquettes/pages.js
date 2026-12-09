@@ -57,8 +57,10 @@ function rolesDeFonctionnalite(modele, feature) {
 /**
  * Pages d'un persona.
  * @param {object} p persona : id, label, login, roles, meta (/api/meta/app), session (/api/meta/session),
- *   taches (/api/tasks), source { lister, lire, lies, conditions } ; et modele, format, registre, avertir.
+ *   taches (/api/tasks), source { lister, lire, lies, conditions } ; et modele, format, registre, avertir ;
+ *   etiquettes (facultatif, aperçu du studio) : (corps, module) → { etiquettes, conditions }, src/studio/etiquettes.js.
  * @returns {{ pages: Map<string, object>, ordre: string[] }} pages : fichier → { titre, actif, fil, contenu, notes, ecran, menu }
+ *   (avec etiquettes : legende, les conditions de l'écran, et masques { condition }, ses composants masqués par leur condition)
  */
 export function pagesDuPersona(p) {
   const { meta, modele, source, format, registre, avertir } = p;
@@ -187,6 +189,9 @@ export function pagesDuPersona(p) {
       meta, modele, ecran, enr, format, registre, source, notes, avertir, selection, cachees,
       rolesModule: p.session.moduleRoles,
       liens: liensPour(ref, enr, fichier),
+      // Aperçu du studio : étiquettes à la place des notes « réservé » et des pastilles de condition, légende des
+      // conditions de l'écran et composants masqués par leur condition.
+      ...(p.etiquettes ? { etiquettes: p.etiquettes, legende: [], masques: { condition: 0 } } : {}),
     };
     const contenu = [];
     contenu.push(...traduireEcran(ctx));
@@ -232,6 +237,7 @@ export function pagesDuPersona(p) {
       contenu,
       notes,
       ecran: ref,
+      ...(ctx.etiquettes ? { legende: ctx.legende, masques: ctx.masques } : {}),
       menu: entree && fichier === `${base(ref)}.html` ? { label: entree.label, icon: entree.icon, groupe: entree.groupe } : null,
     });
   };

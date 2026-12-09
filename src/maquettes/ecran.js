@@ -5,7 +5,7 @@
 //
 // Module pur : les données arrivent par ctx.source (lectures synchrones de l'API du moteur) et les liens
 // par ctx.liens (le plan des pages). Rien n'est écrit ici.
-import { arobaseDeLien, cellule, echapper, elementDeListe } from './html.js';
+import { arobaseDeLien, cellule, echapper, elementDeListe, etiqueter } from './html.js';
 import { libelleDeRegle, libelleDeRoleModule, lireExpression } from './lecture.js';
 import { analyserTri, estAgrege, listeDe } from '../agregats.js';
 import { fenetre, ordonnerLignes, requeteCalendrier, valeurDuChemin as valeurServie } from '../calendrier.js';
@@ -141,6 +141,23 @@ function traduireNoeud(n, ctx) {
   const d = decomposer(n);
   if (!d) return null;
   const [nom, corps] = d;
+
+  // Aperçu du studio (option `etiquettes` des pages, docs/conception-studio-echelle.md, section 9) : un composant
+  // réservé ou conditionné porte son étiquette au lieu d'une note ; masqué par sa condition, il est compté.
+  if (ctx.etiquettes && (Array.isArray(corps.roles) || corps.when)) {
+    const { etiquettes, conditions } = ctx.etiquettes(corps, ctx.ecran.module);
+    if (corps.when) {
+      const ref = corps.when.includes(':') ? corps.when : `${ctx.ecran.module}:${corps.when}`;
+      if (!ctx.conditions[ref]) {
+        ctx.masques.condition += 1;
+        ctx.legende.push(...conditions.filter((c) => c.sorte === 'when').map((c) => ({ ...c, masque: true })));
+        return null;
+      }
+    }
+    ctx.legende.push(...conditions);
+    const rendu = traduireNoeud({ [nom]: { ...corps, roles: undefined, when: undefined } }, ctx);
+    return rendu ? etiqueter(nom, rendu, etiquettes) : null;
+  }
 
   if (Array.isArray(corps.roles)) {
     const roles = corps.roles.map((r) => libelleDeRoleModule(ctx.modele, r.includes(':') ? r : `${ctx.ecran.module}:${r}`));
@@ -285,22 +302,34 @@ function membresDuChemin(ctx, refEntite, chemin) {
 }
 
 /** Valeur d'un chemin dans un enregistrement (les valeurs des chemins demandés par fields sont dans l'objet lié). */
-function valeurDuChemin(ctx, enr, chemin, membres) {
+export function valeurDuChemin(ctx, enr, chemin, membres) {
   const segs = chemin.split('.');
   let v = enr?.[segs[0]];
   for (let i = 1; i < segs.length; i += 1) {
     if (!estObjet(v)) return null;
     if (v[segs[i]] !== undefined) { v = v[segs[i]]; continue; }
-    // Valeur absente de l'objet lié : on lit l'enregistrement lié, si le persona le peut.
+    // Valeur absente de l'objet lié : on lit l'enregistrement lié, si le persona le peut ; sinon le champ reste
+    // vide (jamais le libellé d'affichage de l'enregistrement lié, qui n'est pas la valeur du champ).
     const cible = membres?.[i - 1]?.target;
     const lu = cible && v.id ? ctx.source.lire(cible, v.id) : null;
-    v = lu ? lu[segs[i]] : (i === segs.length - 1 ? v._display : null);
+    v = lu ? lu[segs[i]] : null;
   }
   return v ?? null;
 }
 
-/** Libellé de colonne : celui du premier membre (« salle.nom » → « Salle »). */
-const libelleColonne = (membres) => membres[0].label ?? membres[0].name;
+/**
+ * Libellés des colonnes d'un tableau. Une colonne de chemin dit l'objet lié seul quand elle en montre l'affichage
+ * (salle.nom, nom affichant la salle : « Salle »), sinon le chemin entier, comme un champ (agent.matricule :
+ * « Agent › Matricule ») : jamais « Agent » au-dessus d'un matricule.
+ */
+export function libellesColonnes(ctx, colonnes) {
+  return colonnes.map((c) => {
+    const m = c.membres;
+    if (m.length < 2) return m[0].label ?? m[0].name;
+    const affichage = ctx.meta.entities?.[m.at(-2).target]?.display;
+    return affichage === m.at(-1).name ? (m[0].label ?? m[0].name) : m.map((x) => x.label ?? x.name).join(' › ');
+  });
+}
 
 /** Texte formaté d'une valeur. */
 const texte = (ctx, v, membre) => ctx.format.valeur(v, membre);
@@ -538,11 +567,12 @@ function tableau(nom, corps, ctx) {
     if (!lignes.length) {
       if (!ctx.videFourni) sortie.push({ empty: { icon: corps.icon, title: corps.empty ?? 'Aucun élément' } });
     } else {
+      const libelles = libellesColonnes(ctx, colonnes);
       const lignesListe = lignes.map((l) => {
         // Valeurs secondaires précédées de leur libellé (« Évaluation interne : 5 » plutôt que « 5 »).
         const cellules = colonnes.slice(0, 3).map((c, i) => {
           const h = celluleDe(ctx, refEntite, l, c.chemin, c.membres);
-          return i === 0 || !h || h.startsWith('<wf-badge') ? h : `${cellule(libelleColonne(c.membres))} : ${h}`;
+          return i === 0 || !h || h.startsWith('<wf-badge') ? h : `${cellule(libelles[i])} : ${h}`;
         });
         const lien = lienDe(l);
         if (lien) cellules[0] = `${cellules[0] || cellule(l._display)}@${lien}`;
@@ -562,7 +592,7 @@ function tableau(nom, corps, ctx) {
       return cellules;
     });
     const attrs = {
-      columns: colonnes.map((c) => elementDeListe(libelleColonne(c.membres))),
+      columns: libellesColonnes(ctx, colonnes).map((l) => elementDeListe(l)),
       link: rangs.some((r) => r.length && arobaseDeLien(r[0]) > 0) ? '1' : undefined,
       empty: rangs.length ? undefined : corps.empty ?? 'Aucun élément',
       // Pagination de wf (« 1–n sur total », boutons de pages) seulement s'il y a plus d'une page.

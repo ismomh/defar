@@ -142,7 +142,7 @@ describe('données d\'essai et personas', () => {
     assert.deepEqual(doc(espace, 'trial.json').data, [{ entity: 'rh-socle:Agent', rows: [{ matricule: 'A010', nomComplet: 'Khady Sarr', structure: 'DG' }] }]);
     const tout = resumes.join('\n');
     assert.match(tout, /Ligne « Salle Baobab, REUNION » ajoutée des données d'essai « salles »/);
-    assert.match(tout, /Données propres du jeu d'essai : 1 ligne ajoutée pour « rh-socle:Agent »/);
+    assert.match(tout, /Données propres du jeu d'essai : 1 ligne ajoutée pour « Agent »/);
     assert.match(tout, /Ajout du persona « Khady Sarr, directrice adjointe » \(connexion « A010 »\), rôles « directeur »/);
     assert.match(tout, /Modification du persona « Awa Diop, agent des études »/);
     refus({ op: 'ajouterEnregistrement', module: M, jeu: 'nouveau', valeurs: {} }, /précisez l'entité/);

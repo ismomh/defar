@@ -3,8 +3,8 @@
 // bloque pas avant l'étape de sa cible, et bloque si elle manque encore à cette étape.
 import {
   FENETRE, PARCOURS, PROPOSITIONS, TELEPHONE, VUES,
-  atteindre, debordements, mesurerApercus, mesurerApi, mesurerAssistant, mesurerRedessin, mesurerRevueExportee,
-  mesurerRevueStudio, mesurerVues, ouvrirStudio, preparerPage,
+  atteindre, debordements, ecransDeLIndex, mesurerApercus, mesurerApi, mesurerApresEcriture, mesurerAssistant, mesurerRedessin,
+  mesurerRevueBrouillon, mesurerRevueExportee, mesurerRevueStudio, mesurerScenarios, mesurerTas, mesurerVues, ouvrirStudio, preparerPage,
 } from './banc.js';
 
 /** Mesures sans navigateur : API du studio et parcours de l'assistant. */
@@ -16,24 +16,37 @@ export async function mesurerSansNavigateur({ projet, dossier, catalogue, demarr
     const api = await mesurerApi(studio);
     Object.assign(v, {
       'api.projet.octets': api.projet.octets, 'api.projet.ms': api.projet.ms, 'api.projet.premierMs': api.projet.premierMs,
-      'api.modele.octets': api.modele.octets, 'api.index.octets': api.index.octets,
-      // Routes de l'étape 2 (fiche d'un élément, droits d'un module) : pas encore servies.
-      'api.fiche.octets': null, 'api.droitsModule.octets': null,
+      'api.modele.status': api.modele.status, 'api.index.octets': api.index.octets,
+      // Fiche la plus lourde (éléments de l'index et entités du catalogue visées) et droits du plus gros module.
+      'api.fiche.octets': api.fiche?.octets ?? null, 'api.fiche.element': api.fiche?.element ?? null,
+      'api.droitsModule.octets': api.droitsModule?.octets ?? null, 'api.droitsModule.module': api.droitsModule?.module ?? null,
     });
     journal('Aperçus hors cache…');
-    const apercus = await mesurerApercus(studio, api.corps.modele);
+    const ecrans = ecransDeLIndex(api.corps.index);
+    const apercus = await mesurerApercus(studio, ecrans);
     v['apercu.ms'] = apercus.ms;
     v['apercu.msMax'] = apercus.max;
+    v['apercu.premierMs'] = apercus.premier;
+    journal('Premier appel et premier aperçu après une écriture…');
+    const apres = await mesurerApresEcriture(studio, dossier, ecrans);
+    Object.assign(v, {
+      'api.projet.apresEcriture.ms': apres.projet.ms, 'api.projet.apresEcriture.msMax': apres.projet.max,
+      'apercu.apresEcriture.ms': apres.apercu.ms, 'apercu.apresEcriture.msMax': apres.apercu.max,
+      'apercu.apresEcritureSeul.ms': apres.seul.ms,
+    });
+    journal('Scénarios joués depuis le studio…');
+    v['scenarios.jouer.ms'] = (await mesurerScenarios(studio)).ms;
   } finally { await studio.fermer(); }
   if (assistant && PARCOURS[projet]) {
     journal('Parcours de l\'assistant…');
     const a = await mesurerAssistant(dossier, PARCOURS[projet], { catalogue });
     Object.assign(v, {
-      'assistant.contexte.octets': a.total, 'assistant.contexteCompact.octets': a.totalCompact,
+      'assistant.contexte.octets': a.total,
+      // Parcours d'avant l'étape 8 (résumé entier, fichiers entiers), en compact et en JSON indenté.
+      'assistant.contexteFichiers.octets': a.totalFichiers, 'assistant.contexteFichiersIndente.octets': a.totalFichiersIndente,
       'assistant.outils.octets': a.outils, 'assistant.consigne.octets': a.consigne + a.demande,
       'assistant.resume.octets': a.resume,
-      // projet_resume filtré par module (étape 8) : pas encore offert.
-      'assistant.resumeModule.octets': null,
+      'assistant.resumeModule.octets': a.resumeModule,
     });
     for (const e of a.etapes) v[`assistant.etape.${e.etiquette}.octets`] = e.entree + e.resultat;
   }
@@ -57,12 +70,14 @@ export async function mesurerDansNavigateur({ projet, dossier, catalogue, wf, de
     for (const [cle, m] of Object.entries(vues)) {
       Object.assign(v, { [`vue.${cle}.ms`]: m.ms, [`vue.${cle}.noeuds`]: m.noeuds, [`vue.${cle}.hauteur`]: m.hauteur, [`vue.${cle}.ecrans`]: m.ecrans, [`vue.${cle}.debordement1360`]: m.debordement });
     }
+    v['page.tas.octets'] = await mesurerTas(page);
     journal('Atteindre la 45e entité et le 68e écran…');
     const a = await atteindre(page);
     for (const sorte of ['entite', 'ecran']) {
       for (const k of ['clics', 'defilement', 'recherche']) v[`atteindre.${sorte}.${k}`] = a[sorte][k];
       v[`atteindre.${sorte}.nombre`] = a[sorte].nombre;
     }
+    v['atteindre.entite.titre'] = a.entite.titre;
     v['atteindre.ecran.titre'] = a.ecran.titre;
     if (revue && PROPOSITIONS[projet]?.renommage) {
       journal('Revue du renommage dans le studio…');
@@ -72,7 +87,8 @@ export async function mesurerDansNavigateur({ projet, dossier, catalogue, wf, de
     journal('Redessin poussé…');
     const fichierDomaine = projet === 'guichet-epreuve' ? 'modules/acces/domain.json' : null;
     if (fichierDomaine) {
-      const d = await mesurerRedessin(page, dossier, { fichier: fichierDomaine });
+      // Résumé du module acces dans « Objets gérés » : la colonne et le résumé montrent le libellé changé.
+      const d = await mesurerRedessin(page, dossier, { adresse: '#/modele/objets/acces', fichier: fichierDomaine });
       Object.assign(v, {
         'redessin.ms': d.ms, 'redessin.octets': d.octets,
         'redessin.defilementAvant': d.defilementAvant, 'redessin.defilementApres': d.defilementApres,
@@ -101,6 +117,10 @@ export async function mesurerDansNavigateur({ projet, dossier, catalogue, wf, de
         const r = await mesurerRevueExportee(studio2, PROPOSITIONS[projet].deuxLignes);
         Object.assign(v, { 'revue.deuxLignes.ms': r.ms, 'revue.deuxLignes.octets': r.octets });
       }
+      // Revue d'un brouillon entier (étape 7, décision 10) : consignée, sans cible propre à la section 4. Les
+      // propositions mesurées ci-dessus sont acceptées dans un brouillon, relu puis abandonné.
+      journal('Revue d\'un brouillon entier…');
+      Object.assign(v, await mesurerRevueBrouillon(studio2, Object.values(PROPOSITIONS[projet])));
     } finally { await studio2.fermer(); }
   }
   return v;

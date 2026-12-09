@@ -71,7 +71,7 @@ test('conversation, vues métier, brouillon et publication', { skip: raison }, a
     await page.locator('wf-input[data-conv="demande"] textarea').waitFor();
     await page.locator('wf-input[data-conv="demande"] textarea').fill(DEMANDE);
     await page.locator('wf-button[data-action="conv-envoyer"]').click();
-    await page.getByText('Conversation c1').waitFor();
+    await page.locator('[data-conversation="c1"]').waitFor();
     await page.locator('wf-button[data-action="conv-arreter"]').waitFor();
     await page.getByText('Réponse de l\'assistant').waitFor({ timeout: 10000 });
     assert.equal(await page.getByText('Prépare une proposition', { exact: false }).count() > 0, true);
@@ -563,7 +563,13 @@ test('revue : « Ce que verra l\'utilisateur », par persona, avec le jeu d\'ess
     assert.ok(await zone.isVisible(), 'onglet ouvert d\'office pour une proposition qui touche des écrans');
     const refs = await zone.locator('[data-apercu-ecran]').evaluateAll((s) => s.map((x) => x.dataset.apercuEcran));
     assert.equal(refs[0], 'reservations:reservation-validation', 'écran modifié directement, en premier');
-    assert.ok(refs.includes('reservations:reservation-detail'), 'écran d\'une entité modifiée');
+    assert.ok(!refs.includes('reservations:reservation-detail'), 'écran touché indirectement : replié, pas rendu d\'office');
+    // Écrans touchés indirectement, repliés par cause ; un écran se rend quand on le déplie.
+    const groupe = zone.locator('[data-groupe-indirect]').first();
+    assert.match(await groupe.locator('summary').first().textContent(), /^\d+ écrans? /);
+    await groupe.locator(':scope > summary').click();
+    await zone.locator('[data-ecran-indirect="reservations:reservation-detail"] > summary').click();
+    await zone.locator('[data-apercu-ecran="reservations:reservation-detail"]').waitFor({ timeout: 5000 });
     assert.equal(await zone.locator('.studio-fenetre a[href]').count(), 0, 'liens désactivés');
     // Aperçu inerte : aucun contrôle atteignable au clavier ni annoncé comme utilisable ; une phrase le dit.
     const atteignables = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} :is(input, select, textarea, button, a[href], [tabindex])`)]
@@ -790,11 +796,11 @@ test('assistant : modes Discuter et Proposer (contrôle segmenté, ce que fait l
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Discuter', 'le focus reste sur le contrôle');
     assert.equal(await page.locator('.studio-compositeur').getAttribute('data-mode'), 'discuter');
     await page.locator('wf-button[data-action="conv-envoyer"]').click();
-    await page.getByText('Conversation c1').waitFor();
+    await page.locator('[data-conversation="c1"]').waitFor();
     await page.getByText('Réponse de l\'assistant').waitFor({ timeout: 10000 });
     // Le fil dit le mode, et qu'il n'y a rien à relire ; la tentative de proposer apparaît refusée.
     assert.equal(await page.locator('[data-mode-envoye]').textContent(), 'Mode Discuter');
-    assert.match(await page.locator('.studio-reponse-assistant .studio-actions').textContent(), /Conversation c1 · mode Discuter/);
+    assert.match(await page.locator('.studio-reponse-assistant .studio-actions').textContent(), /Conversation du .+ · mode Discuter · assistant : /);
     assert.equal(await page.locator('[data-sans-modification]').textContent(), 'Mode Discuter : aucune proposition, rien n\'a été modifié.');
     assert.equal(await page.locator('[data-carte-proposition]').count(), 0);
     await page.locator('details.studio-activite summary').click();
@@ -810,10 +816,10 @@ test('assistant : modes Discuter et Proposer (contrôle segmenté, ce que fait l
     await modes.locator('button', { hasText: 'Proposer' }).click();
     await champ.fill('Préparez-le');
     await page.locator('wf-button[data-action="conv-envoyer"]').click();
-    await page.getByText('Conversation c2').waitFor();
+    await page.locator('[data-conversation="c2"]').waitFor();
     await page.locator('[data-carte-proposition="p1"]').waitFor({ timeout: 10000 });
     assert.equal(await page.locator('[data-mode-envoye]').textContent(), 'Mode Proposer');
-    assert.match(await page.locator('.studio-reponse-assistant .studio-actions').textContent(), /mode Proposer.*suite de c1/);
+    assert.match(await page.locator('.studio-reponse-assistant .studio-actions').textContent(), /mode Proposer.*suite de la conversation précédente/);
     assert.equal(await modes.locator('button[aria-checked="true"]').textContent(), 'Proposer');
     assert.deepEqual(recus, ['discuter', 'proposer']);
     assert.deepEqual(studio.conversations.lister().map((c) => [c.id, c.mode, c.suite]), [['c2', 'proposer', 'c1'], ['c1', 'discuter', null]]);

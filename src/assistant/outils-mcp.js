@@ -1,16 +1,18 @@
 // Outils de l'assistant exposés à un modèle d'IA (docs/assistant.md) : partagés par le serveur MCP
 // (bin/assistant-mcp.js) et par les moteurs du studio qui appellent les outils dans le processus (moteurs
 // « api » et « simulé », src/assistant/moteurs/). Les scénarios tenus à l'écart restent cachés à l'IA.
-import { lireReference, schemaOperations } from './outils.js';
+import { capacitesAbregees, filtrerResume, lireReference, schemaOperations } from './outils.js';
+import { lecteurDElements } from './elements.js';
+import { SORTES_FICHE } from '../studio/fiches.js';
 import { tableDesTypes } from '../operations-types.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { masquerAnomalies, masquerProposition, masquerTenusAEcart, verifierPourAssistant } from './scenarios.js';
 
 /** Consigne générale donnée au client à l'initialisation du serveur MCP. */
-export const INSTRUCTIONS = 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume), proposez des changements par opérations typées (proposer), jouez les scénarios (scenarios_jouer, au besoin sur la proposition avant acceptation), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter). Une capacité non activée (projet_resume, « capacites ») s\'active par une ligne activerCapacite placée avant les lignes qui s\'en servent, dans la même proposition ; une capacité « onDemand » ne s\'active qu\'en citant dans le pourquoi le besoin qui l\'exige. Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
+export const INSTRUCTIONS = 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume, avec « module » quand la demande vise un module, puis element_lire pour un élément, avant projet_lire pour un fichier entier), proposez des changements par opérations typées (proposer), jouez les scénarios (scenarios_jouer, au besoin sur la proposition avant acceptation), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter). Une capacité non activée (projet_resume, « capacites ») s\'active par une ligne activerCapacite placée avant les lignes qui s\'en servent, dans la même proposition ; une capacité « onDemand » ne s\'active qu\'en citant dans le pourquoi le besoin qui l\'exige. Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
 
 /** Consigne du serveur lancé en mode Discuter (--mode discuter) : lecture seule. */
-export const INSTRUCTIONS_DISCUTER = 'Outils pour lire une application defar décrite par un modèle, en mode Discuter : répondez aux questions de l\'analyste d\'après le projet (projet_resume, projet_lire, projet_valider, scenarios_jouer, catalogue_resume, reference_lire). Aucun outil ne propose ni ne modifie : pour une évolution, l\'analyste passe en mode Proposer. Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
+export const INSTRUCTIONS_DISCUTER = 'Outils pour lire une application defar décrite par un modèle, en mode Discuter : répondez aux questions de l\'analyste d\'après le projet (projet_resume, element_lire, projet_lire, projet_valider, scenarios_jouer, catalogue_resume, reference_lire). Aucun outil ne propose ni ne modifie : pour une évolution, l\'analyste passe en mode Proposer. Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
 
 const PERIMETRE = {
   type: 'array',
@@ -52,13 +54,21 @@ export const refusModeDiscuter = (nom) => `outil « ${nom} » refusé : la conve
  */
 export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT } = {}) {
   verifierMode(mode);
+  const lireElement = lecteurDElements();
   const outils = [
     {
       name: 'projet_resume',
-      description: 'Résumé du projet : modules, entités avec leurs attributs et relations, énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités ; paramètres applicatifs de chaque module (libellé, type, défaut, bornes) et ceux que chaque rôle peut modifier ; capacités (chacune disponible, activée ou non, avec son niveau « default » ou « onDemand » et ses usages) et notions acceptées sans effet. À appeler en premier.',
-      inputSchema: { type: 'object', properties: {} },
+      description: 'Résumé du projet : modules, entités avec leurs attributs et relations, énumérations, rôles et leurs fonctionnalités, fichiers des fonctionnalités ; paramètres applicatifs de chaque module (libellé, type, défaut, bornes) et ceux que chaque rôle peut modifier ; capacités (chacune disponible, activée ou non, avec son niveau « default » ou « onDemand » et ses usages) et notions acceptées sans effet. À appeler en premier. Avec « module » (un nom ou une liste), seulement ce ou ces modules (les autres sont nommés dans autresModules) et les capacités en abrégé : à préférer dès que la demande vise un module.',
+      inputSchema: { type: 'object', properties: { module: { description: 'Module (ou liste de modules) à résumer seul', anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1 }] } } },
       // Capacités : seulement quand la session sait les dire (une session de test peut n'avoir que resumer).
-      executer: async () => ({ ...session.resumer(), ...(session.capacites ? await session.capacites() : {}) }),
+      executer: async ({ module } = {}) => {
+        const resume = session.resumer();
+        if (module === undefined || module === null) return { ...resume, ...(session.capacites ? await session.capacites() : {}) };
+        const filtre = filtrerResume(resume, module);
+        if (!session.capacites) return filtre;
+        const { capacites, differees } = await session.capacites();
+        return { ...filtre, capacites: capacitesAbregees(capacites), ...(differees?.length ? { differees } : {}) };
+      },
     },
     {
       name: 'projet_fichiers',
@@ -72,6 +82,22 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
       inputSchema: { type: 'object', properties: { fichier: { type: 'string' } }, required: ['fichier'] },
       // Les scénarios tenus à l'écart (holdout) ne sont pas montrés à l'IA.
       executer: ({ fichier }) => { const doc = session.lire(fichier); return masquerTenusAEcart(fichier, doc, session.espace); },
+    },
+    {
+      name: 'element_lire',
+      description: 'Fiche d\'un seul élément du modèle, la même que le studio montre (en données, sans rendu) : pour une entité, ses attributs, relations, règles qui la valident, relations entrantes, cycles, accès des rôles, cloisonnement et « utilisePar » (écrans, règles, rôles qui s\'en servent) ; de même pour un cycle, une transition, un écran, un rôle, un rôle applicatif, les droits d\'un module, un automatisme, un paramètre, une règle, une fonctionnalité ou un module. À lire avant le fichier entier (projet_lire), qui reste utile pour le contenu d\'un écran (composants et pointeurs). Désignez l\'élément par « adresse » (adresse du studio, #/modele/…) ou par sorte, module et nom (plus fonctionnalite pour un cycle, une transition, un écran ou un automatisme, et cycle pour une transition).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          sorte: { type: 'string', enum: SORTES_FICHE },
+          module: { type: 'string' },
+          nom: { type: 'string' },
+          fonctionnalite: { type: 'string' },
+          cycle: { type: 'string' },
+          adresse: { type: 'string' },
+        },
+      },
+      executer: (entree) => lireElement(session.actualiser(), entree),
     },
     {
       name: 'catalogue_resume',
@@ -175,14 +201,16 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
   return servis;
 }
 
-/** Exécute un outil ; rend { texte, erreur } (texte JSON du résultat, ou message d'erreur). */
+/** Exécute un outil ; rend { texte, erreur } (texte JSON compact du résultat, ou message d'erreur). */
 export async function executerOutil(outils, nom, entree = {}) {
   const outil = outils.find((o) => o.name === nom);
   if (!outil && outils.mode === 'discuter' && OUTILS_QUI_ECRIVENT.includes(nom)) return { texte: refusModeDiscuter(nom), erreur: true, refuse: true };
   if (!outil) return { texte: `outil inconnu : ${nom}`, erreur: true };
   try {
     const resultat = await outil.executer(entree ?? {});
-    return { texte: JSON.stringify(resultat, null, 2), erreur: false, resultat };
+    // JSON compact (décision 13) : l'indentation coûtait jusqu'aux deux tiers d'un résultat, pour une IA qui n'en a
+    // pas besoin.
+    return { texte: JSON.stringify(resultat), erreur: false, resultat };
   } catch (e) {
     const precision = e instanceof ErreurEdition && e.indice !== undefined ? ` (opération ${e.indice})` : '';
     return { texte: `${e.message}${precision}`, erreur: true };

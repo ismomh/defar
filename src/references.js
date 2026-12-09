@@ -25,7 +25,10 @@
 // element-qualifie (valeur « module:chemin d'élément », comme dans requirements.json) ; parametre (paramètre
 // applicatif, « nom » ou « module:nom », docs/conception-parametres.md) et cle-parametre (sa clé : définition dans
 // settings.json, droit write dans roles.json, valeur posée par un scénario). Dans les expressions, un paramètre lu
-// ({ "setting": … }) et un rôle écrit en clair dans hasRole suivent aussi le renommage.
+// ({ "setting": … }) et un rôle écrit en clair dans hasRole suivent aussi le renommage. Trois genres ne servent
+// qu'à l'index « où est utilisé » (src/utilisations.js), le renommage les traverse sans rien écrire : transition
+// (identifiant d'une transition du cycle de vie de la fonctionnalité de l'écran), ecran (identifiant d'un écran du
+// module) et fonctionnalite (nom d'une fonctionnalité du module).
 //
 // Les chemins à travers les relations suivent aussi les attributs de type reference (categorie.code).
 import * as disque from 'node:fs';
@@ -87,6 +90,9 @@ export const REFERENCES_NOYAU = {
     ref('/roles/*/entities/{e}/filter', 'appel-regle', { entite: '{e}' }),
     ref('/roles/*/entities/*/filter/rule', 'regle'),
     ref('/roles/*/settings/*', 'cle-parametre'),
+    // Fonctionnalités accordées au rôle (index « où est utilisé », docs/conception-studio-echelle.md, section 8) :
+    // lues par l'index, ignorées par le renommage (une fonctionnalité ne se renomme pas encore).
+    ref('/roles/*/features/*', 'fonctionnalite'),
   ],
   settings: [
     ref('/settings/*', 'cle-parametre'),
@@ -97,6 +103,9 @@ export const REFERENCES_NOYAU = {
     ref('/events/{v}/lifecycle/fields/*', 'membre', { entite: '@/events/{v}/entity' }),
   ],
   feature: [
+    // Entrée de menu de la fonctionnalité, qui ouvre un écran : lue par l'index « où est utilisé », ignorée par le
+    // renommage (les écrans ne se renomment pas encore).
+    ref('/menu/*/screen', 'ecran'),
     ref('/api/*/entity', 'entite'),
     ref('/api/{i}/fields/*', 'membre', { entite: '@/api/{i}/entity' }),
     ref('/api/*/filter', 'regle'),
@@ -119,6 +128,11 @@ export const REFERENCES_NOYAU = {
     ref('/content/**/to', 'chemin', { entite: '~composant' }),
     ref('/content/**/lane', 'chemin', { entite: '~composant' }),
     ref('/content/**/color', 'chemin', { entite: '~composant' }),
+    // Bouton qui déclenche une transition du cycle de vie de la fonctionnalité de l'écran, et bouton, lien ou ligne
+    // de tableau qui ouvre un écran du module (index « où est utilisé », docs/conception-studio-echelle.md,
+    // section 8) : lus par l'index, ignorés par le renommage (transitions et écrans ne se renomment pas encore).
+    ref('/content/**/transition', 'transition'),
+    ref('/content/**/screen', 'ecran'),
   ],
   rules: [
     ref('/rules/*', 'cle-regle'),
@@ -244,7 +258,7 @@ export function correspondances(document, motif) {
 }
 
 /** Résout une indication de contexte (« {x} », « @/… », « ^cle ») pour une correspondance. */
-function contexte(spec, document, correspondance) {
+export function contexte(spec, document, correspondance) {
   if (!spec) return undefined;
   if (/^\{\w+\}$/.test(spec)) return correspondance.captures[spec.slice(1, -1)];
   if (spec.startsWith('@')) {
@@ -327,7 +341,7 @@ function lecteurDeChamps(espace) {
 }
 
 /** Noms (_ref) donnés aux lignes des jeux de données de l'espace : nom → { module, nom de l'entité }. */
-function nomsDesDonnees(espace) {
+export function nomsDesDonnees(espace) {
   const noms = new Map();
   for (const [fichier, document] of espace.fichiers) {
     const { sorte, module } = sorteDeFichier(fichier);
@@ -371,13 +385,13 @@ export function reecrireElement(texte, cible) {
   return parties.join('.');
 }
 
-const resoudre = (valeur, moduleParDefaut) => {
+export const resoudre = (valeur, moduleParDefaut) => {
   const i = valeur.indexOf(':');
   return i < 0 ? { module: moduleParDefaut, nom: valeur } : { module: valeur.slice(0, i), nom: valeur.slice(i + 1) };
 };
 
 /** Descripteurs de références d'un fichier : ceux du noyau pour sa sorte, ceux de son type pour un élément typé. */
-function descripteursDuFichier(espace, sorte, moduleFichier, document) {
+export function descripteursDuFichier(espace, sorte, moduleFichier, document) {
   if (sorte !== 'element') return REFERENCES_NOYAU[sorte] ?? [];
   return typeof document?.type === 'string' ? referencesDuType(espace, moduleFichier, document.type) : [];
 }
@@ -407,22 +421,41 @@ export function lecturesDuParametre(espace, module, nom) {
 }
 
 /**
- * Renomme un élément d'un module local dans tout l'espace (définition et références).
- * cible = { genre: 'entite' | 'membre' | 'role' | 'regle' | 'parametre', module, ancien, nouveau, entite? (pour un membre) }.
- * Modifie l'espace en place et renvoie la liste des modifications [{ fichier, chemin, avant, apres }].
- * Les structures (relations entre entités) sont lues avant toute modification.
+ * Lecteurs partagés par le renommage et l'index « où est utilisé » (src/utilisations.js), pour qu'ils lisent les
+ * références de la même façon : domaines (espace, puis catalogue), paramètres « field » des règles, entité atteinte
+ * par un membre, entité du composant d'écran qui porte un attribut.
  */
-export function renommerDansEspace(espace, cible) {
+export function outilsDesReferences(espace) {
   const domaine = lecteurDeDomaines(espace);
   const champsDe = lecteurDeChamps(espace);
   /** Entité atteinte depuis une entité par un membre : relation, ou attribut de type reference ; sinon null. */
   const cibleDe = (depart, membre) => {
     const entite = domaine(depart.module)?.entities?.[depart.nom];
     const relation = entite?.relations?.[membre];
-    if (relation) return resoudre(relation.target, depart.module);
+    // Une cible illisible (projet invalide, que le validateur signale) ne mène nulle part.
+    if (relation) return typeof relation.target === 'string' ? resoudre(relation.target, depart.module) : null;
     const attribut = entite?.attributes?.[membre];
     return attribut?.type === 'reference' && typeof attribut.reference === 'string' ? resoudre(attribut.reference, depart.module) : null;
   };
+  /** Entité du composant d'écran qui porte l'attribut trouvé : son entity, la cible de sa relation, sinon celle de l'écran. */
+  const entiteDuComposant = (document, correspondance, moduleFichier) => {
+    const corps = lire(document, correspondance.chemin.slice(0, -1));
+    if (typeof corps?.entity === 'string') return resoudre(corps.entity, moduleFichier);
+    const ecran = typeof document.entity === 'string' ? resoudre(document.entity, moduleFichier) : null;
+    if (typeof corps?.relation === 'string') return ecran ? cibleDe(ecran, corps.relation) : null;
+    return ecran;
+  };
+  return { domaine, champsDe, cibleDe, entiteDuComposant };
+}
+
+/**
+ * Renomme un élément d'un module local dans tout l'espace (définition et références).
+ * cible = { genre: 'entite' | 'membre' | 'role' | 'regle' | 'parametre', module, ancien, nouveau, entite? (pour un membre) }.
+ * Modifie l'espace en place et renvoie la liste des modifications [{ fichier, chemin, avant, apres }].
+ * Les structures (relations entre entités) sont lues avant toute modification.
+ */
+export function renommerDansEspace(espace, cible) {
+  const { domaine, champsDe, cibleDe, entiteDuComposant } = outilsDesReferences(espace);
   const estCible = (r) => r.module === cible.module && r.nom === cible.ancien;
   const entiteCible = (r) => cible.genre === 'membre' && r && r.module === cible.module && r.nom === cible.entite;
   const nouvelleRef = (valeur) => (valeur.includes(':') ? `${valeur.slice(0, valeur.indexOf(':'))}:${cible.nouveau}` : cible.nouveau);
@@ -477,15 +510,6 @@ export function renommerDansEspace(espace, cible) {
     if (!m[2] && m[3] === 'count') return null;
     const nouveau = reecrireChemin(m[3], depart);
     return nouveau ? `${m[1]}${m[2] ?? ''}${nouveau}` : null;
-  };
-
-  /** Entité du composant d'écran qui porte l'attribut trouvé : son entity, la cible de sa relation, sinon celle de l'écran. */
-  const entiteDuComposant = (document, correspondance, moduleFichier) => {
-    const corps = lire(document, correspondance.chemin.slice(0, -1));
-    if (typeof corps?.entity === 'string') return resoudre(corps.entity, moduleFichier);
-    const ecran = typeof document.entity === 'string' ? resoudre(document.entity, moduleFichier) : null;
-    if (typeof corps?.relation === 'string') return ecran ? cibleDe(ecran, corps.relation) : null;
-    return ecran;
   };
 
   /** Entité d'un écran du module désigné par son id (étape validate d'un scénario), ou null. */
@@ -724,6 +748,11 @@ export function renommerDansEspace(espace, cible) {
             if (nouveau) noter(fichier, c.chemin, prefixe + texte, prefixe + nouveau, d.genre.startsWith('cle-'));
             break;
           }
+          case 'transition':
+          case 'ecran':
+          case 'fonctionnalite':
+            // Lus par l'index « où est utilisé » seulement : ces éléments ne se renomment pas encore.
+            break;
           default:
             throw new Error(`genre de référence inconnu : ${d.genre}`);
         }

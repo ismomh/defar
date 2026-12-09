@@ -1,0 +1,450 @@
+// Studio, client : revue d'une proposition, en trois colonnes : lignes du périmètre (cochées d'office), lignes à
+// trancher (ni gardées ni écartées d'office), puis « Ce que verra l'utilisateur » et « Modèle », recalculés pour les
+// lignes retenues ; revue demandée et retours du relecteur.
+import { ORIGINES, SIGNALEMENTS, perimetreTexte, sorteLigne, titreLigne } from '../interface.js';
+import * as S from '../interface.js';
+import { JETON, appeler } from './api.js';
+import { badgeStatut, date, echapper, elementFil, fenetreInerte, messages, page, pluriel, technique } from './commun.js';
+import { contenuPerime, dessiner } from './dessin.js';
+import { etat, personaDeLAdresse, route } from './etat.js';
+import { champRecherchePersona, libellePersona, panneauPersonne } from './personne.js';
+import { lieuAnomalie, tableAnomalies } from './vue-anomalies.js';
+import { sectionVuesMetier } from './vues-metier.js';
+import { legendeConditions } from './modele.js';
+
+// ---- Revue d'une proposition : lignes (périmètre, à trancher), puis ce que verra l'utilisateur ---------
+
+/** Détail d'une ligne : autres résumés (calculés par la plateforme), pourquoi (de l'assistant), détail technique replié. */
+export function detailLigne(l, { pourquoi = true } = {}) {
+  const [premier, ...autres] = l.changements;
+  const details = premier?.details?.length ? `<ul class="studio-details">${premier.details.map((d) => `<li>${echapper(d)}</li>`).join('')}</ul>` : '';
+  const suite = autres.length ? `<ul class="studio-resumes">${autres.map((c) => `<li>${echapper(c.resume)}${c.details?.length ? `<ul class="studio-details">${c.details.map((d) => `<li>${echapper(d)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>` : '';
+  const vide = l.changements.length ? '' : '<p>Aucun changement visible (l\'opération ne modifie rien).</p>';
+  // Les pointeurs ne sont jamais le texte principal : ils restent consultables, repliés.
+  const brut = l.changements.flatMap((c) => (c.technique?.length ? c.technique : [c.chemin || '/']).map((t) => (c.fichier ? `${c.fichier} ${t}` : t)));
+  return `${details}${suite}${vide}${pourquoi && l.pourquoi ? `<p><strong>Pourquoi :</strong> ${echapper(l.pourquoi)}</p>` : ''}${technique([...new Set(brut)])}`;
+}
+
+/**
+ * Liens d'activation d'une ligne (calculés par la plateforme) : la ligne qui active une capacité et celles qui
+ * s'en servent se cochent ensemble (conception-capacites.md, section 9).
+ */
+function mentionLien(l) {
+  const liens = etat.proposition?.liens ?? [];
+  const titre = (i) => titreLigne(etat.proposition.lignes[i] ?? { changements: [], operation: { op: '' } });
+  const active = liens.filter((x) => x.activation === l.indice);
+  const sert = liens.filter((x) => x.lignes.includes(l.indice));
+  const textes = [
+    ...active.map((x) => `Active la capacité « ${x.label ?? x.capacite} », dont se ${x.lignes.length > 1 ? `servent ${x.lignes.length} lignes` : 'sert une ligne'} : elles se cochent ensemble.`),
+    ...sert.map((x) => `Se sert de la capacité « ${x.label ?? x.capacite} », activée par la ligne « ${titre(x.activation)} » : elles se cochent ensemble.`),
+  ];
+  return textes.length ? `<p class="studio-petit" data-lien="${l.indice}">${textes.map(echapper).join(' ')}</p>` : '';
+}
+
+/** Ligne du périmètre de la demande : une case, cochée d'office. */
+function ligneCase(l) {
+  return `<div class="studio-ligne" data-ligne="${l.indice}">
+  <div class="studio-ligne-tete"><wf-checkbox data-indice="${l.indice}" label="${echapper(titreLigne(l))}"${etat.selection.has(l.indice) ? ' checked' : ''}></wf-checkbox><span class="studio-sorte">${echapper(sorteLigne(l))}</span></div>
+  ${mentionLien(l)}
+  <div class="studio-ligne-detail">${detailLigne(l)}</div>
+</div>`;
+}
+
+/** Commande « Garder / Écarter » d'une ligne à trancher : rien de choisi tant que l'analyste n'a pas décidé. */
+function decision(l) {
+  const d = etat.decisions[l.indice];
+  const titre = titreLigne(l);
+  return `<wf-segmented data-decision="${l.indice}" label="${echapper(`Décision : ${titre}`)}" items="${d === 'garder' ? '*' : ''}Garder|${d === 'ecarter' ? '*' : ''}Écarter"></wf-segmented>`;
+}
+
+/** Ligne signalée (hypothèse, hors de la demande, suppression) : à garder ou à écarter explicitement. */
+function lignePoint(l) {
+  const etiquettes = l.signalements.map((s) => `<span class="studio-etiquette ${SIGNALEMENTS[s]?.classe ?? ''}">${echapper(SIGNALEMENTS[s]?.texte ?? s)}</span>`).join(' ');
+  const aides = l.signalements.map((s) => SIGNALEMENTS[s]?.aide).filter(Boolean);
+  return `<div class="studio-point" data-ligne="${l.indice}" data-point="${l.indice}">
+  <div class="studio-point-texte">${etiquettes}<strong>${echapper(titreLigne(l))}</strong><span>${echapper([l.pourquoi && `Pourquoi : ${l.pourquoi}`, ...aides].filter(Boolean).join(' · '))}</span></div>
+  ${mentionLien(l)}
+  ${detailLigne(l, { pourquoi: false })}
+  ${decision(l)}
+</div>`;
+}
+
+/** Ligne d'une proposition décidée : ce qui a été écrit ou non. */
+function ligneDecidee(l, retenues) {
+  const etiquettes = l.signalements.map((s) => `<span class="studio-etiquette ${SIGNALEMENTS[s]?.classe ?? ''}">${echapper(SIGNALEMENTS[s]?.texte ?? s)}</span>`).join(' ');
+  const badge = retenues ? `<wf-badge variant="${retenues.has(l.indice) ? 'success' : 'neutral'}">${retenues.has(l.indice) ? 'Écrite dans le projet' : 'Non retenue'}</wf-badge>` : '';
+  return `<div class="studio-ligne est-decidee" data-ligne="${l.indice}">
+  ${etiquettes ? `<div>${etiquettes}</div>` : ''}
+  <div class="studio-ligne-tete"><span class="studio-ligne-titre">${echapper(titreLigne(l))}</span>${badge}</div>
+  <div class="studio-ligne-detail">${detailLigne(l)}</div>
+</div>`;
+}
+
+/** Pied de la colonne des lignes : compte, Refuser, Accepter (inactif tant qu'un point attend ou que rien n'est retenu). */
+function boutonsRevue() {
+  const r = S.etatRevue(etat.proposition, etat.selection, etat.decisions);
+  const dis = r.pret ? '' : ' disabled';
+  // Brouillon ouvert : toute acceptation y va. Sinon, deux choix : un brouillon (pour essayer d'abord) ou le projet.
+  const accepter = etat.projet.brouillon
+    ? `<wf-button primary icon="check" data-action="accepter"${dis}>Accepter dans le brouillon ${echapper(etat.projet.brouillon.id)}</wf-button>`
+    : `<wf-button primary icon="git-branch" data-action="accepter-brouillon"${dis}>Accepter dans un brouillon</wf-button>
+  <wf-button secondary data-action="accepter"${dis}>Accepter dans le projet</wf-button>`;
+  return `<span class="studio-compte" data-compte-revue>${echapper(r.libelle)}</span>
+  <wf-button data-action="refuser">Refuser</wf-button>
+  <span class="studio-pied-accepter">${accepter}</span>`;
+}
+
+/** Après une case ou une décision : compteurs et boutons, sans redessiner la page (ni perdre le défilement). */
+export function majSelection() {
+  const r = S.etatRevue(etat.proposition, etat.selection, etat.decisions);
+  contenuPerime();
+  for (const d of document.querySelectorAll('[data-actions-revue]')) d.innerHTML = boutonsRevue();
+  for (const d of document.querySelectorAll('[data-attente]')) {
+    d.textContent = r.attente;
+    d.classList.toggle('est-tranche', !r.enAttente.length);
+  }
+  planifierDetail();
+}
+
+function decisionsTexte(p) {
+  let decision = '';
+  if (p.statut === 'acceptée') {
+    const d = p.decision ?? {};
+    decision = `<wf-alert variant="success" title="Acceptée le ${echapper(date(d.date))}${d.cible === 'brouillon' ? ` dans le brouillon ${echapper(d.brouillon ?? '')}${d.etape ? ` (étape ${echapper(d.etape)})` : ''}` : ''}">${pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, ${pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}${d.ecrits?.length ? ` · fichiers écrits : ${echapper(d.ecrits.join(', '))}` : ''}${d.supprimes?.length ? ` · fichiers supprimés : ${echapper(d.supprimes.join(', '))}` : ''}${d.valide === false ? ' · le projet a des erreurs après acceptation' : ''}.
+  <div class="studio-actions"><wf-button icon="play" data-action="essayer">Essayer l'application</wf-button><wf-button ghost icon="image" data-action="maquettes">Voir les maquettes</wf-button></div></wf-alert>`;
+  } else if (p.statut === 'refusée') decision = `<wf-alert variant="info" title="Refusée le ${echapper(date(p.decision?.date))}">Rien n'a été écrit dans le projet.</wf-alert>`;
+  else if (p.statut === 'périmée') decision = '<wf-alert variant="warning" title="Proposition périmée">Le projet a changé depuis cette proposition : elle ne peut plus être acceptée. Demandez-en une nouvelle à l\'assistant.</wf-alert>';
+  // Acceptations annulées par un retour en arrière dans un brouillon : la trace reste visible.
+  if (p.annulations?.length) {
+    decision += `\n<wf-alert variant="info" title="${echapper(p.annulations.length > 1 ? `Acceptée puis annulée ${p.annulations.length} fois` : 'Acceptée puis annulée')}">${p.annulations.map((a) => `Acceptée le ${echapper(date(a.decision?.date))} (étape ${echapper(a.etape)} du brouillon ${echapper(a.brouillon)}), annulée le ${echapper(date(a.date))} par un retour à l'étape ${echapper(a.retour)}.`).join('<br>')}${p.statut === 'en attente' ? ' Elle s\'applique à l\'état rétabli : vous pouvez l\'accepter de nouveau ou la refuser.' : ''}</wf-alert>`;
+  }
+  return decision;
+}
+
+/**
+ * Revue demandée (par « Demander une revue ») : date de la dernière demande, page à télécharger, retours du
+ * relecteur (texte libre, auteur) et saisie d'un nouveau retour. Rien de tout cela ne décide de la proposition.
+ */
+function blocRevue(p) {
+  const rv = p.revue;
+  if (!rv?.demandes?.length) return '';
+  const derniere = rv.demandes.at(-1);
+  const retours = rv.retours ?? [];
+  return `<div class="studio-revue-demandee" data-revue-demandee tabindex="-1" role="region" aria-label="${echapper(`Revue demandée le ${date(derniere.date)}`)}">
+      <div class="studio-revue-demandee-tete"><wf-icon name="eye"></wf-icon><strong>${echapper(`Revue demandée le ${date(derniere.date)}`)}</strong>${rv.demandes.length > 1 ? `<span class="studio-petit">${echapper(`(${pluriel(rv.demandes.length, 'demande')})`)}</span>` : ''}<wf-button ghost icon="download" data-action="revue-telecharger" data-fichier="${echapper(derniere.fichier)}">Télécharger la page de revue</wf-button></div>
+      <p class="studio-petit">${echapper(`Page autonome en lecture seule, à transmettre au relecteur : .defar/revues/${derniere.fichier}. La proposition reste à accepter ou à refuser ici.`)}</p>
+      ${retours.length ? `<div class="studio-retours" data-retours>${retours.map((x) => `<blockquote class="studio-retour" data-retour tabindex="-1"><p>${echapper(x.texte)}</p><footer class="studio-petit">${echapper(`${x.auteur} · ${date(x.date)}`)}</footer></blockquote>`).join('')}</div>` : '<p class="studio-petit" data-sans-retour>Aucun retour du relecteur enregistré.</p>'}
+      ${etat.saisieRetour ? `<div class="studio-retour-saisie" data-retour-saisie>
+        <wf-input data-motif="retour-auteur" label="Relecteur" value="${echapper(etat.motifs['retour-auteur'] ?? '')}" placeholder="Nom du relecteur"></wf-input>
+        <wf-input data-motif="retour-texte" label="Retour du relecteur" rows="3" value="${echapper(etat.motifs['retour-texte'] ?? '')}" placeholder="Ce qu'il dit de la proposition, tel qu'il l'a écrit"></wf-input>
+        <div class="studio-actions"><wf-button data-action="revue-retour">Enregistrer le retour</wf-button><wf-button ghost data-action="revue-retour-annuler">Annuler</wf-button></div>
+      </div>` : '<div class="studio-actions"><wf-button ghost icon="message" data-action="revue-retour-saisir">Noter le retour du relecteur</wf-button></div>'}
+    </div>`;
+}
+
+/** Télécharge une page de revue (lue avec le jeton, jamais ouverte dans l'origine du studio). */
+export async function telechargerRevue(fichier) {
+  const r = await fetch(`/api/revues/${encodeURIComponent(fichier)}`, { headers: { 'x-defar-jeton': JETON } });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`);
+  const lien = document.createElement('a');
+  lien.href = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'application/octet-stream' }));
+  lien.download = fichier;
+  document.body.append(lien);
+  lien.click();
+  lien.remove();
+  setTimeout(() => URL.revokeObjectURL(lien.href), 1000);
+}
+
+export function vueRevue() {
+  const p = etat.proposition;
+  if (!p) return page('<wf-empty title="Proposition introuvable" icon="warning"></wf-empty>');
+  const modifiable = p.statut === 'en attente';
+  const r = S.etatRevue(p, etat.selection, etat.decisions);
+  const controle = p.introduites.length
+    ? `<div class="studio-controle est-erreur"><wf-icon name="warning"></wf-icon>Accepter toutes les lignes introduirait ${pluriel(p.introduites.length, 'anomalie')}</div>
+  <details class="studio-technique"><summary>Voir les anomalies</summary>${tableAnomalies(p.introduites, '')}<p class="studio-petit">La sélection que vous acceptez est revalidée, et le résultat vous est montré après l'écriture.</p></details>`
+    : `<div class="studio-controle"><wf-icon name="check"></wf-icon>${p.valide ? 'Le modèle reste valide' : 'Aucune anomalie introduite (le modèle en avait déjà)'}</div>`;
+  const corrigees = p.corrigees.length ? `<wf-alert variant="info" title="${pluriel(p.corrigees.length, 'anomalie corrigée', 'anomalies corrigées')}">${p.corrigees.map((a) => `${echapper(lieuAnomalie(a))} : ${echapper(a.message)}`).join('<br>')}</wf-alert>` : '';
+  const perimetre = p.lignes.filter((l) => !S.aTrancher(l));
+  const points = p.lignes.filter(S.aTrancher);
+  const corps = modifiable
+    ? `${perimetre.length ? `<div class="studio-sous-titre">Dans le périmètre de la demande</div>${perimetre.map(ligneCase).join('\n')}` : ''}
+${points.length ? `<div class="studio-sous-titre">À trancher <span class="studio-attente${r.enAttente.length ? '' : ' est-tranche'}" data-attente aria-live="polite">${echapper(r.attente)}</span></div>
+<p class="studio-petit studio-consigne">Ces lignes ne sont ni gardées ni écartées d'office : décidez pour chacune.</p>
+${points.map(lignePoint).join('\n')}` : ''}`
+    : `<div class="studio-sous-titre">Lignes de la proposition</div>${p.lignes.map((l) => ligneDecidee(l, p.statut === 'acceptée' && p.decision?.indices ? new Set(p.decision.indices) : null)).join('\n')}`;
+  const colonneLignes = `<section class="studio-revue-lignes" aria-label="${echapper(`Proposition ${p.id}`)}">
+  <div class="studio-revue-entete">
+    <div class="studio-petit">Proposition ${echapper(p.id)} · ${echapper(ORIGINES[p.source] ?? p.source ?? 'origine inconnue')} · ${echapper(date(p.date))}${modifiable ? '' : ` · ${badgeStatut(p.statut)}`}${p.revue?.demandes?.length && modifiable ? ' · <wf-badge variant="info">en revue</wf-badge>' : ''}</div>
+    <h1>${echapper(p.demande ?? `Proposition ${p.id}`)}</h1>
+    ${blocRevue(p)}
+    ${modifiable ? controle : ''}
+    <details class="studio-technique"><summary>Périmètre déclaré</summary><p>${echapper(perimetreTexte(p.perimetre))}</p></details>
+  </div>
+  <div class="studio-revue-corps">
+    ${messages()}
+    ${decisionsTexte(p)}
+    ${modifiable ? corrigees : ''}
+    ${corps}
+    <p class="studio-petit studio-mention">Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant.</p>
+  </div>
+  ${modifiable ? `<div class="studio-pied" data-actions-revue>${boutonsRevue()}</div>` : ''}
+</section>`;
+  return `<div class="studio-revue">
+${colonneLignes}
+<section class="studio-revue-detail" aria-label="Ce que donne le changement" data-colonne-detail>${colonneDetail()}</section>
+</div>`;
+}
+
+// ---- Colonne de détail : « Ce que verra l'utilisateur » et « Modèle » -----------------------------
+
+/**
+ * Colonne de détail de la revue : « Ce que verra l'utilisateur » et « Modèle ». `relecture` : la revue d'un brouillon
+ * entier (décision 10), sur la différence finale entre le projet et la copie de travail ; sinon la proposition affichée.
+ */
+export function colonneDetail({ relecture = false } = {}) {
+  const modifiable = relecture || etat.proposition.statut === 'en attente';
+  // Onglet par défaut : l'aperçu quand un écran ou une entité est touché, sinon le modèle.
+  const v = etat.vues;
+  const parDefaut = modifiable && (!v || v.ecrans?.length || v.entites?.length) ? 0 : 1;
+  const ouvert = etat.onglets.revue ?? parDefaut;
+  const tete = relecture ? 'Après publication du brouillon, par rapport au projet' : modifiable ? 'Après acceptation des lignes retenues' : 'Tel que figé à la décision';
+  return `<div class="studio-detail-tete"><span class="studio-petit">${tete}</span></div>
+<wf-tabs segmented label="Vue" data-onglets="revue">
+  <wf-tab label="Ce que verra l'utilisateur"${ouvert === 0 ? ' active' : ''}><div data-apercu aria-live="polite">${zoneApercu()}</div></wf-tab>
+  <wf-tab label="Modèle"${ouvert === 1 ? ' active' : ''}><div data-vues-zone>${ouvert === 1 ? sectionVuesMetier() : ''}</div></wf-tab>
+</wf-tabs>`;
+}
+
+/**
+ * Onglet « Modèle » de la revue : dessiné quand il est ouvert, pas avant (docs/conception-studio-echelle.md, section 4 :
+ * la revue tient sa cible de nœuds avant tout dépli). Appelé au changement d'onglet et quand les vues changent.
+ */
+export function remplirOngletModele() {
+  const zone = document.querySelector('[data-vues-zone]');
+  if (!zone) return;
+  const onglet = zone.closest('wf-tab');
+  const ouvert = etat.onglets.revue !== undefined ? etat.onglets.revue === 1 : !onglet || onglet.hasAttribute('active');
+  if (ouvert) { zone.innerHTML = sectionVuesMetier(); contenuPerime(); } else zone.innerHTML = '';
+}
+
+/**
+ * Redessine « Ce que verra l'utilisateur » en gardant dépliés les groupes et les écrans touchés indirectement que
+ * l'analyste avait dépliés (un écran redéplié est rendu de nouveau, avec l'aperçu recalculé).
+ */
+export function redessinerApercu() {
+  const zone = document.querySelector('[data-apercu]');
+  if (!zone) return;
+  zone.innerHTML = zoneApercu();
+  const { groupes, ecrans } = etat.indirectsOuverts;
+  for (const d of zone.querySelectorAll('details[data-groupe-indirect]')) if (groupes.includes(d.dataset.groupeIndirect)) d.open = true;
+  for (const d of zone.querySelectorAll('details[data-ecran-indirect]')) {
+    if (!ecrans.includes(d.dataset.ecranIndirect)) continue;
+    d.open = true;
+    basculerEcranIndirect(d);
+  }
+  contenuPerime();
+}
+
+/** Un groupe ou un écran touché indirectement est déplié ou replié : noté (pour le redessin), et l'écran rendu ou retiré. */
+export function noterDepli(details) {
+  const o = etat.indirectsOuverts;
+  const basculer = (liste, cle) => (details.open ? [...new Set([...liste, cle])] : liste.filter((x) => x !== cle));
+  if (details.matches('[data-groupe-indirect]')) o.groupes = basculer(o.groupes, details.dataset.groupeIndirect);
+  if (details.matches('[data-ecran-indirect]')) {
+    o.ecrans = basculer(o.ecrans, details.dataset.ecranIndirect);
+    basculerEcranIndirect(details);
+  }
+}
+
+/** Rendu d'un écran touché indirectement, inséré quand l'analyste le déplie (et retiré quand il le replie). */
+export function basculerEcranIndirect(details) {
+  const cible = details.querySelector(':scope > [data-rendu-indirect]');
+  if (!cible) return;
+  if (!details.open) { cible.innerHTML = ''; return; }
+  if (cible.childElementCount) return;
+  const ref = details.dataset.ecranIndirect;
+  const e = (etat.apercu?.indirects ?? []).flatMap((g) => g.ecrans).find((x) => x.ref === ref);
+  if (!e) return;
+  cible.innerHTML = rendreEcranApercu(e, { titre: false });
+  contenuPerime();
+}
+
+const NATURES_APERCU = { ajout: ['success', 'Nouvel écran'], modification: ['warning', 'Écran modifié'], indirect: ['neutral', 'Touché indirectement'] };
+
+/** Persona montré dans l'aperçu (libellé). */
+const personaMontre = () => {
+  const a = etat.apercu;
+  return a?.personas?.find((x) => x.id === a.persona)?.label ?? a?.persona ?? '';
+};
+
+/**
+ * Un écran tel que le voit le persona : page, rendu figé, légende des conditions (liée), composants qu'il ne voit pas,
+ * et les changements de l'écran (repères de l'onglet « Modèle »).
+ */
+function rendreEcranApercu(e, { titre = true } = {}) {
+  const qui = personaMontre();
+  const vue = (etat.vues?.ecrans ?? []).find((x) => `${x.module}:${x.ecran}` === e.ref);
+  const [variante, texte] = NATURES_APERCU[e.nature] ?? NATURES_APERCU.indirect;
+  const masques = S.phraseMasques(e.masques);
+  const changements = vue?.composants?.length ? `<ul class="studio-changements">${vue.composants.map((c) => `<li class="est-${c.nature === 'ajout' ? 'ajout' : c.nature === 'suppression' ? 'suppression' : 'modification'}">${echapper(c.resume)}</li>`).join('')}</ul>` : '';
+  if (e.html === undefined) return `<p class="studio-petit" data-sans-page>${echapper(`${S.majuscule(e.raison ?? 'pas de page à montrer')}.`)}</p>`;
+  return `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(e.ref)}">
+  ${titre ? `<h2>${echapper(`Écran « ${e.titre} »`)} <wf-badge variant="${variante}">${texte}</wf-badge></h2>` : ''}
+  <p class="studio-petit">${echapper(`${e.page} · tel que le voit ${qui}`)}</p>
+  ${e.neMontrePas ? `<p class="studio-petit" data-ne-montre-pas>${echapper(`Pour ${qui}, cet écran ne montre pas l'élément touché : il est dans des composants réservés à d'autres rôles.`)}</p>` : ''}
+  ${fenetreInerte(e.html, e.titre)}
+  ${legendeConditions(e.conditions)}
+  ${masques ? `<p class="studio-petit" data-masques>${echapper(`${masques}.`)}</p>` : ''}
+  ${e.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${qui}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici. Essayez un autre persona, ou lisez les repères de l'onglet « Modèle ».`)}</p>` : ''}
+  ${changements}
+</section>`;
+}
+
+/**
+ * Écrans touchés indirectement, repliés par cause (« 13 écrans affichent un champ modifié ») ; chaque écran, replié
+ * aussi, dit ses causes et n'est rendu que déplié (basculerEcranIndirect).
+ */
+function blocIndirects(a) {
+  if (!a.indirects?.length) return '';
+  const n = a.indirects.reduce((t, g) => t + g.ecrans.length, 0);
+  return `<div class="studio-indirects" data-indirects>
+  <h2>${echapper(`Touchés indirectement (${n})`)}</h2>
+  ${a.indirects.map((g) => `<details class="studio-groupe-indirect" data-groupe-indirect="${echapper(g.cause)}"><summary>${echapper(g.texte)}</summary>
+  <div class="studio-ecrans-indirects">${g.ecrans.map((e) => `<details class="studio-ecran-indirect" data-ecran-indirect="${echapper(e.ref)}"><summary>${echapper(`Écran « ${e.titre} »`)} <span class="studio-petit">${echapper(`${e.causes.join(' ; ')}${e.neMontrePas ? ' · ne montre pas l\'élément touché à ce persona' : ''}${e.html === undefined ? ' · pas de page à montrer' : ''}`)}</span></summary><div data-rendu-indirect></div></details>`).join('')}</div>
+</details>`).join('\n')}
+</div>`;
+}
+
+/** Persona du jeu d'essai, puis les écrans touchés tels qu'il les voit (HTML wf calculé et échappé par le serveur). */
+export function zoneApercu() {
+  const relecture = route().vue === 'relecture';
+  const p = etat.proposition;
+  if (!relecture && p.statut !== 'en attente') return '<p class="studio-petit">L\'aperçu avec le jeu d\'essai porte sur une proposition en attente. Les vues figées à la décision sont dans l\'onglet « Modèle ».</p>';
+  const a = etat.apercu;
+  if (!a) return `<p class="studio-petit" data-apercu-chargement>Calcul de l'aperçu : le modèle ${relecture ? 'du brouillon' : 'après les lignes retenues'} est exécuté avec le jeu d'essai…</p>`;
+  if (a.erreur) return `<wf-alert variant="error" title="Aperçu impossible">${echapper(a.erreur)}</wf-alert>`;
+  if (a.indisponible) return `<wf-alert variant="info" title="Aperçu indisponible">${echapper(a.indisponible)}. Les vues du modèle restent consultables dans l'onglet « Modèle ».</wf-alert>`;
+  if (!a.touches && relecture) return '<wf-empty title="Aucun écran touché" icon="monitor">Le brouillon ne change aucun écran ni aucun élément qu\'un écran affiche.</wf-empty>';
+  if (!a.touches) return `<wf-empty title="Aucun écran touché" icon="monitor">${S.etatRevue(p, etat.selection, etat.decisions).retenues.length ? 'Les lignes retenues ne changent aucun écran ni aucun élément qu\'un écran affiche.' : 'Aucune ligne n\'est retenue pour l\'instant.'}</wf-empty>`;
+  const qui = personaMontre();
+  const options = a.personas.map((x) => `${x.id === a.persona ? '*' : ''}${elementFil(`${libellePersona(x)} (${x.visibles ? pluriel(x.visibles, 'écran touché', 'écrans touchés') : 'ne voit aucun écran touché'})`)}`).join('|');
+  const ecrans = a.ecrans.map((e) => rendreEcranApercu(e)).join('\n');
+  // Écran modifié que ce persona voit sans page à lui montrer : nommé, avec les autres personas qui le voient.
+  const nonMontres = a.nonMontres?.length ? `<ul class="studio-non-montres" data-non-montres>${a.nonMontres.map((e) => `<li data-non-montre="${echapper(e.ref)}"><strong>${echapper(`Écran « ${e.titre} »`)}</strong> <wf-badge variant="${(NATURES_APERCU[e.nature] ?? NATURES_APERCU.indirect)[0]}">${(NATURES_APERCU[e.nature] ?? NATURES_APERCU.indirect)[1]}</wf-badge> <span class="studio-petit">${echapper(`${qui} le voit, mais il n'y a pas de page à lui montrer : ${e.raison}.${e.autres.length ? ` ${S.phraseVoientAussi(e)}` : ''}`)}</span></li>`).join('')}</ul>` : '';
+  const montres = a.ecrans.length + (a.indirects ?? []).reduce((t, g) => t + g.ecrans.filter((e) => e.html !== undefined).length, 0);
+  const nommes = (a.nonMontres?.length ?? 0) + (a.indirects ?? []).reduce((t, g) => t + g.ecrans.filter((e) => e.html === undefined).length, 0);
+  const bilan = a.vus ? `<p class="studio-petit" data-bilan-apercu>${echapper(`${qui} voit ${pluriel(a.vus, 'écran touché', 'écrans touchés')} sur ${a.touches} : ${pluriel(montres, 'rendu', 'rendus')}${nommes ? `, ${pluriel(nommes, 'nommé sans page à montrer', 'nommés sans page à montrer')}` : ''}${a.indirects?.length ? ' ; les écrans touchés indirectement se rendent quand on les déplie' : ''}.`)}</p>` : '';
+  const caches = a.caches?.length ? `<p class="studio-petit">${echapper(`Écrans touchés que ce persona ne voit pas (droits) : ${S.listeBornee(a.caches, 8)}.`)}</p>` : '';
+  const ajoute = etat.personasRevue.includes(a.persona);
+  const enPlus = etat.personasRevue.length ? ` · ${etat.personasRevue.length > 1 ? `${etat.personasRevue.length} personas ajoutés` : '1 persona ajouté'} à la page de revue` : '';
+  return `<div class="studio-vu-par">${champRecherchePersona(a.personas.length)}<wf-select data-persona label="Vu par" options="${echapper(options)}"></wf-select>${a.horloge ? `<span class="studio-petit">${echapper(`Jeu d'essai au ${S.horlogeEnClair(a.horloge)}`)}</span>` : ''}</div>
+<div class="studio-vu-par-revue"><wf-checkbox data-persona-revue label="${echapper(`Montrer aussi ce que voit ${qui} dans la page de revue`)}"${ajoute ? ' checked' : ''}></wf-checkbox><span class="studio-petit" data-personas-revue>${echapper(`La page de revue montre chaque écran touché une fois${enPlus}.`)}</span></div>
+${panneauPersonne(a.personne)}
+${bilan}
+${ecrans || nonMontres || a.indirects?.length ? '' : `<wf-empty title="Ce persona ne voit aucun des écrans touchés" icon="shield">Choisissez un autre persona.</wf-empty>`}
+${ecrans}
+${nonMontres}
+${blocIndirects(a)}
+${caches}
+<p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ».</p>`;
+}
+
+// ---- Revue : vues et aperçu des lignes retenues -------------------------------------------------
+
+const retenues = () => S.etatRevue(etat.proposition, etat.selection, etat.decisions).retenues;
+
+/** Vues métier des lignes retenues (proposition en attente) ou figées (proposition décidée). */
+export async function lireVues(p) {
+  const cle = JSON.stringify([p.id, p.statut, p.statut === 'en attente' ? retenues() : null]);
+  const vues = await appeler('GET', `/api/propositions/${p.id}/vues${p.statut === 'en attente' ? `?indices=${retenues().join(',')}` : ''}`).catch(() => null);
+  return { cle, vues };
+}
+
+/** « Ce que verra l'utilisateur » : calculé à part, après le dessin (le moteur de référence tourne côté serveur). */
+export async function chargerApercu() {
+  const p = etat.proposition;
+  const r = route();
+  // Persona de l'adresse (lien partagé, rechargement), s'il n'en a pas été choisi un autre depuis.
+  etat.persona ??= personaDeLAdresse();
+  const persona = etat.persona ? `persona=${encodeURIComponent(etat.persona)}` : '';
+  let cle;
+  let adresse;
+  if (r.vue === 'relecture') {
+    // Relecture d'un brouillon entier : la différence finale entre le projet et la copie de travail.
+    if (!etat.relecture?.brouillon) return;
+    cle = JSON.stringify(['brouillon', etat.persona, etat.signatureProjet]);
+    adresse = `/api/brouillon/apercu${persona ? `?${persona}` : ''}`;
+  } else {
+    if (r.vue !== 'revue' || !p || p.statut !== 'en attente') return;
+    cle = JSON.stringify([p.id, retenues(), etat.persona, etat.signatureProjet]);
+    adresse = `/api/propositions/${p.id}/apercu?indices=${retenues().join(',')}${persona ? `&${persona}` : ''}`;
+  }
+  if (cle === etat.apercuCle && etat.apercu) return;
+  etat.apercuCle = cle;
+  let a;
+  try {
+    a = await appeler('GET', adresse);
+  } catch (e) { a = { erreur: e.message }; }
+  if (etat.apercuCle !== cle) return; // une décision plus récente a relancé le calcul
+  etat.apercu = a;
+  if (a.persona) etat.persona = a.persona;
+  const zone = document.querySelector('[data-apercu]');
+  if (zone) redessinerApercu();
+}
+
+/** Une case ou une décision a changé : vues et aperçu recalculés pour les lignes retenues (regroupé). */
+let minuteurDetail = null;
+function planifierDetail() {
+  clearTimeout(minuteurDetail);
+  minuteurDetail = setTimeout(async () => {
+    const p = etat.proposition;
+    if (!p || route().vue !== 'revue') return;
+    const { cle, vues } = await lireVues(p);
+    if (etat.proposition?.id !== p.id) return;
+    etat.vues = vues;
+    etat.vuesCle = cle;
+    contenuPerime();
+    remplirOngletModele();
+    etat.apercu = null;
+    const za = document.querySelector('[data-apercu]');
+    if (za) redessinerApercu();
+    chargerApercu();
+  }, 300);
+}
+
+/** Décision sur une ligne à trancher (wf-segmented « Garder | Écarter »). */
+export function decider(indice, choix) {
+  etat.decisions[indice] = choix;
+  if (!suivreLiens(indice, choix === 'garder')) majSelection();
+}
+
+/**
+ * Coche ensemble les lignes liées à la ligne `indice` (S.lignesLiees) : case du périmètre ou décision d'une
+ * ligne à trancher. Si une autre ligne change, la page est redessinée (rend true) ; sinon rien (false).
+ */
+export function suivreLiens(indice, retenir) {
+  const p = etat.proposition;
+  let change = false;
+  for (const k of S.lignesLiees(p, indice, retenir)) {
+    const l = p.lignes.find((x) => x.indice === k);
+    if (!l) continue;
+    if (S.aTrancher(l)) {
+      const voulu = retenir ? 'garder' : 'ecarter';
+      if (etat.decisions[k] !== voulu) { etat.decisions[k] = voulu; change = true; }
+    } else if (retenir !== etat.selection.has(k)) {
+      if (retenir) etat.selection.add(k); else etat.selection.delete(k);
+      change = true;
+    }
+  }
+  if (change) {
+    // Redessiner sans perdre le défilement (page et colonne des lignes).
+    const corps = document.querySelector('.studio-revue-corps')?.scrollTop ?? 0;
+    const fenetre = window.scrollY;
+    dessiner();
+    const nouveau = document.querySelector('.studio-revue-corps');
+    if (nouveau) nouveau.scrollTop = corps;
+    window.scrollTo(0, fenetre);
+  }
+  return change;
+}

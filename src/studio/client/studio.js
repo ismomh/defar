@@ -1,0 +1,174 @@
+// Studio defar : vues dessinées avec les composants wf à partir de l'API du studio (src/studio/serveur.js).
+// Point d'entrée du client, module ES chargé tel quel par la page, sans dépendance ni construction (décision 7 de
+// docs/conception-studio-echelle.md) : un module par vue (vue-*.js), plus le cadre (cadre.js), l'appel à l'API
+// (api.js), le flux (flux.js), l'état (etat.js), le dessin (dessin.js), les actions (actions.js), le commun du groupe
+// « Modèle » (modele.js) et la recherche (recherche.js). Les règles
+// d'interface (menu, lignes à trancher, confirmation d'un retour en arrière) sont dans ../interface.js.
+// Ici : écoute des événements de la page (clics, choix, saisies, ancre) et premier chargement.
+import { agir } from './actions.js';
+import { nommerReperes } from './cadre.js';
+import { echapper, estEtroit, etroit, telephone } from './commun.js';
+import { charger, dessiner } from './dessin.js';
+import { ecrirePersonaDansLAdresse, etat, racine, route } from './etat.js';
+import { ouvrirFlux, saisieEnCours } from './flux.js';
+import { filtrerColonne } from './modele.js';
+import { choisirPremierePersona, filtrerPersonas } from './personne.js';
+import { fermerRecherche } from './recherche.js';
+import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
+import { changerMode } from './vue-assistant.js';
+import { deplier } from './vue-besoin.js';
+import { chargerApercuModele } from './vue-ecrans.js';
+import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
+
+document.addEventListener('click', (ev) => {
+  // L'aperçu se regarde : aucun lien n'y mène nulle part (le serveur les retire déjà).
+  if (ev.target.closest('[data-apercu] .studio-fenetre a, [data-apercu] .studio-fenetre [href]')) { ev.preventDefault(); return; }
+  const voir = ev.target.closest('button[data-deplier]');
+  if (voir) { deplier(voir); return; }
+  if (ev.target.closest('a[data-ligne-objet]')) etat.focusFiche = true;
+  // Groupe de la colonne d'objet ouvert ou fermé par l'analyste : gardé pour la vue (le clic précède le basculement).
+  const resume = ev.target.closest('wf-accordion[data-groupe] > details > summary');
+  if (resume) {
+    const vue = resume.closest('[data-colonne]')?.dataset.colonne;
+    const groupe = resume.closest('wf-accordion').dataset.groupe;
+    if (vue) {
+      const ouverts = (etat.groupesOuverts[vue] ??= new Set());
+      if (resume.parentElement.open) ouverts.delete(groupe); else ouverts.add(groupe);
+    }
+  }
+  const cible = ev.target.closest('[data-action]');
+  if (!cible || cible.hasAttribute('disabled')) return;
+  ev.preventDefault();
+  agir(cible.dataset.action, cible);
+});
+document.addEventListener('wf-change', (ev) => {
+  const seg = ev.target.closest('wf-segmented[data-decision]');
+  if (seg) { decider(Number(seg.dataset.decision), ev.detail.index === 0 ? 'garder' : 'ecarter'); return; }
+  if (ev.target.closest('wf-segmented[data-conv-mode]')) { etat.conv.suite = ev.detail.index === 1; return; }
+  if (ev.target.closest('wf-segmented[data-conv-mode-ia]')) { changerMode(ev.detail.index); return; }
+  const onglets = ev.target.closest('wf-tabs[data-onglets]');
+  if (onglets) {
+    etat.onglets[onglets.dataset.onglets] = ev.detail.index;
+    // L'onglet « Modèle » de la revue se dessine quand on l'ouvre.
+    if (onglets.dataset.onglets === 'revue' && ev.detail.index === 1) remplirOngletModele();
+  }
+});
+// Revue : un écran touché indirectement se rend quand on le déplie (« toggle » ne remonte pas : capture).
+document.addEventListener('toggle', (ev) => {
+  if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-ecran-indirect], [data-groupe-indirect]')) noterDepli(ev.target);
+}, true);
+// Menu latéral : sur un écran étroit, l'état déplié est gardé pour la session (pas dans la mémoire du grand écran).
+document.addEventListener('wf-toggle', (ev) => {
+  if (estEtroit()) etat.menuEtroitDeplie = !ev.detail.collapsed;
+  requestAnimationFrame(nommerReperes);
+});
+// Téléphone : le menu déplié passe par-dessus le contenu ; il se referme par Échap (focus rendu au bouton de
+// repli) ou par un toucher à côté (avalé : il ne déclenche rien sous le menu).
+const menuEtroitOuvert = () => (telephone?.matches ? racine.querySelector('wf-sidebar[collapsible]:has(> .wf-sidebar:not(.is-collapsed))') : null);
+const fermerMenuEtroit = (menuOuvert) => {
+  if (window.WF?.toggleSidebar) window.WF.toggleSidebar(menuOuvert, true);
+  menuOuvert.querySelector('.wf-sidebar-toggle')?.focus();
+};
+document.addEventListener('keydown', (ev) => {
+  // Entrée dans « Chercher une personne » : la première personne qui correspond devient le persona montré.
+  const cherche = ev.key === 'Enter' ? ev.target.closest?.('wf-input[data-cherche-persona]') : null;
+  if (cherche && choisirPremierePersona(cherche)) { ev.preventDefault(); return; }
+  const m = ev.key === 'Escape' && !ev.defaultPrevented ? menuEtroitOuvert() : null;
+  if (m) { ev.preventDefault(); fermerMenuEtroit(m); }
+});
+document.addEventListener('click', (ev) => {
+  const m = menuEtroitOuvert();
+  if (!m || m.contains(ev.target)) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  fermerMenuEtroit(m);
+}, true);
+etroit?.addEventListener?.('change', () => { etat.menuEtroitDeplie = false; if (etat.projet && !saisieEnCours()) dessiner(); });
+document.addEventListener('change', (ev) => {
+  const filtreAnomalies = ev.target.closest('wf-select[data-filtre-anomalies]');
+  if (filtreAnomalies) {
+    const r = route();
+    const cle = filtreAnomalies.dataset.filtreAnomalies;
+    const valeur = optionsFiltres(r.filtres)[cle]?.[ev.target.selectedIndex]?.[0] ?? null;
+    const filtres = { ...r.filtres, [cle]: valeur, ...(cle === 'module' ? { fonctionnalite: null } : {}) };
+    location.hash = adresseAnomalies(filtres);
+    return;
+  }
+  const personneStructures = ev.target.closest('wf-select[data-personne-structures]');
+  if (personneStructures) {
+    const id = personneStructures.dataset.ids.split(' ')[ev.target.selectedIndex];
+    if (id && id !== etat.personneChoisie) { etat.personneChoisie = id; dessiner(); }
+    return;
+  }
+  const personaModele = ev.target.closest('wf-select[data-persona-modele]');
+  if (personaModele) {
+    const choisi = etat.modeleApercu?.personas?.[ev.target.selectedIndex];
+    if (choisi && choisi.id !== etat.personaModele) {
+      etat.personaModele = choisi.id;
+      ecrirePersonaDansLAdresse(choisi.id);
+      chargerApercuModele();
+    }
+    return;
+  }
+  const persona = ev.target.closest('wf-select[data-persona]');
+  if (persona) {
+    const choisi = etat.apercu?.personas?.[ev.target.selectedIndex];
+    if (choisi && choisi.id !== etat.persona) {
+      etat.persona = choisi.id;
+      ecrirePersonaDansLAdresse(choisi.id);
+      etat.apercu = null;
+      const za = document.querySelector('[data-apercu]');
+      if (za) redessinerApercu();
+      chargerApercu();
+    }
+    return;
+  }
+  // Revue : le persona montré est ajouté à la page de revue exportée (ou retiré).
+  const personaRevue = ev.target.closest('wf-checkbox[data-persona-revue]');
+  if (personaRevue) {
+    const id = etat.apercu?.persona;
+    if (id) etat.personasRevue = ev.target.checked ? [...new Set([...etat.personasRevue, id])] : etat.personasRevue.filter((x) => x !== id);
+    const n = etat.personasRevue.length;
+    const texte = document.querySelector('[data-personas-revue]');
+    if (texte) texte.textContent = `La page de revue montre chaque écran touché une fois${n ? ` · ${n > 1 ? `${n} personas ajoutés` : '1 persona ajouté'} à la page de revue` : ''}.`;
+    return;
+  }
+  const hote = ev.target.closest('wf-checkbox[data-indice]');
+  if (!hote) return;
+  const i = Number(hote.dataset.indice);
+  if (ev.target.checked) etat.selection.add(i); else etat.selection.delete(i);
+  if (!suivreLiens(i, ev.target.checked)) majSelection();
+});
+document.addEventListener('input', (ev) => {
+  const hote = ev.target.closest('[data-champ]');
+  if (hote) etat.formulaire[hote.dataset.champ] = ev.target.value;
+  const conv = ev.target.closest('wf-input[data-conv]');
+  if (conv) etat.conv[conv.dataset.conv] = ev.target.value;
+  const motif = ev.target.closest('[data-motif]');
+  if (motif) etat.motifs[motif.dataset.motif] = ev.target.value;
+  const cherchePersona = ev.target.closest('wf-input[data-cherche-persona]');
+  if (cherchePersona) filtrerPersonas(cherchePersona, ev.target.value);
+  const filtre = ev.target.closest('wf-input[data-filtre-colonne]');
+  if (filtre) filtrerColonne(filtre.dataset.filtreColonne, ev.target.value);
+});
+window.addEventListener('hashchange', () => {
+  const garderMessage = etat.garderMessage;
+  etat.garderMessage = false;
+  etat.retourDemande = null;
+  etat.rejet = null;
+  etat.saisieRetour = false;
+  etat.menuEtroitDeplie = false;
+  fermerRecherche({ vider: true });
+  charger({ garderMessage }).catch(afficherErreur);
+});
+
+/**
+ * Le serveur n'a pas pu servir l'état du modèle : on le dit, en français, à la place de la page. La signature du
+ * dernier dessin est oubliée, si bien que le prochain événement du flux (le modèle de nouveau lisible) redessine la
+ * page entière sans rechargement.
+ */
+function afficherErreur(e) {
+  etat.signature = null;
+  racine.innerHTML = `<wf-alert variant="error" title="Studio indisponible" data-studio-indisponible>${echapper(`Le studio n'a pas pu lire l'état du modèle (${e.message}). La page se rétablira d'elle-même dès qu'il sera de nouveau lisible.`)}</wf-alert>`;
+}
+charger().then(ouvrirFlux, (e) => { afficherErreur(e); ouvrirFlux(); });

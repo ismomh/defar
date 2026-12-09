@@ -1,0 +1,119 @@
+// Studio, client : état de la page (projet, propositions, vue ouverte, saisies en cours…), racine du dessin et route
+// tirée de l'ancre (#/, #/anomalies[?gravite=&module=&fonctionnalite=], #/besoin, #/assistant, #/brouillon,
+// #/brouillon/revue (relecture du brouillon entier), #/propositions, #/propositions/p3, #/nouvelle, et le groupe « Modèle » : #/modele/<vue>[/<adresse d'un élément>]).
+// L'adresse d'un élément du modèle se lit par ../adresses.js, partagé avec le serveur (décision 3).
+import { elementDeLAdresse } from '../adresses.js';
+
+export const racine = document.getElementById('studio');
+
+export const etat = {
+  projet: null,
+  propositions: [],
+  proposition: null, // proposition affichée (complète)
+  selection: new Set(), // lignes du périmètre cochées
+  decisions: {}, // ligne à trancher → 'garder' | 'ecarter' (aucune décision d'office)
+  message: null, // { variant, titre, texte, liens: [{ libelle, href }] }
+  occupe: false,
+  formulaire: { demande: '', perimetre: '', operations: '' },
+  conversation: null, // conversation en cours ou dernière (GET /api/conversation)
+  moteur: null, // moteur d'IA et sa disponibilité
+  // element : élément du modèle visé (« Proposer un changement ») ; mode : « discuter » ou « proposer » choisi
+  // depuis le dernier envoi (null : celui de la conversation affichée, mémorisé dans sa fiche).
+  conv: { demande: '', suite: false, element: null, mode: null },
+  recherche: '', // texte du champ de recherche de la barre du haut
+  index: null, // index du modèle actuel (GET /api/modele/index) : listes de la vue d'ensemble, du menu et des colonnes
+  fiches: new Map(), // fiches lues (GET /api/modele/element) : clé de l'élément → { empreinte de l'espace, fiche }
+  filtres: {}, // texte du filtre de la colonne d'objet, par vue du groupe « Modèle »
+  matriceDepliee: null, // module déplié dans la matrice des rôles applicatifs (vue « Droits »)
+  structures: null, // arbre des structures du jeu d'essai (GET /api/modele/structures), vue « Structures »
+  personneChoisie: null, // persona choisi dans la vue « Structures » (« voir en tant que »)
+  groupesOuverts: {}, // groupes de la colonne d'objet ouverts par l'analyste, par vue : Set de modules
+  anomalies: null, // GET /api/anomalies (filtres de la route)
+  modeleApercu: null, // aperçu de l'écran choisi (GET /api/modele/apercu)
+  modeleApercuCle: null,
+  personaModele: null, // persona choisi pour l'aperçu d'un écran du modèle
+  brouillon: null, // GET /api/brouillon
+  relecture: null, // relecture du brouillon entier (GET /api/brouillon/relecture), vue « Relecture du brouillon »
+  sujetRevue: null, // ce que relisent la revue et ses vues : l'identifiant de la proposition, ou « brouillon »
+  besoin: null, // GET /api/besoin
+  vues: null, // vues métier de la proposition affichée (lignes retenues)
+  vuesCle: null,
+  apercu: null, // « Ce que verra l'utilisateur » (GET /api/propositions/<id>/apercu)
+  apercuCle: null,
+  persona: null, // persona choisi pour l'aperçu
+  indirectsOuverts: { groupes: [], ecrans: [] }, // revue : groupes et écrans touchés indirectement dépliés
+  personasRevue: [], // personas ajoutés à la page de revue exportée (en plus de ceux qui montrent chaque écran une fois)
+  onglets: {}, // onglet ouvert par groupe d'onglets (revue, besoin)
+  motifs: {}, // motif saisi par hypothèse
+  rejet: null, // hypothèse dont le motif de rejet est en cours de saisie
+  retourDemande: null, // étape du brouillon visée, en attente de confirmation
+  saisieRetour: false, // saisie du retour d'un relecteur ouverte (revue demandée)
+  tracesDepliees: new Set(), // exigences dont le détail de traçabilité est ouvert (page Besoin)
+  listesDepliees: new Set(), // listes tronquées montrées en entier (page Besoin : « exigences »)
+  menuEtroitDeplie: false, // menu déplié sur un écran étroit (non mémorisé)
+};
+
+/**
+ * Vues du groupe « Modèle » (#/modele/<vue>…). « parametres » et « structures » n'ont d'entrée au menu que si le
+ * modèle s'en sert ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
+ */
+export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'structures', 'regles'];
+const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin' };
+
+/**
+ * Route de l'ancre : { vue, … }. Groupe « Modèle » : { vue, element } où element est l'élément de l'adresse (null
+ * sans élément : la vue ouvre le résumé d'un module) ; une adresse qui ne désigne rien donne { vue, element: null,
+ * adresseInvalide: true }. Anomalies : { vue: 'anomalies', filtres: { gravite, module, fonctionnalite } }.
+ */
+/** Ancre sans le persona choisi (?persona=…), qui ne change pas la vue : la route et le dessin l'ignorent. */
+function sansPersona(h) {
+  const i = h.indexOf('?');
+  if (i < 0) return h;
+  const q = new URLSearchParams(h.slice(i + 1));
+  if (!q.has('persona')) return h;
+  q.delete('persona');
+  const reste = q.toString();
+  return reste ? `${h.slice(0, i)}?${reste}` : h.slice(0, i);
+}
+
+/**
+ * Persona écrit dans l'adresse (« ?persona=chef-logistique ») : aperçu d'une proposition, d'un brouillon ou d'un
+ * écran du modèle. Un lien partagé, ou un rechargement, montre le même persona.
+ */
+export function personaDeLAdresse() {
+  const h = location.hash;
+  const i = h.indexOf('?');
+  return i < 0 ? null : new URLSearchParams(h.slice(i + 1)).get('persona') || null;
+}
+
+/** Écrit le persona choisi dans l'adresse, sans naviguer (ni hashchange ni nouvelle entrée d'historique). */
+export function ecrirePersonaDansLAdresse(id) {
+  const h = location.hash || '#/';
+  const i = h.indexOf('?');
+  const base = i < 0 ? h : h.slice(0, i);
+  const q = new URLSearchParams(i < 0 ? '' : h.slice(i + 1));
+  if (id) q.set('persona', id); else q.delete('persona');
+  const reste = q.toString();
+  const nouvelle = reste ? `${base}?${reste}` : base;
+  if (nouvelle !== location.hash) history.replaceState(history.state, '', nouvelle);
+}
+
+export const route = () => {
+  const h = sansPersona(location.hash.replace(/^#/, '') || '/');
+  const m = /^\/propositions\/(p\d+)$/.exec(h);
+  if (m) return { vue: 'revue', id: m[1] };
+  const a = /^\/anomalies(?:\?(.*))?$/.exec(h);
+  if (a) {
+    const q = new URLSearchParams(a[1] ?? '');
+    const filtres = Object.fromEntries(['gravite', 'module', 'fonctionnalite'].map((k) => [k, q.get(k) || null]));
+    if (!filtres.module) filtres.fonctionnalite = null;
+    return { vue: 'anomalies', filtres };
+  }
+  const v = /^\/modele\/([a-z]+)(\/.*|\?.*)?$/.exec(h);
+  if (v && VUES_MODELE.includes(v[1])) {
+    if (!v[2] || v[2] === '/') return { vue: v[1], element: null };
+    const element = elementDeLAdresse(`#${h}`);
+    return element ? { vue: v[1], element } : { vue: v[1], element: null, adresseInvalide: true };
+  }
+  return { vue: PAGES_SIMPLES[h] ?? 'accueil' };
+};

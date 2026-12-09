@@ -13,6 +13,9 @@ export const STATUTS = ['en attente', 'acceptée', 'refusée', 'périmée'];
 export function empreinteEspace(espace) {
   const h = createHash('sha256');
   for (const cle of [...espace.fichiers.keys()].sort()) h.update(cle).update('\0').update(JSON.stringify(espace.fichiers.get(cle))).update('\0');
+  // Fichiers illisibles (espace ouvert avec `tolerant`, studio) : leur texte compte aussi, pour qu'une réparation
+  // ou une nouvelle écriture change l'empreinte.
+  for (const cle of [...(espace.illisibles?.keys() ?? [])].sort()) h.update('illisible\0').update(cle).update('\0').update(espace.illisibles.get(cle).texte).update('\0');
   return h.digest('hex');
 }
 

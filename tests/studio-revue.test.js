@@ -129,8 +129,21 @@ describe('page de revue (sans serveur)', () => {
     ecrans: [{ module: 'reservations', fonctionnalite: 'valider', ecran: 'e', titre: PIEGE, nature: 'modification', composants: [{ nature: 'ajout', resume: PIEGE }] }],
     droits: [{ module: 'reservations', label: 'Réservations', fonctionnalites: { colonnes: [{ label: PIEGE }], lignes: [{ label: PIEGE, cases: [{ apres: true, marque: 'accorde' }] }] }, entites: [] }],
   };
-  const apercus = [{ persona: { id: 'awa', label: `Awa ${PIEGE}`, roles: ['agent'], visibles: 1 }, apercu: { horloge: '2027-01-04T08:00', caches: [PIEGE], ecrans: [{ ref: 'reservations:e', titre: PIEGE, page: PIEGE, nature: 'modification', noeuds: [{ input: { label: PIEGE, value: PIEGE } }] }] } }];
-  const html = pageDeRevue({ app: { label: PIEGE }, proposition, vues, apercus, personasSansEcran: [PIEGE], date: '2026-12-07T12:00:00.000Z' });
+  // « Ce que verra l'utilisateur » par écran (docs/conception-studio-echelle.md, décision 6) : chaque écran une fois.
+  const awa = { id: 'awa', label: `Awa ${PIEGE}`, roles: ['agent'] };
+  const apercu = {
+    horloge: '2027-01-04T08:00', touches: 4, caches: [PIEGE], personasSansEcran: [PIEGE],
+    ecrans: [{
+      ref: 'reservations:e', titre: PIEGE, page: PIEGE, nature: 'modification', vuPar: awa, aussi: ['Moussa', PIEGE],
+      noeuds: [{ 'defar-conditionne': { content: [{ 'defar-etiquette': { title: 'Description <b>gras</b> & "guillemets"', content: 'Affiché sous condition : Devis exigé' } }, { input: { label: PIEGE, value: PIEGE } }] } }],
+      conditions: [{ sorte: 'when', texte: `Affiché sous condition : ${PIEGE}`, regle: { module: 'reservations', fonctionnalite: 'f', nom: 'r', label: PIEGE, description: PIEGE } }],
+      masques: { roles: 2, condition: 1 },
+    }],
+    nonMontres: [{ ref: 'reservations:d', titre: `Fiche ${PIEGE}`, nature: 'modification', raison: `raison ${PIEGE}`, autres: ['Moussa'] }],
+    indirects: [{ cause: 'objet', texte: '1 écran affiche un objet modifié', ecrans: [{ ref: 'reservations:l', titre: `Liste ${PIEGE}`, page: 'Liste', nature: 'indirect', causes: [`objet « ${PIEGE} »`], vuPar: awa, aussi: [], noeuds: [{ input: { label: 'Salle' } }] }] }],
+    personasEnPlus: [{ persona: { id: 'moussa', label: 'Moussa', roles: [] }, ecrans: [{ ref: 'reservations:e', titre: PIEGE, page: PIEGE, nature: 'modification', html: '', noeuds: [{ input: { label: 'Pour Moussa' } }] }] }],
+  };
+  const html = pageDeRevue({ app: { label: PIEGE }, proposition, vues, apercu, date: '2026-12-07T12:00:00.000Z' });
 
   test('document complet, autonome et inerte : politique de contenu, aucun script, aucun appel réseau', () => {
     assert.match(html, /^<!doctype html>/);
@@ -146,7 +159,11 @@ describe('page de revue (sans serveur)', () => {
   });
 
   test('contenu de la revue : demande, lignes, points à trancher avec leur raison, aperçu par persona, vues métier', () => {
-    for (const t of ['Dans le périmètre de la demande', 'À trancher (2)', 'Hors de la demande', 'touche autre chose que ce que la demande vise', 'Hypothèse de l&#39;assistant', 'la demande ne le dit pas : à confirmer', 'Ce que verra l\'utilisateur', 'Vu par Awa', 'Modèle : vues métier', 'Objets gérés', 'Cycles de vie', 'Droits', 'Retours déjà reçus', 'Lecture seule', 'en revue', 'Revue demandée le']) assert.ok(html.includes(t), t);
+    for (const t of ['Dans le périmètre de la demande', 'À trancher (2)', 'Hors de la demande', 'touche autre chose que ce que la demande vise', 'Hypothèse de l&#39;assistant', 'la demande ne le dit pas : à confirmer', 'Ce que verra l\'utilisateur', 'Modèle : vues métier', 'Objets gérés', 'Cycles de vie', 'Droits', 'Retours déjà reçus', 'Lecture seule', 'en revue', 'Revue demandée le']) assert.ok(html.includes(t), t);
+    // Aperçu par écran : vu par un persona, les autres nommés ; écran sans page nommé ; indirects repliés ; persona en plus.
+    for (const t of ['Écrans modifiés (1)', 'tel que le voit Awa', 'Le voient aussi : Moussa et &lt;script&gt;', 'Écrans touchés sans page à montrer (1)', 'Raison &lt;script&gt;', 'Écrans touchés indirectement (1)', '<summary>1 écran affiche un objet modifié</summary>', 'Touché par : objet « &lt;script&gt;', 'Vu aussi par Moussa', 'Pour Moussa', '3 composants ne sont pas affichés pour ce persona : 2 réservés à un autre rôle, 1 sous condition.', 'Affiché sous condition : &lt;script&gt;', 'Personas qui ne voient aucun écran touché', '4 écrans touchés, 2 montrés une fois chacun']) assert.ok(html.includes(t), t);
+    // L'étiquette posée dans le rendu, sa description en info-bulle.
+    assert.ok(html.includes('<span class="w-etiquette" title="Description &lt;b&gt;gras&lt;/b&gt; &amp; &quot;guillemets&quot;">Affiché sous condition : Devis exigé</span>'));
     assert.ok(html.includes('Proposée par l&#39;assistant'), 'origine reprise des règles d\'interface');
   });
 
@@ -234,11 +251,16 @@ describe('API du studio : demander une revue, retours, téléchargement', () => 
     assertInerte(html);
     assert.ok(html.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'), 'demande échappée');
     assert.ok(html.includes('pour &lt;script&gt;'), 'pourquoi échappé');
-    // Aperçu pour chaque persona qui voit un écran touché : ceux que l'API d'aperçu annonce.
+    // Chaque écran touché une seule fois, vu par un persona qui le voit ; les autres personas qui le voient nommés ;
+    // les personas qui n'en voient aucun nommés (docs/conception-studio-echelle.md, décision 6).
     const apercu = await (await fetch(`${studio.base}/api/propositions/${p.id}/apercu`, { headers: h() })).json();
     const concernes = apercu.personas.filter((x) => x.visibles);
     assert.ok(concernes.length >= 2);
-    for (const x of concernes) assert.ok(html.includes(`Vu par ${x.label.replace(/'/g, '&#39;')}`), x.label);
+    const titres = [...html.matchAll(/<h4>Écran « ([^<]*) »/g)].map((m) => m[1]);
+    assert.ok(titres.length >= 1);
+    assert.equal(new Set(titres).size, titres.length, `chaque écran une seule fois : ${titres.join(', ')}`);
+    assert.doesNotMatch(html, /Vu aussi par/, 'aucun persona en plus sans demande');
+    assert.ok(html.includes('Le voient aussi'), 'les autres personas qui voient l\'écran sont nommés');
     for (const x of apercu.personas.filter((y) => !y.visibles)) assert.ok(html.includes(x.label.replace(/'/g, '&#39;')), `sans écran : ${x.label}`);
     for (const t of ['À trancher (2)', 'Hors de la demande', 'Hypothèse de l&#39;assistant', 'Modèle : vues métier', 'Motif de rejet', 'Gestion des salles']) assert.ok(html.includes(t), t);
     // La liste dit « en revue » sans changer le statut.
@@ -265,12 +287,18 @@ describe('API du studio : demander une revue, retours, téléchargement', () => 
     assert.equal(retour.revue.retours[0].auteur, 'Moussa Fall');
     assert.equal(retour.proposition.revue.retours[0].texte, 'La ligne sur les droits est à écarter.');
 
-    // Seconde demande : un autre fichier, qui reprend le retour déjà reçu.
-    r = await poster(`/api/propositions/${p.id}/revue`);
+    // Seconde demande, avec un persona en plus : un autre fichier, qui reprend le retour déjà reçu et montre tout ce
+    // que voit ce persona à la suite. Un persona en plus se demande par son identifiant.
+    assert.equal((await poster(`/api/propositions/${p.id}/revue`, { personas: 'x' })).status, 400);
+    const enPlus = concernes.at(-1);
+    r = await poster(`/api/propositions/${p.id}/revue`, { personas: [enPlus.id] });
     const j2 = await r.json();
     assert.notEqual(j2.fichier, j.fichier);
     assert.equal(j2.proposition.revue.demandes.length, 2);
-    assert.ok(readFileSync(join(dossier, '.defar/revues', j2.fichier), 'utf8').includes('La ligne sur les droits est à écarter.'));
+    const html2 = readFileSync(join(dossier, '.defar/revues', j2.fichier), 'utf8');
+    assert.ok(html2.includes('La ligne sur les droits est à écarter.'));
+    assert.ok(html2.includes(`Vu aussi par ${enPlus.label.replace(/'/g, '&#39;')}`), 'persona demandé en plus');
+    assertInerte(html2);
 
     // Toujours acceptable : la revue ne bloque rien.
     r = await poster(`/api/propositions/${p.id}/accepter`, { indices: [0, 1, 2, 3] });
@@ -442,7 +470,8 @@ test('navigateur : demander une revue, télécharger la page, enregistrer un ret
       lecteur.on('request', (q) => { if (!q.url().startsWith('file:')) requetes.push(q.url()); });
       await lecteur.goto(`file://${chemin}`);
       assert.equal(await lecteur.locator('h1').textContent(), DEMANDE);
-      assert.ok(await lecteur.locator('h3', { hasText: 'Vu par' }).count() >= 2);
+      assert.ok(await lecteur.locator('h3', { hasText: 'Écrans modifiés' }).count() === 1);
+      assert.ok(await lecteur.locator('.r-ecran', { hasText: 'tel que le voit' }).count() >= 1);
       assert.ok(await lecteur.locator('.w-ecran .w-champ').count() > 5, 'écrans rendus');
       assert.deepEqual(requetes, []);
       assert.ok(await lecteur.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `défilement horizontal à ${largeur} px`);

@@ -57,10 +57,31 @@ jobs:
       - run: npm ci
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/studio.test.js tests/studio-pages.test.js
+      # Avec les parties navigateur des autres tests du studio, sautées par le job « fabrique » (sans wf ni Chromium).
+      - run: >-
+          node --test tests/studio.test.js tests/studio-pages.test.js tests/studio-modele.test.js tests/studio-revue.test.js tests/studio-revue-brouillon.test.js
+          tests/studio-interface.test.js tests/studio-droits.test.js tests/studio-navigation.test.js tests/primitives-outillage.test.js
+          tests/assistant-capacites.test.js tests/studio-relecture-9.test.js
         env:
           DEFAR_WF: ${{ github.workspace }}/wf-clone
           DEFAR_NAVIGATEUR: obligatoire
+      # Banc du studio à l'échelle sur guichet-epreuve (docs/conception-studio-echelle.md, section 4 : chaque cible
+      # bloque à partir de son étape ; un temps, au-delà de son plafond) et signature du DOM des cinq projets de
+      # non-régression. Seul dans son étape, pour que les temps ne soient pas faussés par les autres tests ; toutes
+      # les mesures et leurs verdicts sont joints au job (fichier des temps).
+      - name: Studio à l'échelle (banc et signature du DOM)
+        run: node --test tests/studio-echelle.test.js
+        env:
+          DEFAR_WF: ${{ github.workspace }}/wf-clone
+          DEFAR_NAVIGATEUR: obligatoire
+          DEFAR_MESURES: ${{ runner.temp }}/studio-echelle/mesures.json
+      - name: Mesures du studio à l'échelle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mesures-studio-echelle
+          path: ${{ runner.temp }}/studio-echelle/mesures.json
+          if-no-files-found: warn
       # Sans copie locale de wf (ni --wf ni DEFAR_WF), la page charge wf.js et wf.css de jsdelivr
       # à la version du registre : statut 200, version de wf, composants définis, aucun échec réseau.
       - name: Studio servi par le CDN (wf à la version du registre)

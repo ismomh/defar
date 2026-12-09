@@ -8,7 +8,6 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import vm from 'node:vm';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +21,7 @@ import { capaciteActiveeParOperation, liensDActivation } from '../src/assistant/
 import { lireCatalogueDisponible } from '../src/projet.js';
 import { etatDesCapacites } from '../src/capacites.js';
 import { demarrerStudio } from '../src/studio/serveur.js';
+import * as S from '../src/studio/interface.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -325,11 +325,6 @@ describe('sortie de l\'étape 6 : le moteur simulé active planification puis pl
 
 // ---------------------------------------------------------------- studio
 
-const S = (() => {
-  const contexte = vm.createContext({});
-  vm.runInContext(readFileSync(join(racine, 'src/studio/interface.js'), 'utf8'), contexte, { filename: 'interface.js' });
-  return contexte.defarStudio;
-})();
 const json = (v) => JSON.parse(JSON.stringify(v));
 
 describe('studio : vues et opérations d\'une capacité non activée masquées', () => {

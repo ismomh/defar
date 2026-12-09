@@ -240,6 +240,8 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-sous-titre { display: flex; align-items: baseline; gap: var(--atelier-space-2); padding: 14px var(--atelier-space-3) 6px; font: var(--atelier-label); color: var(--atelier-ink-secondary); }
 .studio-sous-titre .studio-attente { font-weight: 400; color: var(--atelier-changed); }
 .studio-sous-titre .studio-attente.est-tranche { color: var(--atelier-added); }
+/* Relecture d'un brouillon entier (conception-studio-echelle.md, décision 10) : étapes en lecture, hors étapes signalés. */
+.studio-etapes-lecture { margin: 0 var(--atelier-space-3) var(--atelier-space-3); padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--atelier-space-1); overflow-wrap: anywhere; }
 .studio-ligne { display: flex; flex-direction: column; gap: 2px; padding: 10px var(--atelier-space-3); border-radius: var(--atelier-radius-lg); }
 .studio-ligne:hover { background: var(--atelier-surface-muted); }
 .studio-ligne-tete { display: flex; align-items: flex-start; gap: var(--atelier-space-3); }
@@ -269,7 +271,7 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-app .wf-tabs-head.is-segmented { background: var(--atelier-surface-control); border: 0; border-radius: 8px; }
 .studio-app .is-segmented > .wf-tab-btn { min-height: 28px; padding: 0 14px; }
 .studio-point wf-segmented { align-self: flex-start; }
-.studio-pied { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px var(--atelier-space-5); border-top: 1px solid var(--atelier-hairline); background: color-mix(in srgb, var(--atelier-bg) 96%, transparent); }
+.studio-pied { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px var(--atelier-space-5); border-top: 1px solid var(--atelier-hairline); background: var(--atelier-bg); box-shadow: 0 -12px 12px -12px color-mix(in srgb, var(--atelier-ink) 18%, transparent); }
 .studio-pied .studio-compte { flex: 1 1 auto; color: var(--atelier-ink-tertiary); }
 .studio-pied-accepter { display: flex; flex-wrap: wrap; gap: 10px; }
 .studio-revue-detail { flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: var(--atelier-space-5) 40px 40px; background: var(--atelier-surface-detail); }
@@ -283,6 +285,7 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-revue-detail wf-tabs { margin: 0; }
 .studio-revue-detail .wf-tabs-head.is-segmented { margin-bottom: 18px; }
 .studio-vu-par { display: flex; align-items: center; gap: var(--atelier-space-2) var(--atelier-space-3); flex-wrap: wrap; margin-bottom: 22px; }
+.studio-vu-par-revue { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-1) var(--atelier-space-3); margin: 0 0 var(--atelier-space-3); }
 .studio-vu-par wf-select { margin: 0; min-width: 260px; }
 .studio-vu-par .wf-field { flex-direction: row; align-items: center; gap: var(--atelier-space-2); }
 .studio-vu-par .wf-field > label { color: var(--atelier-ink-tertiary); font-weight: 400; white-space: nowrap; }
@@ -293,6 +296,10 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-fenetre wf-heading[level="3"] .wf-heading-title { font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
 .studio-fenetre { max-width: 760px; box-sizing: border-box; overflow-x: auto; padding: 22px; border-radius: var(--atelier-radius-2xl); background: var(--atelier-bg); box-shadow: 0 0 0 1px var(--atelier-hairline), var(--atelier-shadow-window); }
 .studio-fenetre a { pointer-events: none; color: inherit; }
+/* Étiquettes « Réservé à » et « Affiché sous condition » posées sur un composant de l'écran rendu (composant Etiquette :
+   un mot en label, sans fond ; le composant conditionné garde sa place, souligné d'un filet en tirets). */
+defar-etiquette { display: block; margin: 0 0 var(--atelier-space-1); font: var(--atelier-label); color: var(--atelier-ink-secondary); }
+defar-conditionne { display: flex; flex-direction: column; min-width: 0; padding-left: var(--atelier-space-2); border-left: 2px dashed var(--atelier-control-border); }
 .studio-vues > * + * { margin-top: var(--atelier-space-4); }
 .studio-technique { margin-top: var(--atelier-space-1); color: var(--atelier-ink-secondary); font-size: 12px; }
 .studio-technique summary { cursor: pointer; width: fit-content; }
@@ -310,6 +317,17 @@ wf-table .studio-technique { margin-top: 0; }
 .studio-marque-suppression { --studio-marque: var(--atelier-removed); }
 .studio-marque-suppression > .wf-marker-wrap { outline-style: dashed; opacity: 0.75; }
 .studio-legende { border-bottom: 3px solid var(--studio-marque); padding: 0 2px; }
+/* Légende des conditions d'un écran rendu (« Réservé à », « Affiché sous condition »), liée aux fiches. */
+.studio-conditions { margin: var(--atelier-space-2) 0 0; padding-left: var(--atelier-space-5); font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
+.studio-conditions a { color: var(--atelier-accent-ink); }
+/* Revue : écrans touchés indirectement, repliés par cause, chacun rendu quand on le déplie. */
+.studio-indirects { display: flex; flex-direction: column; gap: var(--atelier-space-2); margin-top: var(--atelier-space-4); }
+.studio-groupe-indirect > summary, .studio-ecran-indirect > summary { cursor: pointer; }
+.studio-groupe-indirect > summary { font: var(--atelier-body-strong); }
+.studio-groupe-indirect > .studio-ecrans-indirects { display: flex; flex-direction: column; gap: var(--atelier-space-1); margin: var(--atelier-space-2) 0 0 var(--atelier-space-4); }
+.studio-ecran-indirect > summary { font: var(--atelier-body); }
+.studio-ecran-indirect > [data-rendu-indirect] { margin: var(--atelier-space-2) 0 var(--atelier-space-3); }
+.studio-non-montres { margin: var(--atelier-space-3) 0; padding-left: var(--atelier-space-5); }
 .studio-case-changee strong { color: var(--atelier-ink); }
 .studio-annulee { color: var(--atelier-ink-secondary); text-decoration: line-through; }
 [data-vue-ecran] wf-device { display: block; margin: var(--atelier-space-2) 0; }
@@ -401,6 +419,78 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-vues > wf-card, .studio-droits-entite { display: block; min-width: 0; }
 .studio-vues wf-flow, .studio-droits-entite wf-table, [data-matrice-modele], [data-transitions] { position: relative; display: block; max-width: 100%; overflow-x: auto; }
 
+/* ---- Modèle en liste et fiche (docs/conception-studio-echelle.md, décisions 2 à 4) ------------------------
+   Colonne d'objet groupée par module (composant « Liste groupée ») qui défile dans son cadre, fiche dans un détail
+   collant : sur grand écran, la page ne dépasse pas la hauteur de la fenêtre, quelle que soit la taille du modèle. */
+.studio-colonne-objets .studio-revue-entete { gap: var(--atelier-space-2); padding-bottom: var(--atelier-space-3); }
+.studio-colonne-objets .studio-revue-entete p { margin: 0; }
+.studio-colonne-objets .studio-revue-corps { gap: 0; padding: var(--atelier-space-2) var(--atelier-space-3) var(--atelier-space-4); }
+.studio-filtre { margin: 0; }
+.studio-filtre .wf-label, .studio-recherche .wf-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.studio-filtre .wf-field, .studio-recherche .wf-field { margin: 0; }
+wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
+.studio-groupe > .wf-accordion { border: 0; box-shadow: none; background: transparent; border-radius: var(--atelier-radius-md); }
+.studio-groupe > .wf-accordion > summary { padding: var(--atelier-space-2) var(--atelier-space-3); font: var(--atelier-label); color: var(--atelier-ink); border-radius: var(--atelier-radius-md); }
+.studio-groupe > .wf-accordion > summary:hover { background: var(--atelier-surface-muted); }
+.studio-groupe .wf-accordion-sub { color: var(--atelier-ink-secondary); }
+.studio-groupe .wf-accordion-body { padding: 0 0 var(--atelier-space-2); }
+.studio-liste.studio-liste-objets { border: 0; border-radius: 0; background: transparent; overflow: visible; gap: 1px; }
+.studio-liste.studio-liste-objets > * + * { border-top: 0; }
+.studio-liste-objets .studio-sous-titre { padding: 10px var(--atelier-space-3) 4px; }
+.studio-ligne-objet { display: flex; flex-direction: column; gap: 1px; padding: 7px var(--atelier-space-3) 7px var(--atelier-space-5); border-radius: var(--atelier-radius-md); color: var(--atelier-ink) !important; text-decoration: none; }
+.studio-ligne-objet:hover { background: var(--atelier-surface-muted); }
+.studio-ligne-objet strong { font-weight: 500; overflow-wrap: anywhere; }
+.studio-ligne-objet.est-actif { background: var(--atelier-surface-active); }
+.studio-ligne-objet.est-actif .studio-petit { color: var(--atelier-ink-tertiary); }
+.studio-ligne-objet[hidden], .studio-sous-titre[hidden], wf-accordion.studio-groupe[hidden], .studio-recherche-resultats[hidden] { display: none !important; }
+.studio-fiche-modele h3 { margin: var(--atelier-space-5) 0 var(--atelier-space-2); font: var(--atelier-label); }
+.studio-fiche-modele .studio-fiche > * + * { margin-top: var(--atelier-space-3); }
+.studio-fiche-modele wf-table, .studio-fiche-modele wf-flow { position: relative; display: block; max-width: 100%; overflow-x: auto; }
+.studio-liens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.studio-liens > li { line-height: 1.6; }
+.studio-liens > li > .studio-proposer { margin-left: var(--atelier-space-2); vertical-align: middle; }
+.studio-liens .studio-phrase { margin: 2px 0 0; }
+.studio-utilise { margin-top: var(--atelier-space-5); padding-top: var(--atelier-space-3); border-top: 1px solid var(--atelier-hairline-soft); }
+.studio-utilise h3 { margin-top: 0; }
+.studio-utilise h4 { margin: var(--atelier-space-3) 0 var(--atelier-space-1); font: var(--atelier-caption); font-weight: 600; color: var(--atelier-ink-secondary); }
+.studio-utilise ul { margin: 0; padding-left: var(--atelier-space-4); display: flex; flex-direction: column; gap: 3px; }
+.studio-definitions { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--atelier-space-4); margin: 0; }
+.studio-definitions dt { color: var(--atelier-ink-secondary); }
+.studio-definitions dd { margin: 0; }
+.studio-filtres { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--atelier-space-2) var(--atelier-space-4); margin-bottom: var(--atelier-space-2); }
+.studio-filtres wf-select { margin: 0; min-width: 200px; }
+@media (min-width: 901px) {
+  .studio-modele-liste { flex-wrap: nowrap; align-items: flex-start; }
+  .studio-modele-liste > .studio-revue-lignes { flex: 0 0 var(--atelier-size-column); position: sticky; top: var(--atelier-size-header); height: calc(100vh - var(--atelier-size-header)); box-sizing: border-box; }
+  .studio-modele-liste > .studio-revue-lignes > .studio-revue-corps { min-height: 0; overflow-y: auto; }
+  .studio-modele-liste > .studio-revue-detail { position: sticky; top: var(--atelier-size-header); height: calc(100vh - var(--atelier-size-header)); overflow-y: auto; }
+}
+@media (max-width: 900px) {
+  .studio-modele-liste > .studio-revue-lignes { flex: 1 1 100%; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--atelier-hairline); }
+  .studio-modele-liste > .studio-revue-lignes > .studio-revue-corps { min-height: 0; overflow-y: auto; }
+}
+
+/* ---- Recherche dans la barre du haut (composant « Recherche ») ------------------------------------------ */
+.studio-recherche { flex: 0 1 300px; min-width: 180px; }
+.studio-recherche wf-input { margin: 0; }
+.studio-recherche .wf-control { min-height: 30px; }
+.studio-recherche-resultats { position: fixed; z-index: 9; box-sizing: border-box; max-height: min(70vh, 560px); overflow-y: auto; padding: var(--atelier-space-2) 0; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); box-shadow: var(--atelier-shadow-window); }
+.studio-recherche-resultats > p { margin: 0; padding: var(--atelier-space-1) var(--atelier-space-4) var(--atelier-space-2); }
+.studio-recherche-groupe h2 { margin: var(--atelier-space-2) 0 2px; padding: 0 var(--atelier-space-4); font: var(--atelier-caption); font-weight: 600; color: var(--atelier-ink-secondary); }
+.studio-recherche-groupe ul { list-style: none; margin: 0; padding: 0 var(--atelier-space-2); }
+.studio-recherche-groupe a, .studio-recherche-sans-vue { display: flex; flex-direction: column; gap: 1px; padding: 6px var(--atelier-space-2); border-radius: var(--atelier-radius-md); color: var(--atelier-ink) !important; text-decoration: none; }
+.studio-recherche-groupe a:hover, .studio-recherche-groupe a:focus-visible { background: var(--atelier-surface-muted); }
+.studio-recherche-groupe a.est-premier { background: var(--atelier-surface-active); }
+.studio-recherche-groupe a.est-premier .studio-petit { color: var(--atelier-ink-tertiary); }
+.studio-recherche-groupe strong { font-weight: 500; }
+.studio-recherche-sans-vue { color: var(--atelier-ink-secondary) !important; }
+.studio-lien-bouton { border: 0; padding: 6px var(--atelier-space-2); background: none; color: var(--atelier-accent-ink, var(--atelier-accent)); font: var(--atelier-caption); text-align: left; cursor: pointer; border-radius: var(--atelier-radius-md); text-decoration: underline; }
+.studio-lien-bouton:hover, .studio-lien-bouton:focus-visible { background: var(--atelier-surface-muted); }
+.studio-recherche-sortes { margin: 0; padding: 0 var(--atelier-space-2); }
+@media (max-width: 720px) {
+  .studio-recherche { flex: 1 1 100%; order: 5; }
+}
+
 /* ---- Brouillon ----------------------------------------------------------------------------------------- */
 .studio-confirmation { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: var(--atelier-space-3) 0 var(--atelier-space-4); padding: var(--atelier-space-3) 14px; border-radius: 10px; background: var(--atelier-changed-soft); color: var(--atelier-changed-ink); }
 .studio-confirmation > span { flex: 1 1 260px; }
@@ -408,6 +498,42 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-resumes-etape { margin: var(--atelier-space-1) 0; }
 .studio-resumes-etape > div::before { content: '• '; }
 .studio-resumes-etape > div + div { margin-top: 2px; }
+
+/* ---- Droits : matrice des rôles applicatifs, un module déplié à la fois (décision 8) ----------------------- */
+.studio-matrice { display: flex; flex-direction: column; border-top: 1px solid var(--atelier-hairline); margin-top: var(--atelier-space-3); }
+.studio-matrice-module { border-bottom: 1px solid var(--atelier-hairline); }
+.studio-matrice-bascule { display: flex; align-items: baseline; gap: var(--atelier-space-2); width: 100%; min-height: var(--atelier-size-control); padding: var(--atelier-space-2) var(--atelier-space-1); border: 0; background: none; color: var(--atelier-ink); font: inherit; text-align: left; cursor: pointer; border-radius: var(--atelier-radius-md); }
+.studio-matrice-bascule:hover { background: var(--atelier-surface-muted); }
+.studio-matrice-bascule strong { font-weight: 500; }
+.studio-matrice-chevron::before { content: '▸'; display: inline-block; width: 1em; color: var(--atelier-ink-tertiary); }
+.studio-matrice-bascule[aria-expanded="true"] .studio-matrice-chevron::before { content: '▾'; }
+.studio-matrice-corps { padding: 0 0 var(--atelier-space-3); }
+.studio-matrice-corps .wf-table th:first-child, .studio-matrice-corps .wf-table td:first-child { position: sticky; left: 0; background: var(--atelier-surface-detail); z-index: 1; min-width: 160px; }
+.studio-matrice-corps .wf-table th, .studio-matrice-corps .wf-table td { vertical-align: top; }
+.studio-colonne-role + .studio-colonne-role { margin-top: var(--atelier-space-3); }
+/* Téléphone : la première colonne collée est bornée (un tiers de l'écran, mots coupés), les colonnes des rôles
+   gardent une largeur lisible ; la table défile en largeur dans son cadre (relecture de l'étape 5). */
+@media (max-width: 600px) {
+  .studio-matrice-corps .wf-table th:first-child, .studio-matrice-corps .wf-table td:first-child { min-width: 0; width: 34vw; max-width: 34vw; overflow-wrap: anywhere; hyphens: auto; }
+  .studio-matrice-corps .wf-table th:not(:first-child), .studio-matrice-corps .wf-table td:not(:first-child) { min-width: 128px; }
+}
+
+/* ---- Structures : composant « Arbre » (colonne d'objet en retrait selon la profondeur) ------------------- */
+.studio-ligne-objet[data-profondeur] { padding-left: calc(var(--atelier-space-5) + var(--profondeur, 0) * 14px); position: relative; }
+.studio-ligne-objet[data-profondeur]:not([data-profondeur="0"])::before { content: ''; position: absolute; left: calc(var(--atelier-space-5) + var(--profondeur, 0) * 14px - 9px); top: 6px; bottom: 6px; border-left: 1px solid var(--atelier-hairline); }
+
+/* ---- « Voir en tant que » : la personne, sa structure, la portée de chacun de ses rôles --------------------- */
+.studio-personne { border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-md); padding: var(--atelier-space-3) var(--atelier-space-4); margin: 0 0 22px; background: var(--atelier-surface-muted); }
+.studio-personne > p { margin: 0 0 var(--atelier-space-2); }
+.studio-personne-roles { list-style: none; margin: 0; padding: 0; }
+.studio-personne-roles > li + li { margin-top: var(--atelier-space-2); }
+.studio-personne-roles .studio-liens { margin: 2px 0 0; }
+.studio-personne [data-ecarte] > a { text-decoration: line-through; }
+.studio-cherche-persona { margin: 0; min-width: 220px; }
+
+/* ---- Chemin du cloisonnement d'une entité ------------------------------------------------------------------ */
+.studio-chemin { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--atelier-space-1) var(--atelier-space-2); list-style: none; margin: 0 0 var(--atelier-space-3); padding: 0; }
+.studio-chemin > li + li::before { content: '›'; margin-right: var(--atelier-space-2); color: var(--atelier-ink-tertiary); }
 
 /* ---- Écran étroit (téléphone) : le menu reste un rail d'icônes à gauche, replié par défaut ---------------- */
 @media (max-width: 900px) {

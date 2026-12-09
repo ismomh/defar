@@ -158,14 +158,8 @@ export function revenirAEtape(dossierProjet, numero, { catalogue } = {}) {
   // Ce que le retour écarte sans que ce soit une étape (fichier du brouillon modifié à la main depuis l'étape
   // courante) : il n'a pas de proposition à remettre en attente, ses résumés sont gardés dans la trace du retour.
   const courante = etapeCourante(fiche);
-  const empreinteCourante = courante ? actives.find((e) => e.numero === courante).empreinte : fiche.base;
-  const travail = ouvrirEspace(copie, { catalogue });
-  let horsEtapes = [];
-  if (empreinteCourante && empreinteEspace(travail) !== empreinteCourante) {
-    const reference = dossierEtape(dossierProjet, courante);
-    horsEtapes = existsSync(reference) ? comparer(ouvrirEspace(reference, { catalogue }), travail).map((c) => c.resume) : ['modifications hors des étapes (non détaillées)'];
-    if (!horsEtapes.length) horsEtapes = ['modifications hors des étapes (non détaillées)'];
-  }
+  const ecart = ecartHorsEtapes(dossierProjet, fiche, { catalogue });
+  const horsEtapes = !ecart ? [] : ecart.changements?.length ? ecart.changements.map((c) => c.resume) : [HORS_ETAPES_NON_DETAILLEES];
   renameSync(copie, retiree);
   renameSync(preparee, copie);
   rmSync(retiree, { recursive: true, force: true });
@@ -190,6 +184,48 @@ function archiver(dossierProjet, fiche) {
   const corbeille = `${racine}-${fiche.id}-retire`;
   renameSync(racine, corbeille);
   rmSync(corbeille, { recursive: true, force: true });
+}
+
+const HORS_ETAPES_NON_DETAILLEES = 'modifications hors des étapes (non détaillées)';
+
+/**
+ * Changements faits dans la copie de travail hors des étapes (fichier du brouillon modifié à la main depuis la
+ * dernière étape active, ou depuis l'ouverture) : null si la copie est dans l'état gardé après l'étape courante ;
+ * sinon { etape, changements } (changements de la comparaison entre l'état gardé de cette étape et la copie), ou
+ * { etape, changements: null } quand cet état n'a pas été gardé (brouillon ouvert avant l'enregistrement des étapes) ;
+ * `avant` : l'espace de cet état gardé.
+ * La revue d'un brouillon les signale (docs/conception-studio-echelle.md, section 8), un retour en arrière les écarte.
+ */
+export function ecartHorsEtapes(dossierProjet, fiche = brouillonOuvert(dossierProjet), { catalogue } = {}) {
+  if (!fiche) return null;
+  const courante = etapeCourante(fiche);
+  const empreinteCourante = courante ? etapesActives(fiche).find((e) => e.numero === courante)?.empreinte : fiche.base;
+  const travail = ouvrirEspace(chemins(dossierProjet).copie, { catalogue });
+  if (!empreinteCourante || empreinteEspace(travail) === empreinteCourante) return null;
+  const reference = dossierEtape(dossierProjet, courante);
+  if (!existsSync(reference)) return { etape: courante, changements: null };
+  const avant = ouvrirEspace(reference, { catalogue });
+  return { etape: courante, changements: comparer(avant, travail), avant };
+}
+
+/** États gardés avant et après une étape (celle dont elle part, puis elle) : { avant, apres }, ou null s'ils manquent. */
+export function etatsDeLEtape(dossierProjet, etape, { catalogue } = {}) {
+  const depart = dossierEtape(dossierProjet, etape.precedente ?? etape.numero - 1);
+  const arrivee = dossierEtape(dossierProjet, etape.numero);
+  if (!existsSync(depart) || !existsSync(arrivee)) return null;
+  return { avant: ouvrirEspace(depart, { catalogue }), apres: ouvrirEspace(arrivee, { catalogue }) };
+}
+
+/**
+ * Note une demande de revue du brouillon ouvert (page exportée, docs/conception-studio-echelle.md, décision 10) :
+ * { date, fichier } ajouté à `revues` dans sa fiche. Rend la fiche.
+ */
+export function noterRevueBrouillon(dossierProjet, { date, fichier }) {
+  const fiche = brouillonOuvert(dossierProjet);
+  if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
+  fiche.revues = [...(fiche.revues ?? []), { date, fichier }];
+  ecrireJson(chemins(dossierProjet).meta, fiche);
+  return fiche;
 }
 
 /** Changements du brouillon par rapport au projet, résumés par la plateforme. */

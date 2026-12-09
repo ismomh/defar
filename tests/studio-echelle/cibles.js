@@ -7,25 +7,38 @@
 //   - un temps ne bloque qu'au-delà de son plafond (trois fois la cible, décision 1) ;
 //   - une mesure absente (null : la route ou le geste n'existe pas encore) bloque si elle manque encore à
 //     l'étape de sa cible.
+// Les temps ne se jugent que dans le job « Studio dans un navigateur », où le banc tourne seul dans son étape
+// (`temps: true`) ; dans `npm test`, joué en parallèle des autres fichiers, ils sont consignés sans bloquer.
 // Les invariants (`invariant: true`) tiennent déjà : ils bloquent dès l'étape 1.
 
-/** Dernière étape réalisée du chantier 14. */
-export const ETAPE = 1;
+/** Dernière étape réalisée du chantier 14 (étape 9, documents : le chantier est réalisé). */
+export const ETAPE = 9;
 
-const KO = 1024;
+// Les tailles de la conception sont en Ko de 1 000 octets (20,7 Ko pour 20 692 octets de /api/projet).
+const KO = 1000;
 const MODELE = ['objets', 'cycles', 'ecrans', 'droits'];
 /** Vues dont la hauteur est bornée (toutes, sauf la revue, qui a sa cible propre). */
-const VUES_HAUTEUR = ['accueil', 'besoin', 'anomalies', 'objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'assistant', 'propositions', 'brouillon', 'nouvelle'];
-const etapeVue = (v) => (v === 'droits' ? 5 : 4);
+const VUES_HAUTEUR = ['accueil', 'besoin', 'anomalies', 'objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'structures', 'assistant', 'propositions', 'brouillon', 'nouvelle'];
+const etapeVue = (v) => (['droits', 'parametres', 'structures'].includes(v) ? 5 : 4);
 
 export const CIBLES = [
   // ---- Serveur (étape 2)
   { cle: 'api.projet.octets', libelle: 'GET /api/projet, taille', unite: 'octets', cible: 5 * KO, bloqueDes: 2 },
   { cle: 'api.projet.ms', libelle: 'GET /api/projet, appels suivants', unite: 'ms', cible: 30, plafond: 90, bloqueDes: 2 },
   { cle: 'api.index.octets', libelle: 'Index du modèle, taille', unite: 'octets', cible: 24 * KO, bloqueDes: 2 },
-  { cle: 'api.fiche.octets', libelle: 'Fiche d\'un élément, la plus lourde (cible revue à la fin de l\'étape 2)', unite: 'octets', cible: 8 * KO, bloqueDes: 2 },
+  // Cible revue à la fin de l'étape 2 sur la fiche servie (8 Ko sur maquette) : « Utilisé par » porte tous les
+  // éléments qui citent ; rh-socle:Agent (entité du catalogue, 33 entités qui la visent, 33 écrans, 88 lignes)
+  // pèse 19,9 Ko, guichet:FicheAgent 12,6 Ko. Cible de 22 Ko, celle des droits d'un module, soit 10 % de marge.
+  { cle: 'api.fiche.octets', libelle: 'Fiche d\'un élément, la plus lourde (cible revue à l\'étape 2)', unite: 'octets', cible: 22 * KO, bloqueDes: 2 },
   { cle: 'api.droitsModule.octets', libelle: 'Droits d\'un module, le plus gros', unite: 'octets', cible: 22 * KO, bloqueDes: 2 },
-  { cle: 'apercu.ms', libelle: 'Aperçu d\'un écran, hors cache (médiane)', unite: 'ms', cible: 120, plafond: 360, bloqueDes: 2 },
+  { cle: 'apercu.ms', libelle: 'Aperçu d\'un écran, hors cache, état du modèle déjà chargé (médiane)', unite: 'ms', cible: 120, plafond: 360, bloqueDes: 2 },
+  // Relecture des étapes 2 et 3 : le premier aperçu après une écriture est celui que paie l'analyste à chaque
+  // changement du modèle ; même cible que l'aperçu (la section 4 ne distingue pas). La page relit /api/projet
+  // d'abord, comme sur l'événement du flux. Ce premier appel refait l'analyse : il n'a pas de cible dans la
+  // section 4 (30 ms vaut pour les appels suivants) ; cible motivée de 150 ms, soumise à Ismaël : validation seule
+  // 78-97 ms et espace relu 25 ms (sections 4 et 6), soit environ 125 ms.
+  { cle: 'apercu.apresEcriture.ms', libelle: 'Premier aperçu d\'un écran après une écriture (médiane de 3)', unite: 'ms', cible: 120, plafond: 360, bloqueDes: 2 },
+  { cle: 'api.projet.apresEcriture.ms', libelle: 'GET /api/projet, premier appel après une écriture (médiane de 3)', unite: 'ms', cible: 150, plafond: 450, bloqueDes: 2 },
   // ---- Groupe « Modèle » (étape 4 ; Droits : étape 5)
   ...MODELE.map((v) => ({ cle: `vue.${v}.ms`, libelle: `Entrée dans la vue ${v}`, unite: 'ms', cible: 150, plafond: 450, bloqueDes: etapeVue(v) })),
   ...MODELE.map((v) => ({ cle: `vue.${v}.noeuds`, libelle: `Nœuds DOM, vue ${v}`, unite: 'nœuds', cible: 1300, bloqueDes: etapeVue(v) })),
@@ -51,25 +64,29 @@ export const CIBLES = [
   ...VUES_HAUTEUR.map((v) => ({ cle: `vue.${v}.debordement1360`, libelle: `Défilement horizontal à 1360 px, vue ${v}`, unite: 'px', cible: 0, bloqueDes: 1, invariant: true })),
   ...VUES_HAUTEUR.map((v) => ({ cle: `vue.${v}.debordement390`, libelle: `Défilement horizontal à 390 px, vue ${v}`, unite: 'px', cible: 0, bloqueDes: 1, invariant: true })),
   { cle: 'page.erreurs', libelle: 'Erreurs de la page (console, exceptions) pendant le banc', unite: 'erreurs', cible: 0, bloqueDes: 1, invariant: true },
+  // « Ce qui tient déjà, et doit tenir » (section 4), gardé depuis la relecture des étapes 2 et 3.
+  { cle: 'vue.besoin.ms', libelle: 'Entrée dans la vue Besoin', unite: 'ms', cible: 210, plafond: 630, bloqueDes: 1, invariant: true },
+  { cle: 'scenarios.jouer.ms', libelle: 'Scénarios joués depuis le studio (POST /api/scenarios/jouer, tous)', unite: 'ms', cible: 1400, plafond: 4200, bloqueDes: 1, invariant: true },
+  { cle: 'page.tas.octets', libelle: 'Tas JavaScript de la page après le tour des vues (ramasse-miettes forcé)', unite: 'octets', cible: 10 * KO * KO, bloqueDes: 1, invariant: true },
 ];
 
 /**
  * Verdict de chaque cible pour des mesures données, à l'étape `etape` :
  * { cle, libelle, unite, valeur, cible, limite, bloqueDes, etat: 'tient' | 'au-delà de la cible' | 'dépasse' |
- *   'non mesurée', bloquant }. `bloquant` est vrai quand la cible bloque à cette étape et que la mesure dépasse
+ *   'non mesurée', actif (la cible est jugée), bloquant }. `bloquant` est vrai quand la cible bloque à cette étape et que la mesure dépasse
  * la limite (le plafond pour un temps, la cible sinon) ou manque.
  * Seules les cibles dont la clé est dans `mesures` sont jugées : un banc partiel (sans navigateur) ne juge
- * que ce qu'il a mesuré.
+ * que ce qu'il a mesuré. `temps: false` : les temps sont consignés sans bloquer.
  */
-export function evaluerCibles(mesures, etape = ETAPE) {
+export function evaluerCibles(mesures, etape = ETAPE, { temps = true } = {}) {
   return CIBLES.filter((c) => c.cle in mesures).map((c) => {
     const valeur = mesures[c.cle];
     const limite = c.plafond ?? c.cible;
     const etat = valeur === null || valeur === undefined ? 'non mesurée'
       : valeur <= c.cible ? 'tient'
         : valeur <= limite ? 'au-delà de la cible' : 'dépasse';
-    const actif = etape >= c.bloqueDes;
-    return { ...c, valeur: valeur ?? null, limite, etat, bloquant: actif && (etat === 'dépasse' || etat === 'non mesurée') };
+    const actif = etape >= c.bloqueDes && (temps || c.unite !== 'ms');
+    return { ...c, valeur: valeur ?? null, limite, etat, actif, bloquant: actif && (etat === 'dépasse' || etat === 'non mesurée') };
   });
 }
 
@@ -77,10 +94,10 @@ const nombre = (x) => (typeof x === 'number' ? (Number.isInteger(x) ? x.toLocale
 
 /** Tableau lisible des verdicts (sortie du banc et diagnostic des tests). */
 export function tableauCibles(verdicts, etape = ETAPE) {
-  const lignes = [`Cibles du studio à l'échelle, étape ${etape} (docs/conception-studio-echelle.md, section 4)`];
+  const lignes = [`Cibles du studio à l'échelle, étape ${etape} (docs/conception-studio-echelle.md, section 4) ; ✓ jugée et tenue, ✗ bloquante, · consignée`];
   for (const v of verdicts) {
     const seuil = v.plafond ? `${nombre(v.cible)} (plafond ${nombre(v.plafond)})` : nombre(v.cible);
-    lignes.push(`${v.bloquant ? '✗' : etape >= v.bloqueDes ? '✓' : '·'} ${v.libelle} : ${nombre(v.valeur)} ${v.unite} ; cible ${seuil} ; ${v.etat} ; bloque dès l'étape ${v.bloqueDes}`);
+    lignes.push(`${v.bloquant ? '✗' : v.actif ? '✓' : '·'} ${v.libelle} : ${nombre(v.valeur)} ${v.unite} ; cible ${seuil} ; ${v.etat} ; bloque dès l'étape ${v.bloqueDes}`);
   }
   return lignes.join('\n');
 }

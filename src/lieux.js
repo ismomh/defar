@@ -69,7 +69,7 @@ const derniere = (chemin) => chemin.split('/').at(-1);
 /** Lecture des libellés du modèle à partir de lire(fichier). */
 export function libelles(lire = () => undefined) {
   const domaine = (module) => lire(`modules/${module}/domain.json`);
-  const separer = (module, ref) => (ref.includes(':') ? ref.split(':') : [module, ref]);
+  const separer = (module, ref) => (typeof ref === 'string' && ref.includes(':') ? ref.split(':') : [module, ref]);
   const definitionEntite = (module, nom) => {
     const [m, n] = separer(module, nom);
     return { module: m, nom: n, def: domaine(m)?.entities?.[n] };

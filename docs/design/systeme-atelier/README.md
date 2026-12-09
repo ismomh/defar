@@ -60,7 +60,8 @@ Le bouton noir `primary` est réservé aux actions de la barre du haut et aux co
 - Barre du haut de 52 px : fil d'Ariane à gauche, puis l'état du modèle (pastille `status-ok` et mot), « Essayer » (secondaire) et l'action de la page (`primary`).
 - Menu latéral de 216 px, **repliable** à 60 px (icônes seules, nom au survol, `aria-label` et `title`, état mémorisé, raccourci ⌘\). Trois groupes : Projet, Modèle, Travail. Une pastille `accent` signale une proposition en attente quand le menu est replié.
 - Objet ouvert : une colonne de 400 px (`size-column`) avec sa barre d'action collée en bas, puis la zone de détail sur `surface-detail`.
-- Sous 900 px de large, le menu se replie de lui-même ; sous 600 px, les colonnes s'empilent.
+- Groupe « Modèle » (studio à l'échelle, [`conception-studio-echelle.md`](../../conception-studio-echelle.md), décision 2) : la colonne d'objet est une Liste groupée qui défile dans son cadre, la fiche d'un seul élément est un détail collant ; aucune vue ne dessine tous les éléments du projet, et la page tient en trois écrans de haut au plus.
+- Sous 900 px de large, le menu se replie de lui-même, et la colonne d'objet et la fiche s'empilent (la fiche choisie est amenée sous l'en-tête) ; sous 600 px, toutes les colonnes s'empilent et la première colonne d'une matrice est bornée.
 
 ## Iconographie
 
@@ -80,6 +81,8 @@ Icônes au trait, dessinées pour le studio : grille de 24, trait de 1,6, extré
 | Brouillon | `M6 4v16M18 8v3a4 4 0 0 1-4 4H6M18 4v.01` |
 | Replier le panneau | `M4 5h16v14H4zM9.5 5v14` |
 
+Les entrées ajoutées depuis au groupe « Modèle » prennent leur icône au registre de wf, au même trait : Automatismes `clock`, Paramètres `settings`, Structures `building`. Le champ de recherche de la barre du haut est un `wf-input` de type `search`, avec sa loupe.
+
 ## Composants
 
 | Composant | Rôle |
@@ -93,6 +96,9 @@ Icônes au trait, dessinées pour le studio : grille de 24, trait de 1,6, extré
 | Etiquette | Mot d'état coloré : Ajouté, Modifié, Hypothèse, Hors demande, Confirmée, Rejetée. |
 | Saisie | Zone de saisie de l'assistant avec mode et cible. |
 | Frise | Étapes d'un brouillon, retour à une étape. |
+| Recherche | Champ de la barre du haut (touche « / ») qui cherche dans tout le modèle ; résultats groupés par sorte, six au plus par sorte avec « et N autres : les voir » (recherche restreinte à la sorte), parcourus aux flèches ; Entrée ouvre le premier résultat affiché. |
+| ListeGroupee | Colonne d'objet du groupe « Modèle » : éléments groupés par module, repliables avec leur nombre, filtre de la colonne, défilement dans son cadre. |
+| Arbre | Colonne d'objet de la vue « Structures » : une Liste groupée par racine, chaque structure sous son parent en retrait selon sa profondeur, la profondeur répétée en clair dans le détail. |
 
 ## Accessibilité
 

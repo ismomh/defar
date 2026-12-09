@@ -95,6 +95,26 @@ const PROPRIETES_ETAPE = {
 };
 
 /**
+ * Filtre de droits en clair : la règle par son libellé ; une règle de la plateforme sans libellé (currentUser)
+ * par la description du filtre, s'il en a une ; jamais la clé technique quand mieux existe.
+ */
+function filtreEnClair(L, module, f) {
+  if (f.rule === 'expr') return typeof f.description === 'string' && f.description ? `filtrées (${f.description})` : 'filtrées par une expression';
+  const nom = String(f.rule);
+  const label = L.regle(module, nom);
+  if (label === nom && typeof f.description === 'string' && f.description) return `filtrées (${f.description})`;
+  return `filtrées par la règle ${guillemets(label)}`;
+}
+
+/** Un filtre dans « filtre : « A » → « B » » : la règle par son libellé, à défaut la description ; sinon tel quel (« filtre modifié »). */
+function filtreLisible(L, module, f) {
+  const nom = String(f.rule);
+  const label = f.rule === 'expr' ? nom : L.regle(module, nom);
+  if (label !== nom) return label;
+  return typeof f.description === 'string' && f.description ? f.description : f;
+}
+
+/**
  * Droits d'un rôle sur une entité en clair : « lecture et écriture (création, modification, suppression) »,
  * « lecture et écriture, sans suppression », exceptions par attribut et filtre.
  */
@@ -108,7 +128,7 @@ function decrireDroits(L, module, entite, d) {
   }
   const exceptions = Object.entries(d.attributes ?? {}).map(([a, n]) => `${L.membre(module, entite, a)} : ${ACCES[n] ?? n}`);
   if (exceptions.length) texte += `, sauf ${exceptions.join(', ')}`;
-  if (d.filter) texte += `, filtrées par ${d.filter.rule === 'expr' ? 'une expression' : `la règle ${guillemets(d.filter.rule)}`}`;
+  if (d.filter) texte += `, ${filtreEnClair(L, module, d.filter)}`;
   return texte;
 }
 
@@ -468,7 +488,7 @@ const COMPARATEURS = {
             const [dx, dy] = [detail(x), detail(y)];
             const resume = dx.access !== dy.access
               ? `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))} : ${decrireDroits(L, module, e, dx)} → ${decrireDroits(L, module, e, dy)}.`
-              : `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))}${deuxPoints(phrasesProprietes(PROPRIETES_DROITS, dx, dy, { ignorer: ['access'] }))}.`;
+              : `Droits du rôle ${guillemets(libelle)} sur ${guillemets(L.entite(module, e))}${deuxPoints(phrasesProprietes(PROPRIETES_DROITS, dx, dy, { ignorer: ['access'], lisible: (k, v) => (k === 'filter' && v && typeof v === 'object' ? filtreLisible(L, module, v) : v) }))}.`;
             emettre({ nature: 'modification', chemin: pointeur('roles', nom, 'entities', e), resume, technique: technique(x, y, 'roles', nom, 'entities', e) });
           },
         });
@@ -1238,13 +1258,28 @@ export function marquesEcran(apres, fichier, docAvant, docApres) {
  * retiré en cascade) est nommé par son libellé de l'espace « avant ».
  */
 function libellesAvecRepli(apres, avant) {
-  const L = libelles(lecteurEspace(apres));
-  const Lavant = libelles(lecteurEspace(avant));
+  // Libellés lus aussi dans le catalogue : une relation vers rh-socle:Agent se dit « vers « Agent » ».
+  const L = libelles(lecteurAvecCatalogue(apres));
+  const Lavant = libelles(lecteurAvecCatalogue(avant));
   const existe = (espace, module, nom) => {
     const [m, n] = nom.includes(':') ? nom.split(':') : [module, nom];
     return Boolean(espace.fichiers.get(`modules/${m}/settings.json`)?.settings?.[n]);
   };
-  return { ...L, parametre: (module, nom) => (existe(apres, module, nom) || !existe(avant, module, nom) ? L.parametre(module, nom) : Lavant.parametre(module, nom)) };
+  // Un élément qui n'existe plus après (renommé ou retiré) garde le libellé qu'il avait avant : « entité cible :
+  // « Fiche agent » → « Dossier agent » », jamais son nom technique d'un côté et son libellé de l'autre.
+  const repli = (f) => (module, nom, ...r) => {
+    const x = L[f](module, nom, ...r);
+    return x === nom ? Lavant[f](module, nom, ...r) : x;
+  };
+  return {
+    ...L,
+    entite: repli('entite'), role: repli('role'), regle: repli('regle'), fonctionnalite: repli('fonctionnalite'), evenement: repli('evenement'),
+    membre: (module, entite, chemin) => {
+      const x = L.membre(module, entite, chemin);
+      return x === chemin ? Lavant.membre(module, entite, chemin) : x;
+    },
+    parametre: (module, nom) => (existe(apres, module, nom) || !existe(avant, module, nom) ? L.parametre(module, nom) : Lavant.parametre(module, nom)),
+  };
 }
 
 /**

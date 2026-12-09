@@ -9,10 +9,24 @@ import { verifierProjet } from './validateur.js';
 /**
  * Espace = { dossier (absolu), catalogue (absolu ou null), fichiers: Map<chemin relatif, document> }.
  * Seuls les fichiers JSON du projet sont chargés ; le catalogue reste lu sur le disque.
+ *
+ * Un fichier JSON illisible fait échouer l'ouverture, sauf avec `tolerant` (le studio, qui doit dire ce qui ne va
+ * pas plutôt que tomber) : il est alors gardé à part, dans `illisibles` (Map<chemin relatif, { texte, message }>),
+ * hors de `fichiers`. Le chargeur le voit tel quel (systemeDeFichiers), si bien que le validateur le signale par
+ * l'anomalie json-illisible ; ecrireEspace relit le disque sans tolérance et refuse d'écrire tant qu'il le reste.
  */
-export function ouvrirEspace(dossier, { catalogue } = {}) {
+export function ouvrirEspace(dossier, { catalogue, tolerant = false } = {}) {
   const racine = resolve(dossier);
   const fichiers = new Map();
+  const illisibles = new Map();
+  const lireJson = (chemin) => {
+    const rel = relative(racine, chemin).split(sep).join('/');
+    const texte = disque.readFileSync(chemin, 'utf8');
+    try { fichiers.set(rel, JSON.parse(texte)); } catch (e) {
+      if (!tolerant) throw e;
+      illisibles.set(rel, { texte, message: messageJsonIllisible(e) });
+    }
+  };
   const parcourir = (rep) => {
     for (const nom of disque.readdirSync(rep).sort()) {
       // Les dossiers et fichiers cachés (.defar/ : propositions du studio et de l'assistant, .git…)
@@ -20,11 +34,17 @@ export function ouvrirEspace(dossier, { catalogue } = {}) {
       if (nom.startsWith('.')) continue;
       const chemin = join(rep, nom);
       if (disque.statSync(chemin).isDirectory()) parcourir(chemin);
-      else if (nom.endsWith('.json')) fichiers.set(relative(racine, chemin).split(sep).join('/'), JSON.parse(disque.readFileSync(chemin, 'utf8')));
+      else if (nom.endsWith('.json')) lireJson(chemin);
     }
   };
   parcourir(racine);
-  return { dossier: racine, catalogue: catalogue ? resolve(catalogue) : null, fichiers };
+  return { dossier: racine, catalogue: catalogue ? resolve(catalogue) : null, fichiers, ...(tolerant ? { illisibles } : {}) };
+}
+
+/** Message en français d'une erreur de JSON.parse : « JSON illisible (ligne 10, colonne 10) ». */
+export function messageJsonIllisible(erreur) {
+  const m = /line (\d+) column (\d+)/.exec(String(erreur?.message ?? ''));
+  return `JSON illisible${m ? ` (ligne ${m[1]}, colonne ${m[2]})` : ''} : le fichier est peut-être en cours d'écriture, ou abîmé`;
 }
 
 /**
@@ -52,16 +72,20 @@ export function systemeDeFichiers(espace) {
     const absolu = resolve(p);
     return absolu === racine || absolu.startsWith(racine + sep) ? relative(racine, absolu).split(sep).join('/') : null;
   };
-  const sousDossier = (rel) => [...espace.fichiers.keys()].filter((f) => rel === '' || f.startsWith(`${rel}/`));
+  // Fichiers illisibles d'un espace ouvert avec `tolerant` : le chargeur les voit tels quels (texte brut).
+  const illisibles = espace.illisibles ?? new Map();
+  const present = (rel) => espace.fichiers.has(rel) || illisibles.has(rel);
+  const sousDossier = (rel) => [...espace.fichiers.keys(), ...illisibles.keys()].filter((f) => rel === '' || f.startsWith(`${rel}/`));
   return {
     existsSync: (p) => {
       const rel = dansProjet(p);
       if (rel === null) return disque.existsSync(p);
-      return espace.fichiers.has(rel) || sousDossier(rel).length > 0;
+      return present(rel) || sousDossier(rel).length > 0;
     },
     readFileSync: (p, encodage) => {
       const rel = dansProjet(p);
       if (rel === null) return disque.readFileSync(p, encodage);
+      if (illisibles.has(rel)) return illisibles.get(rel).texte;
       if (!espace.fichiers.has(rel)) throw new Error(`ENOENT: fichier absent de l'espace, '${rel}'`);
       return JSON.stringify(espace.fichiers.get(rel));
     },
@@ -74,13 +98,13 @@ export function systemeDeFichiers(espace) {
     statSync: (p) => {
       const rel = dansProjet(p);
       if (rel === null) return disque.statSync(p);
-      const dossier = !espace.fichiers.has(rel) && sousDossier(rel).length > 0;
+      const dossier = !present(rel) && sousDossier(rel).length > 0;
       return { isDirectory: () => dossier, isFile: () => !dossier };
     },
     lstatSync: (p) => {
       const rel = dansProjet(p);
       if (rel === null) return disque.lstatSync(p);
-      const dossier = !espace.fichiers.has(rel) && sousDossier(rel).length > 0;
+      const dossier = !present(rel) && sousDossier(rel).length > 0;
       return { isDirectory: () => dossier, isFile: () => !dossier, isSymbolicLink: () => false };
     },
   };

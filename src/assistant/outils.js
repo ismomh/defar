@@ -345,6 +345,8 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
  * cloisonnement d'une entité (chemin vers la structure), portée (portee) et condition de rattachement (reserveA)
  * d'un rôle quand ils sont écrits.
  */
+const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
 export function resumerProjet(espace) {
   const modules = {};
   for (const [f, doc] of espace.fichiers) {
@@ -352,23 +354,26 @@ export function resumerProjet(espace) {
     if (!m) continue;
     const mod = (modules[m[1]] ??= { entites: {}, roles: {}, fonctionnalites: {}, enumerations: [] });
     if (m[2] === 'domain.json') {
-      for (const [n, e] of Object.entries(doc.entities ?? {})) {
+      // Une définition illisible (null, texte) n'est pas une entité : le validateur la signale, le résumé l'ignore.
+      for (const [n, e] of Object.entries(doc?.entities ?? {})) {
+        if (!estObjet(e)) continue;
         mod.entites[n] = {
-          label: e.label?.singular ?? n, attributs: Object.fromEntries(Object.entries(e.attributes ?? {}).map(([a, d]) => [a, d.type])), relations: Object.fromEntries(Object.entries(e.relations ?? {}).map(([r, d]) => [r, `${d.kind ?? d.type} → ${d.target}`])),
+          label: e.label?.singular ?? n, attributs: Object.fromEntries(Object.entries(e.attributes ?? {}).map(([a, d]) => [a, d?.type])), relations: Object.fromEntries(Object.entries(e.relations ?? {}).map(([r, d]) => [r, `${d?.kind ?? d?.type} → ${d?.target}`])),
           // Cloisonnement par structure (docs/conception-cloisonnement.md) : le chemin vers la structure.
           ...(typeof e.behaviors?.dataScope === 'string' ? { cloisonnement: e.behaviors.dataScope } : {}),
         };
       }
-      mod.enumerations = Object.keys(doc.enums ?? {});
+      mod.enumerations = Object.keys(doc?.enums ?? {});
     } else if (m[2] === 'roles.json') {
-      for (const [n, r] of Object.entries(doc.roles ?? {})) {
+      for (const [n, r] of Object.entries(doc?.roles ?? {})) {
+        if (!estObjet(r)) continue;
         mod.roles[n] = {
           label: r.label ?? n, fonctionnalites: r.features ?? [], ...(r.settings && Object.keys(r.settings).length ? { parametres: Object.keys(r.settings) } : {}),
           ...(r.scope !== undefined ? { portee: r.scope } : {}), ...(r.for !== undefined ? { reserveA: r.for } : {}),
         };
       }
     } else if (m[2] === 'settings.json') {
-      mod.parametres = Object.fromEntries(Object.entries(doc.settings ?? {}).map(([n, d]) => [n, {
+      mod.parametres = Object.fromEntries(Object.entries(doc?.settings ?? {}).filter(([, d]) => estObjet(d)).map(([n, d]) => [n, {
         label: d?.label ?? n, type: d?.type, defaut: d?.default,
         ...(d?.min !== undefined ? { min: d.min } : {}), ...(d?.max !== undefined ? { max: d.max } : {}),
         ...(d?.enum ? { enum: d.enum } : {}), ...(d?.unit ? { unite: d.unit } : {}),
@@ -380,6 +385,32 @@ export function resumerProjet(espace) {
   }
   return { app: espace.fichiers.get('app.json')?.name ?? null, modules };
 }
+
+/**
+ * Résumé restreint à un ou plusieurs modules (projet_resume avec `module`, docs/conception-studio-echelle.md,
+ * décision 13) : les modules demandés en entier, les autres seulement nommés (`autresModules`). Un module inconnu
+ * est refusé, avec la liste des modules du projet.
+ */
+export function filtrerResume(resume, demande) {
+  const voulus = [...new Set((Array.isArray(demande) ? demande : [demande]).map((m) => String(m ?? '')))];
+  const connus = Object.keys(resume.modules ?? {});
+  const inconnus = voulus.filter((m) => !connus.includes(m));
+  if (!voulus.length || inconnus.length) throw new ErreurEdition(`module inconnu : ${inconnus.map((m) => `« ${m} »`).join(', ') || '(aucun)'} (modules du projet : ${connus.join(', ')})`);
+  return {
+    app: resume.app,
+    modules: Object.fromEntries(voulus.map((m) => [m, resume.modules[m]])),
+    autresModules: connus.filter((m) => !voulus.includes(m)),
+  };
+}
+
+/**
+ * Capacités en abrégé, pour un résumé filtré par module : nom, niveau, activée ou non, contrainte de version d'une
+ * capacité du catalogue. La forme complète (description, usages, capacités d'exécution) reste dans le résumé du
+ * projet entier, et le bloc activation dans catalogue_resume.
+ */
+export const capacitesAbregees = (capacites = []) => capacites.map((c) => ({
+  capacite: c.capacite, level: c.level, activee: c.activee, ...(c.contrainte ? { contrainte: c.contrainte } : {}),
+}));
 
 function fichiersJson(dossier, base = dossier) {
   return readdirSync(dossier, { withFileTypes: true }).flatMap((d) => {
@@ -542,15 +573,15 @@ export const RETOURS_MAX = 50;
  * brouillon.js), l'espace courant est sa copie de travail : les propositions s'y préparent et s'y écrivent.
  * Accepter « dans un brouillon » en ouvre un s'il n'y en a pas ; publier écrit le brouillon dans le projet.
  */
-export function ouvrirSession(dossier, { catalogue, enregistrer = false, source = 'assistant', conversation = null } = {}) {
+export function ouvrirSession(dossier, { catalogue, enregistrer = false, source = 'assistant', conversation = null, tolerant = false } = {}) {
   const racine = resolve(dossier);
   const registre = enregistrer ? ouvrirRegistre(racine) : null;
   const courant = () => (registre && brouillonOuvert(racine) ? dossierBrouillon(racine) : racine);
-  let espace = ouvrirEspace(courant(), { catalogue });
+  let espace = ouvrirEspace(courant(), { catalogue, tolerant });
   const enMemoire = new Map();
   let compteur = 0;
   const actualiser = () => {
-    if (registre) espace = ouvrirEspace(courant(), { catalogue });
+    if (registre) espace = ouvrirEspace(courant(), { catalogue, tolerant });
     return espace;
   };
   const cible = () => (registre && brouillonOuvert(racine) ? 'brouillon' : 'projet');

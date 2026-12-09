@@ -125,6 +125,9 @@ const COMPOSANTS = {
   note: () => '',
   specs: () => '',
   marker: (c) => contenu(c),
+  // Étiquettes « Réservé à » et « Affiché sous condition » des aperçus (studio, src/maquettes/html.js, etiqueter).
+  'defar-etiquette': (c) => `<span class="w-etiquette"${c.title ? ` title="${attr(c.title)}"` : ''}>${texte(typeof c.content === 'string' ? c.content : '')}</span>`,
+  'defar-conditionne': (c) => `<div class="w-conditionne">${contenu(c)}</div>`,
   kpi: (c) => `<div class="w-indicateur"><span class="w-libelle">${attr(c.label)}</span><span class="w-valeur">${attr(c.value)}</span>${c.trend ? `<span class="w-aide">${attr(c.trend)}</span>` : ''}</div>`,
   progress: (c) => {
     const max = Number(c.max ?? 100) || 100;
@@ -239,6 +242,8 @@ export const CSS_WF_STATIQUE = `
 .w-bouton.est-principal { background: var(--atelier-accent); border-color: var(--atelier-accent); color: var(--atelier-on-accent); }
 .w-bouton.est-danger { color: var(--atelier-removed); }
 .w-bouton.est-discret { border-color: transparent; }
+.w-etiquette { display: block; margin-bottom: var(--atelier-space-1); font: var(--atelier-label); color: var(--atelier-ink-secondary); }
+.w-conditionne { display: flex; flex-direction: column; padding-left: var(--atelier-space-2); border-left: 2px dashed var(--atelier-control-border); }
 .w-pastille { display: inline-block; padding: 0 var(--atelier-space-2); border-radius: var(--atelier-radius-pill); font: var(--atelier-label); background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); }
 .w-pastille.est-success { background: var(--atelier-added-soft); color: var(--atelier-added); }
 .w-pastille.est-warning { background: var(--atelier-changed-soft); color: var(--atelier-changed-ink); }

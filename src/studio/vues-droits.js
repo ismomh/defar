@@ -5,7 +5,7 @@
 // changées sont marquées. Calculé par la plateforme à partir des deux versions des fichiers.
 import { lecteurEspace, libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
-import { lecteurAvecCatalogue, texteCourtCondition, texteCourtPortee } from '../phrases-cloisonnement.js';
+import { lecteurAvecCatalogue, libellesDesStructures, texteCourtCondition, texteCourtPortee } from '../phrases-cloisonnement.js';
 
 /** Forme canonique (clés triées) : deux droits identiques écrits dans un autre ordre sont égaux. */
 const canonique = (v) => (Array.isArray(v) ? v.map(canonique)
@@ -103,14 +103,21 @@ function matrice(avant, apres, module, La, Lb) {
     marque: fa.includes(f) && !fb.includes(f) ? 'suppression' : !fa.includes(f) && fb.includes(f) && avant.fichiers.has(`modules/${module}/module.json`) ? 'ajout' : null,
   }));
   const avecPortee = [...Object.values(ra), ...Object.values(rb)].some((x) => x?.scope !== undefined || x?.for !== undefined);
+  // Paramètres applicatifs (docs/conception-parametres.md:169 ; docs/conception-studio-echelle.md, section 7) : la
+  // colonne « Paramètres » dit ceux que chaque rôle peut modifier (rubrique settings de roles.json), seulement quand
+  // un rôle du module, avant ou après, en a.
+  const reglages = (x) => Object.keys(x?.settings && typeof x.settings === 'object' ? x.settings : {});
+  const avecParametres = [...Object.values(ra), ...Object.values(rb)].some((x) => reglages(x).length);
   const [lireA, lireB] = avecPortee ? [lecteurAvecCatalogue(avant), lecteurAvecCatalogue(apres)] : [];
+  // Libellés des structures du jeu d'essai : « réservé à « Site Nord » » plutôt que la clé (la clé reste en info-bulle).
+  const [structA, structB] = avecPortee ? [libellesDesStructures(avant), libellesDesStructures(apres)] : [];
   const lignes = union(Object.keys(rb), Object.keys(ra)).map((r) => {
     const a = ra[r];
     const b = rb[r];
     const ligne = {
       role: r,
       label: b?.label ?? a?.label ?? r,
-      marque: a === undefined ? 'ajout' : b === undefined ? 'suppression' : (a.label !== b.label ? 'modification' : null),
+      marque: a === undefined ? 'ajout' : b === undefined ? 'suppression' : (a?.label !== b?.label ? 'modification' : null),
       cases: colonnesNoms.map((f) => {
         const x = Boolean(a?.features?.includes(f));
         const y = Boolean(b?.features?.includes(f));
@@ -120,11 +127,15 @@ function matrice(avant, apres, module, La, Lb) {
     if (avecPortee) {
       const changement = (x, y) => (a === undefined || b === undefined || egal(x, y) ? null : 'modification');
       ligne.portee = { avant: a ? texteCourtPortee(a.scope, lireA) : null, apres: b ? texteCourtPortee(b.scope, lireB) : null, marque: changement(a?.scope, b?.scope) };
-      ligne.reserve = { avant: a ? texteCourtCondition(a.for) : null, apres: b ? texteCourtCondition(b.for) : null, marque: changement(a?.for, b?.for) };
+      ligne.reserve = { avant: a ? texteCourtCondition(a.for, structA) : null, apres: b ? texteCourtCondition(b.for, structB) : null, marque: changement(a?.for, b?.for), ...(b?.for?.structure !== undefined ? { cle: String(b.for.structure) } : {}) };
+    }
+    if (avecParametres) {
+      const texte = (x, Lx) => (x ? reglages(x).map((p) => Lx.parametre(module, p)).join(', ') || null : null);
+      ligne.parametres = { avant: texte(a, La), apres: texte(b, Lb), marque: a === undefined || b === undefined || egal(reglages(a).sort(), reglages(b).sort()) ? null : 'modification' };
     }
     return ligne;
   });
-  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}) };
+  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}), ...(avecParametres ? { avecParametres } : {}) };
 }
 
 /** Lignes rôle × entité, avant et après, pour une entité dont les droits changent. */
@@ -163,12 +174,14 @@ function droitsEntite(avant, apres, module, entite, La, Lb) {
  * Droits touchés entre deux espaces : un élément par module dont roles.json ou la liste des fonctionnalités
  * change. Rien quand le changement ne touche aucun droit. Avec `tout` (vues de l'état seul), chaque module
  * qui a des rôles, avec sa matrice entière et une table par entité du domaine (niveaux d'accès de chaque rôle).
+ * `filtre(module)` restreint à certains modules (droits d'un module, docs/conception-studio-echelle.md, section 6).
  */
-export function vuesDroits(avant, apres, { tout = false } = {}) {
+export function vuesDroits(avant, apres, { tout = false, filtre = null } = {}) {
   const La = libelles(lecteurEspace(avant));
   const Lb = libelles(lecteurEspace(apres));
   const resultats = [];
   for (const module of union(modulesDe(apres), modulesDe(avant))) {
+    if (filtre && !filtre(module)) continue;
     const fichier = `modules/${module}/roles.json`;
     const rolesChanges = !egal(avant.fichiers.get(fichier), apres.fichiers.get(fichier));
     const fonctionnalitesChangent = !egal(fonctionnalitesDuModule(avant, module), fonctionnalitesDuModule(apres, module));
@@ -185,7 +198,7 @@ export function vuesDroits(avant, apres, { tout = false } = {}) {
       .filter((e) => tout || union(Object.keys(rb), Object.keys(ra)).some((r) => !egal(brutDe(ra[r]?.entities?.[e]), brutDe(rb[r]?.entities?.[e]))))
       .map((e) => droitsEntite(avant, apres, module, e, La, Lb));
     const m = matrice(avant, apres, module, La, Lb);
-    const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque) || l.portee?.marque || l.reserve?.marque);
+    const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque) || l.portee?.marque || l.reserve?.marque || l.parametres?.marque);
     if (!tout && !matriceChange && !entites.length) continue;
     resultats.push({
       module,
@@ -196,4 +209,69 @@ export function vuesDroits(avant, apres, { tout = false } = {}) {
     });
   }
   return resultats;
+}
+
+// ---- Matrice des rôles applicatifs (docs/conception-studio-echelle.md, décision 8, forme 8a, section 7) --------
+
+/**
+ * Matrice transverse « qui fait quoi » de l'état seul : les rôles applicatifs (app.json) en colonnes, les
+ * fonctionnalités en lignes, groupées par module ; une case dit l'accès et les rôles de module qui le donnent
+ * (ceux que le rôle applicatif inclut et qui accordent la fonctionnalité). Ni portée ni paramètres : ce sont des
+ * propriétés d'un rôle de module, et un rôle applicatif en réunit plusieurs.
+ * Modules : les modules locaux, dans l'ordre de l'index du modèle (celui de la colonne d'objet et du menu), puis
+ * les modules du catalogue dont un rôle applicatif inclut
+ * un rôle (lus dans le catalogue, `catalogue: true`). Rend
+ *   { colonnes: [{ nom, label }], modules: [{ module, label, catalogue?, roles: [{ nom, label }],
+ *     fonctionnalites: [{ nom, label, cases: [[rangs dans roles]] }] }], sansRoleApplicatif: [{ module, nom, label }] }
+ * Les rangs d'une case renvoient aux rôles du module (liste réduite aux rôles qu'une case cite).
+ */
+export function matriceDesRolesApplicatifs(espace) {
+  const lire = lecteurAvecCatalogue(espace);
+  const L = libelles(lire);
+  const app = espace.fichiers.get('app.json') ?? {};
+  const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const rolesApp = Object.entries(estObjet(app.roles) ? app.roles : {}).filter(([, d]) => estObjet(d));
+  const colonnes = rolesApp.map(([nom, d]) => ({ nom, label: typeof d.label === 'string' ? d.label : nom }));
+  // Rôles de module que chaque rôle applicatif inclut : module → Set des rôles, par colonne.
+  const inclus = rolesApp.map(([, d]) => {
+    const parModule = new Map();
+    for (const x of Array.isArray(d.includes) ? d.includes : []) {
+      if (typeof x !== 'string' || !x.includes(':')) continue;
+      const i = x.indexOf(':');
+      const [m, r] = [x.slice(0, i), x.slice(i + 1)];
+      if (!parModule.has(m)) parModule.set(m, new Set());
+      parModule.get(m).add(r);
+    }
+    return parModule;
+  });
+  // Un seul ordre des modules dans tout le studio : celui de l'index (elementsDuModele), qui suit l'espace.
+  const ordonnes = modulesDe(espace);
+  const locaux = ordonnes;
+  const catalogue = [...new Set(inclus.flatMap((p) => [...p.keys()]))].filter((m) => !locaux.includes(m) && lire(`modules/${m}/module.json`));
+  const modules = [];
+  const cites = new Set();
+  for (const module of [...ordonnes, ...catalogue]) {
+    const deCatalogue = !locaux.includes(module);
+    const roles = lire(`modules/${module}/roles.json`)?.roles ?? {};
+    const fcts = lire(`modules/${module}/module.json`)?.features ?? [];
+    const rangs = new Map();
+    const listeRoles = [];
+    const rang = (r) => {
+      if (!rangs.has(r)) { rangs.set(r, listeRoles.length); listeRoles.push({ nom: r, label: L.role(module, r) }); }
+      return rangs.get(r);
+    };
+    const fonctionnalites = fcts.filter((f) => typeof f === 'string').map((f) => ({
+      nom: f,
+      label: L.fonctionnalite(module, f),
+      cases: inclus.map((p) => [...(p.get(module) ?? [])].filter((r) => Array.isArray(roles[r]?.features) && roles[r].features.includes(f)).map((r) => { cites.add(`${module}:${r}`); return rang(r); })),
+    }));
+    if (deCatalogue && !fonctionnalites.some((x) => x.cases.some((c) => c.length))) continue;
+    modules.push({ module, label: deCatalogue ? `${L.module(module)} (catalogue)` : L.module(module), ...(deCatalogue ? { catalogue: true } : {}), roles: listeRoles, fonctionnalites });
+  }
+  // Rôles de module qu'aucun rôle applicatif n'inclut (ou qui n'accordent aucune fonctionnalité) : nommés, pour que
+  // rien ne soit caché par la vue transverse.
+  const sansRoleApplicatif = ordonnes.flatMap((module) => Object.keys(lire(`modules/${module}/roles.json`)?.roles ?? {})
+    .filter((r) => !cites.has(`${module}:${r}`) && !inclus.some((p) => p.get(module)?.has(r)))
+    .map((r) => ({ module, nom: r, label: L.role(module, r) })));
+  return { colonnes, modules, sansRoleApplicatif };
 }

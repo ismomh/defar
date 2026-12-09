@@ -171,7 +171,10 @@ describe('flux poussé : événements', () => {
       assert.deepEqual((await f.attendre(est('brouillon', 'ouvert'))).donnees, { type: 'ouvert', id: 'b1', etape: 0 });
       assert.deepEqual((await f.attendre(est('brouillon', 'etape'))).donnees, { type: 'etape', id: 'b1', etape: 1 });
       assert.deepEqual((await f.attendre(est('propositions', 'decidee', 'p1'))).donnees, { type: 'decidee', id: 'p1', statut: 'acceptée' });
-      assert.deepEqual((await f.attendre(est('projet', 'modifie'))).donnees, { type: 'modifie', cible: 'brouillon' });
+      const ouverture = (await f.attendre(est('projet', 'modifie'))).donnees;
+      assert.deepEqual([ouverture.type, ouverture.cible], ['modifie', 'brouillon']);
+      // Les fichiers changés (décision 14 du chantier 14) : ceux que touche la proposition acceptée.
+      assert.ok(ouverture.fichiers.includes('modules/reservations/domain.json'), JSON.stringify(ouverture.fichiers));
 
       // Une proposition du studio, acceptée : étape 2 ; retour à l'étape 1 : elle repasse « en attente ».
       const p2 = (await appeler('POST', '/api/propositions', { demande: 'Ligne restante', perimetre: PERIMETRE, operations: [OPERATIONS[5]] })).corps.id;
@@ -199,7 +202,7 @@ describe('flux poussé : événements', () => {
       // Rien que la page ne puisse lire : des identifiants, des statuts, des numéros ; aucun scénario.
       await appeler('POST', '/api/scenarios/jouer', {});
       await pause(200);
-      const cles = { propositions: ['type', 'id', 'statut', 'source'], brouillon: ['type', 'id', 'etape'], projet: ['type', 'cible'] };
+      const cles = { propositions: ['type', 'id', 'statut', 'source'], brouillon: ['type', 'id', 'etape'], projet: ['type', 'cible', 'fichiers'] };
       for (const e of f.evenements.filter((x) => cles[x.type])) {
         for (const k of Object.keys(e.donnees)) assert.ok(cles[e.type].includes(k), `${e.type}.${k}`);
       }
@@ -223,7 +226,7 @@ describe('flux poussé : événements', () => {
       const domaine = JSON.parse(readFileSync(fichier, 'utf8'));
       domaine.entities.Salle.label = { singular: 'Pièce', plural: 'Pièces' };
       writeFileSync(fichier, `${JSON.stringify(domaine, null, 2)}\n`);
-      assert.deepEqual((await f.attendre(est('projet', 'modifie'))).donnees, { type: 'modifie', cible: 'projet' });
+      assert.deepEqual((await f.attendre(est('projet', 'modifie'))).donnees, { type: 'modifie', cible: 'projet', fichiers: ['modules/reservations/domain.json'] });
       await f.attendre(est('propositions', 'perimee', p.id));
       // Une écriture qui ne change rien de ce que lit la page (hors du modèle et du registre) ne pousse rien.
       const avant = f.evenements.length;

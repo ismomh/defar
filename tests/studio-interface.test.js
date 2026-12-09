@@ -1,5 +1,5 @@
 // Studio, direction « Atelier » (docs/design/studio-atelier/) : règles d'interface sans navigateur
-// (src/studio/interface.js lu par node:vm : menu latéral, lignes à trancher, confirmation d'un retour en
+// (src/studio/interface.js, module ES importé tel quel : menu latéral, lignes à trancher, confirmation d'un retour en
 // arrière), contrastes des jetons du thème, et API servie à la page (aperçu « Ce que verra l'utilisateur »,
 // vues des lignes retenues, résumé du projet pour les compteurs du menu). Les parcours dans un navigateur
 // sont dans studio.test.js et studio-pages.test.js.
@@ -7,26 +7,22 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
 import { demarrerStudio } from '../src/studio/serveur.js';
+import { elementsDeLIndex } from '../src/studio/index-modele.js';
 import { ouvrirSession } from '../src/assistant/outils.js';
 import { DEMANDE, OPERATIONS, PERIMETRE } from './studio-exemple.js';
+import * as S from '../src/studio/interface.js';
+import { FICHIERS_RACINE, MODULES_CLIENT } from '../src/studio/page.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
 
-/** interface.js tel que la page le charge (script classique qui pose globalThis.defarStudio). */
-function chargerInterface() {
-  const contexte = vm.createContext({});
-  vm.runInContext(readFileSync(join(racine, 'src/studio/interface.js'), 'utf8'), contexte, { filename: 'interface.js' });
-  return contexte.defarStudio;
-}
-const S = chargerInterface();
-/** Résultats venus du contexte vm : comparés après passage par JSON (autres prototypes). */
+// interface.js tel que la page le charge : un module ES, importé tel quel (décision 7 de docs/conception-studio-echelle.md).
+/** Résultats comparés après passage par JSON (objets et tableaux simples, sans Set ni prototype). */
 const json = (v) => JSON.parse(JSON.stringify(v));
 
 // Proposition d'exemple : quatre lignes dans le périmètre, une hypothèse, une ligne hors de la demande.
@@ -82,7 +78,7 @@ describe('menu latéral (wf-sidebar)', () => {
         { entites: [{}], cycles: [], fonctionnalites: [{ ecrans: 4 }], roles: [{}] },
       ],
     };
-    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 4, cycles: 1, ecrans: 9, droits: 3 });
+    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 4, cycles: 1, ecrans: 9, droits: 3, parametres: 0 });
     const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'cycles' }));
     assert.deepEqual(items.slice(4, 9), [
       '# Modèle',
@@ -91,7 +87,22 @@ describe('menu latéral (wf-sidebar)', () => {
       '[monitor]Écrans@#/modele/ecrans{9}',
       '[shield]Droits@#/modele/droits{3}',
     ]);
-    assert.deepEqual(json(S.comptesModele(null)), { objets: 0, cycles: 0, ecrans: 0, droits: 0 });
+    assert.deepEqual(json(S.comptesModele(null)), { objets: 0, cycles: 0, ecrans: 0, droits: 0, parametres: 0 });
+  });
+
+  test('« Droits » compte les rôles applicatifs s\'il y en a ; « Paramètres » et « Structures » n\'apparaissent que si le modèle s\'en sert', () => {
+    const modeleActuel = {
+      validation: { erreurs: 0, avertissements: 0 },
+      rolesApplicatifs: [{ nom: 'agent' }, { nom: 'chef' }],
+      vues: { structures: true },
+      modules: [{ entites: [], cycles: [], fonctionnalites: [], roles: [{}, {}, {}], parametres: [{ nom: 'delai' }] }],
+    };
+    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 0, cycles: 0, ecrans: 0, droits: 2, parametres: 1 });
+    const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'structures' }));
+    assert.deepEqual(items.slice(8, 11), ['[shield]Droits@#/modele/droits{2}', '[settings]Paramètres@#/modele/parametres{1}', '*[building]Structures@#/modele/structures']);
+    const sans = json(S.itemsMenu({ projet: { ...modeleActuel, rolesApplicatifs: [], vues: { structures: false }, modules: [{ ...modeleActuel.modules[0], parametres: [] }] } }));
+    assert.equal(sans[8], '[shield]Droits@#/modele/droits{3}');
+    assert.ok(!sans.some((x) => /Paramètres|Structures/.test(x)));
   });
 
   test('wf 0.11 et plus : registre à jour, chaque icône du menu et des vues du studio existe dans wf', () => {
@@ -102,8 +113,8 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.ok(registre.composants['wf-sidebar'].attributs?.collapsible ?? JSON.stringify(registre.composants['wf-sidebar']).includes('collapsible'));
     const items = json(S.itemsMenu({ projet, propositions, vue: 'besoin' }));
     const icones = items.filter((x) => !x.startsWith('#')).map((x) => x.match(/\[(\w[\w-]*)\]/)[1]);
-    // Icônes écrites en dur dans studio.js (attribut icon= ou name=, et lienLigne).
-    const source = readFileSync(join(racine, 'src/studio/studio.js'), 'utf8');
+    // Icônes écrites en dur dans les modules du client (attribut icon= ou name=, et lienLigne).
+    const source = MODULES_CLIENT.map((m) => readFileSync(join(racine, `src/studio/client/${m}.js`), 'utf8')).join('\n');
     for (const m of source.matchAll(/(?:icon|name)="([a-z][a-z-]*)"/g)) icones.push(m[1]);
     for (const m of source.matchAll(/lienLigne\('[^']*', '([a-z-]+)'/g)) icones.push(m[1]);
     const inconnues = [...new Set(icones)].filter((i) => !registre.icones.includes(i));
@@ -367,7 +378,7 @@ describe('API servie à la page', () => {
     return { dossier, studio, appeler };
   }
 
-  test('page : thème atelier choisi d\'office, interface.js servi avant studio.js', async () => {
+  test('page : thème atelier choisi d\'office, client en modules ES servis par une liste fermée', async () => {
     const { studio } = await ouvrir('page');
     try {
       const html = await (await fetch(studio.base)).text();
@@ -390,11 +401,20 @@ describe('API servie à la page', () => {
       assert.match(politique, /connect-src 'self'/);
       assert.match(politique, /object-src 'none'/);
       assert.doesNotMatch(politique.match(/script-src [^;]*/)[0], /unsafe/);
-      assert.ok(html.indexOf('/interface.js') > 0 && html.indexOf('/interface.js') < html.indexOf('/studio.js'));
-      const script = await fetch(`${studio.base}/interface.js`);
-      assert.equal(script.status, 200);
-      assert.match(script.headers.get('content-type'), /javascript/);
-      assert.match(await script.text(), /defarStudio/);
+      // Client découpé (décision 7) : un module ES d'entrée, après wf.js ; chaque module préchargé.
+      assert.ok(html.includes('<script type="module" src="/client/studio.js"></script>'));
+      assert.ok(html.indexOf('/lib/wf.js') < html.indexOf('/client/studio.js'), 'wf.js avant le client');
+      for (const m of MODULES_CLIENT) assert.ok(html.includes(`<link rel="modulepreload" href="/client/${m}.js">`), m);
+      for (const f of [...FICHIERS_RACINE.filter((x) => x.endsWith('.js')).map((x) => `/${x}`), ...MODULES_CLIENT.map((m) => `/client/${m}.js`)]) {
+        const script = await fetch(`${studio.base}${f}`);
+        assert.equal(script.status, 200, f);
+        assert.match(script.headers.get('content-type'), /javascript/, f);
+      }
+      assert.match(await (await fetch(`${studio.base}/interface.js`)).text(), /^export \{/m);
+      // Liste fermée : ni l'ancien script, ni un module absent de la liste, ni un fichier du serveur.
+      for (const f of ['/studio.js', '/client/inconnu.js', '/client/../serveur.js', '/serveur.js', '/client/studio.css']) assert.equal((await fetch(`${studio.base}${f}`)).status, 404, f);
+      // Chaque fichier du dossier client est dans la liste (sans quoi la page le demanderait en vain).
+      assert.deepEqual(readdirSync(join(racine, 'src/studio/client')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).sort(), [...MODULES_CLIENT].sort());
     } finally {
       await studio.fermer();
     }
@@ -402,7 +422,11 @@ describe('API servie à la page', () => {
 
   test('copie locale de wf : ni empreinte ni CDN dans la page, politique limitée au studio', async () => {
     const wf = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-    if (!existsSync(join(wf, 'lib', 'wf.js'))) return;
+    if (!existsSync(join(wf, 'lib', 'wf.js'))) {
+      // Joué par le job « Studio dans un navigateur » : là, une copie de wf absente est une faute, pas un abandon.
+      assert.notEqual(process.env.DEFAR_NAVIGATEUR, 'obligatoire', `wf introuvable dans ${wf} (DEFAR_WF) alors que DEFAR_NAVIGATEUR=obligatoire`);
+      return;
+    }
     const dossier = join(temporaire, 'page-locale');
     cpSync(join(racine, 'examples/gestion-salles'), dossier, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
     const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf });
@@ -431,8 +455,9 @@ describe('API servie à la page', () => {
       const { corps } = await appeler('GET', '/api/projet');
       assert.deepEqual(corps.besoin, { exigences: 19, hypotheses: 23, aConfirmer: 22 });
       assert.equal(corps.brouillon, null);
-      assert.ok(corps.modules[0].cycles.length >= 1);
-      assert.ok(corps.modules[0].cycles.every((c) => c.fonctionnalite && c.label && c.etats > 0));
+      const cycles = elementsDeLIndex((await appeler('GET', '/api/modele/index')).corps).filter((e) => e.sorte === 'cycle');
+      assert.ok(cycles.length >= 1);
+      assert.ok(cycles.every((c) => c.fonctionnalite && c.label && c.etats > 0));
       const ouvert = await appeler('POST', '/api/brouillon/ouvrir', {});
       assert.equal(ouvert.status, 200);
       assert.equal((await appeler('GET', '/api/projet')).corps.brouillon.etapes, 0);
@@ -467,39 +492,47 @@ describe('API servie à la page', () => {
       assert.equal((await appeler('GET', `/api/propositions/${id}/vues?indices=0,x`)).status, 400);
       assert.equal((await appeler('GET', `/api/propositions/${id}/apercu?indices=-1`)).status, 400);
 
-      // Aperçu : écrans touchés, directs d'abord, rendus pour un persona, sans lien ni annotation.
+      // Aperçu : écrans modifiés rendus pour un persona, écrans touchés indirectement groupés par cause (rendus aussi,
+      // insérés par la page à la demande), sans lien ni annotation.
       const a = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3`)).corps;
+      const rendus = (x) => [...x.ecrans, ...x.indirects.flatMap((g) => g.ecrans).filter((e) => e.html !== undefined)];
       assert.ok(a.personas.length >= 3);
       assert.ok(a.personas.every((p) => p.id && p.label && Array.isArray(p.roles) && Number.isInteger(p.visibles)));
       assert.equal(a.ecrans[0].ref, 'reservations:reservation-validation');
       assert.equal(a.ecrans[0].direct, true);
       assert.equal(a.ecrans[0].nature, 'modification');
-      assert.ok(a.ecrans.some((e) => !e.direct && e.nature === 'indirect'), 'écrans d\'une entité modifiée');
+      assert.ok(a.ecrans.every((e) => e.direct), 'les écrans montrés en entier sont les écrans modifiés');
+      const indirect = a.indirects.flatMap((g) => g.ecrans).find((e) => e.ref === 'reservations:reservation-detail');
+      assert.ok(indirect && !indirect.direct && indirect.nature === 'indirect', 'écran d\'une entité modifiée, touché indirectement');
+      assert.ok(indirect.causes.length >= 1, 'ses causes en clair');
+      assert.ok(a.indirects.every((g) => /^\d+ écrans? /.test(g.texte) && g.ecrans.length), 'groupes par cause, avec leur nombre');
       assert.ok(a.personas.find((p) => p.id === a.persona).visibles > 0, 'persona choisi : il voit un écran touché');
       assert.ok(a.horloge);
-      for (const e of a.ecrans) {
+      for (const e of rendus(a)) {
         assert.doesNotMatch(e.html, /href=/, `aucun lien (${e.ref})`);
         assert.doesNotMatch(e.html, /<wf-(marker|note|specs)\b/, `aucune annotation de maquette (${e.ref})`);
         assert.doesNotMatch(e.html, /<script|javascript:/i);
         // Relecture : un écran rendu ne pose pas de titre de niveau 1 dans la page du studio (un seul h1 : la proposition).
         assert.doesNotMatch(e.html, /<wf-heading(?![^>]*level="3")/, `titres de l'écran au niveau 3 (${e.ref})`);
       }
-      assert.match(a.ecrans.find((e) => e.ref === 'reservations:reservation-detail').html, /Atelier budget/, 'données du jeu d\'essai');
+      assert.match(rendus(a).find((e) => e.ref === 'reservations:reservation-detail').html, /Atelier budget/, 'données du jeu d\'essai');
       // Relecture : le jeu d'essai ne met rien dans la file « Réservations à valider » du gestionnaire ; la fiche
       // (où le champ est ajouté) n'y paraît donc pas. L'aperçu le dit au lieu de laisser croire que rien ne change.
       const validation = a.ecrans.find((e) => e.ref === 'reservations:reservation-validation');
       assert.equal(validation.sansEnregistrement, true, 'maître-détail sans ligne à montrer');
-      assert.equal(a.ecrans.find((e) => e.ref === 'reservations:reservation-detail').sansEnregistrement, false);
+      assert.equal(rendus(a).find((e) => e.ref === 'reservations:reservation-detail').sansEnregistrement, false);
       // L'hypothèse gardée apparaît dans l'aperçu (aide du commentaire).
       const garde = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3,4`)).corps;
-      assert.equal(garde.ecrans.some((e) => e.html.includes('Obligatoire si le motif est « autre »')), true);
-      assert.equal(a.ecrans.some((e) => e.html.includes('Obligatoire si le motif est « autre »')), false);
+      assert.equal(rendus(garde).some((e) => e.html.includes('Obligatoire si le motif est « autre »')), true);
+      assert.equal(rendus(a).some((e) => e.html.includes('Obligatoire si le motif est « autre »')), false);
       // Persona demandé : un persona qui ne voit pas l'écran de validation ne l'a pas, et le sait.
       const autre = a.personas.find((p) => p.id !== a.persona);
       const vu = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3&persona=${encodeURIComponent(autre.id)}`)).corps;
       assert.equal(vu.persona, autre.id);
       assert.equal(vu.caches.length, vu.touches - autre.visibles, 'les écrans touchés qu\'il ne voit pas sont nommés');
-      assert.equal(vu.ecrans.length, autre.visibles);
+      // Chaque écran qu'il voit est rendu ou nommé (sans page à lui montrer).
+      assert.equal(vu.vus, autre.visibles);
+      assert.equal(rendus(vu).length + vu.nonMontres.length + vu.indirects.flatMap((g) => g.ecrans).filter((e) => e.html === undefined).length, autre.visibles);
       // Rien de retenu : aucun écran touché.
       const vide = (await appeler('GET', `/api/propositions/${id}/apercu?indices=`)).corps;
       assert.equal(vide.touches, 0);

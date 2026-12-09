@@ -147,3 +147,34 @@ export function reecrireLiens(noeuds, fn) {
   };
   return parcourir(noeuds);
 }
+
+// ---- Étiquettes « Réservé à » et « Affiché sous condition » (studio, docs/conception-studio-echelle.md, section 9)
+
+/** Composants dont l'étiquette va dedans, en tête de leur contenu : leur parent attend ce composant même (wf-tabs, wf-wizard…). */
+const ETIQUETTE_DEDANS = new Set(['tab', 'step', 'col', 'state']);
+
+/**
+ * Nœud d'une étiquette : `defar-etiquette`, élément propre au studio (hors du registre wf, le sérialiseur l'écrit
+ * tel quel), stylé comme le composant Etiquette du système de design. `info` va en info-bulle (title).
+ */
+export const noeudEtiquette = ({ texte, info = null }) => ({ 'defar-etiquette': { ...(info ? { title: info } : {}), content: echapper(texte) } });
+
+/**
+ * Pose des étiquettes sur le rendu d'un composant : dedans, en tête du contenu, pour un onglet, une étape, une
+ * colonne ou un état (leur parent n'attend qu'eux) ; sinon autour, dans un `defar-conditionne` qui garde le
+ * composant entier (un seul nœud : la place du composant dans son parent ne change pas).
+ * @param {string} nom nom du composant du modèle (sans wf-)
+ * @param {object} rendu nœud wf déjà traduit
+ * @param {Array<{ texte: string, info?: string }>} etiquettes
+ */
+export function etiqueter(nom, rendu, etiquettes) {
+  if (!etiquettes?.length || !rendu || typeof rendu !== 'object' || Array.isArray(rendu)) return rendu;
+  const noeuds = etiquettes.map(noeudEtiquette);
+  const [cle] = Object.keys(rendu);
+  if (ETIQUETTE_DEDANS.has(nom) && cle === `${nom}` && rendu[cle] && typeof rendu[cle] === 'object' && !Array.isArray(rendu[cle])) {
+    const corps = rendu[cle];
+    const contenu = corps.content === undefined || corps.content === null ? [] : Array.isArray(corps.content) ? corps.content : [corps.content];
+    return { [cle]: { ...corps, content: [...noeuds, ...contenu] } };
+  }
+  return { 'defar-conditionne': { content: [...noeuds, rendu] } };
+}

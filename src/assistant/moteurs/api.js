@@ -36,6 +36,22 @@ export function coutUsage(modele, usage = {}) {
     + (usage.output_tokens ?? 0) * sortie;
 }
 
+/**
+ * Messages envoyés à un tour, avec un point de cache sur le dernier résultat d'outil (docs/conception-studio-echelle.md,
+ * décision 13) : le préfixe déjà lu (consigne, outils, demande et tours précédents) est relu du cache au tour suivant
+ * au lieu d'être refacturé en entier. Un seul point mobile, posé sur le dernier bloc du dernier message s'il porte des
+ * résultats d'outils : avec celui de la consigne, deux points sur les quatre permis. L'historique gardé n'est pas
+ * modifié (copie des seuls messages touchés) ; déplacer le point d'un tour à l'autre ne change pas le préfixe, le
+ * marqueur n'en faisant pas partie.
+ */
+export function messagesAvecPointDeCache(messages) {
+  const dernier = messages.at(-1);
+  if (!dernier || dernier.role !== 'user' || !Array.isArray(dernier.content) || !dernier.content.length) return messages;
+  const blocs = dernier.content;
+  if (blocs.at(-1)?.type !== 'tool_result') return messages;
+  return [...messages.slice(0, -1), { ...dernier, content: [...blocs.slice(0, -1), { ...blocs.at(-1), cache_control: { type: 'ephemeral' } }] }];
+}
+
 export function moteurApi({
   cle = process.env.ANTHROPIC_API_KEY,
   modele = process.env.DEFAR_API_MODELE ?? MODELE_PAR_DEFAUT,
@@ -78,7 +94,7 @@ export function moteurApi({
             max_tokens: 16000,
             system: [{ type: 'text', text: systeme, cache_control: { type: 'ephemeral' } }],
             tools,
-            messages,
+            messages: messagesAvecPointDeCache(messages),
             output_config: { effort },
             fallbacks: 'default',
           }),

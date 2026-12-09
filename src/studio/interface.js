@@ -1,314 +1,392 @@
 // Règles d'interface du studio, sans DOM ni réseau : menu latéral, revue d'une proposition (lignes dans le
 // périmètre, lignes à trancher), confirmation d'un retour en arrière dans le brouillon, ligne de traçabilité
-// d'une exigence. Script classique chargé par la page avant studio.js (globalThis.defarStudio) et lu tel quel
-// par les tests (node:vm).
+// d'une exigence. Module ES sans dépendance, chargé tel quel par la page (importé par client/*.js), importé par les
+// tests et par la page de revue exportée (revue.js).
 // Ces règles ne changent rien à l'API : l'acceptation reçoit toujours la liste des lignes retenues.
-(function (racine) {
-  'use strict';
+const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
 
-  const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
+/** Libellé d'une entrée de wf-sidebar : « | » sépare les entrées, « { » ouvre un compteur, « @ » un lien, « * » et « [ » en tête marquent. */
+const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').trim()
+  .replace(/[|@{]/g, (c) => `\\${c}`).replace(/^([*#[])/, '\\$1');
 
-  /** Libellé d'une entrée de wf-sidebar : « | » sépare les entrées, « { » ouvre un compteur, « @ » un lien, « * » et « [ » en tête marquent. */
-  const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').trim()
-    .replace(/[|@{]/g, (c) => `\\${c}`).replace(/^([*#[])/, '\\$1');
+// Icônes du menu (wf 0.11 et suivantes).
+const ICONES = {
+  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', structures: 'building', automatismes: 'clock',
+  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
+};
 
-  // Icônes du menu (wf 0.11 et suivantes).
-  const ICONES = {
-    accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', automatismes: 'clock',
-    assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
-  };
-
-  /**
-   * Nombre d'éléments du modèle actuel par vue du groupe « Modèle » (résumé GET /api/projet) : entités,
-   * cycles de vie, écrans, rôles.
-   */
-  function comptesModele(projet) {
-    const modules = projet?.modules ?? [];
-    const somme = (f) => modules.reduce((n, m) => n + f(m), 0);
+/**
+ * Modules du modèle actuel, tels que la page les lit (vue d'ensemble, menu, saisie), tirés de l'index du modèle
+ * (GET /api/modele/index, docs/conception-studio-echelle.md, section 6) : entités, listes de valeurs,
+ * fonctionnalités (avec leur nombre d'écrans), rôles (avec leurs fonctionnalités), cycles de vie, automatismes.
+ */
+function modulesDuModele(index) {
+  return (index?.modules ?? []).map((m) => {
+    const fonctionnalites = m.fonctionnalites ?? [];
+    const parFonctionnalite = (cle, f) => fonctionnalites.flatMap((x) => (x[cle] ?? []).map((e) => ({ fonctionnalite: x.nom, ...f(e) })));
     return {
-      objets: somme((m) => (m.entites ?? []).length),
-      cycles: somme((m) => (m.cycles ?? []).length),
-      ecrans: somme((m) => (m.fonctionnalites ?? []).reduce((n, f) => n + (f.ecrans ?? 0), 0)),
-      droits: somme((m) => (m.roles ?? []).length),
+      nom: m.nom,
+      label: m.label,
+      entites: (m.entites ?? []).map((e) => ({ nom: e.nom, label: e.label })),
+      enumerations: m.enumerations ?? [],
+      fonctionnalites: fonctionnalites.map((f) => ({ nom: f.nom, label: f.label, ecrans: (f.ecrans ?? []).length })),
+      roles: (m.roles ?? []).map((r) => ({ nom: r.nom, label: r.label, fonctionnalites: (r.fonctionnalites ?? []).map((x) => (typeof x === 'number' ? fonctionnalites[x]?.nom : x)) })),
+      cycles: parFonctionnalite('cycles', (c) => ({ nom: c.nom, label: c.label, etats: c.etats })),
+      automatismes: parFonctionnalite('automatismes', (a) => ({ nom: a.nom, type: a.type, label: a.label })),
+      parametres: (m.parametres ?? []).map((p) => ({ nom: p.nom, label: p.label })),
     };
-  }
+  });
+}
 
-  /**
-   * Entrées du menu latéral (attribut items de wf-sidebar), groupées : Projet, Modèle, puis Travail. Les
-   * compteurs viennent du projet et des propositions (jamais inventés).
-   * @param {{ projet, propositions, conversation, vue }} e
-   * @returns {string[]}
-   */
-  function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
-    const enAttente = propositions.filter((x) => x.statut === 'en attente').length;
-    const v = projet?.validation ?? { erreurs: 0, avertissements: 0 };
-    const b = projet?.besoin;
-    const f = projet?.brouillon;
-    const actif = vue === 'revue' ? 'propositions' : vue;
-    const k = comptesModele(projet);
-    const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
-    // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
-    // leurs éléments n'est pas activée et que le modèle n'en décrit aucun (projet.vues, calculé par le serveur ;
-    // sans lui, tout est montré comme avant).
-    const montrer = (cle, nombre) => nombre > 0 || projet?.vues?.[cle] !== false;
-    const entree = (cle, libelle, lien, compteur = '') => `${actif === cle ? '*' : ''}[${ICONES[cle]}]${entreeMenu(libelle)}@${lien}${compteur ? `{${String(compteur).replace(/[{}|]/g, '')}}` : ''}`;
-    return [
-      '# Projet',
-      entree('accueil', 'Vue d\'ensemble', '#/'),
-      entree('besoin', 'Besoin', '#/besoin', b?.aConfirmer ? `${b.aConfirmer} à confirmer` : ''),
-      entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
-      '# Modèle',
-      entree('objets', 'Objets gérés', '#/modele/objets', String(k.objets)),
-      ...(montrer('cycles', k.cycles) ? [entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles))] : []),
-      entree('ecrans', 'Écrans', '#/modele/ecrans', String(k.ecrans)),
-      entree('droits', 'Droits', '#/modele/droits', String(k.droits)),
-      // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
-      // capacité activée en fournit le type (projet.vues.automatismes).
-      ...(automatismes || projet?.vues?.automatismes === true ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
-      '# Travail',
-      entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
-      entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
-      entree('brouillon', 'Brouillon', '#/brouillon', f ? pluriel(f.etapes ?? 0, 'étape') : ''),
-      entree('nouvelle', 'Saisir une proposition', '#/nouvelle'),
-    ];
-  }
-
-  // ---- Textes de la revue d'une proposition (studio et page de revue exportée, src/studio/revue.js) ----
-
-  /** Libellé de chaque opération typée (docs/edition.md). */
-  const OPERATIONS = {
-    ajouterEntite: 'Ajouter une entité', supprimerEntite: 'Supprimer une entité', ajouterAttribut: 'Ajouter un attribut',
-    modifierAttribut: 'Modifier un attribut', supprimerAttribut: 'Supprimer un attribut', ajouterRelation: 'Ajouter une relation',
-    supprimerRelation: 'Supprimer une relation', ajouterEnumeration: 'Ajouter une liste de valeurs', ajouterValeurEnumeration: 'Ajouter une valeur à une liste',
-    accorderFonctionnalite: 'Donner accès à une fonctionnalité', retirerFonctionnalite: 'Retirer l\'accès à une fonctionnalité', renommer: 'Renommer',
-    ajouter: 'Ajout dans un fichier', remplacer: 'Remplacement dans un fichier', supprimer: 'Suppression dans un fichier',
-    confirmerHypothese: 'Confirmer une hypothèse', rejeterHypothese: 'Rejeter une hypothèse', ajouterEcran: 'Ajouter un écran',
-    ajouterComposant: 'Ajouter un composant d\'écran', modifierComposant: 'Modifier un composant d\'écran', ajouterTransition: 'Ajouter une transition',
-    modifierTransition: 'Modifier une transition', ajouterEtat: 'Ajouter un état', ajouterRegle: 'Ajouter une règle', modifierRegle: 'Modifier une règle',
-    ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierDroits: 'Modifier des droits',
-    ajouterParametre: 'Ajouter un paramètre applicatif', modifierParametre: 'Modifier un paramètre applicatif', supprimerParametre: 'Supprimer un paramètre applicatif',
-    accorderParametre: 'Permettre de modifier un paramètre', retirerParametre: 'Retirer le droit de modifier un paramètre',
-    cloisonnerEntite: 'Cloisonner une entité par structure', decloisonnerEntite: 'Décloisonner une entité',
-    definirPortee: 'Définir la portée d\'un rôle', conditionnerRole: 'Réserver un rôle à une structure',
+/**
+ * Nombre d'éléments du modèle actuel par vue du groupe « Modèle » (modules tirés de l'index, modulesDuModele) :
+ * entités, cycles de vie, écrans, paramètres ; pour « Droits », les rôles applicatifs du projet (app.json), ou
+ * les rôles de module si le projet n'en déclare aucun (section 3 de docs/conception-studio-echelle.md).
+ */
+function comptesModele(projet) {
+  const modules = projet?.modules ?? [];
+  const somme = (f) => modules.reduce((n, m) => n + f(m), 0);
+  return {
+    objets: somme((m) => (m.entites ?? []).length),
+    cycles: somme((m) => (m.cycles ?? []).length),
+    ecrans: somme((m) => (m.fonctionnalites ?? []).reduce((n, f) => n + (f.ecrans ?? 0), 0)),
+    droits: (projet?.rolesApplicatifs ?? []).length || somme((m) => (m.roles ?? []).length),
+    parametres: somme((m) => (m.parametres ?? []).length),
   };
-  /** Signalements d'une ligne à trancher : étiquette, classe et raison. */
-  const SIGNALEMENTS = {
-    'hors périmètre': { classe: '', texte: 'Hors de la demande', aide: 'touche autre chose que ce que la demande vise' },
-    'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
-    suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
+}
+
+/**
+ * Entrées du menu latéral (attribut items de wf-sidebar), groupées : Projet, Modèle, puis Travail. Les
+ * compteurs viennent du projet et des propositions (jamais inventés).
+ * @param {{ projet, propositions, conversation, vue }} e
+ * @returns {string[]}
+ */
+function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
+  const enAttente = propositions.filter((x) => x.statut === 'en attente').length;
+  const v = projet?.validation ?? { erreurs: 0, avertissements: 0 };
+  const b = projet?.besoin;
+  const f = projet?.brouillon;
+  const actif = vue === 'revue' ? 'propositions' : vue === 'relecture' ? 'brouillon' : vue;
+  const k = comptesModele(projet);
+  const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
+  // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
+  // leurs éléments n'est pas activée et que le modèle n'en décrit aucun (projet.vues, calculé par le serveur ;
+  // sans lui, tout est montré comme avant).
+  const montrer = (cle, nombre) => nombre > 0 || projet?.vues?.[cle] !== false;
+  const entree = (cle, libelle, lien, compteur = '') => `${actif === cle ? '*' : ''}[${ICONES[cle]}]${entreeMenu(libelle)}@${lien}${compteur ? `{${String(compteur).replace(/[{}|]/g, '')}}` : ''}`;
+  return [
+    '# Projet',
+    entree('accueil', 'Vue d\'ensemble', '#/'),
+    entree('besoin', 'Besoin', '#/besoin', b?.aConfirmer ? `${b.aConfirmer} à confirmer` : ''),
+    entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
+    '# Modèle',
+    entree('objets', 'Objets gérés', '#/modele/objets', String(k.objets)),
+    ...(montrer('cycles', k.cycles) ? [entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles))] : []),
+    entree('ecrans', 'Écrans', '#/modele/ecrans', String(k.ecrans)),
+    entree('droits', 'Droits', '#/modele/droits', String(k.droits)),
+    // Paramètres et structures : l'entrée n'apparaît que si le modèle en déclare (projet.vues.structures, calculé
+    // par le serveur : capacité organization activée, ou un rôle conditionné ou porteur d'une portée).
+    ...(k.parametres ? [entree('parametres', 'Paramètres', '#/modele/parametres', String(k.parametres))] : []),
+    ...(projet?.vues?.structures ? [entree('structures', 'Structures', '#/modele/structures')] : []),
+    // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
+    // capacité activée en fournit le type (projet.vues.automatismes).
+    ...(automatismes || projet?.vues?.automatismes === true ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
+    '# Travail',
+    entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
+    entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
+    entree('brouillon', 'Brouillon', '#/brouillon', f ? pluriel(f.etapes ?? 0, 'étape') : ''),
+    entree('nouvelle', 'Saisir une proposition', '#/nouvelle'),
+  ];
+}
+
+// ---- Textes de la revue d'une proposition (studio et page de revue exportée, src/studio/revue.js) ----
+
+/** Libellé de chaque opération typée (docs/edition.md). */
+const OPERATIONS = {
+  ajouterEntite: 'Ajouter une entité', supprimerEntite: 'Supprimer une entité', ajouterAttribut: 'Ajouter un attribut',
+  modifierAttribut: 'Modifier un attribut', supprimerAttribut: 'Supprimer un attribut', ajouterRelation: 'Ajouter une relation',
+  supprimerRelation: 'Supprimer une relation', ajouterEnumeration: 'Ajouter une liste de valeurs', ajouterValeurEnumeration: 'Ajouter une valeur à une liste',
+  accorderFonctionnalite: 'Donner accès à une fonctionnalité', retirerFonctionnalite: 'Retirer l\'accès à une fonctionnalité', renommer: 'Renommer',
+  ajouter: 'Ajout dans un fichier', remplacer: 'Remplacement dans un fichier', supprimer: 'Suppression dans un fichier',
+  confirmerHypothese: 'Confirmer une hypothèse', rejeterHypothese: 'Rejeter une hypothèse', ajouterEcran: 'Ajouter un écran',
+  ajouterComposant: 'Ajouter un composant d\'écran', modifierComposant: 'Modifier un composant d\'écran', ajouterTransition: 'Ajouter une transition',
+  modifierTransition: 'Modifier une transition', ajouterEtat: 'Ajouter un état', ajouterRegle: 'Ajouter une règle', modifierRegle: 'Modifier une règle',
+  ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierDroits: 'Modifier des droits',
+  ajouterParametre: 'Ajouter un paramètre applicatif', modifierParametre: 'Modifier un paramètre applicatif', supprimerParametre: 'Supprimer un paramètre applicatif',
+  accorderParametre: 'Permettre de modifier un paramètre', retirerParametre: 'Retirer le droit de modifier un paramètre',
+  cloisonnerEntite: 'Cloisonner une entité par structure', decloisonnerEntite: 'Décloisonner une entité',
+  definirPortee: 'Définir la portée d\'un rôle', conditionnerRole: 'Réserver un rôle à une structure',
+};
+/** Signalements d'une ligne à trancher : étiquette, classe et raison. */
+const SIGNALEMENTS = {
+  'hors périmètre': { classe: '', texte: 'Hors de la demande', aide: 'touche autre chose que ce que la demande vise' },
+  'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
+  suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
+};
+const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste' };
+/** Sorte d'une ligne, d'après le bloc du modèle qu'elle touche. */
+const SORTES = {
+  domaine: 'Objets', ecrans: 'Écran', roles: 'Droits', regles: 'Règle', besoin: 'Besoin', evenements: 'Événement', notifications: 'Notification',
+  fonctionnalites: 'Fonctionnalité', donnees: 'Données', scenarios: 'Scénario', projet: 'Projet', elements: 'Élément', parametres: 'Paramètre',
+};
+
+
+/** Titre d'une ligne : le premier résumé calculé par la plateforme, sinon le libellé de l'opération. */
+const titreLigne = (l) => l.changements[0]?.resume ?? OPERATIONS[l.operation.op] ?? l.operation.op;
+/** Sorte d'une ligne (Objets, Cycle de vie, Écran, Droits…). */
+const sorteLigne = (l) => {
+  const c = l.changements[0];
+  if (!c) return OPERATIONS[l.operation.op] ? '' : l.operation.op;
+  return /workflow\.json$/.test(c.fichier ?? '') ? 'Cycle de vie' : (SORTES[c.bloc] ?? '');
+};
+
+/** Périmètre déclaré d'une proposition, en une phrase. */
+function perimetreTexte(perimetre) {
+  if (!perimetre?.length) return 'aucun (tout changement est hors de la demande)';
+  return perimetre.map((p) => {
+    if (p.application) return 'toute l\'application';
+    const precision = ['entite', 'fonctionnalite', 'role', 'regle', 'enumeration'].map((k) => p[k] && `${{ entite: 'entité', fonctionnalite: 'fonctionnalité', role: 'rôle', regle: 'règle', enumeration: 'liste' }[k]} ${p[k]}`).filter(Boolean).join(', ');
+    return `module ${p.module}${precision ? ` (${precision})` : ' (tout le module)'}`;
+  }).join(' ; ');
+}
+
+/** Une ligne est à trancher quand elle porte un signalement (ajoutée par hypothèse, hors périmètre, suppression). */
+const aTrancher = (l) => (l.signalements ?? []).length > 0;
+
+/** Lignes cochées d'office : celles du périmètre de la demande, sans signalement. Les autres attendent une décision. */
+const selectionInitiale = (p) => new Set(p && p.statut === 'en attente' ? p.lignes.filter((l) => !aTrancher(l)).map((l) => l.indice) : []);
+
+/**
+ * État de la revue : lignes retenues, points en attente, et si « Accepter » est permis.
+ * Une ligne à trancher n'est ni cochée ni décochée d'office : il faut « Garder » ou « Écarter » chacune ;
+ * tant qu'un point attend, ou si rien n'est retenu, on ne peut pas accepter.
+ * @param {object} p proposition (lignes, statut)
+ * @param {Set<number>} selection lignes du périmètre cochées
+ * @param {Record<number, 'garder'|'ecarter'>} decisions décision sur chaque ligne à trancher
+ */
+/**
+ * Lignes à cocher avec la ligne `indice` (liens d'activation de la proposition, calculés par la plateforme :
+ * conception-capacites.md, section 9) : la retenir retient les lignes qui activent les capacités dont elle se
+ * sert ; écarter une ligne d'activation écarte les lignes qui s'en servent. Rend les indices à changer dans
+ * le même sens (sans `indice`), de proche en proche.
+ */
+function lignesLiees(p, indice, retenir) {
+  const liens = p?.liens ?? [];
+  const vues = new Set([indice]);
+  const file = [indice];
+  while (file.length) {
+    const i = file.shift();
+    const suivantes = retenir
+      ? liens.filter((l) => l.lignes.includes(i)).map((l) => l.activation)
+      : liens.filter((l) => l.activation === i).flatMap((l) => l.lignes);
+    for (const j of suivantes) if (!vues.has(j)) { vues.add(j); file.push(j); }
+  }
+  vues.delete(indice);
+  return [...vues].sort((a, b) => a - b);
+}
+
+/** Liens d'activation rompus par les lignes retenues : une ligne retenue sans la ligne qui active sa capacité. */
+function liensRompus(p, retenues) {
+  const r = new Set(retenues);
+  return (p?.liens ?? []).filter((l) => !r.has(l.activation) && l.lignes.some((j) => r.has(j)));
+}
+
+function etatRevue(p, selection, decisions = {}) {
+  const lignes = p?.lignes ?? [];
+  const perimetre = lignes.filter((l) => !aTrancher(l));
+  const points = lignes.filter(aTrancher);
+  const enAttente = points.filter((l) => decisions[l.indice] !== 'garder' && decisions[l.indice] !== 'ecarter');
+  const retenues = [
+    ...perimetre.filter((l) => selection.has(l.indice)),
+    ...points.filter((l) => decisions[l.indice] === 'garder'),
+  ].map((l) => l.indice).sort((a, b) => a - b);
+  const modifiable = p?.statut === 'en attente';
+  const rompus = liensRompus(p, retenues);
+  const raison = !modifiable ? 'décidée' : enAttente.length ? 'à trancher' : !retenues.length ? 'rien retenu' : rompus.length ? 'lignes liées' : null;
+  return {
+    total: lignes.length,
+    perimetre: perimetre.map((l) => l.indice),
+    points: points.map((l) => l.indice),
+    enAttente: enAttente.map((l) => l.indice),
+    retenues,
+    pret: modifiable && raison === null,
+    raison,
+    liensRompus: rompus.map((l) => l.activation),
+    libelle: raison === 'à trancher'
+      ? `Tranchez ${enAttente.length > 1 ? `les ${enAttente.length} points en attente` : 'le point en attente'}`
+      : raison === 'lignes liées'
+        ? `Retenez aussi ${rompus.map((l) => `l'activation de la capacité « ${l.label ?? l.capacite} »`).join(', ')}, dont se servent des lignes retenues`
+        : `${pluriel(retenues.length, 'ligne retenue', 'lignes retenues')} sur ${lignes.length}`,
+    attente: points.length ? (enAttente.length ? `${enAttente.length} sur ${points.length} en attente de votre décision` : 'tout est tranché') : '',
   };
-  const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste' };
-  /** Sorte d'une ligne, d'après le bloc du modèle qu'elle touche. */
-  const SORTES = {
-    domaine: 'Objets', ecrans: 'Écran', roles: 'Droits', regles: 'Règle', besoin: 'Besoin', evenements: 'Événement', notifications: 'Notification',
-    fonctionnalites: 'Fonctionnalité', donnees: 'Données', scenarios: 'Scénario', projet: 'Projet', elements: 'Élément', parametres: 'Paramètre',
+}
+
+/**
+ * Confirmation d'un retour à l'étape `cible` du brouillon : combien d'étapes actives seront retirées.
+ * @param {{ etapes: Array<{ numero, statut, proposition }>, courante: number, cible: number }} e
+ */
+function confirmationRetour({ etapes = [], courante, cible }) {
+  const retirees = etapes.filter((e) => e.statut !== 'annulée' && e.numero > cible && e.numero <= courante).sort((a, b) => a.numero - b.numero);
+  const n = retirees.length;
+  const liste = retirees.map((e) => `étape ${e.numero}${e.proposition ? ` (proposition ${e.proposition})` : ''}`).join(', ');
+  const texte = n === 0
+    ? `Revenir à l'étape ${cible} ne retire aucune étape.`
+    : n === 1
+      ? `Revenir à l'étape ${cible} retire la dernière étape : ${liste}. Elle reste consultable dans l'historique, et sa proposition repasse en attente.`
+      : `Revenir à l'étape ${cible} retire les ${n} dernières étapes : ${liste}. Elles restent consultables dans l'historique ; la proposition de l'étape ${retirees[0].numero} repasse en attente, les suivantes deviennent périmées.`;
+  return { retirees: n, numeros: retirees.map((e) => e.numero), texte };
+}
+
+// Indication du champ de l'assistant selon le mode (composant Saisie : inviter à un cas concret).
+const INDICATIONS = {
+  discuter: 'Posez une question sur le modèle…',
+  proposer: 'Décrivez l\'évolution souhaitée, avec un exemple concret si possible…',
+};
+
+/**
+ * Zone de saisie de l'assistant : mode affiché et ce qu'il fait. `modes` vient de GET /api/moteur
+ * ([{ mode, libelle, aide }]) ; `choisi` est le mode choisi par l'analyste depuis le dernier envoi (null :
+ * celui de la conversation affichée, mémorisé dans sa fiche ; sans conversation, « proposer »).
+ * `brouillon` ({ id, nom } ou null) : où les propositions se préparent. Rend { mode, items (attribut items de
+ * wf-segmented), aide, indication, explication (paragraphe sous le compositeur), vide (état « Aucune
+ * conversation ») } ; en Discuter, rien n'annonce de proposition (le moteur n'en fait aucune).
+ */
+function saisieAssistant({ modes = [], choisi = null, conversation = null, brouillon = null } = {}) {
+  const liste = modes.length ? modes : [{ mode: 'discuter', libelle: 'Discuter' }, { mode: 'proposer', libelle: 'Proposer' }];
+  const connu = (m) => liste.some((x) => x.mode === m);
+  const mode = [choisi, conversation?.mode, 'proposer'].find((m) => m && connu(m)) ?? liste[0].mode;
+  const courant = liste.find((x) => x.mode === mode);
+  return {
+    mode,
+    items: liste.map((x) => `${x.mode === mode ? '*' : ''}${x.libelle}`).join('|'),
+    aide: courant.aide ?? courant.libelle,
+    indication: INDICATIONS[mode] ?? '',
+    explication: mode === 'discuter'
+      ? `L'assistant lit ${brouillon ? `le brouillon ${brouillon.id}` : 'le projet'} et répond ; il ne prépare aucune proposition et ne modifie rien.`
+      : (brouillon ? `Les propositions se préparent sur le brouillon ${brouillon.id} (« ${brouillon.nom} »).` : 'Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet.'),
+    vide: mode === 'discuter'
+      ? 'Posez une question : l\'assistant lit le projet et répond ; il ne prépare aucune proposition. Rien n\'est modifié.'
+      : 'Écrivez une demande : l\'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n\'est écrit avant votre décision.',
   };
+}
 
-
-  /** Titre d'une ligne : le premier résumé calculé par la plateforme, sinon le libellé de l'opération. */
-  const titreLigne = (l) => l.changements[0]?.resume ?? OPERATIONS[l.operation.op] ?? l.operation.op;
-  /** Sorte d'une ligne (Objets, Cycle de vie, Écran, Droits…). */
-  const sorteLigne = (l) => {
-    const c = l.changements[0];
-    if (!c) return OPERATIONS[l.operation.op] ? '' : l.operation.op;
-    return /workflow\.json$/.test(c.fichier ?? '') ? 'Cycle de vie' : (SORTES[c.bloc] ?? '');
+/**
+ * Ligne de traçabilité d'une exigence (page « Besoin », comme Besoin.dc.html : des nombres seulement) :
+ * « Réalisée par 4 éléments · vérifiée par 3 scénarios », puis, une fois les scénarios joués sur le modèle
+ * actuel, leurs résultats comptés (« 3 verts », « 2 verts, 1 rouge »). Les noms (éléments de `realizedBy`,
+ * scénarios de `verifiedBy` avec leur résultat) ne sont pas dans la ligne : ils sont dans le détail, un par
+ * entrée de liste (un nom peut contenir des virgules), derrière le bouton « Détail ».
+ * @param {{ id?: string, scenarios: Array<{ label, ok, holdout, existe }>, elements: Array<{ libelle }> }} exigence  exigence de GET /api/besoin
+ * @param {{ joue?: boolean }} options  joue : des scénarios ont été joués sur le modèle actuel
+ * @returns {{ groupes: Array<{ cle, titre, entete, alerte, items: Array<{ texte, etat?, holdout? }> }>, texte: string, detail: boolean, voir: string, masquer: string, nomBouton: string }}
+ */
+function ligneTracabilite(exigence, { joue = false } = {}) {
+  const scenarios = exigence?.scenarios ?? [];
+  const elements = exigence?.elements ?? [];
+  const etatScenario = (s) => (s.existe === false ? 'introuvable' : !joue ? 'non joué' : s.ok === true ? 'vert' : s.ok === false ? 'rouge' : 'non joué');
+  const etats = scenarios.map(etatScenario);
+  const compte = (e) => etats.filter((x) => x === e).length;
+  // Résultats comptés : seulement ce qui a été joué (sinon « non joué »), jamais un résultat supposé.
+  const resultats = [
+    [compte('vert'), 'vert', 'verts'], [compte('rouge'), 'rouge', 'rouges'],
+    [compte('introuvable'), 'introuvable', 'introuvables'], [compte('non joué'), 'non joué', 'non joués'],
+  ].filter(([n]) => n).map(([n, un, plusieurs]) => pluriel(n, un, plusieurs));
+  const n = scenarios.length;
+  const groupes = [
+    {
+      cle: 'elements',
+      titre: 'Éléments du modèle qui la réalisent',
+      entete: elements.length ? `Réalisée par ${pluriel(elements.length, 'élément')}` : 'Aucun élément du modèle ne la réalise',
+      alerte: !elements.length,
+      items: elements.map((x) => ({ texte: x.libelle ?? x.reference })),
+    },
+    {
+      cle: 'scenarios',
+      titre: 'Scénarios qui la vérifient',
+      entete: n ? `vérifiée par ${pluriel(n, 'scénario')}, ${resultats.join(', ')}` : 'aucun scénario ne la vérifie',
+      alerte: !n,
+      items: scenarios.map((s, i) => ({ texte: s.label ?? s.id, etat: etats[i], holdout: Boolean(s.holdout) })),
+    },
+  ];
+  const id = exigence?.id ?? '';
+  const parties = [elements.length && pluriel(elements.length, 'élément'), n && pluriel(n, 'scénario')].filter(Boolean);
+  return {
+    groupes,
+    texte: groupes.map((g) => g.entete).join(' · '),
+    detail: Boolean(elements.length || n),
+    voir: 'Détail',
+    masquer: 'Masquer le détail',
+    nomBouton: `Détail de ${id}${parties.length ? ` : ${parties.join(' et ')}` : ''}`.trim(),
   };
+}
 
-  /** Périmètre déclaré d'une proposition, en une phrase. */
-  function perimetreTexte(perimetre) {
-    if (!perimetre?.length) return 'aucun (tout changement est hors de la demande)';
-    return perimetre.map((p) => {
-      if (p.application) return 'toute l\'application';
-      const precision = ['entite', 'fonctionnalite', 'role', 'regle', 'enumeration'].map((k) => p[k] && `${{ entite: 'entité', fonctionnalite: 'fonctionnalité', role: 'rôle', regle: 'règle', enumeration: 'liste' }[k]} ${p[k]}`).filter(Boolean).join(', ');
-      return `module ${p.module}${precision ? ` (${precision})` : ' (tout le module)'}`;
-    }).join(' ; ');
-  }
-
-  /** Une ligne est à trancher quand elle porte un signalement (ajoutée par hypothèse, hors périmètre, suppression). */
-  const aTrancher = (l) => (l.signalements ?? []).length > 0;
-
-  /** Lignes cochées d'office : celles du périmètre de la demande, sans signalement. Les autres attendent une décision. */
-  const selectionInitiale = (p) => new Set(p && p.statut === 'en attente' ? p.lignes.filter((l) => !aTrancher(l)).map((l) => l.indice) : []);
-
-  /**
-   * État de la revue : lignes retenues, points en attente, et si « Accepter » est permis.
-   * Une ligne à trancher n'est ni cochée ni décochée d'office : il faut « Garder » ou « Écarter » chacune ;
-   * tant qu'un point attend, ou si rien n'est retenu, on ne peut pas accepter.
-   * @param {object} p proposition (lignes, statut)
-   * @param {Set<number>} selection lignes du périmètre cochées
-   * @param {Record<number, 'garder'|'ecarter'>} decisions décision sur chaque ligne à trancher
-   */
-  /**
-   * Lignes à cocher avec la ligne `indice` (liens d'activation de la proposition, calculés par la plateforme :
-   * conception-capacites.md, section 9) : la retenir retient les lignes qui activent les capacités dont elle se
-   * sert ; écarter une ligne d'activation écarte les lignes qui s'en servent. Rend les indices à changer dans
-   * le même sens (sans `indice`), de proche en proche.
-   */
-  function lignesLiees(p, indice, retenir) {
-    const liens = p?.liens ?? [];
-    const vues = new Set([indice]);
-    const file = [indice];
-    while (file.length) {
-      const i = file.shift();
-      const suivantes = retenir
-        ? liens.filter((l) => l.lignes.includes(i)).map((l) => l.activation)
-        : liens.filter((l) => l.activation === i).flatMap((l) => l.lignes);
-      for (const j of suivantes) if (!vues.has(j)) { vues.add(j); file.push(j); }
-    }
-    vues.delete(indice);
-    return [...vues].sort((a, b) => a - b);
-  }
-
-  /** Liens d'activation rompus par les lignes retenues : une ligne retenue sans la ligne qui active sa capacité. */
-  function liensRompus(p, retenues) {
-    const r = new Set(retenues);
-    return (p?.liens ?? []).filter((l) => !r.has(l.activation) && l.lignes.some((j) => r.has(j)));
-  }
-
-  function etatRevue(p, selection, decisions = {}) {
-    const lignes = p?.lignes ?? [];
-    const perimetre = lignes.filter((l) => !aTrancher(l));
-    const points = lignes.filter(aTrancher);
-    const enAttente = points.filter((l) => decisions[l.indice] !== 'garder' && decisions[l.indice] !== 'ecarter');
-    const retenues = [
-      ...perimetre.filter((l) => selection.has(l.indice)),
-      ...points.filter((l) => decisions[l.indice] === 'garder'),
-    ].map((l) => l.indice).sort((a, b) => a - b);
-    const modifiable = p?.statut === 'en attente';
-    const rompus = liensRompus(p, retenues);
-    const raison = !modifiable ? 'décidée' : enAttente.length ? 'à trancher' : !retenues.length ? 'rien retenu' : rompus.length ? 'lignes liées' : null;
-    return {
-      total: lignes.length,
-      perimetre: perimetre.map((l) => l.indice),
-      points: points.map((l) => l.indice),
-      enAttente: enAttente.map((l) => l.indice),
-      retenues,
-      pret: modifiable && raison === null,
-      raison,
-      liensRompus: rompus.map((l) => l.activation),
-      libelle: raison === 'à trancher'
-        ? `Tranchez ${enAttente.length > 1 ? `les ${enAttente.length} points en attente` : 'le point en attente'}`
-        : raison === 'lignes liées'
-          ? `Retenez aussi ${rompus.map((l) => `l'activation de la capacité « ${l.label ?? l.capacite} »`).join(', ')}, dont se servent des lignes retenues`
-          : `${pluriel(retenues.length, 'ligne retenue', 'lignes retenues')} sur ${lignes.length}`,
-      attente: points.length ? (enAttente.length ? `${enAttente.length} sur ${points.length} en attente de votre décision` : 'tout est tranché') : '',
-    };
-  }
-
-  /**
-   * Confirmation d'un retour à l'étape `cible` du brouillon : combien d'étapes actives seront retirées.
-   * @param {{ etapes: Array<{ numero, statut, proposition }>, courante: number, cible: number }} e
-   */
-  function confirmationRetour({ etapes = [], courante, cible }) {
-    const retirees = etapes.filter((e) => e.statut !== 'annulée' && e.numero > cible && e.numero <= courante).sort((a, b) => a.numero - b.numero);
-    const n = retirees.length;
-    const liste = retirees.map((e) => `étape ${e.numero}${e.proposition ? ` (proposition ${e.proposition})` : ''}`).join(', ');
-    const texte = n === 0
-      ? `Revenir à l'étape ${cible} ne retire aucune étape.`
-      : n === 1
-        ? `Revenir à l'étape ${cible} retire la dernière étape : ${liste}. Elle reste consultable dans l'historique, et sa proposition repasse en attente.`
-        : `Revenir à l'étape ${cible} retire les ${n} dernières étapes : ${liste}. Elles restent consultables dans l'historique ; la proposition de l'étape ${retirees[0].numero} repasse en attente, les suivantes deviennent périmées.`;
-    return { retirees: n, numeros: retirees.map((e) => e.numero), texte };
-  }
-
-  // Indication du champ de l'assistant selon le mode (composant Saisie : inviter à un cas concret).
-  const INDICATIONS = {
-    discuter: 'Posez une question sur le modèle…',
-    proposer: 'Décrivez l\'évolution souhaitée, avec un exemple concret si possible…',
+/**
+ * Liste des exigences de la page « Besoin » (Besoin.dc.html) : les `max` premières montrées, le reste derrière
+ * « Voir les N autres » en pied de liste.
+ * @returns {{ visibles: number, autres: number, voir: string, masquer: string, nomVoir: string }}
+ */
+function listeExigences(total, { max = 7 } = {}) {
+  const autres = Math.max(0, total - max);
+  return {
+    visibles: Math.min(total, max),
+    autres,
+    voir: autres === 0 ? '' : autres === 1 ? 'Voir l\'autre' : `Voir les ${autres} autres`,
+    masquer: autres ? 'Masquer' : '',
+    nomVoir: autres === 0 ? '' : autres === 1 ? 'Voir l\'autre exigence' : `Voir les ${autres} autres exigences`,
   };
+}
 
-  /**
-   * Zone de saisie de l'assistant : mode affiché et ce qu'il fait. `modes` vient de GET /api/moteur
-   * ([{ mode, libelle, aide }]) ; `choisi` est le mode choisi par l'analyste depuis le dernier envoi (null :
-   * celui de la conversation affichée, mémorisé dans sa fiche ; sans conversation, « proposer »).
-   * `brouillon` ({ id, nom } ou null) : où les propositions se préparent. Rend { mode, items (attribut items de
-   * wf-segmented), aide, indication, explication (paragraphe sous le compositeur), vide (état « Aucune
-   * conversation ») } ; en Discuter, rien n'annonce de proposition (le moteur n'en fait aucune).
-   */
-  function saisieAssistant({ modes = [], choisi = null, conversation = null, brouillon = null } = {}) {
-    const liste = modes.length ? modes : [{ mode: 'discuter', libelle: 'Discuter' }, { mode: 'proposer', libelle: 'Proposer' }];
-    const connu = (m) => liste.some((x) => x.mode === m);
-    const mode = [choisi, conversation?.mode, 'proposer'].find((m) => m && connu(m)) ?? liste[0].mode;
-    const courant = liste.find((x) => x.mode === mode);
-    return {
-      mode,
-      items: liste.map((x) => `${x.mode === mode ? '*' : ''}${x.libelle}`).join('|'),
-      aide: courant.aide ?? courant.libelle,
-      indication: INDICATIONS[mode] ?? '',
-      explication: mode === 'discuter'
-        ? `L'assistant lit ${brouillon ? `le brouillon ${brouillon.id}` : 'le projet'} et répond ; il ne prépare aucune proposition et ne modifie rien.`
-        : (brouillon ? `Les propositions se préparent sur le brouillon ${brouillon.id} (« ${brouillon.nom} »).` : 'Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet.'),
-      vide: mode === 'discuter'
-        ? 'Posez une question : l\'assistant lit le projet et répond ; il ne prépare aucune proposition. Rien n\'est modifié.'
-        : 'Écrivez une demande : l\'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n\'est écrit avant votre décision.',
-    };
-  }
+/**
+ * Composants d'un écran rendu qu'un persona ne voit pas (docs/conception-studio-echelle.md, section 9) : « 3 composants
+ * ne sont pas affichés pour ce persona : 2 réservés à un autre rôle, 1 sous condition », ou '' s'il les voit tous.
+ * masques : { roles, condition }.
+ */
+function phraseMasques(masques) {
+  const roles = masques?.roles ?? 0;
+  const condition = masques?.condition ?? 0;
+  const total = roles + condition;
+  if (!total) return '';
+  const parts = [roles ? `${roles} réservé${roles > 1 ? 's' : ''} à un autre rôle` : '', condition ? `${condition} sous condition` : ''].filter(Boolean);
+  return `${total > 1 ? `${total} composants ne sont pas affichés` : '1 composant n\'est pas affiché'} pour ce persona : ${parts.join(', ')}`;
+}
 
-  /**
-   * Ligne de traçabilité d'une exigence (page « Besoin », comme Besoin.dc.html : des nombres seulement) :
-   * « Réalisée par 4 éléments · vérifiée par 3 scénarios », puis, une fois les scénarios joués sur le modèle
-   * actuel, leurs résultats comptés (« 3 verts », « 2 verts, 1 rouge »). Les noms (éléments de `realizedBy`,
-   * scénarios de `verifiedBy` avec leur résultat) ne sont pas dans la ligne : ils sont dans le détail, un par
-   * entrée de liste (un nom peut contenir des virgules), derrière le bouton « Détail ».
-   * @param {{ id?: string, scenarios: Array<{ label, ok, holdout, existe }>, elements: Array<{ libelle }> }} exigence  exigence de GET /api/besoin
-   * @param {{ joue?: boolean }} options  joue : des scénarios ont été joués sur le modèle actuel
-   * @returns {{ groupes: Array<{ cle, titre, entete, alerte, items: Array<{ texte, etat?, holdout? }> }>, texte: string, detail: boolean, voir: string, masquer: string, nomBouton: string }}
-   */
-  function ligneTracabilite(exigence, { joue = false } = {}) {
-    const scenarios = exigence?.scenarios ?? [];
-    const elements = exigence?.elements ?? [];
-    const etatScenario = (s) => (s.existe === false ? 'introuvable' : !joue ? 'non joué' : s.ok === true ? 'vert' : s.ok === false ? 'rouge' : 'non joué');
-    const etats = scenarios.map(etatScenario);
-    const compte = (e) => etats.filter((x) => x === e).length;
-    // Résultats comptés : seulement ce qui a été joué (sinon « non joué »), jamais un résultat supposé.
-    const resultats = [
-      [compte('vert'), 'vert', 'verts'], [compte('rouge'), 'rouge', 'rouges'],
-      [compte('introuvable'), 'introuvable', 'introuvables'], [compte('non joué'), 'non joué', 'non joués'],
-    ].filter(([n]) => n).map(([n, un, plusieurs]) => pluriel(n, un, plusieurs));
-    const n = scenarios.length;
-    const groupes = [
-      {
-        cle: 'elements',
-        titre: 'Éléments du modèle qui la réalisent',
-        entete: elements.length ? `Réalisée par ${pluriel(elements.length, 'élément')}` : 'Aucun élément du modèle ne la réalise',
-        alerte: !elements.length,
-        items: elements.map((x) => ({ texte: x.libelle ?? x.reference })),
-      },
-      {
-        cle: 'scenarios',
-        titre: 'Scénarios qui la vérifient',
-        entete: n ? `vérifiée par ${pluriel(n, 'scénario')}, ${resultats.join(', ')}` : 'aucun scénario ne la vérifie',
-        alerte: !n,
-        items: scenarios.map((s, i) => ({ texte: s.label ?? s.id, etat: etats[i], holdout: Boolean(s.holdout) })),
-      },
-    ];
-    const id = exigence?.id ?? '';
-    const parties = [elements.length && pluriel(elements.length, 'élément'), n && pluriel(n, 'scénario')].filter(Boolean);
-    return {
-      groupes,
-      texte: groupes.map((g) => g.entete).join(' · '),
-      detail: Boolean(elements.length || n),
-      voir: 'Détail',
-      masquer: 'Masquer le détail',
-      nomBouton: `Détail de ${id}${parties.length ? ` : ${parties.join(' et ')}` : ''}`.trim(),
-    };
-  }
+/**
+ * Liste de libellés bornée : « A, B et C », ou « A, B, C… et 12 autres » au-delà de `max`.
+ */
+function listeBornee(libelles, max = 6) {
+  const l = [...libelles];
+  if (l.length <= 1) return l.join('');
+  if (l.length > max) return `${l.slice(0, max).join(', ')} et ${l.length - max} autre${l.length - max > 1 ? 's' : ''}`;
+  return `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`;
+}
 
-  /**
-   * Liste des exigences de la page « Besoin » (Besoin.dc.html) : les `max` premières montrées, le reste derrière
-   * « Voir les N autres » en pied de liste.
-   * @returns {{ visibles: number, autres: number, voir: string, masquer: string, nomVoir: string }}
-   */
-  function listeExigences(total, { max = 7 } = {}) {
-    const autres = Math.max(0, total - max);
-    return {
-      visibles: Math.min(total, max),
-      autres,
-      voir: autres === 0 ? '' : autres === 1 ? 'Voir l\'autre' : `Voir les ${autres} autres`,
-      masquer: autres ? 'Masquer' : '',
-      nomVoir: autres === 0 ? '' : autres === 1 ? 'Voir l\'autre exigence' : `Voir les ${autres} autres exigences`,
-    };
-  }
+/**
+ * Personas qui voient un écran resté sans page (nonMontres de l'aperçu) : ceux pour qui il se rend d'abord
+ * (« Pour le voir rendu : … »), puis les autres. `debut` : mot d'ouverture sans rendu (« Le voient aussi »).
+ */
+function phraseVoientAussi(e, { max = 6, debut = 'Le voient aussi' } = {}) {
+  const rendus = e.rendus ?? [];
+  const sans = (e.autres ?? []).filter((x) => !rendus.includes(x));
+  const parts = [];
+  if (rendus.length) parts.push(`Pour le voir rendu : ${listeBornee(rendus, max)}.`);
+  if (sans.length) parts.push(`${rendus.length ? `${debut}, sans page à montrer` : debut} : ${listeBornee(sans, max)}.`);
+  return parts.join(' ');
+}
 
-  racine.defarStudio = { OPERATIONS, SIGNALEMENTS, ORIGINES, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, aTrancher, selectionInitiale, etatRevue, lignesLiees, liensRompus, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences };
-})(globalThis);
+/**
+ * Horloge du jeu d'essai en clair, au format des dates de l'application : « 04/01/2027 08:00 » pour
+ * « 2027-01-04T08:00 » (une valeur qui ne se lit pas comme une date est rendue telle quelle).
+ */
+function horlogeEnClair(h) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(h ?? ''));
+  if (!m) return String(h ?? '');
+  return `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` ${m[4]}:${m[5]}` : ''}`;
+}
+
+/** Première lettre en capitale (une raison du serveur, en minuscule, qui commence une phrase). */
+const majuscule = (t) => (t ? `${String(t)[0].toUpperCase()}${String(t).slice(1)}` : '');
+
+export {
+  phraseMasques, listeBornee, majuscule, phraseVoientAussi, horlogeEnClair,
+  OPERATIONS, SIGNALEMENTS, ORIGINES, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, modulesDuModele, aTrancher, selectionInitiale, etatRevue, lignesLiees, liensRompus, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences,
+};

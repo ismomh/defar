@@ -1,0 +1,118 @@
+// Revue d'un brouillon entier (docs/conception-studio-echelle.md, décision 10, section 8) : ce que le brouillon
+// change, pris d'un seul tenant. La différence finale entre le projet et la copie de travail, et non la suite des
+// propositions mises bout à bout : une proposition qui en défait une autre ne laisse rien, un écran touché par trois
+// étapes n'est vu qu'une fois. Les étapes y figurent en lecture (numéro, origine, demande, nombre de changements) ;
+// les changements faits à la main dans la copie depuis la dernière étape sont signalés comme tels ; le contrôle dit
+// les anomalies que la publication introduirait ou corrigerait.
+//
+// Les vues métier, « Ce que verra l'utilisateur » et la page exportée sont celles d'une proposition (vues.js,
+// apercu.js, revue.js), calculées sur les deux espaces (projet, copie). Dans le studio, l'analyste voit tout, y
+// compris ses scénarios tenus à l'écart, comme sur la page « Brouillon » ; pour la page exportée (`masquer`), les
+// changements, le contrôle et les comptes des étapes passent par masquerProposition, comme la revue d'une proposition.
+import { comparer } from '../comparaison.js';
+import { clonerEspace } from '../espace.js';
+import { renommerDansEspace } from '../references.js';
+import { ouvrirRegistre } from '../assistant/propositions.js';
+import { avecLieux } from '../anomalies.js';
+import { lecteurEspace } from '../lieux.js';
+import { masquerProposition } from '../assistant/scenarios.js';
+import { ecartHorsEtapes, etapeCourante, etapesActives, etatsDeLEtape } from '../assistant/brouillon.js';
+import { verificationPartagee } from './verification.js';
+
+const cleAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
+
+/** Changement réduit à ce que la revue montre (résumé, nature, bloc, détails, détail technique, lieu technique). */
+const changement = ({ resume, nature, bloc, fichier, chemin, details, technique }) => ({
+  resume, nature, bloc: bloc ?? null, fichier: fichier ?? '', chemin: chemin ?? '',
+  ...(details?.length ? { details } : {}), ...(technique?.length ? { technique } : {}),
+});
+
+/** Changements d'une liste passés par masquerProposition (scénarios tenus à l'écart), entre deux espaces. */
+const masquer = (changements, avant, apres) => masquerProposition({ lignes: [{ changements }] }, avant, apres).lignes[0].changements;
+
+/**
+ * Journal des renommages des étapes actives du brouillon, rejoués sur une copie du projet (comme comparer le fait
+ * d'une proposition) : [{ operation, modifications }]. Les opérations `renommer` viennent des propositions acceptées
+ * (lignes retenues de chaque étape) ; un renommage qui ne s'applique plus au projet est ignoré. Avec lui, la
+ * différence finale dit « Renommage de l'entité … » et range sous lui les références mises à jour, au lieu d'une
+ * entité supprimée et d'une autre ajoutée.
+ */
+export function journalDesRenommages(dossierProjet, fiche, projet) {
+  const registre = ouvrirRegistre(dossierProjet);
+  const reference = clonerEspace(projet);
+  const journal = [];
+  for (const e of etapesActives(fiche)) {
+    const operations = registre.lire(e.proposition)?.operations ?? [];
+    const indices = Array.isArray(e.indices) ? e.indices : operations.map((_, i) => i);
+    for (const i of indices) {
+      const brute = operations[i];
+      if (brute?.op !== 'renommer') continue;
+      const { pourquoi, hypothese, ...operation } = brute;
+      try {
+        journal.push({ operation, modifications: renommerDansEspace(reference, operation) });
+      } catch {
+        // Renommage qui ne s'applique plus au projet (élément retiré, déjà renommé) : la différence le dira autrement.
+      }
+    }
+  }
+  return journal;
+}
+
+/**
+ * Relecture du brouillon ouvert de `dossierProjet` : { brouillon, etapes, changements, horsEtapes, controle }.
+ * `projet` et `copie` : espaces du projet et de la copie de travail ; `fiche` : fiche du brouillon (brouillon.js).
+ * - `etapes` : toutes les étapes, en lecture, chacune avec le nombre de ses changements ; une étape annulée par un
+ *   retour en arrière le dit (elle ne compte pas dans la différence finale) ;
+ * - `changements` : la différence finale, projet → copie ; un changement qui porte sur un lieu changé hors des
+ *   étapes est marqué `horsEtapes` ;
+ * - `horsEtapes` : null si la copie est dans l'état gardé après la dernière étape ; sinon { etape, changements }
+ *   (changements null : non détaillés, l'état de l'étape n'a pas été gardé) ;
+ * - `controle` : { valide, erreurs, avertissements, introduites, corrigees } de la copie par rapport au projet, avec
+ *   le lieu lisible de chaque anomalie.
+ * `masquer` (page exportée) : changements, hors étapes, anomalies et comptes des étapes sans les scénarios tenus à
+ * l'écart, comme masquerProposition le fait pour une proposition.
+ */
+export async function relectureDuBrouillon(dossierProjet, { fiche, projet, copie, catalogue, masquer: pourExport = false }) {
+  const ecart = ecartHorsEtapes(dossierProjet, fiche, { catalogue });
+  let finale = comparer(projet, copie, { journal: journalDesRenommages(dossierProjet, fiche, projet) });
+  let hors = ecart?.changements ?? null;
+  const [verifProjet, verifCopie] = await Promise.all([verificationPartagee(projet), verificationPartagee(copie)]);
+  const clesProjet = new Set(verifProjet.anomalies.map(cleAnomalie));
+  const clesCopie = new Set(verifCopie.anomalies.map(cleAnomalie));
+  let introduites = avecLieux(verifCopie.anomalies.filter((a) => !clesProjet.has(cleAnomalie(a))), lecteurEspace(copie));
+  let corrigees = avecLieux(verifProjet.anomalies.filter((a) => !clesCopie.has(cleAnomalie(a))), lecteurEspace(projet));
+  // Lieux changés hors des étapes : un changement de la différence finale qui porte sur l'un d'eux est signalé.
+  const lieuxHors = new Set((hors ?? []).map((c) => `${c.fichier}|${c.chemin}`));
+  if (pourExport) {
+    finale = masquer(finale, projet, copie);
+    if (hors) hors = masquer(hors, ecart.avant, copie);
+    const m = masquerProposition({ lignes: [], introduites, corrigees }, projet, copie);
+    ({ introduites, corrigees } = m);
+  }
+  const actives = new Set(etapesActives(fiche).map((e) => e.numero));
+  const etapes = (fiche.etapes ?? []).map((e) => {
+    let nombre = e.changements?.length ?? 0;
+    // Page exportée : le compte d'une étape active est refait sur ses états gardés, sans les scénarios tenus à l'écart.
+    if (pourExport && actives.has(e.numero)) {
+      const etats = etatsDeLEtape(dossierProjet, e, { catalogue });
+      if (etats) nombre = masquer(comparer(etats.avant, etats.apres), etats.avant, etats.apres).length;
+    }
+    return {
+      numero: e.numero, precedente: e.precedente ?? null, proposition: e.proposition, source: e.source ?? null, demande: e.demande ?? null,
+      date: e.date, statut: e.statut, changements: nombre, ...(e.changementsInconnus ? { changementsInconnus: true } : {}),
+      ...(e.annulee ? { annulee: e.annulee } : {}),
+    };
+  });
+  const erreurs = verifCopie.anomalies.filter((a) => a.gravite === 'erreur').length;
+  return {
+    brouillon: { id: fiche.id, nom: fiche.nom, ouvert: fiche.ouvert, etape: etapeCourante(fiche), propositions: fiche.propositions ?? [], revues: fiche.revues ?? [] },
+    etapes,
+    changements: finale.map((c) => ({ ...changement(c), ...(lieuxHors.has(`${c.fichier}|${c.chemin}`) ? { horsEtapes: true } : {}) })),
+    horsEtapes: ecart ? { etape: ecart.etape, changements: hors ? hors.map(changement) : null } : null,
+    controle: {
+      valide: verifCopie.valide, erreurs, avertissements: verifCopie.anomalies.length - erreurs,
+      introduites: introduites.map(({ gravite, code, fichier, chemin, message, lieu }) => ({ gravite, code, fichier, chemin, message, lieu })),
+      corrigees: corrigees.map(({ gravite, code, fichier, chemin, message, lieu }) => ({ gravite, code, fichier, chemin, message, lieu })),
+    },
+  };
+}

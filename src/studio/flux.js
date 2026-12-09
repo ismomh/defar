@@ -10,12 +10,14 @@
 //   écritures du studio et par une surveillance du dossier du projet (fs.watch), qui voit aussi ce qu'écrivent
 //   le serveur MCP de l'assistant ou l'analyste à la main.
 //
-// Rien n'est poussé que la page ne puisse déjà lire par l'API : identifiants, statuts, numéros d'étape, et la
-// fiche de la conversation (celle de GET /api/conversation). Ni contenu de fichier, ni scénario.
+// Rien n'est poussé que la page ne puisse déjà lire par l'API : identifiants, statuts, numéros d'étape, chemins
+// des fichiers changés du modèle (décision 14 du chantier 14) et la fiche de la conversation (celle de
+// GET /api/conversation). Ni contenu de fichier, ni scénario.
 import { randomBytes } from 'node:crypto';
 import { watch } from 'node:fs';
 import { ouvrirSession } from '../assistant/outils.js';
 import { empreinteEspace } from '../assistant/propositions.js';
+import { empreintesFichiers, fichiersChanges } from '../empreintes.js';
 import { etapeCourante, historiqueBrouillons } from '../assistant/brouillon.js';
 
 /** Trame SSE d'un événement nommé ; `data` est du JSON sur une ligne. */
@@ -114,18 +116,19 @@ const typeDeStatut = (statut) => ({ 'acceptée': 'decidee', 'refusée': 'decidee
 
 /**
  * Veille sur l'état du projet que lit la page. `publier(type, donnees)` reçoit les différences :
- *   projet       { type: 'modifie', cible: 'projet' | 'brouillon' }
+ *   projet       { type: 'modifie', cible: 'projet' | 'brouillon', fichiers: [chemins ajoutés, retirés ou changés] }
  *   brouillon    { type: 'ouvert' | 'etape' | 'retour' | 'publie' | 'abandonne', id, etape }
  *   propositions { type: 'nouvelle' | 'decidee' | 'perimee' | 'reprise' | 'revue', id, statut, source? }
  * `demarrer()` prend l'état de référence et surveille le dossier ; `verifier()` compare tout de suite ;
  * `declencher()` compare un peu plus tard (regroupe les écritures rapprochées) ; `arreter()`.
  */
 export function creerVeille(dossier, { catalogue, publier, delai = 120, intervalleRepli = 2000 } = {}) {
-  const lecture = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'studio' });
+  const lecture = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'studio', tolerant: true });
   let etat = null;
   let surveillance = null;
   let minuterie = null;
   let relecture = false;
+  let passager = null; // état lu par une page et pas encore comparé : { empreinte, fichiers }
 
   const lire = () => {
     const propositions = lecture.propositions(); // relit le projet (ou le brouillon) sur le disque
@@ -133,6 +136,8 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
     return {
       cible: lecture.cible(),
       empreinte: empreinteEspace(lecture.espace),
+      // Empreinte de chaque fichier (décision 14 du chantier 14) : l'événement « projet » dit les fichiers changés.
+      fichiers: empreintesFichiers(lecture.espace),
       propositions: new Map(propositions.map((p) => [p.id, { statut: p.statut, source: p.source, revue: p.revue ? `${p.revue.demandes}/${p.revue.retours}` : '' }])),
       brouillon: fiche ? { id: fiche.id, etape: etapeCourante(fiche), etapes: fiche.etapes?.length ?? 0, retours: fiche.retours?.length ?? 0, derniere: fiche.etapes?.at(-1)?.numero ?? 0 } : null,
     };
@@ -157,7 +162,12 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       // Revue demandée, ou retour d'un relecteur enregistré (attribut `revue`, sans changement de statut).
       else if (q.revue !== p.revue) sortie.push(['propositions', { type: 'revue', id, statut: p.statut }]);
     }
-    if (avant.cible !== apres.cible || avant.empreinte !== apres.empreinte) sortie.push(['projet', { type: 'modifie', cible: apres.cible }]);
+    const vuParUnePage = passager && passager.empreinte !== apres.empreinte ? passager : null;
+    if (avant.cible !== apres.cible || avant.empreinte !== apres.empreinte || vuParUnePage) {
+      const fichiers = new Set(avant.empreinte !== apres.empreinte ? fichiersChanges(avant.fichiers, apres.fichiers) : []);
+      if (vuParUnePage) for (const f of fichiersChanges(vuParUnePage.fichiers, apres.fichiers)) fichiers.add(f);
+      sortie.push(['projet', { type: 'modifie', cible: apres.cible, fichiers: [...fichiers].sort() }]);
+    }
     return sortie;
   };
 
@@ -177,6 +187,7 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       relecture = false;
       const differences = comparer(etat, nouveau);
       etat = nouveau;
+      passager = null;
       for (const [type, donnees] of differences) publier(type, donnees);
     },
     declencher(attente = delai) {
@@ -186,7 +197,6 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
     },
     demarrer() {
       if (etat) return;
-      etat = lire();
       const parIntervalle = () => {
         const t = setInterval(() => veille.verifier(), intervalleRepli);
         t.unref?.();
@@ -205,13 +215,32 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
         // Pas de surveillance du système de fichiers ici : on compare à intervalle régulier.
         surveillance = parIntervalle();
       }
+      // L'état de référence est lu après la pose de la surveillance (relecture de l'étape 5 du chantier 14) : une
+      // écriture faite entre la lecture et la pose n'était vue par personne, et la page qui l'avait lue par
+      // ailleurs (un fichier rendu illisible) n'apprenait jamais qu'il était réparé. La surveillance récursive
+      // s'installe dossier par dossier : une comparaison de rattrapage suit, un peu plus tard.
+      try { etat = lire(); } catch (e) { surveillance?.fermer(); surveillance = null; throw e; }
+      veille.declencher(delai * 4);
     },
     arreter() {
+      passager = null;
       clearTimeout(minuterie);
       minuterie = null;
       surveillance?.fermer();
       surveillance = null;
       etat = null;
+    },
+    /**
+     * Une page va lire l'état d'empreinte `empreinte` (espace `espace`, lu par le serveur). S'il diffère de la
+     * référence de la veille, il est noté et une comparaison suit : la référence ne change pas (les autres pages
+     * restent prévenues de ce qui a changé), mais un état passager que la veille n'a pas vu (un fichier lu entre
+     * deux écritures rapprochées, la seconde rendant le contenu d'avant) ne reste pas affiché sans qu'aucun
+     * événement ne dise qu'il a cessé.
+     */
+    vu(empreinte, espace) {
+      if (!etat || etat.empreinte === empreinte || passager?.empreinte === empreinte) return;
+      passager = { empreinte, fichiers: empreintesFichiers(espace) };
+      veille.declencher();
     },
     /** La veille est-elle en marche ? */
     active: () => Boolean(etat),

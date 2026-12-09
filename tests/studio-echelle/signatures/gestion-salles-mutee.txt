@@ -1,0 +1,681 @@
+== anomalies 6294d272ac8aa5e5 (155 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Gestion des salles »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Anomalies »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      a [class="studio-etat est-erreur" href="#/anomalies"] « Modèle : 2 erreurs »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-current="page" aria-label="Anomalies (2)" class="wf-sidebar-link is-active" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 2 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (3)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [aria-label="Écrans (7)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Droits (3)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Anomalies »
+        p « 2 erreurs, 0 point d'attention »
+      div [aria-label="Filtrer les anomalies" class="studio-filtres" role="group"]
+       wf-select [data-filtre-anomalies="gravite"]
+        div [class="wf-field"]
+         label [class="wf-label"] « Gravité »
+         select [class="wf-control"]
+          option
+          option
+          option
+       wf-select [data-filtre-anomalies="module"]
+        div [class="wf-field"]
+         label [class="wf-label"] « Module »
+         select [class="wf-control"]
+          option
+          option
+      p [class="studio-petit" data-anomalies-compte="" role="status"] « 2 anomalies »
+      wf-table [data-anomalies=""]
+       div [class="wf-table"]
+        div [class="wf-table-scroll"]
+         table
+          thead
+           tr
+            th « Gravité »
+            th « Message »
+            th « Élément concerné »
+            th « Détail technique »
+          tbody
+           tr
+            td
+             wf-badge
+              span [class="wf-badge wf-badge-error"] « Erreur »
+            td « l'entité « SalleInexistante » n'existe pas dans le module « reservations » »
+            td
+             a [href="#/modele/objets/reservations/Reservation?membre=salle"] « Entité « Réservation », relation « salle » »
+            td
+             details [class="studio-technique"]
+              summary « Voir »
+              ul
+               li
+                code
+               li
+                code
+           tr
+            td
+             wf-badge
+              span [class="wf-badge wf-badge-error"] « Erreur »
+            td « la fonctionnalité « fonctionnalite-absente » n'est pas déclarée dans module.json »
+            td
+             a [href="#/modele/droits/reservations/directeur"] « Rôle « Directeur », accès à « fonctionnalite-absente » »
+            td
+             details [class="studio-technique"]
+              summary « Voir »
+              ul
+               li
+                code
+               li
+                code
+ noscript
+== ecran-choisi 7dc89473ea6a358a (231 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Gestion des salles »
+         span [class="wf-crumbs-sep"] « › »
+         a [href="#/modele/ecrans"] « Écrans »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Salle »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      a [class="studio-etat est-erreur" href="#/anomalies"] « Modèle : 2 erreurs »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (2)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 2 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (3)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [aria-current="page" aria-label="Écrans (7)" class="wf-sidebar-link is-active" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Droits (3)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-ecrans" data-vue-modele="ecrans"]
+      section [aria-label="Écrans" class="studio-revue-lignes studio-colonne-objets" data-colonne="ecrans"]
+       div [class="studio-revue-entete"]
+        h1 « Écrans »
+        p [class="studio-petit"] « 7 écrans · Modèle actuel : le projet publié »
+        wf-input [class="studio-filtre" data-filtre-colonne="ecrans"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Écrans »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-accordion [class="studio-groupe" data-groupe="reservations"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Réservations »
+           span [class="wf-accordion-sub"] « 7 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            div [class="studio-sous-titre" data-sous-titre=""] « Gérer les salles »
+            a [aria-current="page" class="studio-ligne-objet est-actif" data-filtre="salle salle-detail" data-ligne-objet="" data-modele-ecran="reservations:salle-detail" href="#/modele/ecrans/reservations/gerer-salles/salle-detail"]
+             strong « Salle »
+            a [class="studio-ligne-objet" data-filtre="salles salle-list" data-ligne-objet="" data-modele-ecran="reservations:salle-list" href="#/modele/ecrans/reservations/gerer-salles/salle-list"]
+             strong « Salles »
+            a [class="studio-ligne-objet" data-filtre="types de salle type-salle-list" data-ligne-objet="" data-modele-ecran="reservations:type-salle-list" href="#/modele/ecrans/reservations/gerer-salles/type-salle-list"]
+             strong « Types de salle »
+            div [class="studio-sous-titre" data-sous-titre=""] « Réserver une salle »
+            a [class="studio-ligne-objet" data-filtre="reservation reservation-detail" data-ligne-objet="" data-modele-ecran="reservations:reservation-detail" href="#/modele/ecrans/reservations/reserver-salle/reservation-detail"]
+             strong « Réservation »
+            a [class="studio-ligne-objet" data-filtre="mes reservations reservation-list" data-ligne-objet="" data-modele-ecran="reservations:reservation-list" href="#/modele/ecrans/reservations/reserver-salle/reservation-list"]
+             strong « Mes réservations »
+            div [class="studio-sous-titre" data-sous-titre=""] « Valider une réservation »
+            a [class="studio-ligne-objet" data-filtre="planning des salles planning-salles" data-ligne-objet="" data-modele-ecran="reservations:planning-salles" href="#/modele/ecrans/reservations/valider-reservation/planning-salles"]
+             strong « Planning des salles »
+            a [class="studio-ligne-objet" data-filtre="reservations a valider reservation-validation" data-ligne-objet="" data-modele-ecran="reservations:reservation-validation" href="#/modele/ecrans/reservations/valider-reservation/reservation-validation"]
+             strong « Réservations à valider »
+      section [aria-label="Écran choisi" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [class="studio-fiche" data-modele-ecran-fiche="reservations:gerer-salles:salle-detail"]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-ecran="" data-titre-fiche=""] « Écran « Salle » »
+          p [class="studio-petit"] « Gérer les salles · Fiche · objet »
+           a [href="#/modele/objets/reservations/Salle"] « Salle »
+         button [aria-label="Proposer un changement : Écran Salle" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\",\"libelle\":\"Écran Salle\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Proposer un changement »
+        div [aria-live="polite" data-modele-apercu=""]
+         wf-alert
+          div [class="wf-alert wf-alert-info" role="alert"]
+           svg [aria-hidden="true" class="wf-ico"]
+           div « le modèle a 2 erreurs : il ne peut pas être exécuté. »
+            strong « Aperçu avec le jeu d'essai indisponible »
+         p [class="studio-petit"] « Rendu sans données, tel qu'écrit (rangées fictives) : »
+         p [class="wf-sr"] « Aperçu figé de l'écran « Salle » : ses champs et ses boutons ne sont pas utilisables ici. »
+         div [class="studio-fenetre"]
+          div [aria-hidden="true"]
+           wf-device
+            figure [class="wf-device is-desktop"]
+             div [class="wf-device-frame"]
+              div [class="wf-device-bar"]
+               span
+               span
+               span
+               div [class="wf-device-url"] « reservations/salle-detail »
+              div [class="wf-device-screen"]
+               wf-heading
+                div [class="wf-heading"]
+                 div
+                  h1 [class="wf-heading-title"] « Salle »
+                 div [class="wf-heading-actions"]
+               wf-columns
+                div [class="wf-columns"]
+                 wf-card
+                  section [class="wf-card"]
+                   header [class="wf-card-head"]
+                    div
+                     h3 [class="wf-card-title"] « Identité »
+                   div [class="wf-card-body"]
+                    wf-input
+                     div [class="wf-field"]
+                      label [class="wf-label"] « Nom »
+                       span [class="wf-req"] « * »
+                      span [class="wf-input-wrap"]
+                       input [class="wf-control"]
+                    wf-select
+                     div [class="wf-field"]
+                      label [class="wf-label"] « Type »
+                       span [class="wf-req"] « * »
+                      select [class="wf-control"]
+                    wf-input
+                     div [class="wf-field"]
+                      label [class="wf-label"] « Capacité »
+                       span [class="wf-req"] « * »
+                      span [class="wf-input-wrap"]
+                       input [class="wf-control"]
+                    wf-switch
+                     label [class="wf-switch"]
+                      input [role="switch"]
+                      span [class="wf-switch-track"]
+                      span « Active »
+                 wf-card
+                  section [class="wf-card"]
+                   header [class="wf-card-head"]
+                    div
+                     h3 [class="wf-card-title"] « Emplacement »
+                   div [class="wf-card-body"]
+                    wf-input
+                     div [class="wf-field"]
+                      label [class="wf-label"] « Localisation »
+                      span [class="wf-input-wrap is-area"]
+                       textarea [class="wf-control"]
+                    wf-placeholder
+                     div [class="wf-ph wf-ph-image"]
+                      svg [aria-hidden="true" class="wf-ph-x"]
+                      span [class="wf-ph-label"] « Photo »
+                       svg [aria-hidden="true" class="wf-ico"]
+               wf-row
+                div [class="wf-row" data-align="end" data-valign="end"]
+                 wf-button
+                  button [class="wf-btn wf-btn-ghost"]
+                   span « Supprimer »
+                 wf-button
+                  button [class="wf-btn wf-btn-primary"]
+                   span « Enregistrer »
+        section [class="studio-utilise" data-utilise-par=""]
+         h3 « Utilisé par (1) »
+         div [class="studio-utilise-groupe" data-utilise-sorte="ecran"]
+          h4 « Écrans (1) »
+          ul
+           li
+            a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
+            span [class="studio-petit"] « par lien vers l'écran · Réservations »
+ noscript
+== propositions-en-attente ce93ee10cffb77df (130 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Gestion des salles »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Propositions »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      a [class="studio-etat est-erreur" href="#/anomalies"] « Modèle : 2 erreurs »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (2)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 2 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (3)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [aria-label="Écrans (7)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Droits (3)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [aria-current="page" aria-label="Propositions (1)" class="wf-sidebar-link is-active" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+          span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Propositions »
+        p « 1 proposition »
+       div [class="studio-actions"]
+        wf-button [href="#/nouvelle"]
+         a [class="wf-btn" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span « Saisir une proposition »
+      wf-table
+       div [class="wf-table"]
+        div [class="wf-table-scroll"]
+         table
+          thead
+           tr
+            th « Proposition »
+            th « Demande »
+            th « Origine »
+            th « Date »
+            th « Statut »
+            th « Lignes »
+            th « Signalements »
+          tbody
+           tr [class="is-link" data-href="#/propositions/p1"]
+            td
+             a [class="wf-row-link" href="#/propositions/p1"] « p1 »
+            td « Ajouter une note à « Type de salle » »
+            td « studio »
+            td « JJ/MM/AAAA HH:MM »
+            td
+             wf-badge
+              span [class="wf-badge wf-badge-warning"] « en attente »
+            td « 1 »
+            td « — »
+ noscript
+== revue 382bbecd4dd56832 (161 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Gestion des salles »
+         span [class="wf-crumbs-sep"] « › »
+         a [href="#/propositions"] « Propositions »
+         span [class="wf-crumbs-sep"] « › »
+         strong « p1 »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      a [class="studio-etat est-erreur" href="#/anomalies"] « Modèle : 2 erreurs »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+       wf-button [class="studio-confirmer" data-action="revue-demander"]
+        button [class="wf-btn"]
+         span « Demander une revue »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (2)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 2 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (3)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [aria-label="Écrans (7)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Droits (3)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [aria-current="page" aria-label="Propositions (1)" class="wf-sidebar-link is-active" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+          span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue"]
+      section [aria-label="Proposition p1" class="studio-revue-lignes"]
+       div [class="studio-revue-entete"]
+        div [class="studio-petit"] « Proposition p1 · Saisie dans le studio · JJ/MM/AAAA HH:MM »
+        h1 « Ajouter une note à « Type de salle » »
+        div [class="studio-controle"] « Aucune anomalie introduite (le modèle en avait déjà) »
+         wf-icon
+          svg [aria-hidden="true" class="wf-ico"]
+        details [class="studio-technique"]
+         summary « Périmètre déclaré »
+         p
+       div [class="studio-revue-corps"]
+        div [class="studio-messages" role="status"]
+        div [class="studio-sous-titre"] « Dans le périmètre de la demande »
+        div [class="studio-ligne" data-ligne="0"]
+         div [class="studio-ligne-tete"]
+          wf-checkbox [data-indice="0"]
+           label [class="wf-check"]
+            input
+            span « Ajout de l'attribut « Note de signature » à « Type de salle » : texte. »
+          span [class="studio-sorte"] « Objets »
+         div [class="studio-ligne-detail"]
+          p « signature du DOM »
+           strong « Pourquoi : »
+          details [class="studio-technique"]
+           summary « Détail technique »
+           ul
+            li
+             code
+        p [class="studio-petit studio-mention"] « Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant. »
+       div [class="studio-pied" data-actions-revue=""]
+        span [class="studio-compte" data-compte-revue=""] « 1 ligne retenue sur 1 »
+        wf-button [data-action="refuser"]
+         button [class="wf-btn"]
+          span « Refuser »
+        span [class="studio-pied-accepter"]
+         wf-button [data-action="accepter-brouillon"]
+          button [class="wf-btn wf-btn-primary"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Accepter dans un brouillon »
+         wf-button [data-action="accepter"]
+          button [class="wf-btn wf-btn-secondary"]
+           span « Accepter dans le projet »
+      section [aria-label="Ce que donne le changement" class="studio-revue-detail" data-colonne-detail=""]
+       div [class="studio-detail-tete"]
+        span [class="studio-petit"] « Après acceptation des lignes retenues »
+       wf-tabs [data-onglets="revue"]
+        div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
+         button [aria-controls="wf-18-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-18-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+        div [class="wf-tabs-body"]
+         wf-tab [aria-labelledby="wf-18-t0" role="tabpanel"]
+          div [class="wf-tab-panel"]
+           div [aria-live="polite" data-apercu=""]
+            wf-alert
+             div [class="wf-alert wf-alert-info" role="alert"]
+              svg [aria-hidden="true" class="wf-ico"]
+              div « le modèle, après les lignes retenues, a 2 erreurs : il ne peut pas être exécuté. Les vues du modèle restent consultables dans l'onglet « Modèle ». »
+               strong « Aperçu indisponible »
+         wf-tab [aria-labelledby="wf-18-t1" class="wf-is-hidden" role="tabpanel"]
+          div [class="wf-tab-panel"]
+           div [data-vues-zone=""]
+ noscript

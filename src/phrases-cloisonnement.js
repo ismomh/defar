@@ -2,7 +2,7 @@
 // portée d'un rôle, condition de rattachement, chemin de cloisonnement d'une entité, organisation d'un module.
 // Partagées par la comparaison (src/comparaison.js) et la matrice des rôles du studio (src/studio/vues-droits.js),
 // calculées à partir des métadonnées, jamais rédigées par l'IA.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { guillemets, libelles } from './lieux.js';
 
@@ -72,9 +72,42 @@ export function explicationNiveau(scope, lire) {
 }
 
 /** Condition de rattachement (for) en clair, forme courte : badge « réservé à … » du studio. Sans condition : null. */
-export function texteCourtCondition(condition) {
+export function texteCourtCondition(condition, libelleStructure = null) {
   if (!condition || typeof condition !== 'object') return null;
-  return `réservé à ${condition.structure}${condition.includeDescendants ? ' et en dessous' : ''}`;
+  // Avec les libellés du jeu d'essai (libellesDesStructures) : « réservé à « Site Nord » et en dessous » ; la clé
+  // reste celle du modèle quand le jeu d'essai ne la connaît pas.
+  const libelle = libelleStructure?.get?.(String(condition.structure));
+  return `réservé à ${libelle ? guillemets(libelle) : condition.structure}${condition.includeDescendants ? ' et en dessous' : ''}`;
+}
+
+/**
+ * Libellés des structures du jeu d'essai, par clé : Map<clé, libellé>, vide si le projet ne déclare pas
+ * l'organisation. Lus sans exécuter le jeu d'essai, dans les lignes de l'entité de l'organisation : données de
+ * trial.json, puis données livrées par le module qui déclare l'organisation (dossier data/ du catalogue ou du
+ * projet). La clé est l'attribut `key` de l'entité, le libellé son attribut `display`.
+ */
+export function libellesDesStructures(espace) {
+  const lire = lecteurAvecCatalogue(espace);
+  const org = organisationDuProjet(lire);
+  const entite = typeof org?.bloc?.entity === 'string' ? org.bloc.entity : null;
+  if (!entite) return new Map();
+  const def = lire(`modules/${org.module}/domain.json`)?.entities?.[entite] ?? {};
+  const cle = typeof def.key === 'string' ? def.key : 'code';
+  const affiche = typeof def.display === 'string' ? def.display : cle;
+  const vise = (e) => e === `${org.module}:${entite}` || e === entite;
+  const lignes = [];
+  const ajouter = (bloc) => { if (bloc && vise(bloc.entity) && Array.isArray(bloc.rows)) lignes.push(...bloc.rows); };
+  const dossier = espace?.catalogue ? join(espace.catalogue, org.module, 'data') : null;
+  if (dossier && existsSync(dossier)) {
+    for (const f of readdirSync(dossier).filter((x) => x.endsWith('.json')).sort()) {
+      try { ajouter(JSON.parse(readFileSync(join(dossier, f), 'utf8'))); } catch { /* fichier illisible : ignoré */ }
+    }
+  }
+  for (const [f, doc] of espace?.fichiers ?? []) if (/(^|\/)data\/[^/]+\.json$/.test(f)) ajouter(doc);
+  for (const bloc of lire('trial.json')?.data ?? []) ajouter(bloc);
+  const libelles = new Map();
+  for (const x of lignes) if (x && x[cle] !== undefined && x[cle] !== null) libelles.set(String(x[cle]), String(x[affiche] ?? x[cle]));
+  return libelles;
 }
 
 /** Condition de rattachement en clair, complément de « réservé aux personnes rattachées à … ». */

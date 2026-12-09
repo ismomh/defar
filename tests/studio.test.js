@@ -50,7 +50,10 @@ describe('API du studio', () => {
       const { status, corps } = await appeler('GET', '/api/projet');
       assert.equal(status, 200);
       assert.equal(corps.app.label, 'Gestion des salles');
-      const m = corps.modules[0];
+      // GET /api/projet est réduit aux compteurs (chantier 14, décision 5) ; les éléments sont dans l'index.
+      assert.equal(corps.modules, undefined);
+      assert.deepEqual(corps.compteurs, [{ module: 'reservations', entites: 3, fonctionnalites: 3, cycles: 1, ecrans: 7, roles: 3, automatismes: 0, parametres: 0 }]);
+      const m = (await appeler('GET', '/api/modele/index')).corps.modules[0];
       assert.equal(m.nom, 'reservations');
       assert.deepEqual(m.entites.map((e) => e.nom), ['TypeSalle', 'Salle', 'Reservation']);
       assert.deepEqual(m.fonctionnalites.map((f) => f.nom).sort(), ['gerer-salles', 'reserver-salle', 'valider-reservation']);
@@ -230,6 +233,10 @@ test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélec
     // Résumés en termes du modèle ; les pointeurs JSON ne sont que dans le détail technique, replié.
     // (la vue « écran » le reprend dans sa liste des changements : on compte dans les lignes)
     assert.equal(await page.locator('[data-ligne]').getByText('Champ « Motif de rejet » ajouté dans la carte « Détail » de l\'écran « Réservations à valider ».', { exact: true }).count(), 1);
+    // L'onglet « Modèle » se dessine quand on l'ouvre (docs/conception-studio-echelle.md, section 4).
+    assert.equal(await page.locator('[data-vue-ecran]').count(), 0, 'onglet « Modèle » pas encore dessiné');
+    await page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
+    await page.locator('[data-vue-ecran] wf-specs').first().waitFor();
     assert.equal(await page.locator('[data-vue-ecran] wf-specs').getByText('Champ « Motif de rejet » ajouté', { exact: false }).count(), 1);
     assert.equal(await page.getByText('La transition « Rejeter » exige désormais « Motif de rejet ».', { exact: true }).count(), 1);
     assert.equal(await page.locator('[data-ligne] details.studio-technique').count(), 6);

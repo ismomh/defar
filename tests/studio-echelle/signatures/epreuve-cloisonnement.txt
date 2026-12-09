@@ -1,0 +1,3642 @@
+== accueil e07f1646cc9f1e07 (288 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         strong « Demandes d'accès aux locaux »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [aria-current="page" class="wf-sidebar-link is-active" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Demandes d'accès aux locaux »
+        p « Module Accès aux locaux · version 0.1.0 · catalogue rh-socle, business-lifecycle »
+      section [aria-labelledby="studio-a-traiter" class="studio-section"]
+       h2 « À traiter »
+       p [class="studio-petit"] « Rien à traiter : aucune proposition en attente, aucune erreur. Écrivez une demande à l'assistant pour faire évoluer l'application. »
+      section [aria-labelledby="studio-modele" class="studio-section"]
+       h2 « Ce que décrit le modèle »
+       div [class="studio-tuiles"]
+        div [class="studio-tuile" data-tuile="objets"]
+         span [class="studio-nombre"] « 4 »
+         strong
+          a [href="#/modele/objets"] « Objets gérés »
+         span [class="studio-petit"] « , , , »
+          a [href="#/modele/objets/acces/DemandeAcces"] « Demande d'accès »
+          a [href="#/modele/objets/acces/Equipement"] « Équipement »
+          a [href="#/modele/objets/acces/DemandeMateriel"] « Demande de matériel »
+          a [href="#/modele/objets"] « et 1 autre »
+        div [class="studio-tuile" data-tuile="Fonctionnalités"]
+         span [class="studio-nombre"] « 5 »
+         strong « Fonctionnalités »
+         span [class="studio-petit"] « Demander un accès aux locaux, Demander du matériel, Gérer les équipements, et 2 autres »
+        div [class="studio-tuile" data-tuile="cycles"]
+         span [class="studio-nombre"] « 3 »
+         strong
+          a [href="#/modele/cycles"] « Cycles de vie »
+         span [class="studio-petit"] « , , »
+          a [href="#/modele/cycles/acces/demander-acces/workflow"] « Cycle de vie d'une demande d'accès (5 états) »
+          a [href="#/modele/cycles/acces/demander-materiel/workflow"] « Cycle de vie d'une demande de matériel (4 états) »
+          a [href="#/modele/cycles/acces/gerer-equipements/workflow"] « Cycle de vie d'un équipement (2 états) »
+        div [class="studio-tuile" data-tuile="droits"]
+         span [class="studio-nombre"] « 6 »
+         strong
+          a [href="#/modele/droits"] « Rôles applicatifs »
+         span [class="studio-petit"] « , , , »
+          a [href="#/modele/droits/@application/agent"] « Agent »
+          a [href="#/modele/droits/@application/chef-securite"] « Chef sécurité »
+          a [href="#/modele/droits/@application/responsable-site"] « Responsable de site »
+          a [href="#/modele/droits"] « et 3 autres »
+      section [aria-labelledby="studio-qui" class="studio-section"]
+       h2 « Qui fait quoi »
+       wf-table
+        div [class="wf-table"]
+         div [class="wf-table-scroll"]
+          table
+           thead
+            tr
+             th « Fonctionnalité »
+             th « Écrans »
+             th « Rôles qui y ont accès »
+           tbody
+            tr
+             td « Demander un accès aux locaux »
+             td « 2 »
+             td « , , , »
+              a [href="#/modele/droits/acces/demandeur-nord"] « Demandeur du site Nord »
+              a [href="#/modele/droits/acces/chef-securite-nord"] « Chef sécurité du site Nord »
+              a [href="#/modele/droits/acces/responsable-nord"] « Responsable du site Nord »
+              a [href="#/modele/droits/acces/superviseur"] « Superviseur des accès »
+            tr
+             td « Demander du matériel »
+             td « 3 »
+             td « , , , , »
+              a [href="#/modele/droits/acces/demandeur-materiel"] « Demandeur de matériel »
+              a [href="#/modele/droits/acces/gestionnaire-materiel"] « Gestionnaire des moyens du site »
+              a [href="#/modele/droits/acces/responsable-materiel"] « Responsable des moyens d'une structure »
+              a [href="#/modele/droits/acces/correspondant-materiel"] « Correspondant des moyens »
+              a [href="#/modele/droits/acces/controleur-materiel"] « Contrôleur des moyens »
+            tr
+             td « Gérer les équipements »
+             td « 2 »
+             td « , , , »
+              a [href="#/modele/droits/acces/demandeur-materiel"] « Demandeur de matériel »
+              a [href="#/modele/droits/acces/gestionnaire-materiel"] « Gestionnaire des moyens du site »
+              a [href="#/modele/droits/acces/responsable-materiel"] « Responsable des moyens d'une structure »
+              a [href="#/modele/droits/acces/controleur-materiel"] « Contrôleur des moyens »
+            tr
+             td « Suivre les escalades et les refus »
+             td « 0 »
+             td
+              a [href="#/modele/droits/acces/responsable-nord"] « Responsable du site Nord »
+            tr
+             td « Valider les demandes d'accès »
+             td « 1 »
+             td « , , »
+              a [href="#/modele/droits/acces/chef-securite-nord"] « Chef sécurité du site Nord »
+              a [href="#/modele/droits/acces/responsable-nord"] « Responsable du site Nord »
+              a [href="#/modele/droits/acces/superviseur"] « Superviseur des accès »
+       p [class="studio-petit"] « Listes de valeurs : Zone d'accès, Statut d'une demande d'accès, Statut d'une demande de matériel, Statut d'un équipement »
+      section [aria-labelledby="studio-capacites" class="studio-section" data-capacites=""]
+       h2 « Capacités du projet »
+       wf-table
+        div [class="wf-table"]
+         div [class="wf-table-scroll"]
+          table
+           thead
+            tr
+             th « Capacité »
+             th « Niveau »
+             th « Origine »
+             th « État »
+             th « Usages »
+           tbody
+            tr
+             td « Notifications »
+              span [class="studio-petit"] « notifications »
+             td « par défaut »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
+             td « 4 usages »
+            tr
+             td « Agrégats »
+              span [class="studio-petit"] « aggregates »
+             td « par défaut »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
+             td « — »
+            tr
+             td « Fichiers »
+              span [class="studio-petit"] « files »
+             td « par défaut »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
+             td « — »
+            tr
+             td « API externes »
+              span [class="studio-petit"] « externalApi »
+             td « par défaut »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
+             td « — »
+            tr
+             td « Paramètres applicatifs »
+              span [class="studio-petit"] « settings »
+             td « par défaut »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
+             td « 2 usages »
+            tr
+             td « Organisation et cloisonnement »
+              span [class="studio-petit"] « organization »
+             td « au besoin »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (écrit dans le manifeste) »
+             td « 10 usages »
+            tr
+             td « Cycle de vie et approbations »
+              span [class="studio-petit"] « business-lifecycle »
+             td « par défaut »
+             td « catalogue »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée »
+             td « 3 usages »
+            tr
+             td « Appels sortants »
+              span [class="studio-petit"] « integrations »
+             td « au besoin »
+             td « catalogue »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-neutral"] « disponible, non activée »
+             td « — »
+            tr
+             td « Traitements planifiés »
+              span [class="studio-petit"] « planification »
+             td « au besoin »
+             td « catalogue »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-neutral"] « disponible, non activée »
+             td « — »
+       p [class="studio-petit"] « Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
+ noscript
+== besoin 9c00056dd5d76f2f (327 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Besoin »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [aria-current="page" class="wf-sidebar-link is-active" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Besoin »
+        p « Ce projet ne décrit pas encore son besoin (exigences et hypothèses) »
+       div [class="studio-actions"]
+        wf-button [data-action="scenarios-jouer"]
+         button [class="wf-btn wf-btn-primary"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span « Jouer tous les scénarios »
+      wf-alert
+       div [class="wf-alert wf-alert-info" role="alert"]
+        svg [aria-hidden="true" class="wf-ico"]
+        div « L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer. »
+         strong « Pas de besoin décrit »
+      wf-alert
+       div [class="wf-alert wf-alert-info" role="alert"]
+        svg [aria-hidden="true" class="wf-ico"]
+        div « Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas. »
+         strong « Scénarios non joués »
+      section [aria-labelledby="studio-scenarios" class="studio-section"]
+       h2 « Scénarios · 19 »
+       wf-table
+        div [class="wf-table"]
+         div [class="wf-table-scroll"]
+          table
+           thead
+            tr
+             th « Scénario »
+             th « Fonctionnalité »
+             th « Résultat »
+             th « Action »
+           tbody
+            tr
+             td « Léa, d'une antenne du site Nord, demande un accès ; le chef sécurité du site Nord, et lui seul, la valide ; la responsable du site la clôt »
+              span [class="studio-petit"] « acces:demande-du-site-nord »
+             td « demander-acces »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:demande-du-site-nord"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Le formulaire n'existe que pour le site Nord et ses antennes ; la clôture, pour le seul responsable rattaché au site même »
+              span [class="studio-petit"] « acces:formulaire-reserve-au-site-nord »
+             td « demander-acces »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:formulaire-reserve-au-site-nord"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Seule la responsable du site Nord règle le délai de prévenance ; une demande trop proche de l'accès est refusée »
+              span [class="studio-petit"] « acces:delai-de-prevenance »
+             td « demander-acces »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:delai-de-prevenance"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Léa, d'une antenne du site Nord, demande du matériel ; le gestionnaire des moyens du site Nord, et lui seul, l'accorde ; la gestionnaire du site Sud ne voit pas la demande »
+              span [class="studio-petit"] « acces:demande-accordee-par-son-site »
+             td « demander-materiel »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:demande-accordee-par-son-site"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Le même formulaire, sur le site Sud : la demande de Paul attend la gestionnaire du site Sud ; son refus prévient la responsable du site Sud, pas ceux du site Nord »
+              span [class="studio-petit"] « acces:chaque-site-son-gestionnaire »
+             td « demander-materiel »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:chaque-site-son-gestionnaire"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Un refus sur une demande de l'antenne logistique du site Nord prévient la responsable du site (descendants) et le responsable rattaché à l'antenne même »
+              span [class="studio-petit"] « acces:refus-aux-responsables-de-la-structure »
+             td « demander-materiel »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:refus-aux-responsables-de-la-structure"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Laissée cinq jours sans décision, une demande est escaladée par roleMembers aux seuls responsables dont la portée la couvre »
+              span [class="studio-petit"] « acces:escalade-aux-responsables-de-la-structure »
+             td « demander-materiel »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:escalade-aux-responsables-de-la-structure"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Chaque forme de portée sur la liste des demandes : { level: SITE }, descendants, structure, all, et le cumul d'un rôle transverse et d'un rôle restreint »
+              span [class="studio-petit"] « acces:portee-des-listes »
+             td « demander-materiel »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:portee-des-listes"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Une demande ne désigne qu'un équipement visible : celui d'un autre site est refusé comme un équipement qui n'existe pas, à l'écriture comme à la validation à blanc, sur une relation vers un comme sur une relation vers plusieurs »
+              span [class="studio-petit"] « acces:equipement-hors-portee »
+             td « demander-materiel »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:equipement-hors-portee"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Sur un site sans gestionnaire des moyens, la demande attend sans approbateur (onNoApprover: block) ; une gestionnaire mutée sur ce site la reçoit au passage suivant »
+              span [class="studio-petit"] « acces:site-sans-gestionnaire »
+             td « demander-materiel »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:site-sans-gestionnaire"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Cloisonnée par la structure du demandeur, une demande suit l'agent muté : le gestionnaire de l'ancien site la perd, celle du nouveau la voit »
+              span [class="studio-petit"] « acces:historique-suit-le-demandeur »
+             td « demander-materiel »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:historique-suit-le-demandeur"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Le gestionnaire tient les équipements de son site : la création prend sa structure, hors du site elle est refusée »
+              span [class="studio-petit"] « acces:equipements-du-site »
+             td « gerer-equipements »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:equipements-du-site"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « L'expédition renseigne la structure de tutelle (set) : permise tant qu'elle reste dans le site, refusée si elle sort l'équipement de la portée du gestionnaire »
+              span [class="studio-petit"] « acces:expedition-dans-le-site »
+             td « gerer-equipements »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:expedition-dans-le-site"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Une demande laissée trois jours sans décision est escaladée aux responsables du site Nord (roleMembers suit for) : la responsable rattachée au site même, pas celui d'une antenne »
+              span [class="studio-petit"] « acces:escalade-au-responsable-du-site »
+             td « suivre-escalades »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:escalade-au-responsable-du-site"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Un refus est notifié aux responsables du site Nord pour qui le rôle vaut : Inès, pas Marc »
+              span [class="studio-petit"] « acces:refus-notifie-au-responsable »
+             td « suivre-escalades »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:refus-notifie-au-responsable"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Un chef sécurité muté hors du site Nord après l'ouverture du circuit garde la lecture de la demande, mais ne décide plus : son rôle réservé ne vaut plus »
+              span [class="studio-petit"] « acces:approbateur-mute »
+             td « suivre-escalades »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:approbateur-mute"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « L'administratrice ne contourne pas la garde de son propre rattachement : ni par l'identifiant de connexion d'une fiche, ni en renommant ou en déplaçant la structure dont elle dépend »
+              span [class="studio-petit"] « acces:organigramme-de-sa-propre-structure »
+             td « suivre-escalades »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:organigramme-de-sa-propre-structure"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Le chef sécurité du site Nord voit les demandes soumises et refuse celle qui ne convient pas ; la cheffe sécurité du site Sud ne les voit pas »
+              span [class="studio-petit"] « acces:demandes-a-valider-du-site »
+             td « valider-acces »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:demandes-a-valider-du-site"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « Organigramme : l'administratrice ne change pas son propre rattachement ni ne crée de boucle ; une cheffe sécurité mutée au site Nord en reçoit le rôle dès la requête suivante »
+              span [class="studio-petit"] « acces:rattachement-change »
+             td « valider-acces »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="acces:rattachement-change"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+       p [class="studio-petit"] « Y compris les scénarios tenus à l'écart de l'assistant. »
+ noscript
+== anomalies 623d3855e15ccbb3 (136 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Anomalies »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-current="page" aria-label="Anomalies (0)" class="wf-sidebar-link is-active" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Anomalies »
+        p « 0 erreur, 0 point d'attention »
+      div [aria-label="Filtrer les anomalies" class="studio-filtres" role="group"]
+       wf-select [data-filtre-anomalies="gravite"]
+        div [class="wf-field"]
+         label [class="wf-label"] « Gravité »
+         select [class="wf-control"]
+          option
+          option
+          option
+       wf-select [data-filtre-anomalies="module"]
+        div [class="wf-field"]
+         label [class="wf-label"] « Module »
+         select [class="wf-control"]
+          option
+          option
+      p [class="studio-petit" data-anomalies-compte="" role="status"] « 0 anomalie »
+      wf-table [data-anomalies=""]
+       div [class="wf-table"]
+        div [class="wf-table-scroll"]
+         table
+          thead
+           tr
+            th « Gravité »
+            th « Message »
+            th « Élément concerné »
+            th « Détail technique »
+          tbody
+           tr
+            td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
+ noscript
+== objets 3f63037c045d1a8b (197 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Objets gérés »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-current="page" aria-label="Objets gérés (4)" class="wf-sidebar-link is-active" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-objets" data-vue-modele="objets"]
+      section [aria-label="Objets gérés" class="studio-revue-lignes studio-colonne-objets" data-colonne="objets"]
+       div [class="studio-revue-entete"]
+        h1 « Objets gérés »
+        p [class="studio-petit"] « 4 objets gérés · 2 du catalogue en lecture · Modèle actuel : le projet publié »
+        wf-input [class="studio-filtre" data-filtre-colonne="objets"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Objets gérés »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-accordion [class="studio-groupe" data-groupe="acces"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Accès aux locaux »
+           span [class="wf-accordion-sub"] « 4 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="demande d'acces demandeacces demandeacces" data-ligne-objet="" href="#/modele/objets/acces/DemandeAcces"]
+             strong « Demande d'accès »
+             span [class="studio-petit"] « DemandeAcces »
+            a [class="studio-ligne-objet" data-filtre="equipement equipement equipement" data-ligne-objet="" href="#/modele/objets/acces/Equipement"]
+             strong « Équipement »
+             span [class="studio-petit"] « Equipement »
+            a [class="studio-ligne-objet" data-filtre="demande de materiel demandemateriel demandemateriel" data-ligne-objet="" href="#/modele/objets/acces/DemandeMateriel"]
+             strong « Demande de matériel »
+             span [class="studio-petit"] « DemandeMateriel »
+            a [class="studio-ligne-objet" data-filtre="ligne de materiel lignemateriel lignemateriel" data-ligne-objet="" href="#/modele/objets/acces/LigneMateriel"]
+             strong « Ligne de matériel »
+             span [class="studio-petit"] « LigneMateriel »
+        wf-accordion [class="studio-groupe" data-groupe-catalogue="" data-groupe="rh-socle"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « rh-socle (catalogue) »
+           span [class="wf-accordion-sub"] « 2 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="agent agent en lecture, visee par une relation" data-ligne-objet="" href="#/modele/objets/rh-socle/Agent"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="structure structure en lecture, visee par une relation" data-ligne-objet="" href="#/modele/objets/rh-socle/Structure"]
+             strong
+             span [class="studio-petit"]
+      section [aria-label="Fiche de l'objet" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [data-resume-module="acces"]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
+          p [class="studio-petit"] « acces · version 0.1.0 »
+        p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
+        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+         a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/cycles/acces"] « 3 cycles de vie »
+         a [href="#/modele/ecrans/acces"] « 8 écrans »
+         a [href="#/modele/droits/acces"] « 9 rôles »
+         a [href="#/modele/parametres/acces"] « 1 paramètre »
+        h3 « Objets gérés du module »
+        ul [class="studio-liens" data-objets-module=""]
+         li
+          a [href="#/modele/objets/acces/DemandeAcces"] « Demande d'accès »
+          span [class="studio-petit"] « DemandeAcces »
+          button [aria-label="Proposer un changement : Demande d'accès" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"acces\",\"nom\":\"DemandeAcces\",\"libelle\":\"Demande d'accès\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+         li
+          a [href="#/modele/objets/acces/Equipement"] « Équipement »
+          span [class="studio-petit"] « Equipement »
+          button [aria-label="Proposer un changement : Équipement" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"acces\",\"nom\":\"Equipement\",\"libelle\":\"Équipement\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+         li
+          a [href="#/modele/objets/acces/DemandeMateriel"] « Demande de matériel »
+          span [class="studio-petit"] « DemandeMateriel »
+          button [aria-label="Proposer un changement : Demande de matériel" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"acces\",\"nom\":\"DemandeMateriel\",\"libelle\":\"Demande de matériel\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+         li
+          a [href="#/modele/objets/acces/LigneMateriel"] « Ligne de matériel »
+          span [class="studio-petit"] « LigneMateriel »
+          button [aria-label="Proposer un changement : Ligne de matériel" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"acces\",\"nom\":\"LigneMateriel\",\"libelle\":\"Ligne de matériel\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.5, business-lifecycle (catalogue) ^2.0 »
+        section [class="studio-utilise" data-utilise-par=""]
+         h3 « Utilisé par »
+         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
+ noscript
+== cycles 811fb7fbea939dd2 (173 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Cycles de vie »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-current="page" aria-label="Cycles de vie (3)" class="wf-sidebar-link is-active" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-cycles" data-vue-modele="cycles"]
+      section [aria-label="Cycles de vie" class="studio-revue-lignes studio-colonne-objets" data-colonne="cycles"]
+       div [class="studio-revue-entete"]
+        h1 « Cycles de vie »
+        p [class="studio-petit"] « 3 cycles de vie · Modèle actuel : le projet publié »
+        wf-input [class="studio-filtre" data-filtre-colonne="cycles"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Cycles de vie »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-accordion [class="studio-groupe" data-groupe="acces"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Accès aux locaux »
+           span [class="wf-accordion-sub"] « 3 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="cycle de vie d'une demande d'acces workflow demander un acces aux locaux · 5 etats" data-ligne-objet="" href="#/modele/cycles/acces/demander-acces/workflow"]
+             strong « Cycle de vie d'une demande d'accès »
+             span [class="studio-petit"] « Demander un accès aux locaux · 5 états »
+            a [class="studio-ligne-objet" data-filtre="cycle de vie d'une demande de materiel workflow demander du materiel · 4 etats" data-ligne-objet="" href="#/modele/cycles/acces/demander-materiel/workflow"]
+             strong « Cycle de vie d'une demande de matériel »
+             span [class="studio-petit"] « Demander du matériel · 4 états »
+            a [class="studio-ligne-objet" data-filtre="cycle de vie d'un equipement workflow gerer les equipements · 2 etats" data-ligne-objet="" href="#/modele/cycles/acces/gerer-equipements/workflow"]
+             strong « Cycle de vie d'un équipement »
+             span [class="studio-petit"] « Gérer les équipements · 2 états »
+      section [aria-label="Fiche du cycle de vie" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [data-resume-module="acces"]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
+          p [class="studio-petit"] « acces · version 0.1.0 »
+        p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
+        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+         a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/cycles/acces"] « 3 cycles de vie »
+         a [href="#/modele/ecrans/acces"] « 8 écrans »
+         a [href="#/modele/droits/acces"] « 9 rôles »
+         a [href="#/modele/parametres/acces"] « 1 paramètre »
+        h3 « Cycles de vie du module »
+        ul [class="studio-liens" data-cycles-module=""]
+         li
+          a [href="#/modele/cycles/acces/demander-acces/workflow"] « Cycle de vie d'une demande d'accès »
+          span [class="studio-petit"] « Demander un accès aux locaux · 5 états »
+          button [aria-label="Proposer un changement : Cycle de vie d'une demande d'accès" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"cycle\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"workflow\",\"libelle\":\"Cycle de vie d'une demande d'accès\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+         li
+          a [href="#/modele/cycles/acces/demander-materiel/workflow"] « Cycle de vie d'une demande de matériel »
+          span [class="studio-petit"] « Demander du matériel · 4 états »
+          button [aria-label="Proposer un changement : Cycle de vie d'une demande de matériel" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"cycle\",\"module\":\"acces\",\"fonctionnalite\":\"demander-materiel\",\"nom\":\"workflow\",\"libelle\":\"Cycle de vie d'une demande de matériel\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+         li
+          a [href="#/modele/cycles/acces/gerer-equipements/workflow"] « Cycle de vie d'un équipement »
+          span [class="studio-petit"] « Gérer les équipements · 2 états »
+          button [aria-label="Proposer un changement : Cycle de vie d'un équipement" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"cycle\",\"module\":\"acces\",\"fonctionnalite\":\"gerer-equipements\",\"nom\":\"workflow\",\"libelle\":\"Cycle de vie d'un équipement\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.5, business-lifecycle (catalogue) ^2.0 »
+        section [class="studio-utilise" data-utilise-par=""]
+         h3 « Utilisé par »
+         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
+ noscript
+== ecrans e9fd735daeaa5bb2 (183 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Écrans »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-current="page" aria-label="Écrans (8)" class="wf-sidebar-link is-active" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-ecrans" data-vue-modele="ecrans"]
+      section [aria-label="Écrans" class="studio-revue-lignes studio-colonne-objets" data-colonne="ecrans"]
+       div [class="studio-revue-entete"]
+        h1 « Écrans »
+        p [class="studio-petit"] « 8 écrans · Modèle actuel : le projet publié »
+        wf-input [class="studio-filtre" data-filtre-colonne="ecrans"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Écrans »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-accordion [class="studio-groupe" data-groupe="acces"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Accès aux locaux »
+           span [class="wf-accordion-sub"] « 8 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            div [class="studio-sous-titre" data-sous-titre=""] « Demander un accès aux locaux »
+            a [class="studio-ligne-objet" data-filtre="demande d'acces demande-detail" data-ligne-objet="" data-modele-ecran="acces:demande-detail" href="#/modele/ecrans/acces/demander-acces/demande-detail"]
+             strong « Demande d'accès »
+            a [class="studio-ligne-objet" data-filtre="demandes d'acces demande-list" data-ligne-objet="" data-modele-ecran="acces:demande-list" href="#/modele/ecrans/acces/demander-acces/demande-list"]
+             strong « Demandes d'accès »
+            div [class="studio-sous-titre" data-sous-titre=""] « Demander du matériel »
+            a [class="studio-ligne-objet" data-filtre="nouvelle demande de materiel materiel-assistant" data-ligne-objet="" data-modele-ecran="acces:materiel-assistant" href="#/modele/ecrans/acces/demander-materiel/materiel-assistant"]
+             strong « Nouvelle demande de matériel »
+            a [class="studio-ligne-objet" data-filtre="demande de materiel materiel-detail" data-ligne-objet="" data-modele-ecran="acces:materiel-detail" href="#/modele/ecrans/acces/demander-materiel/materiel-detail"]
+             strong « Demande de matériel »
+            a [class="studio-ligne-objet" data-filtre="demandes de materiel materiel-list" data-ligne-objet="" data-modele-ecran="acces:materiel-list" href="#/modele/ecrans/acces/demander-materiel/materiel-list"]
+             strong « Demandes de matériel »
+            div [class="studio-sous-titre" data-sous-titre=""] « Gérer les équipements »
+            a [class="studio-ligne-objet" data-filtre="equipement equipement-detail" data-ligne-objet="" data-modele-ecran="acces:equipement-detail" href="#/modele/ecrans/acces/gerer-equipements/equipement-detail"]
+             strong « Équipement »
+            a [class="studio-ligne-objet" data-filtre="equipements equipement-list" data-ligne-objet="" data-modele-ecran="acces:equipement-list" href="#/modele/ecrans/acces/gerer-equipements/equipement-list"]
+             strong « Équipements »
+            div [class="studio-sous-titre" data-sous-titre=""] « Valider les demandes d'accès »
+            a [class="studio-ligne-objet" data-filtre="demandes a valider demandes-a-valider" data-ligne-objet="" data-modele-ecran="acces:demandes-a-valider" href="#/modele/ecrans/acces/valider-acces/demandes-a-valider"]
+             strong « Demandes à valider »
+      section [aria-label="Écran choisi" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [data-resume-module="acces"]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
+          p [class="studio-petit"] « acces · version 0.1.0 »
+        p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
+        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+         a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/cycles/acces"] « 3 cycles de vie »
+         a [href="#/modele/ecrans/acces"] « 8 écrans »
+         a [href="#/modele/droits/acces"] « 9 rôles »
+         a [href="#/modele/parametres/acces"] « 1 paramètre »
+        h3 « Écrans du module, par fonctionnalité »
+        ul [class="studio-liens" data-ecrans-module=""]
+         li « : , »
+          strong « Demander un accès aux locaux »
+          span [class="studio-petit"] « 2 écrans »
+          a [href="#/modele/ecrans/acces/demander-acces/demande-detail"] « Demande d'accès »
+          a [href="#/modele/ecrans/acces/demander-acces/demande-list"] « Demandes d'accès »
+         li « : , , »
+          strong « Demander du matériel »
+          span [class="studio-petit"] « 3 écrans »
+          a [href="#/modele/ecrans/acces/demander-materiel/materiel-assistant"] « Nouvelle demande de matériel »
+          a [href="#/modele/ecrans/acces/demander-materiel/materiel-detail"] « Demande de matériel »
+          a [href="#/modele/ecrans/acces/demander-materiel/materiel-list"] « Demandes de matériel »
+         li « : , »
+          strong « Gérer les équipements »
+          span [class="studio-petit"] « 2 écrans »
+          a [href="#/modele/ecrans/acces/gerer-equipements/equipement-detail"] « Équipement »
+          a [href="#/modele/ecrans/acces/gerer-equipements/equipement-list"] « Équipements »
+         li « : »
+          strong « Valider les demandes d'accès »
+          span [class="studio-petit"] « 1 écran »
+          a [href="#/modele/ecrans/acces/valider-acces/demandes-a-valider"] « Demandes à valider »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.5, business-lifecycle (catalogue) ^2.0 »
+        section [class="studio-utilise" data-utilise-par=""]
+         h3 « Utilisé par »
+         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
+ noscript
+== droits 2b159659cb5a275c (252 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Droits »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-current="page" aria-label="Droits (6)" class="wf-sidebar-link is-active" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-droits" data-vue-modele="droits"]
+      section [aria-label="Droits" class="studio-revue-lignes studio-colonne-objets" data-colonne="droits"]
+       div [class="studio-revue-entete"]
+        h1 « Droits »
+        p [class="studio-petit"] « 6 rôles applicatifs, 9 rôles de module · Modèle actuel : le projet publié »
+        wf-input [class="studio-filtre" data-filtre-colonne="droits"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Droits »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-accordion [class="studio-groupe" data-groupe="@application"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Application (rôles applicatifs) »
+           span [class="wf-accordion-sub"] « 6 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="agent agent agent" data-ligne-objet="" href="#/modele/droits/@application/agent"]
+             strong « Agent »
+             span [class="studio-petit"] « agent »
+            a [class="studio-ligne-objet" data-filtre="chef securite chef-securite chef-securite" data-ligne-objet="" href="#/modele/droits/@application/chef-securite"]
+             strong « Chef sécurité »
+             span [class="studio-petit"] « chef-securite »
+            a [class="studio-ligne-objet" data-filtre="responsable de site responsable-site responsable-site" data-ligne-objet="" href="#/modele/droits/@application/responsable-site"]
+             strong « Responsable de site »
+             span [class="studio-petit"] « responsable-site »
+            a [class="studio-ligne-objet" data-filtre="administrateur administrateur administrateur" data-ligne-objet="" href="#/modele/droits/@application/administrateur"]
+             strong « Administrateur »
+             span [class="studio-petit"] « administrateur »
+            a [class="studio-ligne-objet" data-filtre="gestionnaire des moyens gestionnaire-moyens gestionnaire-moyens" data-ligne-objet="" href="#/modele/droits/@application/gestionnaire-moyens"]
+             strong « Gestionnaire des moyens »
+             span [class="studio-petit"] « gestionnaire-moyens »
+            a [class="studio-ligne-objet" data-filtre="correspondant des moyens correspondant-moyens correspondant-moyens" data-ligne-objet="" href="#/modele/droits/@application/correspondant-moyens"]
+             strong « Correspondant des moyens »
+             span [class="studio-petit"] « correspondant-moyens »
+        wf-accordion [class="studio-groupe" data-groupe="acces"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Accès aux locaux »
+           span [class="wf-accordion-sub"] « 9 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="demandeur du site nord demandeur-nord 1 fonctionnalite" data-ligne-objet="" href="#/modele/droits/acces/demandeur-nord"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="chef securite du site nord chef-securite-nord 2 fonctionnalites" data-ligne-objet="" href="#/modele/droits/acces/chef-securite-nord"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="responsable du site nord responsable-nord 3 fonctionnalites" data-ligne-objet="" href="#/modele/droits/acces/responsable-nord"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="superviseur des acces superviseur 2 fonctionnalites" data-ligne-objet="" href="#/modele/droits/acces/superviseur"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="demandeur de materiel demandeur-materiel 2 fonctionnalites" data-ligne-objet="" href="#/modele/droits/acces/demandeur-materiel"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="gestionnaire des moyens du site gestionnaire-materiel 2 fonctionnalites" data-ligne-objet="" href="#/modele/droits/acces/gestionnaire-materiel"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="responsable des moyens d'une structure responsable-materiel 2 fonctionnalites" data-ligne-objet="" href="#/modele/droits/acces/responsable-materiel"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="correspondant des moyens correspondant-materiel 1 fonctionnalite" data-ligne-objet="" href="#/modele/droits/acces/correspondant-materiel"]
+             strong
+             span [class="studio-petit"]
+            a [class="studio-ligne-objet" data-filtre="controleur des moyens controleur-materiel 2 fonctionnalites" data-ligne-objet="" href="#/modele/droits/acces/controleur-materiel"]
+             strong
+             span [class="studio-petit"]
+      section [aria-label="Droits choisis" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [class="studio-fiche" data-matrice-application=""]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-fiche=""] « Qui fait quoi »
+          p [class="studio-petit"] « 6 rôles applicatifs en colonnes, fonctionnalités en lignes »
+        p [class="studio-petit"] « Chaque case dit si le rôle applicatif ouvre la fonctionnalité, et par quel rôle de module. Dépliez un module pour lire ses fonctionnalités. »
+        div [class="studio-matrice"]
+         div [class="studio-matrice-module" data-deplie="" data-matrice-module="acces"]
+          button [aria-controls="studio-matrice-acces" aria-expanded="true" class="studio-matrice-bascule" data-action="deplier-matrice" data-module="acces"]
+           span [aria-hidden="true" class="studio-matrice-chevron"]
+           strong « Accès aux locaux »
+           span [class="studio-petit"] « 5 fonctionnalités »
+          div [class="studio-matrice-corps"]
+           wf-table [data-matrice-application-table=""]
+            div [class="wf-table"]
+             div [aria-label="Tableau : Qui fait quoi (défile en largeur)" class="wf-table-scroll" data-defilable="" role="region"]
+              table
+               thead
+                tr
+                 th « Fonctionnalité »
+                 th « Agent »
+                 th « Chef sécurité »
+                 th « Responsable de site »
+                 th « Administrateur »
+                 th « Gestionnaire des moyens »
+                 th « Correspondant des moyens »
+               tbody
+                tr
+                 td « Demander un accès aux locaux »
+                 td « Oui : Demandeur du site Nord »
+                 td « Oui : Chef sécurité du site Nord »
+                 td « Oui : Responsable du site Nord, Demandeur du site Nord »
+                 td « Oui : Superviseur des accès »
+                 td « — »
+                 td « — »
+                tr
+                 td « Valider les demandes d'accès »
+                 td « — »
+                 td « Oui : Chef sécurité du site Nord »
+                 td « Oui : Responsable du site Nord »
+                 td « Oui : Superviseur des accès »
+                 td « — »
+                 td « — »
+                tr
+                 td « Suivre les escalades et les refus »
+                 td « — »
+                 td « — »
+                 td « Oui : Responsable du site Nord »
+                 td « — »
+                 td « — »
+                 td « — »
+                tr
+                 td « Demander du matériel »
+                 td « Oui : Demandeur de matériel »
+                 td « — »
+                 td « Oui : Responsable des moyens d'une structure »
+                 td « Oui : Contrôleur des moyens »
+                 td « Oui : Gestionnaire des moyens du site »
+                 td « Oui : Correspondant des moyens »
+                tr
+                 td « Gérer les équipements »
+                 td « Oui : Demandeur de matériel »
+                 td « — »
+                 td « Oui : Responsable des moyens d'une structure »
+                 td « Oui : Contrôleur des moyens »
+                 td « Oui : Gestionnaire des moyens du site »
+                 td « — »
+           p [class="studio-petit"] « : rôles de module, portée, paramètres et accès aux objets. »
+            a [href="#/modele/droits/acces"] « Matrice du module Accès aux locaux »
+         div [class="studio-matrice-module" data-matrice-module="rh-socle"]
+          button [aria-expanded="false" class="studio-matrice-bascule" data-action="deplier-matrice" data-module="rh-socle"]
+           span [aria-hidden="true" class="studio-matrice-chevron"]
+           strong « Socle RH (catalogue) »
+           span [class="studio-petit"] « 3 fonctionnalités »
+ noscript
+== automatismes 323fc016b23c639a (134 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Automatismes »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-automatismes" data-vue-modele="automatismes"]
+      section [aria-label="Automatismes" class="studio-revue-lignes studio-colonne-objets" data-colonne="automatismes"]
+       div [class="studio-revue-entete"]
+        h1 « Automatismes »
+        p [class="studio-petit"] « 0 automatisme · Modèle actuel : le projet publié »
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-empty
+         div [class="wf-empty"]
+          span [class="wf-empty-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+          strong [class="wf-empty-title"] « Aucun automatisme »
+          div [class="wf-empty-text"] « Le modèle ne décrit ni traitement planifié ni service externe. »
+      section [aria-label="Fiche de l'automatisme" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [data-resume-module="acces"]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
+          p [class="studio-petit"] « acces · version 0.1.0 »
+        p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
+        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+         a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/cycles/acces"] « 3 cycles de vie »
+         a [href="#/modele/ecrans/acces"] « 8 écrans »
+         a [href="#/modele/droits/acces"] « 9 rôles »
+         a [href="#/modele/parametres/acces"] « 1 paramètre »
+        p [class="studio-petit"] « Ce module ne décrit ni traitement planifié ni service externe. »
+        p [class="studio-petit"] « Phrases recomposées par la plateforme à partir du modèle (déclencheur, événement, abonnements, réactions) ; la description technique est celle que lisent le moteur et les cibles. »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.5, business-lifecycle (catalogue) ^2.0 »
+        section [class="studio-utilise" data-utilise-par=""]
+         h3 « Utilisé par »
+         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
+ noscript
+== parametres d1f9eb649e981a44 (148 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Paramètres »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-current="page" aria-label="Paramètres (1)" class="wf-sidebar-link is-active" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-parametres" data-vue-modele="parametres"]
+      section [aria-label="Paramètres" class="studio-revue-lignes studio-colonne-objets" data-colonne="parametres"]
+       div [class="studio-revue-entete"]
+        h1 « Paramètres »
+        p [class="studio-petit"] « 1 paramètre · Modèle actuel : le projet publié »
+        wf-input [class="studio-filtre" data-filtre-colonne="parametres"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Paramètres »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-accordion [class="studio-groupe" data-groupe="acces"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Accès aux locaux »
+           span [class="wf-accordion-sub"] « 1 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="delai de prevenance d'une demande d'acces delaiprevenance delaiprevenance" data-ligne-objet="" href="#/modele/parametres/acces/delaiPrevenance"]
+             strong « Délai de prévenance d'une demande d'accès »
+             span [class="studio-petit"] « delaiPrevenance »
+      section [aria-label="Fiche du paramètre" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [data-resume-module="acces"]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
+          p [class="studio-petit"] « acces · version 0.1.0 »
+        p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
+        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+         a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/cycles/acces"] « 3 cycles de vie »
+         a [href="#/modele/ecrans/acces"] « 8 écrans »
+         a [href="#/modele/droits/acces"] « 9 rôles »
+         a [href="#/modele/parametres/acces"] « 1 paramètre »
+        h3 « Paramètres du module »
+        ul [class="studio-liens" data-parametres-module=""]
+         li
+          a [href="#/modele/parametres/acces/delaiPrevenance"] « Délai de prévenance d'une demande d'accès »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.5, business-lifecycle (catalogue) ^2.0 »
+        section [class="studio-utilise" data-utilise-par=""]
+         h3 « Utilisé par »
+         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
+ noscript
+== structures 83851d2ee874d3b6 (203 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Structures »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [aria-current="page" class="wf-sidebar-link is-active" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-structures" data-vue-modele="structures"]
+      section [aria-label="Structures" class="studio-revue-lignes studio-colonne-objets" data-colonne="structures"]
+       div [class="studio-revue-entete"]
+        h1 « Structures »
+        p [class="studio-petit"] « 9 structures du jeu d'essai · Modèle actuel : le projet publié »
+        wf-input [class="studio-filtre" data-filtre-colonne="structures"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Structures »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-accordion [class="studio-groupe" data-groupe="DG"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Direction générale »
+           span [class="wf-accordion-sub"] « 9 structures »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="direction generale dg racine · 1 persona" data-ligne-objet="" data-profondeur="0" href="#/modele/structures/DG"]
+             strong « Direction générale »
+             span [class="studio-petit"] « racine · 1 persona »
+            a [class="studio-ligne-objet" data-filtre="service des etudes etu sous direction generale" data-ligne-objet="" data-profondeur="1" href="#/modele/structures/ETU"]
+             strong « Service des études »
+             span [class="studio-petit"] « sous Direction générale »
+            a [class="studio-ligne-objet" data-filtre="service logistique log sous direction generale" data-ligne-objet="" data-profondeur="1" href="#/modele/structures/LOG"]
+             strong « Service logistique »
+             span [class="studio-petit"] « sous Direction générale »
+            a [class="studio-ligne-objet" data-filtre="site nord site-nord site · sous direction generale · 2 personas" data-ligne-objet="" data-profondeur="1" href="#/modele/structures/SITE-NORD"]
+             strong « Site Nord »
+             span [class="studio-petit"] « Site · sous Direction générale · 2 personas »
+            a [class="studio-ligne-objet" data-filtre="antenne securite du site nord ant-sec-n antenne · sous site nord · 2 personas" data-ligne-objet="" data-profondeur="2" href="#/modele/structures/ANT-SEC-N"]
+             strong « Antenne sécurité du site Nord »
+             span [class="studio-petit"] « Antenne · sous Site Nord · 2 personas »
+            a [class="studio-ligne-objet" data-filtre="antenne logistique du site nord ant-log-n antenne · sous site nord · 2 personas" data-ligne-objet="" data-profondeur="2" href="#/modele/structures/ANT-LOG-N"]
+             strong « Antenne logistique du site Nord »
+             span [class="studio-petit"] « Antenne · sous Site Nord · 2 personas »
+            a [class="studio-ligne-objet" data-filtre="site sud site-sud site · sous direction generale · 4 personas" data-ligne-objet="" data-profondeur="1" href="#/modele/structures/SITE-SUD"]
+             strong « Site Sud »
+             span [class="studio-petit"] « Site · sous Direction générale · 4 personas »
+            a [class="studio-ligne-objet" data-filtre="antenne securite du site sud ant-sec-s antenne · sous site sud · 1 persona" data-ligne-objet="" data-profondeur="2" href="#/modele/structures/ANT-SEC-S"]
+             strong « Antenne sécurité du site Sud »
+             span [class="studio-petit"] « Antenne · sous Site Sud · 1 persona »
+            a [class="studio-ligne-objet" data-filtre="site est site-est site · sous direction generale · 1 persona" data-ligne-objet="" data-profondeur="1" href="#/modele/structures/SITE-EST"]
+             strong « Site Est »
+             span [class="studio-petit"] « Site · sous Direction générale · 1 persona »
+      section [aria-label="Fiche de la structure" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [class="studio-fiche" data-resume-structures=""]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-fiche=""] « Structures »
+          p [class="studio-petit"] « 9 structures · entité rh-socle:Structure · jeu d'essai »
+        p [class="studio-petit"] « L'arbre vient du jeu d'essai, tel que le moteur de référence le lit. Choisissez une structure pour voir ses rôles réservés et ses personas, ou un persona pour voir sa structure et la portée de chacun de ses rôles. »
+        h3 « Voir en tant que »
+        div [class="studio-vu-par"]
+         wf-input [class="studio-cherche-persona" data-cherche-persona=""]
+          div [class="wf-field"]
+           label [class="wf-label"] « Chercher une personne »
+           span [class="wf-input-wrap has-icon"]
+            svg [aria-hidden="true" class="wf-ico"]
+            input [class="wf-control"]
+         p [aria-live="polite" class="wf-sr" data-cherche-persona-annonce="" role="status"]
+         wf-select [data-ids="lea hugo ines marc paul sophie nora rita yann zoe theo ulysse vera" data-personne-structures=""]
+          div [class="wf-field"]
+           label [class="wf-label"] « Voir en tant que »
+           select [class="wf-control"]
+            option
+            option
+            option
+            option
+            option
+            option
+            option
+            option
+            option
+            option
+            option
+            option
+            option
+        section [aria-label="Voir en tant que Léa Garnier, agent de l'antenne logistique du site Nord" class="studio-personne" data-personne="lea"]
+         p « · rattachement : »
+          strong « Léa Garnier, agent de l'antenne logistique du site Nord »
+          a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
+          span [class="studio-petit"] « (Antenne) »
+         ul [class="studio-personne-roles"]
+          li
+           strong « Agent »
+           ul [class="studio-liens"]
+            li [data-role-personne="acces:demandeur-nord"]
+             a [href="#/modele/droits/acces/demandeur-nord"] « Demandeur du site Nord »
+             span [class="studio-etiquette est-neutre"] « réservé à « Site Nord » et en dessous »
+             span [class="studio-petit"] « sans portée : toutes les données que ses droits ouvrent »
+            li [data-role-personne="acces:demandeur-materiel"]
+             a [href="#/modele/droits/acces/demandeur-materiel"] « Demandeur de matériel »
+             span [class="studio-petit"] « portée : tout son niveau « Site », soit , , »
+              a [href="#/modele/structures/SITE-NORD"] « Site Nord »
+              a [href="#/modele/structures/ANT-SEC-N"] « Antenne sécurité du site Nord »
+              a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
+ noscript
+== assistant abcfcc34e51749e4 (136 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Assistant »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [aria-current="page" class="wf-sidebar-link is-active" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Assistant »
+        p « Moteur : Simulé (réponses scriptées) »
+      div [class="studio-fil-conversation" data-zone-conversation=""]
+       wf-empty [data-vide-mode=""]
+        div [class="wf-empty"]
+         span [class="wf-empty-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+         strong [class="wf-empty-title"] « Aucune conversation »
+         div [class="wf-empty-text"] « Écrivez une demande : l'assistant lit le projet, prépare une ou plusieurs propositions et vous les soumet. Rien n'est écrit avant votre décision. »
+      div [class="studio-compositeur" data-mode="proposer"]
+       wf-segmented [data-conv-mode-ia=""]
+        div [aria-label="Mode de l'assistant" class="wf-seg" role="radiogroup"]
+         button [aria-checked="false" class="wf-seg-btn" role="radio"]
+          span « Discuter »
+         button [aria-checked="true" class="wf-seg-btn" role="radio"]
+          span « Proposer »
+       wf-input [data-conv="demande"]
+        div [class="wf-field"]
+         label [class="wf-label"] « Proposer : l'assistant prépare des changements que vous relirez »
+         span [class="wf-input-wrap is-area"]
+          textarea [class="wf-control"]
+       div [class="studio-compositeur-pied"]
+        span [class="studio-cible"] « Sur le projet »
+        div [class="studio-envoyer"]
+         wf-button [data-action="conv-envoyer"]
+          button [class="wf-btn wf-btn-primary"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Envoyer »
+       p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
+        span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
+ noscript
+== propositions adbb04541071351e (119 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Propositions »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [aria-current="page" class="wf-sidebar-link is-active" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Propositions »
+        p « Les changements préparés par l'assistant, à relire ligne par ligne »
+      wf-empty
+       div [class="wf-empty"]
+        span [class="wf-empty-icon"]
+         svg [aria-hidden="true" class="wf-ico"]
+        strong [class="wf-empty-title"] « Aucune proposition »
+        div [class="wf-empty-text"] « Écrivez une demande à l'assistant, ou saisissez une proposition. »
+        div [class="wf-empty-actions"]
+         wf-button [href="#/assistant"]
+          a [class="wf-btn" href="#/assistant"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Écrire à l'assistant »
+ noscript
+== brouillon fa68a6ff48322124 (119 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Brouillon »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [aria-current="page" class="wf-sidebar-link is-active" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Brouillon »
+        p « Une copie de travail du projet, pour essayer des changements avant de les publier »
+      wf-empty
+       div [class="wf-empty"]
+        span [class="wf-empty-icon"]
+         svg [aria-hidden="true" class="wf-ico"]
+        strong [class="wf-empty-title"] « Aucun brouillon ouvert »
+        div [class="wf-empty-text"] « Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
+        div [class="wf-empty-actions"]
+         wf-button [data-action="brouillon-ouvrir"]
+          button [class="wf-btn"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Ouvrir un brouillon vide »
+ noscript
+== nouvelle d0727b5c0c105fdb (147 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         a [href="#/propositions"] « Propositions »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Saisir une proposition »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [aria-current="page" class="wf-sidebar-link is-active" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Saisir une proposition »
+        p « Pour essayer le studio sans assistant : des opérations typées (docs/edition.md), chacune avec son « pourquoi ». »
+       div [class="studio-actions"]
+        wf-button [data-action="exemple"]
+         button [class="wf-btn wf-btn-ghost"]
+          span « Remplir avec un exemple »
+      wf-card
+       section [class="wf-card"]
+        div [class="wf-card-body"]
+         wf-input [data-champ="demande"]
+          div [class="wf-field"]
+           label [class="wf-label"] « Demande de l'analyste »
+           span [class="wf-input-wrap"]
+            input [class="wf-control"]
+         wf-input [data-champ="perimetre"]
+          div [class="wf-field"]
+           label [class="wf-label"] « Périmètre (JSON) »
+           span [class="wf-input-wrap is-area"]
+            textarea [class="wf-control"]
+           span [class="wf-msg"] « Liste de { module } ou { module, entite | fonctionnalite | role | regle | enumeration } »
+         wf-input [data-champ="operations"]
+          div [class="wf-field"]
+           label [class="wf-label"] « Opérations (JSON) »
+           span [class="wf-input-wrap is-area"]
+            textarea [class="wf-control"]
+           span [class="wf-msg"] « Chaque opération : op, ses paramètres, pourquoi (obligatoire), hypothese (facultatif) »
+         div [class="studio-actions"]
+          wf-button [data-action="preparer"]
+           button [class="wf-btn wf-btn-primary"]
+            svg [aria-hidden="true" class="wf-ico"]
+            span « Préparer la proposition »
+      wf-card [data-operations-types=""]
+       section [class="wf-card"]
+        header [class="wf-card-head"]
+         div
+          h3 [class="wf-card-title"] « Opérations des types d'éléments »
+        div [class="wf-card-body"]
+         p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
+         p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
+ noscript
+== ecran-choisi 3bae58abc0429d7a (281 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         a [href="#/modele/ecrans"] « Écrans »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Demande d'accès »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-current="page" aria-label="Écrans (8)" class="wf-sidebar-link is-active" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue studio-modele-liste studio-modele-ecrans" data-vue-modele="ecrans"]
+      section [aria-label="Écrans" class="studio-revue-lignes studio-colonne-objets" data-colonne="ecrans"]
+       div [class="studio-revue-entete"]
+        h1 « Écrans »
+        p [class="studio-petit"] « 8 écrans · Modèle actuel : le projet publié »
+        wf-input [class="studio-filtre" data-filtre-colonne="ecrans"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Écrans »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
+       div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
+        div [class="studio-messages" role="status"]
+        wf-accordion [class="studio-groupe" data-groupe="acces"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Accès aux locaux »
+           span [class="wf-accordion-sub"] « 8 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            div [class="studio-sous-titre" data-sous-titre=""] « Demander un accès aux locaux »
+            a [aria-current="page" class="studio-ligne-objet est-actif" data-filtre="demande d'acces demande-detail" data-ligne-objet="" data-modele-ecran="acces:demande-detail" href="#/modele/ecrans/acces/demander-acces/demande-detail"]
+             strong « Demande d'accès »
+            a [class="studio-ligne-objet" data-filtre="demandes d'acces demande-list" data-ligne-objet="" data-modele-ecran="acces:demande-list" href="#/modele/ecrans/acces/demander-acces/demande-list"]
+             strong « Demandes d'accès »
+            div [class="studio-sous-titre" data-sous-titre=""] « Demander du matériel »
+            a [class="studio-ligne-objet" data-filtre="nouvelle demande de materiel materiel-assistant" data-ligne-objet="" data-modele-ecran="acces:materiel-assistant" href="#/modele/ecrans/acces/demander-materiel/materiel-assistant"]
+             strong « Nouvelle demande de matériel »
+            a [class="studio-ligne-objet" data-filtre="demande de materiel materiel-detail" data-ligne-objet="" data-modele-ecran="acces:materiel-detail" href="#/modele/ecrans/acces/demander-materiel/materiel-detail"]
+             strong « Demande de matériel »
+            a [class="studio-ligne-objet" data-filtre="demandes de materiel materiel-list" data-ligne-objet="" data-modele-ecran="acces:materiel-list" href="#/modele/ecrans/acces/demander-materiel/materiel-list"]
+             strong « Demandes de matériel »
+            div [class="studio-sous-titre" data-sous-titre=""] « Gérer les équipements »
+            a [class="studio-ligne-objet" data-filtre="equipement equipement-detail" data-ligne-objet="" data-modele-ecran="acces:equipement-detail" href="#/modele/ecrans/acces/gerer-equipements/equipement-detail"]
+             strong « Équipement »
+            a [class="studio-ligne-objet" data-filtre="equipements equipement-list" data-ligne-objet="" data-modele-ecran="acces:equipement-list" href="#/modele/ecrans/acces/gerer-equipements/equipement-list"]
+             strong « Équipements »
+            div [class="studio-sous-titre" data-sous-titre=""] « Valider les demandes d'accès »
+            a [class="studio-ligne-objet" data-filtre="demandes a valider demandes-a-valider" data-ligne-objet="" data-modele-ecran="acces:demandes-a-valider" href="#/modele/ecrans/acces/valider-acces/demandes-a-valider"]
+             strong « Demandes à valider »
+      section [aria-label="Écran choisi" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [class="studio-fiche" data-modele-ecran-fiche="acces:demander-acces:demande-detail"]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-ecran="" data-titre-fiche=""] « Écran « Demande d'accès » »
+          p [class="studio-petit"] « Demander un accès aux locaux · Fiche · objet »
+           a [href="#/modele/objets/acces/DemandeAcces"] « Demande d'accès »
+         button [aria-label="Proposer un changement : Écran Demande d'accès" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\",\"libelle\":\"Écran Demande d'accès\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Proposer un changement »
+        div [aria-live="polite" data-modele-apercu=""]
+         div [class="studio-vu-par"]
+          wf-input [class="studio-cherche-persona" data-cherche-persona=""]
+           div [class="wf-field"]
+            label [class="wf-label"] « Chercher une personne »
+            span [class="wf-input-wrap has-icon"]
+             svg [aria-hidden="true" class="wf-ico"]
+             input [class="wf-control"]
+          p [aria-live="polite" class="wf-sr" data-cherche-persona-annonce="" role="status"]
+          wf-select [data-persona-modele=""]
+           div [class="wf-field"]
+            label [class="wf-label"] « Vu par »
+            select [class="wf-control"]
+             option
+             option
+             option
+             option
+             option
+             option
+             option
+             option
+             option
+             option
+             option
+             option
+             option
+          span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+         section [aria-label="Voir en tant que Léa Garnier, agent de l'antenne logistique du site Nord" class="studio-personne" data-personne="lea"]
+          p « · rattachement : »
+           strong « Léa Garnier, agent de l'antenne logistique du site Nord »
+           a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
+           span [class="studio-petit"] « (Antenne) »
+          ul [class="studio-personne-roles"]
+           li
+            strong « Agent »
+            ul [class="studio-liens"]
+             li [data-role-personne="acces:demandeur-nord"]
+              a [href="#/modele/droits/acces/demandeur-nord"] « Demandeur du site Nord »
+              span [class="studio-etiquette est-neutre"] « réservé à « Site Nord » et en dessous »
+              span [class="studio-petit"] « sans portée : toutes les données que ses droits ouvrent »
+             li [data-role-personne="acces:demandeur-materiel"]
+              a [href="#/modele/droits/acces/demandeur-materiel"] « Demandeur de matériel »
+              span [class="studio-petit"] « portée : tout son niveau « Site », soit , , »
+               a [href="#/modele/structures/SITE-NORD"] « Site Nord »
+               a [href="#/modele/structures/ANT-SEC-N"] « Antenne sécurité du site Nord »
+               a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
+         section [class="studio-apercu-ecran" data-apercu-ecran="acces:demande-detail"]
+          p [class="studio-petit"] « Demande d'accès — Relevé des compteurs · tel que le voit Léa Garnier, agent de l'antenne logistique du site Nord »
+          p [class="wf-sr"] « Aperçu figé de l'écran « Demande d'accès » : ses champs et ses boutons ne sont pas utilisables ici. »
+          div [class="studio-fenetre"]
+           div [aria-hidden="true"]
+            wf-heading
+             div [class="wf-heading"]
+              div
+               h3 [class="wf-heading-title"] « Demande d'accès »
+              div [class="wf-heading-actions"]
+               wf-badge
+                span [class="wf-badge wf-badge-neutral"] « Brouillon »
+            wf-input
+             div [class="wf-field"]
+              label [class="wf-label"] « Objet »
+               span [class="wf-req"] « * »
+              span [class="wf-input-wrap"]
+               input [class="wf-control"]
+            wf-row
+             div [class="wf-row" data-align="start" data-valign="end"]
+              wf-select
+               div [class="wf-field"]
+                label [class="wf-label"] « Zone »
+                 span [class="wf-req"] « * »
+                select [class="wf-control"]
+                 option
+                 option
+                 option
+                 option
+              wf-input
+               div [class="wf-field"]
+                label [class="wf-label"] « Date de l'accès »
+                 span [class="wf-req"] « * »
+                span [class="wf-input-wrap"]
+                 input [class="wf-control"]
+              wf-select
+               div [class="wf-field"]
+                label [class="wf-label"] « Demandeur »
+                 span [class="wf-req"] « * »
+                span [class="wf-input-wrap is-readonly"]
+                 select [aria-readonly="true" class="wf-control"]
+                  option
+                 span [class="wf-input-lock"]
+                  svg [aria-hidden="true" class="wf-ico"]
+            wf-row
+             div [class="wf-row" data-align="end" data-valign="end"]
+              wf-button
+               button [class="wf-btn wf-btn-ghost"]
+                span « Supprimer »
+              wf-button
+               button [class="wf-btn"]
+                span « Enregistrer »
+              wf-button
+               button [class="wf-btn wf-btn-primary"]
+                span « Soumettre »
+          ul [aria-label="Conditions de l'écran" class="studio-conditions" data-legende-conditions=""]
+           li « Affiché sous condition : »
+            a [href="#/modele/regles/acces/demander-acces/vueDuChefSecurite"] « Vue du chef sécurité du site Nord »
+            span [class="studio-petit"] « (fausse ici : composant masqué) »
+           li [data-composant-masque=""] « Alerte « Clôture » : réservé à »
+            a [href="#/modele/droits/acces/responsable-nord"] « Responsable du site Nord »
+            span [class="studio-petit"] « (non affiché ici) »
+           li [data-composant-masque=""] « Bouton « Clore » : réservé à »
+            a [href="#/modele/droits/acces/responsable-nord"] « Responsable du site Nord »
+            span [class="studio-petit"] « (non affiché ici) »
+          p [class="studio-petit" data-masques=""] « 3 composants ne sont pas affichés pour ce persona : 2 réservés à un autre rôle, 1 sous condition. »
+         p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+        section [class="studio-utilise" data-utilise-par=""]
+         h3 « Utilisé par (2) »
+         div [class="studio-utilise-groupe" data-utilise-sorte="ecran"]
+          h4 « Écrans (2) »
+          ul
+           li
+            a [href="#/modele/ecrans/acces/valider-acces/demandes-a-valider"] « Demandes à valider »
+            span [class="studio-petit"] « par lien vers l'écran · Accès aux locaux »
+           li
+            a [href="#/modele/ecrans/acces/demander-acces/demande-list"] « Demandes d'accès »
+            span [class="studio-petit"] « par lien vers l'écran · Accès aux locaux »
+ noscript
+== propositions-en-attente e6e5649754f6a254 (139 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Propositions »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [aria-current="page" aria-label="Propositions (1)" class="wf-sidebar-link is-active" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+          span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Propositions »
+        p « 1 proposition »
+       div [class="studio-actions"]
+        wf-button [href="#/nouvelle"]
+         a [class="wf-btn" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span « Saisir une proposition »
+      wf-table
+       div [class="wf-table"]
+        div [class="wf-table-scroll"]
+         table
+          thead
+           tr
+            th « Proposition »
+            th « Demande »
+            th « Origine »
+            th « Date »
+            th « Statut »
+            th « Lignes »
+            th « Signalements »
+          tbody
+           tr [class="is-link" data-href="#/propositions/p1"]
+            td
+             a [class="wf-row-link" href="#/propositions/p1"] « p1 »
+            td « Ajouter une note à « Demande d'accès » »
+            td « studio »
+            td « JJ/MM/AAAA HH:MM »
+            td
+             wf-badge
+              span [class="wf-badge wf-badge-warning"] « en attente »
+            td « 1 »
+            td « — »
+ noscript
+== revue 71c103e9cf4265dd (232 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         a [href="#/propositions"] « Propositions »
+         span [class="wf-crumbs-sep"] « › »
+         strong « p1 »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Modèle valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+       wf-button [class="studio-confirmer" data-action="revue-demander"]
+        button [class="wf-btn"]
+         span « Demander une revue »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [aria-current="page" aria-label="Propositions (1)" class="wf-sidebar-link is-active" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+          span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue"]
+      section [aria-label="Proposition p1" class="studio-revue-lignes"]
+       div [class="studio-revue-entete"]
+        div [class="studio-petit"] « Proposition p1 · Saisie dans le studio · JJ/MM/AAAA HH:MM »
+        h1 « Ajouter une note à « Demande d'accès » »
+        div [class="studio-controle"] « Le modèle reste valide »
+         wf-icon
+          svg [aria-hidden="true" class="wf-ico"]
+        details [class="studio-technique"]
+         summary « Périmètre déclaré »
+         p
+       div [class="studio-revue-corps"]
+        div [class="studio-messages" role="status"]
+        div [class="studio-sous-titre"] « Dans le périmètre de la demande »
+        div [class="studio-ligne" data-ligne="0"]
+         div [class="studio-ligne-tete"]
+          wf-checkbox [data-indice="0"]
+           label [class="wf-check"]
+            input
+            span « Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte. »
+          span [class="studio-sorte"] « Objets »
+         div [class="studio-ligne-detail"]
+          p « signature du DOM »
+           strong « Pourquoi : »
+          details [class="studio-technique"]
+           summary « Détail technique »
+           ul
+            li
+             code
+        p [class="studio-petit studio-mention"] « Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant. »
+       div [class="studio-pied" data-actions-revue=""]
+        span [class="studio-compte" data-compte-revue=""] « 1 ligne retenue sur 1 »
+        wf-button [data-action="refuser"]
+         button [class="wf-btn"]
+          span « Refuser »
+        span [class="studio-pied-accepter"]
+         wf-button [data-action="accepter-brouillon"]
+          button [class="wf-btn wf-btn-primary"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Accepter dans un brouillon »
+         wf-button [data-action="accepter"]
+          button [class="wf-btn wf-btn-secondary"]
+           span « Accepter dans le projet »
+      section [aria-label="Ce que donne le changement" class="studio-revue-detail" data-colonne-detail=""]
+       div [class="studio-detail-tete"]
+        span [class="studio-petit"] « Après acceptation des lignes retenues »
+       wf-tabs [data-onglets="revue"]
+        div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
+         button [aria-controls="wf-52-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-52-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+        div [class="wf-tabs-body"]
+         wf-tab [aria-labelledby="wf-52-t0" role="tabpanel"]
+          div [class="wf-tab-panel"]
+           div [aria-live="polite" data-apercu=""]
+            div [class="studio-vu-par"]
+             wf-input [class="studio-cherche-persona" data-cherche-persona=""]
+              div [class="wf-field"]
+               label [class="wf-label"] « Chercher une personne »
+               span [class="wf-input-wrap has-icon"]
+                svg [aria-hidden="true" class="wf-ico"]
+                input [class="wf-control"]
+             p [aria-live="polite" class="wf-sr" data-cherche-persona-annonce="" role="status"]
+             wf-select [data-persona=""]
+              div [class="wf-field"]
+               label [class="wf-label"] « Vu par »
+               select [class="wf-control"]
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+             span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+            div [class="studio-vu-par-revue"]
+             wf-checkbox [data-persona-revue=""]
+              label [class="wf-check"]
+               input
+               span « Montrer aussi ce que voit Léa Garnier, agent de l'antenne logistique du site Nord dans la page de revue »
+             span [class="studio-petit" data-personas-revue=""] « La page de revue montre chaque écran touché une fois. »
+            section [aria-label="Voir en tant que Léa Garnier, agent de l'antenne logistique du site Nord" class="studio-personne" data-personne="lea"]
+             p « · rattachement : »
+              strong « Léa Garnier, agent de l'antenne logistique du site Nord »
+              a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
+              span [class="studio-petit"] « (Antenne) »
+             ul [class="studio-personne-roles"]
+              li
+               strong « Agent »
+               ul [class="studio-liens"]
+                li [data-role-personne="acces:demandeur-nord"]
+                 a [href="#/modele/droits/acces/demandeur-nord"] « Demandeur du site Nord »
+                 span [class="studio-etiquette est-neutre"] « réservé à « Site Nord » et en dessous »
+                 span [class="studio-petit"] « sans portée : toutes les données que ses droits ouvrent »
+                li [data-role-personne="acces:demandeur-materiel"]
+                 a [href="#/modele/droits/acces/demandeur-materiel"] « Demandeur de matériel »
+                 span [class="studio-petit"] « portée : tout son niveau « Site », soit , , »
+                  a [href="#/modele/structures/SITE-NORD"] « Site Nord »
+                  a [href="#/modele/structures/ANT-SEC-N"] « Antenne sécurité du site Nord »
+                  a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
+            p [class="studio-petit" data-bilan-apercu=""] « Léa Garnier, agent de l'antenne logistique du site Nord voit 2 écrans touchés sur 3 : 2 rendus ; les écrans touchés indirectement se rendent quand on les déplie. »
+            div [class="studio-indirects" data-indirects=""]
+             h2 « Touchés indirectement (2) »
+             details [class="studio-groupe-indirect" data-groupe-indirect="objet"]
+              summary « 2 écrans affichent un objet modifié »
+              div [class="studio-ecrans-indirects"]
+               details [class="studio-ecran-indirect" data-ecran-indirect="acces:demande-detail"]
+                summary
+                 span [class="studio-petit"]
+                div [data-rendu-indirect=""]
+               details [class="studio-ecran-indirect" data-ecran-indirect="acces:demande-list"]
+                summary
+                 span [class="studio-petit"]
+                div [data-rendu-indirect=""]
+            p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à valider. »
+            p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
+         wf-tab [aria-labelledby="wf-52-t1" class="wf-is-hidden" role="tabpanel"]
+          div [class="wf-tab-panel"]
+           div [data-vues-zone=""]
+ noscript
+== brouillon-ouvert f23dca177a46de3f (178 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Brouillon »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Brouillon b1 valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [aria-current="page" aria-label="Brouillon (1 étape)" class="wf-sidebar-link is-active" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-page"]
+      div [class="studio-messages" role="status"]
+      header [class="studio-entete"]
+       div
+        h1 « Brouillon « Ajouter une note à « Demande d'accès » » »
+        p « Brouillon b1 · ouvert le JJ/MM/AAAA HH:MM · le projet n'est pas touché tant que vous ne publiez pas »
+      div [class="studio-deux-colonnes"]
+       div [class="studio-page-principale"]
+        section [aria-labelledby="studio-etapes" class="studio-section studio-etapes" data-etapes=""]
+         h2 « Étapes »
+          span [class="studio-petit" data-compte-etapes=""] « 1 active »
+         p [class="studio-petit"] « Chaque proposition acceptée dans le brouillon en est une étape. Revenir à une étape remet le brouillon exactement dans son état d'alors ; les étapes suivantes sont annulées et restent consultables. »
+         wf-timeline
+          ol [class="wf-timeline"]
+           li [class="is-current"]
+            span [class="wf-timeline-dot"]
+            div [class="wf-timeline-date"] « JJ/MM/AAAA HH:MM »
+            div [class="wf-timeline-title"]
+             span [class=""] « Étape 1 · proposition (studio) »
+              a [href="#/propositions/p1"] « p1 »
+             wf-badge
+              span [class="wf-badge wf-badge-info"] « état actuel »
+            div [class="wf-timeline-text"]
+             div [class=""] « « Ajouter une note à « Demande d'accès » » »
+              div [class="studio-resumes-etape"]
+               div « Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte. »
+           li [class=""]
+            span [class="wf-timeline-dot"]
+            div [class="wf-timeline-date"] « JJ/MM/AAAA HH:MM »
+            div [class="wf-timeline-title"] « Étape 0 · ouverture »
+            div [class="wf-timeline-text"] « Le brouillon tel qu'à son ouverture : une copie du projet. »
+             wf-button [data-action="brouillon-revenir" data-etape="0"]
+              button [class="wf-btn wf-btn-ghost"]
+               svg [aria-hidden="true" class="wf-ico"]
+               span « Revenir à l'étape 0 »
+       aside [aria-label="Depuis le projet" class="studio-aside"]
+        h2 « Changements par rapport au projet (1) »
+        ul [class="studio-changements"]
+         li [class="est-ajout"] « Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte. »
+        p [class="studio-petit"] « Propositions acceptées dans ce brouillon : p1 »
+        wf-button [href="#/brouillon/revue"]
+         a [class="wf-btn wf-btn-secondary" href="#/brouillon/revue"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span « Relire le brouillon »
+        p [class="studio-petit"] « La relecture montre le brouillon entier comme une seule proposition : vues du modèle, ce que verra l'utilisateur, et la page de revue à transmettre. »
+        hr
+        span [class="studio-etat"] « Le brouillon est valide »
+        div [class="studio-actions"]
+         wf-button [data-action="essayer"]
+          button [class="wf-btn wf-btn-secondary"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Essayer l'application »
+         wf-button [data-action="maquettes"]
+          button [class="wf-btn wf-btn-ghost"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Voir les maquettes »
+         wf-button [href="#/besoin"]
+          a [class="wf-btn wf-btn-ghost" href="#/besoin"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Jouer les scénarios »
+        hr
+        wf-button [data-action="brouillon-publier"]
+         button [class="wf-btn wf-btn-primary"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span « Publier dans le projet »
+        wf-input [data-motif="brouillon"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Motif (en cas d'abandon, facultatif) »
+          span [class="wf-input-wrap"]
+           input [class="wf-control"]
+        wf-button [data-action="brouillon-abandonner"]
+         button [class="wf-btn wf-btn-danger"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span « Abandonner le brouillon »
+        p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
+ noscript
+== relecture-brouillon 219e3b30b9fe9c0d (231 éléments)
+body [class="studio-app"]
+ div
+  wf-layout
+   div [class="wf-layout is-full-header"]
+    header [class="wf-layout-header"]
+     div [class="studio-barre"]
+      div [class="studio-barre-fil"]
+       wf-icon
+        svg [aria-hidden="true" class="wf-ico"]
+       wf-breadcrumb
+        nav [aria-label="Fil d'Ariane" class="wf-crumbs"]
+         a [href="#/"] « Demandes d'accès aux locaux »
+         span [class="wf-crumbs-sep"] « › »
+         a [href="#/brouillon"] « Brouillon »
+         span [class="wf-crumbs-sep"] « › »
+         strong « Relecture »
+      div [class="studio-recherche" role="search"]
+       wf-input [data-recherche=""]
+        div [class="wf-field"]
+         label [class="wf-label"] « Rechercher dans le modèle »
+         span [class="wf-input-wrap has-icon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
+      span [class="studio-etat"] « Brouillon b1 valide »
+      div [class="studio-barre-actions"]
+       wf-button [data-action="maquettes"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Maquettes »
+       wf-button [data-action="essayer"]
+        button [class="wf-btn wf-btn-secondary"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Essayer »
+       wf-button [class="studio-confirmer" data-action="revue-brouillon-demander"]
+        button [class="wf-btn"]
+         span « Demander une revue »
+    aside [class="wf-layout-sidebar"]
+     wf-sidebar
+      nav [aria-label="Studio" class="wf-sidebar"]
+       ul [class="wf-sidebar-items"]
+        li [class="wf-sidebar-group"] « Projet »
+        li
+         a [class="wf-sidebar-link" href="#/"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Vue d'ensemble »
+        li
+         a [class="wf-sidebar-link" href="#/besoin"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Besoin »
+        li
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Modèle »
+        li
+         a [aria-label="Objets gérés (4)" class="wf-sidebar-link" href="#/modele/objets"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Objets gérés »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 4 »
+        li
+         a [aria-label="Cycles de vie (3)" class="wf-sidebar-link" href="#/modele/cycles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Cycles de vie »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Écrans (8)" class="wf-sidebar-link" href="#/modele/ecrans"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Écrans »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 8 »
+        li
+         a [aria-label="Droits (6)" class="wf-sidebar-link" href="#/modele/droits"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Droits »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
+         a [aria-label="Paramètres (1)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/structures"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Structures »
+        li [class="wf-sidebar-group"] « Travail »
+        li
+         a [class="wf-sidebar-link" href="#/assistant"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Assistant »
+        li
+         a [class="wf-sidebar-link" href="#/propositions"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Propositions »
+        li
+         a [aria-current="page" aria-label="Brouillon (1 étape)" class="wf-sidebar-link is-active" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Brouillon »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
+        li
+         a [class="wf-sidebar-link" href="#/nouvelle"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Saisir une proposition »
+       button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
+        svg [aria-hidden="true" class="wf-ico"]
+        span [class="wf-sidebar-label"] « Replier le panneau »
+        kbd [class="wf-sidebar-label"] « Ctrl \ »
+    main [class="wf-layout-main"]
+     div [class="studio-revue" data-relecture=""]
+      section [aria-label="Brouillon b1" class="studio-revue-lignes"]
+       div [class="studio-revue-entete"]
+        div [class="studio-petit"] « Brouillon b1 · ouvert le JJ/MM/AAAA HH:MM · relecture du brouillon entier »
+        h1 « Relire le brouillon « Ajouter une note à « Demande d'accès » » »
+        div [class="studio-controle"] « Le modèle reste valide »
+         wf-icon
+          svg [aria-hidden="true" class="wf-ico"]
+       div [class="studio-revue-corps"]
+        div [class="studio-messages" role="status"]
+        div [class="studio-sous-titre"] « Étapes (1) »
+        p [class="studio-petit studio-consigne"] « Chaque proposition acceptée dans le brouillon en est une étape, donnée ici pour mémoire : la relecture porte sur leur effet d'ensemble. »
+        ol [class="studio-etapes-lecture" data-etapes-lecture=""]
+         li [data-etape-lecture="1"] « · proposition · « Ajouter une note à « Demande d'accès » » · »
+          strong « Étape 1 »
+          a [href="#/propositions/p1"] « p1 »
+          span [class="studio-petit"] « (Saisie dans le studio) »
+          span [class="studio-petit"] « 1 changement »
+        div [class="studio-sous-titre"] « Changements par rapport au projet (1) »
+        p [class="studio-petit studio-consigne"] « La différence entre le projet et le brouillon tel qu'il est, quelles que soient les étapes qui l'ont produite. »
+        div [class="studio-ligne est-decidee" data-changement="0"]
+         div [class="studio-ligne-tete"]
+          span [class="studio-ligne-titre"] « Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte. »
+          span [class="studio-sorte"] « Objets »
+         div [class="studio-ligne-detail"]
+          details [class="studio-technique"]
+           summary « Détail technique »
+           ul
+            li
+             code
+        p [class="studio-petit studio-mention"] « Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA. »
+       div [class="studio-pied" data-actions-relecture=""]
+        span [class="studio-compte"] « 1 changement à publier »
+        wf-button [href="#/brouillon"]
+         a [class="wf-btn wf-btn-ghost" href="#/brouillon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span « Revenir au brouillon »
+        span [class="studio-pied-accepter"]
+         wf-button [data-action="brouillon-publier"]
+          button [class="wf-btn wf-btn-primary"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Publier dans le projet »
+      section [aria-label="Ce que donne le brouillon" class="studio-revue-detail" data-colonne-detail=""]
+       div [class="studio-detail-tete"]
+        span [class="studio-petit"] « Après publication du brouillon, par rapport au projet »
+       wf-tabs [data-onglets="revue"]
+        div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
+         button [aria-controls="wf-65-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-65-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+        div [class="wf-tabs-body"]
+         wf-tab [aria-labelledby="wf-65-t0" role="tabpanel"]
+          div [class="wf-tab-panel"]
+           div [aria-live="polite" data-apercu=""]
+            div [class="studio-vu-par"]
+             wf-input [class="studio-cherche-persona" data-cherche-persona=""]
+              div [class="wf-field"]
+               label [class="wf-label"] « Chercher une personne »
+               span [class="wf-input-wrap has-icon"]
+                svg [aria-hidden="true" class="wf-ico"]
+                input [class="wf-control"]
+             p [aria-live="polite" class="wf-sr" data-cherche-persona-annonce="" role="status"]
+             wf-select [data-persona=""]
+              div [class="wf-field"]
+               label [class="wf-label"] « Vu par »
+               select [class="wf-control"]
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+                option
+             span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+            div [class="studio-vu-par-revue"]
+             wf-checkbox [data-persona-revue=""]
+              label [class="wf-check"]
+               input
+               span « Montrer aussi ce que voit Léa Garnier, agent de l'antenne logistique du site Nord dans la page de revue »
+             span [class="studio-petit" data-personas-revue=""] « La page de revue montre chaque écran touché une fois. »
+            section [aria-label="Voir en tant que Léa Garnier, agent de l'antenne logistique du site Nord" class="studio-personne" data-personne="lea"]
+             p « · rattachement : »
+              strong « Léa Garnier, agent de l'antenne logistique du site Nord »
+              a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
+              span [class="studio-petit"] « (Antenne) »
+             ul [class="studio-personne-roles"]
+              li
+               strong « Agent »
+               ul [class="studio-liens"]
+                li [data-role-personne="acces:demandeur-nord"]
+                 a [href="#/modele/droits/acces/demandeur-nord"] « Demandeur du site Nord »
+                 span [class="studio-etiquette est-neutre"] « réservé à « Site Nord » et en dessous »
+                 span [class="studio-petit"] « sans portée : toutes les données que ses droits ouvrent »
+                li [data-role-personne="acces:demandeur-materiel"]
+                 a [href="#/modele/droits/acces/demandeur-materiel"] « Demandeur de matériel »
+                 span [class="studio-petit"] « portée : tout son niveau « Site », soit , , »
+                  a [href="#/modele/structures/SITE-NORD"] « Site Nord »
+                  a [href="#/modele/structures/ANT-SEC-N"] « Antenne sécurité du site Nord »
+                  a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
+            p [class="studio-petit" data-bilan-apercu=""] « Léa Garnier, agent de l'antenne logistique du site Nord voit 2 écrans touchés sur 3 : 2 rendus ; les écrans touchés indirectement se rendent quand on les déplie. »
+            div [class="studio-indirects" data-indirects=""]
+             h2 « Touchés indirectement (2) »
+             details [class="studio-groupe-indirect" data-groupe-indirect="objet"]
+              summary « 2 écrans affichent un objet modifié »
+              div [class="studio-ecrans-indirects"]
+               details [class="studio-ecran-indirect" data-ecran-indirect="acces:demande-detail"]
+                summary
+                 span [class="studio-petit"]
+                div [data-rendu-indirect=""]
+               details [class="studio-ecran-indirect" data-ecran-indirect="acces:demande-list"]
+                summary
+                 span [class="studio-petit"]
+                div [data-rendu-indirect=""]
+            p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à valider. »
+            p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
+         wf-tab [aria-labelledby="wf-65-t1" class="wf-is-hidden" role="tabpanel"]
+          div [class="wf-tab-panel"]
+           div [data-vues-zone=""]
+ noscript

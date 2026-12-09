@@ -1,0 +1,243 @@
+// Studio, client : actions de la page (boutons data-action) : conversation, brouillon, hypothèses, revue d'une
+// proposition, saisie, maquettes, aperçu de l'application. Chaque action finit par un redessin ou un rechargement.
+import * as S from '../interface.js';
+import { appeler } from './api.js';
+import { pluriel } from './commun.js';
+import { charger, dessiner } from './dessin.js';
+import { etat, route } from './etat.js';
+import { telechargerRevue } from './vue-revue.js';
+import { exemple } from './vue-saisie.js';
+
+export async function agir(action, element) {
+  if (etat.occupe) return;
+  etat.occupe = true;
+  try {
+    const p = etat.proposition;
+    if (action === 'proposer') {
+      // « Proposer un changement » depuis une vue du modèle : l'assistant s'ouvre sur une nouvelle demande
+      // (il prépare des propositions), avec l'élément pour cible ; ce qui était déjà saisi est gardé.
+      let vise;
+      try { vise = JSON.parse(element.dataset.element); } catch { return; }
+      etat.conv = { demande: etat.conv.demande, suite: false, element: vise, mode: 'proposer' };
+      etat.focusDemande = true;
+      if (location.hash === '#/assistant') dessiner(); else location.hash = '#/assistant';
+      return;
+    }
+    if (action === 'deplier-matrice') {
+      // Matrice des rôles applicatifs : un seul module déplié à la fois ; le focus reste sur le bouton du module.
+      etat.matriceDepliee = element.dataset.module;
+      dessiner();
+      document.querySelector(`button[data-action="deplier-matrice"][data-module="${CSS.escape(element.dataset.module)}"]`)?.focus();
+      return;
+    }
+    if (action === 'cible-retirer') {
+      etat.conv.element = null;
+      dessiner();
+      document.querySelector('wf-input[data-conv="demande"] textarea')?.focus();
+      return;
+    }
+    if (action === 'conv-envoyer') {
+      const demande = etat.conv.demande.trim();
+      if (!demande) throw new Error('écrivez d\'abord votre demande');
+      const el = etat.conv.element;
+      const element = el ? Object.fromEntries(['sorte', 'module', 'fonctionnalite', 'cycle', 'nom'].filter((k) => el[k] !== undefined).map((k) => [k, el[k]])) : undefined;
+      const mode = S.saisieAssistant({ modes: etat.moteur?.modes, choisi: etat.conv.mode, conversation: etat.conversation }).mode;
+      const r = await appeler('POST', '/api/conversation', { demande, suite: el ? false : etat.conv.suite, mode, ...(element ? { element } : {}) });
+      etat.conversation = r.conversation;
+      etat.conv = { demande: '', suite: false, element: null, mode: null };
+      etat.message = null;
+      dessiner();
+      return;
+    }
+    if (action === 'conv-arreter') {
+      const r = await appeler('POST', '/api/conversation/arreter', {});
+      etat.conversation = r.conversation;
+      dessiner();
+      return;
+    }
+    if (action === 'brouillon-ouvrir') {
+      const f = await appeler('POST', '/api/brouillon/ouvrir', { nom: 'Brouillon ouvert depuis le studio' });
+      etat.message = { variant: 'info', titre: `Brouillon ${f.id} ouvert`, texte: 'Les propositions acceptées et celles de l\'assistant porteront sur lui jusqu\'à sa publication ou son abandon.' };
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'brouillon-revenir') {
+      // Première étape : la confirmation dit combien d'étapes seront retirées.
+      etat.retourDemande = Number(element.dataset.etape);
+      dessiner();
+      document.querySelector('[data-confirmation-retour] wf-button[data-action="brouillon-revenir-confirmer"] button')?.focus();
+      return;
+    }
+    if (action === 'brouillon-revenir-annuler') {
+      const n = etat.retourDemande;
+      etat.retourDemande = null;
+      dessiner();
+      document.querySelector(`[data-etapes] wf-button[data-etape="${n}"] button`)?.focus();
+      return;
+    }
+    if (action === 'brouillon-revenir-confirmer') {
+      etat.retourDemande = null;
+      const r = await appeler('POST', '/api/brouillon/revenir', { etape: Number(element.dataset.etape) });
+      const propositions = r.annulees.map((a) => `${a.proposition} (${a.statut})`).join(', ');
+      etat.message = {
+        variant: r.validation.erreurs ? 'warning' : 'success',
+        titre: `Brouillon ${r.fiche.id} revenu à l'étape ${r.etape}`,
+        texte: `${pluriel(r.annulees.length, 'étape annulée', 'étapes annulées')}${propositions ? ` ; propositions : ${propositions}` : ''}. ${r.validation.valide ? 'Le brouillon est valide.' : `Le brouillon a ${pluriel(r.validation.erreurs, 'erreur')} : voyez les anomalies.`}`,
+      };
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'brouillon-publier') {
+      const r = await appeler('POST', '/api/brouillon/publier', {});
+      etat.message = { variant: 'success', titre: `Brouillon ${r.fiche.id} publié dans le projet`, texte: `${pluriel(r.fiche.changements.length, 'changement')} ; fichiers écrits : ${r.ecrits.join(', ') || 'aucun'}${r.supprimes.length ? ` ; supprimés : ${r.supprimes.join(', ')}` : ''}.` };
+      // Publié depuis sa relecture : le brouillon n'existe plus, la page « Brouillon » dit ce qui a été écrit.
+      if (route().vue === 'relecture') { etat.garderMessage = true; location.hash = '#/brouillon'; return; }
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'brouillon-abandonner') {
+      const r = await appeler('POST', '/api/brouillon/abandonner', { motif: etat.motifs.brouillon ?? '' });
+      etat.motifs.brouillon = '';
+      etat.message = { variant: 'info', titre: `Brouillon ${r.id} abandonné`, texte: 'Rien n\'a été écrit dans le projet.' };
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'scenarios-jouer' || action === 'scenario-jouer') {
+      etat.message = { variant: 'info', titre: 'Scénarios en cours…', texte: 'Sur le moteur de référence, données du jeu d\'essai.' };
+      dessiner();
+      etat.besoin = await appeler('POST', '/api/scenarios/jouer', action === 'scenario-jouer' ? { scenario: element.dataset.scenario } : {});
+      etat.message = null;
+      dessiner();
+      return;
+    }
+    if (action === 'hypothese-rejet-saisir') {
+      etat.rejet = element.dataset.hypothese;
+      etat.onglets.besoin = 1;
+      dessiner();
+      document.querySelector(`[data-rejet="${CSS.escape(etat.rejet)}"] input`)?.focus();
+      return;
+    }
+    if (action === 'hypothese-rejet-annuler') {
+      etat.rejet = null;
+      dessiner();
+      return;
+    }
+    if (action === 'hypothese-confirmer' || action === 'hypothese-rejeter') {
+      const id = element.dataset.hypothese;
+      const verbe = action === 'hypothese-confirmer' ? 'confirmer' : 'rejeter';
+      const r = await appeler('POST', `/api/hypotheses/${encodeURIComponent(id)}/${verbe}`, { motif: verbe === 'rejeter' ? (etat.motifs[id] ?? '') : '' });
+      delete etat.motifs[id];
+      etat.rejet = null;
+      etat.onglets.besoin = 1; // la page se redessine sur l'onglet où l'analyste décidait
+      etat.message = { variant: 'success', titre: `Hypothèse ${id} ${verbe === 'confirmer' ? 'confirmée' : 'rejetée'}`, texte: `Décision tracée (proposition ${r.proposition}, origine analyste).${verbe === 'rejeter' ? ' Elle reste visible, grisée, avec son motif.' : ''}`, liens: [{ libelle: `Voir la proposition ${r.proposition}`, href: `#/propositions/${r.proposition}`, interne: true }] };
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'exemple') { exemple(); dessiner(); return; }
+    if (action === 'accepter' || action === 'accepter-brouillon') {
+      const etatR = S.etatRevue(p, etat.selection, etat.decisions);
+      if (!etatR.pret) throw new Error(etatR.raison === 'à trancher' ? 'tranchez d\'abord les points en attente (Garder ou Écarter)' : 'aucune ligne retenue');
+      const r = await appeler('POST', `/api/propositions/${p.id}/accepter`, { indices: etatR.retenues, brouillon: action === 'accepter-brouillon' });
+      etat.proposition = r.proposition;
+      const ou = r.cible === 'brouillon' ? `le brouillon ${r.brouillon}` : 'le projet';
+      etat.message = {
+        variant: r.valide ? 'success' : 'warning',
+        titre: `${pluriel(r.acceptees, 'ligne écrite', 'lignes écrites')} dans ${ou}`,
+        texte: `${pluriel(r.rejetees, 'ligne rejetée', 'lignes rejetées')}. ${r.valide ? `${r.cible === 'brouillon' ? 'Le brouillon' : 'Le projet'} est valide.` : `${r.cible === 'brouillon' ? 'Le brouillon' : 'Le projet'} a ${pluriel(r.erreurs.length, 'erreur')} : voyez les anomalies.`}${r.cible === 'brouillon' ? ' Essayez-le, puis publiez-le ou abandonnez-le.' : ''}`,
+        ...(r.cible === 'brouillon' ? { liens: [{ libelle: 'Voir le brouillon', href: '#/brouillon', interne: true }] } : {}),
+      };
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'revue-demander') {
+      etat.message = { variant: 'info', titre: 'Préparation de la page de revue…', texte: 'Le modèle après la proposition est exécuté avec le jeu d\'essai : chaque écran touché est montré une fois, tel que le voit un persona qui le voit.' };
+      dessiner();
+      const r = await appeler('POST', `/api/propositions/${p.id}/revue`, etat.personasRevue.length ? { personas: etat.personasRevue } : {});
+      etat.proposition = r.proposition;
+      etat.message = { variant: 'success', titre: `Revue demandée : proposition ${p.id} en revue`, texte: `Page enregistrée sous ${r.chemin}. Transmettez-la au relecteur ; vous pourrez enregistrer son retour ici. La proposition reste à accepter ou à refuser.` };
+      await charger({ garderMessage: true });
+      // Le focus va à l'encart « Revue demandée » (le bouton cliqué n'existe plus après le redessin).
+      document.querySelector('[data-revue-demandee]')?.focus();
+      await telechargerRevue(r.fichier);
+      return;
+    }
+    if (action === 'revue-brouillon-demander') {
+      // Revue d'un brouillon entier (décision 10) : la page exportée porte sur la différence finale.
+      etat.message = { variant: 'info', titre: 'Préparation de la page de revue…', texte: 'Le brouillon est exécuté avec le jeu d\'essai : chaque écran touché est montré une fois, tel que le voit un persona qui le voit.' };
+      dessiner();
+      const r = await appeler('POST', '/api/brouillon/revue', etat.personasRevue.length ? { personas: etat.personasRevue } : {});
+      etat.message = { variant: 'success', titre: `Revue demandée : brouillon ${r.brouillon.id} en revue`, texte: `Page enregistrée sous ${r.chemin}. Transmettez-la au relecteur. Le brouillon reste à publier ou à abandonner ici.` };
+      await charger({ garderMessage: true });
+      document.querySelector('[data-revue-demandee]')?.focus();
+      await telechargerRevue(r.fichier);
+      return;
+    }
+    if (action === 'revue-telecharger') {
+      await telechargerRevue(element.dataset.fichier);
+      return;
+    }
+    if (action === 'revue-retour-saisir' || action === 'revue-retour-annuler') {
+      etat.saisieRetour = action === 'revue-retour-saisir';
+      dessiner();
+      document.querySelector(etat.saisieRetour ? 'wf-input[data-motif="retour-auteur"] input' : 'wf-button[data-action="revue-retour-saisir"] button')?.focus();
+      return;
+    }
+    if (action === 'revue-retour') {
+      const auteur = (etat.motifs['retour-auteur'] ?? '').trim();
+      const texte = (etat.motifs['retour-texte'] ?? '').trim();
+      if (!auteur || !texte) throw new Error('indiquez le relecteur et son retour');
+      const r = await appeler('POST', `/api/propositions/${p.id}/retours`, { auteur, texte });
+      etat.proposition = r.proposition;
+      etat.saisieRetour = false;
+      delete etat.motifs['retour-auteur'];
+      delete etat.motifs['retour-texte'];
+      etat.message = { variant: 'success', titre: 'Retour du relecteur enregistré', texte: `Retour de ${auteur}, gardé avec la proposition ${p.id}.` };
+      await charger({ garderMessage: true });
+      // Le focus va au retour qui vient d'être enregistré (le formulaire a disparu).
+      [...document.querySelectorAll('[data-retour]')].at(-1)?.focus();
+      return;
+    }
+    if (action === 'refuser') {
+      await appeler('POST', `/api/propositions/${p.id}/refuser`, {});
+      etat.message = { variant: 'info', titre: `Proposition ${p.id} refusée`, texte: 'Rien n\'a été écrit dans le projet.' };
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'preparer') {
+      const f = etat.formulaire;
+      let perimetre;
+      let operations;
+      try { perimetre = f.perimetre.trim() ? JSON.parse(f.perimetre) : []; } catch (e) { throw new Error(`périmètre illisible : ${e.message}`); }
+      try { operations = JSON.parse(f.operations); } catch (e) { throw new Error(`opérations illisibles : ${e.message}`); }
+      if (!Array.isArray(operations)) operations = [operations];
+      const cree = await appeler('POST', '/api/propositions', { demande: f.demande, perimetre, operations });
+      etat.message = { variant: 'info', titre: `Proposition ${cree.id} préparée`, texte: 'Rien n\'est écrit tant que vous n\'avez pas accepté.' };
+      etat.formulaire = { demande: '', perimetre: '', operations: '' };
+      etat.garderMessage = true;
+      location.hash = `#/propositions/${cree.id}`;
+      return;
+    }
+    if (action === 'maquettes') {
+      etat.message = { variant: 'info', titre: 'Génération des maquettes…' };
+      dessiner();
+      const r = await appeler('POST', '/api/maquettes', {});
+      etat.message = { variant: 'success', titre: `Maquettes générées (${pluriel(r.pages, 'page')})`, texte: r.avertissements?.length ? `${pluriel(r.avertissements.length, 'avertissement')}.` : 'Depuis le modèle tel qu\'il est.', liens: [{ libelle: 'Ouvrir les maquettes', href: r.url }] };
+      dessiner();
+      return;
+    }
+    if (action === 'essayer') {
+      etat.message = { variant: 'info', titre: 'Démarrage de l\'aperçu…' };
+      dessiner();
+      const r = await appeler('POST', '/api/essayer', {});
+      etat.message = { variant: 'success', titre: `Aperçu de « ${r.application} » démarré${r.brouillon ? ` sur le brouillon ${r.brouillon}` : ''}`, texte: `${r.interface ? '' : 'API seule (aucune interface construite dans clients/web/dist). '}En dehors du studio : ${r.commande}`, liens: [{ libelle: 'Ouvrir l\'aperçu', href: r.url }] };
+      dessiner();
+    }
+  } catch (e) {
+    etat.message = { variant: 'error', titre: 'Action impossible', texte: `${e.message}${e.indice !== undefined && e.indice !== null ? ` (opération ${e.indice + 1})` : ''}` };
+    // Une décision refusée (proposition périmée, déjà décidée ailleurs) : on montre l'état réel.
+    if (['revue-demander', 'revue-brouillon-demander', 'revue-retour', 'accepter', 'accepter-brouillon', 'refuser', 'brouillon-revenir-confirmer', 'brouillon-publier', 'brouillon-abandonner', 'hypothese-confirmer', 'hypothese-rejeter'].includes(action)) await charger({ garderMessage: true }).catch(() => dessiner());
+    else dessiner();
+  } finally {
+    etat.occupe = false;
+  }
+}

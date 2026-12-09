@@ -11,7 +11,6 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { appliquerOperations, proposer } from '../src/edition.js';
 import { comparer } from '../src/comparaison.js';
@@ -26,6 +25,8 @@ import { moteurSimule } from '../src/assistant/moteurs/simule.js';
 import { automatismes, vuesEtat, vuesMetier } from '../src/studio/vues.js';
 import { decrireElement } from '../src/studio/modele.js';
 import { demarrerStudio } from '../src/studio/serveur.js';
+import { elementsDeLIndex } from '../src/studio/index-modele.js';
+import * as S from '../src/studio/interface.js';
 import { chargerProjet } from '../src/projet.js';
 import { verifierProjet } from '../src/validateur.js';
 import { resoudreProjet } from '../src/resolution.js';
@@ -457,25 +458,27 @@ describe('studio : vue des automatismes', () => {
   });
 
   test('menu : l\'entrée « Automatismes » n\'apparaît que si le modèle en décrit', () => {
-    const contexte = vm.createContext({});
-    vm.runInContext(readFileSync(join(racine, 'src/studio/interface.js'), 'utf8'), contexte);
-    const S = contexte.defarStudio;
     const avec = JSON.parse(JSON.stringify(S.itemsMenu({ projet: { modules: [{ automatismes: [{}, {}] }] }, vue: 'automatismes' })));
     assert.ok(avec.includes('*[clock]Automatismes@#/modele/automatismes{2}'), avec.join('\n'));
     const sans = JSON.parse(JSON.stringify(S.itemsMenu({ projet: { modules: [{}] }, vue: 'accueil' })));
     assert.ok(!sans.some((x) => x.includes('Automatismes')));
   });
 
-  test('API du studio : GET /api/projet et GET /api/modele portent les automatismes', async () => {
+  test('API du studio : l\'index et la fiche d\'un automatisme portent les automatismes (GET /api/modele retiré)', async () => {
     const dossier = copier(join(racine, 'examples/conges'), 'studio');
     const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE });
     try {
       const appeler = async (chemin) => (await fetch(`${studio.base}${chemin}`, { headers: { 'x-defar-jeton': studio.jeton } })).json();
-      const projet = await appeler('/api/projet');
-      assert.deepEqual(projet.modules[0].automatismes.map((a) => [a.fonctionnalite, a.nom, a.type]), [['saisir-demandes', 'classement', 'job'], ['valider-demandes', 'sirh', 'service']]);
-      const modele = await appeler('/api/modele');
-      assert.equal(modele.automatismes.elements.length, 2);
-      assert.match(modele.automatismes.elements[1].phrase, /^Service externe « SIRH de la direction »/);
+      const index = await appeler('/api/modele/index');
+      assert.equal((await appeler('/api/projet')).compteurs[0].automatismes, 2);
+      assert.deepEqual(elementsDeLIndex(index).filter((e) => e.sorte === 'automatisme').map((a) => [a.fonctionnalite, a.nom, a.type]), [['saisir-demandes', 'classement', 'job'], ['valider-demandes', 'sirh', 'service']]);
+      const sirh = await appeler('/api/modele/element?sorte=automatisme&module=conges&fonctionnalite=valider-demandes&nom=sirh');
+      assert.match(sirh.phrase, /^Service externe « SIRH de la direction »/);
+      // Le résumé du module (fiche du module) porte la phrase de chacun et les réactions aux événements.
+      const module = await appeler('/api/modele/element?sorte=module&module=conges');
+      assert.deepEqual(module.automatismes.map((a) => a.nom), ['classement', 'sirh']);
+      assert.equal(module.reactions.length, 1);
+      assert.equal((await fetch(`${studio.base}/api/modele`, { headers: { 'x-defar-jeton': studio.jeton } })).status, 404);
     } finally { await studio.fermer(); }
   });
 
@@ -488,17 +491,26 @@ describe('studio : vue des automatismes', () => {
       const problemes = [];
       page.on('pageerror', (e) => problemes.push(e.message));
       page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
+      // Étape 4 du chantier 14 : la colonne d'objet liste les automatismes ; le résumé du module dit la phrase de
+      // chacun et les réactions aux événements ; la fiche d'un automatisme montre son JSON en dépliant.
       await page.goto(`${studio.adresse}#/modele/automatismes`);
-      await page.locator('[data-modele-automatisme]').first().waitFor();
-      assert.equal(await page.locator('[data-modele-automatisme]').count(), 2);
+      await page.locator('[data-automatismes-module]').waitFor();
+      assert.equal(await page.locator('[data-colonne="automatismes"] a[data-ligne-objet]').count(), 2);
+      assert.equal(await page.locator('[data-automatismes-module] > li').count(), 2);
       const lien = page.locator('wf-sidebar .wf-sidebar-link', { hasText: 'Automatismes' });
       assert.equal((await lien.locator('.wf-sidebar-badge').textContent()).trim(), '2');
-      assert.match(await page.locator('[data-modele-automatisme="conges:saisir-demandes:classement"] [data-phrase]').textContent(), /^Chaque nuit à 02:00 \(heure de Dakar\)/);
+      assert.match(await page.locator('[data-automatisme-module="conges:saisir-demandes:classement"] [data-phrase]').textContent(), /^Chaque nuit à 02:00 \(heure de Dakar\)/);
+      assert.equal(await page.locator('[data-reactions] li').count(), 1);
+      await page.locator('[data-colonne="automatismes"] a[data-ligne-objet]', { hasText: 'SIRH' }).click();
+      await page.waitForFunction(() => location.hash === '#/modele/automatismes/conges/valider-demandes/sirh');
+      await page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"]').waitFor();
       // Le JSON est replié : visible seulement une fois le dépliant ouvert.
       const json = page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"] details pre');
       assert.equal(await json.isVisible(), false);
       await page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"] details summary').click();
       assert.match(await json.textContent(), /"contract": "contracts\/sirh\.openapi\.json"/);
+      await page.goto(`${studio.adresse}#/modele/automatismes/conges`);
+      await page.locator('[data-reactions]').waitFor();
       assert.equal(await page.locator('[data-reactions] li').count(), 1);
       assert.deepEqual(problemes, []);
     } finally {

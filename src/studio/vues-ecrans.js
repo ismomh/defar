@@ -16,8 +16,9 @@ import { marquesEcran } from '../comparaison.js';
 import { lecteurEspace, libelles } from '../lieux.js';
 import { analyserColonne, libelleColonne, listeDe } from '../agregats.js';
 import { libelleParDefaut } from '../resolution.js';
-import { cellule, echapper, elementDeListe, serialiser } from '../maquettes/html.js';
+import { cellule, echapper, elementDeListe, etiqueter, serialiser } from '../maquettes/html.js';
 import { AJOUTS_PLATEFORME, decomposer } from '../maquettes/ecran.js';
+import { ajouterConditions, lecteurEtiquettes } from './etiquettes.js';
 
 const REGISTRE = JSON.parse(readFileSync(new URL('../wf-registre.json', import.meta.url), 'utf8'));
 const RE_ECRAN = /^modules\/([^/]+)\/features\/([^/]+)\/screens\/([^/]+)\.json$/;
@@ -220,6 +221,12 @@ function traduireNoeud(n, ctx) {
       rendu = { [cible]: corpsWf };
     }
   }
+  // Étiquettes « Réservé à » et « Affiché sous condition » (décision 11) : sur le composant, sous sa pastille.
+  if (ctx.etiquettes && (corps.roles !== undefined || corps.when !== undefined)) {
+    const { etiquettes, conditions } = ctx.etiquettes(corps, ctx.module);
+    rendu = etiqueter(nom, rendu, etiquettes);
+    ajouterConditions(ctx.conditions, conditions);
+  }
   const marque = ctx.marques.get(n);
   if (!marque) return rendu;
   return { marker: { n: marque.n, title: marque.titre, class: `studio-marque studio-marque-${marque.nature}`, content: [rendu] } };
@@ -245,15 +252,19 @@ function lecteur(espace) {
   };
 }
 
-/** HTML wf d'une version d'un écran, avec ses pastilles. marques : Map nœud → { n, nature, titre }. */
+/**
+ * HTML wf d'une version d'un écran, avec ses pastilles et ses étiquettes. marques : Map nœud → { n, nature, titre }.
+ * Rend aussi les conditions de l'écran (rôles et règles de `when`, chacune une fois) pour la légende liée.
+ */
 function rendreEcran(espace, fichier, doc, marques) {
   const [, module, , id] = RE_ECRAN.exec(fichier);
   const lire = lecteur(espace);
-  const ctx = { L: libelles(lire), lire, module, entite: typeof doc.entity === 'string' ? doc.entity : null, marques, ongletOuvert: null };
+  const conditions = [];
+  const ctx = { L: libelles(lire), lire, module, entite: typeof doc.entity === 'string' ? doc.entity : null, marques, ongletOuvert: null, etiquettes: lecteurEtiquettes(lire), conditions };
   const contenu = traduireContenu(Array.isArray(doc.content) ? doc.content : listeDe(doc.content), ctx) ?? [];
   const problemes = [];
   const html = serialiser({ device: { type: 'desktop', url: `${module}/${id}`, content: contenu } }, { registre: REGISTRE, signaler: (p) => problemes.push(p) });
-  return { html, problemes };
+  return { html, problemes, conditions };
 }
 
 /** Résumés des changements portant sur l'écran lui-même (titre, entité, rôles…). */
@@ -264,8 +275,8 @@ const proprietesEcran = (changements, fichier) => changements.filter((c) => c.fi
  * concernés numérotés comme leurs pastilles, et les changements de l'écran lui-même. Avec `tout` (vues de
  * l'état seul), tous les écrans, sans marque ; chacun dit aussi son entité et son modèle d'écran.
  */
-export function rendusEcrans(avant, apres, changements = [], { tout = false } = {}) {
-  const fichiers = [...new Set([...avant.fichiers.keys(), ...apres.fichiers.keys()])].filter((f) => RE_ECRAN.test(f)).sort();
+export function rendusEcrans(avant, apres, changements = [], { tout = false, filtre = null } = {}) {
+  const fichiers = [...new Set([...avant.fichiers.keys(), ...apres.fichiers.keys()])].filter((f) => RE_ECRAN.test(f) && (!filtre || filtre(f))).sort();
   const resultats = [];
   for (const fichier of fichiers) {
     const a = avant.fichiers.get(fichier);
@@ -301,6 +312,8 @@ export function rendusEcrans(avant, apres, changements = [], { tout = false } = 
       avant: ra?.html ?? null,
       apres: rb?.html ?? null,
       composants,
+      // Conditions de l'écran (après, sinon avant) : légende liée sous le rendu, hors de la fenêtre inerte.
+      conditions: (rb ?? ra)?.conditions ?? [],
       proprietes: nature === 'modification' ? proprietesEcran(changements, fichier) : [],
       ...((ra?.problemes.length || rb?.problemes.length) ? { problemes: [...new Set([...(ra?.problemes ?? []), ...(rb?.problemes ?? [])])] } : {}),
     });

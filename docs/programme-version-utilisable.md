@@ -12,14 +12,14 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
 | 0 | **Clore le chantier 7** : le constat est fait ci-dessous, et ses trous passent au chantier 8 | maintenant (ce document) | — |
 | 1 | **Chantier 1, primitives** : étapes 3 à 8 de la section 19 | fait (8 décembre 2026) | conceptions de 15, 5 et 4 (des documents seulement) ; projet d'épreuve du 14 (des données seulement) |
 | 2 | **Chantier 15, capacités** | fait (8 décembre 2026 : conception validée, étapes 1 à 7 réalisées, [`conception-capacites.md`](conception-capacites.md)) | — |
-| 3 | **Chantier 14, studio à l'échelle**, puis **chantier 13, édition directe** | après l'étape 8 | 5 et 4, avec un coût de fusion sur l'outillage |
+| 3 | **Chantier 14, studio à l'échelle**, puis **chantier 13, édition directe** | après l'étape 8 ; le 14 est fait (conception validée et étapes 1 à 9 réalisées le 9 décembre 2026, [`conception-studio-echelle.md`](conception-studio-echelle.md)) | 5 et 4, avec un coût de fusion sur l'outillage |
 | 4 | **Préalable technique** : découper `src/fabrication/controles.js` en un module par famille | fait (8 décembre 2026, `src/fabrication/controles/`) | — |
-| 5 | **Chantier 5, paramètres** | fait (conception validée le 8 décembre 2026, étapes 1 à 6 réalisées les 8 et 9 décembre 2026, [`conception-parametres.md`](conception-parametres.md) ; vue du studio après le 14) | — |
+| 5 | **Chantier 5, paramètres** | fait (conception validée le 8 décembre 2026, étapes 1 à 6 réalisées les 8 et 9 décembre 2026, [`conception-parametres.md`](conception-parametres.md) ; vue du studio faite au 14, le 9 décembre 2026) | — |
 | 6 | **Chantier 4, cloisonnement**, avec la condition de rattachement d'un rôle (`for`) et le site comme niveau de la hiérarchie (second pilote, décisions 6 et 12) | fait (conception validée le 9 décembre 2026, étapes 1 à 8 réalisées le 9 décembre 2026, [`conception-cloisonnement.md`](conception-cloisonnement.md) ; les étapes 1 à 3, organisation et `for`, ne dépendaient pas du 5, les étapes 4 à 6, `dataScope`, l'ont suivi, décision 13) | — |
 | 7 | **Chantier 18, historique des circuits clos**, puis **chantiers 2 et 3, rapports et reprise**, conçus ensemble et réalisés dans cet ordre, avec le **chantier 19, référence séquentielle** ; le 2 est amendé et commence par le document d'un enregistrement et le PDF à champs ; les **jetons minimaux du 16** (couleurs, logo, police) sont conçus avec le 2 | après le 4 | — |
 | 8 | **Second essai pilote (guichet de formulaires)**, en deux temps : temps 1 (F1, F2, et F3 sur un seul site) dès le 13 réalisé et la version de `rh-socle` livrée ; F3 sur plusieurs sites après le 4 ; temps 2 (documents et signatures) après le 2. Conception du **chantier 22, interfaces d'entités**, pendant le pilote | temps 1 avance une partie du rang | — |
 | 9 | **Chantier 8, migration des données**, avec les trous du 7 | avant la première mise à jour d'une application en service | — |
-| 10 | **Chantiers 9 et 10**, plus ce qui reste de l'ancienne priorité 3 de `CLAUDE.md` (HTTPS derrière un mandataire, Compose éprouvé avec Docker) | avant la première mise en production réelle | — |
+| 10 | **Chantiers 9 et 10**, plus ce qui reste de l'ancienne priorité 3 de `CLAUDE.md` (HTTPS derrière un mandataire, Compose éprouvé avec Docker), et la vue du bon de livraison dans le studio (décision 15 de [`conception-studio-echelle.md`](conception-studio-echelle.md)) | avant la première mise en production réelle | — |
 | 11 | **Chantier 16** : le reste du thème (tous les jetons, maquettes et aperçu, mode sombre) | avant de montrer une application à ses utilisateurs | — |
 | 12 | **Chantiers 6, 11 et 12**, selon ce que le pilote aura montré ; **chantiers 20** (délégation et intérim), **21** (actions sur plusieurs lignes) et **23** (étude des données sensibles, avant d'ouvrir des familles sensibles) ; réalisation du **22** avant d'étendre le guichet au-delà de trois formulaires | — | — |
 | — | Plus tard : reprise de `dotnet-react`, puis client mobile Expo | — | — |
@@ -30,7 +30,7 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
   Ce qui manque rejoint le chantier 8 : codes d'énumération, états, transitions, `job` et `service`, et une trace versionnée.
 - **Chantier 15 : la conception tout de suite, la réalisation seulement après l'étape 8 des primitives.** Cette étape modifie les mêmes fichiers : `src/validateur.js`, `src/references.js`, `src/assistant/outils.js` et le studio.
   La conception doit aussi trancher trois choses : le double sens de `capabilities`, le classement des notions du noyau, et un mécanisme de signalement du différé, qui n'existe pas aujourd'hui.
-- **Le 14 passe avant le 13 (la note met le 13 d'abord).** Le projet d'épreuve et le découpage de `GET /api/modele` et de `studio.js` (1 803 lignes) doivent précéder les surfaces de saisie.
+- **Le 14 passe avant le 13 (la note met le 13 d'abord).** Le projet d'épreuve et le découpage de `GET /api/modele` et de `studio.js` (1 803 lignes) doivent précéder les surfaces de saisie. *Le 9 décembre 2026, `studio.js` comptait 1 949 lignes ; le chantier 14 l'a découpé en modules ES (`src/studio/client/`) et a remplacé `GET /api/modele` par l'index et la fiche d'un élément ([`conception-studio-echelle.md`](conception-studio-echelle.md), section 2).*
   La règle commune 6 exige d'ailleurs que chaque vue reste lisible sur le projet d'épreuve.
 - **Les chantiers 13 et 14 ne sont pas entièrement parallèles au lot A.** Ils modifient `src/edition.js`, `src/assistant/*`, `src/comparaison.js` et `src/studio/*`, comme l'étape 8 des primitives et chaque chantier du lot A (règle commune 3).
   Seuls le projet d'épreuve et les mesures peuvent commencer tout de suite.
@@ -210,7 +210,7 @@ Verdicts : **V** vrai, **F** faux, **PF** partiellement faux, **?** invérifiabl
 
 | Constat | Verdict | Preuve |
 |---|---|---|
-| Modèle en lecture, bouton « Proposer un changement » | V | `src/studio/serveur.js`:372-373 ; six sortes seulement (`modele.js`:13) |
+| Modèle en lecture, bouton « Proposer un changement » | V | `src/studio/serveur.js`:372-373 ; six sortes seulement (`modele.js`:13). *Au 9 décembre 2026 : `decrireElement`, `serveur.js`:406, et sept sortes ; le chantier 14 donne une adresse et une fiche à toutes les sortes, que le 13 reprendra* |
 | Seule saisie sans IA : « Saisir une proposition » | PF | la page Besoin écrit aussi (confirmer ou rejeter, motif) : `serveur.js`:453-458 |
 | Parcours 2 absent de l'ordre de réalisation | V | `docs/studio.md`:493-498 ; le parcours 4 aussi |
 | Liste des opérations typées | PF | il manque `modifierEntite`, `modifierRelation`, les suppressions d'état ou de transition, le retrait de rôle et les valeurs d'énumération (`src/edition.js`) |
@@ -223,11 +223,11 @@ Verdicts : **V** vrai, **F** faux, **PF** partiellement faux, **?** invérifiabl
 | Constat | Verdict | Preuve |
 |---|---|---|
 | Taille des applications | V | gestion-salles 1 module, 3 entités, 7 écrans, 7 règles, 4 transitions ; suivi-achats 2 modules, 10 entités, 15 écrans, 27 règles, 7 transitions ; conges 1 module, 3 entités, 11 écrans, 13 règles, 4 transitions |
-| Trois groupes, pas de recherche | V | `src/studio/interface.js`:51-64 |
-| `GET /api/modele` rend tout | V | `serveur.js`:231-237, avec le rendu HTML de chaque écran |
-| Matrice des droits sur un seul écran | V | une page, une matrice par module (`studio.js`:848-872), en lecture seule |
+| Trois groupes, pas de recherche | V | `src/studio/interface.js`:51-64. *Au 9 décembre 2026 : l. 42-73 ; recherche dans la barre du haut et filtre par colonne faits au chantier 14* |
+| `GET /api/modele` rend tout | V | `serveur.js`:231-237, avec le rendu HTML de chaque écran. *Au 9 décembre 2026 : l. 255-261 et 396, 429 Ko sur `guichet-epreuve` ; retiré au chantier 14 au profit de l'index du modèle et de la fiche d'un élément* |
+| Matrice des droits sur un seul écran | V | une page, une matrice par module (`studio.js`:848-872), en lecture seule. *Au 9 décembre 2026 : `vueDroits`, `studio.js`:964 ; le chantier 14 la remplace par la matrice des rôles applicatifs, un module déplié à la fois, et la matrice d'un module* |
 | Des dizaines d'opérations dans une proposition | PF | au plus 17 ; ce sont des `ajouter` de fichiers entiers (`pilote-conges.md`:41-54) |
-| Ce que charge l'assistant, coût sur suivi-achats | ? | environ 41 Ko d'outils par conversation, `projet_lire` fichier par fichier ; coût sur suivi-achats jamais mesuré |
+| Ce que charge l'assistant, coût sur suivi-achats | ? | environ 41 Ko d'outils par conversation, `projet_lire` fichier par fichier ; coût sur suivi-achats jamais mesuré. *Mesuré au chantier 14 : 63,7 Ko d'outils (65,3 Ko avec `element_lire`) ; parcours de référence de 110 Ko sur `suivi-achats` et 154 Ko sur `guichet-epreuve`, ramené à 101 et 89 Ko par la lecture au grain de l'élément* |
 
 ### 15. Capacités activables
 
@@ -255,7 +255,7 @@ Verdicts : **V** vrai, **F** faux, **PF** partiellement faux, **?** invérifiabl
 - **`dataScope` est « différé »** : il est pire que différé. Il est accepté, recopié au modèle résolu, puis retiré en silence par `spring-react` (`Meta.java`:164-165), et le bon ne dit rien. *Refusé par le validateur depuis le chantier 15 (8 décembre 2026, `notion-differee`), puis exécuté par la référence et `spring-react` depuis le chantier 4 (9 décembre 2026, capacité d'exécution `dataScope/1`, section « Cloisonnement par structure » du bon).*
 - **« Rien ne garantit qu'un agrégat respecte le cloisonnement »** (chantier 4) : la famille `agregats` vérifie déjà la cohérence avec les listes, filtres de rôle compris (`controles.js`:459).
 - **La reprise de données « sort de Hors du champ »** (chantier 3) : la ligne existante vise la migration entre versions (chantier 8). La reprise depuis un ancien outil demande une ligne à elle.
-- **« Les références sont déjà connues, puisque le renommage les suit »** (chantier 14) : ce n'est vrai que pour les entités, membres, rôles et règles (`docs/edition.md`:166).
+- **« Les références sont déjà connues, puisque le renommage les suit »** (chantier 14) : ce n'est vrai que pour les entités, membres, rôles et règles (`docs/edition.md`:166). *Les paramètres applicatifs s'y sont ajoutés (chantier 5) ; le chantier 14 lit en plus les boutons de transition, les liens vers un écran et les fonctionnalités d'un rôle dans l'index « où est utilisé », sans les renommer (`docs/edition.md`, « Où est utilisé »).*
 - **« C'est le manque noté dans `docs/edition.md`:170 »** (chantier 13) : cette ligne parle d'autre chose et elle est dépassée (`outils.js`:217, 354).
 - **« À chaque tour, l'assistant lit l'état courant du brouillon »** (chantier 13) : c'est déjà le cas. Ce qui manque, c'est le journal des changements de l'analyste et une garde contre une saisie pendant une conversation.
 - **« Proposition périmée et recalculée »** : le recalcul n'existe pas, et la note ne dit pas qui le ferait.

@@ -126,7 +126,7 @@ describe('conversation dans le studio', () => {
       const projet = (await appeler('GET', '/api/projet')).corps;
       assert.equal(projet.cible, 'brouillon');
       assert.deepEqual(projet.brouillon.propositions, ['p1']);
-      assert.ok(projet.modules[0].entites.some((e) => e.nom === 'MotifRejet'), 'le studio montre le brouillon');
+      assert.ok((await appeler('GET', '/api/modele/index')).corps.modules[0].entites.some((e) => e.nom === 'MotifRejet'), 'le studio montre le brouillon');
 
       // Le brouillon s'essaie : scénarios joués sur lui.
       const besoin = (await appeler('POST', '/api/scenarios/jouer', {})).corps;
@@ -311,7 +311,7 @@ describe('modes Discuter et Proposer', () => {
     const discuter = creerOutils(session, { decision: true, mode: 'discuter' });
     assert.equal(discuter.mode, 'discuter');
     assert.deepEqual(discuter.filter((o) => OUTILS_QUI_ECRIVENT.includes(o.name)), []);
-    assert.deepEqual(discuter.map((o) => o.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'scenarios_jouer', 'questions_poser']);
+    assert.deepEqual(discuter.map((o) => o.name), ['projet_resume', 'projet_fichiers', 'projet_lire', 'element_lire', 'catalogue_resume', 'catalogue_lire', 'reference_lire', 'projet_valider', 'scenarios_jouer', 'questions_poser']);
     const r = await executerOutil(discuter, 'proposer', { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 1) });
     assert.equal(r.erreur, true);
     assert.equal(r.refuse, true);
@@ -505,12 +505,12 @@ ecrire({ type: 'result', subtype: 'success', result: 'Outils servis : ' + outils
       const f = await studio.conversations.attendre();
       assert.equal(f.statut, 'terminée', f.erreur);
       assert.equal(f.mode, 'discuter');
-      assert.match(f.evenements[0].texte, /--sans-decision --mode discuter\), 9 outil\(s\) defar\.$/, 'serveur MCP lancé en mode Discuter, neuf outils servis');
+      assert.match(f.evenements[0].texte, /--sans-decision --mode discuter\), 10 outil\(s\) defar\.$/, 'serveur MCP lancé en mode Discuter, dix outils servis (element_lire compris)');
       assert.match(f.evenements[0].texte, / --conversation c1 --sans-decision /, 'serveur MCP lancé avec l\'identifiant de la conversation');
       const refus = f.evenements.find((e) => e.type === 'resultat' && e.outil === 'proposer');
       assert.equal(refus.erreur, true);
       assert.match(refus.resume, /outil « proposer » refusé : la conversation est en mode Discuter/);
-      assert.equal(f.reponse, 'Outils servis : 9. Disallowed : mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter');
+      assert.equal(f.reponse, 'Outils servis : 10. Disallowed : mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter');
       assert.deepEqual(f.propositions, []);
       assert.deepEqual(propositionsDe(dossier), []);
     } finally { await studio.fermer(); }

@@ -13,22 +13,29 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ouvrirSession, resumerProjet } from '../assistant/outils.js';
+import { ouvrirSession } from '../assistant/outils.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
-import { validerEspace } from '../espace.js';
 import { empreinteEspace } from '../assistant/propositions.js';
+import { empreinteDossier } from '../empreintes.js';
 import { masquerProposition } from '../assistant/scenarios.js';
-import { changementsDuBrouillon, etapeCourante, historiqueBrouillons } from '../assistant/brouillon.js';
+import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
+import { ouvrirEspace } from '../espace.js';
+import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
-import { vuesEtat, vuesMetier } from './vues.js';
-import { apercuEcran, apercuUtilisateur } from './apercu.js';
+import { vuesMetier } from './vues.js';
+import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
+import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
+import { elementDemande, ElementIntrouvable, ficheElement } from './fiches.js';
+import { verificationPartagee } from './verification.js';
+import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele } from './index-modele.js';
+import { elementVise, indexDesUtilisations } from '../utilisations.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
-import { pageStudio, politiqueStudio } from './page.js';
-import { nomFichierRevue, pageDeRevue, POLITIQUE } from './revue.js';
+import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
+import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
 import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
 import { etatDesCapacites } from '../capacites.js';
@@ -73,32 +80,22 @@ function fichierSous(racine, relatif) {
   return existsSync(final) ? final : null;
 }
 
-/** Résumé du projet pour la page : modules, fonctionnalités, entités, rôles, et état de validation. */
-async function resumerPourLaPage(espace, session) {
-  const r = resumerProjet(espace);
+/**
+ * Empreinte du catalogue : chemins, tailles et dates des fichiers de son dossier (empreinteDossier). La validation
+ * lit le catalogue sur le disque : elle n'est gardée que tant qu'il ne change pas non plus.
+ */
+const empreinteCatalogue = (dossier) => empreinteDossier(dossier);
+
+/**
+ * Analyse d'un état du modèle (docs/conception-studio-echelle.md, décision 5) : validation, relevé, capacités,
+ * vues et opérations des types, éléments de l'index et compteurs par module, anomalies avec leur lieu et l'élément
+ * qu'elles désignent. Calculée une fois par empreinte de l'espace et du catalogue : GET /api/projet ne revalide
+ * le projet que si l'une des deux a changé.
+ */
+async function analyser(espace) {
   const app = espace.fichiers.get('app.json') ?? {};
-  const modules = Object.entries(r.modules).map(([nom, m]) => ({
-    nom,
-    label: espace.fichiers.get(`modules/${nom}/module.json`)?.label ?? nom,
-    entites: Object.entries(m.entites).map(([e, d]) => ({ nom: e, label: d.label, attributs: Object.keys(d.attributs).length, relations: Object.keys(d.relations).length })),
-    enumerations: m.enumerations,
-    fonctionnalites: Object.entries(m.fonctionnalites).map(([f, d]) => ({
-      nom: f, label: espace.fichiers.get(`modules/${nom}/features/${f}/feature.json`)?.label ?? f, ecrans: d.fichiers.filter((x) => x.startsWith('screens/')).length,
-    })),
-    roles: Object.entries(m.roles).map(([ro, d]) => ({ nom: ro, label: d.label, fonctionnalites: d.fonctionnalites })),
-    // Cycles de vie (fichiers de type « workflow » des fonctionnalités, comme les vues du modèle) : libellé et
-    // nombre d'états, pour la vue d'ensemble et le compteur du menu.
-    cycles: Object.entries(m.fonctionnalites).flatMap(([f, d]) => d.fichiers.filter((x) => /^[^/]+\.json$/.test(x)).map((x) => [f, x, espace.fichiers.get(`modules/${nom}/features/${f}/${x}`)]))
-      .filter(([, , w]) => w?.type === 'workflow').map(([f, x, w]) => ({
-        fonctionnalite: f, nom: x.slice(0, -5), label: w.label ?? f, etats: new Set([w.initial, ...[].concat(w.final ?? []), ...(w.transitions ?? []).flatMap((t) => [...[].concat(t.from ?? []), t.to])].filter(Boolean)).size,
-      })),
-    // Automatismes : éléments typés autres que les workflows (traitements planifiés, services externes…), pour
-    // le compteur du menu (l'entrée n'apparaît que s'il y en a).
-    automatismes: Object.entries(m.fonctionnalites).flatMap(([f, d]) => d.fichiers.filter((x) => /^[^/]+\.json$/.test(x) && !/^(feature|rules|scenarios|subscriptions)\.json$/.test(x)).map((x) => [f, x, espace.fichiers.get(`modules/${nom}/features/${f}/${x}`)]))
-      .filter(([, , d]) => typeof d?.type === 'string' && d.type !== 'workflow').map(([f, x, d]) => ({ fonctionnalite: f, nom: x.slice(0, -5), type: d.type, label: d.label ?? x.slice(0, -5) })),
-  }));
-  const exigences = espace.fichiers.get('requirements.json');
-  const { valide, anomalies, releve } = await validerEspace(espace);
+  // Projet chargé et vérifié, partagé avec l'aperçu (verification.js).
+  const { valide, anomalies, releve } = await verificationPartagee(espace);
   // Capacités (docs/conception-capacites.md, décision 6 et section 9) : la carte « Capacités du projet », les vues
   // et les opérations des types des seules capacités activées (déclarées dans modules.catalog).
   const disponibles = lireCatalogueDisponible(espace.catalogue);
@@ -107,6 +104,43 @@ async function resumerPourLaPage(espace, session) {
   const operationsTypes = [...tableDesTypes(espace.catalogue).operations.values()]
     .filter((o) => declares.has(o.module))
     .map((o) => ({ nom: o.nom, label: o.label ?? o.nom, module: o.module, type: o.type, capacite: disponibles[o.module]?.activation?.label ?? null }));
+  const elements = elementsDuModele(espace);
+  const lire = lecteurEspace(espace);
+  return {
+    valide,
+    releve,
+    elements,
+    capacites: etatDesCapacites({ app, releve, disponibles }),
+    differees: releve.differees.length,
+    // Portées sans effet (relevé du cloisonnement, docs/conception-cloisonnement.md) : rôle à portée qui ne touche
+    // aucune entité cloisonnée ; la portée demande pourtant la capacité d'exécution dataScope/1.
+    porteesSansEffet: (releve.porteesSansEffet ?? []).map(({ role, scope, fichier }) => ({ role, scope, fichier })),
+    // Vues du groupe « Modèle » qu'une capacité activée fournit : le menu masque les autres quand le modèle
+    // n'en décrit aucun élément (interface.js, itemsMenu).
+    // « Structures » (docs/conception-studio-echelle.md, décision 12) : présente si la capacité organization est
+    // activée ou si un rôle porte for ou scope ; « Paramètres » se compte dans l'index (un paramètre au moins).
+    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow'), ...(modeleAvecStructures(espace) ? { structures: true } : {}) },
+    operationsTypes,
+    compteurs: compteursParModule(elements),
+    anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => {
+      const element = elementVise(espace, fichier, chemin);
+      // Fichier illisible (espace tolérant) : le message en français, sans celui du parseur.
+      const illisible = code === 'json-illisible' ? espace.illisibles?.get(fichier) : null;
+      // Un fichier illisible n'a pas d'élément à ouvrir : son lieu reste un texte.
+      return { gravite, code, fichier, chemin, message: illisible ? `${illisible.message}.` : message, lieu: decrireLieu(fichier, chemin, lire), ...(element && !illisible ? { element } : {}) };
+    }),
+  };
+}
+
+/**
+ * Résumé du projet pour la page (GET /api/projet), réduit aux compteurs et à l'état : cible, brouillon, besoin,
+ * application, capacités, vues et opérations des types, compteurs par module, état de validation (valide, nombres
+ * d'erreurs et d'avertissements) et empreinte de l'espace. Les listes d'éléments sont dans l'index du modèle
+ * (GET /api/modele/index), les anomalies sur leur route (GET /api/anomalies).
+ */
+function resumerPourLaPage(espace, session, analyse, empreinte) {
+  const app = espace.fichiers.get('app.json') ?? {};
+  const exigences = espace.fichiers.get('requirements.json');
   const brouillon = session.brouillon();
   return {
     cible: session.cible(),
@@ -118,21 +152,17 @@ async function resumerPourLaPage(espace, session) {
       aConfirmer: (exigences.assumptions ?? []).filter((h) => (h.status ?? 'toConfirm') === 'toConfirm').length,
     } : null,
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
-    modules,
-    capacites: etatDesCapacites({ app, releve, disponibles }),
-    differees: releve.differees.length,
-    // Portées sans effet (relevé du cloisonnement, docs/conception-cloisonnement.md) : rôle à portée qui ne touche
-    // aucune entité cloisonnée ; la portée demande pourtant la capacité d'exécution dataScope/1.
-    porteesSansEffet: (releve.porteesSansEffet ?? []).map(({ role, scope, fichier }) => ({ role, scope, fichier })),
-    // Vues du groupe « Modèle » qu'une capacité activée fournit : le menu masque les autres quand le modèle
-    // n'en décrit aucun élément (interface.js, itemsMenu).
-    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow') },
-    operationsTypes,
+    empreinte,
+    compteurs: analyse.compteurs,
+    capacites: analyse.capacites,
+    differees: analyse.differees,
+    porteesSansEffet: analyse.porteesSansEffet,
+    vues: analyse.vues,
+    operationsTypes: analyse.operationsTypes,
     validation: {
-      valide,
-      erreurs: anomalies.filter((a) => a.gravite === 'erreur').length,
-      avertissements: anomalies.filter((a) => a.gravite !== 'erreur').length,
-      anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => ({ gravite, code, fichier, chemin, message, lieu: decrireLieu(fichier, chemin, lecteurEspace(espace)) })),
+      valide: analyse.valide,
+      erreurs: analyse.anomalies.filter((a) => a.gravite === 'erreur').length,
+      avertissements: analyse.anomalies.filter((a) => a.gravite !== 'erreur').length,
     },
   };
 }
@@ -144,7 +174,8 @@ async function resumerPourLaPage(espace, session) {
  * moteur ; défaut DEFAR_MOTEUR, sinon claude-code), optionsMoteur, limites ({ dureeMax (s), coutMax (USD) }).
  */
 export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes(18).toString('base64url'), moteur = null, optionsMoteur = {}, limites = {}, flux: optionsFlux = {} } = {}) {
-  const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'studio' });
+  // Session tolérante : un fichier JSON illisible devient l'anomalie json-illisible au lieu de faire tomber l'API.
+  const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'studio', tolerant: true });
   // Flux poussé : la veille ne tourne que tant qu'une page au moins est abonnée.
   let veille = null;
   const diffuseur = creerDiffuseur({ ...optionsFlux, surAbonnes: (n) => { if (n && !veille.active()) veille.demarrer(); else if (!n) veille.arreter(); } });
@@ -209,15 +240,25 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return { url: adresse, interface: Boolean(statique), application: modele.app.label, ...(brouillon ? { brouillon: brouillon.id } : {}), commande: `npm run essayer -- ${session.espace.dossier}${catalogue ? ` --catalogue ${catalogue}` : ''}` };
   }
 
-  /** Vues métier d'une proposition : enregistrées à sa décision, sinon calculées sur l'espace courant. */
-  function vuesDe(id, indices = null) {
+  /**
+   * Vues métier d'une proposition : enregistrées à sa décision, sinon calculées sur l'espace courant. Les modèles
+   * résolus des deux états (aperçu partagé) disent en phrase les gardes et conditions écrites en expression.
+   */
+  async function vuesDe(id, indices = null) {
     const p = session.proposition(id);
     if (p.vues && (indices === null || p.statut !== 'en attente')) return p.vues;
     const ops = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
     const espace = session.actualiser();
+    let apres;
+    let journal;
     try {
-      const { espace: apres } = appliquerOperations(espace, ops);
-      return { ...vuesMetier(espace, apres), ...(p.statut !== 'en attente' ? { sur: 'état courant' } : {}) };
+      ({ espace: apres, journal } = appliquerOperations(espace, ops));
+    } catch (e) {
+      return { entites: [], workflows: [], ecrans: [], droits: [], indisponible: `les opérations ne s'appliquent plus à l'état courant (${e.message})` };
+    }
+    const modeles = { avant: await modeleResolu(espace, catalogue), apres: await modeleResolu(apres, catalogue) };
+    try {
+      return { ...vuesMetier(espace, apres, { modeles, journal }), ...(p.statut !== 'en attente' ? { sur: 'état courant' } : {}) };
     } catch (e) {
       return { entites: [], workflows: [], ecrans: [], droits: [], indisponible: `les opérations ne s'appliquent plus à l'état courant (${e.message})` };
     }
@@ -228,17 +269,19 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    * `indices`) et un persona du jeu d'essai. Les derniers aperçus sont gardés (même état, mêmes lignes, même persona).
    */
   const apercus = new Map();
-  async function apercuDe(id, indices, persona, { noeuds = false } = {}) {
+  async function apercuDe(id, indices, persona) {
     const p = session.proposition(id);
     if (p.statut !== 'en attente') return { indisponible: 'la proposition est décidée : l\'aperçu ne porte que sur une proposition en attente' };
     const espace = session.actualiser();
-    const cle = JSON.stringify([empreinteEspace(espace), id, indices, persona, noeuds]);
+    const empreinte = empreinteEspace(espace);
+    const cle = JSON.stringify([empreinte, id, indices, persona]);
     if (apercus.has(cle)) return apercus.get(cle);
     const ops = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
     let r;
     try {
       const { espace: apres } = appliquerOperations(espace, ops);
-      r = await apercuUtilisateur(apres, vuesMetier(espace, apres), { catalogue, persona, noeuds });
+      // Écrans touchés indirectement : par l'index « où est utilisé » de l'état courant (gardé) et de l'état d'après.
+      r = await apercuUtilisateur(espace, apres, { catalogue, persona, index: { avant: utilisationsDe(espace, empreinte) } });
     } catch (e) {
       r = { indisponible: `les lignes retenues ne s'appliquent pas à l'état courant (${e.message})` };
     }
@@ -248,17 +291,154 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
-   * Groupe « Modèle » : vues de l'état seul du modèle actuel (projet, ou brouillon ouvert), gardées tant que
-   * l'espace ne change pas ; aperçu d'un écran pour un persona (huit gardés, par empreinte de l'espace).
+   * Analyse de l'état courant (validation comprise), gardée tant que l'empreinte de l'espace et celle du catalogue
+   * ne changent pas (docs/conception-studio-echelle.md, décision 5). `analyses` compte les analyses faites (tests).
+   * L'espace est relu à chaque appel (session.actualiser), comme avant.
    */
-  let modeleCache = null; // { cle, vues }
-  function vuesDuModele() {
+  let analyse = null; // { cle, resultat (promesse) }
+  let analyses = 0;
+  function etatCourant() {
     const espace = session.actualiser();
-    const brouillon = session.brouillon();
-    const cle = JSON.stringify([empreinteEspace(espace), brouillon?.id ?? null]);
-    if (modeleCache?.cle !== cle) modeleCache = { cle, vues: vuesEtat(espace) };
-    return { cible: brouillon ? 'brouillon' : 'projet', brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom } : null, ...modeleCache.vues };
+    const empreinte = empreinteEspace(espace);
+    // Ce qu'une page va lire devient la référence de la veille : un état passager qu'elle n'a pas vu (un fichier lu
+    // entre deux écritures rapprochées) sera suivi d'un événement quand il cesse (relecture de l'étape 5).
+    veille.vu(empreinte, espace);
+    const cle = JSON.stringify([empreinte, empreinteCatalogue(catalogue)]);
+    if (analyse?.cle !== cle) {
+      analyses += 1;
+      const resultat = analyser(espace);
+      analyse = { cle, resultat };
+      resultat.catch(() => { if (analyse?.resultat === resultat) analyse = null; });
+    }
+    return { espace, empreinte, analyse: analyse.resultat };
   }
+
+  /** Index « où est utilisé » de l'état courant, gardé par empreinte de l'espace. */
+  let utilisations = null; // { empreinte, index }
+  function utilisationsDe(espace, empreinte) {
+    if (utilisations?.empreinte !== empreinte) utilisations = { empreinte, index: indexDesUtilisations(espace) };
+    return utilisations.index;
+  }
+
+  /** GET /api/anomalies?gravite=&module=&fonctionnalite= : anomalies de l'état courant, filtrées. */
+  async function anomaliesFiltrees(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const { analyse: a } = etatCourant();
+    const toutes = (await a).anomalies;
+    const gravite = q.get('gravite') || null;
+    const module = q.get('module') || null;
+    const fonctionnalite = q.get('fonctionnalite') || null;
+    if (fonctionnalite && !module) throw new ErreurHttp(400, 'filtre par fonctionnalité : le module est attendu aussi');
+    const dans = (a) => {
+      const m = /^modules\/([^/]+)\/(?:features\/([^/]+)\/)?/.exec(a.fichier ?? '');
+      return (!module || m?.[1] === module) && (!fonctionnalite || m?.[2] === fonctionnalite);
+    };
+    const retenues = toutes.filter((a) => (!gravite || (gravite === 'avertissement' ? a.gravite !== 'erreur' : a.gravite === gravite)) && dans(a));
+    return {
+      total: retenues.length,
+      erreurs: toutes.filter((a) => a.gravite === 'erreur').length,
+      avertissements: toutes.filter((a) => a.gravite !== 'erreur').length,
+      filtres: { gravite, module, fonctionnalite },
+      anomalies: retenues,
+    };
+  }
+
+  /** GET /api/modele/index : index du modèle actuel (éléments par module, empreintes courtes). */
+  async function indexCourant() {
+    const { espace, analyse: a } = etatCourant();
+    const brouillon = session.brouillon();
+    return indexDuModele(espace, { cible: brouillon ? 'brouillon' : 'projet', brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom } : null, elements: (await a).elements });
+  }
+
+  /**
+   * GET /api/modele/element : fiche d'un élément du modèle actuel, avec « Utilisé par ». L'empreinte de la fiche
+   * (ce qu'elle montre) est servie en ETag : une demande qui la porte déjà (If-None-Match) reçoit 304 sans corps,
+   * si bien que la page peut redemander la fiche ouverte après chaque écriture pour quelques octets.
+   */
+  async function ficheCourante(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const { espace, empreinte } = etatCourant();
+    try {
+      const demande = elementDemande(q);
+      // Un cycle, une transition ou une règle disent leurs expressions en phrase, sur le modèle résolu de l'aperçu
+      // partagé (section 9) ; sans modèle valide, la phrase de repli.
+      const modele = ['cycle', 'transition', 'regle'].includes(demande.sorte) ? await modeleResolu(espace, catalogue) : null;
+      const fiche = ficheElement(espace, demande, { index: utilisationsDe(espace, empreinte), modele });
+      const etag = `"${fiche.empreinte}"`;
+      if (req.headers['if-none-match'] === etag) return { status: 304, corps: '', entetes: { etag } };
+      return { status: 200, corps: fiche, entetes: { etag } };
+    } catch (e) {
+      if (e instanceof ElementIntrouvable) {
+        // L'élément n'est pas introuvable mais illisible quand un fichier de son module ne se lit plus (en cours
+        // d'écriture, abîmé) : 409, avec le fichier en cause, au lieu d'un « introuvable » qui ferait chercher un
+        // renommage.
+        const module = q.get('module');
+        const illisible = [...(espace.illisibles?.keys() ?? [])].find((f) => (module ? f.startsWith(`modules/${module}/`) : true));
+        if (illisible) throw new ErreurHttp(409, `le fichier « ${illisible} » est illisible : l'élément ne peut pas être lu tant qu'il ne l'est pas redevenu`);
+        throw new ErreurHttp(404, e.message);
+      }
+      if (e instanceof ElementInconnu) throw new ErreurHttp(400, e.message);
+      throw e;
+    }
+  }
+
+  /**
+   * GET /api/modele/recherche?q= : recherche sur les noms et libellés ; quand le modèle se sert des structures, les
+   * structures du jeu d'essai (clé et libellé) en sont aussi.
+   */
+  async function rechercher(req) {
+    const parametres = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const q = parametres.get('q') ?? '';
+    if (q.length > 120) throw new ErreurHttp(400, 'recherche trop longue (120 caractères au plus)');
+    const sorte = parametres.get('sorte') || null;
+    if (sorte && !SORTES_RECHERCHE.some(([s]) => s === sorte)) throw new ErreurHttp(400, `sorte de recherche inconnue : ${sorte}`);
+    const { espace, analyse: a } = etatCourant();
+    const analyse = await a;
+    let structures = [];
+    if (analyse.vues.structures && analyse.valide) {
+      const arbre = await structuresCourantes(espace);
+      if (!arbre.indisponible) structures = arbre.structures.map((x) => ({ cle: x.cle, libelle: x.libelle, niveauLabel: x.niveauLabel }));
+    }
+    return chercher(espace, analyse.elements, q, { structures, sorte });
+  }
+
+  /** Arbre des structures du jeu d'essai de l'état courant (contexte d'exécution partagé de l'aperçu). */
+  async function structuresCourantes(espace) {
+    const contexte = await contexteDExecution(espace, catalogue);
+    if (!contexte.valide) return { indisponible: `Le modèle a ${contexte.erreurs} erreur${contexte.erreurs > 1 ? 's' : ''} : le jeu d'essai ne peut pas être exécuté, et l'arbre des structures ne peut pas être montré.` };
+    return arbreDesStructures(contexte);
+  }
+
+  /**
+   * GET /api/modele/structures : l'arbre des structures du jeu d'essai (docs/conception-studio-echelle.md, décision
+   * 12, section 10), chaque nœud avec ses personas et ses rôles réservés, et « voir en tant que » de chaque persona
+   * rattaché (structure, rôles, rôles écartés par for, portée effective) ; { indisponible } sinon. Servi avec
+   * l'empreinte de l'espace en ETag (304 si inchangé).
+   */
+  async function structuresDuModele(req) {
+    const { espace, empreinte } = etatCourant();
+    const etag = `"${empreinte}.${empreinteCatalogue(catalogue) ?? ''}"`;
+    if (req.headers['if-none-match'] === etag) return { status: 304, corps: '', entetes: { etag } };
+    const contexte = await contexteDExecution(espace, catalogue);
+    let corps;
+    if (!contexte.valide) corps = { indisponible: `le modèle a ${contexte.erreurs} erreur${contexte.erreurs > 1 ? 's' : ''} : le jeu d'essai ne peut pas être exécuté` };
+    else {
+      const arbre = arbreDesStructures(contexte);
+      corps = arbre.indisponible ? arbre : {
+        ...arbre,
+        structures: arbre.structures.map(({ id, ...x }) => x),
+        personnes: Object.fromEntries(Object.keys(contexte.essai?.personas ?? {}).map((id) => [id, personneDuJeuDEssai(contexte, espace, id)])),
+        personas: Object.fromEntries(Object.entries(contexte.essai?.personas ?? {}).map(([id, p]) => [id, p?.label ?? id])),
+      };
+    }
+    return { status: 200, corps: { empreinte, ...corps }, entetes: { etag } };
+  }
+
+  /**
+   * Groupe « Modèle » : aperçu d'un écran pour un persona (huit gardés, par empreinte de l'espace). Les vues du
+   * groupe lisent l'index et la fiche d'un élément ; GET /api/modele, qui rendait tout le modèle, est retiré
+   * (docs/conception-studio-echelle.md, étape 4).
+   */
   const apercusModele = new Map();
   async function apercuDuModele(req) {
     const q = new URL(req.url, 'http://127.0.0.1').searchParams;
@@ -279,46 +459,143 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    * enregistrée sous <projet>/.defar/revues/<proposition>-<horodatage>.html ; la proposition est notée « en
    * revue » dans le registre (attribut `revue`, elle reste acceptable ou refusable). La page reprend la
    * proposition entière : lignes (scénarios tenus à l'écart masqués), vues métier, et « Ce que verra
-   * l'utilisateur » pour chaque persona du jeu d'essai qui voit un écran touché.
+   * l'utilisateur » : chaque écran touché une fois, vu par un persona qui le voit, les autres nommés
+   * (docs/conception-studio-echelle.md, décision 6) ; corps { personas: [...] } : personas montrés en plus.
    */
   const DOSSIER_REVUES = join(session.dossier, '.defar', 'revues');
-  const NOM_REVUE = /^p\d+-[0-9TZ-]+\.html$/;
-  async function demanderRevue(id) {
-    const p = session.proposition(id);
-    if (p.statut !== 'en attente') throw new ErreurHttp(409, `la proposition ${id} est ${p.statut} : seule une proposition en attente se met en revue`);
-    const espace = session.actualiser();
-    const { espace: apres } = appliquerOperations(espace, p.operations.map(({ pourquoi, hypothese, ...op }) => op));
-    const proposition = masquerProposition(p, espace, apres);
-    const vues = vuesDe(id, null);
-    const premier = await apercuDe(id, null, null);
-    const apercusPersonas = [];
-    let personasSansEcran = [];
-    if (!premier.indisponible && premier.touches) {
-      personasSansEcran = premier.personas.filter((x) => !x.visibles).map((x) => x.label);
-      for (const persona of premier.personas.filter((x) => x.visibles)) {
-        const apercu = await apercuDe(id, null, persona.id, { noeuds: true });
-        if (!apercu.indisponible) apercusPersonas.push({ persona, apercu });
-      }
-    }
-    const app = espace.fichiers.get('app.json') ?? {};
+  const NOM_REVUE = /^(?:p\d+|brouillon)-[0-9TZ-]+\.html$/;
+
+  /** Écrit une page de revue sous .defar/revues/, sans jamais écraser une page déjà là (horodatage suivant). */
+  async function ecrireRevue(nommer, produire) {
     await mkdir(DOSSIER_REVUES, { recursive: true });
     let date = new Date().toISOString();
-    let nom = nomFichierRevue(id, date);
-    let html = null;
     for (let essai = 0; ; essai += 1) {
-      html = pageDeRevue({ app: { label: app.label ?? app.name ?? null, nom: app.name ?? null }, proposition, vues, apercus: apercusPersonas, apercuIndisponible: premier.indisponible ?? null, personasSansEcran, date });
+      const nom = nommer(date);
+      const html = produire(date);
       try {
         await writeFile(join(DOSSIER_REVUES, nom), html, { flag: 'wx' });
-        break;
+        return { date, nom, html };
       } catch (e) {
         if (e.code !== 'EEXIST' || essai > 20) throw e;
         // Deux demandes dans la même milliseconde : l'horodatage suivant.
         date = new Date(Date.parse(date) + 1).toISOString();
-        nom = nomFichierRevue(id, date);
       }
     }
+  }
+
+  /** Personas demandés en plus pour une page de revue : dix identifiants au plus. */
+  function personasEnPlus(corps) {
+    const enPlus = corps?.personas ?? [];
+    if (!Array.isArray(enPlus) || enPlus.some((x) => typeof x !== 'string') || enPlus.length > 10) throw new ErreurHttp(400, 'personas : une liste d\'au plus dix identifiants du jeu d\'essai est attendue');
+    return enPlus;
+  }
+  async function demanderRevue(id, corps = {}) {
+    const p = session.proposition(id);
+    if (p.statut !== 'en attente') throw new ErreurHttp(409, `la proposition ${id} est ${p.statut} : seule une proposition en attente se met en revue`);
+    const enPlus = personasEnPlus(corps);
+    const espace = session.actualiser();
+    const { espace: apres } = appliquerOperations(espace, p.operations.map(({ pourquoi, hypothese, ...op }) => op));
+    const proposition = masquerProposition(p, espace, apres);
+    const vues = await vuesDe(id, null);
+    // Chaque écran touché une fois, vu par un persona qui le voit ; les personas demandés en plus à la suite.
+    let apercu;
+    try {
+      apercu = await revueParEcran(espace, apres, { catalogue, personasEnPlus: enPlus, index: { avant: utilisationsDe(espace, empreinteEspace(espace)) } });
+    } catch (e) {
+      apercu = { indisponible: `le modèle après la proposition ne peut pas être exécuté (${e.message})` };
+    }
+    const app = espace.fichiers.get('app.json') ?? {};
+    const { date, nom, html } = await ecrireRevue((d) => nomFichierRevue(id, d), (d) => pageDeRevue({ app: { label: app.label ?? app.name ?? null, nom: app.name ?? null }, proposition, vues, apercu, date: d }));
     const revue = await session.demanderRevue(id, { date, fichier: nom });
     return { status: 201, corps: { fichier: nom, chemin: `.defar/revues/${nom}`, taille: Buffer.byteLength(html), revue, proposition: session.proposition(id) } };
+  }
+
+  // ---- Revue d'un brouillon entier (docs/conception-studio-echelle.md, décision 10, section 8) : la différence
+  // finale entre le projet et la copie de travail, avec les mêmes vues métier, le même aperçu et la même page
+  // exportée que pour une proposition. Publier reste le geste qui conclut (POST /api/brouillon/publier).
+
+  /** Les deux espaces de la revue d'un brouillon : le projet et la copie de travail ; 409 sans brouillon ouvert. */
+  function espacesDuBrouillon() {
+    const fiche = session.brouillon();
+    if (!fiche) throw new ErreurHttp(409, 'aucun brouillon ouvert : la revue d\'un brouillon porte sur le brouillon ouvert');
+    const copie = session.actualiser();
+    const projet = ouvrirEspace(session.dossier, { catalogue, tolerant: true });
+    return { fiche, projet, copie, cle: JSON.stringify([empreinteEspace(projet), empreinteEspace(copie)]) };
+  }
+
+  /** Index « où est utilisé » du projet (état d'avant d'un brouillon), gardé par empreinte. */
+  let utilisationsProjet = null; // { empreinte, index }
+  function utilisationsDuProjet(projet) {
+    const empreinte = empreinteEspace(projet);
+    if (utilisationsProjet?.empreinte !== empreinte) utilisationsProjet = { empreinte, index: indexDesUtilisations(projet) };
+    return utilisationsProjet.index;
+  }
+
+  /** GET /api/brouillon/relecture : étapes en lecture, différence finale, changements hors étapes, contrôle. */
+  async function relectureCourante() {
+    const { fiche, projet, copie } = espacesDuBrouillon();
+    return relectureDuBrouillon(session.dossier, { fiche, projet, copie, catalogue });
+  }
+
+  /** GET /api/brouillon/vues : vues métier de la différence finale (modèles résolus des deux états), gardées par état. */
+  const vuesBrouillon = new Map();
+  async function vuesDuBrouillon() {
+    const { fiche, projet, copie, cle } = espacesDuBrouillon();
+    if (!vuesBrouillon.has(cle)) {
+      const calcul = (async () => {
+        const modeles = { avant: await modeleResolu(projet, catalogue), apres: await modeleResolu(copie, catalogue) };
+        try {
+          return vuesMetier(projet, copie, { modeles, journal: journalDesRenommages(session.dossier, fiche, projet) });
+        } catch (e) {
+          return { entites: [], workflows: [], ecrans: [], droits: [], indisponible: `les vues du brouillon ne peuvent pas être calculées (${e.message})` };
+        }
+      })();
+      vuesBrouillon.set(cle, calcul);
+      calcul.catch(() => vuesBrouillon.delete(cle));
+      if (vuesBrouillon.size > 3) vuesBrouillon.delete(vuesBrouillon.keys().next().value);
+    }
+    return vuesBrouillon.get(cle);
+  }
+
+  /** GET /api/brouillon/apercu?persona= : « Ce que verra l'utilisateur » de la différence finale (huit gardés). */
+  const apercusBrouillon = new Map();
+  async function apercuDuBrouillon(req) {
+    const persona = new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null;
+    const { projet, copie, cle: etatCle } = espacesDuBrouillon();
+    const cle = JSON.stringify([etatCle, persona]);
+    if (apercusBrouillon.has(cle)) return apercusBrouillon.get(cle);
+    let r;
+    try {
+      r = await apercuUtilisateur(projet, copie, { catalogue, persona, index: { avant: utilisationsDuProjet(projet) } });
+    } catch (e) {
+      r = { indisponible: `le brouillon ne peut pas être exécuté (${e.message})` };
+    }
+    apercusBrouillon.set(cle, r);
+    if (apercusBrouillon.size > 8) apercusBrouillon.delete(apercusBrouillon.keys().next().value);
+    return r;
+  }
+
+  /**
+   * POST /api/brouillon/revue : page de revue du brouillon entier, autonome et en lecture seule (revue.js), sous
+   * <projet>/.defar/revues/brouillon-<horodatage>.html ; la demande est notée dans la fiche du brouillon (`revues`).
+   * Les étapes en lecture, la différence finale, les changements hors étapes et le contrôle passent par
+   * masquerProposition ; corps { personas: [...] } : personas montrés en plus.
+   */
+  async function demanderRevueBrouillon(corps = {}) {
+    const enPlus = personasEnPlus(corps);
+    const { fiche, projet, copie } = espacesDuBrouillon();
+    const relecture = await relectureDuBrouillon(session.dossier, { fiche, projet, copie, catalogue, masquer: true });
+    const vues = await vuesDuBrouillon();
+    let apercu;
+    try {
+      apercu = await revueParEcran(projet, copie, { catalogue, personasEnPlus: enPlus, index: { avant: utilisationsDuProjet(projet) } });
+    } catch (e) {
+      apercu = { indisponible: `le brouillon ne peut pas être exécuté (${e.message})` };
+    }
+    const app = copie.fichiers.get('app.json') ?? {};
+    const { date, nom, html } = await ecrireRevue(nomFichierRevueBrouillon, (d) => pageDeRevueBrouillon({ app: { label: app.label ?? app.name ?? null, nom: app.name ?? null }, relecture, vues, apercu, date: d }));
+    const ouvert = noterRevueBrouillon(session.dossier, { date, fichier: nom });
+    return { status: 201, corps: { fichier: nom, chemin: `.defar/revues/${nom}`, taille: Buffer.byteLength(html), revue: { date, fichier: nom }, brouillon: ouvert } };
   }
 
   /** Retour d'un relecteur (texte libre, auteur), saisi par l'analyste dans la revue. */
@@ -345,6 +622,12 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return { proposition: p.id, ...r };
   }
 
+  /** Changements hors étapes du brouillon ouvert, en résumés : null s'il n'y en a pas ; résumés null : non détaillés. */
+  function horsEtapesResumes(fiche) {
+    const ecart = ecartHorsEtapes(session.dossier, fiche, { catalogue });
+    return ecart ? { etape: ecart.etape, changements: ecart.changements ? ecart.changements.map((c) => c.resume) : null } : null;
+  }
+
   /** Lignes retenues passées dans l'adresse (?indices=0,2 ; vide : aucune) ; null si absentes (toutes). */
   function indicesDe(req) {
     const v = new URL(req.url, 'http://127.0.0.1').searchParams.get('indices');
@@ -355,7 +638,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   async function api(methode, chemin, req) {
-    if (methode === 'GET' && chemin === '/api/projet') return resumerPourLaPage(session.actualiser(), session);
+    if (methode === 'GET' && chemin === '/api/projet') {
+      const { espace, empreinte, analyse: a } = etatCourant();
+      return resumerPourLaPage(espace, session, await a, empreinte);
+    }
+    if (methode === 'GET' && chemin === '/api/anomalies') return anomaliesFiltrees(req);
     if (methode === 'GET' && chemin === '/api/propositions') return session.propositions();
     if (methode === 'POST' && chemin === '/api/propositions') {
       const entree = await lireCorps(req);
@@ -374,7 +661,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     m = /^\/api\/propositions\/(p\d+)\/(revue|retours)$/.exec(chemin);
     if (methode === 'POST' && m) {
       const corps = await lireCorps(req);
-      return m[2] === 'revue' ? demanderRevue(m[1]) : noterRetour(m[1], corps);
+      return m[2] === 'revue' ? demanderRevue(m[1], corps) : noterRetour(m[1], corps);
     }
     m = /^\/api\/revues\/([^/]+)$/.exec(chemin);
     if (methode === 'GET' && m) {
@@ -387,13 +674,16 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       if (m[2] === 'refuser') return session.refuser(m[1]);
       // Les vues métier sont figées avant l'écriture : après, l'état « avant » n'existe plus.
       const indices = corps.indices ?? null;
-      const vues = session.proposition(m[1]).statut === 'en attente' && (indices === null || Array.isArray(indices)) ? vuesDe(m[1], indices) : null;
+      const vues = session.proposition(m[1]).statut === 'en attente' && (indices === null || Array.isArray(indices)) ? await vuesDe(m[1], indices) : null;
       const resultat = await session.accepter(m[1], indices, { brouillon: corps.brouillon === true });
       if (vues && !vues.indisponible) session.noter(m[1], { vues });
       return { ...resultat, proposition: session.proposition(m[1]) };
     }
     // ---- Modèle actuel (groupe « Modèle » du menu)
-    if (methode === 'GET' && chemin === '/api/modele') return vuesDuModele();
+    if (methode === 'GET' && chemin === '/api/modele/index') return indexCourant();
+    if (methode === 'GET' && chemin === '/api/modele/element') return ficheCourante(req);
+    if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
+    if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     // ---- Conversation avec l'assistant (moteur d'IA)
     if (methode === 'GET' && chemin === '/api/moteur') return { ...conversations.moteur, limites: conversations.limites, modes: MODES.map((mode) => ({ mode, libelle: LIBELLES_MODES[mode], aide: AIDES_MODES[mode] })), ...(await conversations.disponibilite()) };
@@ -418,16 +708,22 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     // ---- Brouillon
     if (methode === 'GET' && chemin === '/api/brouillon') {
       const fiche = session.brouillon();
-      const validation = fiche ? await validerEspace(session.actualiser()) : null;
+      const validation = fiche ? await etatCourant().analyse : null;
       return {
         ouvert: fiche,
         etapes: fiche?.etapes ?? [],
         etape: fiche ? etapeCourante(fiche) : null,
         changements: fiche ? changementsDuBrouillon(session.dossier, { catalogue }).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) : [],
+        // Changements faits à la main dans la copie depuis la dernière étape : signalés (décision 10).
+        horsEtapes: fiche ? horsEtapesResumes(fiche) : null,
         validation: validation ? { valide: validation.valide, erreurs: validation.anomalies.filter((a) => a.gravite === 'erreur').length, avertissements: validation.anomalies.filter((a) => a.gravite !== 'erreur').length } : null,
         historique: historiqueBrouillons(session.dossier),
       };
     }
+    if (methode === 'GET' && chemin === '/api/brouillon/relecture') return relectureCourante();
+    if (methode === 'GET' && chemin === '/api/brouillon/vues') return vuesDuBrouillon();
+    if (methode === 'GET' && chemin === '/api/brouillon/apercu') return apercuDuBrouillon(req);
+    if (methode === 'POST' && chemin === '/api/brouillon/revue') return demanderRevueBrouillon(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/brouillon/revenir') {
       const corps = await lireCorps(req);
       // L'assistant travaille sur le brouillon pendant une conversation : le changer sous lui fausserait ses
@@ -524,12 +820,15 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
           res.writeHead(200, { 'content-type': TYPES['.html'], 'content-disposition': `attachment; filename="${r.fichier}"`, 'content-security-policy': POLITIQUE, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
           return res.end(r.corps);
         }
-        if (r && typeof r === 'object' && 'status' in r && 'corps' in r) return envoyer(res, r.status, r.corps);
+        if (r && typeof r === 'object' && 'status' in r && 'corps' in r) return envoyer(res, r.status, r.corps, TYPES['.json'], r.entetes ?? {});
         return envoyer(res, 200, r);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErreurHttp(405, 'méthode non permise');
       if (chemin === '/' || chemin === '/index.html') return envoyer(res, 200, pageStudio({ baseWf }), TYPES['.html'], { 'content-security-policy': politiqueStudio({ baseWf }) });
-      if (chemin === '/studio.js' || chemin === '/studio.css' || chemin === '/interface.js') return envoyer(res, 200, readFileSync(new URL(`.${chemin}`, ICI)), TYPES[extname(chemin)]);
+      // Feuille de style et modules ES du client, par une liste fermée de chemins (page.js).
+      if (FICHIERS_RACINE.includes(chemin.slice(1))) return envoyer(res, 200, readFileSync(new URL(`.${chemin}`, ICI)), TYPES[extname(chemin)]);
+      const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin);
+      if (client && MODULES_CLIENT.includes(client[1])) return envoyer(res, 200, readFileSync(new URL(`./client/${client[1]}.js`, ICI)), TYPES['.js']);
       if (chemin.startsWith('/wf/') && libLocale) {
         const f = fichierSous(libLocale, chemin.slice(4));
         if (f) return envoyer(res, 200, readFileSync(f), TYPES[extname(f)] ?? 'application/octet-stream');
@@ -555,6 +854,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     conversations,
     flux: diffuseur,
     veille,
+    /** Nombre d'analyses (validations) faites depuis le lancement : la validation n'est relancée que si l'état change. */
+    analyses: () => analyses,
     async fermer() {
       conversations.arreter();
       await conversations.attendre().catch(() => {});

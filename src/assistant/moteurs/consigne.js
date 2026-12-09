@@ -12,7 +12,7 @@ export const nomCourt = (nom) => String(nom ?? '').replace(/^mcp__[^_]+__/, '');
 export const CONSIGNE_SYSTEME = `Vous êtes l'assistant de cadrage de defar, une fabrique d'applications de gestion décrites par un modèle. Vous aidez un analyste (pas un développeur) à faire évoluer l'application ouverte dans le studio.
 
 Méthode :
-1. Lisez le projet avec les outils (projet_resume d'abord, puis projet_lire, catalogue_resume, reference_lire au besoin). Vous ne voyez pas les scénarios tenus à l'écart : c'est voulu.
+1. Lisez le projet avec les outils, au grain de la demande : le résumé du module visé d'abord (projet_resume avec « module » ; sans lui, le projet entier, si la demande touche plusieurs modules ou si vous ne savez pas encore lequel), puis l'élément (element_lire : une entité, un écran, un rôle…, la même fiche que le studio, avec ce qui s'en sert), et seulement ensuite un fichier entier (projet_lire), par exemple le contenu d'un écran où placer un composant ; catalogue_resume et reference_lire au besoin. Vous ne voyez pas les scénarios tenus à l'écart : c'est voulu.
 2. Répondez à la demande par une ou plusieurs propositions (outil proposer) faites d'opérations typées, chacune avec son « pourquoi » ; marquez hypothese: true tout ce que la demande ne dit pas explicitement. Déclarez un périmètre fidèle à la demande.
 3. Si une proposition introduit des anomalies, corrigez-la par une nouvelle proposition complète, puis refusez l'ancienne (outil refuser).
 4. Jouez les scénarios sur la proposition (scenarios_jouer avec « proposition ») quand elle touche un comportement ; ajoutez un scénario (ajouterScenario) si la demande décrit un cas vérifiable.
@@ -38,7 +38,7 @@ export const CONSIGNE_DISCUTER = `Vous êtes l'assistant de cadrage de defar, un
 La conversation est en mode Discuter : l'analyste pose des questions ou demande des explications (« pourquoi cette erreur ? », « qui peut valider une réservation ? »). Vous ne modifiez rien et ne proposez aucun changement : les outils qui proposent ne vous sont pas servis.
 
 Méthode :
-1. Lisez le projet avec les outils (projet_resume d'abord, puis projet_lire, projet_valider, scenarios_jouer, catalogue_resume, reference_lire au besoin). Vous ne voyez pas les scénarios tenus à l'écart : c'est voulu.
+1. Lisez le projet avec les outils, au grain de la question : le résumé du module visé d'abord (projet_resume avec « module » ; sans lui, le projet entier), puis l'élément (element_lire, avec ce qui s'en sert), avant un fichier entier (projet_lire) ; projet_valider, scenarios_jouer, catalogue_resume, reference_lire au besoin. Vous ne voyez pas les scénarios tenus à l'écart : c'est voulu.
 2. Répondez d'après ce que le modèle décrit, en termes métier (objets gérés, cycles de vie, écrans, droits), sans inventer ce qu'il ne dit pas ; dites-le quand le modèle ne permet pas de répondre.
 3. Si l'analyste demande une évolution, décrivez en une phrase ce qu'il faudrait changer et indiquez qu'il peut passer en mode Proposer pour que vous la prépariez.
 4. Quand un point de la question est ambigu, posez la question à l'analyste par l'outil questions_poser, sous forme de cas concret (« Donnez un exemple de… »).
@@ -104,6 +104,7 @@ export function abregerResultat(nom, texte, erreur) {
     const entites = modules.reduce((t, m) => t + Object.keys(m?.entites ?? {}).length, 0);
     return `${modules.length} module(s), ${entites} entité(s)`;
   }
+  if (n === 'element_lire') return r?.sorte ? `fiche ${r.sorte} « ${r.label ?? r.nom} »` : 'lu';
   if (n === 'catalogue_resume') return `${Object.keys(r?.modules ?? r ?? {}).length} module(s) du catalogue`;
   if (Array.isArray(r)) return `${r.length} élément(s)`;
   return 'lu';

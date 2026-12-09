@@ -3,7 +3,7 @@
 //   node scripts/mesurer-studio.mjs [<exemple ou dossier>] [--catalogue examples/catalogue] [--wf <clone de wf>]
 //     [--sortie mesures.json] [--sans-navigateur] [--sans-revue] [--sans-assistant]
 // Le projet (guichet-epreuve par défaut) est copié dans un dossier temporaire, sans son .defar : le studio y
-// écrit. Mesures : API (taille et temps de /api/projet, taille de /api/modele, aperçus hors cache), parcours
+// écrit. Mesures : API (taille et temps de /api/projet, index et fiches, aperçus hors cache), parcours
 // de l'assistant (s'il est décrit pour ce projet), et dans Chromium : chaque vue (nœuds, hauteur, temps
 // d'entrée, défilement horizontal à 1360 et à 390 px), atteindre la 45e entité et le 68e écran, revue du
 // renommage (dans le studio et exportée), revue exportée de deux lignes, redessin poussé. Les chiffres sont

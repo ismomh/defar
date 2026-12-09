@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Captures du studio pour la documentation : node scripts/capturer-studio.mjs [--wf <clone de wf>] [--sortie docs/captures/studio]
-//   [--echelle 2] [--sombre] (deviceScaleFactor ; thème sombre du système de design, préférence du système simulée)
+//   [--echelle 2] [--sombre] [--seules 14,15,16,17] (deviceScaleFactor ; thème sombre du système de design, préférence du
+//   système simulée ; --seules n'écrit que les captures de ces numéros, le parcours étant joué en entier)
 // Sur des copies temporaires de examples/gestion-salles et examples/conges, studio photographié
 // (deviceScaleFactor 2, direction « Atelier », docs/design/studio-atelier/) : vue d'ensemble, revue de la
 // proposition d'exemple (tests/studio-exemple.js) avec ses points tranchés, « Ce que verra l'utilisateur »,
 // après acceptation, menu replié ; conversation avec l'assistant (moteur simulé, même proposition), vues
 // métier, brouillon, étapes du brouillon et confirmation d'un retour en arrière ; vues « écran » et
 // « droits » d'une proposition ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et
-// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 18 : groupe « Modèle » et cible de l'assistant ; 19 : mode Discuter de l'assistant ; 20 : détail de traçabilité d'une exigence ouvert ; 21-22 : revue demandée (retour du relecteur) et page de revue exportée. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
+// wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 17 : groupe « Modèle » en liste et fiche sur une copie de
+// examples/guichet-epreuve (studio à l'échelle, docs/conception-studio-echelle.md) ; 18 : cible de l'assistant ; 19 : mode Discuter de l'assistant ; 20 : détail de traçabilité d'une exigence ouvert ; 21-22 : revue demandée (retour du relecteur) et page de revue exportée. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -19,10 +21,11 @@ import { ouvrirSession } from '../src/assistant/outils.js';
 import { DEMANDE, DEMANDE_ECRAN_DROITS, OPERATIONS, OPERATIONS_ECRAN_DROITS, PERIMETRE, SCRIPT_ASSISTANT } from '../tests/studio-exemple.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
-const { values: o } = parseArgs({ options: { wf: { type: 'string' }, echelle: { type: 'string', default: '2' }, sombre: { type: 'boolean', default: false }, sortie: { type: 'string', default: join(racine, 'docs/captures/studio') } } });
+const { values: o } = parseArgs({ options: { wf: { type: 'string' }, echelle: { type: 'string', default: '2' }, sombre: { type: 'boolean', default: false }, seules: { type: 'string' }, sortie: { type: 'string', default: join(racine, 'docs/captures/studio') } } });
 const wf = o.wf ?? process.env.DEFAR_WF ?? join(racine, '..', 'wf');
 const sortie = resolve(o.sortie);
 const { chromium } = createRequire(import.meta.url)('playwright');
+const seules = o.seules ? new Set(o.seules.split(',').map((n) => Number(n.trim()))) : null;
 
 const temporaire = mkdtempSync(join(tmpdir(), 'defar-capture-studio-'));
 const copie = (exemple, nom = exemple) => {
@@ -30,6 +33,8 @@ const copie = (exemple, nom = exemple) => {
   cpSync(join(racine, 'examples', exemple), d, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
   return d;
 };
+// Chemin d'une capture : dans la sortie, ou dans le dossier temporaire si --seules ne la garde pas.
+const capture = (fichier) => join(!seules || seules.has(Number(fichier.split('-')[0])) ? sortie : temporaire, fichier);
 const dossier = copie('gestion-salles');
 const catalogue = join(racine, 'examples/catalogue');
 const studio = await demarrerStudio(dossier, { catalogue, wf });
@@ -46,7 +51,7 @@ try {
     const hauteur = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.setViewportSize({ width: 1360, height: Math.max(900, hauteur) });
     await attendre();
-    await (element ? page.locator(element) : page).screenshot({ path: join(sortie, fichier) });
+    await (element ? page.locator(element) : page).screenshot({ path: capture(fichier) });
     await page.setViewportSize({ width: 1360, height: 900 });
   };
   // Garder ou écarter une ligne à trancher (contrôle segmenté de wf 0.11).
@@ -77,14 +82,14 @@ try {
   await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').first().click();
   await page.getByText('lignes écrites dans le projet').waitFor();
   await attendre();
-  await page.screenshot({ path: join(sortie, '3-apres-acceptation.png') });
+  await page.screenshot({ path: capture('3-apres-acceptation.png') });
 
   // Menu replié (mémorisé par wf-sidebar remember="studio"), sur la vue d'ensemble.
   await page.goto(studio.adresse);
   await page.getByRole('heading', { name: 'À traiter' }).waitFor();
   await page.locator('wf-sidebar .wf-sidebar-toggle').click();
   await attendre();
-  await page.screenshot({ path: join(sortie, '11-menu-replie.png') });
+  await page.screenshot({ path: capture('11-menu-replie.png') });
   await page.locator('wf-sidebar .wf-sidebar-toggle').click();
 
   // Conversation avec l'assistant (moteur simulé qui prépare la même proposition), sur une autre copie.
@@ -103,7 +108,7 @@ try {
   await page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
   await page.locator('[data-vues-metier]').waitFor();
   await attendre();
-  await page.locator('[data-vues-metier]').screenshot({ path: join(sortie, '5-vues-metier.png') });
+  await page.locator('[data-vues-metier]').screenshot({ path: capture('5-vues-metier.png') });
 
   await page.locator('[data-actions-revue] wf-button[data-action="accepter-brouillon"]').first().click();
   await page.getByText('écrites dans le brouillon').waitFor();
@@ -120,7 +125,7 @@ try {
   await page.locator('[data-etapes] wf-button[data-action="brouillon-revenir"][data-etape="1"]').click();
   await page.locator('[data-confirmation-retour]').waitFor();
   await attendre();
-  await page.locator('[data-etapes]').screenshot({ path: join(sortie, '9-brouillon-etapes.png') });
+  await page.locator('[data-etapes]').screenshot({ path: capture('9-brouillon-etapes.png') });
   await page.locator('wf-button[data-action="brouillon-revenir-confirmer"]').click();
   await page.getByText('revenu à l\'étape 1').waitFor();
 
@@ -134,7 +139,7 @@ try {
   await page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
   await page.locator('[data-vue-ecran]').first().waitFor();
   await attendre();
-  await page.locator('[data-vues-metier]').screenshot({ path: join(sortie, '10-vues-ecran-droits.png') });
+  await page.locator('[data-vues-metier]').screenshot({ path: capture('10-vues-ecran-droits.png') });
 
   // Page « Besoin » de conges, scénarios joués.
   const studio3 = await demarrerStudio(copie('conges'), { catalogue, wf, moteur: 'simule' });
@@ -150,30 +155,37 @@ try {
   await attendre();
   await page.locator('[data-exigence="E12"]').evaluate((e) => e.closest('.studio-liste').querySelectorAll('[data-exigence]').forEach((x) => { if (!['E12', 'E13', 'E14', 'E15'].includes(x.dataset.exigence)) x.dataset.captureMasque = ''; }));
   await page.addStyleTag({ content: '[data-capture-masque] { display: none !important; }' });
-  await page.locator('.studio-liste:has([data-exigence="E14"])').screenshot({ path: join(sortie, '20-besoin-tracabilite.png') });
+  await page.locator('.studio-liste:has([data-exigence="E14"])').screenshot({ path: capture('20-besoin-tracabilite.png') });
 
-  // Groupe « Modèle » : objets gérés, cycles de vie, écrans (aperçu par persona) et droits du modèle actuel ;
-  // « Proposer un changement » ouvre l'assistant avec l'élément pour cible.
+  // Groupe « Modèle » en liste et fiche (chantier 14), sur guichet-epreuve : la fiche d'une entité, un cycle de vie avec
+  // une transition choisie, un écran rendu pour un persona (étiquettes « Réservé à »), la matrice des rôles applicatifs
+  // avec un module déplié.
+  const studio7 = await demarrerStudio(copie('guichet-epreuve'), { catalogue, wf, moteur: 'simule' });
+  ouverts.push(studio7);
+  const modele = async (adresse, attendu, fichier, clic = null) => {
+    await page.goto(`${studio7.adresse}${adresse}`);
+    await page.locator(attendu).first().waitFor({ timeout: 20000 });
+    if (clic) await page.locator(clic).first().click();
+    await page.locator('[data-fiche-chargement], [data-apercu-chargement]').first().waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
+    await attendre();
+    await pleinePage(fichier);
+  };
+  await modele('#/modele/objets/acces/NiveauAcces', '[data-modele-entite]', '14-modele-objets.png');
+  await modele('#/modele/cycles/acces/niveau-acces/workflow/valider', '[data-modele-cycle]', '15-modele-cycles.png');
+  await modele('#/modele/ecrans/acces/niveau-acces/niveau-acces-list', '[data-modele-apercu] [data-apercu-ecran]', '16-modele-ecrans.png');
+  await modele('#/modele/droits', '[data-matrice-application]', '17-modele-droits.png', '[data-action="deplier-matrice"][data-module="acces"]');
+
+  // « Proposer un changement » ouvre l'assistant avec l'élément pour cible (gestion-salles).
   const studio5 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-modele'), { catalogue, wf, moteur: 'simule' });
   ouverts.push(studio5);
-  await page.goto(`${studio5.adresse}#/modele/objets`);
-  await page.locator('[data-modele-entite]').first().waitFor();
-  await pleinePage('14-modele-objets.png');
-  await page.goto(`${studio5.adresse}#/modele/cycles`);
-  await page.locator('[data-modele-cycle]').waitFor();
-  await pleinePage('15-modele-cycles.png');
-  await page.goto(`${studio5.adresse}#/modele/droits`);
-  await page.locator('[data-matrice-modele]').waitFor();
-  await pleinePage('17-modele-droits.png');
   await page.goto(`${studio5.adresse}#/modele/ecrans/reservations/valider-reservation/reservation-validation`);
   await page.locator('[data-modele-apercu] [data-apercu-ecran]').waitFor({ timeout: 15000 });
   await attendre();
-  await page.screenshot({ path: join(sortie, '16-modele-ecrans.png') });
   await page.locator('[data-modele-detail] [data-action="proposer"]').click();
   await page.locator('[data-cible]').waitFor();
   await page.locator('wf-input[data-conv="demande"] textarea').fill('Le valideur doit voir le motif choisi par le demandeur.');
   await attendre();
-  await page.screenshot({ path: join(sortie, '18-proposer-un-changement.png') });
+  await page.screenshot({ path: capture('18-proposer-un-changement.png') });
   // Mode Discuter : une question, une réponse, aucune proposition (le moteur simulé lit le projet et répond).
   await page.locator('[data-cible] button[aria-label="Retirer la cible"]').click();
   await page.locator('wf-segmented[data-conv-mode-ia] button', { hasText: 'Discuter' }).click();
@@ -197,10 +209,10 @@ try {
   await page.locator('[data-retour]').first().waitFor();
   await apercu();
   await attendre();
-  await page.screenshot({ path: join(sortie, '21-revue-demandee.png') });
+  await page.screenshot({ path: capture('21-revue-demandee.png') });
   const lecteur = await navigateur.newPage({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: Number(o.echelle), colorScheme: o.sombre ? 'dark' : 'light', javaScriptEnabled: false });
   await lecteur.goto(`file://${join(dossier6, '.defar/revues', revue.fichier)}`);
-  await lecteur.screenshot({ path: join(sortie, '22-page-de-revue.png') });
+  await lecteur.screenshot({ path: capture('22-page-de-revue.png') });
   await lecteur.close();
   console.log(`Captures écrites dans ${sortie}`);
 } finally {
