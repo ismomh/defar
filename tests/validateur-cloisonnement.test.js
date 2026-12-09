@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../src/projet.js';
 import { verifierProjet } from '../src/validateur.js';
 import { formaterAnomalies } from '../src/anomalies.js';
-import { NOTIONS_DIFFEREES } from '../src/capacites.js';
+import { NOTIONS_DIFFEREES, formaterReleve } from '../src/capacites.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const base = await chargerProjet(join(racine, 'examples/epreuve-cloisonnement'), { catalogue: join(racine, 'examples/catalogue') });
@@ -69,6 +69,30 @@ describe('validation du cloisonnement des données', () => {
     assert.equal(erreurs.length, 10);
   });
 
+  test('projet sans auth.user : une seule organisation-incoherente pour tout le projet (for, dataScope et scope confondus)', () => {
+    const { anomalies } = verifier((p) => { delete p.app.auth.user; });
+    const incoherences = anomalies.filter((a) => a.code === 'organisation-incoherente');
+    assert.equal(incoherences.length, 1, formaterAnomalies(anomalies));
+    assert.match(incoherences[0].message, /le projet ne relie aucune session à une personne : déclarez auth\.user/);
+    // Les autres erreurs sont celles d'un projet sans utilisateurs (currentUser), pas du cloisonnement.
+    const autres = anomalies.filter((a) => a.gravite === 'erreur' && a.code !== 'organisation-incoherente');
+    assert.deepEqual([...new Set(autres.map((a) => a.code))], ['utilisateur-non-defini'], formaterAnomalies(anomalies));
+  });
+
+  test('portée sans effet (rôle à scope qui ne lit, n\'écrit ni n\'est désigné sur aucune entité cloisonnée) : entrée du relevé, pas une anomalie', () => {
+    const intact = verifierProjet(base);
+    assert.equal(intact.releve.porteesSansEffet, undefined, 'chaque portée de l\'épreuve a un effet');
+    const { anomalies, releve } = verifier((p) => { roles(p).superviseur.scope = 'structure'; });
+    assert.deepEqual(anomalies.filter((a) => a.gravite !== 'information'), [], formaterAnomalies(anomalies));
+    assert.deepEqual(releve.porteesSansEffet, [{ role: 'acces:superviseur', scope: 'structure', fichier: ROLES, chemin: '/roles/superviseur/scope' }]);
+    assert.match(formaterReleve(releve), /INFORMATION {2}Portée sans effet : rôle acces:superviseur \(structure\)\n {2}modules\/acces\/roles\.json \/roles\/superviseur\/scope : il ne lit, n'écrit ni n'est désigné sur aucune entité cloisonnée ; sa portée demande pourtant la capacité d'exécution dataScope\/1/);
+    // Projet sans aucune entité cloisonnée : toute portée est sans effet.
+    const sansDonnees = verifier((p) => {
+      for (const e of Object.values(acces(p).domain.entities)) delete e.behaviors?.dataScope;
+    });
+    assert.ok(sansDonnees.releve.porteesSansEffet?.length >= 4, JSON.stringify(sansDonnees.releve.porteesSansEffet));
+  });
+
   test('dépendance vers rh-socle retirée : dependance-non-declaree sur chaque dataScope et scope, sans code du cloisonnement', () => {
     const { anomalies } = verifier((p) => { acces(p).module.dependsOn = acces(p).module.dependsOn.filter((d) => d.module !== 'rh-socle'); });
     const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
@@ -90,7 +114,8 @@ describe('validation du cloisonnement des données', () => {
 
   test('chemin par une entité cloisonnée elle-même : accepté (equipement.structure)', () => {
     const { anomalies } = verifier((p) => { entite(p, 'DemandeMateriel').behaviors.dataScope = 'equipement.structure'; });
-    assert.deepEqual(anomalies.filter((a) => a.gravite === 'erreur'), [], formaterAnomalies(anomalies));
+    // Le chemin est accepté ; seul le jeu d'essai, où des demandes n'ont pas d'équipement, ne suffit plus.
+    assert.deepEqual(anomalies.filter((a) => a.gravite === 'erreur' && a.code !== 'jeu-essai-insuffisant'), [], formaterAnomalies(anomalies));
   });
 
   test('composition d\'une entité cloisonnée sans relation inverse : composant-sans-inverse', () => {
@@ -134,5 +159,47 @@ describe('validation du cloisonnement des données', () => {
       const { anomalies } = verifier((p) => { liste(p).content[2].table.search = search; });
       assert.deepEqual(anomalies.filter((a) => a.gravite === 'erreur'), [], formaterAnomalies(anomalies));
     }
+  });
+});
+
+// Jeu d'essai du cloisonnement (étape 6, section 10) : jeu-essai-insuffisant (src/validateur-essai-cloisonnement.js),
+// sur le scope ou le for du rôle, quand le jeu d'essai ne permet pas à la famille « portee » de distinguer les formes.
+describe('jeu d\'essai du cloisonnement : jeu-essai-insuffisant', () => {
+  const agents = (p) => p.trial.document.data.filter((b) => b.entity === 'rh-socle:Agent').flatMap((b) => b.rows);
+  const lignes = (p, e) => p.trial.document.data.filter((b) => b.entity === e).flatMap((b) => b.rows);
+
+  test('un seul persona du rôle (vera retirée) : pas deux portées disjointes à comparer', () => {
+    const message = attendre(verifier((p) => { delete p.trial.document.personas.vera; }),
+      { code: 'jeu-essai-insuffisant', fichier: ROLES, chemin: '/roles/correspondant-materiel/scope' });
+    assert.match(message, /portée structure du rôle « acces:correspondant-materiel » d'une autre : il faut deux personas de ce rôle rattachés à deux structures sœurs/);
+    assert.match(message, /au moins une ligne de « acces:DemandeMateriel » \(personas du rôle : « theo à SITE-NORD »\) \(trial\.json\)$/);
+  });
+
+  test('aucune ligne dans une structure fille : descendants ne se distingue pas de structure', () => {
+    const message = attendre(verifier((p) => {
+      const site = { 'ANT-LOG-N': 'SITE-NORD', 'ANT-SEC-N': 'SITE-NORD', 'ANT-SEC-S': 'SITE-SUD' };
+      for (const r of lignes(p, 'acces:Equipement')) r.structure = site[r.structure] ?? r.structure;
+    }), { code: 'jeu-essai-insuffisant', fichier: ROLES, chemin: '/roles/responsable-materiel/scope' });
+    assert.match(message, /portée descendants du rôle « acces:responsable-materiel » de la portée structure : il faut une ligne de « acces:Equipement » dans une structure fille/);
+  });
+
+  test('personas du rôle { level } rattachés au site même : aucune cousine, { level } ne se distingue pas de descendants', () => {
+    const message = attendre(verifier((p) => {
+      agents(p).find((a) => a.matricule === 'N101').structure = 'SITE-NORD';
+      agents(p).find((a) => a.matricule === 'S201').structure = 'SITE-SUD';
+    }), { code: 'jeu-essai-insuffisant', fichier: ROLES, chemin: '/roles/demandeur-materiel/scope' });
+    assert.match(message, /portée \{ level: SITE \} du rôle « acces:demandeur-materiel » de la portée descendants : il faut une ligne de « acces:DemandeMateriel », « acces:Equipement » dans le même SITE/);
+  });
+
+  test('rôle réservé que personne ne tient au-dehors de sa structure : jeu-essai-insuffisant sur le for', () => {
+    // sophie (SITE-SUD) tient chef-securite-nord, réservé à SITE-NORD : sans ce rôle, il vaut pour tous ses porteurs.
+    const message = attendre(verifier((p) => { p.trial.document.personas.sophie.roles = []; }),
+      { code: 'jeu-essai-insuffisant', fichier: ROLES, chemin: '/roles/chef-securite-nord/for' });
+    assert.match(message, /« acces:chef-securite-nord », réservé à « SITE-NORD », ne vaut que là : il faut un persona qui le tient rattaché sous « SITE-NORD » et un autre rattaché au-dehors \(il vaut pour « hugo », pour personne au-dehors\)/);
+  });
+
+  test('un projet en erreur ne reçoit pas jeu-essai-insuffisant en plus (cascade)', () => {
+    const { anomalies } = verifier((p) => { delete p.trial.document.personas.vera; entite(p, 'DemandeMateriel').behaviors.dataScope = 'demandeur.inconnu'; });
+    assert.deepEqual(anomalies.filter((a) => a.code === 'jeu-essai-insuffisant'), []);
   });
 });

@@ -68,7 +68,8 @@ export const REFERENCES_NOYAU = {
     ref('/entities/{e}/display', 'membre', { entite: '{e}' }),
     ref('/entities/{e}/constraints/*/field', 'membre', { entite: '{e}' }),
     ref('/entities/{e}/constraints/*/than', 'membre', { entite: '{e}' }),
-    ref('/entities/{e}/behaviors/dataScope', 'membre', { entite: '{e}' }),
+    // Cloisonnement : relation vers l'organisation ou chemin de relations vers-un (docs/conception-cloisonnement.md, section 9).
+    ref('/entities/{e}/behaviors/dataScope', 'chemin', { entite: '{e}' }),
     ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' }),
     ref('/entities/{e}/constraints/*/expr', 'expression', { entite: '{e}' }),
     ref('/entities/{e}/constraints/*/when', 'expression', { entite: '{e}' }),

@@ -211,6 +211,7 @@ export function agreger(moteur, session, ref, params = {}) {
     const hors = operateursNonTraduisibles(filtre);
     if (hors.length) mauvaiseRequete(`filtre : « ${hors[0].op} » ne peut pas servir dans le filtre d'un agrégat (docs/expressions.md)`);
     moteur.controlerReglesDuFiltre(filtre, ref);
+    moteur.refuserCheminsVersPlusieurs(ref, cheminsDe(filtre), 'filtre');
   }
 
   // Enregistrements : ceux d'une liste de l'entité, puis le filtre de l'appelant.

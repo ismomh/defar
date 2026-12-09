@@ -17,6 +17,7 @@ import { bonEnMarkdown } from './bon.js';
 import { decrirePrimitives, variablesDuService } from './bon-primitives.js';
 import { decrireCapacites } from './bon-capacites.js';
 import { decrireParametres } from './bon-parametres.js';
+import { decrireCloisonnement } from './bon-cloisonnement.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
 import { chargerTableDesTypes } from '../operations-types.js';
@@ -321,6 +322,11 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     if (parametres.section) bon.parametres = parametres.section;
     bon.reserves.push(...parametres.reserves);
     bon.horsChamp.push(...parametres.horsChamp);
+    // Cloisonnement par structure (docs/conception-cloisonnement.md, décision 5, sections 6, 10 et 13).
+    const cloisonnement = decrireCloisonnement({ modele });
+    if (cloisonnement.section) bon.cloisonnement = cloisonnement.section;
+    bon.reserves.push(...cloisonnement.reserves);
+    bon.horsChamp.push(...cloisonnement.horsChamp);
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }

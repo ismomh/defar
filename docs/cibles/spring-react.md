@@ -35,7 +35,7 @@ Une application fabriquée range son modèle résolu dans `src/main/resources/de
 | `defar.socle.primitives` | bibliothèque pure des primitives, figée par les vecteurs `minuteurs.json` et `services.json` : échéances (`Echeances`), construction d'une requête sortante (`RequeteSortante`), simulateur, catégories et issues, conversion des réponses (`Reponses`), sous-ensemble de JSON Schema et motifs admis (`SchemaJson`) |
 | `defar.socle.expressions` | évaluateur des expressions de [`docs/expressions.md`](../expressions.md) |
 | `defar.socle.donnees` | schéma PostgreSQL déduit du modèle, traduction des filtres en SQL paramétré, magasin |
-| `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, paramètres applicatifs (`ParametresApplicatifs`), rôles réservés à une structure et écriture de l'organisation (`Rattachements`), erreurs RFC 9457 |
+| `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, paramètres applicatifs (`ParametresApplicatifs`), rôles réservés à une structure et écriture de l'organisation (`Rattachements`), cloisonnement des données par structure (`Cloisonnement`), erreurs RFC 9457 |
 | `defar.socle.api` | routes de [`docs/contrat-api.md`](../contrat-api.md) (`Routeur`), méta `defar-meta/1`, habillage HTTP (`ControleurApi`), sonde `/sante` |
 | `defar.socle.processus` | workflow (transitions, circuits d'approbation, délais, relances, escalades, tâches), événements (journal transactionnel, livraison après la transaction, réactions), notifications, reprise périodique, minuteurs (`Minuteurs`), file des appels sortants (`Appels`), expéditeur et client HTTP (`Expediteur`, `ClientHttp`), configuration des services (`ConfigurationDesServices`) |
 | `defar.socle.ilots` | interfaces des parties « à implémenter » et leur recensement |
@@ -196,9 +196,8 @@ messages. Un modèle sans rubrique `organization` s'exécute exactement comme av
   un rôle qui porte `for` sans la capacité, y compris dans un modèle `defar-modele/1` ; la rubrique sans la
   capacité ; la capacité sans la rubrique. Depuis l'étape 4 du chantier, il refuse aussi une entité cloisonnée
   (`behaviors.dataScope`) ou un rôle à portée (`scope`) sans la capacité `dataScope/1`, y compris en `/1`, au lieu
-  de les retirer en silence ; la capacité elle-même n'est pas dans `Modele.CAPACITES` avant l'étape 5, un modèle
-  qui la requiert est donc refusé (« le socle ne sait pas exécuter dataScope/1 »), et la chaîne refuse de fabriquer
-  sur cette cible un projet qui cloisonne ses données (rang 2, avant d'assembler).
+  de les retirer en silence ; depuis l'étape 5, le socle exécute `dataScope/1` (voir « Cloisonnement des données
+  par structure ») et refuse cette capacité sans `organization/1`.
 - **Filtre des rôles, à chaque requête** : la session (`Moteur.sessionDe`) retire les rôles réservés qui ne
   valent pas pour la personne ; `membresDuRole` (approbateurs désignés par un rôle, règle `roleMembers`) ne
   garde que les personnes pour qui le rôle vaut. Le rattachement est lu sur la fiche de la personne
@@ -235,6 +234,70 @@ messages. Un modèle sans rubrique `organization` s'exécute exactement comme av
   base : `Magasin.descendants`, puis le filtre des rôles), `migrations.AvertissementsAuDemarrageTest` et
   `modele.ChargeurModeleTest` ; l'épreuve est fabriquée sur cette cible en CI, où la famille de contrôles
   `portee` la vérifie.
+
+## Cloisonnement des données par structure
+
+Capacité `dataScope/1` ([`conception-cloisonnement.md`](../conception-cloisonnement.md), décisions 1, 2, 6, 7, 9
+et 10, étape 5 ; [`execution.md`](../execution.md), « Cloisonnement par structure »), portage de la partie
+« cloisonnement » de `src/execution/organisation.js` et des méthodes `ensembleDuRole`, `couvre`, `cibleVisible`,
+`cibleAdmise` et `traverseCloisonnement` de `src/execution/moteur.js` (`defar.socle.moteur.Cloisonnement`) :
+mêmes listes, mêmes refus, mêmes messages. Un modèle sans entité cloisonnée s'exécute exactement comme avant.
+
+- **Chargement** : `ChargeurModele` lit `behaviors.dataScope` (liste de segments ; l'enfant d'une composition
+  reçoit de la résolution le chemin de son parent, prolongé) dans `Entite.cloisonnement()`, et la portée de chaque
+  rôle de module (`RoleModule.Portee` : `structure`, `descendants`, `all`, ou `level` et son code) ; il refuse
+  `dataScope/1` sans `organization/1`. `api.Meta` sert `behaviors.dataScope` tel que le modèle résolu l'écrit,
+  comme le moteur de référence.
+- **Portée d'un rôle, composée avec son filtre** : un rôle ne montre une ligne d'une entité cloisonnée que si sa
+  portée la couvre **et** que son filtre la montre, à l'intérieur du rôle (`Cloisonnement.avecLaPortee`) ; un
+  rôle sans portée n'en montre aucune ; le système n'est pas restreint. La structure d'une ligne est la valeur au
+  bout du chemin ; un maillon vide la laisse sans structure, et seule la portée `all` la couvre. Les maillons
+  intermédiaires sont lus supprimés compris (comme une jointure).
+- **Listes et agrégats : une condition SQL** (décision 10). La colonne de la structure, atteinte par des jointures
+  externes le long du chemin (`Jointures.suivre`, la clé étrangère même pour le dernier segment porté par la
+  table), est la racine de la portée (`structure`) ou dans son sous-arbre, calculé par la base :
+  `col IN (WITH RECURSIVE sous_arbre(id) AS (SELECT CAST(? AS uuid) UNION SELECT c."id" FROM structures c JOIN
+  sous_arbre d ON c."parent" = d.id WHERE NOT c."_supprime") SELECT id FROM sous_arbre)` (`Magasin.dansLeSousArbre`
+  ; l'union s'arrête d'elle-même sur une boucle). Pour `{ level }`, la racine est le premier ancêtre de ce niveau,
+  soi compris, trouvé par une remontée récursive sur les structures vivantes qui s'arrête au premier nœud du
+  niveau (`Magasin.ancetreDeNiveau`) ; s'il n'y en a pas, la portée est vide. Comme dans la référence, la racine
+  même n'est pas contrôlée vivante. `all` vaut `TRUE`, une personne sans fiche ou sans structure `FALSE`.
+- **Un enregistrement : un ensemble calculé une fois par requête** (fiche, périmètre de l'accès direct,
+  transition, pièce jointe, désignations) : `Cloisonnement.ensemble` (structures de la portée), gardé dans la
+  mémoire de la transaction (`Magasin.memoriser`, oubliée à la première écriture), auquel on teste la structure de
+  la ligne (`couvre`). Hors portée, une ligne est introuvable (`404`), comme une ligne qu'un filtre cache.
+- **Écritures** : création ou modification qui laisserait la ligne hors de toute portée qui l'écrit : `403` ; une
+  transition dont le `set` sort la ligne de la portée de la session : `403` « cet enregistrement sortirait de votre
+  périmètre », rien n'est écrit (le système et les approbations ne sont pas contrôlés). À la création, une relation
+  directe vers l'organisation (chemin d'un segment) sans valeur reçoit le rattachement de l'utilisateur, `…/defaults`
+  compris.
+- **Canaux de la décision 9.** *9a* : une cible nouvelle d'une relation écrite (vers un, plusieurs-plusieurs,
+  écran assistant, validation à blanc d'une transition) doit être visible de l'auteur, sinon la réponse est
+  identique, octet pour octet, à celle d'un identifiant inexistant (`422`, code `reference`) ; une cible déjà liée
+  reste liée (`Validation`, `Moteur.cibleAdmise`). *9b* : un chemin qui traverse une relation vers une entité
+  cloisonnée est omis de `fields`, refusé en `403` dans un filtre, un tri ou une colonne d'agrégat, en `400` dans
+  une règle appelée par le filtre du client (« filtre : la règle « … » lit « … », au-delà d'une relation vers une
+  entité cloisonnée »), et ne sert pas la recherche `q`. *9c* : `membresDuRole` avec un enregistrement de référence
+  ne garde que les porteurs dont la portée le couvre : approbateurs, escalades, destinataires d'une notification par
+  rôle et règle `roleMembers` (sur la vue de l'appel) ; un approbateur dont la portée ne couvre plus la ligne ne
+  décide plus. *9d* : un plusieurs-plusieurs ne sert que les cibles visibles ; à l'écriture, les cibles cachées
+  restent liées.
+- **Coût mesuré** (point douteux de la section 15) : sur l'épreuve chargée de 10 000 demandes, 2 000 structures
+  sous les sites, 4 000 agents et 2 000 équipements (deux équipements par demande), la vérification d'un chemin
+  (9b) coûte 150 à 200 ns, invisible à l'échelle d'une requête ; une page de 50 demandes coûte 13 à 89 ms selon
+  la portée et les champs (médianes de 40 appels), contre 30 à 53 ms sans cloisonnement : `all` +2 à +12 ms,
+  `{ level }` +9 à +18 ms, `descendants` +11 à +36 ms (`structure` est plus rapide : une seule ligne) ; l'essentiel
+  de l'écart vient de 9d (deux cibles par ligne testées une à une) et du sous-arbre en `WITH RECURSIVE` ; agrégat
+  et fiche +0,2 à +6 ms (détail dans la note « Étape 5 réalisée »
+  de la conception).
+- Tests : `api.CloisonnementALEssaiTest` (18 : chaque forme de portée en liste et en agrégat, fiche hors portée,
+  personne sans fiche, ligne sans structure, rôle sans portée, enfant d'une composition, défaut de la relation
+  directe, écritures et `set` hors portée, 9a sur sept paires de requêtes, cible déjà liée, 9b dont la recherche,
+  9c dont `onNoApprover`, 9d), `moteur.VecteursPorteeTest` (tous les ensembles de `tests/vecteurs/portee.json`,
+  les quatre formes, par `Cloisonnement.ensemble` et par la condition SQL sur un chemin d'un segment et un chemin
+  joint, et les vecteurs d'appartenance par `Cloisonnement.couvre`), `modele.ChargeurModeleTest` ; l'épreuve est
+  fabriquée sur cette cible en CI, où la famille `reference` compare listes, fiches et actions permises avec le
+  moteur de référence.
 
 ## Expressions
 
@@ -518,7 +581,8 @@ La base de production est menée par **Flyway** (`classpath:db/migration`). Les 
 - **Première version** : `V1__initiale.sql`, le schéma complet du modèle.
 - **Version suivante** : comparaison du modèle résolu de la dernière migration (`V<n>.modele.json`, gardé
   dans l'historique) et du modèle courant ; `V<n+1>__version_<x_y_z>.sql` n'est écrite que si le schéma
-  change. Ce qui se fait sans perte est **appliqué** ; ce qui pourrait perdre ou fausser des données reste
+  change, ou qu'une entité qui a des données devient cloisonnée (ou change de chemin de cloisonnement) : la
+  migration, alors sans instruction, garde la remarque et son décompte dans l'historique. Ce qui se fait sans perte est **appliqué** ; ce qui pourrait perdre ou fausser des données reste
   **en commentaire** `-- À DÉCIDER : …`, avec le SQL proposé (tableau ci-dessous). Ce qui ne change pas la
   base mais mérite d'être su est écrit en `-- À SAVOIR : …`, avec les requêtes utiles.
 - L'historique vit dans `<sortie>/migrations` (ou `--migrations <dossier>`, à garder sous gestion de
@@ -542,6 +606,7 @@ trois versions d'une vraie application démarrée (Spring, Flyway, vérification
 | réduit une énumération | **À DÉCIDER** : nouvelle contrainte, et la reprise proposée (`UPDATE … WHERE … IN (codes retirés)`, requête de décompte) | tant que ce n'est pas tranché, la vérification voit les codes en désaccord et refuse de démarrer |
 | ajoute une relation | colonne `<nom>_id`, index, clé étrangère (table de liaison pour une plusieurs-plusieurs) | existants sans valeur |
 | ajoute une liste de référence (`referenceList`, jeu de données) | `CREATE TABLE` | les lignes s'installent au démarrage suivant (« Données de référence ») |
+| cloisonne une entité qui a déjà des données (`behaviors.dataScope` ajouté), ou change son chemin de cloisonnement | rien sur la base (une relation nouvelle s'ajoute comme toute colonne) ; la migration est écrite même quand le schéma ne change pas (relation déjà présente : un fichier sans instruction, que Flyway applique, garde la remarque et ses requêtes dans l'historique) ; « À SAVOIR » avec le décompte des enregistrements sans structure au bout du chemin (`SELECT count(*) … LEFT JOIN … IS NULL`, vivants seulement) et, pour une relation directe portée par l'entité, un `UPDATE` à adapter (structure désignée par sa clé) | [`conception-cloisonnement.md`](../conception-cloisonnement.md), section 11 : un enregistrement sans structure n'est vu que des rôles de portée `all` ; la reprise des structures relève du chantier 8 |
 | ajoute ou modifie des lignes de référence | rien ; « À SAVOIR » | une ligne ajoutée s'installe au démarrage ; une ligne modifiée ou retirée du modèle ne change pas dans une base en service |
 | rend un attribut unique (colonne qui existait), ou retire le filtre des vivants d'un index unique (suppression logique retirée) | **À DÉCIDER** : l'index unique est refusé dès que deux enregistrements portent la même valeur, comme un code retiré. En commentaire : le retrait de l'index remplacé (même nom, `DROP INDEX IF EXISTS` : l'index partiel part avec la colonne `_supprime` si la décision de la suppression logique la supprime) s'il y en a un, une garde `DO $defar$ … RAISE EXCEPTION` qui donne la requête des doublons, puis `CREATE UNIQUE INDEX` (partiel `WHERE NOT _supprime` en suppression logique) ; la requête des doublons en dernière ligne | rien n'est posé d'office. Trancher : corriger les doublons, décommenter le retrait de l'index remplacé, la garde et l'index ; la migration s'applique que la colonne `_supprime` soit supprimée ou gardée. Si des doublons restent, la garde arrête la migration, Flyway l'annule entière et le message donne la requête des doublons ; on corrige les données, on redémarre. Tant que l'index manque, la vérification refuse de démarrer |
 | ajoute un attribut unique, ou restreint aux vivants un index unique sans filtre (suppression logique activée) | `CREATE UNIQUE INDEX` d'office : une colonne nouvelle est vide, un index restreint ne refuse rien | appliqué |

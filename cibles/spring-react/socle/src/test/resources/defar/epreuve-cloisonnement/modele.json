@@ -1,13 +1,14 @@
 {
   "format": "defar-modele/2",
   "capabilities": [
+    "dataScope/1",
     "organization/1",
     "settings/1"
   ],
   "app": {
     "name": "epreuve-cloisonnement",
     "label": "Demandes d'accès aux locaux",
-    "description": "Application d'épreuve du cloisonnement par structure (projet fictif) : un formulaire de demande d'accès aux locaux réservé au site Nord par la condition de rattachement for. Les agents rattachés au site Nord ou à ses antennes demandent un accès ; le chef sécurité du site le valide ; le responsable du site, rattaché au site même, clôt les accès passés et règle le délai de prévenance. Les agents des autres sites n'ont pas le formulaire.",
+    "description": "Application d'épreuve du cloisonnement par structure (projet fictif) : un formulaire de demande d'accès aux locaux réservé au site Nord par la condition de rattachement for. Les agents rattachés au site Nord ou à ses antennes demandent un accès ; le chef sécurité du site le valide ; le responsable du site, rattaché au site même, clôt les accès passés et règle le délai de prévenance. Les agents des autres sites n'ont pas le formulaire. Un second formulaire, de demande de matériel, est offert sur chaque site : les demandes et les équipements sont cloisonnés par structure (dataScope), et chaque demande est accordée par le gestionnaire des moyens de son site (portée { level }).",
     "version": "0.1.0",
     "locale": {
       "language": "fr",
@@ -30,7 +31,7 @@
     "acces": {
       "name": "acces",
       "label": "Accès aux locaux",
-      "description": "Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site.",
+      "description": "Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site.",
       "version": "0.1.0",
       "origin": "local"
     },
@@ -53,9 +54,10 @@
     "agent": {
       "name": "agent",
       "label": "Agent",
-      "description": "Tout agent ; seuls ceux du site Nord et de ses antennes ont le formulaire de demande d'accès.",
+      "description": "Tout agent ; seuls ceux du site Nord et de ses antennes ont le formulaire de demande d'accès ; tous demandent du matériel sur leur site.",
       "includes": [
-        "acces:demandeur-nord"
+        "acces:demandeur-nord",
+        "acces:demandeur-materiel"
       ]
     },
     "chef-securite": {
@@ -69,19 +71,37 @@
     "responsable-site": {
       "name": "responsable-site",
       "label": "Responsable de site",
-      "description": "Responsable d'un site ; seul celui qui est rattaché au site Nord même clôt les accès et règle le délai de prévenance.",
+      "description": "Responsable d'un site ; seul celui qui est rattaché au site Nord même clôt les accès et règle le délai de prévenance ; suit les demandes de matériel de sa structure et de celles qui en dépendent.",
       "includes": [
         "acces:responsable-nord",
-        "acces:demandeur-nord"
+        "acces:demandeur-nord",
+        "acces:responsable-materiel"
       ]
     },
     "administrateur": {
       "name": "administrateur",
       "label": "Administrateur",
-      "description": "Administre l'organigramme et le rattachement des agents ; voit toutes les demandes d'accès.",
+      "description": "Administre l'organigramme et le rattachement des agents ; voit toutes les demandes d'accès et de matériel.",
       "includes": [
         "acces:superviseur",
-        "rh-socle:administrateur"
+        "rh-socle:administrateur",
+        "acces:controleur-materiel"
+      ]
+    },
+    "gestionnaire-moyens": {
+      "name": "gestionnaire-moyens",
+      "label": "Gestionnaire des moyens",
+      "description": "Gestionnaire des moyens d'un site : accorde les demandes de matériel du site et tient ses équipements.",
+      "includes": [
+        "acces:gestionnaire-materiel"
+      ]
+    },
+    "correspondant-moyens": {
+      "name": "correspondant-moyens",
+      "label": "Correspondant des moyens",
+      "description": "Suit les demandes de matériel des agents rattachés à sa structure même.",
+      "includes": [
+        "acces:correspondant-materiel"
       ]
     }
   },
@@ -104,6 +124,27 @@
           "category": "Accès aux locaux",
           "screen": "acces:demandes-a-valider",
           "feature": "acces:valider-acces"
+        }
+      ]
+    },
+    {
+      "group": "Moyens",
+      "items": [
+        {
+          "id": "acces:demandes-materiel",
+          "label": "Demandes de matériel",
+          "icon": "file",
+          "category": "Moyens",
+          "screen": "acces:materiel-list",
+          "feature": "acces:demander-materiel"
+        },
+        {
+          "id": "acces:equipements",
+          "label": "Équipements",
+          "icon": "box",
+          "category": "Moyens",
+          "screen": "acces:equipement-list",
+          "feature": "acces:gerer-equipements"
         }
       ]
     },
@@ -167,6 +208,40 @@
         {
           "code": "CLOSE",
           "label": "Close"
+        }
+      ]
+    },
+    "acces:StatutDemandeMateriel": {
+      "label": "Statut d'une demande de matériel",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "ACCORDEE",
+          "label": "Accordée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        }
+      ]
+    },
+    "acces:StatutEquipement": {
+      "label": "Statut d'un équipement",
+      "values": [
+        {
+          "code": "EN_SERVICE",
+          "label": "En service"
+        },
+        {
+          "code": "EN_TRANSFERT",
+          "label": "En transfert"
         }
       ]
     },
@@ -270,6 +345,205 @@
       "workflows": [
         "acces:demander-acces/workflow"
       ]
+    },
+    "acces:Equipement": {
+      "module": "acces",
+      "name": "Equipement",
+      "label": {
+        "singular": "Équipement",
+        "plural": "Équipements"
+      },
+      "description": "Un équipement d'une structure (site ou antenne), cloisonné par sa structure : relation directe, que la création renseigne d'office avec la structure de l'utilisateur.",
+      "display": "libelle",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false,
+        "dataScope": [
+          "structure"
+        ]
+      },
+      "members": {
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 120
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "EN_SERVICE",
+          "enum": "acces:StatutEquipement",
+          "state": true
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": [
+        "acces:gerer-equipements/workflow"
+      ]
+    },
+    "acces:DemandeMateriel": {
+      "module": "acces",
+      "name": "DemandeMateriel",
+      "label": {
+        "singular": "Demande de matériel",
+        "plural": "Demandes de matériel"
+      },
+      "description": "Une demande de matériel d'un agent, offerte sur chaque site et accordée par le gestionnaire des moyens de son site ; cloisonnée par la structure du demandeur, que suit l'historique quand il change de rattachement.",
+      "display": "objet",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false,
+        "dataScope": [
+          "demandeur",
+          "structure"
+        ]
+      },
+      "members": {
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "quantite",
+          "label": "Quantité",
+          "required": true,
+          "default": 1,
+          "min": 1
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "acces:StatutDemandeMateriel",
+          "state": true
+        },
+        "demandeur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "demandeur",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "equipement": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "acces:Equipement",
+          "name": "equipement",
+          "label": "Équipement à remplacer"
+        },
+        "equipementsConcernes": {
+          "kind": "relation",
+          "relation": "manyToMany",
+          "target": "acces:Equipement",
+          "name": "equipementsConcernes",
+          "label": "Équipements concernés"
+        },
+        "lignes": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "acces:LigneMateriel",
+          "name": "lignes",
+          "label": "Lignes",
+          "composition": true,
+          "inverse": "demande"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": [
+        "acces:demander-materiel/workflow"
+      ]
+    },
+    "acces:LigneMateriel": {
+      "module": "acces",
+      "name": "LigneMateriel",
+      "label": {
+        "singular": "Ligne de matériel",
+        "plural": "Lignes de matériel"
+      },
+      "description": "Une ligne d'une demande de matériel, cloisonnée d'office comme sa demande.",
+      "display": "designation",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false,
+        "dataScope": [
+          "demande",
+          "demandeur",
+          "structure"
+        ]
+      },
+      "members": {
+        "designation": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "designation",
+          "label": "Désignation",
+          "required": true,
+          "maxLength": 120
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "quantite",
+          "label": "Quantité",
+          "required": true,
+          "min": 1
+        },
+        "demande": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "acces:DemandeMateriel",
+          "name": "demande",
+          "label": "Demande",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
     },
     "rh-socle:Structure": {
       "module": "rh-socle",
@@ -485,6 +759,33 @@
         "role": "acces:responsable-nord"
       }
     },
+    "acces:mesDemandesMateriel": {
+      "module": "acces",
+      "name": "mesDemandesMateriel",
+      "feature": "acces:demander-materiel",
+      "usage": "filter",
+      "entity": "acces:DemandeMateriel",
+      "label": "Mes demandes de matériel",
+      "kind": "call",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "acces:responsablesDesMoyens": {
+      "module": "acces",
+      "name": "responsablesDesMoyens",
+      "feature": "acces:demander-materiel",
+      "usage": "approver",
+      "entity": null,
+      "label": "Responsables des moyens de la structure",
+      "description": "Les porteurs du rôle responsable-materiel dont la portée couvre la demande (roleMembers réduit par la portée) : le responsable de la structure du demandeur ou d'une structure dont elle dépend.",
+      "kind": "call",
+      "rule": "roleMembers",
+      "with": {
+        "role": "acces:responsable-materiel"
+      }
+    },
     "rh-socle:managerOf": {
       "module": "rh-socle",
       "name": "managerOf",
@@ -631,6 +932,149 @@
         }
       }
     },
+    "acces:demandeur-materiel": {
+      "module": "acces",
+      "name": "demandeur-materiel",
+      "label": "Demandeur de matériel",
+      "description": "Agent de tout site : demande du matériel pour lui-même et choisit parmi les équipements de son site.",
+      "scope": {
+        "level": "SITE"
+      },
+      "features": [
+        "acces:demander-materiel",
+        "acces:gerer-equipements"
+      ],
+      "entities": {
+        "acces:DemandeMateriel": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": {
+            "rule": "acces:mesDemandesMateriel",
+            "with": {}
+          }
+        },
+        "acces:Equipement": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "acces:gestionnaire-materiel": {
+      "module": "acces",
+      "name": "gestionnaire-materiel",
+      "label": "Gestionnaire des moyens du site",
+      "description": "Accorde ou refuse les demandes de matériel de son site et tient les équipements du site.",
+      "scope": {
+        "level": "SITE"
+      },
+      "features": [
+        "acces:demander-materiel",
+        "acces:gerer-equipements"
+      ],
+      "entities": {
+        "acces:DemandeMateriel": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "acces:Equipement": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "acces:responsable-materiel": {
+      "module": "acces",
+      "name": "responsable-materiel",
+      "label": "Responsable des moyens d'une structure",
+      "description": "Suit les demandes de matériel de sa structure et des structures qui en dépendent ; prévenu d'un refus.",
+      "scope": "descendants",
+      "features": [
+        "acces:demander-materiel",
+        "acces:gerer-equipements"
+      ],
+      "entities": {
+        "acces:DemandeMateriel": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "acces:Equipement": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "acces:correspondant-materiel": {
+      "module": "acces",
+      "name": "correspondant-materiel",
+      "label": "Correspondant des moyens",
+      "description": "Suit les seules demandes de matériel des agents rattachés à sa structure même, sans celles des structures qui en dépendent.",
+      "scope": "structure",
+      "features": [
+        "acces:demander-materiel"
+      ],
+      "entities": {
+        "acces:DemandeMateriel": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "acces:controleur-materiel": {
+      "module": "acces",
+      "name": "controleur-materiel",
+      "label": "Contrôleur des moyens",
+      "description": "Rôle transverse : voit toutes les demandes de matériel et tous les équipements ; reçoit les demandes restées sans gestionnaire.",
+      "scope": "all",
+      "features": [
+        "acces:demander-materiel",
+        "acces:gerer-equipements"
+      ],
+      "entities": {
+        "acces:DemandeMateriel": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "acces:Equipement": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
     "rh-socle:lecteur": {
       "module": "rh-socle",
       "name": "lecteur",
@@ -766,6 +1210,49 @@
       "description": "Le responsable du site Nord, rattaché au site même, reçoit les demandes d'accès que le chef sécurité laisse sans décision plus de trois jours (escalade par la règle responsablesDuSite) et l'avis de chaque refus.",
       "screens": [],
       "menu": [],
+      "api": []
+    },
+    "acces:demander-materiel": {
+      "module": "acces",
+      "name": "demander-materiel",
+      "label": "Demander du matériel",
+      "description": "Formulaire offert sur chaque site : un agent demande du matériel ; le gestionnaire des moyens de son site, et lui seul, l'accorde ou la refuse ; les responsables suivent les demandes de leur structure et de celles qui en dépendent.",
+      "screens": [
+        "acces:materiel-assistant",
+        "acces:materiel-detail",
+        "acces:materiel-list"
+      ],
+      "menu": [
+        {
+          "id": "acces:demandes-materiel",
+          "label": "Demandes de matériel",
+          "icon": "file",
+          "category": "Moyens",
+          "screen": "acces:materiel-list",
+          "feature": "acces:demander-materiel"
+        }
+      ],
+      "api": []
+    },
+    "acces:gerer-equipements": {
+      "module": "acces",
+      "name": "gerer-equipements",
+      "label": "Gérer les équipements",
+      "description": "Le gestionnaire des moyens tient les équipements de son site ; un équipement appartient à une structure, renseignée d'office avec celle de qui le crée, et s'expédie à la structure de tutelle tant qu'elle reste dans le site.",
+      "screens": [
+        "acces:equipement-detail",
+        "acces:equipement-list"
+      ],
+      "menu": [
+        {
+          "id": "acces:equipements",
+          "label": "Équipements",
+          "icon": "box",
+          "category": "Moyens",
+          "screen": "acces:equipement-list",
+          "feature": "acces:gerer-equipements"
+        }
+      ],
       "api": []
     },
     "rh-socle:consulter-agents": {
@@ -1046,6 +1533,449 @@
         }
       ]
     },
+    "acces:materiel-assistant": {
+      "module": "acces",
+      "feature": "acces:demander-materiel",
+      "id": "materiel-assistant",
+      "title": "Nouvelle demande de matériel",
+      "template": "wizard",
+      "entity": "acces:DemandeMateriel",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Moyens",
+              "Demandes de matériel",
+              "Nouvelle demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Nouvelle demande de matériel",
+            "subtitle": "Le besoin, les lignes, puis l'envoi au gestionnaire des moyens du site"
+          }
+        },
+        {
+          "wizard": {
+            "label": "Nouvelle demande de matériel",
+            "content": [
+              {
+                "step": {
+                  "label": "Besoin",
+                  "content": [
+                    {
+                      "field": {
+                        "bind": "objet"
+                      }
+                    },
+                    {
+                      "row": {
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "quantite"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "equipement"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "step": {
+                  "label": "Lignes",
+                  "content": [
+                    {
+                      "table": {
+                        "relation": "lignes",
+                        "bind": [
+                          "designation",
+                          "quantite"
+                        ],
+                        "empty": "Ajoutez au moins une ligne"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "step": {
+                  "label": "Récapitulatif",
+                  "content": [
+                    {
+                      "columns": {
+                        "cols": 2,
+                        "content": [
+                          {
+                            "field": {
+                              "bind": "objet"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "quantite"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "equipement"
+                            }
+                          },
+                          {
+                            "field": {
+                              "bind": "demandeur"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "slots": {
+              "actions": [
+                {
+                  "button": {
+                    "ghost": true,
+                    "content": "Abandonner",
+                    "operation": "cancel"
+                  }
+                },
+                {
+                  "button": {
+                    "content": "Enregistrer en brouillon",
+                    "operation": "save"
+                  }
+                },
+                {
+                  "button": {
+                    "primary": true,
+                    "content": "Soumettre la demande",
+                    "transition": "soumettre"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "acces:materiel-detail": {
+      "module": "acces",
+      "feature": "acces:demander-materiel",
+      "id": "materiel-detail",
+      "title": "Demande de matériel",
+      "template": "form",
+      "entity": "acces:DemandeMateriel",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Moyens",
+              "Demandes de matériel",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande de matériel",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "objet"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "quantite"
+                }
+              },
+              {
+                "field": {
+                  "bind": "demandeur"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "equipement"
+                }
+              },
+              {
+                "field": {
+                  "bind": "equipementsConcernes"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "relation": "lignes",
+            "bind": [
+              "designation",
+              "quantite"
+            ],
+            "empty": "Aucune ligne"
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              },
+              {
+                "button": {
+                  "content": "Accorder",
+                  "transition": "accorder"
+                }
+              },
+              {
+                "button": {
+                  "content": "Refuser",
+                  "transition": "refuser"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "acces:materiel-list": {
+      "module": "acces",
+      "feature": "acces:demander-materiel",
+      "id": "materiel-list",
+      "title": "Demandes de matériel",
+      "template": "list",
+      "entity": "acces:DemandeMateriel",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Moyens",
+              "Demandes de matériel"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes de matériel",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle demande",
+                  "operation": "create",
+                  "screen": "acces:materiel-assistant"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "quantite",
+              "equipement",
+              "demandeur",
+              "statut"
+            ],
+            "sort": [
+              "objet"
+            ],
+            "search": [
+              "objet"
+            ],
+            "filters": [
+              "statut"
+            ],
+            "screen": "acces:materiel-detail",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        }
+      ]
+    },
+    "acces:equipement-detail": {
+      "module": "acces",
+      "feature": "acces:gerer-equipements",
+      "id": "equipement-detail",
+      "title": "Équipement",
+      "template": "form",
+      "entity": "acces:Equipement",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Moyens",
+              "Équipements",
+              "Équipement"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Équipement",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "libelle"
+                }
+              },
+              {
+                "field": {
+                  "bind": "structure"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "content": "Expédier",
+                  "transition": "expedier"
+                }
+              },
+              {
+                "button": {
+                  "content": "Réceptionner",
+                  "transition": "receptionner"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "acces:equipement-list": {
+      "module": "acces",
+      "feature": "acces:gerer-equipements",
+      "id": "equipement-list",
+      "title": "Équipements",
+      "template": "list",
+      "entity": "acces:Equipement",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Moyens",
+              "Équipements"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Équipements",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvel équipement",
+                  "operation": "create",
+                  "screen": "acces:equipement-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "libelle",
+              "structure",
+              "statut"
+            ],
+            "sort": [
+              "libelle"
+            ],
+            "search": [
+              "libelle"
+            ],
+            "filters": [
+              "statut"
+            ],
+            "screen": "acces:equipement-detail",
+            "paged": true,
+            "empty": "Aucun équipement"
+          }
+        }
+      ]
+    },
     "rh-socle:agent-list": {
       "module": "rh-socle",
       "feature": "rh-socle:consulter-agents",
@@ -1238,6 +2168,160 @@
           ]
         }
       }
+    },
+    {
+      "id": "acces:demander-materiel/workflow",
+      "module": "acces",
+      "feature": "acces:demander-materiel",
+      "label": "Cycle de vie d'une demande de matériel",
+      "entity": "acces:DemandeMateriel",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "ACCORDEE",
+        "REFUSEE"
+      ],
+      "editableStates": [
+        "BROUILLON"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "roles": [
+            "acces:demandeur-materiel"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "accorder",
+          "label": "Accorder",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "ACCORDEE",
+          "roles": [],
+          "requires": [],
+          "approval": "accord",
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "acces:materiel-accorde"
+              }
+            }
+          ]
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REFUSEE",
+          "roles": [
+            "acces:gestionnaire-materiel"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "role": "acces:responsable-materiel"
+                },
+                "template": "acces:materiel-refuse"
+              }
+            }
+          ]
+        }
+      ],
+      "approvals": {
+        "accord": {
+          "id": "accord",
+          "label": "Accord du gestionnaire des moyens du site",
+          "mode": "sequential",
+          "quorum": "all",
+          "onReject": "refuser",
+          "onNoApprover": "block",
+          "allowSelfApproval": false,
+          "steps": [
+            {
+              "label": "Gestionnaire des moyens du site du demandeur",
+              "approver": {
+                "role": "acces:gestionnaire-materiel"
+              },
+              "timeout": "P5D",
+              "onTimeout": "escalate",
+              "escalateTo": {
+                "rule": "acces:responsablesDesMoyens",
+                "with": {}
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "acces:gerer-equipements/workflow",
+      "module": "acces",
+      "feature": "acces:gerer-equipements",
+      "label": "Cycle de vie d'un équipement",
+      "entity": "acces:Equipement",
+      "stateField": "statut",
+      "initial": "EN_SERVICE",
+      "final": [],
+      "editableStates": [
+        "EN_SERVICE"
+      ],
+      "transitions": [
+        {
+          "id": "expedier",
+          "label": "Expédier à la structure de tutelle",
+          "from": [
+            "EN_SERVICE"
+          ],
+          "to": "EN_TRANSFERT",
+          "roles": [
+            "acces:gestionnaire-materiel"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": [
+            {
+              "set": {
+                "field": "structure",
+                "value": {
+                  "var": "structure.parent"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "receptionner",
+          "label": "Réceptionner",
+          "from": [
+            "EN_TRANSFERT"
+          ],
+          "to": "EN_SERVICE",
+          "roles": [
+            "acces:gestionnaire-materiel"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        }
+      ],
+      "approvals": {}
     }
   ],
   "events": {
@@ -1335,6 +2419,32 @@
       "subject": "Une demande d'accès du {{dateAcces}} est refusée",
       "body": "{{objet}}",
       "screen": "acces:demande-detail"
+    },
+    "acces:materiel-accorde": {
+      "module": "acces",
+      "id": "materiel-accorde",
+      "label": "Matériel accordé",
+      "entity": "acces:DemandeMateriel",
+      "event": null,
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande de matériel est accordée",
+      "body": "{{objet}}",
+      "screen": "acces:materiel-detail"
+    },
+    "acces:materiel-refuse": {
+      "module": "acces",
+      "id": "materiel-refuse",
+      "label": "Matériel refusé",
+      "entity": "acces:DemandeMateriel",
+      "event": null,
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Une demande de matériel de votre structure est refusée",
+      "body": "{{objet}}",
+      "screen": "acces:materiel-detail"
     }
   },
   "elements": [],

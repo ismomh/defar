@@ -422,7 +422,10 @@ final class Evenements {
 
     private void executer(Abonnement abonnement, Map<String, Object> r, Evenement ev) {
         if (r.get("notify") instanceof Map<?, ?> notify) {
-            for (String login : notifications.destinataires(notify.get("to"), ev.charge(), Session.SYSTEME)) {
+            // Enregistrement de référence de la désignation (décision 9c) : celui de l'événement.
+            Entite entite = ev.entite() == null || ev.enregistrement() == null ? null : moteur.modele().entites().get(ev.entite());
+            Map<String, Object> reference = entite == null ? null : moteur.magasin().lire(entite, ev.enregistrement());
+            for (String login : notifications.destinataires(notify.get("to"), ev.charge(), Session.SYSTEME, entite, reference)) {
                 notifications.notifier(login, (String) notify.get("template"), ev.charge(), ev.entite(), ev.enregistrement(), Map.of());
             }
         } else if (r.get("create") instanceof Map<?, ?> create) {

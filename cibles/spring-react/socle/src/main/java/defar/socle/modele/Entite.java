@@ -32,8 +32,20 @@ public record Entite(String ref, String module, String nom, String singulier, St
      * @param suppressionLogique un enregistrement supprimé est marqué, pas effacé
      * @param verrouOptimiste   la version reçue doit être la version courante
      * @param historique        historisation des modifications (différée)
+     * @param cloisonnement     chemin de cloisonnement ({@code behaviors.dataScope}, capacité {@code dataScope/1} :
+     *                          relations vers-un jusqu'à l'entité des structures, enfant de composition compris), ou
+     *                          {@code null} pour une entité non cloisonnée (docs/conception-cloisonnement.md, décision 6)
      */
-    public record Comportements(boolean audit, boolean suppressionLogique, boolean verrouOptimiste, boolean historique) {
+    public record Comportements(boolean audit, boolean suppressionLogique, boolean verrouOptimiste, boolean historique, List<String> cloisonnement) {
+
+        public Comportements(boolean audit, boolean suppressionLogique, boolean verrouOptimiste, boolean historique) {
+            this(audit, suppressionLogique, verrouOptimiste, historique, null);
+        }
+    }
+
+    /** Chemin de cloisonnement de l'entité ({@code behaviors.dataScope}), ou {@code null} si elle n'est pas cloisonnée. */
+    public List<String> cloisonnement() {
+        return comportements.cloisonnement();
     }
 
     /** Membre de ce nom, ou {@code null}. */

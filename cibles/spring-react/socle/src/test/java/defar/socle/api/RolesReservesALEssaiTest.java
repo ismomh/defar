@@ -22,7 +22,9 @@ import defar.socle.modele.Modeles;
 /**
  * Rôles réservés à une structure et écriture de l'organisation, par l'API (docs/conception-cloisonnement.md,
  * décisions 5 et 8 ; docs/execution.md, « Rôles réservés à une structure ») : projet d'épreuve du cloisonnement,
- * mêmes attendus que le moteur de référence (scénarios et famille de contrôles {@code portee}).
+ * mêmes attendus que le moteur de référence (scénarios et famille de contrôles {@code portee}). Depuis l'étape 5, le
+ * modèle embarqué est celui de l'étape 4 : les rôles à portée des demandes de matériel (sans {@code for}) figurent
+ * aussi dans la session ; le cloisonnement des données se teste dans {@link CloisonnementALEssaiTest}.
  */
 class RolesReservesALEssaiTest {
 
@@ -68,13 +70,13 @@ class RolesReservesALEssaiTest {
 
     @Test
     void unRoleReserveNeVautQuePourLesPersonnesRattachees() {
-        assertEquals(new TreeSet<>(List.of("acces:demandeur-nord")), rolesDe("lea"), "antenne du site Nord : includeDescendants");
+        assertEquals(new TreeSet<>(List.of("acces:demandeur-materiel", "acces:demandeur-nord")), rolesDe("lea"), "antenne du site Nord : includeDescendants");
         assertEquals(new TreeSet<>(List.of("acces:chef-securite-nord")), rolesDe("hugo"));
-        assertEquals(new TreeSet<>(List.of("acces:demandeur-nord", "acces:responsable-nord")), rolesDe("ines"), "rattachée au site Nord même");
-        assertEquals(new TreeSet<>(List.of("acces:demandeur-nord")), rolesDe("marc"), "responsable-nord sans includeDescendants : pas pour une antenne");
-        assertEquals(new TreeSet<>(), rolesDe("paul"));
+        assertEquals(new TreeSet<>(List.of("acces:demandeur-nord", "acces:responsable-materiel", "acces:responsable-nord")), rolesDe("ines"), "rattachée au site Nord même");
+        assertEquals(new TreeSet<>(List.of("acces:demandeur-nord", "acces:responsable-materiel")), rolesDe("marc"), "responsable-nord sans includeDescendants : pas pour une antenne");
+        assertEquals(new TreeSet<>(List.of("acces:demandeur-materiel")), rolesDe("paul"));
         assertEquals(new TreeSet<>(), rolesDe("sophie"));
-        assertEquals(new TreeSet<>(List.of("acces:superviseur", "rh-socle:administrateur")), rolesDe("nora"), "rôles sans for");
+        assertEquals(new TreeSet<>(List.of("acces:controleur-materiel", "acces:superviseur", "rh-socle:administrateur")), rolesDe("nora"), "rôles sans for");
         // Mêmes rôles pour les fonctionnalités et les droits : Paul n'a pas le formulaire, Sophie ne lit pas les demandes.
         assertEquals(403, socle.lire(DEMANDES, "paul").statut());
         assertEquals(403, socle.appeler("GET", "/api/services/acces/demandes-soumises", "sophie", null).statut());
@@ -111,7 +113,7 @@ class RolesReservesALEssaiTest {
         // Déplacer une structure vaut aussi : l'antenne logistique rattachée au site Sud, Léa perd le formulaire.
         Reponse deplacee = modifier(STRUCTURES, id(STRUCTURES, "code", "ANT-LOG-N"), "nora", "parent", id(STRUCTURES, "code", "SITE-SUD"));
         assertEquals(200, deplacee.statut(), () -> Json.ecrire(deplacee.corps()));
-        assertEquals(new TreeSet<>(), rolesDe("lea"));
+        assertEquals(new TreeSet<>(List.of("acces:demandeur-materiel")), rolesDe("lea"));
     }
 
     @Test
@@ -132,7 +134,7 @@ class RolesReservesALEssaiTest {
         assertEquals("forbidden", valeur(sien, "code"));
         Reponse pris = modifier(AGENTS, id(AGENTS, "matricule", "N103"), "rita", "matricule", "S203");
         assertEquals(403, pris.statut(), () -> Json.ecrire(pris.corps()));
-        assertEquals(new TreeSet<>(List.of("acces:superviseur", "rh-socle:administrateur")), rolesDe("rita"));
+        assertEquals(new TreeSet<>(List.of("acces:controleur-materiel", "acces:responsable-materiel", "acces:superviseur", "rh-socle:administrateur")), rolesDe("rita"));
         // Le matricule d'une autre fiche, sans le sien, reste modifiable par un rôle transverse qui l'écrit.
         Reponse autre = modifier(AGENTS, id(AGENTS, "matricule", "S201"), "nora", "matricule", "S201-B");
         assertEquals(200, autre.statut(), () -> Json.ecrire(autre.corps()));
@@ -148,7 +150,7 @@ class RolesReservesALEssaiTest {
         assertEquals(403, deplacee.statut(), () -> Json.ecrire(deplacee.corps()));
         assertEquals(403, modifier(STRUCTURES, nord, "rita", "code", "NORD-ANCIEN").statut(), "structure que désigne un for qu'elle porte");
         assertEquals(403, modifier(STRUCTURES, sud, "rita", "code", "SITE-NORD").statut(), "structure de son rattachement");
-        assertEquals(new TreeSet<>(List.of("acces:superviseur", "rh-socle:administrateur")), rolesDe("rita"));
+        assertEquals(new TreeSet<>(List.of("acces:controleur-materiel", "acces:responsable-materiel", "acces:superviseur", "rh-socle:administrateur")), rolesDe("rita"));
         assertEquals(403, modifier(STRUCTURES, id(STRUCTURES, "code", "DG"), "nora", "code", "DG-ANCIENNE").statut(), "Nora, rattachée à la DG");
         // Une structure qui n'est pas des siennes se déplace toujours.
         Reponse libre = modifier(STRUCTURES, id(STRUCTURES, "code", "ANT-SEC-S"), "rita", "parent", nord);
@@ -197,7 +199,7 @@ class RolesReservesALEssaiTest {
                 "le rôle acces:chef-securite-nord est réservé à la structure « SITE-NORD », absente des données : le rôle ne vaut pour personne",
                 "le rôle acces:responsable-nord est réservé à la structure « SITE-NORD », absente des données : le rôle ne vaut pour personne"),
                 socle.moteur.avertissementsDeDemarrage());
-        assertEquals(new TreeSet<>(), rolesDe("lea"));
+        assertEquals(new TreeSet<>(List.of("acces:demandeur-materiel")), rolesDe("lea"));
         assertEquals(List.of(), socle.moteur.membresDuRole("acces:chef-securite-nord"));
     }
 }

@@ -229,7 +229,9 @@ export function destinataires(moteur, to, donnees, session = moteur.SYSTEME, ref
   // de l'événement, ou celui de la vue (notify d'un circuit).
   const ref = reference !== undefined ? reference : donnees?.[ENTITE] ? { ref: donnees[ENTITE], enr: donnees } : null;
   if (estObjet(to) && Object.keys(to).length === 1 && typeof to.role === 'string') return moteur.membresDuRole(to.role, ref);
-  const valeur = moteur.evaluer(to, donnees, session);
+  // Expression (roleMembers, directement ou par une règle) : même enregistrement de référence, que les données
+  // évaluées (la charge utile d'un événement) ne portent pas ; sans enregistrement, pas de réduction.
+  const valeur = moteur.avecReferenceDeDesignation(ref, () => moteur.evaluer(to, donnees, session));
   return [...new Set([].concat(valeur ?? []).map((v) => moteur.loginDe(v)).filter(Boolean))];
 }
 

@@ -280,7 +280,19 @@ ${carteCapacites(p)}`);
 ${lignes.join('\n')}
 </wf-table>
 <p class="studio-petit">Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit).${p.differees ? ` ${pluriel(p.differees, 'notion acceptée sans effet', 'notions acceptées sans effet')} dans l'application de référence : voir les informations du validateur.` : ''}</p>
-</section>`;
+${porteesSansEffet(p)}</section>`;
+  }
+
+  /**
+   * Portées sans effet (relevé du validateur, cloisonnement par structure) : un rôle qui a une portée sans lire,
+   * écrire ni être désigné sur aucune entité cloisonnée ; elle demande pourtant dataScope/1 à la cible.
+   */
+  function porteesSansEffet(p) {
+    const liste = p.porteesSansEffet ?? [];
+    if (!liste.length) return '';
+    const texte = (x) => (typeof x.scope === 'object' && x.scope ? `niveau ${x.scope.level}` : String(x.scope));
+    return `<wf-alert variant="info" title="${echapper(pluriel(liste.length, 'portée sans effet', 'portées sans effet'))}" data-portees-sans-effet>${echapper(liste.map((x) => `rôle ${x.role} (${texte(x)})`).join(', '))} : aucune entité cloisonnée n'est lue, écrite ni désignée par ${liste.length > 1 ? 'ces rôles' : 'ce rôle'}, mais une portée demande quand même la capacité d'exécution dataScope/1 à la cible. Retirez-la (definirPortee, portée null) si elle n'a pas lieu d'être.</wf-alert>
+`;
   }
 
   function badgesAbreges(x) {
@@ -677,9 +689,25 @@ ${lignes.join('\n')}
   };
   const COLONNES_DROITS = [['acces', 'Accès'], ['operations', 'Opérations'], ['filtre', 'Données visibles'], ['masques', 'Attributs masqués'], ['exceptions', 'Autres exceptions']];
 
+  /**
+   * Cloisonnement (docs/conception-cloisonnement.md, section 9) : badge « réservé à … » du rôle et case « Portée »,
+   * présents seulement quand un rôle du module porte une portée ou une condition de rattachement (m.avecPortee).
+   */
+  const badgeReserve = (l) => {
+    const r = l.reserve;
+    if (!r || (!r.apres && !r.avant)) return '';
+    if (!r.apres) return ` <wf-badge variant="error">${cellule(`plus ${r.avant}`)}</wf-badge>`;
+    return ` <wf-badge variant="${r.marque ? 'warning' : 'info'}">${cellule(r.apres)}</wf-badge>`;
+  };
+  const casePortee = (l) => {
+    const p = l.portee;
+    if (!p.marque) return cellule(p.apres ?? p.avant ?? '—');
+    return `<span class="studio-case-changee"><strong>${cellule(p.apres ?? 'aucune')}</strong> <wf-badge variant="warning">modifié</wf-badge> <span class="studio-petit">avant : ${cellule(p.avant ?? 'aucune')}</span></span>`;
+  };
+
   function matriceFonctionnalites(m) {
-    const colonnes = ['Rôle', ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)];
-    const lignes = m.lignes.map((l) => `    ${caseRole(l, { renomme: true })} | ${l.cases.map((c) => (c.marque
+    const colonnes = ['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)];
+    const lignes = m.lignes.map((l) => `    ${caseRole(l, { renomme: true })}${m.avecPortee ? `${badgeReserve(l)} | ${casePortee(l)}` : ''} | ${l.cases.map((c) => (c.marque
       ? `<span class="studio-case-changee"><strong>${c.apres ? 'Oui' : 'Non'}</strong> <wf-badge variant="${c.marque === 'accorde' ? 'success' : 'error'}">${c.marque === 'accorde' ? 'accordé' : 'retiré'}</wf-badge></span>`
       : (c.apres ? 'Oui' : '—'))).join(' | ')}`);
     return `<wf-heading level="3" title="Rôles et fonctionnalités" subtitle="Qui accède à quoi (roles.json)"></wf-heading>

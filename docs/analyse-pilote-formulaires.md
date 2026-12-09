@@ -48,7 +48,7 @@ Décision du 8 décembre 2026 : les recommandations 2 à 18 sont retenues ; la d
                         "for": { "structure": "SITE-NORD", "scope": "descendants" } }
     ```
 
-    Raison : l'accès reste dans `roles.json` et le site dans le modèle, qu'un rôle par site tenu par le fournisseur d'identité en sortirait. Limite : `SITE-NORD` est une clé de donnée, vérifiable seulement contre les données de référence.
+    Raison : l'accès reste dans `roles.json` et le site dans le modèle, qu'un rôle par site tenu par le fournisseur d'identité en sortirait. Limite : `SITE-NORD` est une clé de donnée, vérifiable seulement contre les données de référence. *Amendé et réalisé le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloisonnement.md), décision 8, étapes 2 et 3) : la clé `scope` de `for`, homonyme de la portée d'un rôle, devient `includeDescendants` (`"for": { "structure": "SITE-NORD", "includeDescendants": true }`), qui vaut `false` si elle est omise (défaut à confirmer) ; la clé est contrôlée contre le jeu d'essai (`structure-inconnue`), puis à chaque démarrage.*
 13. **Affectations explicites « tel rôle sur telle structure »** (point 1 du chantier 4). Recommandation : ne rien trancher ici et laisser la question à la conception du 4 ; la décision 12 repose sur le rattachement de l'utilisateur, l'option légère.
     Raison : le pilote n'a pas besoin de plus, et les affectations explicites sont « plus justes et plus lourdes ».
 14. **Pilote en deux temps** (avance une partie du rang 8). Recommandation : oui.
@@ -56,7 +56,7 @@ Décision du 8 décembre 2026 : les recommandations 2 à 18 sont retenues ; la d
     - **F3 sur plusieurs sites**, après le chantier 4.
     - **Temps 2**, après le chantier 2 : documents et signatures.
 
-    L'ordre validé 5 puis 4 est gardé : il ne retarde que F3 sur plusieurs sites, de la durée du 5, qui est petit.
+    L'ordre validé 5 puis 4 est gardé : il ne retarde que F3 sur plusieurs sites, de la durée du 5, qui est petit. *Tranché par la décision 13 de [`conception-cloisonnement.md`](conception-cloisonnement.md) : les étapes 1 à 3 (organisation et `for`) ne dépendaient pas du 5, les étapes 4 à 6 (`dataScope`) l'ont suivi ; le 5 et le 4 sont réalisés (8 et 9 décembre 2026).*
     Raison : la mesure clé (le troisième formulaire coûte-t-il moins que le premier ?) ne dépend pas du document, et les manques se découvrent plus tôt.
 15. **Un approbateur sans rôle sur l'entité lit l'enregistrement, mais ne télécharge pas ses pièces jointes** (constat 10 ter). Recommandation : corriger le code pour suivre la doc, dans les deux moteurs.
     Raison : un chef qui valide doit ouvrir le justificatif. La correction touche `moteur/Lecture.java` et `moteur.js`, que l'étape 6 ne modifie pas aujourd'hui ; elle se fait quand même à une frontière d'étape, par prudence.

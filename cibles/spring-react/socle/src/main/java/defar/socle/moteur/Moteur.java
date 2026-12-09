@@ -83,6 +83,15 @@ public final class Moteur {
     private volatile Instant horlogeFigee;
     /** Instant fixé pour le fil courant ({@link #aLInstant}), prioritaire sur les horloges. */
     private final ThreadLocal<Instant> instantDuFil = new ThreadLocal<>();
+    /**
+     * Enregistrement de référence d'une désignation en cours sur le fil ({@link #avecReferenceDeDesignation}) : la règle
+     * {@code roleMembers} le prend quand les données évaluées ne sont pas une vue (charge utile d'un événement).
+     */
+    private final ThreadLocal<ReferenceDeDesignation> referenceDeDesignation = new ThreadLocal<>();
+
+    /** Enregistrement de référence d'une désignation (décision 9c) : son entité et l'enregistrement. */
+    private record ReferenceDeDesignation(Entite entite, Map<String, Object> enregistrement) {
+    }
 
     private final Validation validation = new Validation(this);
     private final Ecriture ecriture = new Ecriture(this, validation);
@@ -92,6 +101,8 @@ public final class Moteur {
     private final ParametresApplicatifs parametres = new ParametresApplicatifs(this);
     /** Organisation en service : rôles réservés à une structure, garde de son écriture ({@code null} avant le constructeur). */
     private final Rattachements rattachements;
+    /** Cloisonnement des données par structure ({@code dataScope}, {@code scope}) ; inactif sans entité cloisonnée. */
+    private final Cloisonnement cloisonnement;
 
     /**
      * @param processus fabrique du workflow et des événements, qui reçoit le moteur (ils s'appellent l'un l'autre)
@@ -118,6 +129,7 @@ public final class Moteur {
             workflowsDe.computeIfAbsent((String) workflow.get("entity"), ref -> new ArrayList<>()).add(workflow);
         }
         this.rattachements = new Rattachements(this);
+        this.cloisonnement = new Cloisonnement(this);
         if (essai != null) {
             // Inscription seule : la session se calcule à la requête (les rôles réservés lisent les données).
             essai.personas().forEach(p -> annuaire.inscrire(new Annuaire.Personne(p.id(), p.login(), p.label(), p.roles())));
@@ -296,6 +308,41 @@ public final class Moteur {
      * triés ; pour un rôle réservé à une structure, seulement ceux pour qui il vaut.
      */
     public List<String> membresDuRole(String role) {
+        return membresDuRole(role, null, null);
+    }
+
+    /**
+     * Évalue {@code calcul} avec un enregistrement de référence de désignation (décision 9c ; {@code null} : aucun) :
+     * {@code roleMembers} le prend quand les données évaluées ne portent pas d'entité (destinataires d'un abonnement).
+     */
+    public <T> T avecReferenceDeDesignation(Entite entite, Map<String, Object> enr, Supplier<T> calcul) {
+        ReferenceDeDesignation precedente = referenceDeDesignation.get();
+        referenceDeDesignation.set(entite == null || enr == null ? null : new ReferenceDeDesignation(entite, enr));
+        try {
+            return calcul.get();
+        } finally {
+            referenceDeDesignation.set(precedente);
+        }
+    }
+
+    /**
+     * Porteurs d'un rôle désignés par rapport à un enregistrement de référence (décision 9c : approbateurs et escalade
+     * d'un circuit, destinataires d'un {@code notify}, {@code roleMembers}) : si son entité est cloisonnée, seuls restent
+     * ceux dont la portée du rôle couvre sa structure ; sans enregistrement cloisonné, seul {@code for} réduit.
+     *
+     * @param entite entité de l'enregistrement de référence, ou {@code null}
+     * @param enr    l'enregistrement (du magasin, ou une vue), ou {@code null}
+     */
+    public List<String> membresDuRole(String role, Entite entite, Map<String, Object> enr) {
+        List<String> membres = porteursDuRole(role);
+        if (entite == null || enr == null || !cloisonnement.estCloisonnee(entite.ref())) {
+            return membres;
+        }
+        String structure = cloisonnement.structureDe(entite, enr);
+        return membres.stream().filter(login -> cloisonnement.ensemble(role, login).contient(structure)).toList();
+    }
+
+    private List<String> porteursDuRole(String role) {
         List<String> rolesApplicatifs = new ArrayList<>();
         modele.roles().forEach((nom, definition) -> {
             if (definition instanceof Map<?, ?> d && d.get("includes") instanceof List<?> inclus && inclus.contains(role)) {
@@ -313,6 +360,64 @@ public final class Moteur {
     /** Organisation en service (rôles réservés, garde de l'écriture de l'organisation). */
     Rattachements rattachements() {
         return rattachements;
+    }
+
+    /** Cloisonnement des données par structure. */
+    Cloisonnement cloisonnement() {
+        return cloisonnement;
+    }
+
+    /** Le modèle porte-t-il une entité cloisonnée ({@code dataScope}) ? */
+    public boolean avecCloisonnement() {
+        return cloisonnement.actif();
+    }
+
+    /** L'entité est-elle cloisonnée ({@code behaviors.dataScope}) ? */
+    public boolean estCloisonnee(String ref) {
+        return cloisonnement.estCloisonnee(ref);
+    }
+
+    /**
+     * La portée du rôle, pour la personne de la session, couvre-t-elle l'enregistrement (vrai si l'entité n'est pas
+     * cloisonnée, ou pour le système) ? Calculée sur un ensemble lu une fois par requête (décision 10).
+     */
+    public boolean couvre(Session session, String role, Entite entite, Map<String, Object> enr) {
+        return session.systeme() || cloisonnement.couvre(role, session.login(), entite, enr);
+    }
+
+    /**
+     * Cible d'une relation visible pour la session (décision 9, a et d) : si la session a un rôle sur l'entité cible,
+     * la cible doit lui être visible ({@link #acces}) ; sinon, sa structure doit être dans la portée d'un des rôles
+     * donnés (ceux qui écrivent la source, ou qui la lisent). Toujours vrai pour une cible non cloisonnée.
+     */
+    public boolean cibleVisible(Session session, Entite cible, Map<String, Object> enr, List<RoleSur> rolesSource) {
+        if (session.systeme() || !cloisonnement.estCloisonnee(cible.ref())) {
+            return true;
+        }
+        if (!rolesSur(session, cible.ref()).isEmpty()) {
+            return acces(session, cible, enr).visible();
+        }
+        String structure = cloisonnement.structureDe(cible, enr);
+        return rolesSource.stream().anyMatch(r -> cloisonnement.ensemble(r.role(), session.login()).contient(structure));
+    }
+
+    /**
+     * Une cible nouvelle d'une relation écrite par la session est-elle admise (décision 9a) ? Visible d'elle
+     * ({@link #cibleVisible}), avec pour rôles de la source ceux qui écrivent l'entité source, ou la racine de sa
+     * composition pour un enfant (que le moteur écrit au nom du système).
+     */
+    public boolean cibleAdmise(Session session, Entite source, Entite cible, Map<String, Object> enr) {
+        if (session.systeme() || !cloisonnement.estCloisonnee(cible.ref())) {
+            return true;
+        }
+        String racine = cloisonnement.racineDeComposition(source.ref());
+        List<RoleSur> ecrivains = rolesSur(session, racine).stream().filter(r -> r.droits().creer() || r.droits().modifier()).toList();
+        return cibleVisible(session, cible, enr, ecrivains);
+    }
+
+    /** Le chemin ({@code demande.motif}) traverse-t-il une relation vers une entité cloisonnée (décision 9b) ? */
+    public boolean traverseCloisonnement(String ref, String chemin) {
+        return cloisonnement.traverse(ref, chemin);
     }
 
     /** La structure, avec son parent, dépendrait-elle d'elle-même ? Voir {@link Rattachements#formeUneBoucle}. */
@@ -573,7 +678,13 @@ public final class Moteur {
                 if (ref.equals(REGLE_MEMBRES_DU_ROLE)) {
                     // L'enregistrement de chaque membre, à défaut son identifiant de connexion.
                     Application.Utilisateurs utilisateurs = modele.app().utilisateurs();
-                    yield membresDuRole((String) params.get("role")).stream().<Object>map(login -> {
+                    // Désignation réduite par la portée (décision 9c) : la vue de l'appel porte son entité.
+                    // À défaut, celui d'une désignation en cours (destinataires d'un abonnement : la charge utile n'a pas d'entité).
+                    Vue vueDeReference = donnees instanceof Vue vueDeLAppel ? vueDeLAppel : null;
+                    ReferenceDeDesignation enCours = referenceDeDesignation.get();
+                    Entite entiteDeReference = vueDeReference != null ? modele.entites().get(vueDeReference.entite()) : enCours == null ? null : enCours.entite();
+                    Map<String, Object> reference = vueDeReference != null ? vueDeReference : enCours == null ? null : enCours.enregistrement();
+                    yield membresDuRole((String) params.get("role"), entiteDeReference, reference).stream().<Object>map(login -> {
                         Map<String, Object> enr = enregistrementUtilisateur(login);
                         return enr == null ? login : vue(modele.entite(utilisateurs.entite()), enr, Session.SYSTEME);
                     }).toList();
@@ -845,7 +956,11 @@ public final class Moteur {
             return Acces.SYSTEME;
         }
         Vue vue = vue(entite, enr, session);
+        // Cloisonnement (décision 1) : la portée de chaque rôle se compose par un « et » avec son filtre.
+        boolean cloisonnee = cloisonnement.estCloisonnee(entite.ref());
+        String structure = cloisonnee ? cloisonnement.structureDe(entite, enr) : null;
         List<RoleSur> roles = rolesSur(session, entite.ref()).stream()
+                .filter(role -> !cloisonnee || cloisonnement.ensemble(role.role(), session.login()).contient(structure))
                 .filter(role -> satisfait(filtreDuRole(role.droits().filtre(), session), vue, session)).toList();
         return new Acces(roles, processus.estApprobateur(session, entite.ref(), (String) enr.get(Magasin.ID)), false);
     }
@@ -911,6 +1026,10 @@ public final class Moteur {
             }
             if (session.systeme()) {
                 continue;
+            }
+            // Au-delà d'une relation vers une entité cloisonnée, rien ne se lit (décision 9b).
+            if (cloisonnement.estCloisonnee(cible)) {
+                return new RefusDeChemin(jusque, nom, e.nom(), false);
             }
             List<RoleSur> roles = rolesSur(session, cible);
             Predicate<RoleSur> lit = r -> Acces.niveauDe(r.droits(), nom) != NiveauAcces.NONE;

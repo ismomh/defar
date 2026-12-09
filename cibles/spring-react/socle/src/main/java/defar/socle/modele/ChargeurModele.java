@@ -95,9 +95,12 @@ public final class ChargeurModele {
         } else if (!racine.a("organization")) {
             throw new ErreurModele("modèle résolu (" + origine + ") : la capacité organization/1 est requise, mais le modèle ne porte pas la rubrique « organization »");
         }
-        // Cloisonnement des données (décision 11, étape 4) : dataScope et scope sont refusés sans la capacité dataScope/1,
-        // y compris dans un modèle /1, au lieu d'être retirés en silence ; le socle ne l'exécute pas avant l'étape 5,
-        // un modèle /2 qui la requiert est donc refusé plus haut (capacité inconnue).
+        // Cloisonnement des données (décision 11) : dataScope et scope sont refusés sans la capacité dataScope/1, y compris
+        // dans un modèle /1, au lieu d'être retirés en silence ; dataScope/1 requiert organization/1 (étape 5 : le socle
+        // l'exécute).
+        if (capacites.contains("dataScope/1") && !avecOrganisation) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : la capacité dataScope/1 requiert organization/1");
+        }
         if (!capacites.contains("dataScope/1")) {
             List<String> cloisonnees = racine.tableBrute("entities").entrySet().stream()
                     .filter(e -> e.getValue() != null && e.getValue().get("behaviors") instanceof Map<?, ?> b && b.containsKey("dataScope"))
@@ -193,7 +196,8 @@ public final class ChargeurModele {
         return new Entite(ref, e.texte("module"), e.texte("name"), libelle.texte("singular"), libelle.texte("plural"),
                 e.texteOuNull("description"), e.texteOuNull("display"), e.texteOuNull("key"), e.booleen("referenceList"),
                 new Comportements(comportements.booleen("audit"), comportements.booleen("softDelete"),
-                        comportements.booleen("optimisticLock"), comportements.booleen("history")),
+                        comportements.booleen("optimisticLock"), comportements.booleen("history"),
+                        comportements.a("dataScope") ? cheminDeCloisonnement(comportements) : null),
                 e.table("members", ChargeurModele::membre), e.objetsBruts("constraints"), e.textes("validations"), e.textes("workflows"));
     }
 
@@ -262,7 +266,29 @@ public final class ChargeurModele {
 
     private static RoleModule roleDeModule(String ref, Lecture r) {
         return new RoleModule(ref, r.texte("module"), r.texte("name"), r.texteOuNull("label"), r.texteOuNull("description"),
-                r.textes("features"), r.table("entities", (entite, d) -> droits(d)), parametresDuRole(r), condition(r.objetOuNull("for")));
+                r.textes("features"), r.table("entities", (entite, d) -> droits(d)), parametresDuRole(r), condition(r.objetOuNull("for")),
+                r.a("scope") ? portee(r) : null);
+    }
+
+    /** Chemin de cloisonnement ({@code behaviors.dataScope} : tableau non vide de noms de relations). */
+    private static List<String> cheminDeCloisonnement(Lecture comportements) {
+        List<String> chemin = comportements.textes("dataScope");
+        if (chemin.isEmpty() || chemin.stream().anyMatch(s -> s == null || s.isEmpty())) {
+            throw comportements.erreur("dataScope", "chemin de relations non vide attendu");
+        }
+        return List.copyOf(chemin);
+    }
+
+    /** Portée d'un rôle ({@code scope}) : « structure », « descendants », « all » ou {@code { "level": "<code>" }}. */
+    private static RoleModule.Portee portee(Lecture r) {
+        Object brut = r.valeur("scope");
+        if (brut instanceof String forme && List.of("structure", "descendants", "all").contains(forme)) {
+            return new RoleModule.Portee(forme, null);
+        }
+        if (brut instanceof Map<?, ?> objet && objet.size() == 1 && objet.get("level") instanceof String niveau && !niveau.isEmpty()) {
+            return new RoleModule.Portee("level", niveau);
+        }
+        throw r.erreur("scope", "portée inconnue : « structure », « descendants », « all » ou { \"level\": \"<code>\" } attendu");
     }
 
     /** Condition de rattachement d'un rôle ({@code for} : clé de la structure, descendants compris ou non), ou {@code null}. */

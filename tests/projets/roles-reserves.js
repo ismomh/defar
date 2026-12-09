@@ -8,7 +8,9 @@
 //   « Gestionnaire des salles » du circuit de validation, le droit d'écrire les paramètres, un bandeau du
 //   détail d'une réservation (roles) ; fatou (A003, LOG) le tient par son rôle applicatif gestionnaire-salles ;
 // - le directeur général ibrahima (A004, DG) administre l'organisation (rh-socle:administrateur, sans for) ;
-// - le jeu d'essai ajoute une structure MAG (magasin), fille de LOG.
+// - le jeu d'essai ajoute une structure MAG (magasin), fille de LOG, et le persona lucas (A006, ETU), qui tient
+//   aussi gestionnaire-salles mais rattaché au-dehors de LOG : sans lui, le jeu d'essai ne montrerait pas que le
+//   rôle ne vaut que là (jeu-essai-insuffisant, docs/conception-cloisonnement.md, section 10).
 const mod = (p) => p.modules.get('reservations');
 const feature = (p, nom) => mod(p).features.get(nom);
 
@@ -27,6 +29,9 @@ export function avecRolesReserves(avecParametres, { structure = 'LOG', includeDe
   detail.content.push({ alert: { variant: 'info', title: 'Réservé au gestionnaire', content: 'Vérifiez la salle.', roles: ['gestionnaire'] } });
   p.trial.document.data = [...(p.trial.document.data ?? []), {
     entity: 'rh-socle:Structure', rows: [{ code: 'MAG', libelle: 'Magasin', parent: 'LOG' }],
+  }, {
+    entity: 'rh-socle:Agent', rows: [{ matricule: 'A006', nomComplet: 'Lucas Martin', email: 'lucas.martin@exemple.org', structure: 'ETU' }],
   }];
+  p.trial.document.personas = { ...p.trial.document.personas, lucas: { label: 'Lucas Martin, agent des études, gestionnaire des salles hors de LOG', login: 'A006', roles: ['agent', 'gestionnaire-salles'] } };
   return p;
 }

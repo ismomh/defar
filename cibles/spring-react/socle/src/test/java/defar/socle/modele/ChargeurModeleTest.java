@@ -180,8 +180,7 @@ class ChargeurModeleTest {
     /**
      * Cloisonnement des données (docs/conception-cloisonnement.md, décision 11, étape 4) : sans la capacité dataScope/1,
      * une entité cloisonnée (behaviors.dataScope) ou un rôle à portée (scope) est refusé, y compris dans un modèle /1,
-     * au lieu d'être retiré en silence ; un modèle /2 qui requiert dataScope/1 est refusé tant que le socle ne l'exécute
-     * pas (étape 5).
+     * au lieu d'être retiré en silence ; depuis l'étape 5, le socle exécute dataScope/1, qui requiert organization/1.
      */
     @Test
     void cloisonnementSansLaCapacite() {
@@ -194,15 +193,33 @@ class ChargeurModeleTest {
         String role = "\"moduleRoles\":{\"m:chef\":{\"module\":\"m\",\"name\":\"chef\",\"scope\":{\"level\":\"SITE\"}}}";
         assertEquals("modèle résolu (flux) : rôle avec une portée (scope) sans la capacité dataScope/1 : m:chef",
                 assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\"," + app + role + "}")).getMessage());
-        assertEquals("modèle résolu (flux) : le socle ne sait pas exécuter dataScope/1 : capacité requise par le modèle",
-                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"dataScope/1\",\"organization/1\"]}")).getMessage());
+        assertEquals("modèle résolu (flux) : la capacité dataScope/1 requiert organization/1",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"dataScope/1\",\"settings/1\"]}")).getMessage());
+    }
+
+    /** Portées des rôles et chemins de cloisonnement lus du projet d'épreuve (étape 5) ; un modèle sans cloisonnement n'en porte aucun. */
+    @Test
+    void porteesEtCheminsDeCloisonnement() {
+        Modele modele = Modeles.epreuveCloisonnement();
+        assertEquals(List.of("dataScope/1", "organization/1", "settings/1"), modele.capacites());
+        assertEquals(List.of("structure"), modele.entite("acces:Equipement").cloisonnement());
+        assertEquals(List.of("demandeur", "structure"), modele.entite("acces:DemandeMateriel").cloisonnement());
+        assertEquals(List.of("demande", "demandeur", "structure"), modele.entite("acces:LigneMateriel").cloisonnement());
+        assertNull(modele.entite("acces:DemandeAcces").cloisonnement());
+        assertEquals(new RoleModule.Portee("level", "SITE"), modele.rolesDeModule().get("acces:demandeur-materiel").portee());
+        assertEquals(new RoleModule.Portee("descendants", null), modele.rolesDeModule().get("acces:responsable-materiel").portee());
+        assertEquals(new RoleModule.Portee("structure", null), modele.rolesDeModule().get("acces:correspondant-materiel").portee());
+        assertTrue(modele.rolesDeModule().get("acces:controleur-materiel").portee().tout());
+        assertNull(modele.rolesDeModule().get("acces:superviseur").portee());
+        assertTrue(Modeles.gestionSalles().entites().values().stream().allMatch(e -> e.cloisonnement() == null));
+        assertTrue(Modeles.gestionSalles().rolesDeModule().values().stream().allMatch(r -> r.portee() == null));
     }
 
     /** Organisation et rôles réservés lus du projet d'épreuve du cloisonnement ; un modèle sans organisation n'en porte aucune. */
     @Test
     void organisationEtRolesReserves() {
         Modele modele = Modeles.epreuveCloisonnement();
-        assertEquals(List.of("organization/1", "settings/1"), modele.capacites());
+        assertEquals(List.of("dataScope/1", "organization/1", "settings/1"), modele.capacites());
         assertEquals(new Organisation("rh-socle", "rh-socle:Structure", "parent", "niveau", "rh-socle:Agent", "structure"), modele.organisation());
         assertEquals(new RoleModule.Condition("SITE-NORD", true), modele.rolesDeModule().get("acces:demandeur-nord").pour());
         assertEquals(new RoleModule.Condition("SITE-NORD", false), modele.rolesDeModule().get("acces:responsable-nord").pour());

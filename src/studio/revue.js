@@ -159,8 +159,14 @@ const roleLigne = (l, renomme = false) => `${echapper(l.label)}${l.marque && (re
 
 function droits(d) {
   const m = d.fonctionnalites;
-  const matrice = m ? `<p class="w-carte-titre">Rôles et fonctionnalités</p>${tableau(['Rôle', ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)], m.lignes.map((l) => [
-    roleLigne(l, true),
+  // Cloisonnement : colonne « Portée » et pastille « réservé à … », seulement si un rôle du module en porte (m.avecPortee).
+  const reserve = (l) => (!l.reserve || (!l.reserve.apres && !l.reserve.avant) ? ''
+    : !l.reserve.apres ? ` ${pastille('error', `plus ${l.reserve.avant}`)}` : ` ${pastille(l.reserve.marque ? 'warning' : 'info', l.reserve.apres)}`);
+  const portee = (l) => (!l.portee.marque ? echapper(l.portee.apres ?? l.portee.avant ?? '—')
+    : `<strong>${echapper(l.portee.apres ?? 'aucune')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.portee.avant ?? 'aucune')}</span>`);
+  const matrice = m ? `<p class="w-carte-titre">Rôles et fonctionnalités</p>${tableau(['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)], m.lignes.map((l) => [
+    `${roleLigne(l, true)}${m.avecPortee ? reserve(l) : ''}`,
+    ...(m.avecPortee ? [portee(l)] : []),
     ...l.cases.map((c) => (c.marque ? `<strong>${c.apres ? 'Oui' : 'Non'}</strong> ${pastille(c.marque === 'accorde' ? 'success' : 'error', c.marque === 'accorde' ? 'accordé' : 'retiré')}` : c.apres ? 'Oui' : '—')),
   ]))}` : '';
   const entites = (d.entites ?? []).map((e) => `<p class="w-carte-titre">${echapper(`Droits sur ${e.label}`)}</p>${tableau(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)], e.lignes.map((l) => [

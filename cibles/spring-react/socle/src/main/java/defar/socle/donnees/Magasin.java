@@ -435,6 +435,70 @@ public final class Magasin {
         return new LinkedHashSet<>(jdbc.queryForList(sql, String.class, uuid));
     }
 
+    /**
+     * Requête du sous-arbre d'une structure, pour la portée d'un rôle (docs/conception-cloisonnement.md, décision 10) :
+     * la structure donnée (vivante ou non, comme le rattachement qui la désigne) et la fermeture, par {@code parent},
+     * des structures vivantes qui en dépendent ; l'union s'arrête d'elle-même sur une boucle. Un seul paramètre, la
+     * racine ({@code uuid}). Sert à la condition SQL d'une liste ({@link #dansLeSousArbre}) et à l'ensemble calculé pour
+     * un enregistrement ({@link #sousArbre}).
+     */
+    private static String requeteDuSousArbre(Entite entite, Membre parent) {
+        String table = citer(Nommage.table(entite));
+        String id = citer(Nommage.ID);
+        String vivant = entite.comportements().suppressionLogique() ? " WHERE NOT c." + citer(Nommage.SUPPRIME) : "";
+        return "WITH RECURSIVE sous_arbre(id) AS (SELECT CAST(? AS uuid) UNION SELECT c." + id + " FROM " + table + " c JOIN sous_arbre d ON c."
+                + citer(Nommage.colonne(parent)) + " = d.id" + vivant + ") SELECT id FROM sous_arbre";
+    }
+
+    /**
+     * Identifiants du sous-arbre d'une structure (portée {@code descendants} et {@code { level }}) : la racine et les
+     * structures vivantes qui en dépendent, calculés en base par {@code WITH RECURSIVE} ; vide si la racine n'est pas un
+     * identifiant.
+     */
+    public Set<String> sousArbre(Entite entite, Membre parent, Object racine) {
+        UUID uuid = Identifiants.uuid(racine);
+        if (uuid == null) {
+            return Set.of();
+        }
+        return new LinkedHashSet<>(jdbc.queryForList(requeteDuSousArbre(entite, parent), String.class, uuid));
+    }
+
+    /**
+     * Condition SQL « la colonne désigne une structure du sous-arbre de la racine » (liste et agrégat d'une entité
+     * cloisonnée, docs/conception-cloisonnement.md, section 7) : {@code colonne IN (WITH RECURSIVE …)}, calculée par la
+     * base à chaque requête ; fausse si la racine n'est pas un identifiant. Une colonne vide n'est jamais retenue.
+     */
+    public Fragment dansLeSousArbre(String colonne, Entite entite, Membre parent, Object racine) {
+        UUID uuid = Identifiants.uuid(racine);
+        if (uuid == null) {
+            return Fragment.FAUX;
+        }
+        return Fragment.de(colonne + " IN (" + requeteDuSousArbre(entite, parent) + ")").avec(uuid);
+    }
+
+    /**
+     * Premier ancêtre d'un niveau donné d'une structure, elle-même comprise (portée {@code { level }}) : remontée par
+     * {@code parent} en {@code WITH RECURSIVE}, sur les structures vivantes seulement, arrêtée au premier niveau trouvé,
+     * à une racine, à un parent inconnu ou supprimé, et sur une boucle (union). {@code null} s'il n'y en a pas.
+     */
+    public String ancetreDeNiveau(Entite entite, Membre parent, Membre niveau, Object depart, String code) {
+        UUID uuid = Identifiants.uuid(depart);
+        if (uuid == null || niveau == null || code == null) {
+            return null;
+        }
+        String table = citer(Nommage.table(entite));
+        String id = citer(Nommage.ID);
+        String p = citer(Nommage.colonne(parent));
+        String n = citer(Nommage.colonne(niveau));
+        String vivant = entite.comportements().suppressionLogique() ? " AND NOT t." + citer(Nommage.SUPPRIME) : "";
+        String sql = "WITH RECURSIVE montee(id, parent, niveau) AS (SELECT t." + id + ", t." + p + ", CAST(t." + n + " AS text) FROM " + table
+                + " t WHERE t." + id + " = ?" + vivant + " UNION SELECT t." + id + ", t." + p + ", CAST(t." + n + " AS text) FROM " + table
+                + " t JOIN montee m ON t." + id + " = m.parent WHERE m.niveau IS DISTINCT FROM CAST(? AS text)" + vivant
+                + ") SELECT CAST(id AS text) FROM montee WHERE niveau = CAST(? AS text) LIMIT 1";
+        List<String> trouves = jdbc.queryForList(sql, String.class, uuid, code, code);
+        return trouves.isEmpty() ? null : trouves.get(0);
+    }
+
     // ---------------------------------------------------------------- écriture
 
     public void inserer(Entite entite, Map<String, Object> enr) {

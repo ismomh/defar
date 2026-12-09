@@ -1867,3 +1867,105 @@ touche dès maintenant :
 |---|---|---|
 | Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -f cibles/spring-react/pom.xml install` | BUILD SUCCESS ; socle **1345 tests, 0 échec, 0 ignoré** (1344 avant) |
 | Fabrication de l'épreuve | `npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie …` | refusée au rang 2 : « ne sait pas exécuter dataScope/1 », rien n'est assemblé (attendu jusqu'à l'étape 5) |
+
+### Cloisonnement des données, étape 5 du chantier (9 décembre 2026)
+
+Capacité `dataScope/1` ([`docs/conception-cloisonnement.md`](../../docs/conception-cloisonnement.md), décision 10
+et note « Étape 5 réalisée » ; [`docs/cibles/spring-react.md`](../../docs/cibles/spring-react.md), « Cloisonnement
+des données par structure »). Ce qui change :
+
+- `modele` : `Entite.cloisonnement()` (`Comportements` gagne le chemin `dataScope`), `RoleModule.Portee`
+  (`structure`, `descendants`, `all`, `level` et son code), `Modele.CAPACITES` (+ `dataScope/1`) ; le chargeur lit
+  `behaviors.dataScope` et `scope`, garde ses refus sans la capacité et refuse `dataScope/1` sans `organization/1`.
+- `donnees.Magasin` : `sousArbre`, `dansLeSousArbre` (condition `IN (WITH RECURSIVE …)`) et `ancetreDeNiveau`
+  (remontée récursive jusqu'au premier ancêtre d'un niveau).
+- `moteur.Cloisonnement` (nouveau) : portée d'un rôle pour une personne (racine et ensemble gardés dans la mémoire
+  de la transaction), structure d'une ligne le long du chemin, condition SQL des listes et agrégats jointe le long
+  du chemin, chemins qui traversent une entité cloisonnée.
+- `Moteur.acces`, `Lecture` (listes, liste d'une relation, `fields`, recherche, règles du filtre du client,
+  plusieurs-plusieurs), `Agregation`, `Ecriture` (défaut de la relation directe, cibles cachées gardées, auteur
+  transmis aux lignes de composition), `Validation` (9a), `Rattachements` (« transverse » : sans `for` et de portée
+  absente ou `all`), `processus.MoteurDeWorkflow` (approbateurs et escalades réduits, approbateur hors portée,
+  `set` qui sort de la portée), `Notifications` et `Evenements` (destinataires réduits par l'enregistrement).
+- `api.Meta` sert `behaviors.dataScope` comme la référence (sans quoi la famille `reference` relevait dix écarts).
+- `cible.js` déclare `dataScope/1` ; `outils/modeles-de-test.sh` régénère de nouveau l'épreuve ; la CI la fabrique.
+- Tests : `api.CloisonnementALEssaiTest` (nouveau, 18), `moteur.VecteursPorteeTest` (+4 : tous les ensembles, les
+  quatre formes, par l'ensemble et par la condition SQL sur deux chemins, et 28 appartenances),
+  `modele.ChargeurModeleTest` (+1, et le refus de l'étape 4 devenu « requiert organization/1 ») ;
+  `api.RolesReservesALEssaiTest` suit le modèle régénéré (rôles à portée dans la session).
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -f cibles/spring-react/pom.xml install` | BUILD SUCCESS ; socle **1368 tests, 0 échec, 0 ignoré** (1345 avant) |
+| Fabrication de l'épreuve | `npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie …` | rangs 0 à 5 verts, **19/19** scénarios, **1803/1803** contrôles dont `reference` 109/109, `cloisonnement` 460/460, `portee` 89/89 ; « conforme avec réserves », 3 réserves (catalogue et parties à implémenter, comme sur la référence) |
+| Fabrication des autres applications | même commande | gestion-salles 593/593, suivi-achats 1412/1412, conges 1048/1048, epreuve-primitives 165/165 ; toutes « conforme avec réserves » |
+| Modèles embarqués | `outils/modeles-de-test.sh`, `git status`, `cmp` | seul `socle/src/test/resources/defar/epreuve-cloisonnement` change ; les trois `modele.json` des applications identiques aux modèles résolus |
+| Coût (point douteux 9b) | programme de mesure hors dépôt, 10 000 demandes, 2 000 structures | chemin 9b vérifié en 150 à 200 ns ; page de 50 lignes +2 à +36 ms selon la portée (détail dans la conception) |
+
+#### À reporter sur dotnet-react à sa reprise
+
+- Capacité `dataScope/1` : chargeur (`behaviors.dataScope` en segments, `scope` de chaque rôle, refus sans la
+  capacité en `/1` comme en `/2`, `dataScope/1` sans `organization/1` refusée), `Modele.CAPACITES` et descripteur
+  de la cible.
+- Portée calculée en base à chaque requête : sous-arbre en `WITH RECURSIVE` (`Magasin.sousArbre`,
+  `dansLeSousArbre`), `{ level }` par la remontée au premier ancêtre du niveau (`ancetreDeNiveau`), ensemble gardé
+  pour la requête ; condition jointe le long du chemin, composée par un « et » avec le filtre de chaque rôle, dans
+  les listes, listes d'une relation, agrégats, fiche, pièces jointes et désignations ; rejouer les 30 ensembles et
+  28 appartenances de `tests/vecteurs/portee.json` (comme `VecteursPorteeTest`).
+- Écritures : création ou modification hors portée `403`, `set` d'une transition qui sort de la portée `403`,
+  défaut de la relation directe (`/defaults` compris) ; « transverse » = sans `for` et de portée absente ou `all`.
+- Canaux de la décision 9 : 9a (cible nouvelle cachée = identifiant inexistant, à l'écriture et aux trois
+  validations à blanc), 9b (suite omise de `fields`, `403` filtre, tri, colonne d'agrégat, `400` pour la règle
+  d'un filtre du client, pas de recherche `q` au-delà), 9c (approbateurs, escalades, destinataires, `roleMembers`
+  réduits ; approbateur hors portée qui ne décide plus), 9d (plusieurs-plusieurs : cibles visibles seules, cibles
+  cachées gardées à l'écriture).
+- `Meta` sert `behaviors.dataScope`, comme la référence (sans quoi la famille `reference` relève des écarts).
+
+### Cloisonnement : relecture de l'étape 6 (9 décembre 2026)
+
+- **Migration** (`migrations/Migration.java`, `cloisonnements`) : une entité qui existait et devient cloisonnée
+  (`behaviors.dataScope` ajouté), ou dont le chemin de cloisonnement change, donne une remarque « À SAVOIR » :
+  les enregistrements sans structure au bout du chemin ne sont vus que des rôles `all` ; requête de décompte jointe
+  le long du chemin (`LEFT JOIN`, vivants seulement) et, pour une relation directe portée par l'entité, un `UPDATE`
+  à adapter (structure désignée par sa clé). La base ne change pas pour autant (section 11 de la conception).
+- **Notification d'un abonnement par `roleMembers`** (`processus/Notifications.destinataires`,
+  `Moteur.avecReferenceDeDesignation`) : l'enregistrement de l'événement sert de référence de désignation à
+  l'évaluation de `notify.to` ; `roleMembers` le prend quand les données évaluées ne sont pas une vue (charge
+  utile). Réduite à la portée comme `{ role }`.
+- **Validation à blanc avec un `id`** (`moteur/Ecriture.verifier`) : toujours une modification ; un enregistrement
+  caché et un identifiant inexistant reçoivent le même `404` (après le droit sur l'entité), `?transition=` compris
+  (`400` seulement pour un enregistrement visible).
+- Le refus (`400`) d'un filtre ou d'un tri du client qui traverse une relation vers plusieurs existait déjà ;
+  la référence s'y aligne, et la famille `portee` le contrôle sur les deux cibles.
+
+| Vérification | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -f cibles/spring-react/pom.xml install` | BUILD SUCCESS ; socle **1374 tests, 0 échec** (`MigrationTest` +3, `CloisonnementALEssaiTest` +3) |
+| Fabrication de l'épreuve | `npm run fabriquer -- examples/epreuve-cloisonnement … --cible spring-react` | rangs 0 à 5 verts, 19/19 scénarios, **2149/2149** contrôles (`portee` 320, `reference` 118) |
+| Autres applications | même commande | gestion-salles 593, suivi-achats 1412, conges 1048, epreuve-primitives 165 : inchangés |
+
+#### À reporter sur dotnet-react à sa reprise
+
+- Remarque « À SAVOIR » d'une entité qui devient cloisonnée ou change de chemin (`Migration.cloisonnements`) :
+  décompte joint le long du chemin, `UPDATE` à adapter pour une relation directe, chemin ancien rapporté aux noms
+  nouveaux par les renommages tracés ; la migration est écrite même sans instruction (relecture de l'étape 8).
+- Destinataires `roleMembers` d'un abonnement réduits par l'enregistrement de l'événement (référence de
+  désignation).
+- **Changement de comportement**, même sans cloisonnement : `POST …/validate` avec un `id` inexistant répond `404`
+  (plus une création à blanc), comme un enregistrement caché ; `?transition=` avec un `id` : `400` si visible,
+  `404` sinon.
+- Refus `400` d'un filtre ou d'un tri du client à travers une relation vers plusieurs (s'il manque à la cible).
+
+### Cloisonnement : relecture de l'étape 8 (9 décembre 2026)
+
+- **Migration d'une entité cloisonnée par un chemin déjà présent** (`migrations/Migration.java`) : le schéma ne
+  change pas (relation existante, `demandeur.structure` par exemple), mais la migration est désormais écrite :
+  un fichier sans instruction, que Flyway applique, dont l'en-tête dit « Schéma inchangé » et qui garde la remarque
+  « À SAVOIR » avec son décompte (et l'`UPDATE` d'une relation directe) en commentaire. Avant, aucun fichier
+  n'était écrit et la requête se perdait (seul le texte restait, en console et dans `fabrication.json`).
+  `Migration.vide()` veut dire « rien à écrire » (`sql` vide) ; les autres remarques « À SAVOIR » sans instruction
+  (paramètres, données de référence, attribut devenu obligatoire) ne font toujours pas écrire de fichier.
+  `fabriquer.js` dit « schéma inchangé, remarques « À SAVOIR » et leurs requêtes en commentaire ».
+- Tests : `MigrationTest` (39) : le cas « relation existante » attend la migration de remarques, et un nouveau
+  cas (`DemandeAcces` cloisonnée par `demandeur.structure`) écrit V1 et V2, les fait appliquer par Flyway, puis
+  passe le décompte tel quel. Sans la correction : 2 échecs sur 39.

@@ -434,6 +434,9 @@ export function modulesExamines(projet, examinable) {
  * parametresApplicatifs (seulement si le projet déclare un paramètre applicatif) : relevé des paramètres,
  * [{ parametre, lu, modifiablePar, exerce }] (releverParametres, src/parametres.js ;
  * docs/conception-parametres.md, section 9).
+ * porteesSansEffet (ajouté par verifierCloisonnement, src/validateur-organisation.js, seulement s'il y en a) :
+ * rôles dont la portée (scope) ne touche aucune entité cloisonnée, [{ role, scope, fichier, chemin }]
+ * (docs/conception-cloisonnement.md, section 9).
  */
 export function releverCapacites(projet, { examinable } = {}) {
   const releve = { capacites: [], differees: [] };
@@ -518,6 +521,10 @@ export function formaterReleve(releve) {
       p.exerce ? 'exercé par un scénario hors de son défaut' : 'qu\'aucun scénario n\'exerce hors de son défaut',
     ];
     lignes.push(`INFORMATION  Paramètre applicatif ${p.parametre}\n  ${constats.join(', ')}`);
+  }
+  for (const p of releve?.porteesSansEffet ?? []) {
+    const portee = typeof p.scope === 'object' ? `level ${p.scope.level}` : p.scope;
+    lignes.push(`INFORMATION  Portée sans effet : rôle ${p.role} (${portee})\n  ${p.fichier} ${p.chemin} : il ne lit, n'écrit ni n'est désigné sur aucune entité cloisonnée ; sa portée demande pourtant la capacité d'exécution dataScope/1`);
   }
   return lignes.join('\n');
 }

@@ -17,6 +17,7 @@ import { phraseAbonnement, phraseElement } from './phrases-primitives.js';
 import { CAPACITES_DU_NOYAU, activeeDansLeNoyau } from './capacites.js';
 import { ROUTES_GARDEES } from './fabrication/bon-capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
+import { explicationNiveau, lecteurAvecCatalogue, texteChemin, texteCondition, textePortee } from './phrases-cloisonnement.js';
 import {
   accord, contexteComposant, decrireComposant, decrireLieu, entiteDuComposant, enumerer, estNoeud, guillemets, lecteurEspace, libelles,
   nomComposant, pluriel, proprietesNoeud, typeNoeud,
@@ -265,6 +266,71 @@ const parId = (liste = []) => Object.fromEntries((liste ?? []).map((x, i) => [x.
 const indiceDe = (liste = [], id) => (liste ?? []).findIndex((x) => x.id === id);
 const nomFonctionnalite = (fichier) => /\/features\/([^/]+)\//.exec(fichier)?.[1];
 
+// ---------------------------------------------------------------- cloisonnement par structure (docs/conception-cloisonnement.md, section 9)
+
+/** Entité sans son chemin de cloisonnement (dit à part) : behaviors vidé de dataScope, retiré s'il ne reste rien. */
+function sansCloisonnement(e) {
+  if (!e?.behaviors || !Object.hasOwn(e.behaviors, 'dataScope')) return e;
+  const { dataScope, ...reste } = e.behaviors;
+  return { ...e, behaviors: Object.keys(reste).length ? reste : undefined };
+}
+
+/**
+ * Phrases du chemin de cloisonnement d'une entité modifiée : cloisonnée, décloisonnée, ou par un autre chemin. Les
+ * détails disent ce que le chemin implique (historique qui suit la personne, ou structure figée) et ce qu'il exige.
+ */
+function phrasesCloisonnement(lire, module, nom, libelle, a, b, emettre) {
+  const [x, y] = [a.behaviors?.dataScope, b.behaviors?.dataScope];
+  if (egal(x, y)) return;
+  const chemin = pointeur('entities', nom, 'behaviors', 'dataScope');
+  const tech = [`${chemin} ${x === undefined ? 'ajouté' : y === undefined ? 'retiré' : 'modifié'}`];
+  const qui = `Les enregistrements de ${guillemets(libelle)}`;
+  if (y === undefined) {
+    emettre({ nature: 'suppression', chemin, technique: tech,
+      resume: `${qui} ne sont plus cloisonnés par structure : chaque rôle les voit selon ses seuls droits et filtres.` });
+    return;
+  }
+  const suivant = texteChemin(lire, module, nom, y);
+  const details = [String(y).includes('.')
+    ? 'Par un chemin, la structure suit la personne réaffectée : l\'ancien responsable perd la vue des anciens enregistrements, le nouveau voit le passé.'
+    : 'Par une relation directe, la structure est figée ; à la création, elle prend par défaut la structure de l\'utilisateur.'];
+  if (x === undefined) {
+    details.push('Chaque rôle qui lit, écrit ou est désigné sur cette entité doit déclarer sa portée ; seuls les rôles de portée « toutes les structures » voient les enregistrements sans structure.');
+    emettre({ nature: 'ajout', chemin, technique: tech, details, resume: `${qui} sont désormais cloisonnés par structure, suivant ${suivant}.` });
+  } else {
+    emettre({ nature: 'modification', chemin, technique: tech, details,
+      resume: `${qui} sont désormais cloisonnés suivant ${suivant} (au lieu de ${texteChemin(lire, module, nom, x)}).` });
+  }
+}
+
+/** Phrases de la condition de rattachement (for) et de la portée (scope) d'un rôle modifié. */
+function phrasesRoleCloisonne(lire, nom, libelle, a, b, emettre) {
+  const role = `Le rôle ${guillemets(libelle)}`;
+  if (!egal(a.for, b.for)) {
+    const chemin = pointeur('roles', nom, 'for');
+    const tech = technique(a.for, b.for, 'roles', nom, 'for');
+    if (b.for === undefined) {
+      emettre({ nature: 'suppression', chemin, technique: tech, resume: `${role} n'est plus réservé à une structure : il vaut pour toute personne qui le porte.` });
+    } else {
+      emettre({ nature: a.for === undefined ? 'ajout' : 'modification', chemin, technique: tech,
+        resume: `${role} est désormais réservé aux personnes rattachées à ${texteCondition(b.for)}${a.for === undefined ? '' : ` (au lieu de ${texteCondition(a.for)})`} : pour les autres, il n'existe pas.`,
+        details: ['La clé de la structure est une donnée de l\'application : aucun renommage ne la suit ; le validateur la cherche dans le jeu d\'essai, et l\'application avertit au démarrage si elle est absente de la base.'] });
+    }
+  }
+  if (!egal(a.scope, b.scope)) {
+    const chemin = pointeur('roles', nom, 'scope');
+    const tech = technique(a.scope, b.scope, 'roles', nom, 'scope');
+    if (b.scope === undefined) {
+      emettre({ nature: 'suppression', chemin, technique: tech, resume: `${role} n'a plus de portée : il ne voit plus aucun enregistrement cloisonné.` });
+    } else {
+      const niveau = explicationNiveau(b.scope, lire);
+      emettre({ nature: a.scope === undefined ? 'ajout' : 'modification', chemin, technique: tech,
+        resume: `${role} voit désormais les enregistrements cloisonnés de ${textePortee(b.scope, lire)}${a.scope === undefined ? '' : ` (au lieu de ${textePortee(a.scope, lire)})`}.`,
+        ...(niveau ? { details: [niveau] } : {}) });
+    }
+  }
+}
+
 /** Comparateurs par sorte de fichier. */
 const COMPARATEURS = {
   // Besoin et traçabilité : exigences et hypothèses, comparées par identifiant.
@@ -297,12 +363,14 @@ const COMPARATEURS = {
       },
     });
   },
-  domain(L, module, fichier, avant, apres, sortie) {
+  domain(L, module, fichier, avant, apres, sortie, ctx = {}) {
     const bloc = 'domaine';
     const emettre = (c) => sortie({ bloc, fichier, ...c });
+    // Chemins de cloisonnement : libellés lus aussi dans le catalogue (le chemin traverse souvent rh-socle:Agent).
+    const lireCat = lecteurAvecCatalogue(ctx.espace);
     parCle(avant.entities, apres.entities, {
       ajout: (nom, e) => emettre({ nature: 'ajout', chemin: pointeur('entities', nom),
-        resume: `Ajout de l'entité ${guillemets(e.label?.singular ?? nom)}${e.referenceList ? ', liste de référence' : ''}, ${pluriel(Object.keys(e.attributes ?? {}).length, 'attribut')}.` }),
+        resume: `Ajout de l'entité ${guillemets(e.label?.singular ?? nom)}${e.referenceList ? ', liste de référence' : ''}, ${pluriel(Object.keys(e.attributes ?? {}).length, 'attribut')}${typeof e.behaviors?.dataScope === 'string' ? `, cloisonnée par structure suivant ${texteChemin(lireCat, module, nom, e.behaviors.dataScope)}` : ''}.` }),
       suppression: (nom, e) => emettre({ nature: 'suppression', chemin: pointeur('entities', nom), resume: `Suppression de l'entité ${guillemets(e.label?.singular ?? nom)}.` }),
       modification: (nom, a, b) => {
         const libelle = b.label?.singular ?? nom;
@@ -330,7 +398,8 @@ const COMPARATEURS = {
               technique: technique(x, y, 'entities', nom, 'relations', n) });
           },
         });
-        const proprietes = phrasesProprietes(PROPRIETES_ENTITE, a, b, { ignorer: ['attributes', 'relations', 'label'] });
+        phrasesCloisonnement(lireCat, module, nom, libelle, a, b, emettre);
+        const proprietes = phrasesProprietes(PROPRIETES_ENTITE, sansCloisonnement(a), sansCloisonnement(b), { ignorer: ['attributes', 'relations', 'label'] });
         if (!egal(a.label, b.label)) {
           const [sa, sb, pa, pb] = [a.label?.singular, b.label?.singular, a.label?.plural, b.label?.plural];
           if (sa !== sb) proprietes.unshift(phrasePropriete(COMMUNES, 'label', sa, sb));
@@ -338,7 +407,7 @@ const COMPARATEURS = {
         }
         if (proprietes.length) {
           emettre({ nature: 'modification', chemin: pointeur('entities', nom), resume: `Modification de l'entité ${guillemets(libelle)} : ${proprietes.join(' ; ')}.`,
-            technique: technique({ ...a, attributes: undefined, relations: undefined }, { ...b, attributes: undefined, relations: undefined }, 'entities', nom) });
+            technique: technique({ ...sansCloisonnement(a), attributes: undefined, relations: undefined }, { ...sansCloisonnement(b), attributes: undefined, relations: undefined }, 'entities', nom) });
         }
       },
     });
@@ -369,13 +438,17 @@ const COMPARATEURS = {
     });
   },
 
-  roles(L, module, fichier, avant, apres, sortie) {
+  roles(L, module, fichier, avant, apres, sortie, ctx = {}) {
     const bloc = 'roles';
     const emettre = (c) => sortie({ bloc, fichier, ...c });
+    const lireCat = lecteurAvecCatalogue(ctx.espace);
     parCle(avant.roles, apres.roles, {
       ajout: (nom, r) => {
         const parametres = Object.keys(r.settings ?? {}).length;
-        const enPlus = parametres ? `, peut modifier ${pluriel(parametres, 'paramètre applicatif', 'paramètres applicatifs')}` : '';
+        let enPlus = parametres ? `, peut modifier ${pluriel(parametres, 'paramètre applicatif', 'paramètres applicatifs')}` : '';
+        // Cloisonnement : condition de rattachement et portée (docs/conception-cloisonnement.md, section 9).
+        if (r.for !== undefined) enPlus += `, réservé aux personnes rattachées à ${texteCondition(r.for)}`;
+        if (r.scope !== undefined) enPlus += `, voit les enregistrements cloisonnés de ${textePortee(r.scope, lireCat)}`;
         emettre({ nature: 'ajout', chemin: pointeur('roles', nom), resume: `Ajout du rôle ${guillemets(r.label ?? nom)}, accès à ${pluriel((r.features ?? []).length, 'fonctionnalité')}${enPlus}.` });
       },
       suppression: (nom, r) => emettre({ nature: 'suppression', chemin: pointeur('roles', nom), resume: `Suppression du rôle ${guillemets(r.label ?? nom)}.` }),
@@ -406,10 +479,12 @@ const COMPARATEURS = {
           modification: (n, x, y) => emettre({ nature: 'modification', chemin: pointeur('roles', nom, 'settings', n),
             resume: `Droit du rôle ${guillemets(libelle)} sur le paramètre ${guillemets(L.parametre(module, n))} : ${valeurSimple(x)} → ${valeurSimple(y)}.` }),
         });
-        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings'] });
+        phrasesRoleCloisonne(lireCat, nom, libelle, a, b, emettre);
+        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope'] });
         if (proprietes.length) {
+          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined });
           emettre({ nature: 'modification', chemin: pointeur('roles', nom), resume: `Modification du rôle ${guillemets(libelle)} : ${proprietes.join(' ; ')}.`,
-            technique: technique({ ...a, features: undefined, entities: undefined, settings: undefined }, { ...b, features: undefined, entities: undefined, settings: undefined }, 'roles', nom) });
+            technique: technique(sans(a), sans(b), 'roles', nom) });
         }
       },
     });
@@ -1076,6 +1151,19 @@ export function capacitesDuManifeste(avant = {}, apres = {}, catalogue = null) {
   return { phrases, details, modules: { avant: sansCapacites(avant), apres: sansCapacites(apres) } };
 }
 
+/**
+ * Bloc organization d'un descripteur de module (docs/conception-cloisonnement.md, décision 4 ; un module du catalogue
+ * seulement, mais la comparaison le dit où qu'il soit) : déclaré, retiré ou modifié.
+ */
+function phrasesOrganisation(L, module, avant, apres) {
+  const [a, b] = [avant?.organization, apres?.organization];
+  if (egal(a, b)) return [];
+  if (b === undefined) return ['organisation retirée : le module ne déclare plus l\'arbre des structures'];
+  const decrire = (o) => `structures ${guillemets(L.entite(module, o.entity))} reliées par ${guillemets(L.membre(module, o.entity, o.parent))}`
+    + `${o.level ? `, niveau ${guillemets(L.membre(module, o.entity, o.level))}` : ''}, personnes ${guillemets(L.entite(module, o.members?.entity))} rattachées par ${guillemets(L.membre(module, o.members?.entity, o.members?.structure))}`;
+  return [a === undefined ? `organisation déclarée : ${decrire(b)}` : `organisation modifiée : ${decrire(b)} (au lieu de : ${decrire(a)})`];
+}
+
 /** Comparaison des fichiers sans comparateur dédié (écran, élément typé, manifeste, descripteur…). */
 function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, ctx = {}) {
   const blocs = { screen: 'ecrans', element: 'elements', app: 'projet', module: 'module', trial: 'projet', data: 'donnees', notifications: 'notifications' };
@@ -1118,12 +1206,12 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie); return; }
   const diff = technique(avant, apres);
   const objets = (v) => v && typeof v === 'object' && !Array.isArray(v);
-  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules'] : [];
+  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules'] : sorte === 'module' ? ['organization'] : [];
   // Manifeste : les capacités activées ou désactivées sont dites à part (avec leurs détails) ; « modules
   // modifiés » ne se dit que s'il reste autre chose que leurs déclarations.
   const capacites = sorte === 'app' && objets(avant) && objets(apres) ? capacitesDuManifeste(avant, apres, ctx.espace?.catalogue ?? null) : null;
   const phrases = objets(avant) && objets(apres)
-    ? [...(sorte === 'app' ? phrasesManifeste(avant, apres) : []), ...(capacites?.phrases ?? []),
+    ? [...(sorte === 'app' ? phrasesManifeste(avant, apres) : []), ...(sorte === 'module' ? phrasesOrganisation(L, module, avant, apres) : []), ...(capacites?.phrases ?? []),
       ...(capacites ? phrasesProprietes(PROPRIETES_DIVERSES, { modules: capacites.modules.avant }, { modules: capacites.modules.apres }) : []),
       ...phrasesProprietes(PROPRIETES_DIVERSES, avant, apres, { ignorer })]
     : [pluriel(diff.length, 'changement')];

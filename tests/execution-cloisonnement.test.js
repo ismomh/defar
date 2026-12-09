@@ -183,6 +183,30 @@ describe('cloisonnement : canal 9a, cible d\'une relation écrite', () => {
     assert.equal(appeler('lea', 'POST', D, corps(equipement('Vidéoprojecteur').id)).status, 201);
   });
 
+  test('validation à blanc avec un id : un enregistrement caché et un identifiant inexistant reçoivent la même réponse (404), transition comprise', () => {
+    const { appeler, demande } = preparer();
+    const lampes = demande('Lampes torches').id; // site Sud : caché à Léa
+    const inexistant = '00000000-0000-4000-8000-000000000000';
+    const paires = [
+      [`${D}/validate`, {}],
+      [`${D}/validate`, { transition: 'soumettre' }],
+      ['/api/screens/acces/materiel-assistant/validate', { step: '1' }],
+    ];
+    for (const [chemin, requete] of paires) {
+      const cache = appeler('lea', 'POST', chemin, { id: lampes, objet: 'Lampes', quantite: 1 }, requete);
+      const absent = appeler('lea', 'POST', chemin, { id: inexistant, objet: 'Lampes', quantite: 1 }, requete);
+      assert.equal(cache.status, 404, `${chemin} ${JSON.stringify(requete)} : ${JSON.stringify(cache.corps)}`);
+      assert.equal(absent.status, cache.status, `${chemin} ${JSON.stringify(requete)} : ${JSON.stringify(absent.corps)}`);
+      assert.equal(JSON.stringify(absent.corps), JSON.stringify(cache.corps), `${chemin} ${JSON.stringify(requete)}`);
+    }
+    // Un enregistrement visible : une modification à blanc (200) ; avec une transition, refusé (400).
+    const gants = demande('Gants de manutention').id;
+    assert.equal(appeler('lea', 'POST', `${D}/validate`, { id: gants, objet: 'Gants' }).status, 200);
+    assert.equal(appeler('lea', 'POST', `${D}/validate`, { id: gants, objet: 'Gants' }, { transition: 'soumettre' }).status, 400);
+    // Sans id : une création à blanc.
+    assert.equal(appeler('lea', 'POST', `${D}/validate`, { objet: 'Gants', quantite: 1 }).status, 200);
+  });
+
   test('une cible déjà liée reste liée ; seule une cible nouvelle est jugée', () => {
     const { appeler, moteur, equipement, demande, agent, structure } = preparer();
     const gants = demande('Gants de manutention');
@@ -242,6 +266,24 @@ describe('cloisonnement : canal 9c, désignations réduites', () => {
     assert.deepEqual(r.corps._approval?.awaiting ?? [], []);
   });
 
+  test('abonnement notify par une règle roleMembers : réduit à la portée sur l\'enregistrement de l\'événement, comme { role }', () => {
+    const avecAbonnement = (to) => (m) => {
+      m.events ??= {};
+      m.events['acces:DemandeMaterielCreee'] = { module: 'acces', name: 'DemandeMaterielCreee', label: 'Demande de matériel créée', version: 1, entity: 'acces:DemandeMateriel',
+        payload: { objet: { type: 'text', from: 'objet' } }, lifecycle: { on: 'created' }, exported: false, external: false, delivery: { orderedByEntity: true, retries: 5, deadLetter: true } };
+      m.subscriptions ??= [];
+      m.subscriptions.push({ id: 'acces:prevenir', module: 'acces', feature: 'acces:demander-materiel', label: 'Prévenir', event: 'acces:DemandeMaterielCreee', reaction: { notify: { to, template: 'acces:materiel-refuse' } } });
+    };
+    const destinataires = (to) => {
+      const { appeler } = preparer(avecAbonnement(to));
+      assert.equal(appeler('paul', 'POST', D, { objet: 'Demande de paul (Sud)', quantite: 1 }).status, 201);
+      const n = appeler(null, 'GET', '/api/essai/notifications');
+      return [...new Set((n.corps.items ?? []).map((x) => x.to))].sort();
+    };
+    assert.deepEqual(destinataires({ role: 'acces:responsable-materiel' }), ['S203']);
+    assert.deepEqual(destinataires({ rule: 'acces:responsablesDesMoyens' }), ['S203']);
+  });
+
   test('onNoApprover: skip passe l\'étape quand la portée ne retient personne', () => {
     const { appeler, agent, structure, moteur } = preparer((m) => {
       const w = Object.values(m.workflows).find((x) => x.entity === 'acces:DemandeMateriel');
@@ -279,6 +321,35 @@ describe('cloisonnement : canal 9d, plusieurs-plusieurs', () => {
     const r = appeler('lea', 'PATCH', `${D}/${gants.id}`, { equipementsConcernes: [equipement('Radio portative').id] });
     assert.equal(r.status, 200, JSON.stringify(r.corps));
     assert.equal(moteur.magasin.lire('acces:DemandeMateriel', gants.id).equipementsConcernes.length, 3);
+  });
+
+  test('un filtre ou un tri du client qui traverse une relation vers plusieurs est refusé (400), liste et agrégat : il ne lit pas les cibles cachées', () => {
+    const { appeler, demande, equipement } = preparer();
+    const cartouches = demande('Cartouches d\'encre');
+    // marc (descendants depuis ANT-LOG-N) voit la perceuse liée, pas le groupe électrogène du site Sud.
+    assert.deepEqual(appeler('marc', 'GET', `${D}/${cartouches.id}`).corps.equipementsConcernes.map((x) => x._display), ['Perceuse']);
+    const message = '« equipementsConcernes » désigne plusieurs enregistrements : un filtre ne suit que les relations vers un enregistrement';
+    const filtres = [
+      { in: [equipement('Groupe électrogène').id, { var: 'equipementsConcernes' }] },
+      { '==': [{ var: 'equipementsConcernes.1.libelle' }, 'Groupe électrogène'] },
+      { '==': [{ var: 'equipementsConcernes.1.structure.code' }, 'SITE-SUD'] },
+    ];
+    for (const filtre of filtres) {
+      const liste = appeler('marc', 'GET', D, null, { filter: JSON.stringify(filtre) });
+      assert.equal(liste.status, 400, JSON.stringify(liste.corps));
+      assert.equal(liste.corps.detail, `filtre : ${message}`);
+      const agregat = appeler('marc', 'GET', `${D}/aggregate`, null, { measure: 'count', filter: JSON.stringify(filtre) });
+      assert.equal(agregat.status, 400, JSON.stringify(agregat.corps));
+      assert.equal(agregat.corps.detail, `filtre : ${message}`);
+    }
+    const tri = appeler('marc', 'GET', D, null, { sort: 'equipementsConcernes.1.libelle' });
+    assert.equal(tri.status, 400, JSON.stringify(tri.corps));
+    assert.equal(tri.corps.detail, `tri : ${message}`);
+    // Une composition aussi : liste des lignes d'une demande, filtre sur la demande par ses lignes.
+    const parLignes = appeler('nora', 'GET', D, null, { filter: JSON.stringify({ '==': [{ var: 'lignes.0.designation' }, 'x'] }) });
+    assert.equal(parLignes.status, 400, JSON.stringify(parLignes.corps));
+    // Une relation vers un enregistrement se suit toujours.
+    assert.equal(appeler('marc', 'GET', D, null, { filter: JSON.stringify({ '!=': [{ var: 'demandeur.structure' }, null] }) }).status, 200);
   });
 });
 

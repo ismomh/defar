@@ -86,6 +86,13 @@
       "roles": [
         "agent"
       ]
+    },
+    "vera": {
+      "label": "Véra Lemoine, correspondante des moyens, rattachée au site Sud même",
+      "login": "S205",
+      "roles": [
+        "correspondant-moyens"
+      ]
     }
   },
   "data": [
@@ -222,6 +229,13 @@
           "nomComplet": "Ulysse Renaud",
           "email": "ulysse.renaud@exemple.org",
           "structure": "SITE-EST"
+        },
+        {
+          "_ref": "agent-vera",
+          "matricule": "S205",
+          "nomComplet": "Véra Lemoine",
+          "email": "vera.lemoine@exemple.org",
+          "structure": "SITE-SUD"
         }
       ]
     },
@@ -296,6 +310,7 @@
           "objet": "Cartouches d'encre",
           "quantite": 4,
           "demandeur": "N104",
+          "equipementsConcernes": [{ "ref": "eq-perceuse" }, { "ref": "eq-groupe" }],
           "statut": "ACCORDEE"
         },
         {
@@ -310,6 +325,7 @@
           "objet": "Tableau blanc",
           "quantite": 1,
           "demandeur": "N103",
+          "equipement": { "ref": "eq-escabeau" },
           "statut": "BROUILLON"
         },
         {

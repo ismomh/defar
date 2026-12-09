@@ -68,7 +68,7 @@ try {
   console.log(`✔ assemblé dans ${sortie} (${secondes(debut)}) : ${ilots.length} îlot(s), interface web ${interfaceWeb ? 'jointe' : 'absente (clients/web/dist)'}`
     + `${values.essai ? ', jeu d\'essai joint' : ''}`);
   if (migration.fichier) {
-    console.log(`  migration écrite : ${relative(process.cwd(), migration.fichier)} (${migration.automatiques} instruction(s) appliquée(s))`);
+    console.log(`  migration écrite : ${relative(process.cwd(), migration.fichier)} (${migration.automatiques ? `${migration.automatiques} instruction(s) appliquée(s)` : 'schéma inchangé, remarques « À SAVOIR » et leurs requêtes en commentaire'})`);
   } else {
     console.log(`  migrations : schéma inchangé (${migration.versions.length} migration(s) dans l'historique)`);
   }

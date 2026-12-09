@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Régénère les modèles résolus et jeux d'essai lus par les tests du socle et par les applications d'essai
-# gestion-salles, suivi-achats et conges (et l'épreuve des primitives pour les tests du socle ; celle du cloisonnement est figée jusqu'à l'étape 5), depuis les projets d'exemple du dépôt. À relancer quand l'exemple ou la résolution
+# gestion-salles, suivi-achats et conges (et les épreuves des primitives et du cloisonnement pour les tests du socle), depuis les projets d'exemple du dépôt. À relancer quand l'exemple ou la résolution
 # (src/resolution.js) change.
 #
 #   outils/modeles-de-test.sh
@@ -15,11 +15,9 @@ node bin/resoudre.js examples/suivi-achats -c examples/catalogue -o "$CIBLE/socl
 node bin/resoudre.js examples/conges -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/conges"
 # Application d'épreuve des primitives (defar-modele/2 : minuteurs, appels sortants, transitions système).
 node bin/resoudre.js examples/epreuve-primitives -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-primitives"
-# Projet d'épreuve du cloisonnement (defar-modele/2, organization/1 : rôles réservés à une structure, écriture de
-# l'organisation) : modèle de l'étape 3, figé jusqu'à l'étape 5. Depuis l'étape 4, le projet porte dataScope et
-# scope (dataScope/1), que le socle refuse encore ; on ne le régénère donc pas d'ici là (docs/conception-cloisonnement.md,
-# note « Étape 4 réalisée »). Rétablir à l'étape 5 :
-# node bin/resoudre.js examples/epreuve-cloisonnement -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-cloisonnement"
+# Projet d'épreuve du cloisonnement (defar-modele/2, organization/1 et dataScope/1 : rôles réservés à une structure,
+# écriture de l'organisation, portées des rôles sur les entités cloisonnées ; docs/conception-cloisonnement.md).
+node bin/resoudre.js examples/epreuve-cloisonnement -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-cloisonnement"
 # Paramètres applicatifs (defar-modele/2, settings/1) : gestion-salles et neuf paramètres, avec l'OpenAPI et
 # /api/meta/app du moteur de référence par persona (ParametresApplicatifsTest).
 node "$CIBLE/outils/modele-parametres.mjs" "$CIBLE/socle/src/test/resources/defar/parametres"

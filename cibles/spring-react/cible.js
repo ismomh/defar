@@ -303,8 +303,10 @@ const cible = {
    * une fois par transaction, routes /api/settings.
    * Organisation (docs/conception-cloisonnement.md, étape 3) : rôles réservés à une structure filtrés à chaque
    * requête (descendants en base par WITH RECURSIVE), écriture de l'organisation gardée.
+   * Cloisonnement des données (étape 5) : portée de chaque rôle en condition SQL (WITH RECURSIVE) pour les listes et
+   * les agrégats, ensemble calculé une fois par requête pour un enregistrement, canaux de la décision 9.
    */
-  capacites: ['organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['dataScope/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   voiesDeConfiguration: ['environnement'],
   /** Le fichier d'un îlot porte le nom de sa classe publique. */
   fichierIlot: ({ element }) => `${classeDeLIlot(element)}.java`,

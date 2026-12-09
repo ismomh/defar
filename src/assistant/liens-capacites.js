@@ -5,7 +5,8 @@
 //
 // Deux façons dont une ligne se sert d'une activation :
 // - elle échoue sans elle : opération d'un type que fournit la capacité (module-du-type-non-declare),
-//   activation d'une capacité qui la requiert (capacite-requise-non-active) ;
+//   activation d'une capacité qui la requiert (capacite-requise-non-active), opération typée du cloisonnement
+//   sans la capacité « organization » (capacite-non-activee) ;
 // - elle s'applique, mais l'état sans l'activation a une anomalie de capacité que la proposition entière n'a
 //   pas, ou un usage nouveau de la capacité, au lieu que la ligne touche. Anomalie de capacité : du noyau
 //   (capacite-non-activee, dependance-de-capacite), ou du catalogue (type-element-inconnu,
@@ -44,7 +45,8 @@ export function capaciteDeLAnomalie(anomalie, etat, disponibles) {
 /** Anomalie de capacité : du noyau (CODES_CAPACITE), ou usage d'une capacité du catalogue non déclarée. */
 const deCapacite = (a, etat, disponibles) => CODES_CAPACITE.has(a.code) || capaciteDeLAnomalie(a, etat, disponibles) !== null;
 /** Refus d'application que lève une ligne privée de la ligne qui active sa capacité. */
-const REFUS_SANS_ACTIVATION = new Set(['module-du-type-non-declare', 'capacite-requise-non-active']);
+// capacite-non-activee : opération typée du cloisonnement (cloisonnerEntite, definirPortee, conditionnerRole) sans « organization ».
+const REFUS_SANS_ACTIVATION = new Set(['module-du-type-non-declare', 'capacite-requise-non-active', 'capacite-non-activee']);
 
 const cleAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
 

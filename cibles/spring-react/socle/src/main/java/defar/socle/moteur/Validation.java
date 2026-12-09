@@ -153,9 +153,14 @@ final class Validation {
      * @param ecrites compositions reçues avec la modification : elles comptent comme changées
      */
     List<Map<String, Object>> valider(Entite entite, Map<String, Object> avant, Map<String, Object> apres, Session session, Set<String> ecrites) {
+        return valider(entite, avant, apres, session, ecrites, null);
+    }
+
+    /** @param auteur qui écrit vraiment un enfant de composition (écrit au nom du système), pour juger les cibles de ses relations (décision 9a) */
+    List<Map<String, Object>> valider(Entite entite, Map<String, Object> avant, Map<String, Object> apres, Session session, Set<String> ecrites, Session auteur) {
         Set<String> change = changements(entite, avant, apres);
         change.addAll(ecrites);
-        Controle controle = new Controle(entite, avant == null, change, apres, session);
+        Controle controle = new Controle(entite, avant, change, apres, session, auteur);
         entite.membres().values().forEach(controle::membre);
         controle.organisation();
         entite.contraintes().forEach(controle::contrainte);
@@ -172,11 +177,15 @@ final class Validation {
         private final Map<String, Object> apres;
         private final Session session;
         private final Vue vue;
+        private final Map<String, Object> avant;
+        private final Session auteur;
         private final List<Map<String, Object>> erreurs = new ArrayList<>();
 
-        Controle(Entite entite, boolean creation, Set<String> change, Map<String, Object> apres, Session session) {
+        Controle(Entite entite, Map<String, Object> avant, Set<String> change, Map<String, Object> apres, Session session, Session auteur) {
             this.entite = entite;
-            this.creation = creation;
+            this.creation = avant == null;
+            this.avant = avant;
+            this.auteur = auteur;
             this.change = change;
             this.apres = apres;
             this.session = session;
@@ -257,9 +266,17 @@ final class Validation {
             if (m.estRelation()) {
                 if (!m.composition()) {
                     Entite cible = moteur.modele.entite(m.cible());
+                    // Une cible nouvelle doit être visible de qui écrit (décision 9a) : sinon, même refus qu'une cible inexistante.
+                    Object precedente = avant == null ? null : avant.get(nom);
+                    Set<String> deja = new HashSet<>();
+                    for (Object x : precedente instanceof List<?> l ? l : precedente == null ? List.of() : List.of(precedente)) {
+                        deja.add(String.valueOf(x));
+                    }
+                    Session ecrivain = auteur != null ? auteur : session;
                     for (Object id : v instanceof List<?> liste ? liste : List.of(v)) {
                         Map<String, Object> designe = moteur.magasin.lire(cible, id);
-                        if (designe == null || Moteur.supprime(designe)) {
+                        if (designe == null || Moteur.supprime(designe)
+                                || !deja.contains(String.valueOf(id)) && !moteur.cibleAdmise(ecrivain, entite, cible, designe)) {
                             refus(nom, "reference", libelle + " : l'enregistrement désigné n'existe pas");
                         }
                     }

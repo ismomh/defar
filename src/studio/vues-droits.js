@@ -5,6 +5,7 @@
 // changées sont marquées. Calculé par la plateforme à partir des deux versions des fichiers.
 import { lecteurEspace, libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
+import { lecteurAvecCatalogue, texteCourtCondition, texteCourtPortee } from '../phrases-cloisonnement.js';
 
 /** Forme canonique (clés triées) : deux droits identiques écrits dans un autre ordre sont égaux. */
 const canonique = (v) => (Array.isArray(v) ? v.map(canonique)
@@ -82,7 +83,12 @@ function cases(lire, L, module, entite, d) {
   return { brut, texte };
 }
 
-/** Matrice rôles × fonctionnalités d'un module, avant et après. */
+/**
+ * Matrice rôles × fonctionnalités d'un module, avant et après. Quand un rôle du module, avant ou après, porte une
+ * portée (scope) ou une condition de rattachement (for), la matrice a `avecPortee` et chaque ligne sa `portee`
+ * (texte court avant et après, marque) et sa `reserve` (« réservé à … », avant et après, marque) :
+ * docs/conception-cloisonnement.md, section 9 « Comparaison et studio ».
+ */
 function matrice(avant, apres, module, La, Lb) {
   const ra = roles(avant, module);
   const rb = roles(apres, module);
@@ -96,10 +102,12 @@ function matrice(avant, apres, module, La, Lb) {
     label: fb.includes(f) ? Lb.fonctionnalite(module, f) : La.fonctionnalite(module, f),
     marque: fa.includes(f) && !fb.includes(f) ? 'suppression' : !fa.includes(f) && fb.includes(f) && avant.fichiers.has(`modules/${module}/module.json`) ? 'ajout' : null,
   }));
+  const avecPortee = [...Object.values(ra), ...Object.values(rb)].some((x) => x?.scope !== undefined || x?.for !== undefined);
+  const [lireA, lireB] = avecPortee ? [lecteurAvecCatalogue(avant), lecteurAvecCatalogue(apres)] : [];
   const lignes = union(Object.keys(rb), Object.keys(ra)).map((r) => {
     const a = ra[r];
     const b = rb[r];
-    return {
+    const ligne = {
       role: r,
       label: b?.label ?? a?.label ?? r,
       marque: a === undefined ? 'ajout' : b === undefined ? 'suppression' : (a.label !== b.label ? 'modification' : null),
@@ -109,8 +117,14 @@ function matrice(avant, apres, module, La, Lb) {
         return { avant: x, apres: y, marque: x === y ? null : (y ? 'accorde' : 'retire') };
       }),
     };
+    if (avecPortee) {
+      const changement = (x, y) => (a === undefined || b === undefined || egal(x, y) ? null : 'modification');
+      ligne.portee = { avant: a ? texteCourtPortee(a.scope, lireA) : null, apres: b ? texteCourtPortee(b.scope, lireB) : null, marque: changement(a?.scope, b?.scope) };
+      ligne.reserve = { avant: a ? texteCourtCondition(a.for) : null, apres: b ? texteCourtCondition(b.for) : null, marque: changement(a?.for, b?.for) };
+    }
+    return ligne;
   });
-  return { colonnes, lignes };
+  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}) };
 }
 
 /** Lignes rôle × entité, avant et après, pour une entité dont les droits changent. */
@@ -171,7 +185,7 @@ export function vuesDroits(avant, apres, { tout = false } = {}) {
       .filter((e) => tout || union(Object.keys(rb), Object.keys(ra)).some((r) => !egal(brutDe(ra[r]?.entities?.[e]), brutDe(rb[r]?.entities?.[e]))))
       .map((e) => droitsEntite(avant, apres, module, e, La, Lb));
     const m = matrice(avant, apres, module, La, Lb);
-    const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque));
+    const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque) || l.portee?.marque || l.reserve?.marque);
     if (!tout && !matriceChange && !entites.length) continue;
     resultats.push({
       module,

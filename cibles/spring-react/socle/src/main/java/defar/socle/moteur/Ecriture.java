@@ -50,9 +50,13 @@ public final class Ecriture {
      * @param sansControle chargement de jeux de données : ni validation ni événement
      * @param id           identifiant imposé au nouvel enregistrement, ou {@code null}
      */
-    record Options(boolean interne, boolean technique, boolean sansControle, String id) {
+    record Options(boolean interne, boolean technique, boolean sansControle, String id, Session auteur) {
         static final Options UTILISATEUR = new Options(false, false, false, null);
         static final Options INTERNE = new Options(true, false, false, null);
+
+        Options(boolean interne, boolean technique, boolean sansControle, String id) {
+            this(interne, technique, sansControle, id, null);
+        }
     }
 
     Ecriture(Moteur moteur, Validation validation) {
@@ -221,6 +225,12 @@ public final class Ecriture {
             }
             return m.definition().containsKey("default") ? m.defaut() : ABSENT;
         }
+        // Cloisonnement par une relation directe (section 5) : à la création, la structure de l'utilisateur.
+        List<String> chemin = moteur.cloisonnement().cheminDe(e.ref());
+        if (!m.definition().containsKey("default") && chemin != null && chemin.size() == 1 && chemin.get(0).equals(m.nom()) && session != null && !session.systeme()) {
+            String rattachement = moteur.rattachements().rattachementDe(session.login());
+            return rattachement == null ? ABSENT : rattachement;
+        }
         if (m.defautCalcule() != null) {
             Object valeur = moteur.evaluer(m.defautCalcule(), brouillon, session, null);
             return m.estRelation() && valeur instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : valeur;
@@ -359,12 +369,12 @@ public final class Ecriture {
         }
         auditer(enr, session, true);
         moteur.magasin.inserer(e, enr);
-        List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, enr, enfants, options.sansControle());
+        List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, enr, enfants, options.sansControle(), auteurDes(session, options.auteur()));
         if (options.sansControle()) {
             return enr;
         }
         // Toutes les erreurs ensemble : celles du parent (jugé avec ses enfants tels qu'ils ont été reçus), puis celles des enfants.
-        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, null, enr, session, Set.of()), erreursEnfants);
+        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, null, enr, session, Set.of(), options.auteur()), erreursEnfants);
         if (!erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
         }
@@ -381,7 +391,13 @@ public final class Ecriture {
      * absent : supprimé). Rend les erreurs de validation des enfants, leur chemin préfixé par le nom de
      * la composition et le rang de l'enfant dans la liste reçue (« lignes.2.quantite »).
      */
-    private List<Map<String, Object>> ecrireCompositions(Entite e, Map<String, Object> parent, Map<String, List<Map<String, Object>>> enfants, boolean sansControle) {
+    /** Qui écrit vraiment (le moteur écrit les enfants d'une composition au nom du système) : pour juger les cibles de leurs relations (décision 9a). */
+    private static Session auteurDes(Session session, Session auteur) {
+        return auteur != null ? auteur : session.systeme() ? null : session;
+    }
+
+    private List<Map<String, Object>> ecrireCompositions(Entite e, Map<String, Object> parent, Map<String, List<Map<String, Object>>> enfants, boolean sansControle,
+            Session auteur) {
         List<Map<String, Object>> erreurs = new ArrayList<>();
         for (Map.Entry<String, List<Map<String, Object>>> composition : enfants.entrySet()) {
             Membre m = e.membre(composition.getKey());
@@ -396,14 +412,14 @@ public final class Ecriture {
                 valeurs.remove(m.inverse());
                 try {
                     if (id != null && existants.containsKey(id)) {
-                        modifier(Session.SYSTEME, cible, (String) id, valeurs, true);
+                        modifier(Session.SYSTEME, cible, (String) id, valeurs, true, auteur);
                         existants.remove(id);
                     } else {
                         valeurs.put(m.inverse(), parent.get(Magasin.ID));
                         // Un identifiant reçu ne se garde que pour un jeu de données (chargement sans contrôle, identifiant
                         // déterministe dérivé du parent par Chargement) : un client de l'API ne choisit jamais le sien.
                         String impose = sansControle && id instanceof String texte ? texte : null;
-                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, impose));
+                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, impose, auteur));
                     }
                 } catch (Probleme probleme) {
                     if (!probleme.code().equals(Probleme.VALIDATION)) {
@@ -453,6 +469,11 @@ public final class Ecriture {
 
     /** Modification dans la transaction en cours ; rend l'enregistrement tel qu'il est enregistré. */
     Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne) {
+        return modifier(session, e, id, entree, interne, null);
+    }
+
+    /** @param auteur qui écrit vraiment un enfant de composition (écrit au nom du système), ou {@code null} */
+    Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne, Session auteur) {
         String ref = e.ref();
         Map<String, Object> avant = moteur.magasin.lire(e, id);
         Acces acces = accesExige(session, e, avant);
@@ -499,6 +520,22 @@ public final class Ecriture {
                 }
                 throw Probleme.nonModifiable("« " + m.libelle() + " » ne se modifie pas");
             }
+            // Plusieurs-plusieurs vers une entité cloisonnée (décision 9d) : les cibles que la session ne voit pas, qu'elle
+            // n'a donc pas reçues, restent liées.
+            if (m.estRelation() && m.relation() == SorteRelation.MANY_TO_MANY && v instanceof List<?> recues && !session.systeme()
+                    && moteur.estCloisonnee(m.cible())) {
+                Entite cible = moteur.modele.entite(m.cible());
+                Set<Object> gardees = new java.util.LinkedHashSet<>(recues);
+                if (avant.get(nom) instanceof List<?> liees) {
+                    for (Object x : liees) {
+                        Map<String, Object> lie = moteur.magasin.lire(cible, x);
+                        if (lie != null && !Moteur.supprime(lie) && !moteur.cibleVisible(session, cible, lie, acces.roles())) {
+                            gardees.add(x);
+                        }
+                    }
+                }
+                v = new ArrayList<>(gardees);
+            }
             if (Moteur.memeJson(v, avant.get(nom))) {
                 continue;
             }
@@ -514,8 +551,8 @@ public final class Ecriture {
         apres.put(Magasin.VERSION, ((Number) avant.get(Magasin.VERSION)).intValue() + 1);
         auditer(apres, session, false);
         moteur.magasin.remplacer(e, apres);
-        List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, apres, enfants, false);
-        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, avant, apres, session, enfants.keySet()), erreursEnfants);
+        List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, apres, enfants, false, auteurDes(session, auteur));
+        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, avant, apres, session, enfants.keySet(), auteur), erreursEnfants);
         if (!erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
         }
@@ -663,23 +700,27 @@ public final class Ecriture {
         });
     }
 
-    /** Valide un enregistrement sans l'enregistrer : {@code { errors }}. Avec un {@code id} connu : une modification. */
+    /** Valide un enregistrement sans l'enregistrer : {@code { errors }}. Avec un {@code id} : une modification (404 s'il n'est pas visible). */
     public Map<String, Object> verifier(Session session, String ref, Object entree) {
         return verifier(session, ref, entree, null);
     }
 
     /**
-     * Valide un enregistrement sans l'enregistrer : {@code { errors }}. Avec un {@code id} connu : une
-     * modification. Avec {@code transition} : la création suivie de cette transition, jouée à blanc ; un
-     * {@code id} existant est alors refusé ({@code 400}). Les refus autres que de validation restent des refus.
+     * Valide un enregistrement sans l'enregistrer : {@code { errors }}. Avec un {@code id} : une modification
+     * (404 pour un enregistrement caché comme pour un identifiant inexistant). Avec {@code transition} : la création
+     * suivie de cette transition, jouée à blanc ; un {@code id} visible est alors refusé ({@code 400}), un autre 404. Les refus autres que de validation restent des refus.
      */
     public Map<String, Object> verifier(Session session, String ref, Object entree, String transition) {
         Entite e = moteur.entite(ref);
         String t = transition == null || transition.isEmpty() ? null : transition;
         Object id = entree instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : null;
-        boolean existant = id != null && !"".equals(id) && Boolean.TRUE.equals(moteur.transaction(() -> moteur.magasin.lire(e, id) != null));
+        // Avec un id : une modification (docs/contrat-api.md), d'un enregistrement visible. Un enregistrement caché et un
+        // identifiant inexistant reçoivent la même réponse (404, après le droit sur l'entité) : la validation à blanc ne
+        // dit pas ce qui existe hors de la portée (décision 9a).
+        boolean existant = id != null && !"".equals(id);
         exigerTransition(e, t);
         if (t != null && existant) {
+            moteur.transaction(() -> moteur.lecture().visible(session, e, String.valueOf(id)));
             throw Probleme.mauvaiseRequete("une transition ne s'enchaîne qu'à la création : un enregistrement existant se modifie, puis sa transition se valide à part");
         }
         List<Map<String, Object>> erreurs = moteur.transaction(() -> moteur.magasin.essayer(() -> {

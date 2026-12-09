@@ -404,7 +404,7 @@ Mise en œuvre (décisions du 1er décembre 2026) :
 - Les règles nommées vivent dans `features/<nom>/rules.json` ; leur nom est unique dans le module. Chacune déclare son **usage** (`validation`, `computation`, `condition`, `approver`, `filter`), ce qui permet de vérifier qu'elle est employée au bon endroit, et éventuellement une **entité** et des **paramètres**.
 - Trois niveaux : appel d'une autre règle avec ses paramètres (`rule` + `with`), expression JSON Logic (`expr`), ou `toImplement` avec une description (et la `source` dont elle dépend).
 - **Application** (décidé le 4 décembre 2026) : une règle de type `validation` qui déclare une `entity` s'applique **d'office** à chaque création ou modification de cette entité ; toutes les autres règles ne s'appliquent que là où on les appelle. Une règle du module que rien n'applique est signalée (avertissement).
-- **Bibliothèque** : la plateforme ne fournit que les règles sans source de données, `currentUser` (filtre) et `roleMembers` (approbateurs). Les règles qui s'appuient sur une source sont fournies et exportées par des modules du catalogue : `rh-socle:managerOf`, `rh-socle:sameStructureAs`.
+- **Bibliothèque** : la plateforme ne fournit que les règles sans source de données, `currentUser` (filtre) et `roleMembers` (approbateurs). Les règles qui s'appuient sur une source sont fournies et exportées par des modules du catalogue : `rh-socle:managerOf`, `rh-socle:sameStructureAs`. Depuis le cloisonnement par structure (9 décembre 2026, voir « Organisation ») : le noyau sait restreindre par un arbre de structures déclaré par un module du catalogue (bloc `organization`), sans connaître aucune source ; `roleMembers` reste fournie par la plateforme, mais elle dépend désormais des données : elle ne rend que les porteurs pour qui le rôle vaut (condition `for`, rattachement de la personne) et, pour un enregistrement d'une entité cloisonnée, dont la portée le couvre.
 - **Appel** : partout la même forme `{ "rule": "<règle>", <paramètre>: … }` (approbateur d'un workflow, filtre d'un rôle) ; dans une expression JSON Logic, l'opérateur `rule` : `{ "rule": "capaciteMax" }` ou `{ "rule": ["nom", { paramètres }] }`. Une règle d'un autre module est préfixée et doit être exportée.
 
 ```json
@@ -490,7 +490,7 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
   - **étendre** : ajouter des droits, uniquement via les points d'extension du module.
 - Principe : un projet peut toujours être plus strict qu'un module, jamais ouvrir ce que le module n'a pas prévu.
 - L'**authentification** (Keycloak, LDAP…) ne fait pas partie du modèle métier : elle se configure dans le manifeste.
-- **Cloisonnement par structure** : le noyau calcule la portée d'un rôle sur l'arbre des structures que déclare un module du catalogue (bloc `organization`, voir « Organisation ») ; décidé le 9 décembre 2026, réalisé par étapes. Un rôle peut être **réservé à une structure** (`for`, voir « Organisation ») : l'accès reste déclaré dans `roles.json`, mais il dépend alors d'une donnée, le rattachement de la personne.
+- **Cloisonnement par structure** : le noyau calcule la portée d'un rôle sur l'arbre des structures que déclare un module du catalogue (bloc `organization`, voir « Organisation ») ; décidé et réalisé le 9 décembre 2026. Un rôle peut être **réservé à une structure** (`for`, voir « Organisation ») : l'accès reste déclaré dans `roles.json`, mais il dépend alors d'une donnée, le rattachement de la personne.
 - **Paramètres applicatifs** : un rôle du module reçoit le droit de les modifier par une rubrique `settings` de `roles.json` (`"settings": { "seuilValidationDrh": "write" }`) ; leurs valeurs sont lisibles par tout utilisateur connecté.
 
 ### Paramètres applicatifs
@@ -718,7 +718,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 
 ### Organisation
 
-Décidé le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloisonnement.md), quatorze décisions validées ; réalisé par étapes). Le **noyau connaît une forme, l'arbre de structures, et sait calculer la portée d'un rôle sur cet arbre ; il ne connaît aucune source**. C'est un module du catalogue qui décrit son organisation, dans un bloc `organization` de son `module.json` (décision 4) ; `rh-socle` le porte depuis sa version 1.5.0 :
+Décidé le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloisonnement.md), quatorze décisions validées ; réalisé le 9 décembre 2026, étapes 1 à 8). Le **noyau connaît une forme, l'arbre de structures, et sait calculer la portée d'un rôle sur cet arbre ; il ne connaît aucune source**. C'est un module du catalogue qui décrit son organisation, dans un bloc `organization` de son `module.json` (décision 4) ; `rh-socle` le porte depuis sa version 1.5.0 :
 
 ```json
 "organization": { "entity": "Structure", "parent": "parent", "level": "niveau",

@@ -47,10 +47,22 @@ function attendre({ anomalies }, { code, fichier, chemin }) {
 
 describe('validation des rôles réservés', () => {
   test('le projet d\'essai est valide, sans aucune anomalie, avec includeDescendants écrit', () => {
-    for (const options of [{}, { includeDescendants: true }, { includeDescendants: false }, { structure: 'MAG', includeDescendants: true }, { structure: 'MAG', includeDescendants: null }]) {
+    for (const options of [{}, { includeDescendants: true }, { includeDescendants: false }]) {
       const { anomalies } = verifier(() => {}, options);
       assert.deepEqual(anomalies, [], `${JSON.stringify(options)}\n${formaterAnomalies(anomalies)}`);
     }
+  });
+
+  test('réservé à MAG, où personne n\'est rattaché : jeu-essai-insuffisant sur le for, seul (étape 6)', () => {
+    for (const options of [{ structure: 'MAG', includeDescendants: true }, { structure: 'MAG', includeDescendants: null }]) {
+      const { anomalies } = verifier(() => {}, options);
+      assert.deepEqual(anomalies.map((a) => [a.gravite, a.code, a.fichier, a.chemin]), [['erreur', 'jeu-essai-insuffisant', ROLES, POINTEUR]], `${JSON.stringify(options)}\n${formaterAnomalies(anomalies)}`);
+      assert.match(anomalies[0].message, /réservé à « MAG », ne vaut que là : il faut un persona qui le tient rattaché (sous|à) « MAG » et un autre rattaché au-dehors \(aucun de « fatou », « lucas » n'y est rattaché\) \(trial\.json\)$/);
+    }
+    // Sans persona au-dehors (lucas retiré) : rien ne montre que le rôle ne vaut que pour LOG.
+    const { anomalies } = verifier((p) => { delete p.trial.document.personas.lucas; });
+    assert.deepEqual(anomalies.map((a) => a.code), ['jeu-essai-insuffisant'], formaterAnomalies(anomalies));
+    assert.match(anomalies[0].message, /il vaut pour « fatou », pour personne au-dehors/);
   });
 
   test('structure qui a des filles dans le jeu d\'essai, sans includeDescendants : condition-sans-descendants, avertissement seul', () => {
@@ -133,7 +145,8 @@ describe('validation des rôles réservés', () => {
         roles(p, 'rh-socle').administrateur.for = { structure: 'DG' };
         roles(p, 'rh-socle').administrateur.entities = entities;
       });
-      assert.deepEqual(anomalies.filter((a) => a.gravite === 'erreur'), [], formaterAnomalies(anomalies));
+      // Le for est accepté ; seul ibrahima tient l'administrateur, rattaché à DG : le jeu d'essai ne suffit plus.
+      assert.deepEqual(anomalies.filter((a) => a.gravite === 'erreur' && a.code !== 'jeu-essai-insuffisant'), [], formaterAnomalies(anomalies));
     }
   });
 
@@ -142,7 +155,8 @@ describe('validation des rôles réservés', () => {
       { code: 'structure-inconnue', fichier: ROLES, chemin: '/roles/gestionnaire/for/structure' });
     assert.match(message, /« SITE-NORD », qu'aucune ligne de « rh-socle:Structure » du jeu d'essai ne porte \(clé « code »\)/);
     // Une structure des données de trial.json compte (MAG), comme une des jeux de données du module (LOG).
-    assert.deepEqual(verifier((p) => { roles(p).gestionnaire.for = { structure: 'MAG' }; }).anomalies, []);
+    // (Personne n'y est rattaché : seul jeu-essai-insuffisant sort, pas structure-inconnue.)
+    assert.deepEqual(verifier((p) => { roles(p).gestionnaire.for = { structure: 'MAG' }; }).anomalies.map((a) => a.code), ['jeu-essai-insuffisant']);
   });
 });
 

@@ -148,6 +148,7 @@ public final class Agregation {
             if (!hors.isEmpty()) {
                 throw Probleme.mauvaiseRequete("filtre : « " + hors.get(0).op() + " » ne peut pas servir dans le filtre d'un agrégat (docs/expressions.md)");
             }
+            moteur.lecture().controlerReglesCloisonnees(filtre, ref);
         }
         return moteur.transaction(() -> {
             Lecture.Candidats candidats = moteur.lecture().candidats(session, e, filtre);

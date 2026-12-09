@@ -919,7 +919,7 @@ Contrôles après ces corrections : `npm test` 2610 tests, 2608 réussis, 0 éch
 ## 22. Hors champ
 
 - **Lecture synchrone d'un service dans une règle** (section 18, point 6) et **synchronisation planifiée vers une table locale** (section 4.2).
-- **Rapports mis en page, paramètres applicatifs, cloisonnement par structure** : restent différés ([`orientation.md`](orientation.md):121). *Mise à jour du 8 décembre 2026 : les paramètres applicatifs ne le sont plus, réalisés par le chantier 5 ([`conception-parametres.md`](conception-parametres.md), étapes 1 à 6 ; pas de `timers/2` : une périodicité, un `timeout` d'étape et le délai d'un minuteur restent littéraux, décision 5) ; rapports et cloisonnement restent différés.*
+- **Rapports mis en page, paramètres applicatifs, cloisonnement par structure** : restent différés ([`orientation.md`](orientation.md):121). *Mise à jour du 8 décembre 2026 : les paramètres applicatifs ne le sont plus, réalisés par le chantier 5 ([`conception-parametres.md`](conception-parametres.md), étapes 1 à 6 ; pas de `timers/2` : une périodicité, un `timeout` d'étape et le délai d'un minuteur restent littéraux, décision 5) ; rapports et cloisonnement restent différés. Mise à jour du 9 décembre 2026 : le cloisonnement par structure ne l'est plus, réalisé par le chantier 4 ([`conception-cloisonnement.md`](conception-cloisonnement.md), étapes 1 à 8 ; capacités d'exécution `organization/1` et `dataScope/1`) ; seuls les rapports mis en page restent différés.*
 - **Réécriture du workflow en primitives** (section 17).
 - **Réception d'un appel d'un tiers** : couverte par les API déclarées `external`.
 - **Transport des événements** (Kafka, webhooks du manifeste) : remplacé par des abonnements `callService` (section 16).

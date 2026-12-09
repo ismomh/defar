@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import defar.socle.donnees.Jointures;
 import defar.socle.donnees.Nommage;
 import defar.socle.donnees.Schema;
 import defar.socle.donnees.SchemaSql;
@@ -38,7 +39,7 @@ import defar.socle.modele.Modele;
  * <p>« À SAVOIR » (en commentaire aussi) : ce qui ne change pas la base mais que l'exploitant doit
  * connaître : attribut devenu obligatoire alors que des enregistrements n'ont pas de valeur, données de
  * référence ajoutées ou modifiées, renommages tracés écartés, défaut d'un paramètre applicatif changé ou
- * paramètre retiré. Les valeurs des paramètres applicatifs ne demandent jamais de décision
+ * paramètre retiré, entité qui avait des données et devient cloisonnée (ou change de chemin de cloisonnement). Les valeurs des paramètres applicatifs ne demandent jamais de décision
  * ({@link ParametresEnMigration}) : une valeur devenue invalide revient au défaut, journalisé « Système ».
  *
  * @param sql          texte de la migration ; vide si les deux schémas sont identiques
@@ -49,9 +50,12 @@ import defar.socle.modele.Modele;
  */
 public record Migration(String sql, int automatiques, List<String> aDecider, List<String> renommages, List<String> aSavoir) {
 
-    /** Vrai si les deux versions donnent le même schéma. */
+    /**
+     * Vrai s'il n'y a rien à écrire : les deux versions donnent le même schéma, sans remarque qui doive rester dans
+     * l'historique (le décompte d'une entité qui devient cloisonnée l'y fait écrire même sans instruction).
+     */
     public boolean vide() {
-        return automatiques == 0 && aDecider.isEmpty();
+        return sql.isEmpty();
     }
 
     /** Migration initiale : le schéma complet, dans une base vide. */
@@ -74,6 +78,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         List<Remarque> remarques = new ArrayList<>();
         correspondance.ecartes().forEach(ecarte -> remarques.add(new Remarque(ecarte, List.of())));
         remarques.addAll(obligatoires(ancien, nouveau, correspondance));
+        remarques.addAll(cloisonnements(ancien, nouveau, correspondance));
         remarques.addAll(donneesDeReference(ancien, nouveau, correspondance));
         ParametresEnMigration parametres = ParametresEnMigration.de(ancien, nouveau, correspondance);
         parametres.remarques().forEach(r -> remarques.add(new Remarque(r.texte(), r.sql())));
@@ -94,10 +99,15 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         toutes.addAll(remarques);
         List<String> aSavoir = toutes.stream().map(Remarque::texte).toList();
         int automatiques = renommage.instructions.size() + comparaison.automatiques.size() + valeurs.size();
-        if (automatiques == 0 && comparaison.decisions.isEmpty()) {
+        boolean aGarder = toutes.stream().anyMatch(Remarque::aGarder);
+        if (automatiques == 0 && comparaison.decisions.isEmpty() && !aGarder) {
             return new Migration("", 0, List.of(), List.of(), aSavoir);
         }
         StringBuilder sql = new StringBuilder(entete(entete));
+        if (automatiques == 0 && comparaison.decisions.isEmpty()) {
+            sql.append("--\n-- Schéma inchangé : cette migration n'a aucune instruction ; elle garde dans l'historique les remarques « À SAVOIR »\n")
+                    .append("-- et leurs requêtes, en commentaire, à passer à la main avant la mise en service.\n");
+        }
         if (!comparaison.decisions.isEmpty()) {
             sql.append("--\n-- ").append(comparaison.decisions.size()).append(" décision(s) à prendre : les instructions « À DÉCIDER » sont en commentaire.\n")
                     .append("-- Trancher, avant de livrer : remplacer chaque ligne « -- À DÉCIDER : » par l'instruction retenue, décommentée\n")
@@ -131,8 +141,15 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         return sql.toString();
     }
 
-    /** Remarque « À SAVOIR » : le texte, et des requêtes utiles, écrites en commentaire. */
-    private record Remarque(String texte, List<String> sql) {
+    /**
+     * Remarque « À SAVOIR » : le texte, et des requêtes utiles, écrites en commentaire. {@code aGarder} : la remarque fait
+     * écrire la migration même sans instruction, pour que ses requêtes restent dans l'historique (cloisonnement d'une
+     * entité qui a des données, docs/conception-cloisonnement.md, section 11).
+     */
+    private record Remarque(String texte, List<String> sql, boolean aGarder) {
+        Remarque(String texte, List<String> sql) {
+            this(texte, sql, false);
+        }
     }
 
     // ---------------------------------------------------------------- remarques tirées des modèles
@@ -178,6 +195,83 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             }
         }
         return remarques;
+    }
+
+    /**
+     * Entités qui existaient et deviennent cloisonnées ({@code behaviors.dataScope}), ou dont le chemin de cloisonnement
+     * change (docs/conception-cloisonnement.md, section 11 et décision 7) : la base ne change pas pour autant (la
+     * relation, si elle est nouvelle, est ajoutée comme toute colonne), mais un enregistrement existant sans structure au
+     * bout du chemin n'est plus vu que des rôles de portée {@code all}. La remarque donne la requête de décompte, jointe
+     * le long du chemin, et, pour une relation directe portée par l'entité, un {@code UPDATE} à adapter.
+     */
+    private static List<Remarque> cloisonnements(Modele ancien, Modele nouveau, Correspondance c) {
+        Map<String, String> anciennes = new HashMap<>();
+        c.entites().forEach((avant, apres) -> anciennes.put(apres, avant));
+        List<Remarque> remarques = new ArrayList<>();
+        for (Entite e : nouveau.entites().values()) {
+            List<String> chemin = e.cloisonnement();
+            Entite avant = ancien.entites().get(anciennes.getOrDefault(e.ref(), e.ref()));
+            if (chemin == null || chemin.isEmpty() || avant == null) {
+                continue;
+            }
+            List<String> precedent = cheminRenomme(ancien, avant, c);
+            if (chemin.equals(precedent)) {
+                continue;
+            }
+            Jointures jointures = new Jointures(nouveau, e);
+            Jointures.Etape etape = jointures.racine();
+            String colonne = null;
+            for (int i = 0; i < chemin.size(); i++) {
+                Membre m = etape.entite() == null ? null : etape.entite().membre(chemin.get(i));
+                if (m == null || !m.versUn()) {
+                    colonne = null;
+                    break;
+                }
+                if (i == chemin.size() - 1 && nouveau.porteLaRelation(etape.entite(), m)) {
+                    colonne = etape.colonne(Nommage.colonne(m));
+                    break;
+                }
+                etape = jointures.suivre(etape, m);
+                colonne = etape.colonne(Nommage.ID);
+            }
+            if (colonne == null) {
+                continue;
+            }
+            String table = citer(Nommage.table(e));
+            String vivants = e.comportements().suppressionLogique() ? " AND NOT t0." + citer(Nommage.SUPPRIME) : "";
+            List<String> sql = new ArrayList<>();
+            sql.add("SELECT count(*) FROM " + jointures.origine() + jointures.sql() + " WHERE " + colonne + " IS NULL" + vivants);
+            Membre direct = chemin.size() == 1 ? e.membre(chemin.get(0)) : null;
+            if (direct != null && nouveau.porteLaRelation(e, direct)) {
+                Entite structures = nouveau.entite(direct.cible());
+                String cle = structures != null && structures.cle() != null ? citer(Nommage.colonne(structures.membre(structures.cle()))) : citer(Nommage.ID);
+                String colonneDirecte = citer(Nommage.colonne(direct));
+                sql.add("UPDATE " + table + " SET " + colonneDirecte + " = (SELECT " + citer(Nommage.ID) + " FROM "
+                        + citer(Nommage.table(structures)) + " WHERE " + cle + " = '<structure>') WHERE " + colonneDirecte + " IS NULL"
+                        + "  -- à adapter : la structure à donner aux enregistrements existants");
+            }
+            remarques.add(new Remarque("« " + e.ref() + " » " + (precedent == null ? "devient cloisonnée" : "change de chemin de cloisonnement (« "
+                    + String.join(".", precedent) + " » auparavant)") + " par « " + String.join(".", chemin) + " » : les enregistrements existants "
+                    + "sans structure au bout de ce chemin ne sont vus que des rôles de portée « all » (docs/conception-cloisonnement.md, section 11) ; "
+                    + "les compter et, au besoin, leur donner une structure", sql, true));
+        }
+        return remarques;
+    }
+
+    /** Chemin de cloisonnement d'une entité de l'ancien modèle, ses segments renommés comme le nouveau modèle les nomme. */
+    private static List<String> cheminRenomme(Modele ancien, Entite avant, Correspondance c) {
+        List<String> chemin = avant.cloisonnement();
+        if (chemin == null || chemin.isEmpty()) {
+            return null;
+        }
+        List<String> renomme = new ArrayList<>();
+        Entite entite = avant;
+        for (String segment : chemin) {
+            renomme.add(entite == null ? segment : c.membre(entite.ref(), segment));
+            Membre m = entite == null ? null : entite.membre(segment);
+            entite = m == null ? null : ancien.entites().get(m.cible());
+        }
+        return renomme;
     }
 
     /**

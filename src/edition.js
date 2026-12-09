@@ -392,6 +392,47 @@ function parametreDe(espace, module, nom) {
   return def;
 }
 
+// ---------------------------------------------------------------- cloisonnement par structure (docs/conception-cloisonnement.md)
+
+const CAPACITE_ORGANISATION = 'organization';
+
+/**
+ * Les opérations qui écrivent un cloisonnement, une portée ou une condition de rattachement échouent sans la
+ * capacité « organization » (section 9), en nommant activerCapacite ; celles qui retirent (decloisonnerEntite,
+ * portée ou condition retirée par null) passent, pour défaire les usages d'une capacité désactivée.
+ */
+function exigerOrganisation(espace, quoi) {
+  if (capaciteActive(manifeste(espace), CAPACITE_ORGANISATION)) return;
+  const label = CAPACITES_DU_NOYAU[CAPACITE_ORGANISATION]?.label ?? CAPACITE_ORGANISATION;
+  echec(`${quoi} demande la capacité ${nommerCapacite(label, CAPACITE_ORGANISATION)}, qui n'est pas activée : `
+    + `activez-la d'abord, dans la même proposition (activerCapacite, capacité « ${CAPACITE_ORGANISATION} »)`, 'capacite-non-activee');
+}
+
+/**
+ * Écrit for ou scope dans un rôle, juste après son libellé et sa description (ordre de roles.json : label,
+ * description, for, scope, puis le reste), pour que le fichier se lise comme ceux écrits à la main.
+ */
+function ecrireDansLeRole(doc, role, cle, valeur) {
+  const r = doc.roles[role];
+  const tete = ['label', 'description', 'for', 'scope'];
+  const nouveau = {};
+  for (const k of tete) {
+    if (k === cle) nouveau[k] = valeur;
+    else if (Object.hasOwn(r, k)) nouveau[k] = r[k];
+  }
+  for (const [k, v] of Object.entries(r)) if (!tete.includes(k)) nouveau[k] = v;
+  doc.roles[role] = nouveau;
+}
+
+/** Portée d'un rôle (scope de roles.json) : structure, descendants, all, ou { level: CODE }. */
+function verifierPortee(portee) {
+  if (['structure', 'descendants', 'all'].includes(portee)) return;
+  if (portee && typeof portee === 'object' && !Array.isArray(portee) && Object.keys(portee).length === 1
+    && typeof portee.level === 'string' && /^[A-Z][A-Z0-9_]*$/.test(portee.level)) return;
+  echec('la portée vaut « structure » (sa structure de rattachement), « descendants » (elle et ce qui en dépend), « all » (toutes) '
+    + 'ou { "level": "<CODE>" } (le code d\'un niveau de l\'organisation, ex. SITE) ; null la retire', 'parametres-invalides');
+}
+
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
     const d = domaine(espace, module);
@@ -671,6 +712,59 @@ const OPERATIONS = {
     if (!r.settings || !Object.hasOwn(r.settings, parametre)) echec(`le rôle « ${role} » ne peut pas modifier le paramètre « ${parametre} »`);
     delete r.settings[parametre];
     if (!Object.keys(r.settings).length) delete r.settings;
+  },
+  // ---- Cloisonnement par structure (docs/conception-cloisonnement.md, section 9) : entité cloisonnée, portée et
+  // condition de rattachement d'un rôle. Le chemin, le code de niveau, la clé de structure et l'obligation de
+  // portée (décision 7) sont contrôlés par le validateur : ce qui manque sort en anomalies introduites.
+  cloisonnerEntite(espace, { module, entite: nomEntite, chemin }) {
+    const e = entite(espace, module, nomEntite);
+    if (typeof chemin !== 'string' || !/^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)*$/.test(chemin)) {
+      echec(`le chemin du cloisonnement « ${chemin} » doit nommer une relation vers-un (ex. structure) ou un chemin de telles relations (ex. demandeur.structure)`, 'parametres-invalides');
+    }
+    const premier = chemin.split('.')[0];
+    const relation = e.relations?.[premier];
+    if (!relation) echec(`« ${nomEntite} » n'a pas de relation « ${premier} » : le cloisonnement suit une relation vers-un vers la structure, ou un chemin de telles relations`, 'cloisonnement-chemin-invalide');
+    if (!['manyToOne', 'oneToOne'].includes(relation.kind)) echec(`la relation « ${premier} » de « ${nomEntite} » désigne plusieurs enregistrements : le cloisonnement ne suit que des relations vers-un`, 'cloisonnement-chemin-invalide');
+    exigerOrganisation(espace, `cloisonner « ${nomEntite} »`);
+    if (e.behaviors?.dataScope === chemin) echec(`« ${nomEntite} » est déjà cloisonnée par « ${chemin} »`);
+    (e.behaviors ??= {}).dataScope = chemin;
+  },
+  decloisonnerEntite(espace, { module, entite: nomEntite }) {
+    const e = entite(espace, module, nomEntite);
+    if (e.behaviors?.dataScope === undefined) echec(`« ${nomEntite} » n'est pas cloisonnée par structure`);
+    delete e.behaviors.dataScope;
+    if (!Object.keys(e.behaviors).length) delete e.behaviors;
+  },
+  definirPortee(espace, { module, role, portee }) {
+    const doc = roles(espace, module);
+    const r = doc.roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`);
+    if (portee === null) {
+      if (r.scope === undefined) echec(`le rôle « ${role} » n'a pas de portée`);
+      delete r.scope;
+      return;
+    }
+    verifierPortee(portee);
+    exigerOrganisation(espace, `donner une portée au rôle « ${role} »`);
+    if (JSON.stringify(r.scope) === JSON.stringify(portee)) echec(`le rôle « ${role} » a déjà cette portée`);
+    ecrireDansLeRole(doc, role, 'scope', structuredClone(portee));
+  },
+  conditionnerRole(espace, { module, role, structure, includeDescendants }) {
+    const doc = roles(espace, module);
+    const r = doc.roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`);
+    if (structure === null) {
+      if (r.for === undefined) echec(`le rôle « ${role} » n'est réservé à aucune structure`);
+      delete r.for;
+      return;
+    }
+    if (typeof structure !== 'string' || !structure) echec('précisez la clé de la structure (ex. SITE-NORD), ou null pour retirer la condition', 'parametres-invalides');
+    if (includeDescendants !== undefined && typeof includeDescendants !== 'boolean') echec('includeDescendants vaut true (les structures qui en dépendent comptent aussi) ou false', 'parametres-invalides');
+    exigerOrganisation(espace, `réserver le rôle « ${role} » à une structure`);
+    // includeDescendants est toujours écrit : son défaut (false) est un choix que l'analyste doit voir (décision 8).
+    const condition = { structure, includeDescendants: includeDescendants ?? false };
+    if (JSON.stringify(r.for) === JSON.stringify(condition)) echec(`le rôle « ${role} » est déjà réservé ainsi`);
+    ecrireDansLeRole(doc, role, 'for', condition);
   },
   ajouterRoleApplication(espace, { role, label, description, inclut }) {
     const app = manifeste(espace);

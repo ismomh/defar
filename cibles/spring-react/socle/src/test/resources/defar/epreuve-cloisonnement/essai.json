@@ -57,6 +57,41 @@
         "administrateur",
         "responsable-site"
       ]
+    },
+    "yann": {
+      "label": "Yann Carre, gestionnaire des moyens du site Nord, rattaché à l'antenne sécurité du site",
+      "login": "N105",
+      "roles": [
+        "gestionnaire-moyens"
+      ]
+    },
+    "zoe": {
+      "label": "Zoé Masson, gestionnaire des moyens du site Sud, rattachée au site même",
+      "login": "S204",
+      "roles": [
+        "gestionnaire-moyens"
+      ]
+    },
+    "theo": {
+      "label": "Théo Picard, correspondant des moyens, rattaché au site Nord même",
+      "login": "N106",
+      "roles": [
+        "correspondant-moyens"
+      ]
+    },
+    "ulysse": {
+      "label": "Ulysse Renaud, agent du site Est, qui n'a pas de gestionnaire des moyens",
+      "login": "E301",
+      "roles": [
+        "agent"
+      ]
+    },
+    "vera": {
+      "label": "Véra Lemoine, correspondante des moyens, rattachée au site Sud même",
+      "login": "S205",
+      "roles": [
+        "correspondant-moyens"
+      ]
     }
   },
   "data": [
@@ -154,6 +189,13 @@
           "libelle": "Antenne sécurité du site Sud",
           "niveau": "ANTENNE",
           "parent": "SITE-SUD"
+        },
+        {
+          "_ref": "site-est",
+          "code": "SITE-EST",
+          "libelle": "Site Est",
+          "niveau": "SITE",
+          "parent": "DG"
         }
       ]
     },
@@ -215,6 +257,41 @@
           "nomComplet": "Rita Fabre",
           "email": "rita.fabre@exemple.org",
           "structure": "SITE-SUD"
+        },
+        {
+          "_ref": "agent-yann",
+          "matricule": "N105",
+          "nomComplet": "Yann Carre",
+          "email": "yann.carre@exemple.org",
+          "structure": "ANT-SEC-N"
+        },
+        {
+          "_ref": "agent-zoe",
+          "matricule": "S204",
+          "nomComplet": "Zoé Masson",
+          "email": "zoe.masson@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "_ref": "agent-theo",
+          "matricule": "N106",
+          "nomComplet": "Théo Picard",
+          "email": "theo.picard@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "_ref": "agent-ulysse",
+          "matricule": "E301",
+          "nomComplet": "Ulysse Renaud",
+          "email": "ulysse.renaud@exemple.org",
+          "structure": "SITE-EST"
+        },
+        {
+          "_ref": "agent-vera",
+          "matricule": "S205",
+          "nomComplet": "Véra Lemoine",
+          "email": "vera.lemoine@exemple.org",
+          "structure": "SITE-SUD"
         }
       ]
     },
@@ -236,6 +313,99 @@
           "dateAcces": "2027-01-20",
           "demandeur": "N101",
           "statut": "BROUILLON"
+        }
+      ]
+    },
+    {
+      "entity": "acces:Equipement",
+      "rows": [
+        {
+          "_ref": "eq-perceuse",
+          "libelle": "Perceuse",
+          "structure": "ANT-LOG-N"
+        },
+        {
+          "_ref": "eq-escabeau",
+          "libelle": "Escabeau",
+          "structure": "SITE-NORD"
+        },
+        {
+          "_ref": "eq-projecteur",
+          "libelle": "Vidéoprojecteur",
+          "structure": "ANT-SEC-N"
+        },
+        {
+          "_ref": "eq-groupe",
+          "libelle": "Groupe électrogène",
+          "structure": "SITE-SUD"
+        },
+        {
+          "_ref": "eq-radio",
+          "libelle": "Radio portative",
+          "structure": "ANT-SEC-S"
+        },
+        {
+          "_ref": "eq-chariot",
+          "libelle": "Chariot de manutention",
+          "structure": "SITE-EST"
+        }
+      ]
+    },
+    {
+      "entity": "acces:DemandeMateriel",
+      "rows": [
+        {
+          "_ref": "dm-gants",
+          "objet": "Gants de manutention",
+          "quantite": 2,
+          "demandeur": "N101",
+          "statut": "BROUILLON"
+        },
+        {
+          "_ref": "dm-cartouches",
+          "objet": "Cartouches d'encre",
+          "quantite": 4,
+          "demandeur": "N104",
+          "equipementsConcernes": [
+            {
+              "ref": "eq-perceuse"
+            },
+            {
+              "ref": "eq-groupe"
+            }
+          ],
+          "statut": "ACCORDEE"
+        },
+        {
+          "_ref": "dm-lecteur",
+          "objet": "Lecteur de badges",
+          "quantite": 1,
+          "demandeur": "N102",
+          "statut": "ACCORDEE"
+        },
+        {
+          "_ref": "dm-tableau",
+          "objet": "Tableau blanc",
+          "quantite": 1,
+          "demandeur": "N103",
+          "equipement": {
+            "ref": "eq-escabeau"
+          },
+          "statut": "BROUILLON"
+        },
+        {
+          "_ref": "dm-lampes",
+          "objet": "Lampes torches",
+          "quantite": 3,
+          "demandeur": "S201",
+          "statut": "BROUILLON"
+        },
+        {
+          "_ref": "dm-cables",
+          "objet": "Câbles réseau",
+          "quantite": 10,
+          "demandeur": "S202",
+          "statut": "ACCORDEE"
         }
       ]
     }
@@ -904,6 +1074,876 @@
       ],
       "module": "acces",
       "feature": "acces:suivre-escalades"
+    },
+    {
+      "id": "acces:demande-accordee-par-son-site",
+      "label": "Léa, d'une antenne du site Nord, demande du matériel ; le gestionnaire des moyens du site Nord, et lui seul, l'accorde ; la gestionnaire du site Sud ne voit pas la demande",
+      "covers": [
+        "acces:features.demander-materiel",
+        "acces:roles.demandeur-materiel",
+        "acces:roles.gestionnaire-materiel",
+        "acces:screens.materiel-detail"
+      ],
+      "steps": [
+        {
+          "label": "Léa saisit sa demande, avec ses lignes et un équipement d'une autre antenne du site Nord",
+          "as": "lea",
+          "create": "acces:DemandeMateriel",
+          "name": "gants",
+          "with": {
+            "objet": "Gants et casques",
+            "quantite": 2,
+            "equipement": {
+              "ref": "eq-projecteur"
+            },
+            "lignes": [
+              {
+                "designation": "Gants",
+                "quantite": 4
+              },
+              {
+                "designation": "Casques",
+                "quantite": 2
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "N101",
+              "equipement": {
+                "ref": "eq-projecteur"
+              }
+            },
+            "can": [
+              "update",
+              "delete",
+              "soumettre"
+            ],
+            "cannot": [
+              "accorder",
+              "refuser"
+            ]
+          }
+        },
+        {
+          "label": "Soumise, elle attend le gestionnaire des moyens du site Nord (portée { level: SITE }), pas celle du site Sud",
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "gants",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "yann"
+            ],
+            "notified": [
+              {
+                "to": "yann",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "yann",
+          "read": "gants",
+          "expect": {
+            "can": [
+              "accorder",
+              "refuser"
+            ],
+            "cannot": [
+              "update"
+            ]
+          }
+        },
+        {
+          "label": "Hors de sa portée, la demande n'existe pas pour la gestionnaire du site Sud",
+          "as": "zoe",
+          "read": "gants",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "zoe",
+          "transition": "accorder",
+          "on": "gants",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Le gestionnaire du site Nord accorde : Léa est prévenue",
+          "as": "yann",
+          "transition": "accorder",
+          "on": "gants",
+          "expect": {
+            "values": {
+              "statut": "ACCORDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "lea",
+                "template": "acces:materiel-accorde"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
+      "id": "acces:chaque-site-son-gestionnaire",
+      "label": "Le même formulaire, sur le site Sud : la demande de Paul attend la gestionnaire du site Sud ; son refus prévient la responsable du site Sud, pas ceux du site Nord",
+      "covers": [
+        "acces:roles.gestionnaire-materiel",
+        "acces:roles.responsable-materiel"
+      ],
+      "steps": [
+        {
+          "as": "paul",
+          "create": "acces:DemandeMateriel",
+          "name": "lampes",
+          "transition": "soumettre",
+          "with": {
+            "objet": "Lampes frontales",
+            "quantite": 3
+          },
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "demandeur": "S201"
+            },
+            "awaiting": [
+              "zoe"
+            ],
+            "notified": [
+              {
+                "to": "zoe",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "yann",
+          "read": "lampes",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "La gestionnaire du site Sud refuse : le refus va aux responsables dont la portée couvre la demande (descendants du site Sud)",
+          "as": "zoe",
+          "transition": "refuser",
+          "on": "lampes",
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "rita",
+                "template": "acces:materiel-refuse"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
+      "id": "acces:refus-aux-responsables-de-la-structure",
+      "label": "Un refus sur une demande de l'antenne logistique du site Nord prévient la responsable du site (descendants) et le responsable rattaché à l'antenne même",
+      "covers": [
+        "acces:roles.responsable-materiel"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "dm-gants",
+          "expect": {
+            "awaiting": [
+              "yann"
+            ]
+          }
+        },
+        {
+          "as": "yann",
+          "transition": "refuser",
+          "on": "dm-gants",
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "notified": [
+              {
+                "to": "ines",
+                "template": "acces:materiel-refuse"
+              },
+              {
+                "to": "marc",
+                "template": "acces:materiel-refuse"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
+      "id": "acces:escalade-aux-responsables-de-la-structure",
+      "label": "Laissée cinq jours sans décision, une demande est escaladée par roleMembers aux seuls responsables dont la portée la couvre",
+      "covers": [
+        "acces:rules.responsablesDesMoyens"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "dm-gants",
+          "expect": {
+            "awaiting": [
+              "yann"
+            ]
+          }
+        },
+        {
+          "wait": "P5D",
+          "expect": {
+            "notified": [
+              {
+                "to": "ines",
+                "template": "approval-requested"
+              },
+              {
+                "to": "marc",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "marc",
+          "read": "dm-gants",
+          "expect": {
+            "awaiting": [
+              "ines",
+              "marc",
+              "yann"
+            ],
+            "can": [
+              "accorder",
+              "refuser"
+            ]
+          }
+        },
+        {
+          "as": "marc",
+          "transition": "accorder",
+          "on": "dm-gants",
+          "expect": {
+            "values": {
+              "statut": "ACCORDEE"
+            },
+            "awaiting": []
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
+      "id": "acces:portee-des-listes",
+      "label": "Chaque forme de portée sur la liste des demandes : { level: SITE }, descendants, structure, all, et le cumul d'un rôle transverse et d'un rôle restreint",
+      "covers": [
+        "acces:roles.responsable-materiel",
+        "acces:roles.correspondant-materiel",
+        "acces:roles.controleur-materiel",
+        "acces:screens.materiel-list"
+      ],
+      "steps": [
+        {
+          "label": "Léa ne voit que ses demandes (filtre du rôle), dans son site (portée)",
+          "as": "lea",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "dm-gants"
+            ]
+          }
+        },
+        {
+          "label": "Le gestionnaire du site Nord, rattaché à une antenne, voit tout le site : le site même, son antenne et l'antenne cousine",
+          "as": "yann",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 4,
+            "contains": [
+              "dm-gants",
+              "dm-cartouches",
+              "dm-lecteur",
+              "dm-tableau"
+            ],
+            "excludes": [
+              "dm-lampes",
+              "dm-cables"
+            ]
+          }
+        },
+        {
+          "as": "zoe",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "dm-lampes",
+              "dm-cables"
+            ]
+          }
+        },
+        {
+          "label": "La responsable rattachée au site Nord même voit le site et ses antennes (descendants)",
+          "as": "ines",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 4,
+            "excludes": [
+              "dm-lampes",
+              "dm-cables"
+            ]
+          }
+        },
+        {
+          "label": "Le responsable rattaché à l'antenne logistique ne voit que son antenne : ni l'antenne cousine ni le site dont elle dépend",
+          "as": "marc",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "dm-gants",
+              "dm-cartouches"
+            ],
+            "excludes": [
+              "dm-lecteur",
+              "dm-tableau"
+            ]
+          }
+        },
+        {
+          "label": "Le correspondant rattaché au site Nord même ne voit que le site même, sans ses antennes (structure)",
+          "as": "theo",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "dm-tableau"
+            ],
+            "excludes": [
+              "dm-gants",
+              "dm-lecteur"
+            ]
+          }
+        },
+        {
+          "as": "theo",
+          "read": "dm-gants",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "label": "Rita cumule un rôle transverse (all) et un rôle restreint au site Sud : elle voit tout",
+          "as": "rita",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 6
+          }
+        },
+        {
+          "as": "nora",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 6
+          }
+        },
+        {
+          "as": "ulysse",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "label": "La recherche ne sort que des demandes visibles",
+          "as": "yann",
+          "list": "acces:DemandeMateriel",
+          "screen": "acces:materiel-list",
+          "search": "câbles",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "rita",
+          "list": "acces:DemandeMateriel",
+          "screen": "acces:materiel-list",
+          "search": "câbles",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "dm-cables"
+            ]
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
+      "id": "acces:equipement-hors-portee",
+      "label": "Une demande ne désigne qu'un équipement visible : celui d'un autre site est refusé comme un équipement qui n'existe pas, à l'écriture comme à la validation à blanc, sur une relation vers un comme sur une relation vers plusieurs",
+      "covers": [
+        "acces:roles.demandeur-materiel",
+        "acces:screens.materiel-assistant"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "create": "acces:DemandeMateriel",
+          "with": {
+            "objet": "Groupe de secours",
+            "quantite": 1,
+            "equipement": {
+              "ref": "eq-groupe"
+            }
+          },
+          "expect": {
+            "refused": "reference"
+          }
+        },
+        {
+          "label": "À blanc, à l'étape « Besoin » de l'assistant : même refus",
+          "as": "lea",
+          "validate": {
+            "screen": "acces:materiel-assistant",
+            "step": 1
+          },
+          "with": {
+            "objet": "Groupe de secours",
+            "quantite": 1,
+            "equipement": {
+              "ref": "eq-groupe"
+            }
+          },
+          "expect": {
+            "errors": [
+              {
+                "path": "equipement",
+                "code": "reference",
+                "step": 1
+              }
+            ]
+          }
+        },
+        {
+          "as": "lea",
+          "validate": {
+            "screen": "acces:materiel-assistant",
+            "step": 1
+          },
+          "with": {
+            "objet": "Vidéoprojecteur de secours",
+            "quantite": 1,
+            "equipement": {
+              "ref": "eq-projecteur"
+            }
+          },
+          "expect": {
+            "errors": []
+          }
+        },
+        {
+          "as": "lea",
+          "update": "dm-gants",
+          "with": {
+            "equipementsConcernes": [
+              {
+                "ref": "eq-perceuse"
+              },
+              {
+                "ref": "eq-radio"
+              }
+            ]
+          },
+          "expect": {
+            "refused": "reference"
+          }
+        },
+        {
+          "as": "lea",
+          "update": "dm-gants",
+          "with": {
+            "equipementsConcernes": [
+              {
+                "ref": "eq-perceuse"
+              },
+              {
+                "ref": "eq-escabeau"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "equipementsConcernes": [
+                {
+                  "ref": "eq-perceuse"
+                },
+                {
+                  "ref": "eq-escabeau"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
+      "id": "acces:site-sans-gestionnaire",
+      "label": "Sur un site sans gestionnaire des moyens, la demande attend sans approbateur (onNoApprover: block) ; une gestionnaire mutée sur ce site la reçoit au passage suivant",
+      "covers": [
+        "acces:roles.gestionnaire-materiel"
+      ],
+      "steps": [
+        {
+          "as": "ulysse",
+          "create": "acces:DemandeMateriel",
+          "name": "diable",
+          "transition": "soumettre",
+          "with": {
+            "objet": "Diable de manutention",
+            "quantite": 1,
+            "equipement": {
+              "ref": "eq-chariot"
+            }
+          },
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "demandeur": "E301"
+            },
+            "awaiting": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "Nora mute la gestionnaire du site Sud au site Est",
+          "as": "nora",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "S204"
+          },
+          "with": {
+            "structure": "SITE-EST"
+          },
+          "expect": {
+            "values": {
+              "structure": "SITE-EST"
+            }
+          }
+        },
+        {
+          "wait": "PT1H",
+          "expect": {
+            "notified": [
+              {
+                "to": "zoe",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "zoe",
+          "read": "diable",
+          "expect": {
+            "awaiting": [
+              "zoe"
+            ],
+            "can": [
+              "accorder",
+              "refuser"
+            ]
+          }
+        },
+        {
+          "as": "zoe",
+          "read": "dm-lampes",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "zoe",
+          "transition": "accorder",
+          "on": "diable",
+          "expect": {
+            "values": {
+              "statut": "ACCORDEE"
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
+      "id": "acces:historique-suit-le-demandeur",
+      "label": "Cloisonnée par la structure du demandeur, une demande suit l'agent muté : le gestionnaire de l'ancien site la perd, celle du nouveau la voit",
+      "covers": [
+        "acces:roles.gestionnaire-materiel"
+      ],
+      "steps": [
+        {
+          "as": "yann",
+          "read": "dm-cartouches",
+          "expect": {
+            "values": {
+              "statut": "ACCORDEE"
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "read": "dm-cartouches",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "nora",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "N104"
+          },
+          "with": {
+            "structure": "ANT-SEC-S"
+          }
+        },
+        {
+          "as": "yann",
+          "read": "dm-cartouches",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "zoe",
+          "read": "dm-cartouches",
+          "expect": {
+            "values": {
+              "statut": "ACCORDEE"
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "list": "acces:DemandeMateriel",
+          "expect": {
+            "count": 3,
+            "contains": [
+              "dm-cartouches"
+            ]
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
+      "id": "acces:equipements-du-site",
+      "label": "Le gestionnaire tient les équipements de son site : la création prend sa structure, hors du site elle est refusée",
+      "covers": [
+        "acces:features.gerer-equipements",
+        "acces:roles.gestionnaire-materiel",
+        "acces:screens.equipement-list",
+        "acces:screens.equipement-detail"
+      ],
+      "steps": [
+        {
+          "label": "Sans structure, l'équipement prend celle de qui le crée (relation directe du cloisonnement)",
+          "as": "yann",
+          "create": "acces:Equipement",
+          "name": "defibrillateur",
+          "with": {
+            "libelle": "Défibrillateur"
+          },
+          "expect": {
+            "values": {
+              "structure": "ANT-SEC-N",
+              "statut": "EN_SERVICE"
+            },
+            "can": [
+              "update",
+              "expedier"
+            ]
+          }
+        },
+        {
+          "as": "yann",
+          "create": "acces:Equipement",
+          "with": {
+            "libelle": "Extincteur",
+            "structure": "ANT-LOG-N"
+          },
+          "expect": {
+            "values": {
+              "structure": "ANT-LOG-N"
+            }
+          }
+        },
+        {
+          "label": "Créer un équipement pour un autre site sort de sa portée",
+          "as": "yann",
+          "create": "acces:Equipement",
+          "with": {
+            "libelle": "Extincteur",
+            "structure": "SITE-SUD"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Le déplacer vers un autre site aussi",
+          "as": "yann",
+          "update": "eq-perceuse",
+          "with": {
+            "structure": "SITE-SUD"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "yann",
+          "list": "acces:Equipement",
+          "expect": {
+            "count": 5,
+            "excludes": [
+              "eq-groupe",
+              "eq-radio",
+              "eq-chariot"
+            ]
+          }
+        },
+        {
+          "as": "zoe",
+          "list": "acces:Equipement",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "eq-groupe",
+              "eq-radio"
+            ]
+          }
+        },
+        {
+          "label": "Le demandeur voit les équipements de son site, sans les écrire",
+          "as": "lea",
+          "list": "acces:Equipement",
+          "screen": "acces:equipement-list",
+          "expect": {
+            "count": 5
+          }
+        },
+        {
+          "as": "lea",
+          "create": "acces:Equipement",
+          "with": {
+            "libelle": "Escabeau"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "marc",
+          "list": "acces:Equipement",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "eq-perceuse"
+            ]
+          }
+        },
+        {
+          "as": "nora",
+          "list": "acces:Equipement",
+          "expect": {
+            "count": 8
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:gerer-equipements"
+    },
+    {
+      "id": "acces:expedition-dans-le-site",
+      "label": "L'expédition renseigne la structure de tutelle (set) : permise tant qu'elle reste dans le site, refusée si elle sort l'équipement de la portée du gestionnaire",
+      "covers": [
+        "acces:roles.gestionnaire-materiel"
+      ],
+      "steps": [
+        {
+          "as": "yann",
+          "transition": "expedier",
+          "on": "eq-projecteur",
+          "expect": {
+            "values": {
+              "statut": "EN_TRANSFERT",
+              "structure": "SITE-NORD"
+            }
+          }
+        },
+        {
+          "label": "Du site Nord même, la tutelle est la direction générale : hors de la portée du gestionnaire",
+          "as": "yann",
+          "transition": "expedier",
+          "on": "eq-escabeau",
+          "expect": {
+            "refused": "forbidden",
+            "values": {
+              "statut": "EN_SERVICE",
+              "structure": "SITE-NORD"
+            }
+          }
+        },
+        {
+          "as": "yann",
+          "transition": "receptionner",
+          "on": "eq-projecteur",
+          "expect": {
+            "values": {
+              "statut": "EN_SERVICE"
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:gerer-equipements"
     }
   ]
 }

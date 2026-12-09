@@ -88,6 +88,8 @@
     ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierDroits: 'Modifier des droits',
     ajouterParametre: 'Ajouter un paramètre applicatif', modifierParametre: 'Modifier un paramètre applicatif', supprimerParametre: 'Supprimer un paramètre applicatif',
     accorderParametre: 'Permettre de modifier un paramètre', retirerParametre: 'Retirer le droit de modifier un paramètre',
+    cloisonnerEntite: 'Cloisonner une entité par structure', decloisonnerEntite: 'Décloisonner une entité',
+    definirPortee: 'Définir la portée d\'un rôle', conditionnerRole: 'Réserver un rôle à une structure',
   };
   /** Signalements d'une ligne à trancher : étiquette, classe et raison. */
   const SIGNALEMENTS = {

@@ -121,6 +121,9 @@ async function resumerPourLaPage(espace, session) {
     modules,
     capacites: etatDesCapacites({ app, releve, disponibles }),
     differees: releve.differees.length,
+    // Portées sans effet (relevé du cloisonnement, docs/conception-cloisonnement.md) : rôle à portée qui ne touche
+    // aucune entité cloisonnée ; la portée demande pourtant la capacité d'exécution dataScope/1.
+    porteesSansEffet: (releve.porteesSansEffet ?? []).map(({ role, scope, fichier }) => ({ role, scope, fichier })),
     // Vues du groupe « Modèle » qu'une capacité activée fournit : le menu masque les autres quand le modèle
     // n'en décrit aucun élément (interface.js, itemsMenu).
     vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow') },

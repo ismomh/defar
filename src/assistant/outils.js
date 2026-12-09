@@ -46,7 +46,7 @@ const PARAMETRES = {
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
   ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
-  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
+  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings, organization) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
   desactiverCapacite: { capacite: texte('Capacité à désactiver : du noyau (écrit false dans activations) ou module du catalogue (retiré du manifeste, avec les dépendances qui le visent)') },
   ajouterFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
   ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
@@ -56,6 +56,10 @@ const PARAMETRES = {
   supprimerParametre: { module: texte('Module local'), parametre: texte('Paramètre applicatif ; refusé tant qu\'une expression le lit. Ses droits write et son export sont retirés avec lui : déclarez au périmètre les rôles qui avaient ce droit') },
   accorderParametre: { module: texte('Module local'), role: texte('Rôle du module'), parametre: texte('Paramètre applicatif du module que ce rôle pourra modifier en service (droit write ; la lecture est ouverte à tous)') },
   retirerParametre: { module: texte('Module local'), role: texte('Rôle du module'), parametre: texte('Paramètre applicatif') },
+  cloisonnerEntite: { module: texte('Module local'), entite: texte('Entité dont les enregistrements sont cloisonnés par structure'), chemin: texte('Relation vers-un vers la structure (ex. structure : figée, prise par défaut à la création) ou chemin de relations vers-un qui y aboutit (ex. demandeur.structure : suit la personne réaffectée). Demande la capacité organization ; chaque rôle qui lit, écrit ou est désigné sur l\'entité doit ensuite recevoir sa portée (definirPortee)') },
+  decloisonnerEntite: { module: texte('Module local'), entite: texte('Entité qui cesse d\'être cloisonnée : chaque rôle la voit selon ses seuls droits et filtres') },
+  definirPortee: { module: texte('Module local'), role: texte('Rôle du module'), portee: { description: 'Portée du rôle sur les entités cloisonnées : « structure » (sa seule structure de rattachement), « descendants » (elle et celles qui en dépendent), { "level": "SITE" } (tout son niveau : la structure de ce niveau à laquelle la personne est rattachée, ou la première au-dessus), « all » (toutes, rôle transverse) ; null la retire. Demande la capacité organization' } },
+  conditionnerRole: { module: texte('Module local'), role: texte('Rôle du module'), structure: { type: ['string', 'null'], description: 'Clé de la structure (donnée du jeu d\'essai, ex. SITE-NORD) : le rôle ne vaut que pour les personnes qui y sont rattachées ; null retire la condition. Demande la capacité organization' }, includeDescendants: { type: 'boolean', description: 'true : les personnes rattachées aux structures qui en dépendent comptent aussi ; false (défaut, toujours écrit) : seulement celles rattachées à la structure même' } },
   ajouterRoleApplication: { role: texte('Nom du rôle applicatif (kebab-case)'), label: texte('Libellé'), description: texte('Description'), inclut: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Rôles de module inclus (module:rôle)' } },
   modifierDroits: { module: texte('Module local'), role: texte('Rôle existant du module'), entite: texte('Entité du module'), acces: { type: 'string', enum: ['read', 'write', 'none'], description: 'Accès à l\'entité : read (consultation), write (consultation, création, modification, suppression), none' }, attributs: objet('Exceptions par attribut ou relation : { nom: read | write | none } ; null retire l\'exception'), filtre: { type: ['object', 'null'], description: 'Filtre des données visibles, forme de roles.json ({ rule, … }) ; null le retire' }, creation: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de créer ; null rétablit' }, modification: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de modifier ; null rétablit' }, suppression: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de supprimer ; null rétablit' } },
   retirerDroits: { module: texte('Module local'), role: texte('Rôle du module'), entite: texte('Entité') },
@@ -105,6 +109,7 @@ const OBLIGATOIRES = {
   ajouterFonctionnalite: ['module', 'fonctionnalite', 'label'], ajouterRole: ['module', 'role', 'label'], ajouterRoleApplication: ['role', 'label', 'inclut'], exporter: ['module', 'genre', 'element'],
   ajouterParametre: ['module', 'parametre', 'definition'], modifierParametre: ['module', 'parametre', 'changements'], supprimerParametre: ['module', 'parametre'],
   accorderParametre: ['module', 'role', 'parametre'], retirerParametre: ['module', 'role', 'parametre'],
+  cloisonnerEntite: ['module', 'entite', 'chemin'], decloisonnerEntite: ['module', 'entite'], definirPortee: ['module', 'role', 'portee'], conditionnerRole: ['module', 'role', 'structure'],
   modifierDroits: ['module', 'role', 'entite'], retirerDroits: ['module', 'role', 'entite'],
   ajouterEcran: ['module', 'fonctionnalite', 'ecran', 'titre'], modifierEcran: ['module', 'ecran', 'changements'],
   ajouterComposant: ['module', 'ecran', 'composant'], retirerComposant: ['module', 'ecran', 'composant'],
@@ -279,7 +284,9 @@ export function dansPerimetre(op, perimetre, espace = null) {
   });
 }
 
-const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese', 'supprimerParametre', 'retirerParametre']);
+const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese', 'supprimerParametre', 'retirerParametre', 'decloisonnerEntite']);
+/** Retraits écrits avec null par une opération qui sait aussi écrire : portée ou condition de rattachement retirée. */
+const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPortee' && op.portee === null) || (op.op === 'conditionnerRole' && op.structure === null);
 
 /**
  * Prépare une proposition : opérations appliquées une à une sur une copie, changements calculés pour
@@ -313,7 +320,7 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
     const signalements = [];
     if (!dansPerimetre(operation, perimetre, avant)) signalements.push('hors périmètre');
     if (operation.hypothese) signalements.push('ajouté par hypothèse');
-    if (SUPPRESSIONS.has(operation.op)) signalements.push('suppression');
+    if (estSuppression(operation)) signalements.push('suppression');
     return { indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(avant, apres, { journal, phrasesSur: bilan.espace }), signalements };
   });
   // Lignes d'activation et lignes qui s'en servent (conception-capacites.md, section 9) : le studio les coche
@@ -334,7 +341,9 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
 
 /**
  * Résumé du projet pour l'assistant : modules, entités et leurs membres, rôles, fonctionnalités, et paramètres
- * applicatifs (type, défaut, bornes ; rôles qui les modifient, en parametres d'un rôle) quand le module en déclare.
+ * applicatifs (type, défaut, bornes ; rôles qui les modifient, en parametres d'un rôle) quand le module en déclare ;
+ * cloisonnement d'une entité (chemin vers la structure), portée (portee) et condition de rattachement (reserveA)
+ * d'un rôle quand ils sont écrits.
  */
 export function resumerProjet(espace) {
   const modules = {};
@@ -343,11 +352,20 @@ export function resumerProjet(espace) {
     if (!m) continue;
     const mod = (modules[m[1]] ??= { entites: {}, roles: {}, fonctionnalites: {}, enumerations: [] });
     if (m[2] === 'domain.json') {
-      for (const [n, e] of Object.entries(doc.entities ?? {})) mod.entites[n] = { label: e.label?.singular ?? n, attributs: Object.fromEntries(Object.entries(e.attributes ?? {}).map(([a, d]) => [a, d.type])), relations: Object.fromEntries(Object.entries(e.relations ?? {}).map(([r, d]) => [r, `${d.kind ?? d.type} → ${d.target}`])) };
+      for (const [n, e] of Object.entries(doc.entities ?? {})) {
+        mod.entites[n] = {
+          label: e.label?.singular ?? n, attributs: Object.fromEntries(Object.entries(e.attributes ?? {}).map(([a, d]) => [a, d.type])), relations: Object.fromEntries(Object.entries(e.relations ?? {}).map(([r, d]) => [r, `${d.kind ?? d.type} → ${d.target}`])),
+          // Cloisonnement par structure (docs/conception-cloisonnement.md) : le chemin vers la structure.
+          ...(typeof e.behaviors?.dataScope === 'string' ? { cloisonnement: e.behaviors.dataScope } : {}),
+        };
+      }
       mod.enumerations = Object.keys(doc.enums ?? {});
     } else if (m[2] === 'roles.json') {
       for (const [n, r] of Object.entries(doc.roles ?? {})) {
-        mod.roles[n] = { label: r.label ?? n, fonctionnalites: r.features ?? [], ...(r.settings && Object.keys(r.settings).length ? { parametres: Object.keys(r.settings) } : {}) };
+        mod.roles[n] = {
+          label: r.label ?? n, fonctionnalites: r.features ?? [], ...(r.settings && Object.keys(r.settings).length ? { parametres: Object.keys(r.settings) } : {}),
+          ...(r.scope !== undefined ? { portee: r.scope } : {}), ...(r.for !== undefined ? { reserveA: r.for } : {}),
+        };
       }
     } else if (m[2] === 'settings.json') {
       mod.parametres = Object.fromEntries(Object.entries(doc.settings ?? {}).map(([n, d]) => [n, {
@@ -388,6 +406,9 @@ export function resumerCatalogue(dossier) {
     // Capacité (bloc activation, docs/conception-capacites.md) : ce que l'activer suppose, et la contrainte de
     // version que prendrait activerCapacite. Un module sans bloc est un module de contenu (ajouterDependance).
     if (m.activation) modules[m.name ?? nom].activation = { ...m.activation, contrainte: m.version ? `^${m.version.split('.').slice(0, 2).join('.')}` : null };
+    // Organisation (bloc organization, docs/conception-cloisonnement.md, décision 4) : l'arbre des structures que le
+    // noyau sait parcourir pour la portée des rôles et la condition de rattachement.
+    if (m.organization) modules[m.name ?? nom].organisation = m.organization;
     // Opérations typées des types du module (table chargée) : ce que l'assistant peut proposer pour eux.
     const operations = [...tableDesTypes(dossier).operations.values()].filter((o) => o.module === (m.name ?? nom));
     if (operations.length) modules[m.name ?? nom].operations = Object.fromEntries(operations.map((o) => [o.nom, o.label]));
@@ -405,7 +426,7 @@ export function lireDansCatalogue(dossier, fichier) {
 }
 
 const RACINE_PLATEFORME = fileURLToPath(new URL('../..', import.meta.url));
-const DOSSIERS_REFERENCE = ['docs', 'schemas', 'examples/gestion-salles', 'examples/suivi-achats', 'examples/epreuve-primitives'];
+const DOSSIERS_REFERENCE = ['docs', 'schemas', 'examples/gestion-salles', 'examples/suivi-achats', 'examples/epreuve-primitives', 'examples/epreuve-cloisonnement'];
 
 /**
  * Documentation de référence de la plateforme, en lecture seule (spécification, schémas, exemples) :

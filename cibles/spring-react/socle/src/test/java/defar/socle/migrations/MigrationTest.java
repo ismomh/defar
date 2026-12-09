@@ -769,4 +769,118 @@ class MigrationTest {
         return Flyway.configure().dataSource(adresse, null, null).schemas(schema).defaultSchema(schema).createSchemas(false)
                 .locations("filesystem:" + dossier).callbacks(new DecisionsEnAttente()).load();
     }
+
+    // ---------------------------------------------------------------- cloisonnement d'une entité qui a des données
+
+    /** Épreuve du cloisonnement sans {@code behaviors.dataScope} sur {@code acces:Equipement}. */
+    @SuppressWarnings("unchecked")
+    private static Versions epreuveSansCloisonnementDesEquipements() {
+        return Versions.de("epreuve-cloisonnement").avec(m -> ((Map<String, Object>) ((Map<String, Object>) ((Map<String, Object>) m.get("entities"))
+                .get("acces:Equipement")).get("behaviors")).remove("dataScope"));
+    }
+
+    @Test
+    void uneEntiteQuiDevientCloisonneeParUneRelationExistanteNeChangePasLaBaseEtLeDit() {
+        Modele v1 = epreuveSansCloisonnementDesEquipements().charger();
+        Modele v2 = Versions.de("epreuve-cloisonnement").version("0.2.0").charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        // Schéma inchangé, mais la migration est écrite : sans elle, le décompte serait perdu (relecture de l'étape 8).
+        assertFalse(migration.vide(), "une migration de remarques est écrite");
+        assertEquals(0, migration.automatiques(), migration.sql());
+        assertEquals(List.of(), migration.aDecider());
+        assertTrue(migration.sql().contains("-- Schéma inchangé : cette migration n'a aucune instruction"), migration.sql());
+        assertTrue(migration.sql().contains("-- SELECT count(*) FROM \"acces_equipement\" t0 WHERE t0.\"structure_id\" IS NULL AND NOT t0.\"_supprime\";\n"),
+                migration.sql());
+        assertEquals(1, migration.aSavoir().size(), migration.aSavoir().toString());
+        assertTrue(migration.aSavoir().get(0).startsWith("« acces:Equipement » devient cloisonnée par « structure » : les enregistrements existants "
+                + "sans structure au bout de ce chemin ne sont vus que des rôles de portée « all »"), migration.aSavoir().toString());
+        // La relation existait : le décompte et l'UPDATE portent sur sa colonne.
+        jdbc.update("INSERT INTO acces_equipement (id, libelle, statut) VALUES (gen_random_uuid(), 'Perceuse', 'EN_SERVICE')");
+        jdbc.update("INSERT INTO acces_equipement (id, libelle, statut, _supprime) VALUES (gen_random_uuid(), 'Ancienne', 'EN_SERVICE', true)");
+        Migration avecSql = Migration.suivante(v1, Schema.VERSION_SYSTEME, Versions.de("epreuve-cloisonnement").version("0.2.0")
+                .ajouterMembre("acces:Equipement", "marque", Map.of("type", "text")).charger(), Renommages.AUCUN, "v2");
+        String decompte = "SELECT count(*) FROM \"acces_equipement\" t0 WHERE t0.\"structure_id\" IS NULL AND NOT t0.\"_supprime\"";
+        assertTrue(avecSql.sql().contains("-- À SAVOIR : « acces:Equipement » devient cloisonnée par « structure »"), avecSql.sql());
+        assertTrue(avecSql.sql().contains("-- " + decompte + ";\n"), avecSql.sql());
+        assertTrue(avecSql.sql().contains("-- UPDATE \"acces_equipement\" SET \"structure_id\" = (SELECT \"id\" FROM \"rh_socle_structure\" WHERE \"code\" = '<structure>') "
+                + "WHERE \"structure_id\" IS NULL"), avecSql.sql());
+        assertEquals(1, jdbc.queryForObject(decompte, Integer.class), "seul l'équipement vivant sans structure est compté");
+
+        // Un chemin inchangé ne dit rien ; une entité nouvelle (sans données) non plus.
+        assertEquals(List.of(), Migration.suivante(v2, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN, "v2").aSavoir());
+    }
+
+    @Test
+    void uneEntiteCloisonneeParUnCheminDejaPresentEcritUneMigrationDeRemarquesQueFlywayApplique(@TempDir Path dossier) throws Exception {
+        Modele v1 = Versions.de("epreuve-cloisonnement").charger();
+        Modele v2 = Versions.de("epreuve-cloisonnement").version("0.2.0").avec(m -> {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> e = (Map<String, Object>) ((Map<String, Object>) m.get("entities")).get("acces:DemandeAcces");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> b = (Map<String, Object>) e.computeIfAbsent("behaviors", k -> new java.util.LinkedHashMap<>());
+            b.put("dataScope", List.of("demandeur", "structure"));
+        }).charger();
+        Migration migration = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN, "v2");
+        assertFalse(migration.vide(), "le schéma ne change pas, mais la remarque et son décompte doivent rester dans l'historique");
+        assertEquals(0, migration.automatiques());
+        assertEquals(List.of(), migration.aDecider());
+        assertEquals(1, migration.aSavoir().size(), migration.aSavoir().toString());
+        assertTrue(migration.aSavoir().get(0).startsWith("« acces:DemandeAcces » devient cloisonnée par « demandeur.structure »"), migration.aSavoir().toString());
+        String decompte = "SELECT count(*) FROM \"acces_demande_acces\" t0 LEFT JOIN \"rh_socle_agent\" t1 ON t1.\"id\" = t0.\"demandeur_id\" "
+                + "WHERE t1.\"structure_id\" IS NULL AND NOT t0.\"_supprime\"";
+        assertTrue(migration.sql().contains("-- À SAVOIR : « acces:DemandeAcces » devient cloisonnée par « demandeur.structure »"), migration.sql());
+        assertTrue(migration.sql().contains("-- " + decompte + ";\n"), migration.sql());
+        assertFalse(migration.sql().contains("-- UPDATE \"acces_demande_acces\""), "pas d'UPDATE proposé pour un chemin");
+
+        // Flyway applique ce fichier sans instruction ; le décompte, lu dans le commentaire, se passe tel quel.
+        Files.writeString(dossier.resolve("V1__initiale.sql"), Migration.initiale(Schema.de(v1), "v1").sql(), StandardCharsets.UTF_8);
+        Files.writeString(dossier.resolve("V2__version_0_2_0.sql"), migration.sql(), StandardCharsets.UTF_8);
+        flyway(dossier).migrate();
+        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version IS NOT NULL", Integer.class));
+        conforme(v2);
+        jdbc.update("INSERT INTO rh_socle_structure (id, code, libelle) VALUES ('00000000-0000-0000-0000-0000000000a1', 'SITE-NORD', 'Site Nord')");
+        jdbc.update("INSERT INTO rh_socle_agent (id, matricule, nom_complet, structure_id) VALUES "
+                + "('00000000-0000-0000-0000-0000000000b1', 'N101', 'Agent Nord', '00000000-0000-0000-0000-0000000000a1')");
+        jdbc.update("INSERT INTO acces_demande_acces (id, objet, zone, date_acces, statut, demandeur_id) VALUES "
+                + "(gen_random_uuid(), 'Badge', 'ENTREPOT', current_date, 'BROUILLON', '00000000-0000-0000-0000-0000000000b1')");
+        assertEquals(0, jdbc.queryForObject(decompte, Integer.class), "le décompte, passé tel quel, ne compte pas une demande dont le demandeur a une structure");
+    }
+
+    @Test
+    void uneEntiteCloisonneeParUneRelationNouvelleRecoitLaColonneEtLeDit() {
+        Modele v1 = epreuveSansCloisonnementDesEquipements().retirerMembre("acces:Equipement", "structure").charger();
+        Modele v2 = Versions.de("epreuve-cloisonnement").version("0.2.0").modifierMembre("acces:Equipement", "structure", Map.of("required", false)).charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        jdbc.update("INSERT INTO rh_socle_structure (id, code, libelle) VALUES ('00000000-0000-0000-0000-0000000000a1', 'SITE-NORD', 'Site Nord')");
+        jdbc.update("INSERT INTO acces_equipement (id, libelle, statut) VALUES (gen_random_uuid(), 'Perceuse', 'EN_SERVICE')");
+        jdbc.update("INSERT INTO acces_equipement (id, libelle, statut) VALUES (gen_random_uuid(), 'Escabeau', 'EN_SERVICE')");
+        assertEquals(3, migration.automatiques(), migration.sql());
+        assertEquals(List.of(), migration.aDecider());
+        assertEquals(1, migration.aSavoir().size(), migration.aSavoir().toString());
+        assertTrue(migration.aSavoir().get(0).startsWith("« acces:Equipement » devient cloisonnée par « structure »"), migration.aSavoir().toString());
+        jdbc.execute(migration.sql());
+        conforme(v2);
+        String decompte = "SELECT count(*) FROM \"acces_equipement\" t0 WHERE t0.\"structure_id\" IS NULL AND NOT t0.\"_supprime\"";
+        assertTrue(migration.sql().contains("-- " + decompte + ";\n"), migration.sql());
+        assertEquals(2, jdbc.queryForObject(decompte, Integer.class));
+        String update = migration.sql().lines().filter(l -> l.startsWith("-- UPDATE \"acces_equipement\"")).findFirst().orElseThrow();
+        jdbc.update(update.substring(3, update.indexOf(";")).replace("'<structure>'", "'SITE-NORD'"));
+        assertEquals(0, jdbc.queryForObject(decompte, Integer.class), "l'UPDATE proposé donne une structure aux enregistrements existants");
+    }
+
+    @Test
+    void unCheminDeCloisonnementQuiChangeEstSignaleAvecSaJointure() {
+        Modele v1 = Versions.de("epreuve-cloisonnement").charger();
+        Modele v2 = Versions.de("epreuve-cloisonnement").version("0.2.0").avec(m -> {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> b = (Map<String, Object>) ((Map<String, Object>) ((Map<String, Object>) m.get("entities")).get("acces:DemandeMateriel")).get("behaviors");
+            b.put("dataScope", List.of("equipement", "structure"));
+        }).ajouterMembre("acces:Equipement", "marque", Map.of("type", "text")).charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        assertTrue(migration.aSavoir().stream().anyMatch(r -> r.startsWith("« acces:DemandeMateriel » change de chemin de cloisonnement (« demandeur.structure » auparavant) "
+                + "par « equipement.structure »")), migration.aSavoir().toString());
+        assertTrue(migration.sql().contains("-- SELECT count(*) FROM \"acces_demande_materiel\" t0 LEFT JOIN \"acces_equipement\" t1 ON t1.\"id\" = t0.\"equipement_id\" "
+                + "WHERE t1.\"structure_id\" IS NULL AND NOT t0.\"_supprime\";\n"), migration.sql());
+        assertFalse(migration.sql().contains("-- UPDATE \"acces_demande_materiel\""), "pas d'UPDATE proposé pour un chemin");
+    }
 }

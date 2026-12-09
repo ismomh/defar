@@ -1,7 +1,7 @@
 // Notions différées (docs/conception-capacites.md, section 8 ; étape 3 du chantier 15) : chaque entrée de
 // NOTIONS_DIFFEREES a sa sonde, un test qui constate l'absence d'effet dans l'application de référence.
 // Une sonde joue le même parcours sur gestion-salles avec et sans la notion (projet muté puis résolu, sans
-// passer par le validateur, qui refuse dataScope) et constate qu'il rend la même chose, et ce que la
+// passer par le validateur, qui refuserait une notion bloquante) et constate qu'il rend la même chose, et ce que la
 // notion promet n'arrive pas. Quand une notion devient exécutée, sa sonde échoue : le commit qui l'exécute
 // retire l'entrée de la table et inverse la sonde (règle de retrait).
 import { test, describe } from 'node:test';

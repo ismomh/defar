@@ -9,10 +9,14 @@
 // transverse, personne ne modifie son propre rattachement, une boucle est refusée ; un changement de
 // rattachement vaut dès la requête suivante. Chaque contrôle a son mutant (tests/fabrication-portee.test.js).
 //
-// La famille ne joue rien pour un modèle sans rôle réservé. Les canaux de dataScope et scope (décision 9)
-// s'y ajouteront à l'étape 6.
+// Les entités cloisonnées et la portée des rôles (dataScope, scope : décisions 2, 6 et 9) se contrôlent dans
+// portee-donnees.js ; les désignations par un rôle à portée (9c) ici, avec celles des rôles réservés (section 3).
+// La famille ne joue rien pour un modèle sans rôle réservé ni entité cloisonnée.
 import { cheminDe, dire, parcourirEcran } from './contexte.js';
-import { roleVaut, structuresDuRole } from './rattachements.js';
+import {
+  roleVaut, roleDesigne, structuresDuRole, cheminDeCloisonnement, lignesDuJeu, structureDeLaLigne, porteeDuRole, couvre, signatureDeLigne, signatureServie,
+} from './rattachements.js';
+import { controlerPorteeDesDonnees } from './portee-donnees.js';
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const trie = (l) => [...l].sort();
@@ -56,16 +60,6 @@ function citeUnRole(expr, roles) {
   return Object.entries(expr).some(([op, arg]) => (op === 'hasRole' && [].concat(arg).some((r) => roles.has(r))) || citeUnRole(arg, roles));
 }
 
-/** Rôle de module que désigne un approbateur : { role }, ou la règle roleMembers, directe ou par une règle nommée ; null sinon. */
-function roleDesigne(modele, d) {
-  if (!estObjet(d)) return null;
-  if (typeof d.role === 'string') return d.role;
-  if (typeof d.rule !== 'string') return null;
-  const r = modele.rules?.[d.rule];
-  if (d.rule === 'roleMembers' || r?.kind === 'platform') return d.rule === 'roleMembers' ? d.with?.role ?? null : null;
-  return r?.kind === 'call' && r.rule === 'roleMembers' && typeof r.with?.role === 'string' ? r.with.role : null;
-}
-
 /** Le rôle écrit-il ce membre d'une entité (droit write et update, ou create) ? */
 function ecritLeMembre(droits, membre, { creation = false } = {}) {
   if (!droits || droits.access === 'none') return false;
@@ -73,9 +67,15 @@ function ecritLeMembre(droits, membre, { creation = false } = {}) {
   return NIVEAUX[droits.attributes?.[membre] ?? droits.access] === NIVEAUX.write;
 }
 
-export async function controlerPortee({ modele, personas, organigramme, appel, noter, reinitialiser, lister }) {
+export async function controlerPortee(contexte) {
+  await controlerRolesReserves(contexte);
+  await controlerPorteeDesDonnees(contexte);
+}
+
+async function controlerRolesReserves({ modele, essai, personas, organigramme, appel, noter, reinitialiser, lister }) {
   const reserves = new Set(Object.entries(modele.moduleRoles ?? {}).filter(([, r]) => r.for).map(([ref]) => ref));
-  if (!reserves.size || !modele.organization || !organigramme) return;
+  const cloisonnees = Object.keys(modele.entities).filter((ref) => cheminDeCloisonnement(modele, ref));
+  if ((!reserves.size && !cloisonnees.length) || !modele.organization || !organigramme) return;
   const o = modele.organization;
   const fonctionnalitesDe = (roles) => new Set(roles.flatMap((r) => modele.moduleRoles[r]?.features ?? []).filter((f) => modele.features[f]));
   const reservesDe = (persona) => persona.inclus.filter((r) => reserves.has(r));
@@ -88,7 +88,7 @@ export async function controlerPortee({ modele, personas, organigramme, appel, n
 
   await reinitialiser();
 
-  // 1. Rôles de la session, fonctionnalités, rôles des écrans, hasRole, API déclarées, paramètres : pour chaque
+  // 1. et 2. (rôles réservés seulement) — 1. Rôles de la session, fonctionnalités, rôles des écrans, hasRole, API déclarées, paramètres : pour chaque
   // persona, exactement ce que donnent ses rôles qui valent.
   const ecransARoles = Object.entries(modele.screens).filter(([, s]) => noeudsARoles(s.content, (roles) => roles.some((r) => reserves.has(r))).length);
   const reglesARoles = Object.fromEntries(Object.entries(modele.rules).filter(([, r]) => r.kind === 'expr' && citeUnRole(r.expr, reserves))
@@ -99,7 +99,7 @@ export async function controlerPortee({ modele, personas, organigramme, appel, n
     .flatMap(([f, feature]) => (feature.api ?? []).filter((a) => a.operation === 'list' && (a.visibility ?? 'internal') === 'internal').map((a) => ({ feature: f, api: a })));
   const parametresReserves = Object.keys(modele.settings ?? {}).filter((id) => [...reserves].some((r) => modele.moduleRoles[r]?.settings?.[id] === 'write'));
 
-  for (const persona of personas) {
+  for (const persona of reserves.size ? personas : []) {
     const roles = persona.module;
     const session = await appel('GET', '/api/meta/session', { persona: persona.id });
     noter(`${persona.id} : les rôles de module de la session sont ceux qui valent pour lui (${court(roles)})`,
@@ -172,7 +172,19 @@ export async function controlerPortee({ modele, personas, organigramme, appel, n
   // escalade ; notify d'une transition) : les porteurs du rôle pour qui il vaut (l'auteur de la transition écarté
   // des approbateurs, sauf allowSelfApproval), lus par POST /api/essai/observer et le journal des notifications
   // d'essai, après une transition jouée sur un enregistrement du jeu d'essai.
-  const porteurs = (role) => personas.filter((p) => p.inclus.includes(role) && roleVaut(modele, organigramme, role, loginDe(p))).map(loginDe);
+  // Désignation par un rôle à portée sur une entité cloisonnée (9c) : seulement les porteurs dont la portée couvre
+  // l'enregistrement de référence, dont la structure se lit sur sa ligne du jeu d'essai (aucune : seuls les rôles all).
+  const jeu = lignesDuJeu(modele, essai);
+  const structureDe = (ref, x) => {
+    if (!x || !cheminDeCloisonnement(modele, ref)) return undefined;
+    const ligne = jeu.lignes(ref).find((l) => signatureDeLigne(modele, ref, l) === signatureServie(modele, ref, x));
+    return ligne ? structureDeLaLigne(modele, jeu, ref, ligne) : null;
+  };
+  const aPortee = (role, ref) => Boolean(cheminDeCloisonnement(modele, ref)) && modele.moduleRoles[role]?.scope !== undefined;
+  const reduit = (role, ref) => reserves.has(role) || aPortee(role, ref);
+  const porteurs = (role, ref = null, x = null) => personas.filter((p) => p.inclus.includes(role) && roleVaut(modele, organigramme, role, loginDe(p))
+    && (!ref || !aPortee(role, ref) || couvre(porteeDuRole(modele, organigramme, role, loginDe(p)), structureDe(ref, x)))).map(loginDe);
+  const pourQui = (role, ref) => (reserves.has(role) && aPortee(role, ref) ? 'pour qui il vaut et dont la portée couvre la ligne' : reserves.has(role) ? 'pour qui il vaut' : 'dont la portée couvre la ligne');
   const observer = (w, x) => appel('POST', '/api/essai/observer', { corps: { entity: w.entity, id: x.id, paths: [] } });
   /**
    * Joue la première transition t0 (vers un état de depart, accordée par ses rôles, sans circuit, garde ni
@@ -200,24 +212,24 @@ export async function controlerPortee({ modele, personas, organigramme, appel, n
       if (!etape || etape.when) continue;
       const role = roleDesigne(modele, etape.approver);
       const escalade = etape.onTimeout === 'escalate' && etape.timeout ? roleDesigne(modele, etape.escalateTo) : null;
-      if (!(role && reserves.has(role)) && !(escalade && reserves.has(escalade))) continue;
+      if (!(role && reduit(role, w.entity)) && !(escalade && reduit(escalade, w.entity))) continue;
       const nom = `l'étape « ${etape.label ?? 1} »`;
       const ouvert = await jouerVers(w, ta.from);
       if (!ouvert) {
-        noter(`${w.entity} : la désignation par ${role && reserves.has(role) ? role : escalade} se joue sur un enregistrement du jeu d'essai (une transition vers ${ta.from.join(', ')} accordée à un persona)`, false,
+        noter(`${w.entity} : la désignation par ${role && reduit(role, w.entity) ? role : escalade} se joue sur un enregistrement du jeu d'essai (une transition vers ${ta.from.join(', ')} accordée à un persona)`, false,
           'aucun enregistrement du jeu d\'essai ne permet d\'ouvrir le circuit : ajoutez-en un dans l\'état de départ');
         continue;
       }
       const { x, persona, t0 } = ouvert;
       const sauf = (logins) => logins.filter((l) => a.allowSelfApproval || l !== loginDe(persona));
-      const designes = role ? sauf(porteurs(role)) : null;
-      if (role && reserves.has(role)) {
+      const designes = role ? sauf(porteurs(role, w.entity, x)) : null;
+      if (role && reduit(role, w.entity)) {
         const vu = await observer(w, x);
-        noter(`${w.entity} : après ${t0.id} par ${persona.id}, ${nom} attend les porteurs de ${role} pour qui il vaut (${court(designes)})`,
+        noter(`${w.entity} : après ${t0.id} par ${persona.id}, ${nom} attend les porteurs de ${role} ${pourQui(role, w.entity)} (${court(designes)})`,
           vu.status === 200 && court(vu.corps?.awaiting ?? []) === court(designes), vu.status === 200 ? `attendus reçus : ${court(vu.corps?.awaiting ?? [])}` : `réponse : ${dire(vu)}`);
         // Un approbateur désigné par le seul rôle réservé, muté hors de sa structure après l'ouverture du circuit,
         // ne décide plus : la tâche lui est retirée, canDecide est faux et la décision lui est refusée (403).
-        const ecrivain = ecrivainDesRattachements;
+        const ecrivain = reserves.has(role) ? ecrivainDesRattachements : null;
         const mute = ecrivain ? personas.find((p) => designes.includes(loginDe(p)) && p.id !== ecrivain.id) : null;
         const ailleurs = mute ? ((await lister(ecrivain, o.entity)) ?? []).find((st) => !structuresDuRole(organigramme, modele.moduleRoles[role].for).has(String(st[cleS]))) : null;
         const fiche = ailleurs ? ((await lister(ecrivain, o.members.entity)) ?? []).find((f) => String(f[login]) === String(loginDe(mute))) : null;
@@ -233,18 +245,18 @@ export async function controlerPortee({ modele, personas, organigramme, appel, n
             `mutation : ${dire(m)} ; tâche restée : ${tacheRestee} ; fiche : ${dire(lu)}, canDecide ${JSON.stringify(lu.corps?._approval?.canDecide)}, transitions ${JSON.stringify(lu.corps?._allowed?.transitions ?? [])} ; décision : ${dire(decide)}`);
         }
       }
-      if (escalade && reserves.has(escalade)) {
+      if (escalade && reduit(escalade, w.entity)) {
         await reinitialiser();
         const encore = await jouerVers(w, ta.from);
         if (encore) {
           // Les attendus d'avant l'escalade se calculent du jeu d'essai quand l'approbateur est un rôle ; sinon (désignation
           // par une personne ou une règle propre), on les lit, puisqu'ils ne sont pas ce que ce contrôle vérifie.
           const saufLui = (logins) => logins.filter((l) => a.allowSelfApproval || l !== loginDe(encore.persona));
-          const avant = role ? saufLui(porteurs(role)) : ((await observer(w, encore.x)).corps?.awaiting ?? []);
+          const avant = role ? saufLui(porteurs(role, w.entity, encore.x)) : ((await observer(w, encore.x)).corps?.awaiting ?? []);
           const r = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.timeout } });
           const vu = await observer(w, encore.x);
-          const attendus = [...new Set([...avant, ...saufLui(porteurs(escalade))])];
-          noter(`${w.entity} : ${etape.timeout} après ${encore.t0.id} par ${encore.persona.id}, ${nom} s'escalade aux porteurs de ${escalade} pour qui il vaut (${court(attendus)})`,
+          const attendus = [...new Set([...avant, ...saufLui(porteurs(escalade, w.entity, encore.x))])];
+          noter(`${w.entity} : ${etape.timeout} après ${encore.t0.id} par ${encore.persona.id}, ${nom} s'escalade aux porteurs de ${escalade} ${pourQui(escalade, w.entity)} (${court(attendus)})`,
             r.status === 200 && vu.status === 200 && court(vu.corps?.awaiting ?? []) === court(attendus), vu.status === 200 ? `attendus reçus : ${court(vu.corps?.awaiting ?? [])} ; horloge : ${dire(r)}` : `réponse : ${dire(vu)}`);
         }
       }
@@ -252,7 +264,7 @@ export async function controlerPortee({ modele, personas, organigramme, appel, n
     }
     // Notification d'une transition (onComplete) adressée à un rôle réservé : à ses porteurs pour qui il vaut.
     for (const t of w.transitions.filter((x) => x.roles?.length && !x.approval && !x.system && !x.when)) {
-      const avis = (t.onComplete ?? []).map((act) => act.notify).filter((n) => n && typeof n.to?.role === 'string' && reserves.has(n.to.role));
+      const avis = (t.onComplete ?? []).map((act) => act.notify).filter((n) => n && typeof n.to?.role === 'string' && reduit(n.to.role, w.entity));
       if (!avis.length) continue;
       let joue = false;
       for (const persona of personas.filter((p) => t.roles.some((r) => p.module.includes(r)))) {
@@ -267,8 +279,8 @@ export async function controlerPortee({ modele, personas, organigramme, appel, n
         const journal = await appel('GET', '/api/essai/notifications', { requete: { depuis } });
         for (const n of avis) {
           const recus = (journal.corps?.items ?? []).filter((y) => y.template === n.template).map((y) => y.to);
-          const attendus = porteurs(n.to.role);
-          noter(`${w.entity} : après ${t.id} par ${persona.id}, la notification ${n.template} va aux porteurs de ${n.to.role} pour qui il vaut (${court(attendus)})`,
+          const attendus = porteurs(n.to.role, w.entity, x);
+          noter(`${w.entity} : après ${t.id} par ${persona.id}, la notification ${n.template} va aux porteurs de ${n.to.role} ${pourQui(n.to.role, w.entity)} (${court(attendus)})`,
             r.status === 200 && journal.status === 200 && court(recus) === court(attendus), `transition : ${dire(r)} ; destinataires reçus : ${court(recus)}`);
         }
         await reinitialiser();
@@ -280,7 +292,8 @@ export async function controlerPortee({ modele, personas, organigramme, appel, n
     }
   }
 
-  // 4. Écriture de l'organisation (décision 5) et changement de rattachement d'une requête à l'autre.
+  // 4. Écriture de l'organisation (décision 5) et changement de rattachement d'une requête à l'autre (rôles
+  // réservés ; avec une portée seulement, la garde se contrôle de même : personne ne touche à son rattachement).
   const ecrivainDesStructures = personas.find((p) => transverses(p).some((r) => ecritLeMembre(modele.moduleRoles[r].entities?.[o.entity], o.parent)));
   if (ecrivainDesRattachements) {
     const p = ecrivainDesRattachements;

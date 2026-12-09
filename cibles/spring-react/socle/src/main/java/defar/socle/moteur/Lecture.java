@@ -155,7 +155,8 @@ public final class Lecture {
                 sortie.put(nom, moteur.lies(e, enr, m).stream().map(x -> presenter(session, cible, x, acces, null, true)).toList());
             } else if (m.relation() == SorteRelation.MANY_TO_MANY && moteur.modele.porteLaRelation(e, m)) {
                 Entite cible = moteur.modele.entite(m.cible());
-                sortie.put(nom, moteur.lies(e, enr, m).stream().map(x -> lien(cible, x)).toList());
+                // Cibles visibles seulement (décision 9d) : la portée des rôles qui donnent accès à l'enregistrement.
+                sortie.put(nom, moteur.lies(e, enr, m).stream().filter(x -> moteur.cibleVisible(session, cible, x, acces.roles())).map(x -> lien(cible, x)).toList());
             }
         }
         // Chemins demandés à travers les relations (fields=salle.nom) : ajoutés dans l'objet de la relation.
@@ -234,6 +235,10 @@ public final class Lecture {
         }
         List<String> tri = params.sort();
         String regle = params.rule();
+        // Règle d'un filtre du client (décision 9b) : refusée si son expression traverse une relation vers une entité cloisonnée.
+        if (regle != null && moteur.avecCloisonnement()) {
+            controlerRegleCloisonnee(regle, ref, new HashSet<>());
+        }
         List<String> recherche = null;
         if (params.screen() != null) {
             Map<?, ?> tableau = tableauDe(session, params.screen(), ref);
@@ -255,7 +260,9 @@ public final class Lecture {
             Contexte contexte = moteur.contexte(session, Map.of(), null);
 
             // Visibilité : les enregistrements que montre au moins un rôle, ou dont l'utilisateur est approbateur.
-            List<Fragment> conditionsDesRoles = roles.stream().map(r -> traducteur.traduire(moteur.filtreDuRole(r.droits().filtre(), session), jointures, contexte)).toList();
+            // Cloisonnement (décision 1) : la portée de chaque rôle (condition SQL) se compose par un « et » avec son filtre.
+            List<Fragment> conditionsDesRoles = roles.stream().map(r -> moteur.cloisonnement().avecLaPortee(
+                    traducteur.traduire(moteur.filtreDuRole(r.droits().filtre(), session), jointures, contexte), r, session, e, jointures)).toList();
             Fragment approbateur = session.systeme() ? null : moteur.processus().conditionApprobateur(session, requete);
             if (!session.systeme()) {
                 List<Fragment> visibles = new ArrayList<>(conditionsDesRoles);
@@ -285,6 +292,7 @@ public final class Lecture {
             }
             if (params.filter() != null) {
                 verifierFiltreDeLAppelant(e, params.filter(), lisibilite);
+                controlerReglesCloisonnees(params.filter(), ref);
                 Filtre filtre = Filtre.de(Expression.de(params.filter()), Map.of());
                 try {
                     requete.si(filtreDeLAppelant(filtre, traducteur, jointures, contexte));
@@ -370,7 +378,8 @@ public final class Lecture {
         if (!session.systeme()) {
             List<Fragment> visibles = new ArrayList<>();
             for (RoleSur r : moteur.rolesSur(session, e.ref())) {
-                visibles.add(traducteur.traduire(moteur.filtreDuRole(r.droits().filtre(), session), jointures, contexte));
+                visibles.add(moteur.cloisonnement().avecLaPortee(traducteur.traduire(moteur.filtreDuRole(r.droits().filtre(), session), jointures, contexte),
+                        r, session, e, jointures));
             }
             Fragment approbateur = moteur.processus().conditionApprobateur(session, requete);
             if (approbateur != null) {
@@ -492,6 +501,70 @@ public final class Lecture {
         List<SousEnsembleTraduisible.Hors> hors = SousEnsembleTraduisible.operateursNonTraduisibles(filtre);
         if (!hors.isEmpty()) {
             throw Probleme.mauvaiseRequete("filtre : « " + hors.get(0).op() + " » ne peut pas servir dans le filtre d'une liste (docs/expressions.md)");
+        }
+    }
+
+    /**
+     * Règles qu'appelle un filtre du client, de proche en proche (décision 9b) : refus {@code 400} si l'expression de
+     * l'une d'elles lit au-delà d'une relation vers une entité cloisonnée. Portage du contrôle de
+     * {@code controlerReglesDuFiltre} du moteur de référence (avec l'entité listée).
+     */
+    void controlerReglesCloisonnees(Object filtre, String ref) {
+        if (!moteur.avecCloisonnement() || filtre == null) {
+            return;
+        }
+        Set<String> vues = new HashSet<>();
+        for (String appel : reglesAppelees(filtre)) {
+            controlerRegleCloisonnee(appel, ref, vues);
+        }
+    }
+
+    /** Règle demandée par le client ({@code ?rule=}, ou appelée par son filtre) : voir {@link #controlerReglesCloisonnees}. */
+    private void controlerRegleCloisonnee(String refRegle, String ref, Set<String> vues) {
+        defar.socle.modele.Regle r = moteur.modele.regles().get(refRegle);
+        if (r == null || !vues.add(refRegle)) {
+            return;
+        }
+        if (r.sorte() == defar.socle.modele.Regle.Sorte.EXPRESSION) {
+            Object arbre = r.expr().arbre();
+            for (String chemin : Validation.cheminsDe(arbre)) {
+                if (moteur.traverseCloisonnement(ref, chemin)) {
+                    throw Probleme.mauvaiseRequete("filtre : la règle « " + refRegle + " » lit « " + chemin + " », au-delà d'une relation vers une entité cloisonnée");
+                }
+            }
+            for (String appel : reglesAppelees(arbre)) {
+                controlerRegleCloisonnee(appel, ref, vues);
+            }
+        }
+        if (r.sorte() == defar.socle.modele.Regle.Sorte.APPEL) {
+            controlerRegleCloisonnee(r.regleAppelee(), ref, vues);
+        }
+    }
+
+    /** Règles appelées par une expression ({@code { "rule": … }}), sans doublon, dans l'ordre. */
+    private static Set<String> reglesAppelees(Object expr) {
+        Set<String> vues = new LinkedHashSet<>();
+        reglesAppelees(expr, vues);
+        return vues;
+    }
+
+    private static void reglesAppelees(Object expr, Set<String> vues) {
+        if (expr instanceof List<?> liste) {
+            liste.forEach(x -> reglesAppelees(x, vues));
+        } else if (expr instanceof Map<?, ?> objet) {
+            objet.forEach((op, args) -> {
+                if ("rule".equals(op)) {
+                    List<?> liste = args instanceof List<?> l ? l : java.util.Arrays.asList(args);
+                    if (!liste.isEmpty() && liste.get(0) instanceof String regle) {
+                        vues.add(regle);
+                    }
+                    if (liste.size() > 1) {
+                        reglesAppelees(liste.get(1), vues);
+                    }
+                } else {
+                    reglesAppelees(args, vues);
+                }
+            });
         }
     }
 
@@ -737,6 +810,10 @@ public final class Lecture {
         List<Fragment> termes = new ArrayList<>();
         boolean traduite = true;
         for (String chemin : ou) {
+            // Un chemin qui traverse une relation vers une entité cloisonnée ne sert pas la recherche (décision 9b).
+            if (moteur.traverseCloisonnement(e.ref(), chemin)) {
+                continue;
+            }
             if (!passeParUnCalcul(e, chemin)) {
                 TraducteurFiltres.Colonne colonne;
                 try {

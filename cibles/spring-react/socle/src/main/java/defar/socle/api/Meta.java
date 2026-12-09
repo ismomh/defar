@@ -161,8 +161,16 @@ final class Meta {
         if (e.listeDeReference()) {
             sortie.put("referenceList", true);
         }
-        sortie.put("behaviors", Map.of("audit", e.comportements().audit(), "softDelete", e.comportements().suppressionLogique(),
-                "optimisticLock", e.comportements().verrouOptimiste(), "history", e.comportements().historique()));
+        Map<String, Object> comportements = new LinkedHashMap<>();
+        comportements.put("audit", e.comportements().audit());
+        comportements.put("softDelete", e.comportements().suppressionLogique());
+        comportements.put("optimisticLock", e.comportements().verrouOptimiste());
+        comportements.put("history", e.comportements().historique());
+        // Cloisonnement (dataScope/1) : servi tel que le modèle résolu l'écrit, comme le moteur de référence.
+        if (e.cloisonnement() != null) {
+            comportements.put("dataScope", e.cloisonnement());
+        }
+        sortie.put("behaviors", comportements);
         sortie.put("members", membres);
         return sortie;
     }

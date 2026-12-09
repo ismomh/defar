@@ -19,9 +19,30 @@ import defar.socle.expressions.Expression;
  *                       vide s'il n'en a pas
  * @param pour           condition de rattachement ({@code for}) : le rôle ne vaut que pour les personnes rattachées
  *                       à cette structure ; {@code null} pour un rôle sans condition
+ * @param portee         portée du rôle sur les entités cloisonnées ({@code scope}, capacité {@code dataScope/1}), ou
+ *                       {@code null} : un rôle sans portée ne voit rien d'une entité cloisonnée
  */
 public record RoleModule(String ref, String module, String nom, String libelle, String description,
-        List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour) {
+        List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour, Portee portee) {
+
+    public RoleModule(String ref, String module, String nom, String libelle, String description,
+            List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour) {
+        this(ref, module, nom, libelle, description, fonctionnalites, entites, parametres, pour, null);
+    }
+
+    /**
+     * Portée d'un rôle (docs/conception-cloisonnement.md, décision 2 ; docs/execution.md, « Portée d'un rôle ») :
+     * {@code structure}, {@code descendants}, {@code { level }} ou {@code all}.
+     *
+     * @param forme  {@code structure}, {@code descendants}, {@code level} ou {@code all}
+     * @param niveau code du niveau pour la forme {@code level}, {@code null} sinon
+     */
+    public record Portee(String forme, String niveau) {
+
+        public boolean tout() {
+            return "all".equals(forme);
+        }
+    }
 
     /**
      * Condition de rattachement d'un rôle réservé à une structure (docs/conception-cloisonnement.md, décision 8).

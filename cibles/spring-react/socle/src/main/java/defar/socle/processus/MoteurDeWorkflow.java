@@ -193,12 +193,21 @@ final class MoteurDeWorkflow {
         }
         Workflows.Etape def = definition(a).circuit().etapes().get(i);
         boolean autreDesignation = false;
+        Map<String, Object> enr = null;
         for (Map<String, Object> source : etape.escaladee ? Arrays.asList(def.approbateur(), def.escaladeVers()) : Arrays.asList(def.approbateur())) {
             if (source == null) {
                 continue;
             }
             if (source.get("role") instanceof String role) {
-                if (session.roles().contains(role)) {
+                if (!session.roles().contains(role)) {
+                    continue;
+                }
+                // Entité cloisonnée (décision 9c) : la portée du rôle doit encore couvrir l'enregistrement.
+                Entite e = moteur.modele().entite(a.entite);
+                if (enr == null) {
+                    enr = moteur.magasin().lire(e, a.enregistrement);
+                }
+                if (moteur.couvre(session, role, e, enr)) {
                     return true;
                 }
             } else {
@@ -397,7 +406,8 @@ final class MoteurDeWorkflow {
             return List.of();
         }
         if (approbateur.get("role") instanceof String role) {
-            return moteur.membresDuRole(role);
+            // Réduits aux porteurs dont la portée couvre l'enregistrement du circuit (décision 9c).
+            return moteur.membresDuRole(role, vue == null ? null : moteur.modele().entites().get(vue.entite()), vue);
         }
         if (approbateur.get("user") instanceof String utilisateur) {
             return List.of(utilisateur);
@@ -621,6 +631,16 @@ final class MoteurDeWorkflow {
                 }
             } else if (action.get("emit") instanceof String evenement) {
                 evenements.emettreDepuis(evenement, e, courant);
+            }
+        }
+        // Cloisonnement (section 6) : une transition ordinaire ne sort pas l'enregistrement de la portée des rôles qui la
+        // permettent (son set, ou ses valeurs, changent sa structure). Le système et les approbateurs ne changent pas.
+        if (!session.systeme() && !parApprobation && moteur.avecCloisonnement()) {
+            Map<String, Object> apres = courant;
+            List<Acces.RoleSur> roles = moteur.rolesSur(session, e.ref()).stream()
+                    .filter(r -> t.roles().isEmpty() ? r.droits().modifier() : t.roles().contains(r.role())).toList();
+            if (!roles.isEmpty() && roles.stream().noneMatch(r -> moteur.couvre(session, r.role(), e, apres))) {
+                throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
             }
         }
         evenements.cycleDeVie(e.ref(), "updated", enr, courant);

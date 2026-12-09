@@ -39,7 +39,7 @@ const FAMILLES_JOUEES = [
   { nom: 'anonyme', titre: 'Rien n\'est servi sans authentification', jouer: controlerAnonyme },
   { nom: 'droits', titre: 'Matrice des droits : chaque persona, chaque entité, chaque attribut, refus compris', jouer: controlerDroits },
   { nom: 'cloisonnement', titre: 'Accès direct refusé à ce qu\'une liste ne montre pas', jouer: controlerCloisonnement },
-  { nom: 'portee', titre: 'Rôles réservés à une structure : ils ne valent que pour les personnes qui y sont rattachées, partout ; l\'organisation ne s\'écrit que par un rôle transverse', jouer: controlerPortee },
+  { nom: 'portee', titre: 'Cloisonnement par structure : rôles réservés (for) valant pour les seules personnes rattachées, portée des rôles sur les entités cloisonnées (listes, fiche, agrégats, écritures, canaux 9a à 9d), écriture de l\'organisation par un rôle transverse', jouer: controlerPortee },
   { nom: 'transitions', titre: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition', jouer: controlerTransitions },
   { nom: 'validation', titre: 'Contraintes des attributs et membres obligatoires', jouer: controlerValidation },
   { nom: 'agregats', titre: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement', jouer: controlerAgregats },

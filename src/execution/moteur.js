@@ -302,6 +302,14 @@ export class Moteur {
     return this.cibleVisible(session, refCible, cible, ecrivains);
   }
 
+  /**
+   * L'entité est-elle cloisonnée, pour ce qui se lit au-delà d'une relation vers elle (décision 9b) ? Méthode,
+   * comme garderOrganisation, pour que les tests de la chaîne la faussent.
+   */
+  estCloisonnee(ref) {
+    return Boolean(organisation.cheminDe(this.modele, ref));
+  }
+
   /** Le chemin (« demande.motif ») traverse-t-il une relation vers une entité cloisonnée (décision 9b) ? */
   traverseCloisonnement(ref, chemin) {
     const segments = String(chemin).split('.');
@@ -309,7 +317,7 @@ export class Moteur {
     for (let i = 0; i < segments.length - 1; i++) {
       const m = e?.members[segments[i]];
       if (!m || m.kind !== 'relation') return false;
-      if (organisation.cheminDe(this.modele, m.target)) return true;
+      if (this.estCloisonnee(m.target)) return true;
       e = this.modele.entities[m.target];
     }
     return false;
@@ -506,6 +514,20 @@ export class Moteur {
     }
   }
 
+  /**
+   * Évalue fn avec un enregistrement de référence de désignation ({ ref, enr } ou null) : roleMembers le prend
+   * quand les données évaluées ne portent pas d'entité (décision 9c ; destinataires d'un abonnement).
+   */
+  avecReferenceDeDesignation(reference, fn) {
+    const precedente = this.referenceDeDesignation;
+    this.referenceDeDesignation = reference ?? null;
+    try {
+      return fn();
+    } finally {
+      this.referenceDeDesignation = precedente;
+    }
+  }
+
   /** Appel d'une règle nommée sur des données : rend sa valeur (booléen, valeur calculée, approbateurs). */
   appelerRegle(ref, params, donnees, session = SYSTEME) {
     const regle = this.modele.rules[ref];
@@ -515,7 +537,8 @@ export class Moteur {
       if (ref === 'roleMembers') {
         // L'enregistrement de chaque membre, à défaut son identifiant de connexion.
         // Désignation réduite par la portée (décision 9c) : la vue de l'appel porte son entité.
-        const reference = donnees && donnees[ENTITE] ? { ref: donnees[ENTITE], enr: donnees } : null;
+        // À défaut, celui d'une désignation en cours (destinataires d'un abonnement : la charge utile n'a pas d'entité).
+        const reference = donnees && donnees[ENTITE] ? { ref: donnees[ENTITE], enr: donnees } : this.referenceDeDesignation ?? null;
         return this.membresDuRole(params.role, reference).map((login) => this.vue(this.modele.app.auth?.user?.entity, this.enregistrementUtilisateur(login)) ?? login);
       }
       throw new Error(`règle de la plateforme inconnue : ${ref}`);
@@ -739,13 +762,38 @@ export class Moteur {
       if (!m || m.hidden) return { ...refus, inconnu: true };
       if (session.systeme) continue;
       // Au-delà d'une relation vers une entité cloisonnée, rien ne se lit (décision 9b).
-      if (organisation.cheminDe(this.modele, cible)) return { ...refus, inconnu: false };
+      if (this.estCloisonnee(cible)) return { ...refus, inconnu: false };
       const roles = this.rolesSur(session, cible);
       const lit = ({ droits }) => NIVEAUX[droits.attributes?.[nom] ?? droits.access] > 0;
       const lisible = roles.length ? (partout ? roles.every(lit) : roles.some(lit)) : m.kind === 'relation' || e.display === nom;
       if (!lisible) return { ...refus, inconnu: false };
     }
     return null;
+  }
+
+  /**
+   * Premier membre d'un chemin d'un filtre ou d'un tri du client qui est une relation vers plusieurs
+   * (plusieurs-plusieurs, un-à-plusieurs, composition), ou null. Un tel chemin est refusé (400), comme dans
+   * spring-react et le contrat (« Chemins à travers les relations ») : un filtre ne suit que les relations vers
+   * un enregistrement ; évalué sur la vue, il lirait les cibles que la fiche cache (décisions 9b et 9d).
+   */
+  relationVersPlusieurs(ref, chemin) {
+    let e = this.modele.entities[ref];
+    for (const segment of String(chemin).split('.')) {
+      const m = e?.members[segment];
+      if (!m || m.kind !== 'relation') return null;
+      if (!A_UN.has(m.relation)) return segment;
+      e = this.modele.entities[m.target];
+    }
+    return null;
+  }
+
+  /** Refuse (400) un filtre ou un tri du client qui traverse une relation vers plusieurs (relationVersPlusieurs). */
+  refuserCheminsVersPlusieurs(ref, chemins, quoi) {
+    for (const chemin of chemins) {
+      const plusieurs = this.relationVersPlusieurs(ref, chemin.replace(/^-/, ''));
+      if (plusieurs) mauvaiseRequete(`${quoi} : « ${plusieurs} » désigne plusieurs enregistrements : un filtre ne suit que les relations vers un enregistrement`);
+    }
   }
 
   fonctionnalitesDe(session) {
@@ -1349,6 +1397,7 @@ export class Moteur {
       const hors = operateursNonTraduisibles(params.filter);
       if (hors.length) mauvaiseRequete(`filtre : « ${hors[0].op} » ne peut pas servir dans le filtre d'une liste (docs/expressions.md)`);
       this.controlerReglesDuFiltre(params.filter, ref);
+      this.refuserCheminsVersPlusieurs(ref, cheminsDe(params.filter), 'filtre');
       try {
         lignes = lignes.filter((l) => estVrai(this.evaluer(params.filter, l.vue, session)));
       } catch (erreur) {
@@ -1370,6 +1419,7 @@ export class Moteur {
       const refus = this.suiteIllisible(session, ref, t.replace(/^-/, ''));
       if (refus && !refus.inconnu) interdit(`tri sur un attribut que vous ne pouvez pas lire : ${refus.chemin}`);
     }
+    this.refuserCheminsVersPlusieurs(ref, sort, 'tri');
     if (sort.length) {
       const ordre = new Map(this.trier(lignes.map((l) => l.vue), sort).map((v, i) => [v.id, i]));
       lignes.sort((a, b) => ordre.get(a.enr.id) - ordre.get(b.enr.id));
@@ -1539,10 +1589,16 @@ export class Moteur {
    */
   verifier(session, ref, entree, { transition } = {}) {
     let erreurs = [];
-    const existant = estObjet(entree) && entree.id && this.magasin.lire(ref, entree.id);
+    // Avec un id : une modification (docs/contrat-api.md), d'un enregistrement visible. Un enregistrement caché et un
+    // identifiant inexistant reçoivent la même réponse (404, après le droit sur l'entité) : ni l'un ni l'autre ne se
+    // modifie, et la validation à blanc ne dit pas ce qui existe hors de la portée (décision 9a).
+    const existant = Boolean(estObjet(entree) && entree.id);
     if (transition !== undefined) {
       if (!this.transitions.get(ref)?.has(transition)) mauvaiseRequete(`« ${transition} » n'est pas une transition de « ${this.entite(ref).name} »`);
-      if (existant) mauvaiseRequete('une transition ne s\'enchaîne qu\'à la création : un enregistrement existant se modifie, puis sa transition se valide à part');
+      if (existant) {
+        this.visible(session, ref, entree.id);
+        mauvaiseRequete('une transition ne s\'enchaîne qu\'à la création : un enregistrement existant se modifie, puis sa transition se valide à part');
+      }
     }
     const enCours = this.livraisonEnCours;
     this.livraisonEnCours = true; // rien n'est livré : tout est annulé

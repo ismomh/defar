@@ -139,13 +139,7 @@ jobs:
           npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/suivi-achats
           npm run fabriquer -- examples/conges --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/conges
           npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-primitives
-          # Épreuve du cloisonnement : depuis l'étape 4 (dataScope/1), spring-react doit la refuser au rang 2, avant
-          # d'assembler, jusqu'à l'étape 5 (docs/conception-cloisonnement.md) ; for reste couvert par les tests du
-          # socle sur le modèle embarqué de l'étape 3. Rétablir la fabrication ordinaire à l'étape 5.
-          if npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-cloisonnement > epreuve-cloisonnement.log 2>&1; then
-            echo "spring-react aurait dû refuser dataScope/1 avant l'étape 5"; cat epreuve-cloisonnement.log; exit 1
-          fi
-          grep -q "ne sait pas exécuter dataScope/1" epreuve-cloisonnement.log || { cat epreuve-cloisonnement.log; exit 1; }
+          npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-cloisonnement
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4

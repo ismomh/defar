@@ -21,6 +21,7 @@ import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js
 import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
 import { verifierParametres, resoudreParametre, verifierTypesDesParametres } from './validateur-parametres.js';
 import { verifierOrganisation, verifierRolesReserves, verifierCloisonnement } from './validateur-organisation.js';
+import { verifierEssaiDuCloisonnement } from './validateur-essai-cloisonnement.js';
 
 /** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
 function fuseauConnu(fuseau) {
@@ -58,6 +59,8 @@ export function verifierProjet(projet) {
     const verification = new Verification(projet, anomalies);
     verification.executer();
     releve = verification.releve;
+    // Jeu d'essai du cloisonnement (jeu-essai-insuffisant) : sur un projet sans autre erreur, résolu.
+    if (!anomalies.some((a) => a.gravite === 'erreur') && verification.donnees?.complet) anomalies.push(...verifierEssaiDuCloisonnement(projet));
   }
   return { valide: !anomalies.some((a) => a.gravite === 'erreur'), anomalies, releve };
 }

@@ -73,11 +73,24 @@ final class Notifications {
 
     /** Identifiants de connexion des destinataires : rôle du module, ou expression qui désigne des utilisateurs. */
     List<String> destinataires(Object to, Object donnees, Session session) {
+        // Enregistrement de référence de la désignation (décision 9c) : celui de la vue (notify d'un circuit, d'une transition).
+        Vue vue = donnees instanceof Vue v ? v : null;
+        return destinataires(to, donnees, session, vue == null ? null : moteur.modele().entites().get(vue.entite()), vue);
+    }
+
+    /**
+     * Destinataires, avec l'enregistrement de référence d'une désignation par rôle (décision 9c) : un rôle désigne ses
+     * porteurs dont la portée couvre cet enregistrement, si son entité est cloisonnée.
+     */
+    List<String> destinataires(Object to, Object donnees, Session session, Entite entite, Map<String, Object> reference) {
         if (to instanceof Map<?, ?> objet && objet.size() == 1 && objet.get("role") instanceof String role) {
-            return moteur.membresDuRole(role);
+            return moteur.membresDuRole(role, entite, reference);
         }
         Set<String> logins = new LinkedHashSet<>();
-        for (Object valeur : enListe(moteur.evaluer(Expression.de(to), donnees, session, null))) {
+        // Expression (roleMembers, directement ou par une règle) : même enregistrement de référence, que les données
+        // évaluées (la charge utile d'un événement) ne portent pas ; sans enregistrement, pas de réduction.
+        Object designes = moteur.avecReferenceDeDesignation(entite, reference, () -> moteur.evaluer(Expression.de(to), donnees, session, null));
+        for (Object valeur : enListe(designes)) {
             String login = moteur.loginDe(valeur);
             if (login != null) {
                 logins.add(login);

@@ -132,10 +132,10 @@ final class Rattachements {
         return sans;
     }
 
-    /** Le rôle de module compte-t-il pour écrire l'organisation ? Sans {@code for} (la portée {@code all} s'y ajoutera). */
+    /** Le rôle de module compte-t-il pour écrire l'organisation (décision 5) ? Sans {@code for}, et de portée {@code all} s'il en a une. */
     private boolean transverse(String role) {
         RoleModule r = moteur.modele.rolesDeModule().get(role);
-        return r == null || r.pour() == null;
+        return r == null || r.pour() == null && (r.portee() == null || r.portee().tout());
     }
 
     /** Valeur comparable d'un champ (une relation par son identifiant), {@code null} si vide. */

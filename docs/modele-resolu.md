@@ -39,7 +39,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `settings/1` | `settings` n'est pas vide (au moins un paramètre applicatif déclaré) |
 | `element:<module fournisseur>:<type>/<version>` | un élément typé non traduit figure dans `elements` |
 | `organization/1` | un rôle de module porte `for`, ou `dataScope/1` est requise ; ajoute la rubrique `organization` (moteur de référence depuis l'étape 2 du cloisonnement, `spring-react` depuis son étape 3) |
-| `dataScope/1` | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1`, ajoutée avec elle (moteur de référence depuis l'étape 4 du cloisonnement ; `spring-react` la refuse jusqu'à son étape 5) |
+| `dataScope/1` | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1`, ajoutée avec elle (moteur de référence depuis l'étape 4 du cloisonnement, `spring-react` depuis son étape 5) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 

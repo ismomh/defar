@@ -141,6 +141,18 @@ function ecritLOrganisation(role, org) {
   return null;
 }
 
+// Vérifications dont l'anomalie « projet sans auth.user » (organisation-incoherente) est déjà sortie : une cause,
+// un code, pour tout le projet, que l'usage soit un for (verifierRolesReserves), un dataScope ou un scope
+// (verifierCloisonnement).
+const SANS_UTILISATEURS_SIGNALE = new WeakSet();
+
+/** Sort, une seule fois par vérification, l'anomalie d'un projet sans auth.user ; ensuite, ne fait rien. */
+function signalerSansUtilisateurs(v, fichier, chemin, message) {
+  if (SANS_UTILISATEURS_SIGNALE.has(v)) return;
+  SANS_UTILISATEURS_SIGNALE.add(v);
+  v.erreur('organisation-incoherente', fichier, chemin, message);
+}
+
 /**
  * Vérifie les rôles qui portent for (roles.json de chaque module examiné). v : la vérification en cours
  * (validateur.js), appelée après le contrôle des capacités (cascade avec capacite-non-activee).
@@ -153,7 +165,6 @@ export function verifierRolesReserves(v) {
   // plus avant, sans quoi les suivants recevraient un second code pour la même cause.
   if (!activeeDansLeNoyau(v.app ?? {}, 'organization')) return;
   const dejaSignale = (fichier, chemin) => v.anomalies.some((a) => a.gravite === 'erreur' && a.fichier === fichier && a.chemin === chemin);
-  const utilisateursSignales = { fait: false };
   for (const m of v.modules.values()) {
     if (!v.examinable(m.nom) || !m.roles) continue;
     for (const [nomRole, role] of Object.entries(m.roles.roles ?? {})) {
@@ -174,11 +185,8 @@ export function verifierRolesReserves(v) {
       }
       const utilisateurs = v.app.auth?.user?.entity;
       if (utilisateurs === undefined) {
-        if (!utilisateursSignales.fait) {
-          utilisateursSignales.fait = true;
-          v.erreur('organisation-incoherente', fichier, chemin,
-            `le rôle « ${nomRole} » est réservé à une structure, mais le projet ne relie aucune session à une personne : déclarez auth.user dans app.json, avec l'entité « ${porteur.nom}:${org.members.entity} » de l'organisation`);
-        }
+        signalerSansUtilisateurs(v, fichier, chemin,
+          `le rôle « ${nomRole} » est réservé à une structure, mais le projet ne relie aucune session à une personne : déclarez auth.user dans app.json, avec l'entité « ${porteur.nom}:${org.members.entity} » de l'organisation`);
         continue;
       }
       const ecrite = m.nom === porteur.nom ? ecritLOrganisation(role, org) : null;
@@ -416,7 +424,6 @@ export function verifierCloisonnement(v) {
   const org = porteur?.module.organization ?? null;
   const dejaSignale = (fichier, chemin) => v.anomalies.some((a) => a.gravite === 'erreur' && a.fichier === fichier && a.chemin === chemin);
   const refOrg = porteur ? `${porteur.nom}:${org.entity}` : null;
-  let utilisateursSignale = false;
 
   /** Codes communs de la cascade ; rend vrai si une anomalie est sortie. */
   const prealables = (m, fichier, chemin, quoi) => {
@@ -432,11 +439,8 @@ export function verifierCloisonnement(v) {
       return true;
     }
     if (v.app.auth?.user?.entity === undefined) {
-      if (!utilisateursSignale) {
-        utilisateursSignale = true;
-        v.erreur('organisation-incoherente', fichier, chemin,
-          `${quoi}, mais le projet ne relie aucune session à une personne : déclarez auth.user dans app.json, avec l'entité « ${porteur.nom}:${org.members.entity} » de l'organisation`);
-      }
+      signalerSansUtilisateurs(v, fichier, chemin,
+        `${quoi}, mais le projet ne relie aucune session à une personne : déclarez auth.user dans app.json, avec l'entité « ${porteur.nom}:${org.members.entity} » de l'organisation`);
       return true;
     }
     return false;
@@ -484,6 +488,7 @@ export function verifierCloisonnement(v) {
     return enumeration ? { nom: attr.enum, codes: new Set((enumeration.values ?? []).map((x) => (typeof x === 'string' ? x : x.code))) } : null;
   })();
   const designes = designationsCloisonnees(v, cloisonnees);
+  const porteesSansEffet = [];
   for (const m of v.modules.values()) {
     if (!v.examinable(m.nom) || !m.roles) continue;
     const fichier = m.fichiers.roles;
@@ -513,10 +518,17 @@ export function verifierCloisonnement(v) {
         if (ecrite) {
           v.erreur('organisation-ecrite-par-role-restreint', fichier, chemin,
             `le rôle « ${nomRole} » a une portée restreinte et écrit l'organisation (« ${ecrite} ») : l'organigramme et le rattachement ne s'écrivent que par un rôle transverse (portée all, sans for)`);
+          continue;
         }
+      }
+      // Portée sans effet (section 9 ; conception-capacites.md, décision 4) : le rôle ne lit, n'écrit ni n'est
+      // désigné sur aucune entité cloisonnée. Ce n'est pas une anomalie, mais une entrée du relevé.
+      if (!raisonDeToucher(v, m, role, cloisonnees) && !designes.has(`${m.nom}:${nomRole}`)) {
+        porteesSansEffet.push({ role: `${m.nom}:${nomRole}`, scope: role.scope, fichier, chemin });
       }
     }
   }
+  if (porteesSansEffet.length && v.releve) v.releve.porteesSansEffet = porteesSansEffet;
 
   // 3. Chemins search des écrans qui traversent une relation vers une entité cloisonnée (9b).
   if (!cloisonnees.size) return;

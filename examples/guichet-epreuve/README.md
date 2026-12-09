@@ -18,7 +18,7 @@ Un guichet de formulaires en **option A** : une entité par formulaire, avec les
 | `personnel`, `sante`, `finances`, `acces`, `moyens`, `monetique` | un module par famille : 5, 4, 6, 5, 6 et 4 formulaires |
 | `rh-socle`, `business-lifecycle` (catalogue) | agents, structures et hiérarchie ; workflows et circuits d'approbation |
 
-La demande de niveau d'accès (famille Accès) est **réservée au Site Nord**. En attendant la condition de rattachement d'un rôle à une structure (chantier 4, décision 12), elle s'exprime par un rôle de module dédié (`acces:demandeur-nord`, porté par le rôle applicatif `agent-site-nord`) et par une règle de validation sur le site de la fiche du demandeur.
+La demande de niveau d'accès (famille Accès) est **réservée au Site Nord**. En attendant la condition de rattachement d'un rôle à une structure (chantier 4, décision 12), elle s'exprime par un rôle de module dédié (`acces:demandeur-nord`, porté par le rôle applicatif `agent-site-nord`) et par une règle de validation sur le site de la fiche du demandeur. La condition `for` existe depuis le 9 décembre 2026 (`docs/conception-cloisonnement.md`, étapes 2 et 3) ; ce projet ne la reprend pas encore, pour que ses scénarios et ses mesures ne bougent pas : l'écriture par `for` est montrée par `examples/epreuve-cloisonnement`.
 
 ## Tailles visées
 
