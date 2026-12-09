@@ -106,6 +106,7 @@ Points ouverts :
 
 ## Reste à faire
 
+- Paramètres applicatifs (étape 5 de `docs/conception-parametres.md`) : page `/parametres`. D'ici là, le joueur Playwright fait par l'API (`PUT /api/settings/…`, mode « api » dans la couverture) l'étape `setting` d'un scénario, et passe les `settings` d'un scénario à la réinitialisation : c'est ce qui garde verts les deux scénarios du seuil de la DRH ajoutés à `conges` à l'étape 4 (8 décembre 2026).
 - Afficher les attributs calculés pendant une création (total d'un assistant) : demande que le serveur rende les valeurs calculées à la validation.
 - Calendrier : vue jour, glisser-déposer ; plus de 200 éléments sur une période.
 - Joueur : lire les rangées d'un agrégat sur le tableau ou le graphique dessiné (aujourd'hui par l'API).

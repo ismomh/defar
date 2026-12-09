@@ -1725,9 +1725,26 @@ paramètres de `tests/projets/parametres.js` (`avecParametresDuSocle`, dont `seu
   des paramètres (retour au défaut journalisé « Système », renommage tracé `parametre`), CORS `PUT`, et les
   mêmes tests.
 
+### Démonstrateur `conges` (étape 4)
+
+- `conges` déclare `seuilValidationDrh` (lu par l'étape de la DRH, modifié par la DRH) : `modele.json` et
+  `essai.json` de `applications/conges` et de `socle/src/test/resources/defar/conges` régénérés par
+  `outils/modeles-de-test.sh` (`settings/1` en plus) ; aucune ligne du socle changée.
+- `migrations.DemarrageApresMigrationTest.uneValeurDeParametreChangeeSurvitAUneMonteeDeVersion` : application de
+  production démarrée sur `conges` 0.1.0, seuil abaissé à 8 par la DRH, 0.2.0 livrée par une migration sans
+  décision (attribut ajouté, défaut 12, maximum 90), valeur 8 relue après redémarrage avec sa version et son
+  journal, condition de l'étape de la DRH vraie pour 9 jours ouvrés ; retour au défaut : 12.
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml install` | BUILD SUCCESS ; socle **1317 tests, 0 échec** (+1), plus les 2 tests de l'application suivi-achats |
+| Fabrication (commande de la CI) | `npm run fabriquer -- examples/conges --catalogue examples/catalogue --cible spring-react --sortie …` | rangs 0 à 5 verts, **35/35** scénarios, 1046 contrôles dont `parametres-applicatifs` 44/44 et `reference` 108/108 ; « conforme avec réserves », 29 réserves |
+| Comparaison différentielle | `outils/comparer-avec-reference.sh --projet conges --sans-construire` | 7606 requêtes, aucun écart non expliqué (les routes `/api/settings` ne sont pas jouées par cet outil) |
+| Modèles embarqués | `outils/modeles-de-test.sh` puis `cmp` | seuls ceux de `conges` changent ; identiques 19, différents 0 après régénération |
+
 ### Non fait
 
-- Démonstrateur `conges` et ses scénarios (étape 4), page `/parametres` du client web (étape 5).
+- Page `/parametres` du client web (étape 5).
 - Le genre `parametre` de la trace des renommages est lu par le socle, mais la chaîne ne le produit pas encore
   (étape 6, `src/fabrication/renommages.js`) : d'ici là, un paramètre renommé est retiré puis ajouté (valeur
   ramenée au défaut, annoncée), sauf trace passée par `--renommages`.

@@ -242,7 +242,7 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée, hypothèse r
     assert.equal((await suite.innerText()).trim(), 'Masquer');
     await page.locator('wf-button[data-action="scenarios-jouer"]').click();
     await page.getByText('Scénarios joués le').waitFor({ timeout: 20000 });
-    assert.ok(await page.getByText('33 verts, 0 rouges').count() === 1);
+    assert.ok(await page.getByText('35 verts, 0 rouges').count() === 1);
     assert.equal((await exigencesVisibles()).length, 19, 'la liste reste entière après le redessin');
     // Après : les résultats comptés dans la ligne ; les noms sont dans le détail, un par entrée de liste,
     // ouvert sur place (pas de redessin, défilement gardé, focus sur le bouton) et gardé après des redessins.

@@ -18,7 +18,7 @@ export interface Etape extends Objet {
   as?: string;
   expect?: Objet;
 }
-export interface Scenario { id: string; label: string; at?: string; given?: Objet[]; services?: Objet; steps: Etape[] }
+export interface Scenario { id: string; label: string; at?: string; given?: Objet[]; services?: Objet; settings?: Objet; steps: Etape[] }
 
 /** « ecran » : fait et vu dans la page. « indirect » : le refus se voit à ce que la page ne propose pas l'action. « api » : hors de l'écran. */
 export type Mode = 'ecran' | 'indirect' | 'api';
@@ -317,8 +317,9 @@ export class Joueur {
   // ---------------------------------------------------------------- gestes
 
   async preparer(scenario: Scenario): Promise<void> {
-    // services : simulations propres au scénario (docs/scenarios.md), qui remplacent celles du jeu d'essai.
-    const depart = await this.exiger('POST', '/api/essai/reinitialiser', { corps: { clock: scenario.at ?? this.essai.clock ?? undefined, given: scenario.given ?? [], services: scenario.services } }, 'mise en place du jeu d\'essai');
+    // services : simulations propres au scénario (docs/scenarios.md), qui remplacent celles du jeu d'essai ;
+    // settings : valeurs des paramètres applicatifs posées au départ.
+    const depart = await this.exiger('POST', '/api/essai/reinitialiser', { corps: { clock: scenario.at ?? this.essai.clock ?? undefined, given: scenario.given ?? [], services: scenario.services, settings: scenario.settings } }, 'mise en place du jeu d\'essai');
     for (const [nom, c] of Object.entries(depart.refs ?? {})) this.noms.set(nom, c as Instance);
     for (const journal of ['notifications', 'evenements', 'echecs'] as const) await this.nouveaux(journal);
     if (this.avecAppels) await this.nouveaux('appels');
@@ -591,6 +592,15 @@ export class Joueur {
       r = await this.appel('GET', cheminDe(etape.list), { persona, requete: { size: 200, screen: etape.screen, q: etape.search, filter: etape.filter ? JSON.stringify({ rule: etape.filter }) : undefined } });
     } else if (etape.wait) {
       r = await this.appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
+    } else if (etape.setting) {
+      // Paramètre applicatif : PUT avec la _version lue juste avant (ou celle de l'étape, pour un conflit), comme l'exécuteur de référence.
+      const ref = String(etape.setting);
+      let version = etape.version;
+      if (version === undefined) {
+        const liste = await this.appel('GET', '/api/settings', { persona });
+        version = liste.status < 300 ? (liste.corps?.items as Objet[] | undefined)?.find((p) => p.id === ref)?._version : undefined;
+      }
+      r = await this.appel('PUT', `/api/settings/${ref.replace(':', '/')}`, { persona, corps: { value: etape.value, ...(version === undefined ? {} : { _version: version }) } });
     } else {
       const sur = etape.on === undefined ? null : await this.cible(etape.on);
       r = await this.appel('POST', '/api/essai/evenement', { corps: { event: etape.emit, payload: etape.with ?? {}, record: sur?.id ?? null } });
@@ -1466,6 +1476,9 @@ export class Joueur {
       await this.validerEtape(etape);
     } else if (etape.aggregate) {
       await this.agreger(etape);
+    } else if (etape.setting) {
+      // La page /parametres arrive à l'étape 5 des paramètres applicatifs (docs/conception-parametres.md).
+      await this.parApi(etape, 'paramètre applicatif : le client web n\'a pas encore de page « Paramètres »');
     } else {
       await this.parApi(etape, 'événement d\'un tiers : il n\'a pas d\'écran');
       this.constats[this.constats.length - 1]!.mode = 'api';

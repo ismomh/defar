@@ -95,7 +95,7 @@ describe('page « Besoin »', () => {
 
       const joue = (await appeler('POST', '/api/scenarios/jouer', {})).corps;
       assert.equal(joue.joue.valide, true);
-      assert.equal(joue.scenarios.length, 33);
+      assert.equal(joue.scenarios.length, 35);
       assert.ok(joue.scenarios.every((s) => s.ok === true), JSON.stringify(joue.scenarios.filter((s) => !s.ok)));
       assert.equal(joue.compteurs.couvertes, 19);
       // Ligne de traçabilité : chaque exigence porte les scénarios de verifiedBy avec leur résultat et les
