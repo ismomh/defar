@@ -127,7 +127,7 @@ class ParametresApplicatifsTest {
         assertEquals(List.of("settings/1"), modele.capacites());
         assertEquals(List.of("reservations:seuilGrandeReunion", "reservations:plafondParticipants", "reservations:participantsMinPlanning",
                 "reservations:validationRenforcee", "reservations:statutMisEnAvant", "reservations:seuilPreparation", "reservations:ouverturePlanning",
-                "reservations:tarifParticipant"), List.copyOf(modele.parametres().keySet()));
+                "reservations:tarifParticipant", "reservations:niveauDAlerte"), List.copyOf(modele.parametres().keySet()));
         assertEquals("write", modele.rolesDeModule().get("reservations:gestionnaire").parametres().get("reservations:plafondParticipants"));
         assertEquals(Map.of(), modele.rolesDeModule().get("reservations:demandeur").parametres());
     }
@@ -138,8 +138,11 @@ class ParametresApplicatifsTest {
             assertEquals(ressource("/defar/parametres/meta/" + persona + ".json"), json(socle.lire("/api/meta/app", persona)), "meta de " + persona);
             assertEquals(ressource("/defar/parametres/openapi/" + persona + ".json"), json(socle.lire("/api/openapi.json", persona)), "OpenAPI de " + persona);
         }
-        assertEquals(8, ((List<?>) valeur(socle.lire("/api/meta/app", "fatou"), "settings")).size());
+        assertEquals(9, ((List<?>) valeur(socle.lire("/api/meta/app", "fatou"), "settings")).size());
         assertEquals(List.of(), valeur(socle.lire("/api/meta/app", "awa"), "settings"));
+        // L'énumération d'un paramètre est servie même qu'aucun membre ne la cite, après les autres (page /parametres du client).
+        Map<?, ?> enums = (Map<?, ?>) valeur(socle.lire("/api/meta/app", "awa"), "enums");
+        assertEquals("reservations:NiveauDAlerte", List.copyOf(enums.keySet()).get(enums.size() - 1));
     }
 
     @Test

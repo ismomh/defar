@@ -1066,6 +1066,19 @@
           "label": "Annulée"
         }
       ]
+    },
+    "reservations:NiveauDAlerte": {
+      "label": "Niveau d'alerte",
+      "values": [
+        {
+          "code": "BAS",
+          "label": "Bas"
+        },
+        {
+          "code": "HAUT",
+          "label": "Haut"
+        }
+      ]
     }
   },
   "workflows": [
@@ -1135,6 +1148,7 @@
     "reservations:statutMisEnAvant",
     "reservations:seuilPreparation",
     "reservations:ouverturePlanning",
-    "reservations:tarifParticipant"
+    "reservations:tarifParticipant",
+    "reservations:niveauDAlerte"
   ]
 }

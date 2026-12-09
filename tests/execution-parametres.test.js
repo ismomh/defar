@@ -94,6 +94,29 @@ describe('API des paramètres', () => {
     assert.ok(openapi.components.schemas.Parametre);
   });
 
+  test('meta/app : enums sert aussi les énumérations des paramètres, même qu\'aucun membre servi ne cite (après les autres)', async () => {
+    const p = projetAvecParametres();
+    const m = mod(p);
+    m.domain.enums.NiveauDAlerte = { label: 'Niveau d\'alerte', values: [{ code: 'BAS', label: 'Bas' }, { code: 'HAUT', label: 'Haut' }] };
+    m.settings.settings.niveauDAlerte = { label: 'Niveau d\'alerte', type: 'enum', enum: 'NiveauDAlerte', default: 'BAS' };
+    m.settings.settings.statutSuivi = { label: 'Statut suivi', type: 'enum', enum: 'StatutReservation', default: 'SOUMISE' };
+    assert.deepEqual(formaterAnomalies(verifierProjet(p).anomalies.filter((a) => a.gravite === 'erreur')), '');
+    const resolu = resoudreProjet(p);
+    const moteur = creerMoteur(resolu.modele, { implementations, essai: resolu.essai });
+    moteur.reinitialiser();
+    const api = creerApi(moteur);
+    for (const persona of ['awa', 'fatou']) {
+      const meta = api.traiter({ methode: 'GET', chemin: '/api/meta/app', identifiant: persona }).corps;
+      const enums = Object.keys(meta.enums);
+      assert.equal(enums.at(-1), 'reservations:NiveauDAlerte', persona);
+      assert.deepEqual(meta.enums['reservations:NiveauDAlerte'].values.map((v) => v.label), ['Bas', 'Haut']);
+      assert.equal(enums.filter((e) => e === 'reservations:StatutReservation').length, 1);
+    }
+    // Sans paramètre d'énumération, enums ne change pas.
+    const { appeler } = preparer();
+    assert.deepEqual(Object.keys(appeler('awa', 'GET', '/api/meta/app').corps.enums), ['reservations:StatutReservation']);
+  });
+
   test('PUT : droit write requis (403), paramètre inconnu (404), corps non objet (400)', () => {
     const { appeler } = preparer();
     const refus = appeler('awa', 'PUT', '/api/settings/reservations/seuilGrandeReunion', { value: 20, _version: 0 });

@@ -5,10 +5,11 @@
 //   d'affichage, un plafond lu par la garde d'une transition (à travers la règle capaciteMax) et par une
 //   validation, un minimum lu par le filtre d'une liste d'écran, un booléen et une énumération que rien ne
 //   lit. Utilisé par tests/fabrication-parametres.test.js.
-// - avecParametresDuSocle : les mêmes, plus trois : le seuil de préparation lu par la condition `when` de
+// - avecParametresDuSocle : les mêmes, plus quatre : le seuil de préparation lu par la condition `when` de
 //   l'abonnement preparer-salle (défaut 20, la valeur écrite en dur dans gestion-salles), une date bornée
-//   lue par le filtre de la liste du planning (traduit en SQL, valeur liée) et un montant lu par une
-//   condition d'affichage (calcul décimal). Résolu par cibles/spring-react/outils/modele-parametres.mjs en
+//   lue par le filtre de la liste du planning (traduit en SQL, valeur liée), un montant lu par une
+//   condition d'affichage (calcul décimal) et une énumération qu'aucun membre ne cite (servie dans enums
+//   de /api/meta/app, étape 5). Résolu par cibles/spring-react/outils/modele-parametres.mjs en
 //   modèle de test du socle spring-react ; les deux derniers gardent les branches date et montant du
 //   contrôle des valeurs et de leur lecture.
 
@@ -47,7 +48,8 @@ export function avecParametres(salles) {
 
 /**
  * Les cinq paramètres de avecParametres, plus le seuil de préparation lu par l'abonnement preparer-salle,
- * l'ouverture du planning (date bornée, filtre de liste) et le tarif par participant (montant, condition).
+ * l'ouverture du planning (date bornée, filtre de liste), le tarif par participant (montant, condition) et
+ * le niveau d'alerte (énumération propre, que rien ne lit ni ne cite).
  */
 export function avecParametresDuSocle(salles) {
   const p = avecParametres(salles);
@@ -69,5 +71,9 @@ export function avecParametresDuSocle(salles) {
   const detail = feature(p, 'reserver-salle').screens.get('reservation-detail').document;
   detail.content.push({ alert: { variant: 'warning', title: 'Réunion coûteuse', content: 'Le budget dépasse 500.', when: 'reunionCouteuse' } });
   for (const nom of ['ouverturePlanning', 'tarifParticipant']) m.roles.roles.gestionnaire.settings[nom] = 'write';
+  // Énumération qu'aucun membre ne cite : /api/meta/app la sert pour la page /parametres du client.
+  m.domain.enums.NiveauDAlerte = { label: 'Niveau d\'alerte', values: [{ code: 'BAS', label: 'Bas' }, { code: 'HAUT', label: 'Haut' }] };
+  m.settings.settings.niveauDAlerte = { label: 'Niveau d\'alerte de la logistique', type: 'enum', enum: 'NiveauDAlerte', default: 'BAS' };
+  m.roles.roles.gestionnaire.settings.niveauDAlerte = 'write';
   return p;
 }

@@ -190,6 +190,9 @@ export function metaApplication(moteur, session) {
   for (const e of Object.values(entites)) {
     for (const m of Object.values(e.members)) if (m.enum && modele.enums[m.enum]) enumerations[m.enum] = modele.enums[m.enum];
   }
+  // Puis celles des paramètres applicatifs, que tout utilisateur connecté lit : la page /parametres du
+  // client écrit leurs libellés et propose leurs codes, même si aucun membre servi ne les cite.
+  for (const def of Object.values(modele.settings ?? {})) if (def.enum && modele.enums[def.enum]) enumerations[def.enum] ??= modele.enums[def.enum];
 
   const workflows = modele.workflows.filter((w) => entites[w.entity]).map((w) => ({
     id: w.id,

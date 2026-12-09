@@ -678,6 +678,19 @@
           "label": "Annulée"
         }
       ]
+    },
+    "reservations:NiveauDAlerte": {
+      "label": "Niveau d'alerte",
+      "values": [
+        {
+          "code": "BAS",
+          "label": "Bas"
+        },
+        {
+          "code": "HAUT",
+          "label": "Haut"
+        }
+      ]
     }
   },
   "workflows": [

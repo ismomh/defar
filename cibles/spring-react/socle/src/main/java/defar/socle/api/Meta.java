@@ -228,6 +228,13 @@ final class Meta {
                 }
             }
         }
+        // Puis celles des paramètres applicatifs, que tout utilisateur connecté lit : la page /parametres du
+        // client écrit leurs libellés et propose leurs codes, même si aucun membre servi ne les cite.
+        for (Map<String, Object> definition : modele.parametres().values()) {
+            if (definition.get("enum") instanceof String ref && modele.enumerations().containsKey(ref)) {
+                enumerations.putIfAbsent(ref, modele.enumerations().get(ref).definition());
+            }
+        }
 
         Map<String, Object> ecrans = new LinkedHashMap<>();
         modele.ecrans().forEach((ref, ecran) -> {

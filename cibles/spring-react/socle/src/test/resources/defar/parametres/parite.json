@@ -921,6 +921,19 @@
           "isDefault": false,
           "editable": false,
           "_version": 6
+        },
+        {
+          "id": "reservations:niveauDAlerte",
+          "module": "reservations",
+          "name": "niveauDAlerte",
+          "label": "Niveau d'alerte de la logistique",
+          "type": "enum",
+          "default": "BAS",
+          "enum": "reservations:NiveauDAlerte",
+          "value": "BAS",
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
         }
       ]
     }
@@ -1092,6 +1105,19 @@
           "isDefault": false,
           "editable": false,
           "_version": 1
+        },
+        {
+          "id": "reservations:niveauDAlerte",
+          "module": "reservations",
+          "name": "niveauDAlerte",
+          "label": "Niveau d'alerte de la logistique",
+          "type": "enum",
+          "default": "BAS",
+          "enum": "reservations:NiveauDAlerte",
+          "value": "BAS",
+          "isDefault": true,
+          "editable": false,
+          "_version": 0
         }
       ]
     }
