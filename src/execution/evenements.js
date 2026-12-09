@@ -146,7 +146,9 @@ function reagirSansProfondeur(moteur, abonnement, ev) {
       if (abonnement.when !== undefined && !estVrai(moteur.evaluer(abonnement.when, ev.payload))) return;
       const r = abonnement.reaction;
       if (r.notify) {
-        for (const login of destinataires(moteur, r.notify.to, ev.payload)) {
+        // Enregistrement de référence de la désignation (décision 9c) : celui de l'événement.
+        const reference = ev.entity && ev.record ? { ref: ev.entity, enr: moteur.magasin.lire(ev.entity, ev.record) } : null;
+        for (const login of destinataires(moteur, r.notify.to, ev.payload, moteur.SYSTEME, reference)) {
           notifier(moteur, { to: login, template: r.notify.template, donnees: ev.payload, entity: ev.entity, record: ev.record });
         }
       } else if (r.create) {
@@ -222,8 +224,11 @@ function appelerApi(moteur, refApi, ev) {
 // ---------------------------------------------------------------- notifications
 
 /** Identifiants de connexion des destinataires : rôle du module, ou expression qui désigne des utilisateurs. */
-export function destinataires(moteur, to, donnees, session = moteur.SYSTEME) {
-  if (estObjet(to) && Object.keys(to).length === 1 && typeof to.role === 'string') return moteur.membresDuRole(to.role);
+export function destinataires(moteur, to, donnees, session = moteur.SYSTEME, reference = undefined) {
+  // Un rôle désigne ses porteurs, réduits par la portée sur l'enregistrement de référence (décision 9c) : celui
+  // de l'événement, ou celui de la vue (notify d'un circuit).
+  const ref = reference !== undefined ? reference : donnees?.[ENTITE] ? { ref: donnees[ENTITE], enr: donnees } : null;
+  if (estObjet(to) && Object.keys(to).length === 1 && typeof to.role === 'string') return moteur.membresDuRole(to.role, ref);
   const valeur = moteur.evaluer(to, donnees, session);
   return [...new Set([].concat(valeur ?? []).map((v) => moteur.loginDe(v)).filter(Boolean))];
 }

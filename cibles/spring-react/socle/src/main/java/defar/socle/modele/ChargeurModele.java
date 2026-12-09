@@ -78,6 +78,41 @@ public final class ChargeurModele {
                         + " : capacité" + (manquantes.size() > 1 ? "s" : "") + " requise" + (manquantes.size() > 1 ? "s" : "") + " par le modèle");
             }
         }
+        // Organisation et rôles réservés à une structure (docs/conception-cloisonnement.md, décision 11) : refusés sans
+        // la capacité organization/1, y compris dans un modèle /1, où la clé serait sinon ignorée en silence ; la
+        // capacité sans sa rubrique est refusée aussi.
+        boolean avecOrganisation = capacites.contains("organization/1");
+        if (!avecOrganisation) {
+            List<String> reserves = racine.tableBrute("moduleRoles").entrySet().stream()
+                    .filter(e -> e.getValue() != null && e.getValue().containsKey("for")).map(Map.Entry::getKey).toList();
+            if (!reserves.isEmpty()) {
+                throw new ErreurModele("modèle résolu (" + origine + ") : rôle" + (reserves.size() > 1 ? "s" : "") + " réservé" + (reserves.size() > 1 ? "s" : "")
+                        + " à une structure (for) sans la capacité organization/1 : " + String.join(", ", reserves));
+            }
+            if (racine.a("organization")) {
+                throw new ErreurModele("modèle résolu (" + origine + ") : rubrique « organization » sans la capacité organization/1");
+            }
+        } else if (!racine.a("organization")) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : la capacité organization/1 est requise, mais le modèle ne porte pas la rubrique « organization »");
+        }
+        // Cloisonnement des données (décision 11, étape 4) : dataScope et scope sont refusés sans la capacité dataScope/1,
+        // y compris dans un modèle /1, au lieu d'être retirés en silence ; le socle ne l'exécute pas avant l'étape 5,
+        // un modèle /2 qui la requiert est donc refusé plus haut (capacité inconnue).
+        if (!capacites.contains("dataScope/1")) {
+            List<String> cloisonnees = racine.tableBrute("entities").entrySet().stream()
+                    .filter(e -> e.getValue() != null && e.getValue().get("behaviors") instanceof Map<?, ?> b && b.containsKey("dataScope"))
+                    .map(Map.Entry::getKey).toList();
+            if (!cloisonnees.isEmpty()) {
+                throw new ErreurModele("modèle résolu (" + origine + ") : entité" + (cloisonnees.size() > 1 ? "s" : "") + " cloisonnée" + (cloisonnees.size() > 1 ? "s" : "")
+                        + " (dataScope) sans la capacité dataScope/1 : " + String.join(", ", cloisonnees));
+            }
+            List<String> portees = racine.tableBrute("moduleRoles").entrySet().stream()
+                    .filter(e -> e.getValue() != null && e.getValue().containsKey("scope")).map(Map.Entry::getKey).toList();
+            if (!portees.isEmpty()) {
+                throw new ErreurModele("modèle résolu (" + origine + ") : rôle" + (portees.size() > 1 ? "s" : "") + " avec une portée (scope) sans la capacité dataScope/1 : "
+                        + String.join(", ", portees));
+            }
+        }
         Map<String, Map<String, Object>> services = racine.tableBrute("services");
         List<String> refuses = SchemaJson.motifsRefuses((Map<String, Object>) (Map<String, ?>) services);
         if (!refuses.isEmpty()) {
@@ -101,14 +136,22 @@ public final class ChargeurModele {
                 racine.objetsBruts("elements"),
                 racine.elements("seed", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))),
                 racine.elements("toImplement", ChargeurModele::partieAImplementer),
-                format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"));
+                format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"),
+                avecOrganisation ? organisation(racine.objet("organization")) : null);
     }
 
     /** Rubriques de premier niveau d'un modèle {@code defar-modele/1}. */
     private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
             "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement");
     /** Rubriques ajoutées par {@code defar-modele/2}. */
-    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "timers", "services", "settings");
+    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings");
+
+    /** Rubrique {@code organization} : l'arbre des structures et le rattachement des personnes. */
+    private static Organisation organisation(Lecture o) {
+        Lecture personnes = o.objet("members");
+        return new Organisation(o.texte("module"), o.texte("entity"), o.texte("parent"), o.texteOuNull("level"), personnes.texte("entity"),
+                personnes.texte("structure"));
+    }
 
     private static Application application(Lecture app) {
         Lecture locale = app.objet("locale");
@@ -219,7 +262,12 @@ public final class ChargeurModele {
 
     private static RoleModule roleDeModule(String ref, Lecture r) {
         return new RoleModule(ref, r.texte("module"), r.texte("name"), r.texteOuNull("label"), r.texteOuNull("description"),
-                r.textes("features"), r.table("entities", (entite, d) -> droits(d)), parametresDuRole(r));
+                r.textes("features"), r.table("entities", (entite, d) -> droits(d)), parametresDuRole(r), condition(r.objetOuNull("for")));
+    }
+
+    /** Condition de rattachement d'un rôle ({@code for} : clé de la structure, descendants compris ou non), ou {@code null}. */
+    private static RoleModule.Condition condition(Lecture pour) {
+        return pour == null ? null : new RoleModule.Condition(pour.texte("structure"), pour.booleen("includeDescendants"));
     }
 
     /** Droits d'un rôle sur les paramètres applicatifs ({@code settings} : « module:nom » → « write »). */

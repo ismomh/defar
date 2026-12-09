@@ -369,7 +369,7 @@ describe('relecture : nom de propriété refusé (schéma)', () => {
     const app = JSON.parse(readFileSync(join(racine, 'examples/gestion-salles/app.json'), 'utf8'));
     const { erreurs } = valider(ajvPartage(), 'app', { ...app, activations: { events: false } });
     assert.deepEqual(erreurs.map((e) => [e.instancePath, e.keyword]), [['/activations/events', 'enum']]);
-    assert.match(erreurs[0].message, /^« events » : capacité du noyau attendue parmi notifications, aggregates, files, externalApi et settings/);
+    assert.match(erreurs[0].message, /^« events » : capacité du noyau attendue parmi notifications, aggregates, files, externalApi, settings et organization/);
   });
 
   test('un nom refusé n\'est pas écarté par une erreur plus profonde sous la même clé', () => {

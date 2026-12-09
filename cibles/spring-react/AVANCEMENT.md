@@ -1758,3 +1758,112 @@ paramètres de `tests/projets/parametres.js` (`avecParametresDuSocle`, dont `seu
   `tests/edition-parametres.test.js`) ; un paramètre renommé par une proposition acceptée garde sa valeur en
   service. Seule une montée de version avec renommage jouée contre Keycloak reste à faire.
 - Parcours Keycloak et migrations de bout en bout non rejoués avec un paramètre.
+
+## Rôles réservés à une structure (cloisonnement, étape 3, 9 décembre 2026)
+
+Capacité `organization/1` ([`docs/conception-cloisonnement.md`](../../docs/conception-cloisonnement.md),
+décisions 5, 8 et 11 ; [`docs/cibles/spring-react.md`](../../docs/cibles/spring-react.md), « Rôles réservés à
+une structure »), portage de `src/execution/organisation.js`.
+
+### Fait et vérifié
+
+- `modele.Organisation` (nouveau), `Modele.organisation` et `Modele.CAPACITES` (+ `organization/1`),
+  `RoleModule.pour` (`RoleModule.Condition` : clé, `includeDescendants`). `ChargeurModele` : rubrique
+  `organization` dans les rubriques de `/2` ; refuse un rôle qui porte `for` sans la capacité (`/1` comme `/2`),
+  la rubrique sans la capacité, la capacité sans la rubrique.
+- `moteur.Rattachements` (nouveau) : rôles réservés, rattachement d'une personne (fiche `auth.user`),
+  structure par sa clé métier, filtre login × rôle calculé une fois par appel, rôles dont la clé ne désigne
+  aucune structure, garde de la décision 5, détection d'une boucle de `parent`.
+- `donnees.Magasin.descendants` : une structure et ses descendants en une requête `WITH RECURSIVE … UNION`
+  (s'arrête sur une boucle ; `NOT _supprime` quand l'entité a la suppression logique).
+- `Moteur.sessionDe` retire les rôles réservés qui ne valent pas, à chaque requête ; `membresDuRole` ne garde
+  que les personnes pour qui le rôle vaut. Les personas du jeu d'essai sont inscrits sans calculer leur session
+  (le constructeur ne lit plus la base). `api.Meta` n'a pas changé : `moduleRoles`, fonctionnalités, écrans,
+  conditions et droits viennent de la session.
+- `Ecriture.creer`, `modifier`, `supprimer` appellent la garde (`Moteur.garderOrganisation`) avec les rôles qui
+  accordent l'opération ; `Validation` refuse une boucle (`422`, code `cycle` sur `parent`).
+- Avertissement au démarrage (`Moteur.avertissementsDeDemarrage`, mêmes textes que `src/execution/demarrage.js`) :
+  journalisé par `DemarrageEssai` après le jeu d'essai et par `DonneesDeReferenceAuDemarrage` après les données
+  de référence.
+- `cible.js` déclare `organization/1` ; projet d'épreuve `examples/epreuve-cloisonnement` (fictif) fabriqué en CI
+  sur les deux cibles ; `outils/modeles-de-test.sh` résout aussi l'épreuve pour les tests du socle.
+
+### Tests
+
+| Classe | Tests | Ce qu'elle vérifie |
+|---|---|---|
+| `api.RolesReservesALEssaiTest` | 6 | rôles de chaque persona de l'épreuve (`includeDescendants`, rattachement au site même, rôles sans `for`), API refusée ou servie ; approbateurs d'un rôle réservé (`membresDuRole`, `awaiting`) ; rattachement changé puis structure déplacée, effet à la requête suivante ; propre rattachement refusé (`403 forbidden`), le reste de sa fiche modifiable ; boucle refusée (`422 cycle`), parent de soi-même compris ; clé changée : trois avertissements, le rôle ne vaut pour personne |
+| `modele.ChargeurModeleTest` | +1 (et un test modifié) | refus de la rubrique sans la capacité, de la capacité sans la rubrique ; organisation et conditions lues de l'épreuve ; gestion-salles sans organisation |
+
+### Contrôles
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml install` | BUILD SUCCESS ; socle **1325 tests, 0 échec, 0 ignoré** (1318 avant), plus les 2 tests de l'application suivi-achats |
+| Fabrication de l'épreuve | `npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie …` | rangs 0 à 5 verts, **5/5** scénarios, **551/551** contrôles dont `portee` 50/50 et `reference` 43/43 ; « conforme avec réserves », 3 réserves |
+| Modèles embarqués | `outils/modeles-de-test.sh` puis `git status` et `cmp` | seul le nouveau dossier `socle/src/test/resources/defar/epreuve-cloisonnement` apparaît ; les trois `modele.json` des applications identiques aux modèles résolus |
+
+### À reporter sur dotnet-react à sa reprise
+
+- Capacité `organization/1` : chargeur, filtre de la session et des approbateurs, garde de la décision 5, code
+  `cycle`, avertissement au démarrage, descendants en base.
+
+### Non fait
+
+- La comparaison différentielle (`outils/comparer-avec-reference.sh`) n'a pas été rejouée sur l'épreuve : la
+  famille `reference` des contrôles dérivés compare déjà métadonnées, listes et actions permises par persona.
+- Aucune entité cloisonnée (`dataScope`, `scope`) : étapes 4 à 6 du chantier.
+
+### Relecture de l'étape 3 (9 décembre 2026)
+
+Huit remarques ([`docs/conception-cloisonnement.md`](../../docs/conception-cloisonnement.md), note « Relecture de
+l'étape 3 ») ; ce qui touche cette cible :
+
+- `moteur.VecteursPorteeTest` (nouveau, 13 tests) : les ensembles `structure` et `descendants` de
+  `tests/vecteurs/portee.json` rejoués en PostgreSQL. Les structures de chaque organisation sont insérées sans les
+  clés étrangères de la table (boucle de deux structures, structure parente d'elle-même, orpheline), plus une fiche
+  par structure ; `Magasin.descendants` doit rendre l'ensemble attendu, puis `Rattachements.filtre()` doit faire
+  valoir un rôle réservé (`includeDescendants` vrai ou faux, réécrit sur le rattachement du vecteur) exactement aux
+  fiches de cet ensemble, et jamais à une personne sans fiche.
+- Garde de la décision 5 étendue (`Rattachements.garder`, comme `src/execution/organisation.js`) : l'identifiant
+  de connexion (`auth.user.login`) d'une fiche rattachée compte comme le rattachement (ni changer celui de sa fiche,
+  ni donner le sien à une autre ; un rôle sans `for` qui l'écrit pour les autres) ; personne ne déplace, ne renomme
+  ni ne change de niveau une structure dont dépend son propre rattachement (`Magasin.descendants`), ou dont la clé,
+  avant ou après, est celle du `for` d'un rôle qu'il porte (directement ou par les `includes` de ses rôles
+  applicatifs).
+- `migrations.AvertissementsAuDemarrage` (nouveau) : en production (profil autre que `essai`), l'avertissement
+  des rôles réservés à une structure absente est journalisé à la fin du démarrage du contexte
+  (`ContextRefreshedEvent`, une fois), que `defar.donnees-de-reference.installer` soit vrai ou faux ; une erreur de
+  lecture est journalisée sans empêcher le démarrage. `DonneesDeReferenceAuDemarrage` ne le journalise plus.
+  Tests : `migrations.AvertissementsAuDemarrageTest` (3).
+- `api.RolesReservesALEssaiTest` : +3 tests (identifiant de connexion d'une fiche rattachée, structure dont dépend
+  son rattachement ou que désigne un `for` porté, approbateur muté après l'ouverture du circuit qui ne décide plus :
+  la règle `MoteurDeWorkflow.attend` existait déjà ici, le moteur de référence s'y aligne).
+- Modèle de test de l'épreuve régénéré (`outils/modeles-de-test.sh`) : escalade vers un rôle réservé désigné par
+  une règle `roleMembers`, notification d'une transition à un rôle réservé, persona `rita`, quatre scénarios de plus.
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml install` | BUILD SUCCESS ; socle **1344 tests, 0 échec, 0 ignoré** (1325 avant), plus les 2 tests de l'application suivi-achats |
+| Fabrication de l'épreuve | `npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie …` | rangs 0 à 5 verts, **9/9** scénarios, **642/642** contrôles dont `portee` 69/69 ; « conforme avec réserves », 3 réserves |
+| Modèles embarqués | `outils/modeles-de-test.sh`, `git status`, `cmp` | seul `socle/src/test/resources/defar/epreuve-cloisonnement` change ; les trois `modele.json` des applications identiques aux modèles résolus |
+
+### Cloisonnement, étape 4 du chantier (9 décembre 2026)
+
+L'étape 4 ([`docs/conception-cloisonnement.md`](../../docs/conception-cloisonnement.md), note « Étape 4 réalisée »)
+réalise `dataScope` et `scope` dans le moteur de référence ; cette cible ne les exécute qu'à l'étape 5. Ce qui la
+touche dès maintenant :
+
+- `ChargeurModele` refuse une entité cloisonnée (`behaviors.dataScope`) ou un rôle à portée (`scope`) sans la
+  capacité `dataScope/1`, y compris dans un modèle `defar-modele/1` (avant : `dataScope` retiré en silence) ;
+  `dataScope/1` n'entre pas dans `Modele.CAPACITES`, un modèle qui la requiert est donc refusé au chargement.
+  Test : `modele.ChargeurModeleTest.cloisonnementSansLaCapacite` (+1).
+- La chaîne refuse l'épreuve étendue sur cette cible au rang 2, avant d'assembler (« la cible spring-react ne sait
+  pas exécuter dataScope/1 ») ; la CI vérifie ce refus au lieu de fabriquer l'épreuve, jusqu'à l'étape 5.
+- Le modèle de test `socle/src/test/resources/defar/epreuve-cloisonnement` reste celui de l'étape 3 (figé) :
+  `outils/modeles-de-test.sh` ne le régénère plus d'ici l'étape 5 ; les tests de `for` du socle s'y appuient.
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -f cibles/spring-react/pom.xml install` | BUILD SUCCESS ; socle **1345 tests, 0 échec, 0 ignoré** (1344 avant) |
+| Fabrication de l'épreuve | `npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie …` | refusée au rang 2 : « ne sait pas exécuter dataScope/1 », rien n'est assemblé (attendu jusqu'à l'étape 5) |

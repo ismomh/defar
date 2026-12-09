@@ -37,8 +37,10 @@ export async function controlerValidation({ modele, personas, entites, appel, no
       noter(`${ref}.${nom} : ${quoi} est refusé (422, ${code})`, trouvee, `réponse : ${dire(r)}${r.status === 422 ? ` — erreurs : ${JSON.stringify((r.corps.errors ?? []).map((x) => `${x.path}:${x.code}`))}` : ''}`);
       if (r.status >= 200 && r.status < 300) await reinitialiser();
     }
-    // Création vide : chaque membre obligatoire, saisissable et sans valeur par défaut est réclamé.
-    const obligatoires = Object.entries(e.members).filter(([nom, m]) => m.required && m.default === undefined && saisissable(nom, m)).map(([nom]) => nom);
+    // Création vide : chaque membre obligatoire, saisissable et sans valeur par défaut est réclamé. La relation
+    // directe d'un cloisonnement (dataScope d'un seul segment) prend d'office la structure de l'utilisateur.
+    const directe = e.behaviors?.dataScope?.length === 1 ? e.behaviors.dataScope[0] : null;
+    const obligatoires = Object.entries(e.members).filter(([nom, m]) => m.required && m.default === undefined && nom !== directe && saisissable(nom, m)).map(([nom]) => nom);
     if (obligatoires.length) {
       const r = await appel('POST', cheminDe(ref), { persona: persona.id, corps: {} });
       const reclames = new Set((r.corps?.errors ?? []).filter((x) => x.code === 'required').map((x) => x.path));

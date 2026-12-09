@@ -1,0 +1,35 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande d'accès",
+  "entity": "DemandeAcces",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["REFUSEE", "CLOSE"],
+  "editableStates": ["BROUILLON"],
+  "transitions": [
+    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur-nord"] },
+    {
+      "id": "valider", "label": "Valider", "from": "SOUMISE", "to": "VALIDEE", "approval": "validation",
+      "onComplete": [{ "notify": { "to": { "var": "demandeur" }, "template": "acces-valide" } }]
+    },
+    {
+      "id": "refuser", "label": "Refuser", "from": "SOUMISE", "to": "REFUSEE", "roles": ["chef-securite-nord"],
+      "onComplete": [{ "notify": { "to": { "role": "responsable-nord" }, "template": "acces-refuse" } }]
+    },
+    { "id": "clore", "label": "Clore", "from": "VALIDEE", "to": "CLOSE", "roles": ["responsable-nord"] }
+  ],
+  "approvals": {
+    "validation": {
+      "label": "Validation par le chef sécurité du site",
+      "mode": "sequential",
+      "onReject": "refuser",
+      "steps": [
+        {
+          "label": "Chef sécurité du site Nord", "approver": { "role": "chef-securite-nord" },
+          "timeout": "P3D", "onTimeout": "escalate", "escalateTo": { "rule": "responsablesDuSite" }
+        }
+      ]
+    }
+  }
+}

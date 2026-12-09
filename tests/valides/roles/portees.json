@@ -1,0 +1,32 @@
+{
+  "roles": {
+    "demandeur-materiel": {
+      "label": "Demandeur de matériel",
+      "scope": { "level": "SITE" },
+      "features": ["demander-materiel"],
+      "entities": { "DemandeMateriel": "write" }
+    },
+    "responsable-materiel": {
+      "label": "Responsable des moyens",
+      "scope": "descendants",
+      "features": ["demander-materiel"],
+      "entities": { "DemandeMateriel": "read" }
+    },
+    "correspondant-materiel": {
+      "label": "Correspondant des moyens",
+      "scope": "structure",
+      "entities": { "DemandeMateriel": "read" }
+    },
+    "chef-securite-nord": {
+      "label": "Chef sécurité du site Nord",
+      "for": { "structure": "SITE-NORD" },
+      "scope": "structure",
+      "entities": { "DemandeMateriel": "read" }
+    },
+    "controleur-materiel": {
+      "label": "Contrôleur des moyens",
+      "scope": "all",
+      "entities": { "DemandeMateriel": "read" }
+    }
+  }
+}

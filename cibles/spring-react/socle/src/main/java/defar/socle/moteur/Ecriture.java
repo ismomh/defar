@@ -354,6 +354,9 @@ public final class Ecriture {
                 throw Probleme.nonModifiable("« " + e.membre(nom).libelle() + " » est calculé");
             }
         }
+        if (!session.systeme()) {
+            moteur.garderOrganisation(session, e, "create", null, enr, moteur.rolesSur(session, ref).stream().filter(r -> r.droits().creer()).toList());
+        }
         auditer(enr, session, true);
         moteur.magasin.inserer(e, enr);
         List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, enr, enfants, options.sansControle());
@@ -507,6 +510,7 @@ public final class Ecriture {
             }
             apres.put(nom, v);
         }
+        moteur.garderOrganisation(session, e, "update", avant, apres, acces.roles().stream().filter(r -> r.droits().modifier()).toList());
         apres.put(Magasin.VERSION, ((Number) avant.get(Magasin.VERSION)).intValue() + 1);
         auditer(apres, session, false);
         moteur.magasin.remplacer(e, apres);
@@ -574,6 +578,7 @@ public final class Ecriture {
         if (!acces.suppression()) {
             throw Probleme.interdit("vous ne pouvez pas supprimer " + moteur.affichage(e, enr));
         }
+        moteur.garderOrganisation(session, e, "delete", enr, null, acces.roles().stream().filter(r -> r.droits().supprimer()).toList());
         if (!session.systeme() && !moteur.modifiable(ref, enr)) {
             throw new Probleme(409, "not-editable", "« " + moteur.affichage(e, enr) + " » ne se supprime plus dans son état actuel");
         }

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "delaiPrevenance": {
+      "label": "Délai de prévenance d'une demande d'accès",
+      "description": "Jours qui doivent séparer la demande de la date de l'accès ; réglé par le responsable du site Nord.",
+      "type": "integer",
+      "default": 2,
+      "min": 0,
+      "max": 30,
+      "unit": "jours"
+    }
+  }
+}

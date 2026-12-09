@@ -1,0 +1,19 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesMateriel": {
+      "label": "Mes demandes de matériel",
+      "usage": "filter",
+      "entity": "DemandeMateriel",
+      "rule": "currentUser",
+      "with": { "field": "demandeur" }
+    },
+    "responsablesDesMoyens": {
+      "label": "Responsables des moyens de la structure",
+      "description": "Les porteurs du rôle responsable-materiel dont la portée couvre la demande (roleMembers réduit par la portée) : le responsable de la structure du demandeur ou d'une structure dont elle dépend.",
+      "usage": "approver",
+      "rule": "roleMembers",
+      "with": { "role": "responsable-materiel" }
+    }
+  }
+}

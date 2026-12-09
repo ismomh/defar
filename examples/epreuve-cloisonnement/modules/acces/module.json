@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "acces",
+  "label": "Accès aux locaux",
+  "description": "Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site.",
+  "version": "0.1.0",
+  "features": ["demander-acces", "valider-acces", "suivre-escalades", "demander-materiel", "gerer-equipements"],
+  "dependsOn": [
+    { "module": "rh-socle", "version": "^1.5", "uses": ["entities.Agent", "entities.Structure"] },
+    { "module": "business-lifecycle", "version": "^2.0", "uses": ["elementTypes.workflow"] }
+  ],
+  "exports": {
+    "roles": ["demandeur-nord", "chef-securite-nord", "responsable-nord", "superviseur", "demandeur-materiel", "gestionnaire-materiel", "responsable-materiel", "correspondant-materiel", "controleur-materiel"]
+  }
+}

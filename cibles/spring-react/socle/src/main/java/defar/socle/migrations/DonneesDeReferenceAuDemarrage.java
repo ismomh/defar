@@ -46,6 +46,8 @@ public final class DonneesDeReferenceAuDemarrage implements SmartInitializingSin
             verification.verifier();
         }
         installer();
+        // Les avertissements de démarrage (rôle réservé à une structure absente) sont journalisés par
+        // AvertissementsAuDemarrage, une fois le contexte prêt, que ce composant soit présent ou non.
     }
 
     /** Installe ce qui manque ; rend les lignes prises en compte (créées, ou trouvées déjà là). */

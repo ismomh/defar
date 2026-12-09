@@ -20,7 +20,7 @@ import { verifierCapacites, messageDependanceAbsente, messageTypeInconnu } from 
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
 import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
 import { verifierParametres, resoudreParametre, verifierTypesDesParametres } from './validateur-parametres.js';
-import { verifierOrganisation } from './validateur-organisation.js';
+import { verifierOrganisation, verifierRolesReserves, verifierCloisonnement } from './validateur-organisation.js';
 
 /** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
 function fuseauConnu(fuseau) {
@@ -123,6 +123,8 @@ class Verification {
     verifierSimulations(this);
     verifierBesoin(this);
     this.releve = verifierCapacites(this);
+    verifierRolesReserves(this);
+    verifierCloisonnement(this);
     this.verifierCycles();
     verifierCyclesDAppels(this);
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
@@ -459,10 +461,10 @@ class Verification {
         if (contrainte.when !== undefined) this.verifierExpression(entite, nomEntite, contrainte.when, fichier, [...chemin, 'when']);
       });
 
-      if (entite.behaviors?.dataScope && !this.membre(entite, entite.behaviors.dataScope)) {
-        this.erreur('reference-inconnue', fichier, pointeur(...base, 'behaviors', 'dataScope'),
-          `le cloisonnement porte sur « ${entite.behaviors.dataScope} », qui n'est ni un attribut ni une relation de « ${nomEntite} »`);
-      }
+      // Cloisonnement (docs/conception-cloisonnement.md, section 9) : chaque segment du chemin est un membre ;
+      // la forme du chemin (relations vers-un jusqu'à l'organisation) est vérifiée par verifierCloisonnement.
+      const inconnu = entite.behaviors?.dataScope ? this.segmentInconnu(m, entite, nomEntite, entite.behaviors.dataScope) : null;
+      if (inconnu) this.erreur('reference-inconnue', fichier, pointeur(...base, 'behaviors', 'dataScope'), `le cloisonnement porte sur « ${entite.behaviors.dataScope} » : ${inconnu}`);
     }
   }
 
@@ -1367,6 +1369,28 @@ class Verification {
         if (probleme) this.erreur('reference-inconnue', fichier, ptr, `${probleme} (${attribut} « ${valeur} »)`);
       });
     }
+  }
+
+  /**
+   * Premier segment inconnu d'un chemin de relations (« beneficiaire.structure ») depuis une entité : sa
+   * description, ou null. Le parcours s'arrête, sans rien dire, sur un attribut ou une entité introuvable
+   * (déjà signalée) : il ne juge que l'existence des membres.
+   */
+  segmentInconnu(m, entiteDepart, nomDepart, chemin) {
+    let entite = entiteDepart;
+    let nomEntite = nomDepart;
+    let module = m;
+    for (const segment of chemin.split('.')) {
+      if (!entite) return null;
+      if (!this.membre(entite, segment)) return `« ${segment} » n'est ni un attribut ni une relation de « ${nomEntite} »`;
+      const cible = entite.relations?.[segment]?.target;
+      if (!cible) return null;
+      const [prefixe, nomCible] = cible.includes(':') ? cible.split(':') : [module.nom, cible];
+      if (prefixe !== module.nom) module = this.examinable(prefixe);
+      entite = module?.domain?.entities?.[nomCible];
+      nomEntite = cible;
+    }
+    return null;
   }
 
   /** Vérifie un chemin « attribut » ou « relation.….attribut » depuis l'entité de l'écran. */

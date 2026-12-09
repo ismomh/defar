@@ -301,8 +301,10 @@ const cible = {
    * se lit dans l'environnement (DEFAR_SERVICE__…) ; en mode essai, une adresse y fait refuser le démarrage.
    * Paramètres applicatifs (docs/conception-parametres.md, étape 3) : valeurs en base (defar_parametre), lues
    * une fois par transaction, routes /api/settings.
+   * Organisation (docs/conception-cloisonnement.md, étape 3) : rôles réservés à une structure filtrés à chaque
+   * requête (descendants en base par WITH RECURSIVE), écriture de l'organisation gardée.
    */
-  capacites: ['services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   voiesDeConfiguration: ['environnement'],
   /** Le fichier d'un îlot porte le nom de sa classe publique. */
   fichierIlot: ({ element }) => `${classeDeLIlot(element)}.java`,

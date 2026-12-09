@@ -26,7 +26,7 @@ if (positionals.length !== 1) {
 }
 try {
   // Avec --horloge-reelle, l'horloge est libérée et les minuteurs initialisés à l'heure réelle.
-  const { moteur, api, essai, absentes, modele } = await demarrer(positionals[0], { catalogue: values.catalogue, horlogeReelle: Boolean(values['horloge-reelle']) });
+  const { moteur, api, essai, absentes, modele, avertissements } = await demarrer(positionals[0], { catalogue: values.catalogue, horlogeReelle: Boolean(values['horloge-reelle']) });
   const parDefaut = fileURLToPath(new URL('../clients/web/dist', import.meta.url));
   const statique = values.interface ?? (existsSync(parDefaut) ? parDefaut : null);
   const { adresse } = await ecouter(creerServeur(api, { statique }), { port: Number(values.port), hote: values.hote });
@@ -38,6 +38,7 @@ try {
   console.log(`Horloge : ${values['horloge-reelle'] ? 'réelle' : `figée au ${moteur.instant()}`}`);
   console.log(`Personas : ${Object.entries(essai.personas).map(([id, p]) => `${id} (${p.roles.join(', ')})`).join(' ; ')}`);
   if (absentes.length) console.log(`Parties à implémenter sans implémentation (comportement par défaut) : ${absentes.join(', ')}`);
+  for (const a of avertissements) console.log(`Avertissement : ${a}`);
 } catch (e) {
   if (!(e instanceof ProjetInvalide)) throw e;
   console.error(formaterAnomalies(e.anomalies));

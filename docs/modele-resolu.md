@@ -38,8 +38,8 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `systemTransitions/1` | une transition porte `system: true` ou une réaction `transition` existe |
 | `settings/1` | `settings` n'est pas vide (au moins un paramètre applicatif déclaré) |
 | `element:<module fournisseur>:<type>/<version>` | un élément typé non traduit figure dans `elements` |
-| `organization/1` (à venir : étape 2 du cloisonnement) | un rôle de module porte `for` ; ajoute la rubrique `organization` |
-| `dataScope/1` (à venir : étape 4 du cloisonnement) | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1` |
+| `organization/1` | un rôle de module porte `for`, ou `dataScope/1` est requise ; ajoute la rubrique `organization` (moteur de référence depuis l'étape 2 du cloisonnement, `spring-react` depuis son étape 3) |
+| `dataScope/1` | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1`, ajoutée avec elle (moteur de référence depuis l'étape 4 du cloisonnement ; `spring-react` la refuse jusqu'à son étape 5) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
@@ -187,7 +187,7 @@ Une énumération écrite en forme courte (tableau de codes) devient `{ label: l
 ```
 
 - `display` (attribut qui donne `_display`) et `key` (clé métier : attribut `text`, `integer` ou `date`, comparé sous sa forme canonique) valent `null` s'ils ne sont pas déclarés. `referenceList` est un booléen.
-- `behaviors` : `audit`, `softDelete`, `optimisticLock` **vrais par défaut**, `history` faux par défaut ; ce que déclare l'entité l'emporte.
+- `behaviors` : `audit`, `softDelete`, `optimisticLock` **vrais par défaut**, `history` faux par défaut ; ce que déclare l'entité l'emporte. `dataScope` (seulement si l'entité est cloisonnée) : le chemin vers l'entité des structures, **en tableau de segments** (`"demandeur.structure"` → `["demandeur", "structure"]`) ; l'enfant d'une composition d'une entité cloisonnée le reçoit **d'office** (ajout de la résolution), `[<inverse>, ...chemin du parent]` (`["demande", "demandeur", "structure"]`), s'il n'en déclare pas, de proche en proche. Il requiert `dataScope/1` ; un chargeur refuse une entité qui le porte sans cette capacité, y compris dans un modèle `/1`.
 - `constraints` : recopiées, `expr` et `when` réécrites comme toute expression.
 - `validations` (**ajout de la résolution**) : les règles de `usage: "validation"` dont l'`entity` est cette entité, quel que soit le module qui les déclare. Elles s'appliquent d'office à chaque écriture.
 - `workflows` (**ajout**) : identifiants des workflows de l'entité.
@@ -289,10 +289,12 @@ Règles des modules : `module`, `name`, `feature`, `usage`, `entity` (qualifiée
 - `attributes` : niveau propre à un membre (`none`, `read`, `write`), qui remplace `access` pour ce membre ; `{}` par défaut.
 - `filter` : `null` (tout), `{ "expr": … }`, `{ "rule": réf, "with": { … } }`, ou `{ "toImplement": true, "element": "module:roles.<rôle>.<Entité>", "description" }`.
 - `settings` (seulement si le rôle en a) : droits sur les paramètres applicatifs du module, `{ "module:nom": "write" }`.
+- `for` (seulement si le rôle en porte une) : condition de rattachement, `{ "structure": "<clé>", "includeDescendants": false }`, `includeDescendants` toujours écrit (`false` par défaut) ; elle requiert la capacité `organization/1` et la rubrique `organization`. Un chargeur refuse un rôle qui porte `for` sans cette capacité, y compris dans un modèle `/1`. Sémantique : [`execution.md`](execution.md), « Rôles réservés à une structure ».
+- `scope` (seulement si le rôle en porte une, après `for`) : portée du rôle, `"structure"`, `"descendants"`, `"all"` ou `{ "level": "<code>" }` ; elle requiert `dataScope/1`, et un chargeur refuse un rôle qui la porte sans cette capacité, y compris dans un modèle `/1`. Sémantique : [`execution.md`](execution.md), « Cloisonnement par structure ».
 
 ### `organization`
 
-Spécifiée le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloisonnement.md), section 8) ; **émise seulement quand la capacité `organization/1` est requise**, ce qui arrive avec `for` (étape 2 du chantier) : jusque-là, et pour tout projet qui ne s'en sert pas, la rubrique est absente et le modèle résolu inchangé, même si un module du catalogue déclare une organisation (`rh-socle` 1.5.0). Elle se place après `moduleRoles`, parmi les rubriques d'un modèle `/2`.
+Spécifiée le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloisonnement.md), section 8), émise depuis l'étape 2 du chantier ; **émise seulement quand la capacité `organization/1` est requise**, c'est-à-dire quand un rôle de module porte `for` ou `scope`, ou qu'une entité porte `dataScope` : pour tout projet qui ne s'en sert pas, la rubrique est absente et le modèle résolu inchangé, même si un module du catalogue déclare une organisation (`rh-socle` 1.5.0). Elle se place juste après `moduleRoles`, parmi les rubriques d'un modèle `/2`. Un modèle qui requiert `organization/1` sans la porter est refusé au chargement.
 
 ```json
 "organization": {

@@ -443,8 +443,9 @@
         "optimisticLock": { "type": "boolean", "default": true },
         "history": { "description": "Historisation des versions.", "type": "boolean", "default": false },
         "dataScope": {
-          "description": "Cloisonnement des données : relation qui porte la structure de rattachement (ex. structure, agence).",
-          "$ref": "#/$defs/memberName"
+          "description": "Cloisonnement des données par structure (docs/conception-cloisonnement.md, décision 6) : relation vers-un vers l'entité des structures de l'organisation (« structure »), ou chemin de relations vers-un qui y aboutit (« beneficiaire.structure »). Avec un chemin, l'historique suit la personne réaffectée ; une relation directe fige la structure (et prend par défaut, à la création, celle de l'utilisateur). Demande la capacité « organization ».",
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$"
         }
       },
       "additionalProperties": false

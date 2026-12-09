@@ -280,15 +280,23 @@ export function empreinteDesLectures(lus) {
 // ------------------------------------------------------------------ capacités
 
 /** Capacités d'exécution connues d'un modèle defar-modele/2 (rubrique capabilities), hors capacités d'éléments non traduits ; à ne pas confondre avec les capacités que le projet active (docs/conception-capacites.md). */
-export const CAPACITES_D_EXECUTION = ['services/1', 'settings/1', 'systemTransitions/1', 'timers/1'];
+export const CAPACITES_D_EXECUTION = ['dataScope/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'];
 
 /**
  * Capacités requises par un modèle résolu (section 5.2), triées : timers/1, services/1,
  * systemTransitions/1, settings/1 (un paramètre applicatif déclaré, docs/conception-parametres.md),
- * element:<module fournisseur>:<type>/<version>.
+ * organization/1 (un rôle de module réservé à une structure par for, docs/conception-cloisonnement.md,
+ * décision 11), dataScope/1 avec organization/1 (une entité cloisonnée par behaviors.dataScope, ou un rôle qui
+ * porte scope), element:<module fournisseur>:<type>/<version>.
  */
 export function capacitesRequises(modele) {
   const requises = new Set();
+  if (Object.values(modele.moduleRoles ?? {}).some((r) => r.for)) requises.add('organization/1');
+  // dataScope/1 requiert organization/1 (décision 11) : une entité cloisonnée ou un rôle qui porte une portée.
+  if (Object.values(modele.entities ?? {}).some((e) => e.behaviors?.dataScope) || Object.values(modele.moduleRoles ?? {}).some((r) => r.scope !== undefined)) {
+    requises.add('dataScope/1');
+    requises.add('organization/1');
+  }
   if (modele.timers?.length) requises.add('timers/1');
   if (Object.keys(modele.settings ?? {}).length) requises.add('settings/1');
   const reactions = (modele.subscriptions ?? []).map((a) => a.reaction ?? {});

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "demandesSoumises": {
+      "label": "Demandes soumises",
+      "usage": "filter",
+      "entity": "DemandeAcces",
+      "expr": { "==": [{ "var": "statut" }, "SOUMISE"] }
+    }
+  }
+}

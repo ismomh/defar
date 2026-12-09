@@ -17,9 +17,20 @@ import defar.socle.expressions.Expression;
  * @param entites        droits par entité (référence qualifiée → droits)
  * @param parametres     paramètres applicatifs que le rôle peut modifier (référence qualifiée → « write »),
  *                       vide s'il n'en a pas
+ * @param pour           condition de rattachement ({@code for}) : le rôle ne vaut que pour les personnes rattachées
+ *                       à cette structure ; {@code null} pour un rôle sans condition
  */
 public record RoleModule(String ref, String module, String nom, String libelle, String description,
-        List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres) {
+        List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour) {
+
+    /**
+     * Condition de rattachement d'un rôle réservé à une structure (docs/conception-cloisonnement.md, décision 8).
+     *
+     * @param structure   clé métier de la structure
+     * @param descendants le rôle vaut aussi pour les personnes rattachées en dessous ({@code includeDescendants})
+     */
+    public record Condition(String structure, boolean descendants) {
+    }
 
     /**
      * Droits d'un rôle sur une entité.

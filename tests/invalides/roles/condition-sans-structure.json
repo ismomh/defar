@@ -1,0 +1,9 @@
+{
+  "roles": {
+    "demandeur-nord": {
+      "label": "Demandeur du site Nord",
+      "for": { "includeDescendants": true },
+      "features": ["demander-acces"]
+    }
+  }
+}

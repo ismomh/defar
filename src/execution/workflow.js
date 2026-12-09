@@ -2,7 +2,7 @@
 // (docs/execution.md, « Workflow »). Un circuit s'ouvre quand un enregistrement entre dans l'état de
 // départ d'une transition soumise à approbation ; il vit dans la table _approvals.
 import { estVrai } from '../evaluation.js';
-import { estObjet, vide, sansVide, dureeEnMs } from './commun.js';
+import { estObjet, vide, sansVide, dureeEnMs, ENTITE } from './commun.js';
 import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
 import * as faits from './evenements.js';
 
@@ -10,16 +10,45 @@ const MAX_TRANSITIONS_AUTOMATIQUES = 20;
 
 const approbations = (moteur) => moteur.magasin.tous('_approvals');
 const ouvertes = (moteur, id) => approbations(moteur).filter((a) => a.record === id && a.status === 'open');
-/** L'étape attend-elle une décision de cet utilisateur ? */
-const attend = (etape, login) => etape.status === 'pending' && login !== null && etape.approvers.includes(login);
+/** L'étape figée attend-elle une décision de ce login (sans regarder ses rôles) ? */
+const attendLogin = (etape, login) => etape.status === 'pending' && login !== null && login !== undefined && etape.approvers.includes(login);
 const definition = (moteur, a) => {
   const { w, t } = moteur.transitions.get(a.entity).get(a.transition);
   return { w, t, circuit: w.approvals[a.circuit] };
 };
+/**
+ * L'étape i du circuit a attend-elle une décision de l'utilisateur de la session ? La liste de ses
+ * approbateurs est figée à son ouverture (ou complétée par l'escalade) ; quand l'étape ne désigne ses
+ * approbateurs que par des rôles de module (approver: { role } et, après escalade, escalateTo: { role }),
+ * l'utilisateur doit encore porter l'un d'eux dans la session de la requête : un rôle réservé à une structure
+ * (for) qu'il a perdu en changeant de rattachement ne lui laisse plus décider. Une désignation par personne
+ * ({ user }) ou par règle ({ rule }) reste acquise (docs/execution.md, « Approbateur désigné par rôle » ;
+ * même règle que MoteurDeWorkflow.attend(session, a, i) de spring-react).
+ */
+function attend(moteur, session, a, i) {
+  const etape = a.steps[i];
+  if (!session || session.systeme || !attendLogin(etape, session.login ?? null)) return false;
+  const def = definition(moteur, a).circuit.steps[i];
+  const sources = etape.escalated ? [def.approver, def.escalateTo] : [def.approver];
+  let autreDesignation = false;
+  let enr;
+  for (const source of sources) {
+    if (!source) continue;
+    if (typeof source.role === 'string') {
+      if (!moteur.rolesPourDecider(session).includes(source.role)) continue;
+      // Entité cloisonnée (décision 9c) : la portée du rôle doit encore couvrir l'enregistrement.
+      enr ??= moteur.magasin.lire(a.entity, a.record);
+      if (moteur.couvre(session, source.role, a.entity, enr)) return true;
+    } else autreDesignation = true;
+  }
+  return autreDesignation;
+}
+/** Une étape du circuit attend-elle une décision de l'utilisateur de la session ? */
+const attendUneEtape = (moteur, session, a) => a.steps.some((s, i) => attend(moteur, session, a, i));
 
 /** Identifiants des enregistrements qui attendent une décision de l'utilisateur. */
 function enAttenteDe(moteur, login) {
-  return [...new Set(approbations(moteur).filter((a) => a.status === 'open' && a.steps.some((s) => attend(s, login))).map((a) => a.record))];
+  return [...new Set(approbations(moteur).filter((a) => a.status === 'open' && a.steps.some((s) => attendLogin(s, login))).map((a) => a.record))];
 }
 
 /** Parties à implémenter que le moteur de workflow fournit lui-même. */
@@ -78,8 +107,8 @@ function autorise(moteur, session, enr, w, t, acces) {
   if (session.systeme) return true;
   if (t.system) return false; // transition réservée au système : refusée à tout utilisateur
   const enCours = ouvertes(moteur, enr.id);
-  if (t.approval) return enCours.some((a) => a.transition === t.id && a.steps.some((s) => attend(s, session.login)));
-  if (enCours.some((a) => w.approvals[a.circuit]?.onReject === t.id && a.steps.some((s) => attend(s, session.login)))) return true;
+  if (t.approval) return enCours.some((a) => a.transition === t.id && attendUneEtape(moteur, session, a));
+  if (enCours.some((a) => w.approvals[a.circuit]?.onReject === t.id && attendUneEtape(moteur, session, a))) return true;
   if (t.roles.length) return acces.roles.some((r) => t.roles.includes(r.role));
   return acces.update;
 }
@@ -190,7 +219,7 @@ export function approbationEnCours(moteur, session, ref, id) {
       since: s.status === 'pending' ? s.openedAt : undefined,
       approvers: s.status === 'pending' ? s.approvers.map((login) => ({ login, label: moteur.nomDe(login) })) : undefined,
     })),
-    canDecide: !session.systeme && a.steps.some((s) => attend(s, session.login)),
+    canDecide: !session.systeme && attendUneEtape(moteur, session, a),
   };
 }
 
@@ -220,7 +249,7 @@ export function taches(moteur, session) {
     if (!enr || enr._deleted) continue;
     const { t, circuit } = definition(moteur, a);
     a.steps.forEach((s, i) => {
-      if (!attend(s, session.login ?? null)) return;
+      if (!attend(moteur, session, a, i)) return;
       const delai = dureeEnMs(circuit.steps[i].timeout);
       liste.push(sansVide({
         id: `${a.id}.${i}`,
@@ -244,7 +273,8 @@ export function taches(moteur, session) {
 /** Identifiants de connexion désignés par un approbateur : rôle du module, personne nommée ou règle approver. */
 function resoudreApprobateurs(moteur, approbateur, vue) {
   if (!approbateur) return [];
-  if (approbateur.role) return moteur.membresDuRole(approbateur.role);
+  // Réduits aux porteurs dont la portée couvre l'enregistrement du circuit (décision 9c).
+  if (approbateur.role) return moteur.membresDuRole(approbateur.role, { ref: vue?.[ENTITE], enr: vue });
   if (approbateur.user) return [approbateur.user];
   const params = Object.fromEntries(Object.entries(approbateur.with ?? {}).map(([nom, v]) => [nom, typeof v === 'string' ? v : moteur.evaluer(v, vue)]));
   const designes = moteur.appelerRegle(approbateur.rule, params, vue);
@@ -349,7 +379,7 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
 function approuver(moteur, session, ref, enr, w, t, valeurs) {
   const a = structuredClone(ouvertes(moteur, enr.id).find((x) => x.transition === t.id));
   const circuit = w.approvals[a.circuit];
-  const siennes = a.steps.filter((s) => attend(s, session.login));
+  const siennes = a.steps.filter((s, i) => attend(moteur, session, a, i));
   // En séquence, une seule étape est en cours ; en parallèle, un accord vaut pour toutes les étapes de l'approbateur.
   for (const etape of circuit.mode === 'parallel' ? siennes : siennes.slice(0, 1)) {
     Object.assign(etape, { status: 'approved', by: session.login, at: moteur.instant() });
@@ -380,10 +410,10 @@ export function fermerCircuits(moteur, ref, id, statut, { transition = null, ses
       status: issue,
       closedBy: login,
       closedAt: maintenant,
-      steps: a.steps.map((s) => {
+      steps: a.steps.map((s, i) => {
         if (s.status !== 'pending' && s.status !== 'waiting') return s;
         if (issue === 'approved') return { ...s, status: 'skipped' };
-        if (issue === 'rejected' && attend(s, login)) return { ...s, status: 'rejected', by: login, at: maintenant };
+        if (issue === 'rejected' && attend(moteur, session, a, i)) return { ...s, status: 'rejected', by: login, at: maintenant };
         return { ...s, status: 'cancelled' };
       }),
     });
@@ -417,6 +447,12 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
     } else if (action.emit) {
       faits.emettreDepuis(moteur, action.emit, ref, courant);
     }
+  }
+  // Cloisonnement (section 6) : une transition ordinaire ne sort pas l'enregistrement de la portée des rôles qui
+  // la permettent (son set, ou ses valeurs, changent sa structure). Le système et les approbateurs ne changent pas.
+  if (!session.systeme && !parApprobation && moteur.avecCloisonnement) {
+    const roles = moteur.rolesSur(session, ref).filter((r) => (t.roles.length ? t.roles.includes(r.role) : r.droits.update));
+    if (roles.length && !roles.some((r) => moteur.couvre(session, r.role, ref, courant))) interdit('cet enregistrement sortirait de votre périmètre');
   }
   faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
   // L'auteur de la demande est celui qui fait entrer l'enregistrement dans l'état par une transition

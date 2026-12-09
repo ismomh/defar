@@ -1,0 +1,26 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-detail",
+  "title": "Demande d'accès",
+  "template": "form",
+  "entity": "DemandeAcces",
+  "content": [
+    { "breadcrumb": { "items": ["Accès aux locaux", "Demandes", "Demande"] } },
+    { "heading": { "title": "Demande d'accès", "content": [{ "field": { "bind": "statut" } }] } },
+    { "field": { "bind": "objet" } },
+    { "row": { "content": [{ "field": { "bind": "zone" } }, { "field": { "bind": "dateAcces" } }, { "field": { "bind": "demandeur" } }] } },
+    { "alert": { "variant": "info", "title": "Consigne de contrôle", "content": "Vérifiez le badge du demandeur avant de valider.", "when": "vueDuChefSecurite" } },
+    { "alert": { "variant": "warning", "title": "Clôture", "content": "Clôturez les accès passés.", "roles": ["responsable-nord"] } },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "content": "Enregistrer", "operation": "save" } },
+          { "button": { "primary": true, "content": "Soumettre", "transition": "soumettre" } },
+          { "button": { "content": "Clore", "transition": "clore", "roles": ["responsable-nord"] } }
+        ]
+      }
+    }
+  ]
+}

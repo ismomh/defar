@@ -1,0 +1,27 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "materiel-detail",
+  "title": "Demande de matériel",
+  "template": "form",
+  "entity": "DemandeMateriel",
+  "content": [
+    { "breadcrumb": { "items": ["Moyens", "Demandes de matériel", "Demande"] } },
+    { "heading": { "title": "Demande de matériel", "content": [{ "field": { "bind": "statut" } }] } },
+    { "field": { "bind": "objet" } },
+    { "row": { "content": [{ "field": { "bind": "quantite" } }, { "field": { "bind": "demandeur" } }] } },
+    { "row": { "content": [{ "field": { "bind": "equipement" } }, { "field": { "bind": "equipementsConcernes" } }] } },
+    { "table": { "relation": "lignes", "bind": ["designation", "quantite"], "empty": "Aucune ligne" } },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "content": "Enregistrer", "operation": "save" } },
+          { "button": { "primary": true, "content": "Soumettre", "transition": "soumettre" } },
+          { "button": { "content": "Accorder", "transition": "accorder" } },
+          { "button": { "content": "Refuser", "transition": "refuser" } }
+        ]
+      }
+    }
+  ]
+}

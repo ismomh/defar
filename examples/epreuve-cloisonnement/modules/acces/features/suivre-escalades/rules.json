@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "responsablesDuSite": {
+      "label": "Responsables du site Nord",
+      "description": "Les porteurs du rôle responsable-nord pour qui il vaut : rattachés au site Nord même (roleMembers suit la condition for).",
+      "usage": "approver",
+      "rule": "roleMembers",
+      "with": { "role": "responsable-nord" }
+    }
+  }
+}

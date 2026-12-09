@@ -55,7 +55,11 @@ export function verifierCapacites(v) {
   for (const c of releve.capacites) {
     if (c.origine !== 'noyau' || c.activee || !c.usages.length) continue;
     const def = CAPACITES_DU_NOYAU[c.capacite];
-    const locaux = c.usages.filter((u) => v.modules.get(moduleDuFichier(v, u.fichier))?.origine === 'local');
+    // Organisation et cloisonnement (docs/conception-cloisonnement.md, section 9, cascade) : un lieu déjà en
+    // anomalie (segment de dataScope inconnu : reference-inconnue) ne reçoit pas capacite-non-activee.
+    const enAnomalie = (u) => c.capacite === 'organization' && v.anomalies.some((a) => a.gravite === 'erreur' && a.fichier === u.fichier && a.chemin === u.chemin);
+    if (c.usages.every(enAnomalie)) continue;
+    const locaux = c.usages.filter((u) => !enAnomalie(u) && v.modules.get(moduleDuFichier(v, u.fichier))?.origine === 'local');
     const etat = c.source === 'activations'
       ? `activations.${c.capacite} vaut false dans app.json`
       : `elle est au besoin et activations.${c.capacite} n'est pas écrit dans app.json`;

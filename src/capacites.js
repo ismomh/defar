@@ -18,8 +18,8 @@ import { releverParametres } from './parametres.js';
 /**
  * Capacités du noyau hors cœur, dans l'ordre d'affichage. Mêmes champs que le bloc activation d'un module
  * du catalogue (schemas/module.schema.json, $defs/activation), plus les chemins qui détectent un usage :
- * - fichier : sorte de fichier d'un module (domaine, notifications, evenements, fonctionnalite, abonnements,
- *   ecran) ;
+ * - fichier : sorte de fichier d'un module (domaine, roles, notifications, evenements, fonctionnalite,
+ *   abonnements, ecran) ;
  * - motif : pointeur dont un segment « * » vaut une clé ou un indice quelconque et « ** » zéro, une ou
  *   plusieurs ;
  * - valeurs : valeurs admises au bout du motif (sinon toute valeur) ;
@@ -106,6 +106,24 @@ export const CAPACITES_DU_NOYAU = {
       ...['domaine', 'regles', 'abonnements', 'element'].map((fichier) => ({ fichier, motif: '/**/setting', lieu: 'parent', garder: estLectureDeParametre })),
     ],
   },
+  organization: {
+    label: 'Organisation et cloisonnement',
+    level: 'onDemand',
+    description: 'Réserver un rôle aux personnes rattachées à une structure de l\'organigramme, et cloisonner les données par structure.',
+    // organization/1 : rubrique organization et for ; dataScope/1 : behaviors.dataScope et scope (décision 11).
+    execution: ['organization/1', 'dataScope/1'],
+    exploitation: [
+      'L\'organigramme et le rattachement sont des données de l\'application, écrites par les seuls rôles transverses. Une personne sans fiche ou sans structure ne voit aucun enregistrement cloisonné.',
+      'Un changement de rattachement, ou le déplacement d\'une structure, change la portée de la personne ou de tout le sous-arbre dès la requête suivante.',
+    ],
+    requires: [],
+    usages: [
+      // Condition de rattachement d'un rôle (décision 8), portée d'un rôle et entité cloisonnée (décisions 6 et 7).
+      { fichier: 'roles', motif: '/roles/*/for' },
+      { fichier: 'roles', motif: '/roles/*/scope' },
+      { fichier: 'domaine', motif: '/entities/*/behaviors/dataScope' },
+    ],
+  },
 };
 
 /**
@@ -125,15 +143,8 @@ export const CAPACITES_DU_NOYAU = {
  *   exécutée, s'inscrit ici dans le commit de son schéma.
  */
 export const NOTIONS_DIFFEREES = {
-  'behaviors.dataScope': {
-    label: 'Cloisonnement des données',
-    effet: 'bloquante',
-    preuve: 'absent de src/execution/ ; ignoré par le chargeur de spring-react',
-    sonde: 'un utilisateur lit un enregistrement hors de son périmètre',
-    consequence: 'aucun cloisonnement n\'est appliqué : chacun lit ce que ses droits lui ouvrent, hors de tout périmètre',
-    executeePar: 'chantier 4 (cloisonnement par structure)',
-    lieux: [{ fichier: 'domaine', motif: '/entities/*/behaviors/dataScope' }],
-  },
+  // behaviors.dataScope en est sorti avec l'étape 4 du cloisonnement (docs/conception-cloisonnement.md) :
+  // exécuté par la référence (capacité dataScope/1), sa sonde est inversée dans tests/differe.test.js.
   'behaviors.history': {
     label: 'Historisation des versions',
     effet: 'sansEffet',
@@ -225,12 +236,13 @@ const fonctionnalitesGardees = (m, masques) => [...m.features].filter(([nom]) =>
 
 /**
  * Fichiers d'un module chargé, par sorte : [{ sorte, document, fichier, type? }] (documents invalides
- * écartés ; fonctionnalités et écrans masqués par hide écartés). Sortes : domaine, notifications,
+ * écartés ; fonctionnalités et écrans masqués par hide écartés). Sortes : domaine, roles, notifications,
  * evenements, parametres, fonctionnalite, regles, abonnements, ecran, element (avec le type de l'élément).
  */
 function fichiersDuModule(m, masques) {
   const fichiers = [];
   if (m.domain) fichiers.push({ sorte: 'domaine', document: m.domain, fichier: m.fichiers.domain });
+  if (m.roles) fichiers.push({ sorte: 'roles', document: m.roles, fichier: m.fichiers.roles });
   if (m.notifications) fichiers.push({ sorte: 'notifications', document: m.notifications, fichier: m.fichiers.notifications });
   if (m.events) fichiers.push({ sorte: 'evenements', document: m.events, fichier: m.fichiers.events });
   if (m.settings) fichiers.push({ sorte: 'parametres', document: m.settings, fichier: m.fichiers.settings });

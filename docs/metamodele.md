@@ -490,7 +490,7 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
   - **étendre** : ajouter des droits, uniquement via les points d'extension du module.
 - Principe : un projet peut toujours être plus strict qu'un module, jamais ouvrir ce que le module n'a pas prévu.
 - L'**authentification** (Keycloak, LDAP…) ne fait pas partie du modèle métier : elle se configure dans le manifeste.
-- **Cloisonnement par structure** : le noyau calcule la portée d'un rôle sur l'arbre des structures que déclare un module du catalogue (bloc `organization`, voir « Organisation ») ; décidé le 9 décembre 2026, réalisé par étapes.
+- **Cloisonnement par structure** : le noyau calcule la portée d'un rôle sur l'arbre des structures que déclare un module du catalogue (bloc `organization`, voir « Organisation ») ; décidé le 9 décembre 2026, réalisé par étapes. Un rôle peut être **réservé à une structure** (`for`, voir « Organisation ») : l'accès reste déclaré dans `roles.json`, mais il dépend alors d'une donnée, le rattachement de la personne.
 - **Paramètres applicatifs** : un rôle du module reçoit le droit de les modifier par une rubrique `settings` de `roles.json` (`"settings": { "seuilValidationDrh": "write" }`) ; leurs valeurs sont lisibles par tout utilisateur connecté.
 
 ### Paramètres applicatifs
@@ -691,6 +691,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | `files` (types `file`, `image`) | noyau | par défaut | aucune |
 | `externalApi` (API `visibility: "external"`) | noyau | par défaut | aucune |
 | `settings` (`settings.json`, opérateur `setting`) | noyau | par défaut | `settings/1` |
+| `organization` (`for` et `scope` d'un rôle, `behaviors.dataScope` d'une entité) | noyau | au besoin | `organization/1`, `dataScope/1` |
 | `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1` |
 | `planification` (type `job`) | catalogue | au besoin | `timers/1` |
 | `integrations` (type `service`, réaction `callService`) | catalogue | au besoin | `services/1` |
@@ -711,7 +712,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 
 `level` vaut `default` ou `onDemand` (`core` est réservé au noyau) ; `execution` dit ce que l'usage **peut** requérir ; `exploitation` porte des phrases pour le bon de livraison et l'assistant, non interprétées ; `requires` nomme d'autres capacités, sans condition. Le descripteur vit chez son fournisseur, sans version propre : il s'ajoute en version mineure du module, et le durcir (niveau plus strict, `requires` de plus) est un changement majeur. Les capacités du noyau sont décrites par la plateforme (`CAPACITES_DU_NOYAU`, `src/capacites.js`), qui ne les durcit jamais.
 
-**Contrôles** ([`validateur.md`](validateur.md), « Capacités ») : une capacité du noyau utilisée sans être activée est une erreur (`capacite-non-activee`), comme une capacité activée qui en requiert une qui ne l'est pas (`dependance-de-capacite`). Une capacité activée et inutilisée, ou une notion acceptée sans effet dans l'application de référence (`delivery.retries`, `history`…), n'est **pas** une anomalie : `verifierProjet` la rend dans un **relevé**, repris par le studio et le bon de livraison. Une notion acceptée sans effet qui promet une restriction (`dataScope`) est une erreur (`notion-differee`).
+**Contrôles** ([`validateur.md`](validateur.md), « Capacités ») : une capacité du noyau utilisée sans être activée est une erreur (`capacite-non-activee`), comme une capacité activée qui en requiert une qui ne l'est pas (`dependance-de-capacite`). Une capacité activée et inutilisée, ou une notion acceptée sans effet dans l'application de référence (`delivery.retries`, `history`…), n'est **pas** une anomalie : `verifierProjet` la rend dans un **relevé**, repris par le studio et le bon de livraison. Une notion acceptée sans effet qui promettrait une restriction serait une erreur (`notion-differee`) ; aucune ne l'est plus depuis que `dataScope` est exécuté (étape 4 du cloisonnement).
 
 **Désactiver** une capacité est un interdit de conception : le modèle ne peut plus s'en servir, mais l'application fabriquée garde ses routes (`POST /files`, `/notifications`) ; le bon le dit.
 
@@ -740,7 +741,38 @@ Décidé le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloison
 
 Une personne sans fiche ou sans structure n'a rien dans une portée restreinte ; un enregistrement sans structure n'appartient qu'à la portée `all`. Le calcul (sémantique commune à la référence et aux cibles) est dans [`execution.md`](execution.md), « Portée d'un rôle », fixé par les vecteurs `tests/vecteurs/portee.json`.
 
-**Ce qui s'en sert, par étapes du chantier.** La condition de rattachement d'un rôle, `for: { "structure": "<clé>", "includeDescendants": true }`, qui réserve un rôle aux personnes rattachées sous une structure (étape 2, capacité de projet `organization`, capacité d'exécution `organization/1`) ; la portée `scope` d'un rôle et le cloisonnement d'une entité par `behaviors.dataScope`, un chemin de relations vers-un jusqu'à l'entité des structures (étape 4, `dataScope/1`). D'ici là, le bloc seul ne promet rien et ne change pas le modèle résolu ; `behaviors.dataScope` reste refusé (`notion-differee`).
+**Rôle réservé à une structure** (`for`, décision 8 ; réalisé dans la référence à l'étape 2 du chantier, `spring-react` à l'étape 3). Dans `roles.json` :
+
+```json
+"gestionnaire-nord": { "label": "Gestionnaire du site Nord", "for": { "structure": "SITE-NORD", "includeDescendants": true },
+                       "features": ["gerer-salles"], "entities": { "Salle": "write" } }
+```
+
+- Le rôle ne vaut que pour les personnes rattachées à la structure dont la clé est `structure` (`Structure.code`), ou, avec `includeDescendants: true`, à une structure qui en dépend ; `includeDescendants` vaut `false` par défaut. Hors de là, il n'existe pas pour la personne : ni fonctionnalités, ni droits, ni transitions, ni désignation (`roleMembers`, approbateurs, destinataires), ni droit d'écrire un paramètre. Le filtre se recalcule à chaque requête : un changement de rattachement vaut dès la requête suivante.
+- Il demande la capacité du noyau `organization` (au besoin : `"activations": { "organization": true }`), un module du catalogue qui déclare l'organisation, une dépendance vers ce module, un `auth.user` ; la clé est contrôlée contre le jeu d'essai (`structure-inconnue`). Un rôle réservé n'écrit pas l'organisation.
+- **Écrire l'organisation** (structures, leur `parent`, leur niveau, leur clé, et le rattachement des personnes) est réservé aux rôles sans `for` et, s'ils portent une portée, de portée `all` ; personne ne modifie son propre rattachement ; une boucle dans `parent` est refusée (erreur de validation `cycle`).
+
+**Cloisonnement des données** (`dataScope` et `scope`, décisions 1, 2, 6, 7 et 9 ; réalisé dans la référence à l'étape 4 du chantier, `spring-react` à l'étape 5). Une entité se cloisonne dans `domain.json` :
+
+```json
+"DemandeMateriel": { "...": "...", "behaviors": { "dataScope": "demandeur.structure" } },
+"Equipement":      { "...": "...", "behaviors": { "dataScope": "structure" } }
+```
+
+- `behaviors.dataScope` nomme une relation vers-un, ou un chemin de relations vers-un (`demandeur.structure`), qui aboutit à l'entité des structures de l'organisation. Avec un chemin, l'historique suit la personne réaffectée (l'ancien responsable perd la vue de ses anciennes demandes, le nouveau voit le passé) ; une relation directe fige la structure, et prend par défaut, à la création, la structure de l'utilisateur. Un enregistrement dont un maillon du chemin est vide n'a pas de structure : seule la portée `all` le voit.
+- L'enfant d'une composition d'une entité cloisonnée est cloisonné d'office par `<inverse>.<chemin du parent>` (`demande.demandeur.structure`), accès direct compris : la composition doit déclarer son `inverse`.
+- Chaque rôle qui touche une entité cloisonnée porte une **portée** `scope` (décision 7) : il la lit ou l'écrit, il écrit une relation vers elle, ou il est désigné (approbateur, escalade, destinataire d'un `notify`, `roleMembers`) dans un circuit ou une réaction qui la touche. Les formes sont celles du tableau ci-dessus :
+
+```json
+"gestionnaire-materiel": { "label": "Gestionnaire des moyens du site", "scope": { "level": "SITE" },
+                           "entities": { "DemandeMateriel": "read", "Equipement": "write" } }
+```
+
+- La portée se compose par un « et » avec le filtre du rôle, à l'intérieur de chaque rôle ; les rôles s'additionnent comme avant (un rôle `all` n'est pas annulé par un rôle restreint). Elle ne fait que restreindre ; le système et les approbateurs d'un circuit ouvert ne changent pas.
+- Elle ferme aussi les canaux de la décision 9 : une relation n'admet qu'une cible visible (sinon, même réponse qu'un identifiant inexistant) ; un chemin qui traverse une relation vers une entité cloisonnée est omis ou refusé, et le validateur le refuse dans le `search` d'un écran ; les désignations par rôle sont réduites aux porteurs dont la portée couvre l'enregistrement ; une relation plusieurs-plusieurs ne sert que ses cibles visibles. Le détail est dans [`execution.md`](execution.md), « Cloisonnement par structure ».
+- Elle demande la capacité `organization` activée, un module qui déclare l'organisation et une dépendance vers lui ; le modèle résolu requiert alors `dataScope/1` et `organization/1`. Contrôles : [`validateur.md`](validateur.md), « Organisation et rôles réservés ».
+
+Ce qui reste ouvert (libellé `_display` d'un lien, calculs, unicité et refus `in-use`, parties à implémenter, conditions `when`…) est écrit au bon dans « Hors du champ » ([`conception-cloisonnement.md`](conception-cloisonnement.md), section 6).
 
 ### Validation globale
 

@@ -1,0 +1,9 @@
+{
+  "roles": {
+    "gestionnaire-materiel": {
+      "label": "Gestionnaire des moyens du site",
+      "scope": { "level": "SITE", "includeDescendants": true },
+      "entities": { "DemandeMateriel": "read" }
+    }
+  }
+}

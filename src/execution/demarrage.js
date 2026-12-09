@@ -6,6 +6,7 @@ import { resoudreProjet } from '../resolution.js';
 import { creerMoteur } from './moteur.js';
 import { creerApi } from './api.js';
 import { chargerImplementations } from './implementations.js';
+import { rolesSansStructure } from './organisation.js';
 
 export class ProjetInvalide extends Error {
   constructor(anomalies) {
@@ -23,7 +24,9 @@ export class ProjetInvalide extends Error {
  *   référence seules). horlogeReelle : à l'essai, l'horloge est libérée et les minuteurs initialisés à
  *   l'heure réelle (essayer --horloge-reelle). environnement : configuration lue (process.env par défaut) ;
  *   à l'essai, l'adresse d'un service y est refusée (refuserAdressesDeServices).
- * @returns {Promise<{ projet, modele, essai, moteur, api, absentes: string[], anomalies: object[] }>}
+ * avertissements : ce que le démarrage constate sur les données chargées, sans le refuser (un rôle réservé à
+ * une structure que les données ne contiennent pas : « le rôle ne vaut pour personne »).
+ * @returns {Promise<{ projet, modele, essai, moteur, api, absentes: string[], anomalies: object[], avertissements: string[] }>}
  */
 export async function demarrer(dossier, { catalogue, essai: modeEssai = true, horlogeReelle = false, environnement = process.env } = {}) {
   const projet = await chargerProjet(dossier, { catalogue });
@@ -37,7 +40,8 @@ export async function demarrer(dossier, { catalogue, essai: modeEssai = true, ho
     moteur.reinitialiser();
     if (horlogeReelle) moteur.libererHorloge();
   } else moteur.installer();
-  return { projet, modele, essai, moteur, api: creerApi(moteur), absentes, anomalies };
+  const avertissements = rolesSansStructure(moteur).map(({ role, structure }) => `le rôle ${role} est réservé à la structure « ${structure} », absente des données : le rôle ne vaut pour personne`);
+  return { projet, modele, essai, moteur, api: creerApi(moteur), absentes, anomalies, avertissements };
 }
 
 /**

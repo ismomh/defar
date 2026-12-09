@@ -157,6 +157,7 @@ final class Validation {
         change.addAll(ecrites);
         Controle controle = new Controle(entite, avant == null, change, apres, session);
         entite.membres().values().forEach(controle::membre);
+        controle.organisation();
         entite.contraintes().forEach(controle::contrainte);
         entite.validations().forEach(controle::regle);
         return controle.erreurs;
@@ -192,6 +193,17 @@ final class Validation {
                 }
             }
             return false;
+        }
+
+        /** Organisation (décision 5) : une structure ne dépend pas d'elle-même, de proche en proche. */
+        void organisation() {
+            Rattachements r = moteur.rattachements();
+            String parent = moteur.modele.organisation() == null ? null : moteur.modele.organisation().parent();
+            if (parent == null || !r.estLeParent(entite, entite.membre(parent)) || !touche(List.of(parent)) || Moteur.vide(apres.get(parent))
+                    || !moteur.formeUneBoucle(apres)) {
+                return;
+            }
+            refus(parent, "cycle", "« " + entite.membre(parent).libelle() + " » : " + moteur.affichage(entite, apres) + " dépendrait d'elle-même");
         }
 
         private void refus(String chemin, String code, String message) {

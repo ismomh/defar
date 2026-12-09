@@ -415,6 +415,26 @@ public final class Magasin {
                 + citer(Nommage.tableDeLiaison(porteuse, relation)) + " WHERE " + citer(Nommage.LIAISON_SOURCE) + " = CAST(? AS uuid))").avec(uuid);
     }
 
+    /**
+     * Identifiants d'une structure et de toutes celles qui en dépendent par la relation {@code parent} de son
+     * entité (docs/conception-cloisonnement.md, « Calcul de la portée ») : calcul en base par {@code WITH RECURSIVE}.
+     * L'union (et non {@code UNION ALL}) s'arrête d'elle-même sur une boucle des données ; les enregistrements
+     * supprimés logiquement n'en font pas partie. Vide si la racine n'existe pas (ou est supprimée).
+     */
+    public Set<String> descendants(Entite entite, Membre parent, Object racine) {
+        UUID uuid = Identifiants.uuid(racine);
+        if (uuid == null) {
+            return Set.of();
+        }
+        String table = citer(Nommage.table(entite));
+        String id = citer(Nommage.ID);
+        String vivant = entite.comportements().suppressionLogique() ? " AND NOT t." + citer(Nommage.SUPPRIME) : "";
+        String sql = "WITH RECURSIVE arbre(id) AS (SELECT t." + id + " FROM " + table + " t WHERE t." + id + " = ?" + vivant
+                + " UNION SELECT t." + id + " FROM " + table + " t JOIN arbre a ON t." + citer(Nommage.colonne(parent)) + " = a.id" + vivant
+                + ") SELECT id FROM arbre";
+        return new LinkedHashSet<>(jdbc.queryForList(sql, String.class, uuid));
+    }
+
     // ---------------------------------------------------------------- écriture
 
     public void inserer(Entite entite, Map<String, Object> enr) {

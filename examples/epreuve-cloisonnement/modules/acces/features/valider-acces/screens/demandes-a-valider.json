@@ -1,0 +1,22 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demandes-a-valider",
+  "title": "Demandes à valider",
+  "template": "list",
+  "entity": "DemandeAcces",
+  "content": [
+    { "breadcrumb": { "items": ["Accès aux locaux", "Demandes à valider"] } },
+    { "heading": { "title": "Demandes d'accès à valider", "subtitle": "Les demandes soumises par les agents du site Nord" } },
+    {
+      "table": {
+        "bind": ["objet", "zone", "dateAcces", "demandeur"],
+        "filter": "demandesSoumises",
+        "sort": ["dateAcces"],
+        "search": ["objet"],
+        "screen": "demande-detail",
+        "paged": true,
+        "empty": "Aucune demande à valider"
+      }
+    }
+  ]
+}

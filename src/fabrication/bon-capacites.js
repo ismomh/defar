@@ -18,6 +18,9 @@ export const ROUTES_GARDEES = {
   // Aucune : /api/settings… et la page /parametres ne sont servies que si le modèle déclare un paramètre, ce
   // qu'une capacité désactivée interdit (docs/conception-parametres.md, section 8) ; rien n'en reste.
   settings: [],
+  // Aucune : un rôle réservé à une structure n'ouvre aucune route ; l'organigramme est servi par les routes de
+  // données du module qui le déclare (docs/conception-cloisonnement.md).
+  organization: [],
 };
 
 const NIVEAUX = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };

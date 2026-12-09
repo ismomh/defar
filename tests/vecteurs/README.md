@@ -266,7 +266,7 @@ Le contexte gagne une entrée `parametresApplicatifs` : `{ "module:nom": valeur 
 
 ## `portee.json`
 
-Rejoué par `tests/portee.test.js` (`src/portee.js`) ; `spring-react` le rejouera en mémoire et en base (`WITH RECURSIVE`) quand il calculera la portée ([`docs/conception-cloisonnement.md`](../../docs/conception-cloisonnement.md), décision 10 et étape 5). Trois clés :
+Rejoué par `tests/portee.test.js` (`src/portee.js`) ; `spring-react` en rejoue déjà les ensembles `"structure"` et `"descendants"` en base (`moteur.VecteursPorteeTest` : `Magasin.descendants` par `WITH RECURSIVE`, boucles et orphelines comprises, puis le filtre des rôles réservés, `includeDescendants` vrai ou faux, sur le rattachement du vecteur) ; il rejouera le reste en mémoire et en base quand il calculera la portée ([`docs/conception-cloisonnement.md`](../../docs/conception-cloisonnement.md), décision 10 et étape 5). Trois clés :
 
 | Clé | Contenu |
 |---|---|

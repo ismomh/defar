@@ -73,24 +73,6 @@ async function echecsDeLaReaction(muter) {
  * constater(), qui prouve l'absence d'effet. Pour retries et deadLetter, gestion-salles les écrit déjà.
  */
 const SONDES = {
-  'behaviors.dataScope': {
-    avec: ajouterComportement('Reservation', { dataScope: 'demandeur' }),
-    sans: () => {},
-    async constater() {
-      const lister = async (muter) => {
-        const { appel, modele } = await demarrerMute(muter);
-        return { modele, page: appel('GET', RESERVATIONS, 'fatou', null, { size: '200' }).corps };
-      };
-      const avec = await lister(this.avec);
-      const sans = await lister(this.sans);
-      assert.equal(avec.modele.entities['reservations:Reservation'].behaviors.dataScope, 'demandeur', 'la notion atteint le modèle résolu');
-      assert.deepEqual(avec.page, sans.page);
-      // Fatou lit des réservations rattachées à d'autres qu'elle : hors du périmètre que promet le cloisonnement.
-      const autres = avec.page.items.filter((x) => x.demandeur?._display !== 'Fatou Ndiaye');
-      assert.ok(autres.length >= 3, `réservations d'autres demandeurs lues : ${autres.map((x) => x.objet).join(', ')}`);
-    },
-  },
-
   'behaviors.history': {
     avec: ajouterComportement('Salle', { history: true }),
     sans: () => {},
@@ -203,7 +185,9 @@ describe('table des notions différées', () => {
       assert.ok(['bloquante', 'sansEffet'].includes(def.effet), `${notion} : effet ${def.effet}`);
       assert.ok(def.lieux.length > 0, notion);
     }
-    assert.deepEqual(Object.entries(NOTIONS_DIFFEREES).filter(([, d]) => d.effet === 'bloquante').map(([n]) => n), ['behaviors.dataScope']);
+    // behaviors.dataScope, seule notion bloquante, en est sorti avec l'étape 4 du cloisonnement (sonde inversée ci-dessous).
+    assert.deepEqual(Object.entries(NOTIONS_DIFFEREES).filter(([, d]) => d.effet === 'bloquante').map(([n]) => n), []);
+    assert.equal(NOTIONS_DIFFEREES['behaviors.dataScope'], undefined);
   });
 
   for (const [notion, sonde] of Object.entries(SONDES)) {
@@ -228,12 +212,12 @@ describe('validation et relevé', () => {
     ]);
   });
 
-  test('dataScope : notion-differee sur le lieu de la notion, seule erreur', () => {
+  test('dataScope (sorti du différé) : capacite-non-activee sur le lieu de la notion, seule erreur', () => {
     const { anomalies, releve } = verifierProjet(muter(ajouterComportement('Salle', { dataScope: 'type' })));
     const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
-    assert.deepEqual(erreurs.map((a) => [a.code, a.fichier, a.chemin]), [['notion-differee', 'modules/reservations/domain.json', '/entities/Salle/behaviors/dataScope']], formaterAnomalies(anomalies));
-    assert.match(erreurs[0].message, /Cloisonnement des données.*chantier 4/);
-    assert.ok(!releve.differees.some((d) => d.notion === 'behaviors.dataScope'), 'une notion bloquante n\'est pas au relevé');
+    assert.deepEqual(erreurs.map((a) => [a.code, a.fichier, a.chemin]), [['capacite-non-activee', 'modules/reservations/domain.json', '/entities/Salle/behaviors/dataScope']], formaterAnomalies(anomalies));
+    assert.match(erreurs[0].message, /Organisation et cloisonnement.*\(organization\)/);
+    assert.ok(!releve.differees.some((d) => d.notion === 'behaviors.dataScope'));
   });
 
   test('dataScope sur un membre inconnu : seule reference-inconnue (pas de cascade)', () => {
@@ -241,13 +225,13 @@ describe('validation et relevé', () => {
     assert.deepEqual(anomalies.map((a) => a.code), ['reference-inconnue'], formaterAnomalies(anomalies));
   });
 
-  test('dataScope dans un module du catalogue : notion-differee sur sa déclaration dans app.json', () => {
+  test('dataScope dans un module du catalogue : capacite-non-activee sur app.json', () => {
     const { anomalies } = verifierProjet(muter((p) => {
       const agent = p.modules.get('rh-socle').domain.entities.Agent;
       agent.behaviors = { ...agent.behaviors, dataScope: 'structure' };
     }));
     const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
-    assert.deepEqual(erreurs.map((a) => [a.code, a.fichier, a.chemin]), [['notion-differee', 'app.json', '/modules/catalog/0']], formaterAnomalies(anomalies));
+    assert.deepEqual(erreurs.map((a) => [a.code, a.fichier, a.chemin]), [['capacite-non-activee', 'app.json', '/activations/organization']], formaterAnomalies(anomalies));
     assert.match(erreurs[0].message, /« rh-socle »/);
   });
 
@@ -283,5 +267,33 @@ describe('validation et relevé', () => {
   test('npm run valider : une notion sans effet s\'affiche comme information, avec son libellé', () => {
     const { releve } = verifierProjet(base);
     assert.match(formaterReleve(releve), /INFORMATION {2}Notion sans effet dans l'application de référence : Nouvelles tentatives d'une réaction \(events\.delivery\.retries\)\n {2}modules\/reservations\/events\.json \/events\/ReservationValidee\/delivery\/retries/);
+  });
+});
+
+// Sonde inversée de behaviors.dataScope (règle de retrait, docs/conception-capacites.md, section 8) : la notion
+// est exécutée depuis l'étape 4 du cloisonnement. Le même parcours qu'avant (Fatou liste les réservations) ne
+// rend plus les réservations des agents rattachés à une autre structure que la sienne.
+describe('sonde inversée : behaviors.dataScope est exécuté', () => {
+  test('un utilisateur ne lit plus un enregistrement hors de son périmètre', async () => {
+    const cloisonner = (p) => {
+      ajouterComportement('Reservation', { dataScope: 'demandeur.structure' })(p);
+      p.app.activations = { ...(p.app.activations ?? {}), organization: true };
+      for (const role of Object.values(res(p).roles.roles)) if (role.entities?.Reservation) role.scope = 'structure';
+    };
+    const lister = async (muter) => {
+      const { appel, modele, moteur } = await demarrerMute(muter);
+      return { modele, moteur, page: appel('GET', RESERVATIONS, 'fatou', null, { size: '200' }).corps };
+    };
+    const avec = await lister(cloisonner);
+    const sans = await lister(() => {});
+    assert.deepEqual(avec.modele.entities['reservations:Reservation'].behaviors.dataScope, ['demandeur', 'structure'], 'la notion atteint le modèle résolu, en segments');
+    assert.ok(avec.modele.capabilities.includes('dataScope/1') && avec.modele.capabilities.includes('organization/1'));
+    const structureDe = (moteur, login) => moteur.enregistrementUtilisateur(login).structure;
+    const sienne = structureDe(avec.moteur, 'A003');
+    const agents = new Map(avec.moteur.magasin.tous('rh-socle:Agent').map((a) => [a.id, a.structure]));
+    const reservations = new Map(avec.moteur.magasin.tous('reservations:Reservation').map((r) => [r.id, r]));
+    assert.ok(avec.page.items.length > 0, 'Fatou lit les réservations de sa structure');
+    assert.ok(avec.page.items.length < sans.page.items.length, `moins de réservations lues : ${avec.page.items.length} sur ${sans.page.items.length}`);
+    for (const x of avec.page.items) assert.equal(agents.get(reservations.get(x.id).demandeur), sienne, x.objet);
   });
 });

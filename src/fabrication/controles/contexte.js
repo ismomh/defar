@@ -6,12 +6,14 @@
 // noter, reinitialiser, reinitialiserReference, lister, personas, entites) ; les aides pures (dire,
 // cheminDe, droitsSur, premierEcart…) s'importent de ce module.
 
+import { organigrammeDuJeu, rolesEffectifs } from './rattachements.js';
+
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 export const cheminDe = (ref) => `/api/data/${ref.replace(':', '/')}`;
 const joindre = (v) => (v === undefined || v === null ? undefined : [].concat(v).join(','));
 export const taille = 200;
 
-/** Rôles de module d'un persona, par ses rôles applicatifs. */
+/** Rôles de module d'un persona, par ses rôles applicatifs (y compris ceux réservés à une structure, for). */
 export function rolesDeModule(modele, persona) {
   const roles = new Set();
   for (const r of persona.roles ?? []) for (const inclus of modele.roles[r]?.includes ?? []) roles.add(inclus);
@@ -44,26 +46,14 @@ export function atteinteParComposition(modele, roles, ref, vues = new Set()) {
   return false;
 }
 
-/** Composants agrégés (measure) d'un contenu d'écran, dans l'ordre : [{ nom, corps }]. */
-export function composantsAgreges(contenu) {
-  const trouves = [];
-  const visiter = (n) => {
-    if (Array.isArray(n)) { n.forEach(visiter); return; }
-    if (n === null || typeof n !== 'object') return;
-    const [nom] = Object.keys(n);
-    const corps = n[nom];
-    if (Array.isArray(corps)) { visiter(corps); return; }
-    if (corps === null || typeof corps !== 'object') return;
-    if (corps.measure !== undefined) trouves.push({ nom, corps });
-    visiter(corps.content);
-    for (const c of Object.values(corps.slots ?? {})) visiter(c);
-  };
-  visiter(contenu);
-  return trouves;
-}
-
-/** Composants d'un contenu d'écran retenus par un prédicat sur leur nom, dans l'ordre : [{ nom, corps }]. */
-export function composantsNommes(contenu, retenu) {
+/**
+ * Parcours commun d'un contenu d'écran (format wf : un nœud est un objet à une clé, son corps porte content et
+ * slots), en profondeur et dans l'ordre : [{ cle, nom, corps }] des nœuds que retient retenu(nom, corps), où cle
+ * est la clé du nœud et nom cette clé sans le préfixe « wf- ». Un nœud qu'elaguer(nom, corps) écarte n'est ni
+ * retenu ni visité, ses descendants non plus. Toutes les familles qui cherchent des composants d'écran passent
+ * par lui (docs/fabrication.md, « Ajouter une famille »).
+ */
+export function parcourirEcran(contenu, { retenu = () => true, elaguer = () => false } = {}) {
   const trouves = [];
   const visiter = (n) => {
     if (Array.isArray(n)) { n.forEach(visiter); return; }
@@ -73,13 +63,20 @@ export function composantsNommes(contenu, retenu) {
     if (Array.isArray(corps)) { visiter(corps); return; }
     if (corps === null || typeof corps !== 'object') return;
     const nom = cle.replace(/^wf-/, '');
-    if (retenu(nom)) trouves.push({ nom, corps });
+    if (elaguer(nom, corps)) return;
+    if (retenu(nom, corps)) trouves.push({ cle, nom, corps });
     visiter(corps.content);
     for (const c of Object.values(corps.slots ?? {})) visiter(c);
   };
   visiter(contenu);
   return trouves;
 }
+
+/** Composants agrégés (measure) d'un contenu d'écran, dans l'ordre : [{ nom, corps }] (nom : la clé du nœud). */
+export const composantsAgreges = (contenu) => parcourirEcran(contenu, { retenu: (_, corps) => corps.measure !== undefined }).map(({ cle, corps }) => ({ nom: cle, corps }));
+
+/** Composants d'un contenu d'écran retenus par un prédicat sur leur nom (sans « wf- »), dans l'ordre : [{ nom, corps }]. */
+export const composantsNommes = (contenu, retenu) => parcourirEcran(contenu, { retenu: (nom) => retenu(nom) }).map(({ nom, corps }) => ({ nom, corps }));
 
 /** Requête GET …/aggregate d'un composant servi. */
 export const requeteAgregat = (corps) => ({
@@ -139,8 +136,11 @@ const vers = (t) => async (methode, chemin, options) => {
 export const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''}${r.corps?.detail ? ` — ${r.corps.detail}` : ''}`;
 
 /**
- * Contexte commun des familles : { modele, essai, personas, entites, controles, noter, appel, reference,
- * reinitialiser, reinitialiserReference, lister }.
+ * Contexte commun des familles : { modele, essai, personas, entites, organigramme, controles, noter, appel,
+ * reference, reinitialiser, reinitialiserReference, lister }.
+ *  - personas : [{ id, label, login, roles, inclus, module }], inclus les rôles de module de ses rôles
+ *    applicatifs, module ceux qui valent pour lui au départ du jeu d'essai (for, rattachements.js) ;
+ *  - organigramme : celui du jeu d'essai (rattachements.js), null sans organisation dans le modèle ;
  *  - noter(famille, description, ok, detail) consigne un contrôle dans controles et rend ok ; jouerControles
  *    ne passe aux familles ni controles (réservé au bilan) ni cette forme : chacune reçoit un noter(description,
  *    ok, detail) déjà lié au nom de sa ligne du registre ;
@@ -156,7 +156,14 @@ export const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''
  */
 export function creerContexte({ modele, essai, transport, oracle = null }) {
   const controles = [];
-  const personas = Object.entries(essai.personas ?? {}).map(([id, p]) => ({ id, ...p, roles: p.roles ?? [], module: rolesDeModule(modele, p) }));
+  // Rôles de module d'un persona : inclus, ceux de ses rôles applicatifs ; module, ceux qui valent pour lui au
+  // départ du jeu d'essai (un rôle réservé à une structure, for, ne vaut que pour une personne qui y est
+  // rattachée, docs/conception-cloisonnement.md, décision 8), calculés sur les données du jeu d'essai.
+  const organigramme = organigrammeDuJeu(modele, essai);
+  const personas = Object.entries(essai.personas ?? {}).map(([id, p]) => {
+    const inclus = rolesDeModule(modele, p);
+    return { id, ...p, roles: p.roles ?? [], inclus, module: rolesEffectifs(modele, organigramme, inclus, p.login ?? id) };
+  });
   const entites = Object.keys(modele.entities);
 
   const noter = (famille, description, ok, detail = null) => {
@@ -188,5 +195,5 @@ export function creerContexte({ modele, essai, transport, oracle = null }) {
     return items;
   };
 
-  return { modele, essai, personas, entites, controles, noter, appel, reference, reinitialiser, reinitialiserReference, lister };
+  return { modele, essai, personas, entites, organigramme, controles, noter, appel, reference, reinitialiser, reinitialiserReference, lister };
 }

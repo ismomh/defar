@@ -27,6 +27,8 @@
       "properties": {
         "label": { "type": "string", "minLength": 1 },
         "description": { "type": "string" },
+        "for": { "$ref": "#/$defs/for" },
+        "scope": { "$ref": "#/$defs/scope" },
         "features": {
           "description": "Fonctionnalités accessibles (dossiers de features/).",
           "type": "array",
@@ -54,6 +56,32 @@
       },
       "required": ["label"],
       "additionalProperties": false
+    },
+
+    "for": {
+      "description": "Condition de rattachement (docs/conception-cloisonnement.md, décision 8) : le rôle ne vaut que pour les personnes rattachées à la structure désignée par sa clé (la clé de l'entité des structures de l'organisation du projet, ex. « SITE-NORD »), ou en dessous avec includeDescendants. Hors de là, le rôle n'existe pas pour la personne : ni fonctionnalités, ni droits, ni désignation. Demande la capacité « organization » et une dépendance vers le module qui déclare l'organisation.",
+      "type": "object",
+      "properties": {
+        "structure": { "description": "Clé de la structure (donnée de l'application, contrôlée contre le jeu d'essai puis au démarrage).", "type": "string", "minLength": 1 },
+        "includeDescendants": { "description": "true : les personnes rattachées sous la structure comptent aussi ; false (défaut) : seulement celles qui y sont rattachées.", "type": "boolean", "default": false }
+      },
+      "required": ["structure"],
+      "additionalProperties": false
+    },
+
+    "scope": {
+      "description": "Portée du rôle sur les entités cloisonnées (behaviors.dataScope ; docs/conception-cloisonnement.md, décisions 1, 2 et 7) : structure (la structure de rattachement de la personne), descendants (elle et ce qui en dépend), { level } (le sous-arbre de son premier ancêtre de ce niveau, elle comprise), all (tout, y compris les enregistrements sans structure). Elle se compose par un « et » avec le filtre du rôle et ne fait que restreindre. Obligatoire sur tout rôle qui touche une entité cloisonnée (portee-non-declaree). Demande la capacité « organization » et une dépendance vers le module qui déclare l'organisation.",
+      "oneOf": [
+        { "enum": ["structure", "descendants", "all"] },
+        {
+          "type": "object",
+          "properties": {
+            "level": { "description": "Code d'un niveau de l'organisation (énumération des niveaux du module qui la déclare, ex. « SITE »).", "$ref": "../domain/v1.json#/$defs/enumCode" }
+          },
+          "required": ["level"],
+          "additionalProperties": false
+        }
+      ]
     },
 
     "entityRights": {

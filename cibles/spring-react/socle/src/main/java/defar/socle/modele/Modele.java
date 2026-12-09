@@ -36,6 +36,7 @@ import java.util.Map;
  * @param services        services sortants ({@code services}, /2 : référence qualifiée → définition)
  * @param parametres      paramètres applicatifs ({@code settings}, /2 : référence qualifiée → définition, dans
  *                        l'ordre du modèle ; vide si le modèle n'en déclare pas)
+ * @param organisation    organisation ({@code organization}, /2, capacité {@code organization/1}), ou {@code null}
  */
 public record Modele(Application app, Map<String, Map<String, Object>> modules, Map<String, Map<String, Object>> roles,
         List<Map<String, Object>> menu, Map<String, Enumeration> enumerations, Map<String, Entite> entites,
@@ -45,14 +46,14 @@ public record Modele(Application app, Map<String, Map<String, Object>> modules, 
         Map<String, Map<String, Object>> notifications, List<Map<String, Object>> elements,
         List<JeuDeDonnees> donneesDeReference, List<PartieAImplementer> aImplementer,
         String format, List<String> capacites, List<Map<String, Object>> minuteurs, Map<String, Map<String, Object>> services,
-        Map<String, Map<String, Object>> parametres) {
+        Map<String, Map<String, Object>> parametres, Organisation organisation) {
 
     /** Format du modèle résolu sans capacité requise. */
     public static final String FORMAT = "defar-modele/1";
     /** Format du modèle résolu qui requiert des capacités (docs/conception-primitives.md, section 5.2). */
     public static final String FORMAT_2 = "defar-modele/2";
     /** Capacités que sait exécuter ce socle. */
-    public static final List<String> CAPACITES = List.of("services/1", "settings/1", "systemTransitions/1", "timers/1");
+    public static final List<String> CAPACITES = List.of("organization/1", "services/1", "settings/1", "systemTransitions/1", "timers/1");
 
     /** Entité d'une référence qualifiée ; erreur si elle n'existe pas. */
     public Entite entite(String ref) {

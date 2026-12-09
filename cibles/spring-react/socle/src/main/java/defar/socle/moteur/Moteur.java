@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -89,6 +90,8 @@ public final class Moteur {
     private final Agregation agregation = new Agregation(this);
     private final Chargement chargement = new Chargement(this, ecriture);
     private final ParametresApplicatifs parametres = new ParametresApplicatifs(this);
+    /** Organisation en service : rôles réservés à une structure, garde de son écriture ({@code null} avant le constructeur). */
+    private final Rattachements rattachements;
 
     /**
      * @param processus fabrique du workflow et des événements, qui reçoit le moteur (ils s'appellent l'un l'autre)
@@ -114,8 +117,10 @@ public final class Moteur {
         for (Map<String, Object> workflow : modele.workflows()) {
             workflowsDe.computeIfAbsent((String) workflow.get("entity"), ref -> new ArrayList<>()).add(workflow);
         }
+        this.rattachements = new Rattachements(this);
         if (essai != null) {
-            essai.personas().forEach(p -> inscrire(p.id(), p.login(), p.label(), p.roles()));
+            // Inscription seule : la session se calcule à la requête (les rôles réservés lisent les données).
+            essai.personas().forEach(p -> annuaire.inscrire(new Annuaire.Personne(p.id(), p.login(), p.label(), p.roles())));
         }
         this.processus = processus.apply(this);
     }
@@ -250,7 +255,10 @@ public final class Moteur {
         return annuaire;
     }
 
-    /** Session d'une personne de l'annuaire : ses rôles de module se déduisent de ses rôles applicatifs. */
+    /**
+     * Session d'une personne de l'annuaire : ses rôles de module se déduisent de ses rôles applicatifs, moins
+     * les rôles réservés à une structure à laquelle elle n'est pas rattachée (recalculé à chaque requête).
+     */
     private Session sessionDe(Annuaire.Personne personne) {
         Set<String> roles = new LinkedHashSet<>();
         for (String role : personne.roles()) {
@@ -259,6 +267,10 @@ public final class Moteur {
             }
         }
         String login = personne.login();
+        if (rattachements.actifs() && roles.stream().anyMatch(rattachements::estReserve)) {
+            BiPredicate<String, String> vaut = rattachements.filtre();
+            roles.removeIf(r -> !vaut.test(login, r));
+        }
         return new Session(personne.id(), login, personne.libelle() == null ? login : personne.libelle(), personne.roles(), List.copyOf(roles), false);
     }
 
@@ -279,7 +291,10 @@ public final class Moteur {
         return sessionDe(personne);
     }
 
-    /** Identifiants de connexion des utilisateurs qui ont un rôle de module (un rôle applicatif qui l'inclut), triés. */
+    /**
+     * Identifiants de connexion des utilisateurs qui ont un rôle de module (un rôle applicatif qui l'inclut),
+     * triés ; pour un rôle réservé à une structure, seulement ceux pour qui il vaut.
+     */
     public List<String> membresDuRole(String role) {
         List<String> rolesApplicatifs = new ArrayList<>();
         modele.roles().forEach((nom, definition) -> {
@@ -287,7 +302,45 @@ public final class Moteur {
                 rolesApplicatifs.add(nom);
             }
         });
-        return annuaire.membres(rolesApplicatifs);
+        List<String> membres = annuaire.membres(rolesApplicatifs);
+        if (!rattachements.estReserve(role)) {
+            return membres;
+        }
+        BiPredicate<String, String> vaut = rattachements.filtre();
+        return membres.stream().filter(login -> vaut.test(login, role)).toList();
+    }
+
+    /** Organisation en service (rôles réservés, garde de l'écriture de l'organisation). */
+    Rattachements rattachements() {
+        return rattachements;
+    }
+
+    /** La structure, avec son parent, dépendrait-elle d'elle-même ? Voir {@link Rattachements#formeUneBoucle}. */
+    boolean formeUneBoucle(Map<String, Object> apres) {
+        return rattachements.formeUneBoucle(apres);
+    }
+
+    /** Garde de l'écriture de l'organisation (décision 5) ; voir {@link Rattachements#garder}. */
+    void garderOrganisation(Session session, Entite e, String operation, Map<String, Object> avant, Map<String, Object> apres, List<RoleSur> roles) {
+        rattachements.garder(session, e, operation, avant, apres, roles);
+    }
+
+    /**
+     * Rôles réservés à une structure dont la clé ne désigne aucune structure des données (« rôle → clé ») : à
+     * annoncer au démarrage, le rôle ne vaut pour personne.
+     */
+    public Map<String, String> rolesSansStructure() {
+        return rattachements.rolesSansStructure();
+    }
+
+    /**
+     * Avertissements à journaliser au démarrage, une fois les données en place (mêmes textes que
+     * {@code src/execution/demarrage.js}) : rôles réservés à une structure absente des données.
+     */
+    public List<String> avertissementsDeDemarrage() {
+        return rolesSansStructure().entrySet().stream()
+                .map(r -> "le rôle " + r.getKey() + " est réservé à la structure « " + r.getValue() + " », absente des données : le rôle ne vaut pour personne")
+                .toList();
     }
 
     /** La personne de l'annuaire d'un identifiant de connexion, lue une fois par transaction ; {@code null} si inconnue. */

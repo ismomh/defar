@@ -57,5 +57,6 @@ public final class DemarrageEssai implements SmartInitializingSingleton {
         moteur.chargement().reinitialiser(null, List.of());
         JOURNAL.info("Mode essai : schéma recréé, données d'essai chargées, horloge figée sur {} ; {} persona(s)",
                 moteur.instant(), moteur.utilisateurs().size());
+        moteur.avertissementsDeDemarrage().forEach(avertissement -> JOURNAL.warn("Démarrage : {}", avertissement));
     }
 }

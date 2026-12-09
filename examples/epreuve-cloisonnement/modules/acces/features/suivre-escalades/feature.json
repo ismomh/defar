@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "suivre-escalades",
+  "label": "Suivre les escalades et les refus",
+  "description": "Le responsable du site Nord, rattaché au site même, reçoit les demandes d'accès que le chef sécurité laisse sans décision plus de trois jours (escalade par la règle responsablesDuSite) et l'avis de chaque refus."
+}

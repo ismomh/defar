@@ -21,6 +21,7 @@ import { creerContexte } from './controles/contexte.js';
 import { controlerAnonyme } from './controles/anonyme.js';
 import { controlerDroits } from './controles/droits.js';
 import { controlerCloisonnement } from './controles/cloisonnement.js';
+import { controlerPortee } from './controles/portee.js';
 import { controlerTransitions } from './controles/transitions.js';
 import { controlerValidation } from './controles/validation.js';
 import { controlerAgregats } from './controles/agregats.js';
@@ -38,6 +39,7 @@ const FAMILLES_JOUEES = [
   { nom: 'anonyme', titre: 'Rien n\'est servi sans authentification', jouer: controlerAnonyme },
   { nom: 'droits', titre: 'Matrice des droits : chaque persona, chaque entité, chaque attribut, refus compris', jouer: controlerDroits },
   { nom: 'cloisonnement', titre: 'Accès direct refusé à ce qu\'une liste ne montre pas', jouer: controlerCloisonnement },
+  { nom: 'portee', titre: 'Rôles réservés à une structure : ils ne valent que pour les personnes qui y sont rattachées, partout ; l\'organisation ne s\'écrit que par un rôle transverse', jouer: controlerPortee },
   { nom: 'transitions', titre: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition', jouer: controlerTransitions },
   { nom: 'validation', titre: 'Contraintes des attributs et membres obligatoires', jouer: controlerValidation },
   { nom: 'agregats', titre: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement', jouer: controlerAgregats },

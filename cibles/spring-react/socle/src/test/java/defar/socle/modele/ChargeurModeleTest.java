@@ -155,4 +155,59 @@ class ChargeurModeleTest {
                 assertThrows(ErreurModele.class, () -> charger(entite)).getMessage());
         assertTrue(assertThrows(ErreurModele.class, () -> charger("{")).getMessage().startsWith("modèle résolu illisible"));
     }
+
+    /**
+     * Rôles réservés à une structure (docs/conception-cloisonnement.md, décision 11) : sans la capacité
+     * organization/1, un rôle qui porte for est refusé, y compris dans un modèle /1 ; la rubrique organization
+     * est inconnue d'un modèle /1, et refusée sans la capacité dans un modèle /2 ; la capacité sans la rubrique
+     * est refusée aussi (étape 3 : le socle exécute organization/1).
+     */
+    @Test
+    void rolesReservesSansLaCapacite() {
+        String role = "\"moduleRoles\":{\"m:chef\":{\"module\":\"m\",\"name\":\"chef\",\"for\":{\"structure\":\"SITE-NORD\",\"includeDescendants\":true}}}";
+        assertEquals("modèle résolu (flux) : rôle réservé à une structure (for) sans la capacité organization/1 : m:chef",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\"," + role + "}")).getMessage());
+        assertEquals("modèle résolu (flux) : rôle réservé à une structure (for) sans la capacité organization/1 : m:chef",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"settings/1\"]," + role + "}")).getMessage());
+        assertEquals("modèle résolu (flux) : rubrique inconnue dans un modèle defar-modele/1 : organization",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\",\"organization\":{}}")).getMessage());
+        assertEquals("modèle résolu (flux) : rubrique « organization » sans la capacité organization/1",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"settings/1\"],\"organization\":{}}")).getMessage());
+        assertEquals("modèle résolu (flux) : la capacité organization/1 est requise, mais le modèle ne porte pas la rubrique « organization »",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"organization/1\"]}")).getMessage());
+    }
+
+    /**
+     * Cloisonnement des données (docs/conception-cloisonnement.md, décision 11, étape 4) : sans la capacité dataScope/1,
+     * une entité cloisonnée (behaviors.dataScope) ou un rôle à portée (scope) est refusé, y compris dans un modèle /1,
+     * au lieu d'être retiré en silence ; un modèle /2 qui requiert dataScope/1 est refusé tant que le socle ne l'exécute
+     * pas (étape 5).
+     */
+    @Test
+    void cloisonnementSansLaCapacite() {
+        String app = "\"app\":{\"name\":\"x\",\"locale\":{\"language\":\"fr\",\"timezone\":\"UTC\"}},";
+        String entite = "\"entities\":{\"m:Demande\":{\"module\":\"m\",\"name\":\"Demande\",\"behaviors\":{\"dataScope\":[\"demandeur\",\"structure\"]}}}";
+        assertEquals("modèle résolu (flux) : entité cloisonnée (dataScope) sans la capacité dataScope/1 : m:Demande",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\"," + app + entite + "}")).getMessage());
+        assertEquals("modèle résolu (flux) : entité cloisonnée (dataScope) sans la capacité dataScope/1 : m:Demande",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"settings/1\"]," + app + entite + "}")).getMessage());
+        String role = "\"moduleRoles\":{\"m:chef\":{\"module\":\"m\",\"name\":\"chef\",\"scope\":{\"level\":\"SITE\"}}}";
+        assertEquals("modèle résolu (flux) : rôle avec une portée (scope) sans la capacité dataScope/1 : m:chef",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\"," + app + role + "}")).getMessage());
+        assertEquals("modèle résolu (flux) : le socle ne sait pas exécuter dataScope/1 : capacité requise par le modèle",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"dataScope/1\",\"organization/1\"]}")).getMessage());
+    }
+
+    /** Organisation et rôles réservés lus du projet d'épreuve du cloisonnement ; un modèle sans organisation n'en porte aucune. */
+    @Test
+    void organisationEtRolesReserves() {
+        Modele modele = Modeles.epreuveCloisonnement();
+        assertEquals(List.of("organization/1", "settings/1"), modele.capacites());
+        assertEquals(new Organisation("rh-socle", "rh-socle:Structure", "parent", "niveau", "rh-socle:Agent", "structure"), modele.organisation());
+        assertEquals(new RoleModule.Condition("SITE-NORD", true), modele.rolesDeModule().get("acces:demandeur-nord").pour());
+        assertEquals(new RoleModule.Condition("SITE-NORD", false), modele.rolesDeModule().get("acces:responsable-nord").pour());
+        assertNull(modele.rolesDeModule().get("acces:superviseur").pour());
+        assertNull(Modeles.gestionSalles().organisation());
+        assertTrue(Modeles.gestionSalles().rolesDeModule().values().stream().allMatch(r -> r.pour() == null));
+    }
 }

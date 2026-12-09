@@ -1,0 +1,20 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "vueDuChefSecurite": {
+      "label": "Vue du chef sécurité du site Nord",
+      "description": "Vrai pour le chef sécurité du site Nord : il voit la consigne de contrôle sur le détail d'une demande.",
+      "usage": "condition",
+      "entity": "DemandeAcces",
+      "expr": { "hasRole": "chef-securite-nord" }
+    },
+    "prevenanceRespectee": {
+      "label": "Délai de prévenance respecté",
+      "description": "La date de l'accès suit la date du jour d'au moins le délai de prévenance réglé par le responsable du site.",
+      "usage": "validation",
+      "entity": "DemandeAcces",
+      "message": "La demande doit précéder l'accès du délai de prévenance",
+      "expr": { ">=": [{ "daysBetween": [{ "today": [] }, { "var": "dateAcces" }] }, { "setting": "delaiPrevenance" }] }
+    }
+  }
+}

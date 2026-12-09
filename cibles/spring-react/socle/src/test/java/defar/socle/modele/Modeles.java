@@ -30,6 +30,11 @@ public final class Modeles {
         return charger("epreuve-primitives");
     }
 
+    /** Modèle du projet d'épreuve du cloisonnement (organization/1, rôles réservés), produit par {@code outils/modeles-de-test.sh}. */
+    public static Modele epreuveCloisonnement() {
+        return charger("epreuve-cloisonnement");
+    }
+
     /**
      * gestion-salles et neuf paramètres applicatifs (defar-modele/2, capacité settings/1), produit par
      * {@code outils/modeles-de-test.sh} ({@code outils/modele-parametres.mjs}).

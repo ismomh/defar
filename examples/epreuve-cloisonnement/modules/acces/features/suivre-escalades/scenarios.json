@@ -1,0 +1,53 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "escalade-au-responsable-du-site",
+      "label": "Une demande laissée trois jours sans décision est escaladée aux responsables du site Nord (roleMembers suit for) : la responsable rattachée au site même, pas celui d'une antenne",
+      "covers": ["features.suivre-escalades", "rules.responsablesDuSite", "roles.responsable-nord"],
+      "steps": [
+        { "as": "lea", "create": "DemandeAcces", "name": "baie", "with": { "objet": "Câblage d'une baie", "zone": "SALLE_SERVEURS", "dateAcces": "2027-01-25" } },
+        { "as": "lea", "transition": "soumettre", "on": "baie", "expect": { "awaiting": ["hugo"] } },
+        { "label": "Trois jours plus tard, l'étape s'escalade : seule Inès est ajoutée, Marc (antenne) n'a pas le rôle", "wait": "P3DT1H", "expect": { "notified": [{ "to": "ines", "template": "approval-requested" }] } },
+        { "as": "ines", "read": "baie", "expect": { "awaiting": ["hugo", "ines"], "can": ["valider", "refuser"] } },
+        { "as": "marc", "read": "baie", "expect": { "cannot": ["valider", "refuser"] } },
+        { "as": "ines", "transition": "valider", "on": "baie", "expect": { "values": { "statut": "VALIDEE" }, "awaiting": [] } }
+      ]
+    },
+    {
+      "id": "refus-notifie-au-responsable",
+      "label": "Un refus est notifié aux responsables du site Nord pour qui le rôle vaut : Inès, pas Marc",
+      "covers": ["roles.responsable-nord", "roles.chef-securite-nord"],
+      "steps": [
+        { "as": "lea", "create": "DemandeAcces", "name": "archives", "with": { "objet": "Tri des archives", "zone": "ENTREPOT", "dateAcces": "2027-01-26" } },
+        { "as": "lea", "transition": "soumettre", "on": "archives" },
+        { "as": "hugo", "transition": "refuser", "on": "archives", "expect": { "values": { "statut": "REFUSEE" }, "notified": [{ "to": "ines", "template": "acces-refuse" }] } }
+      ]
+    },
+    {
+      "id": "approbateur-mute",
+      "label": "Un chef sécurité muté hors du site Nord après l'ouverture du circuit garde la lecture de la demande, mais ne décide plus : son rôle réservé ne vaut plus",
+      "covers": ["roles.chef-securite-nord", "roles.superviseur"],
+      "steps": [
+        { "as": "lea", "create": "DemandeAcces", "name": "groupe", "with": { "objet": "Révision du groupe électrogène", "zone": "LOCAL_TECHNIQUE", "dateAcces": "2027-01-27" } },
+        { "as": "lea", "transition": "soumettre", "on": "groupe", "expect": { "awaiting": ["hugo"] } },
+        { "label": "Nora rattache Hugo à l'antenne sécurité du site Sud", "as": "nora", "update": "agent-hugo", "with": { "structure": "ANT-SEC-S" } },
+        { "as": "hugo", "read": "groupe", "expect": { "values": { "statut": "SOUMISE" }, "cannot": ["valider", "refuser"] } },
+        { "as": "hugo", "transition": "valider", "on": "groupe", "expect": { "refused": "transition-forbidden" } },
+        { "as": "hugo", "transition": "refuser", "on": "groupe", "expect": { "refused": "transition-forbidden" } }
+      ]
+    },
+    {
+      "id": "organigramme-de-sa-propre-structure",
+      "label": "L'administratrice ne contourne pas la garde de son propre rattachement : ni par l'identifiant de connexion d'une fiche, ni en renommant ou en déplaçant la structure dont elle dépend",
+      "covers": ["roles.superviseur"],
+      "steps": [
+        { "label": "Nora ne change pas son propre matricule (identifiant de connexion)", "as": "nora", "update": "agent-nora", "with": { "matricule": "D001-ANCIEN" }, "expect": { "refused": "forbidden" } },
+        { "label": "Elle ne donne pas son matricule à la fiche d'une autre", "as": "nora", "update": "agent-ines", "with": { "matricule": "D001" }, "expect": { "refused": "forbidden" } },
+        { "label": "Elle ne renomme pas la direction générale, à laquelle elle est rattachée", "as": "nora", "update": { "entity": "rh-socle:Structure", "key": "DG" }, "with": { "code": "DG-ANCIENNE" }, "expect": { "refused": "forbidden" } },
+        { "label": "Elle déplace en revanche une antenne du site Nord sous le site Sud", "as": "nora", "update": "antenne-logistique-nord", "with": { "parent": "SITE-SUD" } },
+        { "as": "lea", "list": "DemandeAcces", "expect": { "refused": "forbidden" } }
+      ]
+    }
+  ]
+}

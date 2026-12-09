@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur-nord": {
+      "label": "Demandeur du site Nord",
+      "description": "Agent du site Nord ou d'une de ses antennes, qui demande un accès aux locaux du site.",
+      "for": { "structure": "SITE-NORD", "includeDescendants": true },
+      "features": ["demander-acces"],
+      "entities": { "DemandeAcces": "write" }
+    },
+    "chef-securite-nord": {
+      "label": "Chef sécurité du site Nord",
+      "description": "Valide ou refuse les demandes d'accès aux locaux du site Nord ; rattaché au site ou à une de ses antennes.",
+      "for": { "structure": "SITE-NORD", "includeDescendants": true },
+      "features": ["demander-acces", "valider-acces"],
+      "entities": { "DemandeAcces": "read" }
+    },
+    "responsable-nord": {
+      "label": "Responsable du site Nord",
+      "description": "Rattaché au site Nord même (pas à une antenne) : clôt les accès validés et règle le délai de prévenance.",
+      "for": { "structure": "SITE-NORD", "includeDescendants": false },
+      "features": ["demander-acces", "valider-acces", "suivre-escalades"],
+      "entities": { "DemandeAcces": "read" },
+      "settings": { "delaiPrevenance": "write" }
+    },
+    "superviseur": {
+      "label": "Superviseur des accès",
+      "description": "Rôle transverse : voit toutes les demandes d'accès.",
+      "features": ["demander-acces", "valider-acces"],
+      "entities": { "DemandeAcces": "read" }
+    },
+    "demandeur-materiel": {
+      "label": "Demandeur de matériel",
+      "description": "Agent de tout site : demande du matériel pour lui-même et choisit parmi les équipements de son site.",
+      "scope": { "level": "SITE" },
+      "features": ["demander-materiel", "gerer-equipements"],
+      "entities": {
+        "DemandeMateriel": { "access": "write", "filter": { "rule": "mesDemandesMateriel", "description": "Un agent ne voit que ses demandes" } },
+        "Equipement": "read"
+      }
+    },
+    "gestionnaire-materiel": {
+      "label": "Gestionnaire des moyens du site",
+      "description": "Accorde ou refuse les demandes de matériel de son site et tient les équipements du site.",
+      "scope": { "level": "SITE" },
+      "features": ["demander-materiel", "gerer-equipements"],
+      "entities": { "DemandeMateriel": "read", "Equipement": "write" }
+    },
+    "responsable-materiel": {
+      "label": "Responsable des moyens d'une structure",
+      "description": "Suit les demandes de matériel de sa structure et des structures qui en dépendent ; prévenu d'un refus.",
+      "scope": "descendants",
+      "features": ["demander-materiel", "gerer-equipements"],
+      "entities": { "DemandeMateriel": "read", "Equipement": "read" }
+    },
+    "correspondant-materiel": {
+      "label": "Correspondant des moyens",
+      "description": "Suit les seules demandes de matériel des agents rattachés à sa structure même, sans celles des structures qui en dépendent.",
+      "scope": "structure",
+      "features": ["demander-materiel"],
+      "entities": { "DemandeMateriel": "read" }
+    },
+    "controleur-materiel": {
+      "label": "Contrôleur des moyens",
+      "description": "Rôle transverse : voit toutes les demandes de matériel et tous les équipements ; reçoit les demandes restées sans gestionnaire.",
+      "scope": "all",
+      "features": ["demander-materiel", "gerer-equipements"],
+      "entities": { "DemandeMateriel": "read", "Equipement": "read" }
+    }
+  }
+}

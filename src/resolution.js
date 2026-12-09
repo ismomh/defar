@@ -182,7 +182,8 @@ export function resoudreProjet(projet) {
         display: e.display ?? null,
         key: e.key ?? null,
         referenceList: Boolean(e.referenceList),
-        behaviors: { audit: true, softDelete: true, optimisticLock: true, history: false, ...e.behaviors },
+        // dataScope (docs/conception-cloisonnement.md, section 8) : le chemin devient un tableau de segments.
+        behaviors: { audit: true, softDelete: true, optimisticLock: true, history: false, ...e.behaviors, ...(e.behaviors?.dataScope ? { dataScope: e.behaviors.dataScope.split('.') } : {}) },
         members: membres,
         constraints: (e.constraints ?? []).map((c) => sansVide({
           ...c,
@@ -229,6 +230,11 @@ export function resoudreProjet(projet) {
       }
       modele.moduleRoles[`${M}:${nom}`] = sansVide({
         module: M, name: nom, label: role.label, description: role.description,
+        // Condition de rattachement (docs/conception-cloisonnement.md, décision 8) : recopiée avec sa valeur
+        // par défaut explicite, pour qu'une cible n'ait rien à supposer ; absente sinon.
+        for: role.for ? { structure: role.for.structure, includeDescendants: role.for.includeDescendants === true } : undefined,
+        // Portée sur les entités cloisonnées (décisions 1, 2 et 7) : recopiée telle quelle ; absente sinon.
+        scope: role.scope === undefined ? undefined : typeof role.scope === 'string' ? role.scope : { level: role.scope.level },
         // Une fonctionnalité masquée n'existe pas dans le modèle résolu : les rôles ne la citent plus.
         features: (role.features ?? []).filter((f) => !masques.has(`${M}:features.${f}`)).map((f) => `${M}:${f}`),
         entities: entites,
@@ -432,6 +438,23 @@ export function resoudreProjet(projet) {
       membre.inverse = lien;
     }
   }
+  // Enfant d'une composition d'une entité cloisonnée : cloisonné d'office par <inverse>.<chemin du parent>
+  // (décision 6), de proche en proche pour une composition de composition ; un enfant qui déclare son propre
+  // dataScope le garde.
+  for (let change = true; change;) {
+    change = false;
+    for (const entite of Object.values(modele.entities)) {
+      const chemin = entite.behaviors.dataScope;
+      if (!chemin) continue;
+      for (const membre of Object.values(entite.members)) {
+        if (membre.kind !== 'relation' || !membre.composition || !membre.inverse) continue;
+        const enfant = modele.entities[membre.target];
+        if (!enfant || enfant.behaviors.dataScope) continue;
+        enfant.behaviors.dataScope = [membre.inverse, ...chemin];
+        change = true;
+      }
+    }
+  }
 
   // ---- rôles applicatifs et menu
   for (const [nom, role] of Object.entries(app.roles ?? {})) {
@@ -445,22 +468,45 @@ export function resoudreProjet(projet) {
     if (items.length) modele.menu.push(sansVide({ group: groupe.group, icon: groupe.icon, items }));
   }
 
-  return { modele: formatMinimal(modele, primitives, parametresApplicatifs), essai: jeuDEssai(projet, modele, { qualifierRegle }) };
+  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules)), essai: jeuDEssai(projet, modele, { qualifierRegle }) };
+}
+
+/**
+ * Rubrique organization (docs/modele-resolu.md ; docs/conception-cloisonnement.md, section 8) : recopie du bloc
+ * organization du module du catalogue qui le porte, entités qualifiées, ou null si aucun module n'en déclare.
+ * Elle n'est émise que si organization/1 est requise (formatMinimal).
+ */
+function organisation(modules) {
+  const m = modules.find((x) => x.origine === 'catalogue' && x.module.organization);
+  if (!m) return null;
+  const o = m.module.organization;
+  const q = (nom) => (nom.includes(':') ? nom : `${m.nom}:${nom}`);
+  return sansVide({
+    module: m.nom, entity: q(o.entity), parent: o.parent, level: o.level,
+    members: { entity: q(o.members.entity), structure: o.members.structure },
+  });
 }
 
 /**
  * Format minimal (section 5.2) : defar-modele/1, inchangé, quand le modèle ne requiert aucune capacité ;
- * sinon defar-modele/2, avec capabilities (triées) après format, et les rubriques timers et services
- * après subscriptions, puis settings s'il déclare un paramètre applicatif (settings/1).
+ * sinon defar-modele/2, avec capabilities (triées) après format, la rubrique organization après moduleRoles
+ * si organization/1 est requise (un rôle porte for), et les rubriques timers et services après
+ * subscriptions, puis settings s'il déclare un paramètre applicatif (settings/1).
  */
-function formatMinimal(modele, primitives, parametresApplicatifs = {}) {
+function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null) {
   const settings = Object.keys(parametresApplicatifs).length ? { settings: parametresApplicatifs } : {};
   const capacites = capacitesRequises({ ...modele, ...primitives, ...settings });
   if (!capacites.length) return modele;
+  if (capacites.includes('organization/1') && !organization) {
+    throw new ErreurResolution(capacites.includes('dataScope/1')
+      ? 'une entité est cloisonnée (dataScope) ou un rôle porte une portée (scope), mais aucun module du catalogue ne déclare d\'organisation'
+      : 'un rôle est réservé à une structure (for), mais aucun module du catalogue ne déclare d\'organisation');
+  }
   const { format: _format, ...reste } = modele;
   const v2 = { format: FORMAT_MODELE_2, capabilities: capacites };
   for (const [cle, valeur] of Object.entries(reste)) {
     v2[cle] = valeur;
+    if (cle === 'moduleRoles' && capacites.includes('organization/1')) v2.organization = organization;
     if (cle === 'subscriptions') Object.assign(v2, primitives, settings);
   }
   return v2;

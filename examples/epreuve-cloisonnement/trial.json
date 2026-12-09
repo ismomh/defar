@@ -1,0 +1,332 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "lea": {
+      "label": "Léa Garnier, agent de l'antenne logistique du site Nord",
+      "login": "N101",
+      "roles": [
+        "agent"
+      ]
+    },
+    "hugo": {
+      "label": "Hugo Perrin, chef sécurité, antenne sécurité du site Nord",
+      "login": "N102",
+      "roles": [
+        "chef-securite"
+      ]
+    },
+    "ines": {
+      "label": "Inès Robert, responsable du site Nord, rattachée au site même",
+      "login": "N103",
+      "roles": [
+        "responsable-site"
+      ]
+    },
+    "marc": {
+      "label": "Marc Lefèvre, responsable de site rattaché à une antenne du site Nord",
+      "login": "N104",
+      "roles": [
+        "responsable-site"
+      ]
+    },
+    "paul": {
+      "label": "Paul Girard, agent de l'antenne sécurité du site Sud",
+      "login": "S201",
+      "roles": [
+        "agent"
+      ]
+    },
+    "sophie": {
+      "label": "Sophie Morel, cheffe sécurité du site Sud",
+      "login": "S202",
+      "roles": [
+        "chef-securite"
+      ]
+    },
+    "nora": {
+      "label": "Nora Lambert, administratrice de l'organigramme, à la direction générale",
+      "login": "D001",
+      "roles": [
+        "administrateur"
+      ]
+    },
+    "rita": {
+      "label": "Rita Fabre, responsable du site Sud et administratrice locale de l'organigramme",
+      "login": "S203",
+      "roles": [
+        "administrateur",
+        "responsable-site"
+      ]
+    },
+    "yann": {
+      "label": "Yann Carre, gestionnaire des moyens du site Nord, rattaché à l'antenne sécurité du site",
+      "login": "N105",
+      "roles": [
+        "gestionnaire-moyens"
+      ]
+    },
+    "zoe": {
+      "label": "Zoé Masson, gestionnaire des moyens du site Sud, rattachée au site même",
+      "login": "S204",
+      "roles": [
+        "gestionnaire-moyens"
+      ]
+    },
+    "theo": {
+      "label": "Théo Picard, correspondant des moyens, rattaché au site Nord même",
+      "login": "N106",
+      "roles": [
+        "correspondant-moyens"
+      ]
+    },
+    "ulysse": {
+      "label": "Ulysse Renaud, agent du site Est, qui n'a pas de gestionnaire des moyens",
+      "login": "E301",
+      "roles": [
+        "agent"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "_ref": "site-nord",
+          "code": "SITE-NORD",
+          "libelle": "Site Nord",
+          "niveau": "SITE",
+          "parent": "DG"
+        },
+        {
+          "_ref": "antenne-securite-nord",
+          "code": "ANT-SEC-N",
+          "libelle": "Antenne sécurité du site Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD"
+        },
+        {
+          "_ref": "antenne-logistique-nord",
+          "code": "ANT-LOG-N",
+          "libelle": "Antenne logistique du site Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD"
+        },
+        {
+          "_ref": "site-sud",
+          "code": "SITE-SUD",
+          "libelle": "Site Sud",
+          "niveau": "SITE",
+          "parent": "DG"
+        },
+        {
+          "_ref": "antenne-securite-sud",
+          "code": "ANT-SEC-S",
+          "libelle": "Antenne sécurité du site Sud",
+          "niveau": "ANTENNE",
+          "parent": "SITE-SUD"
+        },
+        {
+          "_ref": "site-est",
+          "code": "SITE-EST",
+          "libelle": "Site Est",
+          "niveau": "SITE",
+          "parent": "DG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "_ref": "agent-lea",
+          "matricule": "N101",
+          "nomComplet": "Léa Garnier",
+          "email": "lea.garnier@exemple.org",
+          "structure": "ANT-LOG-N"
+        },
+        {
+          "_ref": "agent-hugo",
+          "matricule": "N102",
+          "nomComplet": "Hugo Perrin",
+          "email": "hugo.perrin@exemple.org",
+          "structure": "ANT-SEC-N"
+        },
+        {
+          "_ref": "agent-ines",
+          "matricule": "N103",
+          "nomComplet": "Inès Robert",
+          "email": "ines.robert@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "_ref": "agent-marc",
+          "matricule": "N104",
+          "nomComplet": "Marc Lefèvre",
+          "email": "marc.lefevre@exemple.org",
+          "structure": "ANT-LOG-N"
+        },
+        {
+          "_ref": "agent-paul",
+          "matricule": "S201",
+          "nomComplet": "Paul Girard",
+          "email": "paul.girard@exemple.org",
+          "structure": "ANT-SEC-S"
+        },
+        {
+          "_ref": "agent-sophie",
+          "matricule": "S202",
+          "nomComplet": "Sophie Morel",
+          "email": "sophie.morel@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "_ref": "agent-nora",
+          "matricule": "D001",
+          "nomComplet": "Nora Lambert",
+          "email": "nora.lambert@exemple.org",
+          "structure": "DG"
+        },
+        {
+          "_ref": "agent-rita",
+          "matricule": "S203",
+          "nomComplet": "Rita Fabre",
+          "email": "rita.fabre@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "_ref": "agent-yann",
+          "matricule": "N105",
+          "nomComplet": "Yann Carre",
+          "email": "yann.carre@exemple.org",
+          "structure": "ANT-SEC-N"
+        },
+        {
+          "_ref": "agent-zoe",
+          "matricule": "S204",
+          "nomComplet": "Zoé Masson",
+          "email": "zoe.masson@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "_ref": "agent-theo",
+          "matricule": "N106",
+          "nomComplet": "Théo Picard",
+          "email": "theo.picard@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "_ref": "agent-ulysse",
+          "matricule": "E301",
+          "nomComplet": "Ulysse Renaud",
+          "email": "ulysse.renaud@exemple.org",
+          "structure": "SITE-EST"
+        }
+      ]
+    },
+    {
+      "entity": "acces:DemandeAcces",
+      "rows": [
+        {
+          "_ref": "inventaire",
+          "objet": "Inventaire annuel de l'entrepôt",
+          "zone": "ENTREPOT",
+          "dateAcces": "2027-01-06",
+          "demandeur": "N104",
+          "statut": "VALIDEE"
+        },
+        {
+          "_ref": "releve",
+          "objet": "Relevé des compteurs",
+          "zone": "LOCAL_TECHNIQUE",
+          "dateAcces": "2027-01-20",
+          "demandeur": "N101",
+          "statut": "BROUILLON"
+        }
+      ]
+    },
+    {
+      "entity": "acces:Equipement",
+      "rows": [
+        {
+          "_ref": "eq-perceuse",
+          "libelle": "Perceuse",
+          "structure": "ANT-LOG-N"
+        },
+        {
+          "_ref": "eq-escabeau",
+          "libelle": "Escabeau",
+          "structure": "SITE-NORD"
+        },
+        {
+          "_ref": "eq-projecteur",
+          "libelle": "Vidéoprojecteur",
+          "structure": "ANT-SEC-N"
+        },
+        {
+          "_ref": "eq-groupe",
+          "libelle": "Groupe électrogène",
+          "structure": "SITE-SUD"
+        },
+        {
+          "_ref": "eq-radio",
+          "libelle": "Radio portative",
+          "structure": "ANT-SEC-S"
+        },
+        {
+          "_ref": "eq-chariot",
+          "libelle": "Chariot de manutention",
+          "structure": "SITE-EST"
+        }
+      ]
+    },
+    {
+      "entity": "acces:DemandeMateriel",
+      "rows": [
+        {
+          "_ref": "dm-gants",
+          "objet": "Gants de manutention",
+          "quantite": 2,
+          "demandeur": "N101",
+          "statut": "BROUILLON"
+        },
+        {
+          "_ref": "dm-cartouches",
+          "objet": "Cartouches d'encre",
+          "quantite": 4,
+          "demandeur": "N104",
+          "statut": "ACCORDEE"
+        },
+        {
+          "_ref": "dm-lecteur",
+          "objet": "Lecteur de badges",
+          "quantite": 1,
+          "demandeur": "N102",
+          "statut": "ACCORDEE"
+        },
+        {
+          "_ref": "dm-tableau",
+          "objet": "Tableau blanc",
+          "quantite": 1,
+          "demandeur": "N103",
+          "statut": "BROUILLON"
+        },
+        {
+          "_ref": "dm-lampes",
+          "objet": "Lampes torches",
+          "quantite": 3,
+          "demandeur": "S201",
+          "statut": "BROUILLON"
+        },
+        {
+          "_ref": "dm-cables",
+          "objet": "Câbles réseau",
+          "quantite": 10,
+          "demandeur": "S202",
+          "statut": "ACCORDEE"
+        }
+      ]
+    }
+  ]
+}

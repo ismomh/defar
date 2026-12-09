@@ -1,0 +1,1384 @@
+{
+  "format": "defar-modele/2",
+  "capabilities": [
+    "organization/1",
+    "settings/1"
+  ],
+  "app": {
+    "name": "epreuve-cloisonnement",
+    "label": "Demandes d'accès aux locaux",
+    "description": "Application d'épreuve du cloisonnement par structure (projet fictif) : un formulaire de demande d'accès aux locaux réservé au site Nord par la condition de rattachement for. Les agents rattachés au site Nord ou à ses antennes demandent un accès ; le chef sécurité du site le valide ; le responsable du site, rattaché au site même, clôt les accès passés et règle le délai de prévenance. Les agents des autres sites n'ont pas le formulaire.",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Europe/Paris"
+    },
+    "designSystem": {},
+    "target": {
+      "generator": "spring-react"
+    },
+    "auth": {
+      "provider": "keycloak",
+      "user": {
+        "entity": "rh-socle:Agent",
+        "login": "matricule",
+        "email": "email"
+      }
+    }
+  },
+  "modules": {
+    "acces": {
+      "name": "acces",
+      "label": "Accès aux locaux",
+      "description": "Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site.",
+      "version": "0.1.0",
+      "origin": "local"
+    },
+    "rh-socle": {
+      "name": "rh-socle",
+      "label": "Socle RH",
+      "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
+      "version": "1.5.0",
+      "origin": "catalog"
+    },
+    "business-lifecycle": {
+      "name": "business-lifecycle",
+      "label": "Cycle de vie métier",
+      "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
+      "version": "2.2.0",
+      "origin": "catalog"
+    }
+  },
+  "roles": {
+    "agent": {
+      "name": "agent",
+      "label": "Agent",
+      "description": "Tout agent ; seuls ceux du site Nord et de ses antennes ont le formulaire de demande d'accès.",
+      "includes": [
+        "acces:demandeur-nord"
+      ]
+    },
+    "chef-securite": {
+      "name": "chef-securite",
+      "label": "Chef sécurité",
+      "description": "Chef sécurité d'un site ; seul celui du site Nord (ou d'une de ses antennes) valide les demandes d'accès.",
+      "includes": [
+        "acces:chef-securite-nord"
+      ]
+    },
+    "responsable-site": {
+      "name": "responsable-site",
+      "label": "Responsable de site",
+      "description": "Responsable d'un site ; seul celui qui est rattaché au site Nord même clôt les accès et règle le délai de prévenance.",
+      "includes": [
+        "acces:responsable-nord",
+        "acces:demandeur-nord"
+      ]
+    },
+    "administrateur": {
+      "name": "administrateur",
+      "label": "Administrateur",
+      "description": "Administre l'organigramme et le rattachement des agents ; voit toutes les demandes d'accès.",
+      "includes": [
+        "acces:superviseur",
+        "rh-socle:administrateur"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Accès aux locaux",
+      "items": [
+        {
+          "id": "acces:mes-demandes",
+          "label": "Demandes d'accès",
+          "icon": "file",
+          "category": "Accès aux locaux",
+          "screen": "acces:demande-list",
+          "feature": "acces:demander-acces"
+        },
+        {
+          "id": "acces:demandes-a-valider",
+          "label": "Demandes à valider",
+          "icon": "check",
+          "category": "Accès aux locaux",
+          "screen": "acces:demandes-a-valider",
+          "feature": "acces:valider-acces"
+        }
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        },
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ]
+    }
+  ],
+  "enums": {
+    "acces:ZoneAcces": {
+      "label": "Zone d'accès",
+      "values": [
+        {
+          "code": "LOCAL_TECHNIQUE",
+          "label": "Local technique"
+        },
+        {
+          "code": "SALLE_SERVEURS",
+          "label": "Salle des serveurs"
+        },
+        {
+          "code": "ENTREPOT",
+          "label": "Entrepôt"
+        }
+      ]
+    },
+    "acces:StatutDemandeAcces": {
+      "label": "Statut d'une demande d'accès",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "CLOSE",
+          "label": "Close"
+        }
+      ]
+    },
+    "rh-socle:NiveauStructure": {
+      "label": "Niveau d'une structure",
+      "values": [
+        {
+          "code": "DIRECTION",
+          "label": "Direction"
+        },
+        {
+          "code": "SERVICE",
+          "label": "Service"
+        },
+        {
+          "code": "SITE",
+          "label": "Site"
+        },
+        {
+          "code": "ANTENNE",
+          "label": "Antenne"
+        },
+        {
+          "code": "UNITE",
+          "label": "Unité"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "acces:DemandeAcces": {
+      "module": "acces",
+      "name": "DemandeAcces",
+      "label": {
+        "singular": "Demande d'accès",
+        "plural": "Demandes d'accès"
+      },
+      "description": "Une demande d'accès d'un agent à une zone des locaux du site Nord, pour une date.",
+      "display": "objet",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200
+        },
+        "zone": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "zone",
+          "label": "Zone",
+          "required": true,
+          "enum": "acces:ZoneAcces"
+        },
+        "dateAcces": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateAcces",
+          "label": "Date de l'accès",
+          "required": true
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "acces:StatutDemandeAcces",
+          "state": true
+        },
+        "demandeur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "demandeur",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        }
+      },
+      "constraints": [],
+      "validations": [
+        "acces:prevenanceRespectee"
+      ],
+      "workflows": [
+        "acces:demander-acces/workflow"
+      ]
+    },
+    "rh-socle:Structure": {
+      "module": "rh-socle",
+      "name": "Structure",
+      "label": {
+        "singular": "Structure",
+        "plural": "Structures"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 200
+        },
+        "niveau": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "niveau",
+          "label": "Niveau",
+          "enum": "rh-socle:NiveauStructure"
+        },
+        "parent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "parent",
+          "label": "Parent"
+        },
+        "responsable": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "responsable",
+          "label": "Responsable"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Agent": {
+      "module": "rh-socle",
+      "name": "Agent",
+      "label": {
+        "singular": "Agent",
+        "plural": "Agents"
+      },
+      "display": "nomComplet",
+      "key": "matricule",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "matricule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "matricule",
+          "label": "Matricule",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "nomComplet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nomComplet",
+          "label": "Nom complet",
+          "required": true,
+          "maxLength": 200
+        },
+        "email": {
+          "kind": "attribute",
+          "type": "email",
+          "name": "email",
+          "label": "Adresse électronique"
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {
+    "currentUser": {
+      "name": "currentUser",
+      "platform": true,
+      "usage": "filter",
+      "description": "Le champ désigne l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation de l'entité qui désigne un agent"
+        }
+      },
+      "kind": "platform"
+    },
+    "roleMembers": {
+      "name": "roleMembers",
+      "platform": true,
+      "usage": "approver",
+      "description": "Les utilisateurs qui ont un rôle du module.",
+      "params": {
+        "role": {
+          "required": true,
+          "description": "Rôle du module"
+        }
+      },
+      "kind": "platform"
+    },
+    "acces:vueDuChefSecurite": {
+      "module": "acces",
+      "name": "vueDuChefSecurite",
+      "feature": "acces:demander-acces",
+      "usage": "condition",
+      "entity": "acces:DemandeAcces",
+      "label": "Vue du chef sécurité du site Nord",
+      "description": "Vrai pour le chef sécurité du site Nord : il voit la consigne de contrôle sur le détail d'une demande.",
+      "kind": "expr",
+      "expr": {
+        "hasRole": "acces:chef-securite-nord"
+      }
+    },
+    "acces:prevenanceRespectee": {
+      "module": "acces",
+      "name": "prevenanceRespectee",
+      "feature": "acces:demander-acces",
+      "usage": "validation",
+      "entity": "acces:DemandeAcces",
+      "label": "Délai de prévenance respecté",
+      "description": "La date de l'accès suit la date du jour d'au moins le délai de prévenance réglé par le responsable du site.",
+      "message": "La demande doit précéder l'accès du délai de prévenance",
+      "kind": "expr",
+      "expr": {
+        ">=": [
+          {
+            "daysBetween": [
+              {
+                "today": []
+              },
+              {
+                "var": "dateAcces"
+              }
+            ]
+          },
+          {
+            "setting": "acces:delaiPrevenance"
+          }
+        ]
+      }
+    },
+    "acces:demandesSoumises": {
+      "module": "acces",
+      "name": "demandesSoumises",
+      "feature": "acces:valider-acces",
+      "usage": "filter",
+      "entity": "acces:DemandeAcces",
+      "label": "Demandes soumises",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "var": "statut"
+          },
+          "SOUMISE"
+        ]
+      }
+    },
+    "acces:responsablesDuSite": {
+      "module": "acces",
+      "name": "responsablesDuSite",
+      "feature": "acces:suivre-escalades",
+      "usage": "approver",
+      "entity": null,
+      "label": "Responsables du site Nord",
+      "description": "Les porteurs du rôle responsable-nord pour qui il vaut : rattachés au site Nord même (roleMembers suit la condition for).",
+      "kind": "call",
+      "rule": "roleMembers",
+      "with": {
+        "role": "acces:responsable-nord"
+      }
+    },
+    "rh-socle:managerOf": {
+      "module": "rh-socle",
+      "name": "managerOf",
+      "feature": "rh-socle:structures",
+      "usage": "approver",
+      "entity": null,
+      "label": "Responsable hiérarchique",
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.managerOf"
+    },
+    "rh-socle:sameStructureAs": {
+      "module": "rh-socle",
+      "name": "sameStructureAs",
+      "feature": "rh-socle:structures",
+      "usage": "filter",
+      "entity": null,
+      "label": "Même structure que l'utilisateur connecté",
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.sameStructureAs"
+    },
+    "business-lifecycle:awaitingDecision": {
+      "module": "business-lifecycle",
+      "name": "awaitingDecision",
+      "feature": "business-lifecycle:approbations",
+      "usage": "filter",
+      "entity": null,
+      "label": "En attente de ma décision",
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow",
+      "kind": "toImplement",
+      "element": "business-lifecycle:rules.awaitingDecision"
+    }
+  },
+  "moduleRoles": {
+    "acces:demandeur-nord": {
+      "module": "acces",
+      "name": "demandeur-nord",
+      "label": "Demandeur du site Nord",
+      "description": "Agent du site Nord ou d'une de ses antennes, qui demande un accès aux locaux du site.",
+      "for": {
+        "structure": "SITE-NORD",
+        "includeDescendants": true
+      },
+      "features": [
+        "acces:demander-acces"
+      ],
+      "entities": {
+        "acces:DemandeAcces": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "acces:chef-securite-nord": {
+      "module": "acces",
+      "name": "chef-securite-nord",
+      "label": "Chef sécurité du site Nord",
+      "description": "Valide ou refuse les demandes d'accès aux locaux du site Nord ; rattaché au site ou à une de ses antennes.",
+      "for": {
+        "structure": "SITE-NORD",
+        "includeDescendants": true
+      },
+      "features": [
+        "acces:demander-acces",
+        "acces:valider-acces"
+      ],
+      "entities": {
+        "acces:DemandeAcces": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "acces:responsable-nord": {
+      "module": "acces",
+      "name": "responsable-nord",
+      "label": "Responsable du site Nord",
+      "description": "Rattaché au site Nord même (pas à une antenne) : clôt les accès validés et règle le délai de prévenance.",
+      "for": {
+        "structure": "SITE-NORD",
+        "includeDescendants": false
+      },
+      "features": [
+        "acces:demander-acces",
+        "acces:valider-acces",
+        "acces:suivre-escalades"
+      ],
+      "entities": {
+        "acces:DemandeAcces": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      },
+      "settings": {
+        "acces:delaiPrevenance": "write"
+      }
+    },
+    "acces:superviseur": {
+      "module": "acces",
+      "name": "superviseur",
+      "label": "Superviseur des accès",
+      "description": "Rôle transverse : voit toutes les demandes d'accès.",
+      "features": [
+        "acces:demander-acces",
+        "acces:valider-acces"
+      ],
+      "entities": {
+        "acces:DemandeAcces": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:lecteur": {
+      "module": "rh-socle",
+      "name": "lecteur",
+      "label": "Lecteur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "email": "none"
+          },
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:administrateur": {
+      "module": "rh-socle",
+      "name": "administrateur",
+      "label": "Administrateur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures",
+        "rh-socle:agent-carriere"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    }
+  },
+  "organization": {
+    "module": "rh-socle",
+    "entity": "rh-socle:Structure",
+    "parent": "parent",
+    "level": "niveau",
+    "members": {
+      "entity": "rh-socle:Agent",
+      "structure": "structure"
+    }
+  },
+  "features": {
+    "acces:demander-acces": {
+      "module": "acces",
+      "name": "demander-acces",
+      "label": "Demander un accès aux locaux",
+      "description": "Saisir une demande d'accès à une zone des locaux du site Nord, la soumettre au chef sécurité du site, suivre sa validation.",
+      "screens": [
+        "acces:demande-detail",
+        "acces:demande-list"
+      ],
+      "menu": [
+        {
+          "id": "acces:mes-demandes",
+          "label": "Demandes d'accès",
+          "icon": "file",
+          "category": "Accès aux locaux",
+          "screen": "acces:demande-list",
+          "feature": "acces:demander-acces"
+        }
+      ],
+      "api": []
+    },
+    "acces:valider-acces": {
+      "module": "acces",
+      "name": "valider-acces",
+      "label": "Valider les demandes d'accès",
+      "description": "Valider ou refuser les demandes d'accès soumises aux locaux du site Nord ; les autres applications de l'organisation lisent les demandes soumises par une API.",
+      "screens": [
+        "acces:demandes-a-valider"
+      ],
+      "menu": [
+        {
+          "id": "acces:demandes-a-valider",
+          "label": "Demandes à valider",
+          "icon": "check",
+          "category": "Accès aux locaux",
+          "screen": "acces:demandes-a-valider",
+          "feature": "acces:valider-acces"
+        }
+      ],
+      "api": [
+        {
+          "id": "acces:demandes-soumises",
+          "label": "Demandes d'accès soumises",
+          "operation": "list",
+          "entity": "acces:DemandeAcces",
+          "fields": [
+            "objet",
+            "zone",
+            "dateAcces",
+            "statut"
+          ],
+          "filter": "acces:demandesSoumises",
+          "sort": [
+            "dateAcces"
+          ],
+          "visibility": "internal"
+        }
+      ]
+    },
+    "acces:suivre-escalades": {
+      "module": "acces",
+      "name": "suivre-escalades",
+      "label": "Suivre les escalades et les refus",
+      "description": "Le responsable du site Nord, rattaché au site même, reçoit les demandes d'accès que le chef sécurité laisse sans décision plus de trois jours (escalade par la règle responsablesDuSite) et l'avis de chaque refus.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    },
+    "rh-socle:consulter-agents": {
+      "module": "rh-socle",
+      "name": "consulter-agents",
+      "label": "Consulter les agents",
+      "screens": [
+        "rh-socle:agent-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:structures": {
+      "module": "rh-socle",
+      "name": "structures",
+      "label": "Structures",
+      "screens": [
+        "rh-socle:structure-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:agent-carriere": {
+      "module": "rh-socle",
+      "name": "agent-carriere",
+      "label": "Carrière d'un agent",
+      "screens": [
+        "rh-socle:agent-carriere"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:carriere",
+          "label": "Carrière",
+          "category": "RH",
+          "screen": "rh-socle:agent-carriere",
+          "feature": "rh-socle:agent-carriere"
+        }
+      ],
+      "api": []
+    },
+    "business-lifecycle:approbations": {
+      "module": "business-lifecycle",
+      "name": "approbations",
+      "label": "Approbations",
+      "description": "Règles fournies par le moteur de workflow sur les décisions d'approbation en attente.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    }
+  },
+  "screens": {
+    "acces:demande-detail": {
+      "module": "acces",
+      "feature": "acces:demander-acces",
+      "id": "demande-detail",
+      "title": "Demande d'accès",
+      "template": "form",
+      "entity": "acces:DemandeAcces",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Accès aux locaux",
+              "Demandes",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande d'accès",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "objet"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "zone"
+                }
+              },
+              {
+                "field": {
+                  "bind": "dateAcces"
+                }
+              },
+              {
+                "field": {
+                  "bind": "demandeur"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "alert": {
+            "variant": "info",
+            "title": "Consigne de contrôle",
+            "content": "Vérifiez le badge du demandeur avant de valider.",
+            "when": "acces:vueDuChefSecurite"
+          }
+        },
+        {
+          "alert": {
+            "variant": "warning",
+            "title": "Clôture",
+            "content": "Clôturez les accès passés.",
+            "roles": [
+              "acces:responsable-nord"
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              },
+              {
+                "button": {
+                  "content": "Clore",
+                  "transition": "clore",
+                  "roles": [
+                    "acces:responsable-nord"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "acces:demande-list": {
+      "module": "acces",
+      "feature": "acces:demander-acces",
+      "id": "demande-list",
+      "title": "Demandes d'accès",
+      "template": "list",
+      "entity": "acces:DemandeAcces",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Accès aux locaux",
+              "Demandes"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes d'accès aux locaux du site Nord",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle demande",
+                  "operation": "create",
+                  "screen": "acces:demande-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "zone",
+              "dateAcces",
+              "demandeur",
+              "statut"
+            ],
+            "sort": [
+              "-dateAcces"
+            ],
+            "search": [
+              "objet"
+            ],
+            "filters": [
+              "statut",
+              "zone"
+            ],
+            "screen": "acces:demande-detail",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        }
+      ]
+    },
+    "acces:demandes-a-valider": {
+      "module": "acces",
+      "feature": "acces:valider-acces",
+      "id": "demandes-a-valider",
+      "title": "Demandes à valider",
+      "template": "list",
+      "entity": "acces:DemandeAcces",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Accès aux locaux",
+              "Demandes à valider"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes d'accès à valider",
+            "subtitle": "Les demandes soumises par les agents du site Nord"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "zone",
+              "dateAcces",
+              "demandeur"
+            ],
+            "filter": "acces:demandesSoumises",
+            "sort": [
+              "dateAcces"
+            ],
+            "search": [
+              "objet"
+            ],
+            "screen": "acces:demande-detail",
+            "paged": true,
+            "empty": "Aucune demande à valider"
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:consulter-agents",
+      "id": "agent-list",
+      "title": "Agents",
+      "template": "list",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Agents"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "matricule",
+              "nomComplet",
+              "structure.libelle"
+            ],
+            "paged": true
+          }
+        }
+      ]
+    },
+    "rh-socle:structure-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:structures",
+      "id": "structure-list",
+      "title": "Structures",
+      "template": "list",
+      "entity": "rh-socle:Structure",
+      "content": [
+        {
+          "heading": {
+            "title": "Structures"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle",
+              "parent",
+              "responsable"
+            ]
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-carriere": {
+      "module": "rh-socle",
+      "feature": "rh-socle:agent-carriere",
+      "id": "agent-carriere",
+      "title": "Carrière d'un agent",
+      "template": "form",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Carrière d'un agent"
+          }
+        },
+        {
+          "field": {
+            "bind": "nomComplet"
+          }
+        },
+        {
+          "placeholder": {
+            "kind": "text",
+            "lines": 4
+          }
+        }
+      ]
+    }
+  },
+  "workflows": [
+    {
+      "id": "acces:demander-acces/workflow",
+      "module": "acces",
+      "feature": "acces:demander-acces",
+      "label": "Cycle de vie d'une demande d'accès",
+      "entity": "acces:DemandeAcces",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "REFUSEE",
+        "CLOSE"
+      ],
+      "editableStates": [
+        "BROUILLON"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "roles": [
+            "acces:demandeur-nord"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "roles": [],
+          "requires": [],
+          "approval": "validation",
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "acces:acces-valide"
+              }
+            }
+          ]
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REFUSEE",
+          "roles": [
+            "acces:chef-securite-nord"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "role": "acces:responsable-nord"
+                },
+                "template": "acces:acces-refuse"
+              }
+            }
+          ]
+        },
+        {
+          "id": "clore",
+          "label": "Clore",
+          "from": [
+            "VALIDEE"
+          ],
+          "to": "CLOSE",
+          "roles": [
+            "acces:responsable-nord"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        }
+      ],
+      "approvals": {
+        "validation": {
+          "id": "validation",
+          "label": "Validation par le chef sécurité du site",
+          "mode": "sequential",
+          "quorum": "all",
+          "onReject": "refuser",
+          "onNoApprover": "block",
+          "allowSelfApproval": false,
+          "steps": [
+            {
+              "label": "Chef sécurité du site Nord",
+              "approver": {
+                "role": "acces:chef-securite-nord"
+              },
+              "timeout": "P3D",
+              "onTimeout": "escalate",
+              "escalateTo": {
+                "rule": "acces:responsablesDuSite",
+                "with": {}
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "events": {
+    "rh-socle:AgentParti": {
+      "module": "rh-socle",
+      "name": "AgentParti",
+      "label": "Agent parti",
+      "description": "Un agent a quitté l'organisation.",
+      "version": 1,
+      "entity": "rh-socle:Agent",
+      "payload": {
+        "matricule": {
+          "type": "text",
+          "from": "matricule",
+          "required": true
+        },
+        "structure": {
+          "type": "text",
+          "from": "structure.code"
+        }
+      },
+      "lifecycle": {
+        "on": "deleted"
+      },
+      "exported": true,
+      "external": false
+    }
+  },
+  "subscriptions": [],
+  "timers": [],
+  "services": {},
+  "settings": {
+    "acces:delaiPrevenance": {
+      "module": "acces",
+      "label": "Délai de prévenance d'une demande d'accès",
+      "description": "Jours qui doivent séparer la demande de la date de l'accès ; réglé par le responsable du site Nord.",
+      "type": "integer",
+      "default": 2,
+      "min": 0,
+      "max": 30,
+      "unit": "jours"
+    }
+  },
+  "notifications": {
+    "approval-requested": {
+      "id": "approval-requested",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Demande d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre décision est attendue : {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} »."
+    },
+    "approval-reminder": {
+      "id": "approval-reminder",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Relance d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Relance : votre décision est attendue pour {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    },
+    "acces:acces-valide": {
+      "module": "acces",
+      "id": "acces-valide",
+      "label": "Accès validé",
+      "entity": "acces:DemandeAcces",
+      "event": null,
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande d'accès du {{dateAcces}} est validée",
+      "body": "{{objet}}",
+      "screen": "acces:demande-detail"
+    },
+    "acces:acces-refuse": {
+      "module": "acces",
+      "id": "acces-refuse",
+      "label": "Accès refusé",
+      "entity": "acces:DemandeAcces",
+      "event": null,
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Une demande d'accès du {{dateAcces}} est refusée",
+      "body": "{{objet}}",
+      "screen": "acces:demande-detail"
+    }
+  },
+  "elements": [],
+  "seed": [],
+  "toImplement": [
+    {
+      "element": "rh-socle:rules.managerOf",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "approver",
+      "entity": null,
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "rh-socle:rules.sameStructureAs",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "business-lifecycle:rules.awaitingDecision",
+      "module": "business-lifecycle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow"
+    }
+  ]
+}

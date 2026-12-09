@@ -1,0 +1,909 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "lea": {
+      "label": "Léa Garnier, agent de l'antenne logistique du site Nord",
+      "login": "N101",
+      "roles": [
+        "agent"
+      ]
+    },
+    "hugo": {
+      "label": "Hugo Perrin, chef sécurité, antenne sécurité du site Nord",
+      "login": "N102",
+      "roles": [
+        "chef-securite"
+      ]
+    },
+    "ines": {
+      "label": "Inès Robert, responsable du site Nord, rattachée au site même",
+      "login": "N103",
+      "roles": [
+        "responsable-site"
+      ]
+    },
+    "marc": {
+      "label": "Marc Lefèvre, responsable de site rattaché à une antenne du site Nord",
+      "login": "N104",
+      "roles": [
+        "responsable-site"
+      ]
+    },
+    "paul": {
+      "label": "Paul Girard, agent de l'antenne sécurité du site Sud",
+      "login": "S201",
+      "roles": [
+        "agent"
+      ]
+    },
+    "sophie": {
+      "label": "Sophie Morel, cheffe sécurité du site Sud",
+      "login": "S202",
+      "roles": [
+        "chef-securite"
+      ]
+    },
+    "nora": {
+      "label": "Nora Lambert, administratrice de l'organigramme, à la direction générale",
+      "login": "D001",
+      "roles": [
+        "administrateur"
+      ]
+    },
+    "rita": {
+      "label": "Rita Fabre, responsable du site Sud et administratrice locale de l'organigramme",
+      "login": "S203",
+      "roles": [
+        "administrateur",
+        "responsable-site"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "A001",
+          "nomComplet": "Awa Diop",
+          "email": "awa.diop@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A002",
+          "nomComplet": "Moussa Fall",
+          "email": "moussa.fall@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A003",
+          "nomComplet": "Fatou Ndiaye",
+          "email": "fatou.ndiaye@exemple.org",
+          "structure": "LOG"
+        },
+        {
+          "matricule": "A004",
+          "nomComplet": "Ibrahima Sow",
+          "email": "ibrahima.sow@exemple.org",
+          "structure": "DG"
+        },
+        {
+          "matricule": "A005",
+          "nomComplet": "Mariama Ba",
+          "email": "mariama.ba@exemple.org",
+          "structure": "LOG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "DG",
+          "libelle": "Direction générale",
+          "responsable": "A004"
+        },
+        {
+          "code": "ETU",
+          "libelle": "Service des études",
+          "parent": "DG",
+          "responsable": "A002"
+        },
+        {
+          "code": "LOG",
+          "libelle": "Service logistique",
+          "parent": "DG",
+          "responsable": "A003"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "_ref": "site-nord",
+          "code": "SITE-NORD",
+          "libelle": "Site Nord",
+          "niveau": "SITE",
+          "parent": "DG"
+        },
+        {
+          "_ref": "antenne-securite-nord",
+          "code": "ANT-SEC-N",
+          "libelle": "Antenne sécurité du site Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD"
+        },
+        {
+          "_ref": "antenne-logistique-nord",
+          "code": "ANT-LOG-N",
+          "libelle": "Antenne logistique du site Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD"
+        },
+        {
+          "_ref": "site-sud",
+          "code": "SITE-SUD",
+          "libelle": "Site Sud",
+          "niveau": "SITE",
+          "parent": "DG"
+        },
+        {
+          "_ref": "antenne-securite-sud",
+          "code": "ANT-SEC-S",
+          "libelle": "Antenne sécurité du site Sud",
+          "niveau": "ANTENNE",
+          "parent": "SITE-SUD"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "_ref": "agent-lea",
+          "matricule": "N101",
+          "nomComplet": "Léa Garnier",
+          "email": "lea.garnier@exemple.org",
+          "structure": "ANT-LOG-N"
+        },
+        {
+          "_ref": "agent-hugo",
+          "matricule": "N102",
+          "nomComplet": "Hugo Perrin",
+          "email": "hugo.perrin@exemple.org",
+          "structure": "ANT-SEC-N"
+        },
+        {
+          "_ref": "agent-ines",
+          "matricule": "N103",
+          "nomComplet": "Inès Robert",
+          "email": "ines.robert@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "_ref": "agent-marc",
+          "matricule": "N104",
+          "nomComplet": "Marc Lefèvre",
+          "email": "marc.lefevre@exemple.org",
+          "structure": "ANT-LOG-N"
+        },
+        {
+          "_ref": "agent-paul",
+          "matricule": "S201",
+          "nomComplet": "Paul Girard",
+          "email": "paul.girard@exemple.org",
+          "structure": "ANT-SEC-S"
+        },
+        {
+          "_ref": "agent-sophie",
+          "matricule": "S202",
+          "nomComplet": "Sophie Morel",
+          "email": "sophie.morel@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "_ref": "agent-nora",
+          "matricule": "D001",
+          "nomComplet": "Nora Lambert",
+          "email": "nora.lambert@exemple.org",
+          "structure": "DG"
+        },
+        {
+          "_ref": "agent-rita",
+          "matricule": "S203",
+          "nomComplet": "Rita Fabre",
+          "email": "rita.fabre@exemple.org",
+          "structure": "SITE-SUD"
+        }
+      ]
+    },
+    {
+      "entity": "acces:DemandeAcces",
+      "rows": [
+        {
+          "_ref": "inventaire",
+          "objet": "Inventaire annuel de l'entrepôt",
+          "zone": "ENTREPOT",
+          "dateAcces": "2027-01-06",
+          "demandeur": "N104",
+          "statut": "VALIDEE"
+        },
+        {
+          "_ref": "releve",
+          "objet": "Relevé des compteurs",
+          "zone": "LOCAL_TECHNIQUE",
+          "dateAcces": "2027-01-20",
+          "demandeur": "N101",
+          "statut": "BROUILLON"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "acces:demande-du-site-nord",
+      "label": "Léa, d'une antenne du site Nord, demande un accès ; le chef sécurité du site Nord, et lui seul, la valide ; la responsable du site la clôt",
+      "covers": [
+        "acces:features.demander-acces",
+        "acces:roles.demandeur-nord",
+        "acces:roles.chef-securite-nord",
+        "acces:roles.responsable-nord",
+        "acces:screens.demande-detail",
+        "acces:screens.demande-list"
+      ],
+      "steps": [
+        {
+          "label": "Léa saisit sa demande : un brouillon à son nom, qu'elle peut soumettre",
+          "as": "lea",
+          "create": "acces:DemandeAcces",
+          "name": "serveurs",
+          "with": {
+            "objet": "Remplacement d'un disque",
+            "zone": "SALLE_SERVEURS",
+            "dateAcces": "2027-01-11"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "N101"
+            },
+            "can": [
+              "update",
+              "delete",
+              "soumettre"
+            ],
+            "cannot": [
+              "valider",
+              "refuser",
+              "clore"
+            ]
+          }
+        },
+        {
+          "label": "Soumise, elle attend le chef sécurité du site Nord (antenne sécurité), pas la cheffe sécurité du site Sud",
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "serveurs",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "hugo"
+            ],
+            "notified": [
+              {
+                "to": "hugo",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "hugo",
+          "read": "serveurs",
+          "expect": {
+            "can": [
+              "valider",
+              "refuser"
+            ],
+            "cannot": [
+              "update",
+              "clore"
+            ]
+          }
+        },
+        {
+          "label": "La cheffe sécurité du site Sud n'a pas le rôle du site Nord : la demande ne lui est pas servie",
+          "as": "sophie",
+          "read": "serveurs",
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "sophie",
+          "transition": "valider",
+          "on": "serveurs",
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Le chef sécurité du site Nord valide : Léa est prévenue",
+          "as": "hugo",
+          "transition": "valider",
+          "on": "serveurs",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "lea",
+                "template": "acces:acces-valide"
+              }
+            ]
+          }
+        },
+        {
+          "label": "La responsable du site Nord, rattachée au site même, clôt l'accès",
+          "as": "ines",
+          "transition": "clore",
+          "on": "serveurs",
+          "expect": {
+            "values": {
+              "statut": "CLOSE"
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-acces"
+    },
+    {
+      "id": "acces:formulaire-reserve-au-site-nord",
+      "label": "Le formulaire n'existe que pour le site Nord et ses antennes ; la clôture, pour le seul responsable rattaché au site même",
+      "covers": [
+        "acces:roles.demandeur-nord",
+        "acces:roles.responsable-nord"
+      ],
+      "steps": [
+        {
+          "label": "Paul, d'une antenne du site Sud, n'a pas le formulaire : il ne crée rien et ne voit rien",
+          "as": "paul",
+          "create": "acces:DemandeAcces",
+          "with": {
+            "objet": "Contrôle des extincteurs",
+            "zone": "ENTREPOT",
+            "dateAcces": "2027-01-12"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "paul",
+          "list": "acces:DemandeAcces",
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Marc, responsable de site rattaché à une antenne du Nord, a le formulaire (descendants compris) mais pas la clôture (site même seulement)",
+          "as": "marc",
+          "read": "inventaire",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "cannot": [
+              "update",
+              "clore"
+            ]
+          }
+        },
+        {
+          "as": "marc",
+          "transition": "clore",
+          "on": "inventaire",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "ines",
+          "read": "inventaire",
+          "expect": {
+            "can": [
+              "clore"
+            ]
+          }
+        },
+        {
+          "as": "marc",
+          "list": "acces:DemandeAcces",
+          "expect": {
+            "count": 2,
+            "contains": [
+              "inventaire",
+              "releve"
+            ]
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-acces"
+    },
+    {
+      "id": "acces:delai-de-prevenance",
+      "label": "Seule la responsable du site Nord règle le délai de prévenance ; une demande trop proche de l'accès est refusée",
+      "covers": [
+        "acces:rules.prevenanceRespectee",
+        "acces:settings.delaiPrevenance",
+        "acces:roles.responsable-nord"
+      ],
+      "steps": [
+        {
+          "label": "Marc, rattaché à une antenne, ne règle pas le délai",
+          "as": "marc",
+          "setting": "acces:delaiPrevenance",
+          "value": 10,
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Inès porte le délai à dix jours",
+          "as": "ines",
+          "setting": "acces:delaiPrevenance",
+          "value": 10
+        },
+        {
+          "label": "Léa demande un accès dans une semaine : trop tôt",
+          "as": "lea",
+          "create": "acces:DemandeAcces",
+          "with": {
+            "objet": "Livraison de matériel",
+            "zone": "ENTREPOT",
+            "dateAcces": "2027-01-11"
+          },
+          "expect": {
+            "refused": "rule"
+          }
+        },
+        {
+          "as": "lea",
+          "create": "acces:DemandeAcces",
+          "with": {
+            "objet": "Livraison de matériel",
+            "zone": "ENTREPOT",
+            "dateAcces": "2027-01-14"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-acces"
+    },
+    {
+      "id": "acces:demandes-a-valider-du-site",
+      "label": "Le chef sécurité du site Nord voit les demandes soumises et refuse celle qui ne convient pas ; la cheffe sécurité du site Sud ne les voit pas",
+      "covers": [
+        "acces:features.valider-acces",
+        "acces:screens.demandes-a-valider",
+        "acces:rules.demandesSoumises",
+        "acces:roles.chef-securite-nord"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "create": "acces:DemandeAcces",
+          "name": "entrepot",
+          "with": {
+            "objet": "Rangement des archives",
+            "zone": "ENTREPOT",
+            "dateAcces": "2027-01-15"
+          }
+        },
+        {
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "entrepot",
+          "expect": {
+            "awaiting": [
+              "hugo"
+            ]
+          }
+        },
+        {
+          "as": "hugo",
+          "list": "acces:DemandeAcces",
+          "filter": "acces:demandesSoumises",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "entrepot"
+            ]
+          }
+        },
+        {
+          "as": "sophie",
+          "list": "acces:DemandeAcces",
+          "filter": "acces:demandesSoumises",
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "hugo",
+          "transition": "refuser",
+          "on": "entrepot",
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "awaiting": []
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:valider-acces"
+    },
+    {
+      "id": "acces:rattachement-change",
+      "label": "Organigramme : l'administratrice ne change pas son propre rattachement ni ne crée de boucle ; une cheffe sécurité mutée au site Nord en reçoit le rôle dès la requête suivante",
+      "covers": [
+        "acces:roles.superviseur",
+        "acces:roles.chef-securite-nord"
+      ],
+      "steps": [
+        {
+          "label": "Nora ne se rattache pas elle-même au site Nord",
+          "as": "nora",
+          "update": "agent-nora",
+          "with": {
+            "structure": "SITE-NORD"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Le site Nord ne peut pas dépendre de sa propre antenne",
+          "as": "nora",
+          "update": "site-nord",
+          "with": {
+            "parent": "ANT-SEC-N"
+          },
+          "expect": {
+            "refused": "cycle"
+          }
+        },
+        {
+          "as": "lea",
+          "create": "acces:DemandeAcces",
+          "name": "local",
+          "with": {
+            "objet": "Relevé du tableau électrique",
+            "zone": "LOCAL_TECHNIQUE",
+            "dateAcces": "2027-01-18"
+          }
+        },
+        {
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "local",
+          "expect": {
+            "awaiting": [
+              "hugo"
+            ]
+          }
+        },
+        {
+          "as": "sophie",
+          "read": "local",
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Nora rattache Sophie à l'antenne sécurité du site Nord",
+          "as": "nora",
+          "update": "agent-sophie",
+          "with": {
+            "structure": "ANT-SEC-N"
+          }
+        },
+        {
+          "label": "Dès la requête suivante, Sophie est cheffe sécurité du site Nord : elle voit la demande et peut la refuser (l'approbateur désigné reste Hugo)",
+          "as": "sophie",
+          "read": "local",
+          "expect": {
+            "can": [
+              "refuser"
+            ],
+            "cannot": [
+              "valider"
+            ],
+            "awaiting": [
+              "hugo"
+            ]
+          }
+        },
+        {
+          "as": "sophie",
+          "transition": "refuser",
+          "on": "local",
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:valider-acces"
+    },
+    {
+      "id": "acces:escalade-au-responsable-du-site",
+      "label": "Une demande laissée trois jours sans décision est escaladée aux responsables du site Nord (roleMembers suit for) : la responsable rattachée au site même, pas celui d'une antenne",
+      "covers": [
+        "acces:features.suivre-escalades",
+        "acces:rules.responsablesDuSite",
+        "acces:roles.responsable-nord"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "create": "acces:DemandeAcces",
+          "name": "baie",
+          "with": {
+            "objet": "Câblage d'une baie",
+            "zone": "SALLE_SERVEURS",
+            "dateAcces": "2027-01-25"
+          }
+        },
+        {
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "baie",
+          "expect": {
+            "awaiting": [
+              "hugo"
+            ]
+          }
+        },
+        {
+          "label": "Trois jours plus tard, l'étape s'escalade : seule Inès est ajoutée, Marc (antenne) n'a pas le rôle",
+          "wait": "P3DT1H",
+          "expect": {
+            "notified": [
+              {
+                "to": "ines",
+                "template": "approval-requested"
+              }
+            ]
+          }
+        },
+        {
+          "as": "ines",
+          "read": "baie",
+          "expect": {
+            "awaiting": [
+              "hugo",
+              "ines"
+            ],
+            "can": [
+              "valider",
+              "refuser"
+            ]
+          }
+        },
+        {
+          "as": "marc",
+          "read": "baie",
+          "expect": {
+            "cannot": [
+              "valider",
+              "refuser"
+            ]
+          }
+        },
+        {
+          "as": "ines",
+          "transition": "valider",
+          "on": "baie",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:suivre-escalades"
+    },
+    {
+      "id": "acces:refus-notifie-au-responsable",
+      "label": "Un refus est notifié aux responsables du site Nord pour qui le rôle vaut : Inès, pas Marc",
+      "covers": [
+        "acces:roles.responsable-nord",
+        "acces:roles.chef-securite-nord"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "create": "acces:DemandeAcces",
+          "name": "archives",
+          "with": {
+            "objet": "Tri des archives",
+            "zone": "ENTREPOT",
+            "dateAcces": "2027-01-26"
+          }
+        },
+        {
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "archives"
+        },
+        {
+          "as": "hugo",
+          "transition": "refuser",
+          "on": "archives",
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "notified": [
+              {
+                "to": "ines",
+                "template": "acces:acces-refuse"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:suivre-escalades"
+    },
+    {
+      "id": "acces:approbateur-mute",
+      "label": "Un chef sécurité muté hors du site Nord après l'ouverture du circuit garde la lecture de la demande, mais ne décide plus : son rôle réservé ne vaut plus",
+      "covers": [
+        "acces:roles.chef-securite-nord",
+        "acces:roles.superviseur"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "create": "acces:DemandeAcces",
+          "name": "groupe",
+          "with": {
+            "objet": "Révision du groupe électrogène",
+            "zone": "LOCAL_TECHNIQUE",
+            "dateAcces": "2027-01-27"
+          }
+        },
+        {
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "groupe",
+          "expect": {
+            "awaiting": [
+              "hugo"
+            ]
+          }
+        },
+        {
+          "label": "Nora rattache Hugo à l'antenne sécurité du site Sud",
+          "as": "nora",
+          "update": "agent-hugo",
+          "with": {
+            "structure": "ANT-SEC-S"
+          }
+        },
+        {
+          "as": "hugo",
+          "read": "groupe",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "cannot": [
+              "valider",
+              "refuser"
+            ]
+          }
+        },
+        {
+          "as": "hugo",
+          "transition": "valider",
+          "on": "groupe",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "hugo",
+          "transition": "refuser",
+          "on": "groupe",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:suivre-escalades"
+    },
+    {
+      "id": "acces:organigramme-de-sa-propre-structure",
+      "label": "L'administratrice ne contourne pas la garde de son propre rattachement : ni par l'identifiant de connexion d'une fiche, ni en renommant ou en déplaçant la structure dont elle dépend",
+      "covers": [
+        "acces:roles.superviseur"
+      ],
+      "steps": [
+        {
+          "label": "Nora ne change pas son propre matricule (identifiant de connexion)",
+          "as": "nora",
+          "update": "agent-nora",
+          "with": {
+            "matricule": "D001-ANCIEN"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Elle ne donne pas son matricule à la fiche d'une autre",
+          "as": "nora",
+          "update": "agent-ines",
+          "with": {
+            "matricule": "D001"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Elle ne renomme pas la direction générale, à laquelle elle est rattachée",
+          "as": "nora",
+          "update": {
+            "entity": "rh-socle:Structure",
+            "key": "DG"
+          },
+          "with": {
+            "code": "DG-ANCIENNE"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "label": "Elle déplace en revanche une antenne du site Nord sous le site Sud",
+          "as": "nora",
+          "update": "antenne-logistique-nord",
+          "with": {
+            "parent": "SITE-SUD"
+          }
+        },
+        {
+          "as": "lea",
+          "list": "acces:DemandeAcces",
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:suivre-escalades"
+    }
+  ]
+}

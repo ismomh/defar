@@ -1,0 +1,58 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "epreuve-cloisonnement",
+  "label": "Demandes d'accès aux locaux",
+  "description": "Application d'épreuve du cloisonnement par structure (projet fictif) : un formulaire de demande d'accès aux locaux réservé au site Nord par la condition de rattachement for. Les agents rattachés au site Nord ou à ses antennes demandent un accès ; le chef sécurité du site le valide ; le responsable du site, rattaché au site même, clôt les accès passés et règle le délai de prévenance. Les agents des autres sites n'ont pas le formulaire. Un second formulaire, de demande de matériel, est offert sur chaque site : les demandes et les équipements sont cloisonnés par structure (dataScope), et chaque demande est accordée par le gestionnaire des moyens de son site (portée { level }).",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "locale": { "language": "fr", "timezone": "Europe/Paris" },
+  "activations": { "organization": true },
+  "modules": {
+    "local": ["acces"],
+    "catalog": [
+      { "name": "rh-socle", "version": "^1.5" },
+      { "name": "business-lifecycle", "version": "^2.0" }
+    ]
+  },
+  "roles": {
+    "agent": {
+      "label": "Agent",
+      "description": "Tout agent ; seuls ceux du site Nord et de ses antennes ont le formulaire de demande d'accès ; tous demandent du matériel sur leur site.",
+      "includes": ["acces:demandeur-nord", "acces:demandeur-materiel"]
+    },
+    "chef-securite": {
+      "label": "Chef sécurité",
+      "description": "Chef sécurité d'un site ; seul celui du site Nord (ou d'une de ses antennes) valide les demandes d'accès.",
+      "includes": ["acces:chef-securite-nord"]
+    },
+    "responsable-site": {
+      "label": "Responsable de site",
+      "description": "Responsable d'un site ; seul celui qui est rattaché au site Nord même clôt les accès et règle le délai de prévenance ; suit les demandes de matériel de sa structure et de celles qui en dépendent.",
+      "includes": ["acces:responsable-nord", "acces:demandeur-nord", "acces:responsable-materiel"]
+    },
+    "administrateur": {
+      "label": "Administrateur",
+      "description": "Administre l'organigramme et le rattachement des agents ; voit toutes les demandes d'accès et de matériel.",
+      "includes": ["acces:superviseur", "rh-socle:administrateur", "acces:controleur-materiel"]
+    },
+    "gestionnaire-moyens": {
+      "label": "Gestionnaire des moyens",
+      "description": "Gestionnaire des moyens d'un site : accorde les demandes de matériel du site et tient ses équipements.",
+      "includes": ["acces:gestionnaire-materiel"]
+    },
+    "correspondant-moyens": {
+      "label": "Correspondant des moyens",
+      "description": "Suit les demandes de matériel des agents rattachés à sa structure même.",
+      "includes": ["acces:correspondant-materiel"]
+    }
+  },
+  "auth": {
+    "provider": "keycloak",
+    "user": { "entity": "rh-socle:Agent", "login": "matricule", "email": "email" }
+  },
+  "menu": [
+    { "group": "Accès aux locaux", "items": ["acces:mes-demandes", "acces:demandes-a-valider"] },
+    { "group": "Moyens", "items": ["acces:demandes-materiel", "acces:equipements"] },
+    { "group": "Administration", "items": ["rh-socle:agents", "rh-socle:structures"] }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "roles": {
+    "demandeur-nord": {
+      "label": "Demandeur du site Nord",
+      "for": { "structure": "SITE-NORD", "includeDescendants": true },
+      "features": ["demander-acces"],
+      "entities": { "DemandeAcces": "write" }
+    },
+    "chef-securite-nord": {
+      "label": "Chef sécurité du site Nord",
+      "for": { "structure": "SITE-NORD" },
+      "features": ["valider-acces"],
+      "entities": { "DemandeAcces": "read" }
+    },
+    "responsable-antenne": {
+      "label": "Responsable de l'antenne",
+      "for": { "structure": "ANT-SEC-N", "includeDescendants": false },
+      "features": ["valider-acces"]
+    }
+  }
+}

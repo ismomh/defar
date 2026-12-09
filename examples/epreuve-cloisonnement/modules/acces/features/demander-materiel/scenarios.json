@@ -1,0 +1,196 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demande-accordee-par-son-site",
+      "label": "Léa, d'une antenne du site Nord, demande du matériel ; le gestionnaire des moyens du site Nord, et lui seul, l'accorde ; la gestionnaire du site Sud ne voit pas la demande",
+      "covers": ["features.demander-materiel", "roles.demandeur-materiel", "roles.gestionnaire-materiel", "screens.materiel-detail"],
+      "steps": [
+        {
+          "label": "Léa saisit sa demande, avec ses lignes et un équipement d'une autre antenne du site Nord",
+          "as": "lea", "create": "DemandeMateriel", "name": "gants",
+          "with": {
+            "objet": "Gants et casques", "quantite": 2, "equipement": { "ref": "eq-projecteur" },
+            "lignes": [{ "designation": "Gants", "quantite": 4 }, { "designation": "Casques", "quantite": 2 }]
+          },
+          "expect": {
+            "values": { "statut": "BROUILLON", "demandeur": "N101", "equipement": { "ref": "eq-projecteur" } },
+            "can": ["update", "delete", "soumettre"],
+            "cannot": ["accorder", "refuser"]
+          }
+        },
+        {
+          "label": "Soumise, elle attend le gestionnaire des moyens du site Nord (portée { level: SITE }), pas celle du site Sud",
+          "as": "lea", "transition": "soumettre", "on": "gants",
+          "expect": {
+            "values": { "statut": "SOUMISE" },
+            "awaiting": ["yann"],
+            "notified": [{ "to": "yann", "template": "approval-requested" }]
+          }
+        },
+        { "as": "yann", "read": "gants", "expect": { "can": ["accorder", "refuser"], "cannot": ["update"] } },
+        {
+          "label": "Hors de sa portée, la demande n'existe pas pour la gestionnaire du site Sud",
+          "as": "zoe", "read": "gants", "expect": { "refused": "not-found" }
+        },
+        { "as": "zoe", "transition": "accorder", "on": "gants", "expect": { "refused": "not-found" } },
+        {
+          "label": "Le gestionnaire du site Nord accorde : Léa est prévenue",
+          "as": "yann", "transition": "accorder", "on": "gants",
+          "expect": { "values": { "statut": "ACCORDEE" }, "awaiting": [], "notified": [{ "to": "lea", "template": "materiel-accorde" }] }
+        }
+      ]
+    },
+    {
+      "id": "chaque-site-son-gestionnaire",
+      "label": "Le même formulaire, sur le site Sud : la demande de Paul attend la gestionnaire du site Sud ; son refus prévient la responsable du site Sud, pas ceux du site Nord",
+      "covers": ["roles.gestionnaire-materiel", "roles.responsable-materiel"],
+      "steps": [
+        {
+          "as": "paul", "create": "DemandeMateriel", "name": "lampes", "transition": "soumettre",
+          "with": { "objet": "Lampes frontales", "quantite": 3 },
+          "expect": { "values": { "statut": "SOUMISE", "demandeur": "S201" }, "awaiting": ["zoe"], "notified": [{ "to": "zoe", "template": "approval-requested" }] }
+        },
+        { "as": "yann", "read": "lampes", "expect": { "refused": "not-found" } },
+        {
+          "label": "La gestionnaire du site Sud refuse : le refus va aux responsables dont la portée couvre la demande (descendants du site Sud)",
+          "as": "zoe", "transition": "refuser", "on": "lampes",
+          "expect": { "values": { "statut": "REFUSEE" }, "awaiting": [], "notified": [{ "to": "rita", "template": "materiel-refuse" }] }
+        }
+      ]
+    },
+    {
+      "id": "refus-aux-responsables-de-la-structure",
+      "label": "Un refus sur une demande de l'antenne logistique du site Nord prévient la responsable du site (descendants) et le responsable rattaché à l'antenne même",
+      "covers": ["roles.responsable-materiel"],
+      "steps": [
+        { "as": "lea", "transition": "soumettre", "on": "dm-gants", "expect": { "awaiting": ["yann"] } },
+        {
+          "as": "yann", "transition": "refuser", "on": "dm-gants",
+          "expect": { "values": { "statut": "REFUSEE" }, "notified": [{ "to": "ines", "template": "materiel-refuse" }, { "to": "marc", "template": "materiel-refuse" }] }
+        }
+      ]
+    },
+    {
+      "id": "escalade-aux-responsables-de-la-structure",
+      "label": "Laissée cinq jours sans décision, une demande est escaladée par roleMembers aux seuls responsables dont la portée la couvre",
+      "covers": ["rules.responsablesDesMoyens"],
+      "steps": [
+        { "as": "lea", "transition": "soumettre", "on": "dm-gants", "expect": { "awaiting": ["yann"] } },
+        {
+          "wait": "P5D",
+          "expect": { "notified": [{ "to": "ines", "template": "approval-requested" }, { "to": "marc", "template": "approval-requested" }] }
+        },
+        { "as": "marc", "read": "dm-gants", "expect": { "awaiting": ["ines", "marc", "yann"], "can": ["accorder", "refuser"] } },
+        { "as": "marc", "transition": "accorder", "on": "dm-gants", "expect": { "values": { "statut": "ACCORDEE" }, "awaiting": [] } }
+      ]
+    },
+    {
+      "id": "portee-des-listes",
+      "label": "Chaque forme de portée sur la liste des demandes : { level: SITE }, descendants, structure, all, et le cumul d'un rôle transverse et d'un rôle restreint",
+      "covers": ["roles.responsable-materiel", "roles.correspondant-materiel", "roles.controleur-materiel", "screens.materiel-list"],
+      "steps": [
+        {
+          "label": "Léa ne voit que ses demandes (filtre du rôle), dans son site (portée)",
+          "as": "lea", "list": "DemandeMateriel", "expect": { "count": 1, "contains": ["dm-gants"] }
+        },
+        {
+          "label": "Le gestionnaire du site Nord, rattaché à une antenne, voit tout le site : le site même, son antenne et l'antenne cousine",
+          "as": "yann", "list": "DemandeMateriel",
+          "expect": { "count": 4, "contains": ["dm-gants", "dm-cartouches", "dm-lecteur", "dm-tableau"], "excludes": ["dm-lampes", "dm-cables"] }
+        },
+        { "as": "zoe", "list": "DemandeMateriel", "expect": { "count": 2, "contains": ["dm-lampes", "dm-cables"] } },
+        {
+          "label": "La responsable rattachée au site Nord même voit le site et ses antennes (descendants)",
+          "as": "ines", "list": "DemandeMateriel", "expect": { "count": 4, "excludes": ["dm-lampes", "dm-cables"] }
+        },
+        {
+          "label": "Le responsable rattaché à l'antenne logistique ne voit que son antenne : ni l'antenne cousine ni le site dont elle dépend",
+          "as": "marc", "list": "DemandeMateriel",
+          "expect": { "count": 2, "contains": ["dm-gants", "dm-cartouches"], "excludes": ["dm-lecteur", "dm-tableau"] }
+        },
+        {
+          "label": "Le correspondant rattaché au site Nord même ne voit que le site même, sans ses antennes (structure)",
+          "as": "theo", "list": "DemandeMateriel", "expect": { "count": 1, "contains": ["dm-tableau"], "excludes": ["dm-gants", "dm-lecteur"] }
+        },
+        { "as": "theo", "read": "dm-gants", "expect": { "refused": "not-found" } },
+        {
+          "label": "Rita cumule un rôle transverse (all) et un rôle restreint au site Sud : elle voit tout",
+          "as": "rita", "list": "DemandeMateriel", "expect": { "count": 6 }
+        },
+        { "as": "nora", "list": "DemandeMateriel", "expect": { "count": 6 } },
+        { "as": "ulysse", "list": "DemandeMateriel", "expect": { "count": 0 } },
+        {
+          "label": "La recherche ne sort que des demandes visibles",
+          "as": "yann", "list": "DemandeMateriel", "screen": "materiel-list", "search": "câbles", "expect": { "count": 0 }
+        },
+        { "as": "rita", "list": "DemandeMateriel", "screen": "materiel-list", "search": "câbles", "expect": { "count": 1, "contains": ["dm-cables"] } }
+      ]
+    },
+    {
+      "id": "equipement-hors-portee",
+      "label": "Une demande ne désigne qu'un équipement visible : celui d'un autre site est refusé comme un équipement qui n'existe pas, à l'écriture comme à la validation à blanc, sur une relation vers un comme sur une relation vers plusieurs",
+      "covers": ["roles.demandeur-materiel", "screens.materiel-assistant"],
+      "steps": [
+        {
+          "as": "lea", "create": "DemandeMateriel",
+          "with": { "objet": "Groupe de secours", "quantite": 1, "equipement": { "ref": "eq-groupe" } },
+          "expect": { "refused": "reference" }
+        },
+        {
+          "label": "À blanc, à l'étape « Besoin » de l'assistant : même refus",
+          "as": "lea", "validate": { "screen": "materiel-assistant", "step": 1 },
+          "with": { "objet": "Groupe de secours", "quantite": 1, "equipement": { "ref": "eq-groupe" } },
+          "expect": { "errors": [{ "path": "equipement", "code": "reference", "step": 1 }] }
+        },
+        {
+          "as": "lea", "validate": { "screen": "materiel-assistant", "step": 1 },
+          "with": { "objet": "Vidéoprojecteur de secours", "quantite": 1, "equipement": { "ref": "eq-projecteur" } },
+          "expect": { "errors": [] }
+        },
+        {
+          "as": "lea", "update": "dm-gants", "with": { "equipementsConcernes": [{ "ref": "eq-perceuse" }, { "ref": "eq-radio" }] },
+          "expect": { "refused": "reference" }
+        },
+        {
+          "as": "lea", "update": "dm-gants", "with": { "equipementsConcernes": [{ "ref": "eq-perceuse" }, { "ref": "eq-escabeau" }] },
+          "expect": { "values": { "equipementsConcernes": [{ "ref": "eq-perceuse" }, { "ref": "eq-escabeau" }] } }
+        }
+      ]
+    },
+    {
+      "id": "site-sans-gestionnaire",
+      "label": "Sur un site sans gestionnaire des moyens, la demande attend sans approbateur (onNoApprover: block) ; une gestionnaire mutée sur ce site la reçoit au passage suivant",
+      "covers": ["roles.gestionnaire-materiel"],
+      "steps": [
+        {
+          "as": "ulysse", "create": "DemandeMateriel", "name": "diable", "transition": "soumettre",
+          "with": { "objet": "Diable de manutention", "quantite": 1, "equipement": { "ref": "eq-chariot" } },
+          "expect": { "values": { "statut": "SOUMISE", "demandeur": "E301" }, "awaiting": [], "notified": [] }
+        },
+        {
+          "label": "Nora mute la gestionnaire du site Sud au site Est",
+          "as": "nora", "update": { "entity": "rh-socle:Agent", "key": "S204" }, "with": { "structure": "SITE-EST" },
+          "expect": { "values": { "structure": "SITE-EST" } }
+        },
+        { "wait": "PT1H", "expect": { "notified": [{ "to": "zoe", "template": "approval-requested" }] } },
+        { "as": "zoe", "read": "diable", "expect": { "awaiting": ["zoe"], "can": ["accorder", "refuser"] } },
+        { "as": "zoe", "read": "dm-lampes", "expect": { "refused": "not-found" } },
+        { "as": "zoe", "transition": "accorder", "on": "diable", "expect": { "values": { "statut": "ACCORDEE" } } }
+      ]
+    },
+    {
+      "id": "historique-suit-le-demandeur",
+      "label": "Cloisonnée par la structure du demandeur, une demande suit l'agent muté : le gestionnaire de l'ancien site la perd, celle du nouveau la voit",
+      "covers": ["roles.gestionnaire-materiel"],
+      "steps": [
+        { "as": "yann", "read": "dm-cartouches", "expect": { "values": { "statut": "ACCORDEE" } } },
+        { "as": "zoe", "read": "dm-cartouches", "expect": { "refused": "not-found" } },
+        { "as": "nora", "update": { "entity": "rh-socle:Agent", "key": "N104" }, "with": { "structure": "ANT-SEC-S" } },
+        { "as": "yann", "read": "dm-cartouches", "expect": { "refused": "not-found" } },
+        { "as": "zoe", "read": "dm-cartouches", "expect": { "values": { "statut": "ACCORDEE" } } },
+        { "as": "zoe", "list": "DemandeMateriel", "expect": { "count": 3, "contains": ["dm-cartouches"] } }
+      ]
+    }
+  ]
+}

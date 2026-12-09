@@ -15,6 +15,8 @@ import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
 import { CAPACITES_D_EXECUTION, motifsRefuses } from '../primitives.js';
 import * as parametres from './parametres.js';
+import * as organisation from './organisation.js';
+import { dansLaPortee } from '../portee.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const A_UN = new Set(['manyToOne', 'oneToOne']);
@@ -29,7 +31,7 @@ const RUBRIQUES_1 = ['format', 'app', 'modules', 'roles', 'menu', 'enums', 'enti
   'workflows', 'events', 'subscriptions', 'notifications', 'elements', 'seed', 'toImplement'];
 const RUBRIQUES = {
   'defar-modele/1': new Set(RUBRIQUES_1),
-  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'timers', 'services', 'settings']),
+  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'organization', 'timers', 'services', 'settings']),
 };
 
 /**
@@ -49,6 +51,20 @@ export function controlerModele(modele) {
     const manquantes = modele.capabilities.filter((c) => !CAPACITES_D_EXECUTION.includes(c));
     if (manquantes.length) throw new Error(`le moteur de référence ne sait pas exécuter ${manquantes.join(', ')} : capacité${manquantes.length > 1 ? 's' : ''} requise${manquantes.length > 1 ? 's' : ''} par le modèle`);
   }
+  // Organisation et rôles réservés à une structure (docs/conception-cloisonnement.md, décision 11) : refusés
+  // sans la capacité organization/1, y compris dans un modèle /1 (où une notion inconnue serait sinon ignorée).
+  const avecOrganisation = (modele.capabilities ?? []).includes('organization/1');
+  const reserves = Object.entries(modele.moduleRoles ?? {}).filter(([, r]) => r?.for !== undefined).map(([ref]) => ref);
+  if (!avecOrganisation && reserves.length) throw new Error(`rôle${reserves.length > 1 ? 's' : ''} réservé${reserves.length > 1 ? 's' : ''} à une structure (for) sans la capacité organization/1 : ${reserves.join(', ')}`);
+  if (!avecOrganisation && modele.organization !== undefined) throw new Error('rubrique organization sans la capacité organization/1');
+  if (avecOrganisation && !modele.organization) throw new Error('la capacité organization/1 est requise, mais le modèle ne porte pas la rubrique organization');
+  // Cloisonnement des données (décision 11) : dataScope et scope refusés sans dataScope/1, qui requiert organization/1.
+  const avecCloisonnement = (modele.capabilities ?? []).includes('dataScope/1');
+  const cloisonnees = Object.entries(modele.entities ?? {}).filter(([, e]) => e?.behaviors?.dataScope !== undefined).map(([ref]) => ref);
+  const portees = Object.entries(modele.moduleRoles ?? {}).filter(([, r]) => r?.scope !== undefined).map(([ref]) => ref);
+  if (!avecCloisonnement && cloisonnees.length) throw new Error(`entité${cloisonnees.length > 1 ? 's' : ''} cloisonnée${cloisonnees.length > 1 ? 's' : ''} (dataScope) sans la capacité dataScope/1 : ${cloisonnees.join(', ')}`);
+  if (!avecCloisonnement && portees.length) throw new Error(`rôle${portees.length > 1 ? 's' : ''} avec une portée (scope) sans la capacité dataScope/1 : ${portees.join(', ')}`);
+  if (avecCloisonnement && !avecOrganisation) throw new Error('la capacité dataScope/1 requiert organization/1');
   const refuses = motifsRefuses(modele.services);
   if (refuses.length) throw new Error(`motif hors du sous-ensemble sans retour arrière : ${refuses.join(' ; ')}`);
 }
@@ -72,6 +88,21 @@ function chiffresEntiers(v) {
 function decimalesDe(v) {
   const [mantisse, exposant = '0'] = Math.abs(v).toString().split('e');
   return Math.max(0, (mantisse.split('.')[1]?.length ?? 0) - Number(exposant));
+}
+
+/** Règles appelées par une expression ({ "rule": … }), sans doublon. */
+function reglesAppelees(expr, vues = new Set()) {
+  if (Array.isArray(expr)) expr.forEach((e) => reglesAppelees(e, vues));
+  else if (estObjet(expr)) {
+    for (const [op, args] of Object.entries(expr)) {
+      if (op === 'rule') {
+        const [ref, params] = Array.isArray(args) ? args : [args];
+        if (typeof ref === 'string') vues.add(ref);
+        reglesAppelees(params, vues);
+      } else reglesAppelees(args, vues);
+    }
+  }
+  return vues;
 }
 
 /** Variables (premier segment) lues par une expression ; TOUT si elle appelle une règle. */
@@ -115,6 +146,10 @@ export class Moteur {
     this.profondeur = 0; // profondeur de ce qu'émet la réaction en cours (0 hors réaction)
     this.simulations = structuredClone(essai?.services ?? {}); // réponses simulées des services (essai)
     this.SYSTEME = SYSTEME;
+    // Rôles de module réservés à une structure (for), filtrés à chaque requête (organisation.js).
+    this.rolesReserves = organisation.rolesReserves(modele);
+    // Entités cloisonnées (dataScope, capacité dataScope/1) : sans elles, rien du cloisonnement des données ne joue.
+    this.avecCloisonnement = Object.values(modele.entities ?? {}).some((e) => e.behaviors?.dataScope);
     this.definirAnnuaire(essai?.personas ?? {});
 
     // Index du modèle.
@@ -170,7 +205,11 @@ export class Moteur {
     for (const [id, p] of Object.entries(personas ?? {})) this.inscrire({ id, login: p.login ?? id, label: p.label ?? id, appRoles: p.roles ?? [] });
   }
 
-  /** Inscrit (ou met à jour) un utilisateur : en production, à chaque connexion ; à l'essai, les personas. */
+  /**
+   * Inscrit (ou met à jour) un utilisateur : en production, à chaque connexion ; à l'essai, les personas.
+   * roles : tous les rôles de module inclus par ses rôles applicatifs, y compris ceux réservés à une structure,
+   * que session() et membresDuRole filtrent à chaque appel.
+   */
   inscrire({ id, login, label, appRoles }) {
     const roles = new Set();
     for (const r of appRoles) for (const inclus of this.modele.roles[r]?.includes ?? []) roles.add(inclus);
@@ -179,16 +218,119 @@ export class Moteur {
     return u;
   }
 
-  /** Session d'un utilisateur désigné par son identifiant de persona ou son identifiant de connexion. */
+  /**
+   * Session d'un utilisateur désigné par son identifiant de persona ou son identifiant de connexion,
+   * construite à chaque requête : ses rôles de module réservés à une structure (for) n'y figurent que s'il y
+   * est rattaché au moment de l'appel (docs/conception-cloisonnement.md, décision 8).
+   */
   session(identifiant) {
     const u = this.annuaire.get(identifiant) ?? [...this.annuaire.values()].find((x) => x.id === identifiant);
     if (!u) refuser(401, 'unauthenticated', `utilisateur inconnu : ${identifiant}`);
-    return u;
+    if (!this.rolesReserves.size || !u.roles.some((r) => this.rolesReserves.has(r))) return u;
+    const vaut = organisation.filtreDesRoles(this);
+    return { ...u, roles: u.roles.filter((r) => vaut(u.login, r)) };
   }
 
-  /** Identifiants de connexion des utilisateurs qui ont un rôle de module. */
-  membresDuRole(role) {
-    return [...this.annuaire.values()].filter((u) => u.roles.includes(role)).map((u) => u.login).sort();
+  /**
+   * Identifiants de connexion des utilisateurs qui ont un rôle de module (pour qui il vaut, s'il est réservé à une
+   * structure). reference : { ref, enr } de l'enregistrement de référence d'une désignation (décision 9c) ; si son
+   * entité est cloisonnée, seuls restent les porteurs dont la portée du rôle couvre sa structure.
+   */
+  membresDuRole(role, reference = null) {
+    const vaut = this.rolesReserves.has(role) ? organisation.filtreDesRoles(this) : () => true;
+    let membres = [...this.annuaire.values()].filter((u) => u.roles.includes(role) && vaut(u.login, role));
+    if (reference?.ref && reference.enr && organisation.cheminDe(this.modele, reference.ref)) {
+      const structure = organisation.structureDeLEnregistrement(this, reference.ref, reference.enr);
+      const cache = new Map();
+      membres = membres.filter((u) => dansLaPortee(this.ensembleDuRole({ login: u.login }, role, cache), structure));
+    }
+    return membres.map((u) => u.login).sort();
+  }
+
+  /**
+   * Ensemble de la portée d'un rôle pour la personne d'une session (organisation.js) : méthode, comme
+   * garderOrganisation, pour que les tests de la chaîne la faussent.
+   */
+  ensembleDuRole(session, role, cache = null) {
+    return organisation.ensembleDuRole(this, role, session.login ?? null, cache);
+  }
+
+  /** La portée du rôle, pour la personne de la session, couvre-t-elle l'enregistrement (vrai si l'entité n'est pas cloisonnée) ? */
+  couvre(session, role, ref, enr, cache = null) {
+    if (!organisation.cheminDe(this.modele, ref)) return true;
+    return dansLaPortee(this.ensembleDuRole(session, role, cache), organisation.structureDeLEnregistrement(this, ref, enr));
+  }
+
+  /**
+   * Cible d'une relation visible pour la session (décision 9, a et d) : si la session a un rôle sur l'entité
+   * cible, la cible doit lui être visible (acces) ; sinon, sa structure doit être dans la portée d'un des rôles
+   * donnés (ceux qui écrivent la source, ou qui la lisent). Toujours vrai pour une cible non cloisonnée.
+   */
+  cibleVisible(session, refCible, cible, rolesSource) {
+    if (session.systeme || !organisation.cheminDe(this.modele, refCible)) return true;
+    if (this.rolesSur(session, refCible).length) return this.acces(session, refCible, cible).visible;
+    const structure = organisation.structureDeLEnregistrement(this, refCible, cible);
+    const cache = new Map();
+    return rolesSource.some(({ role }) => dansLaPortee(this.ensembleDuRole(session, role, cache), structure));
+  }
+
+  /**
+   * Règle de filtre demandée par le client (?rule=) : refus 400 si une règle à expression qu'elle appelle, de
+   * proche en proche, lit au-delà d'une relation vers une entité cloisonnée (décision 9b).
+   */
+  controlerRegleCloisonnee(ref, refListee, vues = new Set()) {
+    const r = this.modele.rules[ref];
+    if (!r || vues.has(ref)) return;
+    vues.add(ref);
+    if (r.kind === 'expr') {
+      const traverse = [...cheminsDe(r.expr)].find((c) => this.traverseCloisonnement(refListee, c));
+      if (traverse) mauvaiseRequete(`filtre : la règle « ${ref} » lit « ${traverse} », au-delà d'une relation vers une entité cloisonnée`);
+      for (const appel of reglesAppelees(r.expr)) this.controlerRegleCloisonnee(appel, refListee, vues);
+    }
+    if (r.kind === 'call') this.controlerRegleCloisonnee(r.rule, refListee, vues);
+  }
+
+  /**
+   * Une cible nouvelle d'une relation écrite par la session est-elle admise (décision 9a) ? Visible d'elle
+   * (cibleVisible), avec pour rôles de la source ceux qui écrivent l'entité source, ou la racine de sa
+   * composition pour un enfant (que le moteur écrit au nom du système).
+   */
+  cibleAdmise(session, refSource, refCible, cible) {
+    if (session.systeme || !organisation.cheminDe(this.modele, refCible)) return true;
+    const racine = organisation.racineDeComposition(this.modele, refSource);
+    const ecrivains = this.rolesSur(session, racine).filter((r) => r.droits.create || r.droits.update);
+    return this.cibleVisible(session, refCible, cible, ecrivains);
+  }
+
+  /** Le chemin (« demande.motif ») traverse-t-il une relation vers une entité cloisonnée (décision 9b) ? */
+  traverseCloisonnement(ref, chemin) {
+    const segments = String(chemin).split('.');
+    let e = this.modele.entities[ref];
+    for (let i = 0; i < segments.length - 1; i++) {
+      const m = e?.members[segments[i]];
+      if (!m || m.kind !== 'relation') return false;
+      if (organisation.cheminDe(this.modele, m.target)) return true;
+      e = this.modele.entities[m.target];
+    }
+    return false;
+  }
+
+  /** Garde de l'écriture de l'organisation (décision 5, organisation.js) : méthode, pour que les tests de la chaîne la faussent. */
+  garderOrganisation(session, ref, operation, avant, apres, roles) {
+    organisation.garderEcriture(this, session, ref, operation, avant, apres, roles);
+  }
+
+  /**
+   * Rôles de module qui font décider un approbateur désigné par rôle (workflow.js, attend) : ceux de la session
+   * de la requête, for appliqué. Méthode, comme garderOrganisation, pour que les tests de la chaîne la faussent.
+   */
+  rolesPourDecider(session) {
+    return session.roles ?? [];
+  }
+
+  /** La structure, avec son parent, dépendrait-elle d'elle-même ? (organisation.js ; méthode, comme garderOrganisation) */
+  formeUneBoucle(apres) {
+    return organisation.formeUneBoucle(this, apres);
   }
 
   /** Enregistrement de l'entité des utilisateurs lié à un identifiant de connexion, ou null. */
@@ -372,7 +514,9 @@ export class Moteur {
       if (ref === 'currentUser') return this.satisfait(this.filtreDeRegle(ref, params, session), donnees, session);
       if (ref === 'roleMembers') {
         // L'enregistrement de chaque membre, à défaut son identifiant de connexion.
-        return this.membresDuRole(params.role).map((login) => this.vue(this.modele.app.auth?.user?.entity, this.enregistrementUtilisateur(login)) ?? login);
+        // Désignation réduite par la portée (décision 9c) : la vue de l'appel porte son entité.
+        const reference = donnees && donnees[ENTITE] ? { ref: donnees[ENTITE], enr: donnees } : null;
+        return this.membresDuRole(params.role, reference).map((login) => this.vue(this.modele.app.auth?.user?.entity, this.enregistrementUtilisateur(login)) ?? login);
       }
       throw new Error(`règle de la plateforme inconnue : ${ref}`);
     }
@@ -444,7 +588,7 @@ export class Moteur {
    * (validation, approbateurs…), ne donne pas de prédicat et est refusée (400), avant toute évaluation
    * (docs/expressions.md, « Traduction en requête »).
    */
-  controlerReglesDuFiltre(filtre) {
+  controlerReglesDuFiltre(filtre, refListee = null) {
     const vues = new Set();
     const regle = (ref, profondeur, params) => {
       if (typeof ref !== 'string' || profondeur > 20) return;
@@ -456,7 +600,12 @@ export class Moteur {
       if (r.kind === 'toImplement' && r.usage !== 'filter') {
         mauvaiseRequete(`filtre : la règle « ${ref} » est à implémenter et n'est pas un filtre : elle ne peut pas servir dans le filtre d'une liste`);
       }
-      if (r.kind === 'expr') visiter(r.expr, profondeur + 1);
+      if (r.kind === 'expr') {
+        // Cloisonnement (décision 9b) : une règle dont l'expression traverse une relation vers une entité cloisonnée.
+        const traverse = refListee ? [...cheminsDe(r.expr)].find((c) => this.traverseCloisonnement(refListee, c)) : undefined;
+        if (traverse) mauvaiseRequete(`filtre : la règle « ${ref} » lit « ${traverse} », au-delà d'une relation vers une entité cloisonnée`);
+        visiter(r.expr, profondeur + 1);
+      }
       if (r.kind === 'call') regle(r.rule, profondeur + 1, r.with);
     };
     const visiter = (e, profondeur) => {
@@ -529,7 +678,14 @@ export class Moteur {
   acces(session, ref, enr, cache = null) {
     if (session.systeme) return { visible: true, update: true, delete: true, niveau: () => 'write', roles: [] };
     const vue = this.vue(ref, enr, session);
+    // Cloisonnement (décision 1) : la portée de chaque rôle se compose par un « et » avec son filtre.
+    const cloisonnee = Boolean(organisation.cheminDe(this.modele, ref));
+    let structure;
     const roles = this.rolesSur(session, ref).filter(({ role, droits }) => {
+      if (cloisonnee) {
+        if (structure === undefined) structure = organisation.structureDeLEnregistrement(this, ref, enr);
+        if (!dansLaPortee(this.ensembleDuRole(session, role, cache), structure)) return false;
+      }
       let filtre;
       if (cache?.has(role)) filtre = cache.get(role);
       else { filtre = this.filtreDuRole(droits.filter, session); cache?.set(role, filtre); }
@@ -582,6 +738,8 @@ export class Moteur {
       const refus = { chemin: segments.slice(0, i + 1).join('.'), membre: nom, entite: e.name };
       if (!m || m.hidden) return { ...refus, inconnu: true };
       if (session.systeme) continue;
+      // Au-delà d'une relation vers une entité cloisonnée, rien ne se lit (décision 9b).
+      if (organisation.cheminDe(this.modele, cible)) return { ...refus, inconnu: false };
       const roles = this.rolesSur(session, cible);
       const lit = ({ droits }) => NIVEAUX[droits.attributes?.[nom] ?? droits.access] > 0;
       const lisible = roles.length ? (partout ? roles.every(lit) : roles.some(lit)) : m.kind === 'relation' || e.display === nom;
@@ -699,7 +857,7 @@ export class Moteur {
    * domaine et règles de validation de l'entité. Un contrôle n'est évalué qu'à la création ou quand un
    * membre qu'il cite a changé ; une règle à implémenter l'est toujours.
    */
-  valider(ref, avant, apres, session = SYSTEME, { ecrites = [] } = {}) {
+  valider(ref, avant, apres, session = SYSTEME, { ecrites = [], auteur = null } = {}) {
     const e = this.modele.entities[ref];
     // Ont changé : les membres enregistrés qui diffèrent, et les compositions reçues avec la modification.
     const change = new Set([...this.changements(ref, avant, apres), ...ecrites]);
@@ -727,9 +885,11 @@ export class Moteur {
       if (vide(v)) continue;
       if (m.kind === 'relation') {
         if (m.composition) continue;
+        // Une cible nouvelle doit être visible de qui écrit (décision 9a) : sinon, même refus qu'une cible inexistante.
+        const deja = new Set([].concat(avant?.[nom] ?? []));
         for (const id of Array.isArray(v) ? v : [v]) {
           const cible = this.magasin.lire(m.target, id);
-          if (!cible || cible._deleted) refus(nom, 'reference', `${L} : l'enregistrement désigné n'existe pas`);
+          if (!cible || cible._deleted || (!deja.has(id) && !this.cibleAdmise(auteur ?? session, ref, m.target, cible))) refus(nom, 'reference', `${L} : l'enregistrement désigné n'existe pas`);
         }
         continue;
       }
@@ -748,6 +908,12 @@ export class Moteur {
       if (m.max !== undefined && compare('>', v, m.type === 'datetime' ? isoDe(lireInstant(m.max, this.fuseau)) : m.max)) refus(nom, 'max', `${L} doit être au plus ${m.max}`);
       if (m.notInPast && compare('<', v, m.type === 'date' ? this.aujourdhui() : this.instant())) refus(nom, 'notInPast', `${L} ne peut pas être dans le passé`);
       if (m.unique && autres().some((x) => x[nom] === v)) refus(nom, 'unique', `${L} : la valeur « ${v} » est déjà utilisée`);
+    }
+
+    // Organisation (décision 5) : une structure ne dépend pas d'elle-même, de proche en proche.
+    const o = this.modele.organization;
+    if (o && ref === o.entity && touche([o.parent]) && !vide(apres[o.parent]) && this.formeUneBoucle(apres)) {
+      refus(o.parent, 'cycle', `« ${e.members[o.parent].label} » : ${this.affichage(ref, apres)} dépendrait d'elle-même`);
     }
 
     e.constraints.forEach((c) => {
@@ -795,6 +961,11 @@ export class Moteur {
   /** Valeur par défaut d'un membre à la création, ou undefined. */
   defaut(ref, nom, m, brouillon, session) {
     if (m.state) return this.workflowsDe.get(ref)?.find((w) => w.stateField === nom)?.initial ?? m.default;
+    // Cloisonnement par une relation directe (section 5) : à la création, la structure de l'utilisateur.
+    const chemin = organisation.cheminDe(this.modele, ref);
+    if (m.default === undefined && chemin?.length === 1 && chemin[0] === nom && session && !session.systeme) {
+      return organisation.rattachementDe(this, session.login) ?? undefined;
+    }
     if (m.default === undefined) return m.type === 'boolean' && m.required ? false : undefined;
     if (!estObjet(m.default) || m.default.expr === undefined) return m.default;
     const valeur = this.evaluer(m.default.expr, brouillon, session);
@@ -848,12 +1019,13 @@ export class Moteur {
         brouillon[nom] = enr[nom];
       }
       for (const nom of [...Object.keys(valeurs), ...malformes]) if (e.members[nom].kind === 'attribute' && e.members[nom].computed && !options.interne) interdit(`« ${e.members[nom].label} » est calculé`, 'attribute-not-writable');
+      this.garderOrganisation(session, ref, 'create', null, enr, createurs);
       this.auditer(enr, session, true);
       this.magasin.inserer(ref, enr);
       const erreursEnfants = this.ecrireCompositions(session, ref, enr, enfants, options);
       if (options.sansControle) return enr;
       // Toutes les erreurs ensemble : celles du parent (jugé avec ses enfants tels qu'ils ont été reçus), puis celles des enfants.
-      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, null, enr, session)), ...erreursEnfants];
+      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, null, enr, session, { auteur: options.auteur ?? null })), ...erreursEnfants];
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme) {
         const acces = this.acces(session, ref, enr);
@@ -907,6 +1079,8 @@ export class Moteur {
   ecrireCompositions(session, ref, parent, enfants, options = {}) {
     const e = this.modele.entities[ref];
     const erreurs = [];
+    // Qui écrit vraiment les enfants (le moteur les écrit au nom du système) : pour juger les cibles de leurs relations (décision 9a).
+    const auteur = options.auteur ?? (session.systeme ? null : session);
     for (const [nom, liste] of Object.entries(enfants ?? {})) {
       const m = e.members[nom];
       const existants = new Map(this.lies(ref, parent, nom, m).map((x) => [x.id, x]));
@@ -915,10 +1089,10 @@ export class Moteur {
         const { id, [m.inverse]: _lien, ...valeurs } = enfant;
         try {
           if (id && existants.has(id)) {
-            this.modifier(SYSTEME, m.target, id, valeurs, { interne: true });
+            this.modifier(SYSTEME, m.target, id, valeurs, { interne: true, auteur });
             existants.delete(id);
           } else {
-            this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, technique: true, sansControle: options.sansControle });
+            this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, technique: true, sansControle: options.sansControle, auteur });
           }
         } catch (erreur) {
           if (!(erreur instanceof Probleme) || erreur.code !== 'validation') throw erreur;
@@ -967,18 +1141,26 @@ export class Moteur {
           if (options.interne) continue;
           interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
         }
-        if (JSON.stringify(v) === JSON.stringify(avant[nom] ?? null)) continue;
+        // Plusieurs-plusieurs vers une entité cloisonnée (décision 9d) : les cibles que la session ne voit pas, qu'elle
+        // n'a donc pas reçues, restent liées.
+        let v2 = v;
+        if (m.kind === 'relation' && m.relation === 'manyToMany' && Array.isArray(v) && !session.systeme && organisation.cheminDe(this.modele, m.target)) {
+          const cachees = (avant[nom] ?? []).filter((x) => { const c = this.magasin.lire(m.target, x); return c && !c._deleted && !this.cibleVisible(session, m.target, c, acces.roles); });
+          v2 = [...new Set([...v, ...cachees])];
+        }
+        if (JSON.stringify(v2) === JSON.stringify(avant[nom] ?? null)) continue;
         if (!options.interne && (m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write')) {
           interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
         }
         if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) mauvaiseRequete(`« ${nom} » se renseigne depuis ${m.target}`);
-        apres[nom] = v;
+        apres[nom] = v2;
       }
+      this.garderOrganisation(session, ref, 'update', avant, apres, acces.roles.filter((r) => r.droits.update));
       apres._version = avant._version + 1;
       this.auditer(apres, session, false);
       this.magasin.remplacer(ref, apres);
-      const erreursEnfants = this.ecrireCompositions(session, ref, apres, enfants);
-      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, avant, apres, session, { ecrites: Object.keys(enfants) })), ...erreursEnfants];
+      const erreursEnfants = this.ecrireCompositions(session, ref, apres, enfants, { auteur: options.auteur ?? null });
+      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, avant, apres, session, { ecrites: Object.keys(enfants), auteur: options.auteur ?? null })), ...erreursEnfants];
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme && !this.acces(session, ref, apres).update) interdit('cet enregistrement sortirait de votre périmètre');
       faits.cycleDeVie(this, ref, 'updated', avant, apres);
@@ -998,6 +1180,7 @@ export class Moteur {
       const acces = this.acces(session, ref, enr);
       if (!acces.visible) introuvable();
       if (!acces.delete) interdit(`vous ne pouvez pas supprimer ${this.affichage(ref, enr)}`);
+      this.garderOrganisation(session, ref, 'delete', enr, null, acces.roles.filter((r) => r.droits.delete));
       if (!session.systeme && !flux.modifiable(this, ref, enr)) refuser(409, 'not-editable', `« ${this.affichage(ref, enr)} » ne se supprime plus dans son état actuel`);
       // Un enregistrement désigné par d'autres ne se supprime pas (hors de ses propres compositions).
       if (!options.cascade) {
@@ -1081,7 +1264,8 @@ export class Moteur {
       } else if (m.composition) {
         sortie[nom] = this.lies(ref, enr, nom, m).map((x) => this.presenter(session, m.target, x, acces, { enfant: true }));
       } else if (m.relation === 'manyToMany' && this.porteLaRelation(ref, nom, m)) {
-        sortie[nom] = this.lies(ref, enr, nom, m).map((x) => lien(m.target, x));
+        // Cibles visibles seulement (décision 9d) : la portée des rôles qui donnent accès à l'enregistrement.
+        sortie[nom] = this.lies(ref, enr, nom, m).filter((x) => this.cibleVisible(session, m.target, x, acces.roles ?? [])).map((x) => lien(m.target, x));
       }
     }
     // Chemins demandés à travers les relations (fields=salle.nom) : ajoutés dans l'objet de la relation.
@@ -1131,6 +1315,8 @@ export class Moteur {
     const e = this.entite(ref);
     if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
     let { sort = [], rule = null } = params;
+    // Règle d'un filtre du client (décision 9b) : refusée si son expression traverse une relation vers une entité cloisonnée.
+    if (rule && this.avecCloisonnement) this.controlerRegleCloisonnee(rule, ref);
     let recherche = null;
     if (params.screen) {
       const tableau = this.tableauDe(session, params.screen, ref);
@@ -1162,7 +1348,7 @@ export class Moteur {
       }
       const hors = operateursNonTraduisibles(params.filter);
       if (hors.length) mauvaiseRequete(`filtre : « ${hors[0].op} » ne peut pas servir dans le filtre d'une liste (docs/expressions.md)`);
-      this.controlerReglesDuFiltre(params.filter);
+      this.controlerReglesDuFiltre(params.filter, ref);
       try {
         lignes = lignes.filter((l) => estVrai(this.evaluer(params.filter, l.vue, session)));
       } catch (erreur) {
@@ -1174,7 +1360,8 @@ export class Moteur {
       const texte = String(params.q).toLowerCase();
       const ou = recherche ?? [e.display, ...Object.entries(e.members).filter(([, m]) => m.kind === 'attribute' && m.type === 'text' && !m.computed).map(([n]) => n)].filter(Boolean);
       const lireChemin = (v, chemin) => chemin.split('.').reduce((x, s) => x?.[s] ?? null, v);
-      lignes = lignes.filter((l) => [...new Set(ou)].some((c) => l.acces.niveau(c.split('.')[0]) !== 'none' && String(lireChemin(l.vue, c) ?? '').toLowerCase().includes(texte)));
+      // Un chemin qui traverse une relation vers une entité cloisonnée ne sert pas la recherche (décision 9b).
+      lignes = lignes.filter((l) => [...new Set(ou)].some((c) => l.acces.niveau(c.split('.')[0]) !== 'none' && !this.traverseCloisonnement(ref, c) && String(lireChemin(l.vue, c) ?? '').toLowerCase().includes(texte)));
     }
     for (const t of sort) {
       const premier = t.replace(/^-/, '').split('.')[0];

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "acces-valide": {
+      "label": "Accès validé",
+      "entity": "DemandeAcces",
+      "subject": "Votre demande d'accès du {{dateAcces}} est validée",
+      "body": "{{objet}}",
+      "screen": "demande-detail"
+    },
+    "acces-refuse": {
+      "label": "Accès refusé",
+      "entity": "DemandeAcces",
+      "subject": "Une demande d'accès du {{dateAcces}} est refusée",
+      "body": "{{objet}}",
+      "screen": "demande-detail"
+    },
+    "materiel-accorde": {
+      "label": "Matériel accordé",
+      "entity": "DemandeMateriel",
+      "subject": "Votre demande de matériel est accordée",
+      "body": "{{objet}}",
+      "screen": "materiel-detail"
+    },
+    "materiel-refuse": {
+      "label": "Matériel refusé",
+      "entity": "DemandeMateriel",
+      "subject": "Une demande de matériel de votre structure est refusée",
+      "body": "{{objet}}",
+      "screen": "materiel-detail"
+    }
+  }
+}

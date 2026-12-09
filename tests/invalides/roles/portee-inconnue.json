@@ -1,0 +1,9 @@
+{
+  "roles": {
+    "responsable-materiel": {
+      "label": "Responsable des moyens",
+      "scope": "site",
+      "entities": { "DemandeMateriel": "read" }
+    }
+  }
+}

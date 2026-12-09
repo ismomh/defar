@@ -1,0 +1,111 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "ZoneAcces": {
+      "label": "Zone d'accès",
+      "values": [
+        { "code": "LOCAL_TECHNIQUE", "label": "Local technique" },
+        { "code": "SALLE_SERVEURS", "label": "Salle des serveurs" },
+        { "code": "ENTREPOT", "label": "Entrepôt" }
+      ]
+    },
+    "StatutDemandeAcces": {
+      "label": "Statut d'une demande d'accès",
+      "values": [
+        { "code": "BROUILLON", "label": "Brouillon" },
+        { "code": "SOUMISE", "label": "Soumise" },
+        { "code": "VALIDEE", "label": "Validée" },
+        { "code": "REFUSEE", "label": "Refusée" },
+        { "code": "CLOSE", "label": "Close" }
+      ]
+    },
+    "StatutDemandeMateriel": {
+      "label": "Statut d'une demande de matériel",
+      "values": [
+        { "code": "BROUILLON", "label": "Brouillon" },
+        { "code": "SOUMISE", "label": "Soumise" },
+        { "code": "ACCORDEE", "label": "Accordée" },
+        { "code": "REFUSEE", "label": "Refusée" }
+      ]
+    },
+    "StatutEquipement": {
+      "label": "Statut d'un équipement",
+      "values": [
+        { "code": "EN_SERVICE", "label": "En service" },
+        { "code": "EN_TRANSFERT", "label": "En transfert" }
+      ]
+    }
+  },
+  "entities": {
+    "DemandeAcces": {
+      "label": { "singular": "Demande d'accès", "plural": "Demandes d'accès" },
+      "description": "Une demande d'accès d'un agent à une zone des locaux du site Nord, pour une date.",
+      "display": "objet",
+      "attributes": {
+        "objet": { "label": "Objet", "type": "text", "required": true, "maxLength": 200 },
+        "zone": { "type": "enum", "enum": "ZoneAcces", "required": true },
+        "dateAcces": { "label": "Date de l'accès", "type": "date", "required": true },
+        "statut": { "type": "enum", "enum": "StatutDemandeAcces", "default": "BROUILLON", "readOnly": true }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": { "expr": { "currentUser": [] } }
+        }
+      }
+    },
+    "Equipement": {
+      "label": { "singular": "Équipement", "plural": "Équipements" },
+      "description": "Un équipement d'une structure (site ou antenne), cloisonné par sa structure : relation directe, que la création renseigne d'office avec la structure de l'utilisateur.",
+      "display": "libelle",
+      "attributes": {
+        "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 120 },
+        "statut": { "type": "enum", "enum": "StatutEquipement", "default": "EN_SERVICE", "readOnly": true }
+      },
+      "relations": {
+        "structure": { "kind": "manyToOne", "target": "rh-socle:Structure", "label": "Structure", "required": true }
+      },
+      "behaviors": { "dataScope": "structure" }
+    },
+    "DemandeMateriel": {
+      "label": { "singular": "Demande de matériel", "plural": "Demandes de matériel" },
+      "description": "Une demande de matériel d'un agent, offerte sur chaque site et accordée par le gestionnaire des moyens de son site ; cloisonnée par la structure du demandeur, que suit l'historique quand il change de rattachement.",
+      "display": "objet",
+      "attributes": {
+        "objet": { "label": "Objet", "type": "text", "required": true, "maxLength": 200 },
+        "quantite": { "label": "Quantité", "type": "integer", "required": true, "min": 1, "default": 1 },
+        "statut": { "type": "enum", "enum": "StatutDemandeMateriel", "default": "BROUILLON", "readOnly": true }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": { "expr": { "currentUser": [] } }
+        },
+        "equipement": { "kind": "manyToOne", "target": "Equipement", "label": "Équipement à remplacer" },
+        "equipementsConcernes": { "kind": "manyToMany", "target": "Equipement", "label": "Équipements concernés" },
+        "lignes": { "kind": "oneToMany", "target": "LigneMateriel", "composition": true, "inverse": "demande", "label": "Lignes" }
+      },
+      "behaviors": { "dataScope": "demandeur.structure" }
+    },
+    "LigneMateriel": {
+      "label": { "singular": "Ligne de matériel", "plural": "Lignes de matériel" },
+      "description": "Une ligne d'une demande de matériel, cloisonnée d'office comme sa demande.",
+      "display": "designation",
+      "attributes": {
+        "designation": { "label": "Désignation", "type": "text", "required": true, "maxLength": 120 },
+        "quantite": { "label": "Quantité", "type": "integer", "required": true, "min": 1 }
+      },
+      "relations": {
+        "demande": { "kind": "manyToOne", "target": "DemandeMateriel", "label": "Demande", "required": true }
+      }
+    }
+  }
+}

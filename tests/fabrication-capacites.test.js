@@ -124,14 +124,14 @@ describe('capacités activables : chaîne et bon', () => {
     assert.ok(bonEnMarkdown(active).includes('| **Agrégats** (`aggregates`) | par défaut | noyau | activée par activations d\'app.json | inutilisée | — |'));
   });
 
-  test('notion bloquante : le rang 0 échoue sur notion-differee, et elle n\'est pas au bon comme notion sans effet', async () => {
+  test('cloisonnement sans la capacité organization (dataScope, sorti du différé) : le rang 0 échoue sur capacite-non-activee', async () => {
     const projet = copie('data-scope', null, {
       'modules/reservations/domain.json': (d) => { d.entities.Reservation.behaviors = { ...(d.entities.Reservation.behaviors ?? {}), dataScope: 'demandeur' }; },
     });
     const refuse = await fabriquer({ dossierProjet: projet, catalogue: CATALOGUE });
     assert.deepEqual(refuse.rangs.map((r) => r.statut), ['échoué', ...RANGS.slice(1).map(() => 'non exécuté')]);
     assert.equal(refuse.verdict, 'non conforme');
-    assert.ok(refuse.rangs[0].echecs.some((e) => e.includes('(notion-differee)') && e.includes('/entities/Reservation/behaviors/dataScope')), refuse.rangs[0].echecs.join('\n'));
+    assert.ok(refuse.rangs[0].echecs.some((e) => e.includes('(capacite-non-activee)') && e.includes('/entities/Reservation/behaviors/dataScope')), refuse.rangs[0].echecs.join('\n'));
     assert.ok(!refuse.differees.some((d) => d.notion === 'behaviors.dataScope'));
     assert.ok(Array.isArray(refuse.capacites), 'le relevé passe au bon même quand le modèle est invalide');
   });

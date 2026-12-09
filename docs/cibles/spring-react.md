@@ -35,7 +35,7 @@ Une application fabriquée range son modèle résolu dans `src/main/resources/de
 | `defar.socle.primitives` | bibliothèque pure des primitives, figée par les vecteurs `minuteurs.json` et `services.json` : échéances (`Echeances`), construction d'une requête sortante (`RequeteSortante`), simulateur, catégories et issues, conversion des réponses (`Reponses`), sous-ensemble de JSON Schema et motifs admis (`SchemaJson`) |
 | `defar.socle.expressions` | évaluateur des expressions de [`docs/expressions.md`](../expressions.md) |
 | `defar.socle.donnees` | schéma PostgreSQL déduit du modèle, traduction des filtres en SQL paramétré, magasin |
-| `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, paramètres applicatifs (`ParametresApplicatifs`), erreurs RFC 9457 |
+| `defar.socle.moteur` | sessions, droits (`403` ou `404`, visibilité traduite en SQL), écritures et validations (`422` groupées), lectures, listes, jeu d'essai, paramètres applicatifs (`ParametresApplicatifs`), rôles réservés à une structure et écriture de l'organisation (`Rattachements`), erreurs RFC 9457 |
 | `defar.socle.api` | routes de [`docs/contrat-api.md`](../contrat-api.md) (`Routeur`), méta `defar-meta/1`, habillage HTTP (`ControleurApi`), sonde `/sante` |
 | `defar.socle.processus` | workflow (transitions, circuits d'approbation, délais, relances, escalades, tâches), événements (journal transactionnel, livraison après la transaction, réactions), notifications, reprise périodique, minuteurs (`Minuteurs`), file des appels sortants (`Appels`), expéditeur et client HTTP (`Expediteur`, `ClientHttp`), configuration des services (`ConfigurationDesServices`) |
 | `defar.socle.ilots` | interfaces des parties « à implémenter » et leur recensement |
@@ -182,6 +182,59 @@ servi ne cite (`api.Meta`, étape 5 : la page `/parametres` du client écrit leu
 - **Essai** : `POST /api/essai/reinitialiser` accepte `settings` (`{ "module:nom": valeur }`), contrôlé comme un
   `PUT` avant tout changement (`400`), posé après le chargement des données en version 1, sans journal.
 - **Migration** : voir « Paramètres applicatifs » sous « Migrations ».
+
+## Rôles réservés à une structure
+
+Capacité `organization/1` ([`conception-cloisonnement.md`](../conception-cloisonnement.md), décisions 5, 8 et
+11, étape 3 ; [`execution.md`](../execution.md), « Rôles réservés à une structure »), portage de
+`src/execution/organisation.js` (`defar.socle.moteur.Rattachements`) : mêmes rôles, mêmes refus, mêmes
+messages. Un modèle sans rubrique `organization` s'exécute exactement comme avant : aucune requête de plus.
+
+- **Chargement** : `ChargeurModele` lit la rubrique `organization` (`modele.Organisation` : module, entité des
+  structures, `parent`, `level`, entité des personnes et leur membre `structure`) et la condition `for` de chaque
+  rôle de module (`RoleModule.Condition` : clé de la structure, `includeDescendants`, faux par défaut). Il refuse
+  un rôle qui porte `for` sans la capacité, y compris dans un modèle `defar-modele/1` ; la rubrique sans la
+  capacité ; la capacité sans la rubrique. Depuis l'étape 4 du chantier, il refuse aussi une entité cloisonnée
+  (`behaviors.dataScope`) ou un rôle à portée (`scope`) sans la capacité `dataScope/1`, y compris en `/1`, au lieu
+  de les retirer en silence ; la capacité elle-même n'est pas dans `Modele.CAPACITES` avant l'étape 5, un modèle
+  qui la requiert est donc refusé (« le socle ne sait pas exécuter dataScope/1 »), et la chaîne refuse de fabriquer
+  sur cette cible un projet qui cloisonne ses données (rang 2, avant d'assembler).
+- **Filtre des rôles, à chaque requête** : la session (`Moteur.sessionDe`) retire les rôles réservés qui ne
+  valent pas pour la personne ; `membresDuRole` (approbateurs désignés par un rôle, règle `roleMembers`) ne
+  garde que les personnes pour qui le rôle vaut. Le rattachement est lu sur la fiche de la personne
+  (`auth.user`), la structure par sa clé métier, ses descendants **en base** par `WITH RECURSIVE`
+  (`Magasin.descendants` ; l'union s'arrête d'elle-même sur une boucle, les structures supprimées
+  logiquement n'en font pas partie). Rien n'est gardé entre deux requêtes : un rattachement changé, une structure
+  déplacée ou renommée valent dès la requête suivante. `/api/meta/session` (`moduleRoles`), `/api/meta/app`,
+  les écrans, les conditions, les droits et les transitions passent tous par cette session : `api.Meta` n'a pas
+  changé.
+- **Écriture de l'organisation** (décision 5) : l'entité des structures ne s'écrit (création, modification,
+  suppression) que si un rôle **sans `for`** accorde l'opération ; le rattachement d'une personne (création avec
+  une structure, modification qui la change, suppression) ne s'écrit que par un rôle sans `for` qui écrit ce
+  membre ; personne ne modifie son propre rattachement (`403 forbidden`). L'identifiant de connexion
+  (`auth.user.login`) d'une fiche rattachée compte comme le rattachement : le changer demande un rôle sans `for`
+  qui l'écrit, et personne ne change celui de sa fiche ni ne donne le sien à une autre. Personne ne déplace, ne
+  renomme ni ne change de niveau une structure dont dépend son propre rattachement (descendants en base par
+  `Magasin.descendants`), ou dont la clé, avant ou après, est celle du `for` d'un rôle qu'il porte (`403`). Une
+  structure qui dépendrait d'elle-même, de proche en proche, est refusée par la validation (`422`, code `cycle`
+  sur `parent`).
+- **Approbateur désigné par rôle** : comme avant (`MoteurDeWorkflow.attend`), une personne désignée seulement
+  par un rôle ne décide que si sa session le porte encore ; avec `for`, la session se recalcule sur le
+  rattachement, et un approbateur muté hors de la structure ne décide plus. Le moteur de référence fait de même
+  depuis la relecture de l'étape 3.
+- **Clé contrôlée au démarrage** (décision 8) : une fois les données en place (mode essai : après le
+  chargement du jeu d'essai, `DemarrageEssai` ; production : à la fin du démarrage du contexte,
+  `migrations.AvertissementsAuDemarrage`, écouteur de `ContextRefreshedEvent` joué une fois, que l'installation
+  des données de référence soit activée ou non ; une base illisible n'empêche pas le démarrage et le journal le
+  dit), le journal avertit pour chaque rôle réservé dont la clé ne désigne aucune
+  structure : « le rôle … est réservé à la structure « … », absente des données : le rôle ne vaut pour
+  personne » (mêmes textes que `src/execution/demarrage.js`, `Moteur.avertissementsDeDemarrage`). Le
+  démarrage n'est pas refusé.
+- Tests : `api.RolesReservesALEssaiTest` (projet d'épreuve `examples/epreuve-cloisonnement`),
+  `moteur.VecteursPorteeTest` (vecteurs `structure` et `descendants` de `tests/vecteurs/portee.json` rejoués en
+  base : `Magasin.descendants`, puis le filtre des rôles), `migrations.AvertissementsAuDemarrageTest` et
+  `modele.ChargeurModeleTest` ; l'épreuve est fabriquée sur cette cible en CI, où la famille de contrôles
+  `portee` la vérifie.
 
 ## Expressions
 

@@ -42,6 +42,7 @@ import defar.socle.essai.DemarrageEssai;
 import defar.socle.ilots.Ilots;
 import defar.socle.modele.JeuDEssai;
 import defar.socle.migrations.DecisionsEnAttente;
+import defar.socle.migrations.AvertissementsAuDemarrage;
 import defar.socle.migrations.DonneesDeReferenceAuDemarrage;
 import defar.socle.migrations.VerificationAuDemarrage;
 import defar.socle.modele.Modele;
@@ -195,6 +196,17 @@ public class SocleMoteurAutoConfiguration {
     @ConditionalOnBooleanProperty(name = "defar.donnees-de-reference.installer", matchIfMissing = true)
     DonneesDeReferenceAuDemarrage donneesDeReferenceAuDemarrage(Moteur moteur, JdbcTemplate jdbc, ObjectProvider<VerificationAuDemarrage> verification) {
         return new DonneesDeReferenceAuDemarrage(moteur, jdbc, verification.getIfAvailable());
+    }
+
+    /**
+     * Hors essai : avertissements de démarrage du moteur (rôle réservé à une structure absente de la base),
+     * journalisés une fois le contexte prêt, que l'installation des données de référence soit coupée ou non.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @Profile("!" + PROFIL_ESSAI)
+    AvertissementsAuDemarrage avertissementsAuDemarrage(Moteur moteur) {
+        return new AvertissementsAuDemarrage(moteur::avertissementsDeDemarrage);
     }
 
     /** Ce qu'une interface doit savoir pour ouvrir une session en production : le fournisseur d'identité ({@code defar.oidc.*}). */
