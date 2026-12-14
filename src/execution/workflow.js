@@ -5,6 +5,7 @@ import { estVrai } from '../evaluation.js';
 import { estObjet, vide, sansVide, dureeEnMs, ENTITE } from './commun.js';
 import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
 import * as faits from './evenements.js';
+import * as historique from './historique.js';
 
 const MAX_TRANSITIONS_AUTOMATIQUES = 20;
 
@@ -346,9 +347,11 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
   const ouvrir = (i) => {
     const def = circuit.steps[i];
     const etape = a.steps[i];
-    if (def.when !== undefined && !estVrai(moteur.evaluer(def.when, vue))) { etape.status = 'skipped'; return; }
+    // Une étape passée à son ouverture l'est à l'instant où elle est devenue attendue (historique : openedAt).
+    const passer = () => { etape.status = 'skipped'; historique.etape(moteur, session, a, i, 'skipped', { openedAt: moteur.instant() }); };
+    if (def.when !== undefined && !estVrai(moteur.evaluer(def.when, vue))) { passer(); return; }
     const logins = approbateursDe(moteur, circuit, def, a, vue);
-    if (!logins.length && circuit.onNoApprover === 'skip') { etape.status = 'skipped'; return; }
+    if (!logins.length && circuit.onNoApprover === 'skip') { passer(); return; }
     Object.assign(etape, { status: 'pending', approvers: logins, openedAt: moteur.instant() });
     nouvelles.push(etape);
   };
@@ -358,7 +361,12 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
     const enAttente = a.steps.filter((s) => s.status === 'pending');
     const unAccord = a.steps.some((s) => s.status === 'approved');
     complet = circuit.quorum === 'any' ? unAccord || enAttente.length === 0 : enAttente.length === 0;
-    if (complet) for (const s of enAttente) s.status = 'skipped';
+    if (complet) {
+      for (const s of enAttente) {
+        s.status = 'skipped';
+        historique.etape(moteur, session, a, a.steps.indexOf(s), 'skipped', { openedAt: s.openedAt });
+      }
+    }
   } else {
     while (!a.steps.some((s) => s.status === 'pending')) {
       const i = a.steps.findIndex((s) => s.status === 'waiting');
@@ -379,10 +387,11 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
 function approuver(moteur, session, ref, enr, w, t, valeurs) {
   const a = structuredClone(ouvertes(moteur, enr.id).find((x) => x.transition === t.id));
   const circuit = w.approvals[a.circuit];
-  const siennes = a.steps.filter((s, i) => attend(moteur, session, a, i));
+  const siennes = a.steps.map((s, i) => i).filter((i) => attend(moteur, session, a, i));
   // En séquence, une seule étape est en cours ; en parallèle, un accord vaut pour toutes les étapes de l'approbateur.
-  for (const etape of circuit.mode === 'parallel' ? siennes : siennes.slice(0, 1)) {
-    Object.assign(etape, { status: 'approved', by: session.login, at: moteur.instant() });
+  const approuvees = circuit.mode === 'parallel' ? siennes : siennes.slice(0, 1);
+  for (const i of approuvees) {
+    Object.assign(a.steps[i], { status: 'approved', by: session.login, at: moteur.instant() });
   }
   moteur.magasin.remplacer('_approvals', a);
   let courant = enr;
@@ -394,17 +403,23 @@ function approuver(moteur, session, ref, enr, w, t, valeurs) {
     if (erreurs.length) invalide(erreurs);
     faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
   }
+  // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
+  for (const i of approuvees) historique.etape(moteur, session, a, i, 'approved', { openedAt: a.steps[i].openedAt });
   avancer(moteur, a.id, session);
 }
 
-/** Ferme les circuits ouverts d'un enregistrement (suppression, sortie de l'état). */
-export function fermerCircuits(moteur, ref, id, statut, { transition = null, session = moteur.SYSTEME } = {}) {
+/**
+ * Ferme les circuits ouverts d'un enregistrement (suppression, sortie de l'état). suppression : la session de
+ * celui qui supprime l'enregistrement ; l'historique dit alors closedBy « deleted », à son nom.
+ */
+export function fermerCircuits(moteur, ref, id, statut, { transition = null, session = moteur.SYSTEME, suppression = null } = {}) {
   for (const a of ouvertes(moteur, id)) {
     const { circuit } = definition(moteur, a);
     // Franchie : approuvé ; refusée par la transition de refus du circuit : rejeté ; sinon : annulé.
     const issue = statut ?? (a.transition === transition ? 'approved' : circuit.onReject === transition ? 'rejected' : 'cancelled');
     const login = session.systeme ? null : session.login;
     const maintenant = moteur.instant();
+    const decisions = []; // étapes passées ou rejetées à la clôture, pour l'historique
     moteur.magasin.remplacer('_approvals', {
       ...a,
       status: issue,
@@ -412,11 +427,14 @@ export function fermerCircuits(moteur, ref, id, statut, { transition = null, ses
       closedAt: maintenant,
       steps: a.steps.map((s, i) => {
         if (s.status !== 'pending' && s.status !== 'waiting') return s;
-        if (issue === 'approved') return { ...s, status: 'skipped' };
-        if (issue === 'rejected' && attend(moteur, session, a, i)) return { ...s, status: 'rejected', by: login, at: maintenant };
+        if (issue === 'approved') { decisions.push([i, 'skipped', s.openedAt]); return { ...s, status: 'skipped' }; }
+        if (issue === 'rejected' && attend(moteur, session, a, i)) { decisions.push([i, 'rejected', s.openedAt]); return { ...s, status: 'rejected', by: login, at: maintenant }; }
         return { ...s, status: 'cancelled' };
       }),
     });
+    // Historique : les étapes décidées à la clôture (refus, étapes passées), puis la clôture et ce qui l'a faite.
+    for (const [i, issueDEtape, ouverte] of decisions) historique.etape(moteur, session, a, i, issueDEtape, { openedAt: ouverte ?? null });
+    historique.cloture(moteur, suppression ?? session, a, issue, suppression ? 'deleted' : transition);
   }
 }
 
@@ -434,6 +452,8 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
     return apres;
   };
   let courant = ecrire(enr, { ...valeurs, [w.stateField]: t.to });
+  // Historique : la transition (avec ses attributs exigés, dont le motif d'un refus), puis la clôture des circuits.
+  historique.transition(moteur, session, ref, w, t, enr[w.stateField], courant);
   fermerCircuits(moteur, ref, enr.id, null, { transition: t.id, session });
   for (const action of t.onComplete) {
     if (action.set) {

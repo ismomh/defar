@@ -184,6 +184,18 @@
         { "as": "awa", "transition": "soumettre", "on": "tablettes", "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["moussa"] } },
         { "label": "Cette fois, c'est le chef de service sollicité qui refuse", "as": "moussa", "transition": "refuser", "on": "tablettes", "with": { "motifRefus": "À regrouper avec la commande du trimestre." },
           "expect": { "values": { "statut": "REFUSEE", "motifRefus": "À regrouper avec la commande du trimestre." }, "awaiting": [], "notified": [{ "to": "awa", "template": "demande-refusee" }], "cannot": ["viser", "refuser"] } },
+        { "label": "L'historique garde les deux tours du visa et le motif de chaque refus, tel qu'il était", "as": "awa", "read": "tablettes",
+          "expect": { "history": [
+            { "kind": "created", "by": { "persona": "awa" } },
+            { "kind": "transition", "transition": "soumettre", "from": "BROUILLON", "to": "SOUMISE", "by": { "persona": "awa" } },
+            { "kind": "transition", "transition": "refuser", "transitionLabel": "Refuser", "from": "SOUMISE", "to": "REFUSEE", "values": { "motifRefus": "Les tablettes du parc actuel suffisent." }, "by": { "persona": "ibrahima" } },
+            { "kind": "closed", "circuit": "visa", "outcome": "rejected", "closedBy": "refuser", "by": { "persona": "ibrahima" } },
+            { "kind": "transition", "transition": "soumettre", "from": "REFUSEE", "fromLabel": "Refusée", "to": "SOUMISE", "toLabel": "Soumise", "by": { "persona": "awa" } },
+            { "kind": "step", "circuit": "visa", "circuitLabel": "Visa de la demande", "rank": 2, "stepLabel": "Contrôle budgétaire", "outcome": "skipped", "by": { "system": true } },
+            { "kind": "transition", "transition": "refuser", "from": "SOUMISE", "to": "REFUSEE", "values": { "motifRefus": "À regrouper avec la commande du trimestre." }, "by": { "persona": "moussa" } },
+            { "kind": "step", "circuit": "visa", "rank": 1, "stepLabel": "Chef de service", "outcome": "rejected", "by": { "persona": "moussa" } },
+            { "kind": "closed", "circuit": "visa", "outcome": "rejected", "closedBy": "refuser", "by": { "persona": "moussa" } }
+          ] } },
         { "label": "Une demande déjà visée se refuse aussi", "as": "ibrahima", "transition": "refuser", "on": "licences", "with": { "motifRefus": "Le contrat de licences est renégocié." },
           "expect": { "values": { "statut": "REFUSEE" }, "awaiting": [], "notified": [{ "to": "mariama", "template": "demande-refusee" }] } },
         { "label": "Une demande approuvée ne se refuse plus", "as": "ibrahima", "transition": "refuser", "on": "ordinateurs", "with": { "motifRefus": "Trop tard." }, "expect": { "refused": "transition-not-available" } }

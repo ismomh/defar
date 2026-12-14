@@ -55,6 +55,10 @@ public final class Chargement {
      * au démarrage suivant. Rend les lignes prises en compte, à consigner par l'appelant.
      */
     public List<LigneInstallee> installerManquantes(java.util.Set<String> installees, java.util.function.Consumer<String> journal) {
+        return moteur.pendantUnChargement(() -> installerLesManquantes(installees, journal));
+    }
+
+    private List<LigneInstallee> installerLesManquantes(java.util.Set<String> installees, java.util.function.Consumer<String> journal) {
         List<EnAttente> toutes = new ArrayList<>();
         Map<EnAttente, String> identites = new HashMap<>();
         Map<String, Long> rangs = new HashMap<>();
@@ -186,6 +190,11 @@ public final class Chargement {
      * par la clé métier de la cible ou par {@code { ref: nom }}. Complète et rend la table des noms.
      */
     Map<String, Map<String, Object>> charger(List<JeuDeDonnees> jeux, Map<String, Map<String, Object>> noms) {
+        // Un chargement de données n'écrit rien à l'historique (docs/execution.md, « Historique »).
+        return moteur.pendantUnChargement(() -> chargerSansHistorique(jeux, noms));
+    }
+
+    private Map<String, Map<String, Object>> chargerSansHistorique(List<JeuDeDonnees> jeux, Map<String, Map<String, Object>> noms) {
         // Première passe : identifiants et noms ; seconde : valeurs (les relations se résolvent alors toutes).
         List<EnAttente> attente = new ArrayList<>();
         Map<String, Long> rangs = new HashMap<>();

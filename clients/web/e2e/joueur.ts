@@ -1336,6 +1336,34 @@ export class Joueur {
     this.note('awaiting', 'ecran', noms.length ? `circuit : en attente de ${noms.join(', ')}` : 'plus personne en attente dans le circuit');
   }
 
+  /**
+   * Constat history : le panneau « Historique » de la fiche, ouvert, montre les actes attendus dans l'ordre
+   * (sorte et issue de chaque entrée, en même nombre, ou en dernier pour { last }). Les champs fins (libellés,
+   * valeurs, personnes) sont jugés par l'exécuteur de scénarios, par l'API.
+   */
+  private async constaterHistorique(instance: Instance, attendu: Objet[] | { last: Objet[] }): Promise<void> {
+    const o = await this.ouvrir(instance);
+    if (o.etat !== 'ouvert') {
+      this.note('history', 'api', 'l\'enregistrement ne s\'ouvre pas pour ce persona');
+      return;
+    }
+    const suffixe = !Array.isArray(attendu);
+    const entrees = suffixe ? attendu.last : attendu;
+    // Chaque entrée se lit par sa sorte, et par son issue quand l'entrée attendue en cite une.
+    const forme = (kind: unknown, outcome: unknown, cite: Objet | undefined) => `${String(kind)}${cite?.outcome !== undefined ? ` ${String(outcome)}` : ''}`;
+    const attendues = entrees.map((e) => forme(e.kind, e.outcome, e));
+    const panneau = this.racine().locator('.df-historique');
+    await expect(panneau, 'history : panneau « Historique » sous le circuit').toBeVisible();
+    const entete = panneau.locator('.ant-collapse-header');
+    if ((await entete.getAttribute('aria-expanded')) !== 'true') await entete.click();
+    await expect.poll(async () => {
+      const lues = await panneau.locator('.df-historique-entree').evaluateAll((els) => els.map((el) => ({ kind: el.getAttribute('data-kind'), outcome: el.getAttribute('data-outcome') })));
+      const vues = suffixe ? lues.slice(Math.max(lues.length - entrees.length, 0)) : lues;
+      return vues.map((e, i) => forme(e.kind, e.outcome, entrees[i]));
+    }, { message: 'history : actes affichés dans le panneau', timeout: 8_000 }).toEqual(attendues);
+    this.note('history', 'ecran', `panneau « Historique » : ${attendues.length} acte(s)${suffixe ? ' en dernier' : ''}`);
+  }
+
   /** Les notifications produites par l'étape : comparées à l'attendu, puis cherchées dans l'écran du destinataire. */
   private async constaterNotifications(attendues: Objet[] | undefined, produites: Objet[]): Promise<void> {
     if (!attendues) return;
@@ -1562,7 +1590,7 @@ export class Joueur {
     }
     if (refus) return;
 
-    if (observee && (x.values || x.can || x.cannot || x.awaiting || x.hidden)) {
+    if (observee && (x.values || x.can || x.cannot || x.awaiting || x.hidden || x.history)) {
       if (!etape.as) throw new Error('constats sur un enregistrement sans persona');
       await this.incarner(etape.as);
       const o = await this.ouvrir(observee);
@@ -1575,6 +1603,7 @@ export class Joueur {
       }
       if (x.can || x.cannot) await this.constaterPouvoirs(observee, x.can ?? [], x.cannot ?? []);
       if (x.awaiting) await this.constaterAttendus(observee, x.awaiting);
+      if (x.history) await this.constaterHistorique(observee, x.history);
     }
     await this.constaterNotifications(x.notified, produites);
   }

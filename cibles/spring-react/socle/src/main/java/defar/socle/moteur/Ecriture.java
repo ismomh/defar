@@ -381,6 +381,8 @@ public final class Ecriture {
         if (!session.systeme() && moteur.acces(session, e, enr).roles().stream().noneMatch(r -> r.droits().creer())) {
             throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
         }
+        // Historique : la création, avant les circuits qu'elle ouvre et la transition qui la suit.
+        moteur.processus().consignerCreation(ref, (String) enr.get(Magasin.ID), session);
         moteur.processus().cycleDeVie(ref, "created", null, enr);
         moteur.processus().ouvrirCircuits(ref, (String) enr.get(Magasin.ID), session, false);
         return enr;
@@ -631,7 +633,8 @@ public final class Ecriture {
                 }
             }
         }
-        moteur.processus().fermerCircuits(ref, id, "cancelled");
+        // Historique : clôture des circuits ouverts, « deleted », au nom de qui supprime.
+        moteur.processus().fermerCircuits(ref, id, "cancelled", session);
         if (e.comportements().suppressionLogique()) {
             Map<String, Object> supprime = new LinkedHashMap<>(enr);
             supprime.put(Magasin.SUPPRIME, true);

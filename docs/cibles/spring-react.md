@@ -81,6 +81,33 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
   traitement échoue est annulé seul et journalisé, les autres passent, puis la première erreur est relevée
   (`500` pour `POST /api/essai/horloge`, journal pour la reprise périodique) et le circuit en échec est repris
   au passage suivant (`EcheancesConcurrentesTest`).
+- **Historique des actes** (`defar_historique`, tables du système version 6 ; étape 2 du chantier 18,
+  [`conception-documents.md`](../conception-documents.md), section 4 ; portage de `src/execution/historique.js`,
+  `defar.socle.processus.Historique`) : journal en ajout seul, écrit **dans la transaction de l'acte** par la
+  création (`created`, après la validation), la transition (`transition`, avec ses libellés figés, `from`, `to`
+  et les valeurs exigées), chaque décision ou passage d'étape (`step`, une étape passée au nom du système avec
+  l'instant de son passage comme `openedAt`) et la fermeture d'un circuit (`closed`, `closedBy` : la transition,
+  ou `deleted` au nom de qui supprime), dans l'ordre de la référence ; rien n'est écrit pendant un chargement
+  (jeu d'essai, données de référence installées, `given` d'un scénario : `Moteur.pendantUnChargement`), ni par un
+  acte refusé ou une validation à blanc (la transaction est annulée). Le nom de la personne (`par_libelle`), les
+  libellés (`libelles`, `jsonb`) et les valeurs (`valeurs`, `jsonb`, identifiants bruts) sont figés à l'acte ;
+  `GET /api/data/{module}/{entité}/{id}/_history` les sert à qui lit l'enregistrement, par la règle de la fiche
+  (`Lecture.visible` : `404`, ou `403` sans droit sur l'entité ; ancien approbateur et portée compris), valeurs
+  filtrées par le niveau de lecture et liens `{ id, _display }` comme la fiche, paginé (50 par défaut, 200 au
+  plus) ; `POST /api/essai/observer` avec `history: true` sert le journal sans contrôle de droits. Une entité sans
+  workflow n'a pas la route (`404`). L'OpenAPI décrit la route (`historique.<n>`), le schéma `EntreeHistorique`
+  et le paramètre `tailleHistorique`, comme la référence. Les colonnes `etat_depart`, `etat_arrivee` et
+  `etape_ouverte_le` gardent `from`, `to` et `openedAt`, que la liste de la conception ne nommait pas. La table
+  n'est jamais purgée (conservation : chantier 23).
+  **Migration** d'une base de tables du système en version 5 ou moins : la migration suivante crée la table et
+  y reconstitue, une fois, les circuits déjà clos de `defar_approbation` (`migrations.ReconstitutionDesCircuits`,
+  décision 13) : une entrée `step` par étape décidée ou passée, dans l'ordre des étapes, et une entrée `closed`,
+  marquées `source` « reconstitue », noms lus dans l'annuaire (`defar_utilisateur`) au moment de la migration, le
+  login à défaut ; libellé du circuit et nom d'étape tirés du modèle migré ; `openedAt` d'une étape passée à
+  l'ouverture déduit (ouverture du circuit, ou dernière décision d'une étape précédente en séquence) ;
+  `closedBy` : la transition du circuit approuvé, la transition de refus du modèle pour un circuit rejeté, rien
+  pour un circuit annulé ; ni création, ni transition, ni valeur. Les circuits encore ouverts ne sont pas repris.
+  La migration le dit en « À SAVOIR », avec la requête qui compte les entrées reconstituées.
 - **Notifications** (`defar_notification`) : rendu des gabarits avec les formats français de la référence,
   `/api/notifications`, `/count`, `/{id}/read`.
 - **API déclarées** : `/api/services/…` (opérations du modèle, et `custom` par un îlot `IlotApi`, dans une
@@ -316,7 +343,8 @@ Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colo
 étrangères, des index d'unicité (partiels quand l'entité a la suppression logique), une table de liaison
 par relation à plusieurs-plusieurs, et les tables du système (`defar_evenement`, `defar_approbation`,
 `defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`, `defar_donnee_initiale`,
-`defar_minuteur`, `defar_appel`, `defar_tentative`, `defar_parametre`, `defar_parametre_journal`).
+`defar_minuteur`, `defar_appel`, `defar_tentative`, `defar_parametre`, `defar_parametre_journal`,
+`defar_historique`).
 
 | Type du modèle | Colonne |
 |---|---|
@@ -722,13 +750,16 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **5** depuis le 8 décembre 2026 :
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **6** depuis le 14 décembre 2026 :
+  table `defar_historique` de l'historique des actes du cycle de vie, créée pour toute application ; la
+  migration qui l'ajoute à une base plus ancienne y reconstitue une fois les circuits déjà clos, voir
+  « Historique des actes » ; 5 depuis le 8 décembre 2026 :
   tables `defar_parametre` et `defar_parametre_journal` des paramètres applicatifs, créées pour toute
   application, qu'elle déclare des paramètres ou non ; 4 depuis le 8 décembre 2026 :
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 5.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 6.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
@@ -1147,6 +1178,13 @@ cibles/spring-react/outils/comparer-avec-reference.sh         # mêmes requêtes
 cibles/spring-react/outils/comparer-avec-reference.sh --projet conges   # idem sur conges (ou suivi-achats)
 npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --cible spring-react --sortie build/epreuve
 ```
+
+`--sans-historique` n'est plus utile contre le socle, qui sert l'historique des actes du cycle de vie depuis
+l'étape 2 du chantier 18 (voir « Historique des actes ») et déclare `historique: true` dans son contrat : la
+chaîne de fabrication rejoue les constats `history` au rang 3. L'option reste pour une application qui ne le sert
+pas. `outils/modeles-de-test.sh` se relance en entier : il régénère aussi les OpenAPI par persona
+d'`EcartsDuContratTest` (`socle/src/test/resources/defar/gestion-salles/openapi/`, route `…/{id}/_history` et
+schéma `EntreeHistorique` compris) et `parametres/`.
 
 L'application d'épreuve des primitives (`examples/epreuve-primitives`, modèle `/2`) se fabrique comme les
 autres ; les tests du socle `PrimitivesEnProductionTest` (deux moteurs de production sur une base),

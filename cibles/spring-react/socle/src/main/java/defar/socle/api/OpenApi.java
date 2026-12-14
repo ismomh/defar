@@ -357,6 +357,15 @@ final class OpenApi {
                     })));
         });
 
+        // Historique d'un enregistrement d'une entité qui a un cycle de vie (docs/contrat-api.md, « Historique »).
+        if (meta.get("workflows") instanceof List<?> tous && tous.stream().anyMatch(w -> ref.equals(table(w).get("entity")))) {
+            chemins.put(base + "/{id}/_history", o("parameters", List.of(id),
+                    "get", operation("historique." + n, "Historique : " + libelle, module, op -> {
+                        op.put("parameters", List.of(parametre("page"), parametre("tailleHistorique")));
+                        op.put("responses", reponses(200, reponse("Entrées du journal, la plus ancienne d'abord", page(ref("EntreeHistorique")))));
+                    })));
+        }
+
         if (meta.get("workflows") instanceof List<?> workflows) {
             for (Object workflow : workflows) {
                 Map<?, ?> w = table(workflow);
@@ -583,6 +592,17 @@ final class OpenApi {
                         "items", o("type", "object", "required", List.of("path", "code", "message", "step"),
                                 "properties", o("path", o("type", "string"), "code", o("type", "string"), "message", o("type", "string"),
                                         "rule", o("type", "string"), "step", o("type", List.of("integer", "null"), "minimum", 1)))))));
+        // Entrée de l'historique (docs/contrat-api.md, « Historique ») : les champs présents dépendent de kind.
+        s.put("EntreeHistorique", o("type", "object",
+                "required", List.of("kind", "at", "by", "source"),
+                "properties", o(
+                        "kind", o("type", "string", "enum", List.of("created", "transition", "step", "closed")),
+                        "transition", chaine, "transitionLabel", chaine, "from", chaine, "fromLabel", chaine, "to", chaine, "toLabel", chaine,
+                        "circuit", chaine, "circuitLabel", chaine, "run", chaine, "step", chaine, "rank", o("type", "integer", "minimum", 1),
+                        "stepLabel", chaine, "openedAt", o("type", List.of("string", "null")),
+                        "outcome", o("type", "string", "enum", List.of("approved", "rejected", "skipped", "cancelled")),
+                        "closedBy", chaine, "values", o("type", "object"),
+                        "at", chaine, "by", ref("Utilisateur"), "source", o("type", "string", "enum", List.of("engine", "reconstitue")))));
         s.put("CorpsTransition", o("type", "object", "properties", o("values", o("type", "object"), "_version", o("type", "integer"))));
         Map<String, Object> chaineOuNul = o("type", List.of("string", "null"));
         s.put("Tache", o("type", "object",
@@ -619,6 +639,8 @@ final class OpenApi {
                 "recordId", o("name", "recordId", "in", "path", "required", true, "schema", chaine, "description", "Identifiant de l'enregistrement"),
                 "page", o("name", "page", "in", "query", "schema", o("type", "integer", "minimum", 1, "default", 1), "description", "Page, à partir de 1"),
                 "size", o("name", "size", "in", "query", "schema", o("type", "integer", "minimum", 1, "maximum", 200, "default", 20), "description", "Taille de la page"),
+                "tailleHistorique", o("name", "size", "in", "query", "schema", o("type", "integer", "minimum", 1, "maximum", 200, "default", 50),
+                        "description", "Taille de la page de l'historique"),
                 "sort", o("name", "sort", "in", "query", "schema", chaine, "description", "Attributs séparés par des virgules, - devant pour décroissant"),
                 "q", o("name", "q", "in", "query", "schema", chaine, "description", "Recherche simple"),
                 "filter", o("name", "filter", "in", "query", "schema", chaine, "description", "Expression JSON Logic (sous-ensemble traduisible en requête)"),

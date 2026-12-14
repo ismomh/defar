@@ -1062,6 +1062,149 @@
       "feature": "reservations:valider-reservation"
     },
     {
+      "id": "reservations:historique-d-une-validation",
+      "label": "L'historique d'une réservation garde chaque acte : accord en deux étapes, étape du directeur passée",
+      "description": "Une réunion de 20 personnes n'a pas besoin du directeur : après le chef de service et le gestionnaire, la réservation est validée.",
+      "steps": [
+        {
+          "as": "moussa",
+          "create": "reservations:Reservation",
+          "name": "comite",
+          "with": {
+            "objet": "Comité de suivi",
+            "salle": "Teranga",
+            "debut": "2027-01-14T09:00",
+            "fin": "2027-01-14T11:00",
+            "participants": 20
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "soumettre",
+          "on": "comite",
+          "expect": {
+            "awaiting": [
+              "ibrahima"
+            ]
+          }
+        },
+        {
+          "label": "Le chef de service approuve : sa décision entre à l'historique, la demande attend le gestionnaire",
+          "as": "ibrahima",
+          "transition": "valider",
+          "on": "comite",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "fatou"
+            ],
+            "history": {
+              "last": [
+                {
+                  "kind": "step",
+                  "circuit": "circuit-validation",
+                  "rank": 1,
+                  "stepLabel": "Chef de service",
+                  "outcome": "approved",
+                  "by": {
+                    "persona": "ibrahima"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "label": "Le gestionnaire approuve ; l'étape du directeur est passée, et la transition franchie au nom du dernier approbateur",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "comite",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "history": [
+              {
+                "kind": "created",
+                "at": "2027-01-04T08:00:00Z",
+                "by": {
+                  "persona": "moussa"
+                },
+                "source": "engine"
+              },
+              {
+                "kind": "transition",
+                "transition": "soumettre",
+                "transitionLabel": "Soumettre",
+                "from": "BROUILLON",
+                "fromLabel": "Brouillon",
+                "to": "SOUMISE",
+                "toLabel": "Soumise",
+                "by": {
+                  "persona": "moussa"
+                }
+              },
+              {
+                "kind": "step",
+                "circuit": "circuit-validation",
+                "circuitLabel": "Validation d'une réservation",
+                "rank": 1,
+                "stepLabel": "Chef de service",
+                "openedAt": "2027-01-04T08:00:00Z",
+                "outcome": "approved",
+                "by": {
+                  "persona": "ibrahima"
+                }
+              },
+              {
+                "kind": "step",
+                "circuit": "circuit-validation",
+                "rank": 2,
+                "stepLabel": "Gestionnaire des salles",
+                "outcome": "approved",
+                "by": {
+                  "persona": "fatou"
+                }
+              },
+              {
+                "kind": "step",
+                "circuit": "circuit-validation",
+                "rank": 3,
+                "stepLabel": "Directeur",
+                "outcome": "skipped",
+                "by": {
+                  "system": true
+                }
+              },
+              {
+                "kind": "transition",
+                "transition": "valider",
+                "from": "SOUMISE",
+                "to": "VALIDEE",
+                "toLabel": "Validée",
+                "by": {
+                  "persona": "fatou"
+                }
+              },
+              {
+                "kind": "closed",
+                "circuit": "circuit-validation",
+                "outcome": "approved",
+                "closedBy": "valider",
+                "by": {
+                  "persona": "fatou"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "module": "reservations",
+      "feature": "reservations:valider-reservation"
+    },
+    {
       "id": "reservations:demande-du-directeur",
       "label": "Le directeur n'a pas de chef et ne valide pas sa propre demande : ces étapes sont passées",
       "steps": [
@@ -1174,6 +1317,7 @@
           }
         },
         {
+          "label": "Moussa rejette ; la réservation vient du jeu d'essai, son historique commence donc à ce rejet",
           "as": "moussa",
           "transition": "rejeter",
           "on": "point-projet",
@@ -1190,6 +1334,39 @@
               {
                 "to": "awa",
                 "template": "reservations:reservation-rejetee"
+              }
+            ],
+            "history": [
+              {
+                "kind": "transition",
+                "transition": "rejeter",
+                "from": "SOUMISE",
+                "to": "REJETEE",
+                "values": {
+                  "commentaire": "Réunion à tenir en visioconférence"
+                },
+                "by": {
+                  "persona": "moussa"
+                }
+              },
+              {
+                "kind": "step",
+                "circuit": "circuit-validation",
+                "rank": 1,
+                "stepLabel": "Chef de service",
+                "outcome": "rejected",
+                "by": {
+                  "persona": "moussa"
+                }
+              },
+              {
+                "kind": "closed",
+                "circuit": "circuit-validation",
+                "outcome": "rejected",
+                "closedBy": "rejeter",
+                "by": {
+                  "persona": "moussa"
+                }
               }
             ]
           }

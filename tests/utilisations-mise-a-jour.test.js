@@ -51,3 +51,22 @@ test('sans index d\'avant ou sans fichiers écrits : calcul entier', () => {
   assert.equal(indexDesUtilisations(espace).reprises, 0);
   assert.equal(indexDesUtilisations(espace, { precedent: indexDesUtilisations(espace) }).reprises, 0);
 });
+
+test('« où est utilisé » : un membre cité seulement dans les values d\'un constat history d\'un scénario', () => {
+  const espace = ouvrirEspace(join(RACINE, 'examples/gestion-salles'), { catalogue: CATALOGUE });
+  const fichier = 'modules/reservations/features/gerer-salles/scenarios.json';
+  const doc = espace.fichiers.get(fichier);
+  const membre = { sorte: 'membre', module: 'reservations', entite: 'Reservation', nom: 'commentaire' };
+  const cite = (index) => index.pour(membre).some((l) => l.source.sorte === 'scenario' && l.source.nom === 'historique-seul');
+  doc.scenarios.push({
+    id: 'historique-seul', label: 'Essai',
+    steps: [
+      { as: 'moussa', create: 'Reservation', name: 'r', with: { objet: 'Essai', salle: 'Flamboyant', debut: '2027-01-14T09:00', fin: '2027-01-14T10:00', participants: 5 } },
+      { as: 'moussa', read: 'r', expect: { history: { last: [{ kind: 'transition', values: { commentaire: 'x' } }] } } },
+    ],
+  });
+  assert.equal(cite(indexDesUtilisations(espace)), true);
+  // Sans le constat, le scénario ne cite plus le membre.
+  delete doc.scenarios.at(-1).steps[1].expect;
+  assert.equal(cite(indexDesUtilisations(espace)), false);
+});

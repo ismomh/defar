@@ -388,6 +388,7 @@ Valeurs posées par la résolution :
 | circuit `onReject` | `null` |
 | circuit `onNoApprover` | `block` (ou `skip`) |
 | circuit `allowSelfApproval` | `false` |
+| étape `name` | absent s'il n'est pas déclaré (`business-lifecycle` 2.3.0) |
 
 - Approbateur d'une étape (et `escalateTo`) : `{ "role": "module:rôle" }`, `{ "user": "login" }` ou `{ "rule": réf, "with": { … } }`.
 - Destinataire d'un `notify` : `{ "role": "module:rôle" }` ou une expression (qui désigne un ou plusieurs utilisateurs).

@@ -67,6 +67,8 @@ public final class Nommage {
     public static final String TABLE_PARAMETRES = "defar_parametre";
     /** Journal des changements des paramètres applicatifs. */
     public static final String TABLE_JOURNAL_PARAMETRES = "defar_parametre_journal";
+    /** Historique des actes du cycle de vie : une ligne par acte, en ajout seul, jamais purgée (chantier 18). */
+    public static final String TABLE_HISTORIQUE = "defar_historique";
 
     private static final int LONGUEUR_MAXIMALE = 63;
     private static final int LONGUEUR_EMPREINTE = 8;

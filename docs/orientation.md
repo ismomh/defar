@@ -149,7 +149,7 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 
 | Étape | État |
 |---|---|
-| 1. Compléter le métamodèle et rendre `gestion-salles` exécutable, scénarios compris | Fait (20 scénarios au départ, 22 aujourd'hui) |
+| 1. Compléter le métamodèle et rendre `gestion-salles` exécutable, scénarios compris | Fait (20 scénarios au départ, 23 aujourd'hui) |
 | 2. Exécution de référence et lanceur de scénarios ; maquettes wf dérivées du modèle | Fait (`npm run essayer`, `npm run scenarios`, `npm run maquettes`) |
 | 3. Client générique React ; aperçu complet dans le navigateur | Fait et recetté (`clients/web`, parcours Playwright dont les scénarios joués à l'écran ; modèles `calendar` et `wizard`) |
 | 4. Cible `spring-react` : socle, migrations, conditionnement ; scénarios rejoués sur l'application réelle | Fait sur les trois applications, puis mise en production : OIDC contre un vrai Keycloak, annuaire persistant, image OCI et Compose, migrations d'une version à l'autre avec renommages tracés, intégration continue Keycloak et migrations. Restent HTTPS derrière un mandataire et Compose éprouvé avec Docker |

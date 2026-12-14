@@ -1,0 +1,431 @@
+package defar.socle.processus;
+
+import static defar.socle.donnees.Nommage.citer;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import defar.socle.donnees.Identifiants;
+import defar.socle.donnees.Magasin;
+import defar.socle.donnees.Nommage;
+import defar.socle.expressions.Temps;
+import defar.socle.json.Json;
+import defar.socle.modele.Entite;
+import defar.socle.modele.Enumeration;
+import defar.socle.modele.Membre;
+import defar.socle.modele.NiveauAcces;
+import defar.socle.modele.SorteRelation;
+import defar.socle.moteur.Acces;
+import defar.socle.moteur.Lecture;
+import defar.socle.moteur.Moteur;
+import defar.socle.moteur.Probleme;
+import defar.socle.moteur.Session;
+import defar.socle.processus.Workflows.Circuit;
+import defar.socle.processus.Workflows.Transition;
+import defar.socle.processus.Workflows.TransitionDe;
+import defar.socle.processus.Workflows.Workflow;
+
+/**
+ * Historique des actes du cycle de vie (chantier 18 ; docs/execution.md, « Historique » ; portage de
+ * {@code src/execution/historique.js}) : un journal en ajout seul, table {@code defar_historique}, par
+ * enregistrement de toute entité qui a un cycle de vie. Création, transitions franchies, décisions d'étape et
+ * clôtures de circuit y sont écrites <b>dans la transaction de l'acte</b> (annulées avec lui), avec la personne
+ * (login et nom) et les libellés figés au moment de l'acte. Rien n'est écrit pendant un chargement de données.
+ * Le journal n'est jamais purgé.
+ *
+ * <p>Colonnes : {@code sorte} ({@code created}, {@code transition}, {@code step}, {@code closed}),
+ * {@code instant}, {@code par} et {@code par_libelle} (vide et « Système » pour le système), {@code transition}
+ * (la transition franchie, ou pour une clôture ce qui l'a faite : une transition ou {@code deleted}),
+ * {@code circuit}, {@code circuit_ouvert} (le {@code run}), {@code etape} (nom), {@code etape_rang} (à partir
+ * de 1), {@code issue}, {@code etat_depart}, {@code etat_arrivee}, {@code etape_ouverte_le}, {@code libelles}
+ * (libellés figés), {@code valeurs} (attributs exigés, tels qu'enregistrés), {@code source} ({@code engine}, ou
+ * {@code reconstitue} pour une entrée reconstituée par la migration de la version 6 des tables du système).
+ */
+final class Historique {
+
+    /** Taille de page par défaut et maximale de {@code GET …/{id}/_history} (docs/contrat-api.md, « Historique »). */
+    static final int TAILLE_PAR_DEFAUT = 50;
+    static final int TAILLE_MAXIMALE = 200;
+
+    static final String CREATION = "created";
+    static final String TRANSITION = "transition";
+    static final String ETAPE = "step";
+    static final String CLOTURE = "closed";
+    /** Ce qui a clos les circuits d'un enregistrement supprimé. */
+    static final String SUPPRESSION = "deleted";
+
+    private static final String TABLE = citer(Nommage.TABLE_HISTORIQUE);
+    private static final String COLONNES = "\"id\", \"entite\", \"enregistrement\", \"sorte\", \"instant\", \"par\", \"par_libelle\", \"transition\", "
+            + "\"circuit\", \"circuit_ouvert\", \"etape\", \"etape_rang\", \"issue\", \"etat_depart\", \"etat_arrivee\", \"etape_ouverte_le\", "
+            + "\"libelles\", \"valeurs\", \"source\"";
+
+    private final Moteur moteur;
+    private final Workflows workflows;
+    private final JdbcTemplate jdbc;
+
+    Historique(Moteur moteur, Workflows workflows, JdbcTemplate jdbc) {
+        this.moteur = moteur;
+        this.workflows = workflows;
+        this.jdbc = jdbc;
+    }
+
+    /** L'entité a-t-elle un cycle de vie (au moins un workflow) ? */
+    boolean aUnCycleDeVie(String ref) {
+        return !workflows.de(ref).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- écriture
+
+    /** Entrée à écrire : la sorte et ses champs propres ; l'instant, la personne et la source sont ajoutés à l'écriture. */
+    private static final class Entree {
+        final String sorte;
+        String transition;
+        String circuit;
+        String run;
+        String etape;
+        Integer rang;
+        String issue;
+        String depart;
+        String arrivee;
+        String ouverteLe;
+        final Map<String, Object> libelles = new LinkedHashMap<>();
+        Map<String, Object> valeurs;
+
+        Entree(String sorte) {
+            this.sorte = sorte;
+        }
+    }
+
+    /**
+     * Ajoute une entrée au journal de l'enregistrement, dans la transaction en cours. Rien n'est écrit pendant un
+     * chargement de données, ni pour une entité sans cycle de vie.
+     */
+    private void consigner(String ref, String id, Session session, Entree entree) {
+        if (moteur.chargementEnCours() || !aUnCycleDeVie(ref)) {
+            return;
+        }
+        boolean systeme = session.systeme() || session.login() == null;
+        String par = systeme ? null : session.login();
+        String libelle = systeme ? "Système" : moteur.nomDe(session.login());
+        jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?)",
+                Identifiants.uuid(Identifiants.nouveau()), ref, Identifiants.uuid(id), entree.sorte, instant(moteur.instant()), par,
+                libelle == null ? "" : libelle, entree.transition, entree.circuit, Identifiants.uuid(entree.run), entree.etape, entree.rang, entree.issue,
+                entree.depart, entree.arrivee, instant(entree.ouverteLe), Json.ecrire(entree.libelles),
+                entree.valeurs == null ? null : Json.ecrire(entree.valeurs), "engine");
+    }
+
+    /** Création d'un enregistrement, par une personne ou le système. */
+    void creation(String ref, String id, Session session) {
+        consigner(ref, id, session, new Entree(CREATION));
+    }
+
+    /** Transition franchie (y compris par le dernier accord ou par le système) : états, libellés, attributs exigés. */
+    void transition(Session session, Entite e, Workflow w, Transition t, String depart, Map<String, Object> apres) {
+        Entree entree = new Entree(TRANSITION);
+        entree.transition = t.id();
+        entree.depart = depart;
+        entree.arrivee = t.vers();
+        entree.libelles.put("transitionLabel", t.libelle());
+        entree.libelles.put("fromLabel", libelleEtat(e, w, depart));
+        entree.libelles.put("toLabel", libelleEtat(e, w, t.vers()));
+        entree.valeurs = valeursExigees(t, apres);
+        consigner(e.ref(), (String) apres.get(Magasin.ID), session, entree);
+    }
+
+    /**
+     * Décision d'une étape (rang {@code i} du circuit {@code a}) : {@code approved}, {@code rejected} ou {@code skipped}.
+     * {@code ouverteLe} : instant où l'étape est devenue attendue. Une étape passée l'est par le système ; un accord
+     * porte les attributs exigés de la transition du circuit, lus sur l'enregistrement.
+     */
+    void etape(Session session, Approbation a, int i, String issue, String ouverteLe) {
+        TransitionDe td = workflows.transition(a.entite, a.transition);
+        Circuit circuit = td.workflow().circuits().get(a.circuit);
+        Workflows.Etape def = circuit.etapes().get(i);
+        Entree entree = new Entree(ETAPE);
+        entree.circuit = circuit.id();
+        entree.run = a.id;
+        entree.etape = def.nom();
+        entree.rang = i + 1;
+        entree.issue = issue;
+        entree.ouverteLe = ouverteLe;
+        entree.libelles.put("circuitLabel", circuit.libelle());
+        entree.libelles.put("stepLabel", def.libelle());
+        if (Approbation.Etape.APPROUVEE.equals(issue)) {
+            Map<String, Object> enr = moteur.magasin().lire(moteur.modele().entite(a.entite), a.enregistrement);
+            entree.valeurs = enr == null ? null : valeursExigees(td.transition(), enr);
+        }
+        consigner(a.entite, a.enregistrement, Approbation.Etape.PASSEE.equals(issue) ? Session.SYSTEME : session, entree);
+    }
+
+    /** Clôture d'un circuit : {@code approved}, {@code rejected} ou {@code cancelled} ; {@code closedBy} : la transition, ou {@code deleted}. */
+    void cloture(Session session, Approbation a, String issue, String closePar) {
+        Circuit circuit = workflows.transition(a.entite, a.transition).workflow().circuits().get(a.circuit);
+        Entree entree = new Entree(CLOTURE);
+        entree.circuit = circuit.id();
+        entree.run = a.id;
+        entree.issue = issue;
+        entree.transition = closePar;
+        // Le libellé du circuit est figé ici aussi (décision 1) : une clôture n'a pas toujours d'entrée d'étape du même tour.
+        entree.libelles.put("circuitLabel", circuit.libelle());
+        consigner(a.entite, a.enregistrement, session, entree);
+    }
+
+    /** Valeurs de l'enregistrement pour les attributs exigés d'une transition, ou {@code null} s'il n'en exige aucun. */
+    private static Map<String, Object> valeursExigees(Transition t, Map<String, Object> enr) {
+        if (t.exige().isEmpty()) {
+            return null;
+        }
+        Map<String, Object> valeurs = new LinkedHashMap<>();
+        t.exige().forEach(nom -> valeurs.put(nom, enr.get(nom)));
+        return valeurs;
+    }
+
+    /** Libellé d'un état (code d'énumération de l'attribut d'état), le code faute de libellé. */
+    private String libelleEtat(Entite e, Workflow w, String code) {
+        Membre m = e.membre(w.champEtat());
+        Enumeration enumeration = m == null || m.enumeration() == null ? null : moteur.modele().enumerations().get(m.enumeration());
+        if (enumeration != null) {
+            for (Enumeration.Valeur valeur : enumeration.valeurs()) {
+                if (valeur.code().equals(code)) {
+                    return valeur.libelle();
+                }
+            }
+        }
+        return code;
+    }
+
+    // ---------------------------------------------------------------- lecture
+
+    /** Ligne lue du journal. */
+    private record Ligne(String sorte, String instant, String par, String parLibelle, String transition, String circuit, String run, String etape,
+            Integer rang, String issue, String depart, String arrivee, String ouverteLe, Map<String, Object> libelles, Map<String, Object> valeurs,
+            String source) {
+    }
+
+    private List<Ligne> lignes(String ref, String id) {
+        if (Identifiants.uuid(id) == null) {
+            return List.of();
+        }
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"enregistrement\" = ? AND \"entite\" = ? ORDER BY \"rang\"",
+                (ligne, n) -> ligne(ligne), Identifiants.uuid(id), ref);
+    }
+
+    /**
+     * Journal servi à la session ({@code GET /api/data/{module}/{Entité}/{id}/_history}) : permis à qui lit
+     * l'enregistrement, par la même règle que la fiche ({@link Lecture#visible} : 404, ou 403 sans aucun droit sur
+     * l'entité), ancien approbateur et portée compris. Les valeurs sont filtrées par le niveau de lecture du
+     * membre ; un enregistrement lié est servi comme le lien de la fiche ({@code { id, _display }}), même supprimé
+     * depuis ; une plusieurs-plusieurs ne garde que ses cibles vivantes et visibles. Paginé (page à partir de 1,
+     * {@code size} 50 par défaut, 200 au plus), le plus ancien d'abord.
+     */
+    Map<String, Object> lire(Session session, String ref, String id, String page, String taille) {
+        Entite e = moteur.modele().entite(ref);
+        if (!aUnCycleDeVie(ref)) {
+            throw Probleme.introuvable("« " + e.nom() + " » n'a pas de cycle de vie, donc pas d'historique");
+        }
+        Lecture.Visible visible = moteur.lecture().visible(session, e, id);
+        Acces acces = visible.acces();
+        List<Map<String, Object>> toutes = new ArrayList<>();
+        for (Ligne ligne : lignes(ref, id)) {
+            toutes.add(servir(e, ligne, valeurs -> {
+                Map<String, Object> sortie = new LinkedHashMap<>();
+                valeurs.forEach((nom, v) -> {
+                    Membre m = e.membre(nom);
+                    if (m == null || m.cache() || acces.niveau(nom) == NiveauAcces.NONE) {
+                        return;
+                    }
+                    sortie.put(nom, valeurServie(session, m, v, acces));
+                });
+                return sortie;
+            }));
+        }
+        int size = Math.min(Math.max(Lecture.nombre(taille, TAILLE_PAR_DEFAUT), 1), TAILLE_MAXIMALE);
+        int numero = Math.max(Lecture.nombre(page, 1), 1);
+        long debut = Math.min((long) (numero - 1) * size, toutes.size());
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        sortie.put("items", toutes.subList((int) debut, (int) Math.min(debut + size, toutes.size())));
+        sortie.put("page", numero);
+        sortie.put("size", size);
+        sortie.put("total", toutes.size());
+        return sortie;
+    }
+
+    /** Valeur d'un membre telle que la fiche la sert : un lien {@code { id, _display }} pour une relation. */
+    private Object valeurServie(Session session, Membre m, Object v, Acces acces) {
+        if (!m.estRelation()) {
+            return v;
+        }
+        Entite cible = moteur.modele().entite(m.cible());
+        if (m.relation() != SorteRelation.MANY_TO_MANY) {
+            Map<String, Object> enr = v == null ? null : moteur.magasin().lire(cible, identifiant(v));
+            return enr == null ? null : lien(cible, enr, false);
+        }
+        // Plusieurs-plusieurs : cibles vivantes et visibles seulement (décision 9d du cloisonnement), comme dans la fiche.
+        List<Object> liens = new ArrayList<>();
+        for (Object x : v instanceof List<?> liste ? liste : List.of()) {
+            Map<String, Object> enr = x == null ? null : moteur.magasin().lire(cible, identifiant(x));
+            if (enr != null && !Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME)) && moteur.cibleVisible(session, cible, enr, acces.roles())) {
+                liens.add(lien(cible, enr, false));
+            }
+        }
+        return liens;
+    }
+
+    /**
+     * Journal observé à l'essai ({@code POST /api/essai/observer}, {@code history: true}), sans contrôle de droits :
+     * toutes les entrées, même d'un enregistrement supprimé ; un enregistrement lié y figure comme
+     * {@code { id, key, _display }}, comme dans {@code values}.
+     */
+    List<Map<String, Object>> observer(String ref, String id) {
+        Entite e = moteur.modele().entite(ref);
+        List<Map<String, Object>> sortie = new ArrayList<>();
+        for (Ligne ligne : lignes(ref, id)) {
+            sortie.add(servir(e, ligne, valeurs -> {
+                Map<String, Object> lues = new LinkedHashMap<>();
+                valeurs.forEach((nom, v) -> {
+                    Membre m = e.membre(nom);
+                    if (m == null || !m.estRelation()) {
+                        lues.put(nom, v);
+                        return;
+                    }
+                    Entite cible = moteur.modele().entite(m.cible());
+                    if (m.relation() != SorteRelation.MANY_TO_MANY) {
+                        Map<String, Object> enr = v == null ? null : moteur.magasin().lire(cible, identifiant(v));
+                        lues.put(nom, enr == null ? null : lien(cible, enr, true));
+                    } else {
+                        List<Object> liens = new ArrayList<>();
+                        for (Object x : v instanceof List<?> liste ? liste : List.of()) {
+                            Map<String, Object> enr = x == null ? null : moteur.magasin().lire(cible, identifiant(x));
+                            liens.add(enr == null ? null : lien(cible, enr, true));
+                        }
+                        lues.put(nom, liens);
+                    }
+                });
+                return lues;
+            }));
+        }
+        return sortie;
+    }
+
+    private static Object identifiant(Object v) {
+        return v instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : v;
+    }
+
+    private Map<String, Object> lien(Entite cible, Map<String, Object> enr, boolean avecCle) {
+        Map<String, Object> lien = new LinkedHashMap<>();
+        lien.put("id", enr.get(Magasin.ID));
+        if (avecCle) {
+            lien.put("key", cible.cle() == null ? null : enr.get(cible.cle()));
+        }
+        lien.put("_display", moteur.affichage(cible, enr));
+        return lien;
+    }
+
+    /**
+     * Forme servie d'une entrée (docs/contrat-api.md, « Historique ») : {@code kind}, ses champs propres, {@code values}
+     * (mises en forme par {@code presenter}, omises s'il ne reste rien), puis {@code at}, {@code by}, {@code source}.
+     */
+    private Map<String, Object> servir(Entite e, Ligne l, java.util.function.Function<Map<String, Object>, Map<String, Object>> presenter) {
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        sortie.put("kind", l.sorte());
+        switch (l.sorte()) {
+            case TRANSITION -> {
+                sortie.put("transition", l.transition());
+                sortie.put("transitionLabel", l.libelles().get("transitionLabel"));
+                sortie.put("from", l.depart());
+                sortie.put("fromLabel", l.libelles().get("fromLabel"));
+                sortie.put("to", l.arrivee());
+                sortie.put("toLabel", l.libelles().get("toLabel"));
+            }
+            case ETAPE -> {
+                sortie.put("circuit", l.circuit());
+                sortie.put("circuitLabel", l.libelles().get("circuitLabel"));
+                sortie.put("run", l.run());
+                if (l.etape() != null) {
+                    sortie.put("step", l.etape());
+                }
+                sortie.put("rank", l.rang());
+                sortie.put("stepLabel", l.libelles().get("stepLabel"));
+                sortie.put("openedAt", l.ouverteLe());
+                sortie.put("outcome", l.issue());
+            }
+            case CLOTURE -> {
+                sortie.put("circuit", l.circuit());
+                sortie.put("circuitLabel", l.libelles().get("circuitLabel"));
+                sortie.put("run", l.run());
+                sortie.put("outcome", l.issue());
+                if (l.transition() != null) {
+                    sortie.put("closedBy", l.transition());
+                }
+            }
+            default -> {
+                // created : aucun champ propre
+            }
+        }
+        if (l.valeurs() != null) {
+            Map<String, Object> lues = presenter.apply(ordonner(e, l));
+            if (!lues.isEmpty()) {
+                sortie.put("values", lues);
+            }
+        }
+        sortie.put("at", l.instant());
+        Map<String, Object> par = new LinkedHashMap<>();
+        par.put("login", l.par());
+        par.put("label", l.parLibelle());
+        sortie.put("by", par);
+        sortie.put("source", l.source());
+        return sortie;
+    }
+
+    /**
+     * Valeurs d'une entrée dans l'ordre des attributs exigés de sa transition (celle du circuit pour un accord),
+     * comme la référence les écrit ; {@code jsonb} ne garde pas l'ordre des clés. Les autres suivent.
+     */
+    private Map<String, Object> ordonner(Entite e, Ligne l) {
+        Transition t = null;
+        if (TRANSITION.equals(l.sorte())) {
+            TransitionDe td = workflows.transition(e.ref(), l.transition());
+            t = td == null ? null : td.transition();
+        } else if (l.circuit() != null) {
+            for (Workflow w : workflows.de(e.ref())) {
+                for (Transition candidate : w.transitions()) {
+                    if (l.circuit().equals(candidate.circuit()) && t == null) {
+                        t = candidate;
+                    }
+                }
+            }
+        }
+        Map<String, Object> ordonnees = new LinkedHashMap<>();
+        if (t != null) {
+            t.exige().stream().filter(l.valeurs()::containsKey).forEach(nom -> ordonnees.put(nom, l.valeurs().get(nom)));
+        }
+        l.valeurs().forEach(ordonnees::putIfAbsent);
+        return ordonnees;
+    }
+
+    private static OffsetDateTime instant(String iso) {
+        return iso == null ? null : Temps.lireInstant(iso, ZoneOffset.UTC).atOffset(ZoneOffset.UTC);
+    }
+
+    private static String iso(ResultSet ligne, String colonne) throws SQLException {
+        OffsetDateTime instant = ligne.getObject(colonne, OffsetDateTime.class);
+        return instant == null ? null : Temps.iso(instant.toInstant());
+    }
+
+    private static Ligne ligne(ResultSet r) throws SQLException {
+        Object rang = r.getObject("etape_rang");
+        String valeurs = r.getString("valeurs");
+        return new Ligne(r.getString("sorte"), iso(r, "instant"), r.getString("par"), r.getString("par_libelle"), r.getString("transition"),
+                r.getString("circuit"), r.getString("circuit_ouvert"), r.getString("etape"), rang == null ? null : ((Number) rang).intValue(),
+                r.getString("issue"), r.getString("etat_depart"), r.getString("etat_arrivee"), iso(r, "etape_ouverte_le"),
+                Workflows.objet(Json.lire(r.getString("libelles"))), valeurs == null ? null : Workflows.objet(Json.lire(valeurs)), r.getString("source"));
+    }
+}

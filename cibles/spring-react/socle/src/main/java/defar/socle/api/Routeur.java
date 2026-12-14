@@ -143,6 +143,15 @@ public final class Routeur {
                 c -> Reponse.ok(moteur.transition(c.session(), entite(c), c.p().get("id"), c.p().get("transition"), corpsDeTransition(c.corps()))));
         route("POST", "data/:module/:entite/:id/transitions/:transition/validate",
                 c -> Reponse.ok(moteur.verifierTransition(c.session(), entite(c), c.p().get("id"), c.p().get("transition"), corpsDeTransition(c.corps()))));
+        // Historique d'un enregistrement (docs/contrat-api.md, « Historique ») : déclaré avant les relations, que
+        // _history ne peut pas nommer (un nom de membre commence par une minuscule).
+        route("GET", "data/:module/:entite/:id/_history", c -> {
+            String ref = entite(c);
+            if (!moteur.processus().aUnHistorique(ref)) {
+                throw Probleme.introuvable("« " + c.p().get("entite") + " » n'a pas de cycle de vie, donc pas d'historique");
+            }
+            return Reponse.ok(moteur.processus().historique(c.session(), ref, c.p().get("id"), c.requete().get("page"), c.requete().get("size")));
+        });
         route("GET", "data/:module/:entite/:id/:relation",
                 c -> Reponse.ok(moteur.lecture().listerLies(c.session(), entite(c), c.p().get("id"), c.p().get("relation"), parametresDeListe(c.requete()))));
 
@@ -518,6 +527,10 @@ public final class Routeur {
                 sortie.put("exists", existe);
                 sortie.put("values", valeurs);
                 sortie.put("awaiting", existe ? moteur.processus().attendus((String) corps.get("id")) : List.of());
+                // history : le journal de l'enregistrement, sans contrôle de droits, même supprimé (constat history d'un scénario).
+                if (Boolean.TRUE.equals(corps.get("history"))) {
+                    sortie.put("history", moteur.processus().observerHistorique(e.ref(), String.valueOf(corps.get("id"))));
+                }
                 return sortie;
             }));
         });

@@ -36,6 +36,7 @@ public final class MoteurDeProcessus implements Processus {
     private final Notifications notifications;
     private final Minuteurs minuteurs;
     private final Appels appels;
+    private final Historique historique;
     /** Conservation des appels réussis avant leur purge ({@code DEFAR_APPELS_CONSERVATION}, 30 jours par défaut). */
     private volatile long conservationDesAppelsMs = 30L * 86_400_000;
 
@@ -43,7 +44,9 @@ public final class MoteurDeProcessus implements Processus {
         this.moteur = moteur;
         this.notifications = new Notifications(moteur);
         this.evenements = new Evenements(moteur, notifications);
-        this.workflow = new MoteurDeWorkflow(moteur, new Workflows(moteur.modele()), new Approbations(moteur.magasin().jdbc()), evenements, notifications);
+        Workflows workflows = new Workflows(moteur.modele());
+        this.historique = new Historique(moteur, workflows, moteur.magasin().jdbc());
+        this.workflow = new MoteurDeWorkflow(moteur, workflows, new Approbations(moteur.magasin().jdbc()), evenements, notifications, historique);
         this.minuteurs = new Minuteurs(moteur, evenements);
         this.appels = new Appels(moteur, evenements);
         evenements.brancher(workflow, appels);
@@ -124,8 +127,13 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
-    public void fermerCircuits(String entite, String id, String statut) {
-        workflow.fermerCircuits(id, statut, null, Session.SYSTEME);
+    public void fermerCircuits(String entite, String id, String statut, Session suppression) {
+        workflow.fermerCircuits(id, statut, null, Session.SYSTEME, suppression);
+    }
+
+    @Override
+    public void consignerCreation(String entite, String id, Session session) {
+        historique.creation(entite, id, session);
     }
 
     @Override
@@ -234,6 +242,21 @@ public final class MoteurDeProcessus implements Processus {
                 return probleme.erreurs();
             }
         }));
+    }
+
+    @Override
+    public boolean aUnHistorique(String entite) {
+        return historique.aUnCycleDeVie(entite);
+    }
+
+    @Override
+    public Map<String, Object> historique(Session session, String entite, String id, String page, String taille) {
+        return moteur.transaction(() -> historique.lire(session, entite, id, page, taille));
+    }
+
+    @Override
+    public List<Map<String, Object>> observerHistorique(String entite, String id) {
+        return moteur.transaction(() -> historique.observer(entite, id));
     }
 
     @Override

@@ -665,6 +665,9 @@ export function verifierScenarios(v, m) {
         (attendu.awaiting ?? []).forEach((nom, k) => {
           if (personas && !personas[nom]) v.erreur('persona-inconnu', fichier, pointeur(...cheminAttendu, 'awaiting', k), `« ${nom} » n'est pas un persona du jeu d'essai`);
         });
+        // Constat history : personas, transitions, circuits, étapes et états de l'entité observée, valeurs comme
+        // celles d'une étape.
+        if (attendu.history !== undefined) verifierConstatHistorique(v, m, attendu.history, visee, { fichier, personas, cheminAttendu, verifierValeurs });
         for (const cle of ['contains', 'excludes']) {
           (attendu[cle] ?? []).forEach((cible, k) => cibler(cible, pointeur(...cheminAttendu, cle, k)));
         }
@@ -680,6 +683,62 @@ export function verifierScenarios(v, m) {
     });
     void transitions;
   }
+}
+
+/**
+ * Constat history d'une étape (chantier 18 ; docs/scenarios.md, « Historique ») : by.persona est un persona ; pour
+ * l'entité observée, quand elle est du module : elle a un cycle de vie (historique-sans-cycle-de-vie), transition et
+ * closedBy (hors deleted) sont ses transitions, circuit l'identifiant d'un circuit de ses workflows, step le nom d'une
+ * étape de ce circuit, from et to des codes de l'énumération de son attribut d'état ; values ne cite que ses membres.
+ * Les références au modèle ne se jugent que si tous les éléments du module ont pu être vérifiés.
+ */
+function verifierConstatHistorique(v, m, history, visee, { fichier, personas, cheminAttendu, verifierValeurs }) {
+  const suffixe = !Array.isArray(history);
+  const entrees = suffixe ? history.last : history;
+  const base = suffixe ? [...cheminAttendu, 'history', 'last'] : [...cheminAttendu, 'history'];
+  const local = visee && visee.m === m && v.etat(m).transitionsCompletes;
+  const workflows = local ? (v.etat(m).workflows ?? []).map((x) => x.document).filter((w) => w.entity === visee.nom) : [];
+  if (local && !workflows.length) {
+    v.erreur('historique-sans-cycle-de-vie', fichier, pointeur(...cheminAttendu, 'history'),
+      `« ${visee.nom} » n'a pas de cycle de vie (aucun workflow du module) : son historique est toujours vide`);
+  }
+  const circuits = new Map(workflows.flatMap((w) => Object.entries(w.approvals ?? {})));
+  const codesEtat = new Set();
+  let etatsConnus = workflows.length > 0;
+  for (const w of workflows) {
+    const attribut = visee.entite?.attributes?.[w.stateField];
+    const def = attribut?.type === 'enum' ? m.domain?.enums?.[attribut.enum] : null;
+    if (!def) { etatsConnus = false; continue; }
+    for (const code of Array.isArray(def) ? def : def.values.map((x) => x.code)) codesEtat.add(code);
+  }
+  entrees.forEach((entree, k) => {
+    const chemin = [...base, k];
+    if (entree.by?.persona !== undefined && personas && !personas[entree.by.persona]) {
+      v.erreur('persona-inconnu', fichier, pointeur(...chemin, 'by', 'persona'), `« ${entree.by.persona} » n'est pas un persona du jeu d'essai`);
+    }
+    for (const cle of ['transition', 'closedBy']) {
+      if (entree[cle] === undefined || (cle === 'closedBy' && entree[cle] === 'deleted') || !visee || visee.m !== m) continue;
+      v.verifierTransition(m, visee.nom, entree[cle], fichier, pointeur(...chemin, cle));
+    }
+    if (workflows.length) {
+      const circuit = entree.circuit === undefined ? null : circuits.get(entree.circuit);
+      if (entree.circuit !== undefined && !circuit) {
+        v.erreur('reference-inconnue', fichier, pointeur(...chemin, 'circuit'),
+          `« ${entree.circuit} » n'est pas un circuit d'un workflow de « ${visee.nom} »${circuits.size ? ` (circuits : ${[...circuits.keys()].join(', ')})` : ''}`);
+      }
+      if (circuit && entree.step !== undefined && !(circuit.steps ?? []).some((x) => x.name === entree.step)) {
+        const noms = (circuit.steps ?? []).map((x) => x.name).filter((x) => x !== undefined);
+        v.erreur('reference-inconnue', fichier, pointeur(...chemin, 'step'),
+          `aucune étape du circuit « ${entree.circuit} » ne porte le nom « ${entree.step} »${noms.length ? ` (noms : ${noms.join(', ')})` : ' : ses étapes ne sont pas nommées'}`);
+      }
+      for (const cle of ['from', 'to']) {
+        if (entree[cle] === undefined || !etatsConnus || codesEtat.has(entree[cle])) continue;
+        v.erreur('reference-inconnue', fichier, pointeur(...chemin, cle),
+          `« ${entree[cle]} » n'est pas un état de « ${visee.nom} » (${[...codesEtat].join(', ')})`);
+      }
+    }
+    verifierValeurs(entree.values, [...chemin, 'values']);
+  });
 }
 
 /** Élément du module désigné par un chemin de covers (rules.x, entities.X, subscriptions.id…) : problème ou null. */

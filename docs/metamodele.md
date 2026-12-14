@@ -449,6 +449,8 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
   - délai avec relance ou escalade ; délégation possible ;
   - étapes **conditionnelles** (ex. directeur au-delà d'un montant).
 - Pour l'analyste, le workflow se dessine comme un diagramme d'états.
+- **Nom d'étape** (`business-lifecycle` 2.3.0) : une étape peut porter un `name` (identifiant en minuscules et tirets : `chef`, `controle-budget`), unique dans son circuit (`etape-en-double`) ; elle se désigne alors par `<circuit>.<nom>`, stable si l'on réordonne les étapes ou change leur libellé, et l'historique le garde (`step`). Facultatif : une étape sans nom se désigne par son rang ; un document qui cite une étape exigera ce nom (chantier 2). Deux workflows d'une même entité qui déclarent le même identifiant de circuit rendent cette désignation ambiguë dès que l'un d'eux nomme ses étapes : erreur `etape-ambigue` (noyau, [`validateur.md`](validateur.md)). Le projet qui s'en sert déclare `business-lifecycle` en `^2.3`.
+- **Historique** : toute entité qui a un workflow a, sans rien déclarer, un journal en ajout seul des actes de son cycle de vie (création, transitions, décisions d'étape, clôtures de circuit), personnes et libellés figés, lisible par qui lit l'enregistrement ([`execution.md`](execution.md), « Historique » ; [`contrat-api.md`](contrat-api.md), « Historique »). Ce n'est pas `behaviors.history` (historisation des versions, différée).
 
 - Un workflow est un fichier de fonctionnalité (`workflow.json`) avec `"type": "workflow"` ; le type est résolu par la dépendance déclarée vers le module qui le fournit (pas de champ `provider`). Les rôles cités sont des rôles du module ; une règle d'approbateur venant d'un autre module est préfixée (`rh-socle:managerOf`). Détails : [`types-elements.md`](types-elements.md).
 
@@ -469,8 +471,8 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
   "approvals": {
     "circuit-validation": {
       "steps": [
-        { "label": "Chef de service", "approver": { "rule": "rh-socle:managerOf", "of": { "var": "demandeur" } }, "timeout": "P2D", "onTimeout": "remind" },
-        { "label": "Directeur", "approver": { "role": "directeur" },
+        { "name": "chef", "label": "Chef de service", "approver": { "rule": "rh-socle:managerOf", "of": { "var": "demandeur" } }, "timeout": "P2D", "onTimeout": "remind" },
+        { "name": "directeur", "label": "Directeur", "approver": { "role": "directeur" },
           "when": { ">": [{ "var": "participants" }, 50] } }
       ],
       "mode": "sequential"

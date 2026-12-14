@@ -161,10 +161,10 @@ describe('for : chaque usage des rôles de la session (décision 8)', () => {
     assert.equal(c.appeler('fatou', 'POST', `/api/data/reservations/Reservation/${id}/transitions/valider`, {}).status, 200);
   });
 
-  test('les 22 scénarios de gestion-salles passent avec le gestionnaire réservé à LOG, où fatou est rattachée', async () => {
+  test('les 23 scénarios de gestion-salles passent avec le gestionnaire réservé à LOG, où fatou est rattachée', async () => {
     const c = await preparer();
     const bilan = await jouerScenarios({ modele: c.modele, essai: c.essai, transport: transportLocal(c.api) });
-    assert.equal(bilan.resultats.length, 22);
+    assert.equal(bilan.resultats.length, 23);
     const echecs = bilan.resultats.filter((r) => !r.ok).map((r) => `${r.id} : ${r.erreur ?? r.etapes.find((e) => !e.ok)?.erreurs.join(' | ')}`);
     assert.deepEqual(echecs, []);
   });

@@ -163,6 +163,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `refused` | `true` : l'action est refusée (statut 400 à 499). Une chaîne : refusée **et** ce motif figure dans le refus : le `code` du problème (`forbidden`, `not-found`, `transition-not-available`, `in-use`, `conflict`…), le `code` d'une de ses erreurs (`required`, `after`, `unique`, `min`…) ou la règle en cause, avec ou sans module (`pasDeChevauchement`, `reservations:pasDeChevauchement`) |
 | `values` | valeurs de l'instance observée **après** l'action, lues sans contrôle de droits (`POST /api/essai/observer`) |
 | `awaiting` | personas dont une décision d'approbation est attendue sur l'instance observée (ensemble, ordre indifférent ; `[]` : personne) |
+| `history` | historique de l'instance observée (actes du cycle de vie, [`execution.md`](execution.md), « Historique »), lu sans contrôle de droits (`POST /api/essai/observer` avec `history: true`, même pour une instance supprimée) : une liste d'entrées attendues **dans l'ordre et en même nombre**, ou `{ "last": [...] }` pour les dernières seulement (suffixe). Chaque entrée ne compare que les champs qu'elle cite (`kind`, `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `circuit`, `circuitLabel`, `step`, `rank`, `stepLabel`, `openedAt`, `outcome`, `closedBy`, `values`, `at`, `source`) ; `by` s'écrit par persona, `{ "persona": "moussa" }`, ou `{ "system": true }` pour le système ; `values` ne compare que les membres qu'il cite, une relation par sa clé métier ou `{ "ref": nom }` |
 | `can`, `cannot` | ce que le persona peut (ne peut pas) faire sur l'instance **dans la réponse** : `update`, `delete` (`_allowed.update/delete`) ou un identifiant de transition (`_allowed.transitions`) |
 | `hidden` | attributs **absents** de la réponse (illisibles pour le persona) |
 | `count` | avec `list` ou `calendar` : `total` de la liste |
@@ -182,7 +183,7 @@ Règles communes :
 - **Une tentative d'appel `failed`** faite pendant l'étape fait échouer l'étape, **sauf si l'étape porte `called`** (qui doit alors la citer, l'ensemble étant exact). Une tentative `retrying` ne fait rien échouer.
 - `notified`, `emitted` et `called` ne sont contrôlés que s'ils sont présents. Ils portent sur ce qui est apparu dans les journaux d'essai **pendant l'étape** (actions, réactions aux événements, échéances, minuteurs, tentatives d'appel). Pour une étape `emit`, l'événement simulé lui-même n'est pas compté parmi les événements émis.
 - `notified.to` est un persona : le login du destinataire est ramené au persona qui le porte. `template` est qualifié par le module du scénario, sauf les modèles intégrés `approval-requested` et `approval-reminder`.
-- `values`, `awaiting` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat ; `lanes` un `calendar` à `lane` ; `errors` un `validate`.
+- `values`, `awaiting`, `history` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat ; `lanes` un `calendar` à `lane` ; `errors` un `validate`.
 
 ### Comparaison des valeurs
 
@@ -250,11 +251,12 @@ Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état 
 ## Exécuteur
 
 ```
-npm run scenarios -- <projet> [--catalogue <dossier>] [--seulement <id>]… [--url <http://hôte:port>] [--json]
+npm run scenarios -- <projet> [--catalogue <dossier>] [--seulement <id>]… [--url <http://hôte:port> [--sans-historique]] [--json]
 ```
 
 - Sans `--url` : contre le moteur de référence, dans le processus (transport local : le routeur de l'API est appelé directement, sans HTTP).
 - Avec `--url` : contre une application **démarrée en mode essai** à cette adresse (transport HTTP). Le projet est tout de même chargé et résolu localement : l'exécuteur en tire le modèle (entités, pour traduire les valeurs), le jeu d'essai et les scénarios.
+- `--sans-historique` (avec `--url`) : les constats `history` ne sont pas rejoués, pour l'application d'une cible qui ne sert pas encore `GET …/_history` (`spring-react` jusqu'à l'étape 2 du chantier 18) ; le rapport dit combien ont été laissés de côté. Avec `--cible`, c'est le contrat de la cible (`historique`) qui en décide.
 - `--seulement` : identifiant qualifié (`reservations:agent-parti`) ou court (`agent-parti`), répétable.
 - `--json` : le bilan `{ ok, total, reussis, resultats, absentes }`, chaque résultat portant `id`, `label`, `feature`, `holdout`, `covers`, `steps`, `ok`, `etapes` (`index`, `label`, `as`, `action`, `ok`, `erreurs`), ou `erreur` si la mise en place a échoué. Sans `--json`, un compte rendu lisible (`✔`/`✘` par scénario, étapes en échec détaillées) et, contre la référence, la liste des parties à implémenter sans implémentation.
 - Code de sortie : 0 si tous les scénarios passent, 1 sinon (ou si le projet est invalide).
@@ -267,7 +269,7 @@ $ npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue
 20 scénario(s) : 20 réussi(s), 0 en échec
 ```
 
-En programme : `jouerScenarios({ modele, essai, transport, scenarios? })`, avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona }) → { status, corps }`.
+En programme : `jouerScenarios({ modele, essai, transport, scenarios?, historique? })` (`historique: false` : les constats `history` ne sont pas rejoués, et le bilan les compte dans `historiqueNonRejoue`), avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona }) → { status, corps }`.
 
 ## Ce qu'une cible doit fournir pour passer les scénarios
 
@@ -286,6 +288,7 @@ L'exécuteur n'utilise que ces points d'entrée ; une cible les sert en mode ess
 | `wait` | `POST /api/essai/horloge` `{ "avancer" }`, passage fait avant la réponse (échéances, minuteurs, livraison, tentatives d'appel dues) |
 | `emit` | `POST /api/essai/evenement`, événement livré avant la réponse |
 | `values`, `awaiting` | `POST /api/essai/observer` (sans droits ; relation → `{ id, key, _display }` ; `awaiting` : logins) |
+| `history` | `POST /api/essai/observer` avec `history: true` → `history` : les entrées du journal, dans l'ordre (sans droits ; `by.login` ramené au persona). Une cible dont le contrat ne déclare pas `historique` ne le sert pas encore : la chaîne de fabrication ne rejoue alors pas ce constat et le dit en réserve (`jouerScenarios({ …, historique: false })`, bilan `historiqueNonRejoue`) |
 | `emitted`, `notified`, réactions et minuteurs en échec | `GET /api/essai/evenements`, `/notifications`, `/echecs` avec `depuis` (rang) → `{ items, total }` |
 | `called`, tentatives `failed` | `GET /api/essai/appels` avec `depuis` → `{ items, total }` (lu seulement si le modèle déclare des services : une cible sans appels sortants n'a pas à le servir) |
 

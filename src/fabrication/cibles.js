@@ -14,6 +14,11 @@
 //                                        (timers/1, services/1, systemTransitions/1, element:…) ; absent :
 //                                        aucune, la cible n'exécute que defar-modele/1. Le rang 2 refuse,
 //                                        avant d'assembler, un modèle qui requiert une capacité absente.
+//   historique: true                     la cible sert l'historique des actes du cycle de vie (GET …/{id}/_history,
+//                                        history de POST /api/essai/observer) ; absent : ses constats history ne
+//                                        sont pas rejoués au rang 3, et le bon le dit en réserve (chantier 18,
+//                                        docs/conception-documents.md, section 12 : étape 1 la référence, étape 2
+//                                        spring-react)
 //   voiesDeConfiguration: [voie…]        voies par lesquelles l'application lit sa configuration, dont les
 //                                        adresses des services (DEFAR_SERVICE__…__URL) ; « environnement » :
 //                                        variables d'environnement. Obligatoire avec services/1 : le rang 2
@@ -63,6 +68,7 @@ export const cibleDeReference = {
   // Ce que le moteur de référence exécute (minuteurs, appels sortants contre le simulateur, transitions
   // système) ; il ne lit sa configuration que dans l'environnement du processus.
   capacites: [...CAPACITES_D_EXECUTION],
+  historique: true,
   voiesDeConfiguration: ['environnement'],
 
   /** Écrit le modèle résolu et le jeu d'essai : ce que le moteur exécute, gardé pour la traçabilité. */

@@ -174,6 +174,7 @@
     "step": {
       "type": "object",
       "properties": {
+        "name": { "description": "Nom de l'étape, unique dans le circuit (business-lifecycle 2.3.0) : l'étape se désigne par <circuit>.<nom>, stable si l'on réordonne les étapes ou change leur libellé ; l'historique le garde. Facultatif.", "$ref": "#/$defs/id" },
         "label": { "type": "string", "minLength": 1 },
         "approver": { "$ref": "#/$defs/approver" },
         "when": { "description": "Étape conditionnelle (JSON Logic).", "$ref": "#/$defs/jsonLogic" },

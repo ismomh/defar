@@ -10,6 +10,7 @@ import { Probleme, refuser, interdit, introuvable, invalide, mauvaiseRequete } f
 import { ENTITE, estObjet, vide, isoDe, cheminsDe, entierLu } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
+import * as historique from './historique.js';
 import { agreger as calculerAgregat } from './agregats.js';
 import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
@@ -1079,6 +1080,8 @@ export class Moteur {
         const acces = this.acces(session, ref, enr);
         if (!acces.roles.some((r) => r.droits.create)) interdit('cet enregistrement sortirait de votre périmètre');
       }
+      // Historique : la création, avant les circuits qu'elle ouvre et la transition qui la suit.
+      historique.creation(this, ref, enr, session);
       faits.cycleDeVie(this, ref, 'created', null, enr);
       flux.ouvrirCircuits(this, ref, enr.id, session);
       if (options.transition !== undefined) this.transitionALaCreation(session, ref, enr, options.transition);
@@ -1243,7 +1246,8 @@ export class Moteur {
       for (const [nom, m] of Object.entries(e.members)) {
         if (m.kind === 'relation' && m.composition) for (const enfant of this.lies(ref, enr, nom, m)) this.supprimer(SYSTEME, m.target, enfant.id, { cascade: true });
       }
-      flux.fermerCircuits(this, ref, id, 'cancelled');
+      // Historique : clôture des circuits ouverts, « deleted », au nom de qui supprime.
+      flux.fermerCircuits(this, ref, id, 'cancelled', { suppression: session });
       if (e.behaviors.softDelete) {
         const supprime = { ...enr, _deleted: true, _version: enr._version + 1 };
         this.auditer(supprime, session, false);
@@ -1669,23 +1673,30 @@ export class Moteur {
         return [nom, valeurDeLigne(enfant.members[nom], x)];
       })));
     };
-    this.magasin.transaction(() => {
-      for (const { entity, ligne, id } of attente) {
-        const e = this.modele.entities[entity];
-        const valeurs = {};
-        for (const [nom, v] of Object.entries(ligne)) {
-          if (nom === '_ref') continue;
-          const m = e.members[nom];
-          valeurs[nom] = valeurDeLigne(m, v);
+    // Un chargement de données n'écrit rien à l'historique (docs/execution.md, « Historique »).
+    const chargementPrecedent = this.chargementEnCours;
+    this.chargementEnCours = true;
+    try {
+      this.magasin.transaction(() => {
+        for (const { entity, ligne, id } of attente) {
+          const e = this.modele.entities[entity];
+          const valeurs = {};
+          for (const [nom, v] of Object.entries(ligne)) {
+            if (nom === '_ref') continue;
+            const m = e.members[nom];
+            valeurs[nom] = valeurDeLigne(m, v);
+          }
+          // Une ligne déjà chargée (même clé métier) est mise à jour : c'est ainsi que se rechargent les données de référence.
+          const existant = this.magasin.lire(entity, id);
+          if (existant) this.magasin.remplacer(entity, { ...existant, ...this.normaliser(entity, valeurs), _deleted: false, _version: existant._version + 1 });
+          else this.creer(SYSTEME, entity, valeurs, { id, interne: true, sansControle: true });
         }
-        // Une ligne déjà chargée (même clé métier) est mise à jour : c'est ainsi que se rechargent les données de référence.
-        const existant = this.magasin.lire(entity, id);
-        if (existant) this.magasin.remplacer(entity, { ...existant, ...this.normaliser(entity, valeurs), _deleted: false, _version: existant._version + 1 });
-        else this.creer(SYSTEME, entity, valeurs, { id, interne: true, sansControle: true });
-      }
-      // Les enregistrements chargés dans un état en attente d'approbation ouvrent leur circuit, sans notification.
-      for (const { entity, id } of attente) flux.ouvrirCircuits(this, entity, id, SYSTEME, { chargement: true });
-    });
+        // Les enregistrements chargés dans un état en attente d'approbation ouvrent leur circuit, sans notification.
+        for (const { entity, id } of attente) flux.ouvrirCircuits(this, entity, id, SYSTEME, { chargement: true });
+      });
+    } finally {
+      this.chargementEnCours = chargementPrecedent;
+    }
     return noms;
   }
 }

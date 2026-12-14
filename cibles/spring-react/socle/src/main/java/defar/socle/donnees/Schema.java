@@ -90,10 +90,13 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * {@code defar_tentative} (journal des tentatives) ;</li>
      * <li>5 : paramètres applicatifs (8 décembre 2026, docs/conception-parametres.md) : plus
      * {@code defar_parametre} (valeur courante, une ligne par paramètre changé au moins une fois, jamais
-     * effacée) et {@code defar_parametre_journal} (une ligne par changement effectif).</li>
+     * effacée) et {@code defar_parametre_journal} (une ligne par changement effectif) ;</li>
+     * <li>6 : historique des actes du cycle de vie (14 décembre 2026, docs/conception-documents.md, chantier 18) :
+     * plus {@code defar_historique} (une ligne par acte, en ajout seul, jamais purgée) ; la migration qui la crée
+     * reconstitue les circuits déjà clos de {@code defar_approbation} ({@code source} « reconstitue »).</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 5;
+    public static final int VERSION_SYSTEME = 6;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -324,6 +327,21 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         facultatif("avant", "jsonb"), facultatif("apres", "jsonb"), requis("retour_au_defaut", "boolean")),
                         List.of(Nommage.ID),
                         List.of(index(Nommage.TABLE_JOURNAL_PARAMETRES, "nom", false, "")),
+                        List.of()));
+            }
+            if (version >= 6) {
+                // Historique des actes du cycle de vie (docs/execution.md, « Historique ») : en ajout seul, jamais purgé ;
+                // l'ordre de lecture est le rang d'insertion. Personne, libellés et valeurs figés à l'acte ; noms de
+                // transition, de circuit et d'étape en texte, comme dans defar_approbation.
+                ajouter(new Table(Nommage.TABLE_HISTORIQUE, List.of(id, rang,
+                        requis("entite", "text"), requis("enregistrement", "uuid"), requis("sorte", "text"), requis("instant", "timestamptz"),
+                        facultatif("par", "text"), requis("par_libelle", "text"),
+                        facultatif("transition", "text"), facultatif("circuit", "text"), facultatif("circuit_ouvert", "uuid"),
+                        facultatif("etape", "text"), facultatif("etape_rang", "integer"), facultatif("issue", "text"),
+                        facultatif("etat_depart", "text"), facultatif("etat_arrivee", "text"), facultatif("etape_ouverte_le", "timestamptz"),
+                        requis("libelles", "jsonb"), facultatif("valeurs", "jsonb"), requis("source", "text")),
+                        List.of(Nommage.ID),
+                        List.of(index(Nommage.TABLE_HISTORIQUE, "enregistrement", false, "")),
                         List.of()));
             }
         }

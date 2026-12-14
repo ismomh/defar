@@ -594,6 +594,7 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
       onNoApprover: c.onNoApprover ?? 'block',
       allowSelfApproval: Boolean(c.allowSelfApproval),
       steps: c.steps.map((s) => sansVide({
+        name: s.name,
         label: s.label,
         approver: approbateur(s.approver),
         when: s.when === undefined ? undefined : expression(M, s.when),

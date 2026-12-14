@@ -43,7 +43,7 @@ npm run essayer -- <projet> [--catalogue <dossier>] [--port 8080] [--hote 127.0.
 
 ### Stockage (propre à la référence)
 
-Une table en mémoire par entité, plus des tables du système : `_approvals` (circuits), `_events`, `_notifications`, `_failures` (réactions et minuteurs en échec), `_files`, `_timers` (état des minuteurs), `_calls` (file des appels sortants), `_attempts` (journal des tentatives d'appel), `_settings` (valeurs des paramètres applicatifs) et `_settings_journal` (leur journal ; voir « Paramètres applicatifs »). Chaque enregistrement stocké porte ses attributs non calculés, les identifiants des relations qu'il porte (voir « côté porteur » dans [`modele-resolu.md`](modele-resolu.md#members)), `_version`, `_deleted`, `_audit` et un rang d'insertion.
+Une table en mémoire par entité, plus des tables du système : `_approvals` (circuits), `_events`, `_notifications`, `_failures` (réactions et minuteurs en échec), `_files`, `_timers` (état des minuteurs), `_calls` (file des appels sortants), `_attempts` (journal des tentatives d'appel), `_settings` (valeurs des paramètres applicatifs), `_settings_journal` (leur journal ; voir « Paramètres applicatifs ») et `_history` (journal des actes du cycle de vie ; voir « Historique »). Chaque enregistrement stocké porte ses attributs non calculés, les identifiants des relations qu'il porte (voir « côté porteur » dans [`modele-resolu.md`](modele-resolu.md#members)), `_version`, `_deleted`, `_audit` et un rang d'insertion.
 
 Chaque opération est **tout ou rien** : le magasin tient un journal d'annulation, et toute erreur annule tout ce que l'opération a écrit (transactions imbriquées absorbées par la plus externe). Une cible obtient la même chose avec une transaction de base de données.
 
@@ -54,7 +54,7 @@ Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution 
 - `optimisticLock` : `_version` vaut 1 à la création et augmente de 1 à chaque écriture de l'enregistrement (modification, transition, accord d'approbation qui apporte des valeurs, suppression logique). Un accord d'approbation sans valeurs ne change pas `_version`.
 - `audit` : `createdBy/createdAt/updatedBy/updatedAt`, mis à jour à chaque écriture, à l'instant de l'horloge de l'application.
 - `softDelete` : la suppression marque l'enregistrement supprimé ; il disparaît de toute lecture, liste, relation, contrôle d'unicité et contrôle `in-use`. Sans `softDelete`, il est retiré.
-- `history` n'a aucun effet dans la référence.
+- `history` (historisation des versions, différée) n'a aucun effet dans la référence. Ce n'est pas l'**historique des actes du cycle de vie** (« Historique », plus bas), tenu pour toute entité qui a un workflow, sans comportement à déclarer : la route `…/_history` sert des actes, jamais des versions.
 
 ### Chargement des données
 
@@ -63,7 +63,8 @@ Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution 
 - **sans contrôle** : ni droits, ni validation, ni événement ; les membres en lecture seule et l'état du workflow se renseignent librement ; les valeurs par défaut s'appliquent aux membres absents ;
 - en deux passes, si bien qu'une ligne peut désigner une ligne chargée après elle : une relation se renseigne par la **clé métier** de la cible (comparée sous sa forme canonique, `src/cles.js` : `5` et `"5"` désignent la même ligne pour une clé entière, une date s'écrit `AAAA-MM-JJ`) ou par `{ "ref": nom }` (le `_ref` d'une ligne) ; une composition par la liste de ses lignes ; une valeur qui ne désigne rien fait échouer le chargement (`400`) ;
 - une ligne dont l'identifiant existe déjà (même clé métier, même `_ref`) **met à jour** l'enregistrement : c'est ainsi que se rechargent les données de référence ;
-- après chargement, les enregistrements qui se trouvent dans l'état de départ d'une transition soumise à approbation **ouvrent leur circuit**, sans notification et sans auteur (personne n'est écarté des approbateurs).
+- après chargement, les enregistrements qui se trouvent dans l'état de départ d'une transition soumise à approbation **ouvrent leur circuit**, sans notification et sans auteur (personne n'est écarté des approbateurs) ;
+- **rien n'est écrit à l'historique** (ni création, ni étape passée à l'ouverture d'un circuit) : un enregistrement chargé a un journal vide, qui ne reçoit que les actes qui suivent.
 
 Rend la table des noms `_ref` → `{ entity, id }`.
 
@@ -205,7 +206,7 @@ Le tableau reçu **remplace** les enfants : avec un `id` connu, l'enfant est mod
 2. Droit de supprimer (`403`).
 3. État modifiable (`409`, `not-editable`), sauf pour le système.
 4. Enregistrement **utilisé** : un enregistrement vivant d'une entité qui porte une relation vers lui (hors lien caché et hors parent de composition) → `409`, `in-use`.
-5. Suppression en cascade des enfants de ses compositions ; fermeture de ses circuits ouverts (`cancelled`) ; suppression logique ou physique ; événements `lifecycle: deleted` (aussi pour chaque enfant).
+5. Suppression en cascade des enfants de ses compositions ; fermeture de ses circuits ouverts (`cancelled` ; à l'historique, `closed` `cancelled` avec `closedBy: "deleted"`, au nom de qui supprime) ; suppression logique ou physique ; événements `lifecycle: deleted` (aussi pour chaque enfant).
 6. Livraison des événements, `204`.
 
 ### Validation sans enregistrement — `POST …/validate`
@@ -358,6 +359,34 @@ Une tâche par étape `pending` dont l'utilisateur est approbateur, sur un enreg
 ### Écran d'un enregistrement
 
 Pour ouvrir un enregistrement (tâche, rangée d'une liste sans `screen`), parmi les écrans de l'entité (`entity` de l'écran) des fonctionnalités de l'utilisateur, on prend le premier selon le rang du modèle d'écran : `form` et `detail` 0, `masterDetail` 1, `wizard` 2, `list` 3, tous les autres (`dashboard`, `calendar`…) 4 ; à rang égal, l'ordre du modèle résolu (`workflow.js`, `rangEcran`). Le client web suit la même règle : un enregistrement existant ne s'ouvre dans un assistant que s'il n'y a pas de formulaire, jamais dans un calendrier.
+
+### Historique — `GET /api/data/{module}/{Entité}/{id}/_history`
+
+Garanti par la référence (chantier 18, étape 1 ; [`conception-documents.md`](conception-documents.md), décisions 1 et 2, section 4 ; `src/execution/historique.js`) et par `spring-react` depuis l'étape 2 (table `defar_historique`, [`cibles/spring-react.md`](cibles/spring-react.md), « Processus ») : son contrat de cible déclare `historique` et ses constats `history` sont rejoués au rang 3 ([`fabrication.md`](fabrication.md)). Une base `spring-react` plus ancienne reçoit, à la migration qui crée la table, les circuits déjà clos **reconstitués** : leurs entrées `step` et `closed` portent `source: "reconstitue"`, sans `created`, `transition` ni `values`, et la référence n'en écrit jamais (décision 13).
+
+Toute entité qui a un **cycle de vie** (au moins un workflow) a un journal par enregistrement, **en ajout seul**, jamais purgé. Chaque entrée est écrite **dans la transaction de l'acte** : un acte refusé (`4xx`) n'y laisse rien. Elle **fige** la personne (`by: { login, label }`, `{ login: null, label: "Système" }` pour le système) et les libellés au moment de l'acte : renommer une transition, un état, un circuit ou une étape, ou changer le nom d'une personne, ne change pas ce qui est écrit. Une clôture porte le libellé de son circuit, car elle n'a pas toujours d'entrée d'étape du même tour (circuit annulé par une autre transition ou par une suppression, refus par qui n'était pas attendu).
+
+| `kind` | Quand | Champs propres |
+|---|---|---|
+| `created` | création, par une personne ou le système | — |
+| `transition` | transition franchie, y compris par le dernier accord ou par le système | `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `values` |
+| `step` | étape décidée (`approved`, `rejected`) ou passée (`skipped`) | `circuit`, `circuitLabel`, `run`, `step` (nom de l'étape, s'il existe), `rank` (à partir de 1), `stepLabel`, `openedAt`, `outcome`, `values` |
+| `closed` | circuit clos | `circuit`, `circuitLabel`, `run`, `outcome` (`approved`, `rejected`, `cancelled`), `closedBy` (la transition, ou `deleted`) |
+
+Champs communs : `at`, `by`, `source` (`engine` ; `reconstitue` pour une entrée reconstituée par la migration d'une base `spring-react`, jamais à l'essai). `run` est l'identifiant du circuit ouvert (celui de `_approvals`) : il distingue les tours d'un même circuit quand une demande est soumise de nouveau. `openedAt` est l'instant où l'étape est devenue attendue (ouverture du circuit, ou décision de l'étape précédente en séquence) ; une étape passée dès son ouverture (`when` fausse, aucun approbateur avec `onNoApprover: "skip"`) l'a pour `openedAt` et pour `at`, et elle est passée **par le système**. Les étapes encore en attente quand le circuit est clos par une autre transition, ou par une suppression, n'ont pas d'entrée (`cancelled` n'est pas une issue d'étape). `values` reprend, lues sur l'enregistrement, les valeurs des attributs exigés (`requires`) de la transition franchie, ou de la transition du circuit pour un accord ; une entrée sans attribut exigé n'en a pas.
+
+**Ordre d'écriture**, celui du moteur :
+
+- **création** : `created`, puis les circuits ouverts par l'état initial (étapes passées), puis une transition demandée par `?transition=` ;
+- **accord qui ne termine pas le circuit** : `step approved` (en parallèle, une par étape de l'approbateur), puis les étapes suivantes passées ;
+- **dernier accord** : `step approved` ; les étapes passées par l'avancée (en `parallel` `quorum: any`, les étapes restées en attente) ; `transition` ; `closed approved` ; actions `onComplete` ; ouverture des circuits suivants ;
+- **refus** : `transition` de refus, avec son motif ; `step rejected` (les étapes où l'appelant était attendu) ; `closed rejected` ;
+- **autre transition qui sort de l'état** : `transition`, puis `closed cancelled` ;
+- **suppression** : `closed cancelled`, `closedBy: "deleted"`.
+
+L'ordre de lecture est l'ordre d'insertion (à l'essai, l'horloge est figée et tous les `at` sont égaux). Les relances et l'escalade n'y entrent pas.
+
+**Lecture** (décision 2) : permise à qui lit l'enregistrement, par la même règle que la fiche (`404` sinon, `403` sans aucun droit sur l'entité), portée et ancien approbateur compris ; il n'y a pas de droit propre à l'historique. Une entité sans cycle de vie : `404`. Les valeurs sont filtrées comme dans la fiche (membre caché ou au niveau `none` : omis ; `values` disparaît s'il ne reste rien) ; une valeur qui désigne un enregistrement lié est servie comme le lien de la fiche, `{ id, _display }`, jamais avec les membres de la cible, même si la cible a été supprimée depuis (la fiche sert aussi ce lien), et une plusieurs-plusieurs ne garde que les cibles vivantes et visibles. Réponse `{ items, page, size, total }`, le plus ancien d'abord ; `page` à partir de 1, `size` 50 par défaut, 200 au plus. Une fois l'enregistrement supprimé, l'historique n'est plus lisible (`404`) ; l'essai l'observe encore (`POST /api/essai/observer` avec `history: true`, sans contrôle de droits ; les liens y sont `{ id, key, _display }`, comme dans `values`).
 
 ## Événements
 

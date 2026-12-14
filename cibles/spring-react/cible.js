@@ -307,6 +307,12 @@ const cible = {
    * les agrégats, ensemble calculé une fois par requête pour un enregistrement, canaux de la décision 9.
    */
   capacites: ['dataScope/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  /**
+   * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
+   * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de
+   * POST /api/essai/observer ; les constats history des scénarios sont rejoués au rang 3.
+   */
+  historique: true,
   voiesDeConfiguration: ['environnement'],
   /** Le fichier d'un îlot porte le nom de sa classe publique. */
   fichierIlot: ({ element }) => `${classeDeLIlot(element)}.java`,

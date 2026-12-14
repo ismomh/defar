@@ -213,6 +213,18 @@
           "description": "Personas dont une décision d'approbation est attendue sur l'instance.",
           "type": "array", "items": { "$ref": "../module/v1.json#/$defs/kebabName" }, "uniqueItems": true
         },
+        "history": {
+          "description": "Historique de l'instance (journal du cycle de vie ; docs/scenarios.md, « Historique ») : les entrées attendues dans l'ordre et en même nombre, ou { \"last\": [...] } pour les dernières seulement. Chaque entrée ne compare que les champs qu'elle cite.",
+          "oneOf": [
+            { "type": "array", "items": { "$ref": "#/$defs/historyEntry" } },
+            {
+              "type": "object",
+              "properties": { "last": { "type": "array", "items": { "$ref": "#/$defs/historyEntry" }, "minItems": 1 } },
+              "required": ["last"],
+              "additionalProperties": false
+            }
+          ]
+        },
         "contains": { "description": "Avec list ou calendar : instances qui doivent y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
         "excludes": { "description": "Avec list ou calendar : instances qui ne doivent pas y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
         "count": { "description": "Avec list ou calendar : nombre d'instances.", "type": "integer", "minimum": 0 },
@@ -264,6 +276,38 @@
         }
       },
       "minProperties": 1,
+      "additionalProperties": false
+    },
+    "historyEntry": {
+      "description": "Entrée attendue de l'historique : seuls les champs cités sont comparés. by s'écrit par persona, ou { \"system\": true } pour le système ; une valeur qui désigne un enregistrement lié, par sa clé métier ou { \"ref\": nom }.",
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["created", "transition", "step", "closed"] },
+        "transition": { "type": "string", "minLength": 1 },
+        "transitionLabel": { "type": "string" },
+        "from": { "type": "string", "minLength": 1 },
+        "fromLabel": { "type": "string" },
+        "to": { "type": "string", "minLength": 1 },
+        "toLabel": { "type": "string" },
+        "circuit": { "type": "string", "minLength": 1 },
+        "circuitLabel": { "type": "string" },
+        "step": { "type": "string", "minLength": 1 },
+        "rank": { "type": "integer", "minimum": 1 },
+        "stepLabel": { "type": "string" },
+        "openedAt": { "type": ["string", "null"] },
+        "outcome": { "enum": ["approved", "rejected", "skipped", "cancelled"] },
+        "closedBy": { "type": "string", "minLength": 1 },
+        "values": { "$ref": "#/$defs/values" },
+        "at": { "type": "string", "minLength": 1 },
+        "by": {
+          "oneOf": [
+            { "type": "object", "properties": { "persona": { "$ref": "../module/v1.json#/$defs/kebabName" } }, "required": ["persona"], "additionalProperties": false },
+            { "type": "object", "properties": { "system": { "const": true } }, "required": ["system"], "additionalProperties": false }
+          ]
+        },
+        "source": { "enum": ["engine"] }
+      },
+      "required": ["kind"],
       "additionalProperties": false
     },
     "calledAttempt": {

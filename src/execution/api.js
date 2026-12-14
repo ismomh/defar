@@ -6,6 +6,7 @@ import { Probleme, refuser, interdit, introuvable, mauvaiseRequete } from './pro
 import { ENTITE, estObjet, dureeEnMs, auChemin, entierLu } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
+import * as historique from './historique.js';
 import { metaPublique, metaSession, metaApplication } from './meta.js';
 import { openApiPour } from './openapi.js';
 import { etatDesMinuteurs } from './minuteurs.js';
@@ -151,6 +152,13 @@ export function creerApi(moteur) {
     ['DELETE', 'data/:module/:entite/:id', ({ p, session }) => { moteur.supprimer(session, entiteDe(p), p.id); return ok(null, 204); }],
     ['POST', 'data/:module/:entite/:id/transitions/:transition', ({ p, session, corps }) => ok(moteur.transition(session, entiteDe(p), p.id, p.transition, corps ?? {}))],
     ['POST', 'data/:module/:entite/:id/transitions/:transition/validate', ({ p, session, corps }) => ok(moteur.verifierTransition(session, entiteDe(p), p.id, p.transition, corps ?? {}))],
+    // Historique d'un enregistrement d'une entité qui a un cycle de vie (docs/contrat-api.md, « Historique ») :
+    // le segment littéral l'emporte sur :relation, et _history ne peut pas être un nom de membre.
+    ['GET', 'data/:module/:entite/:id/_history', ({ p, session, requete }) => {
+      const ref = entiteDe(p);
+      if (!historique.aUnCycleDeVie(moteur, ref)) introuvable(`« ${p.entite} » n'a pas de cycle de vie, donc pas d'historique`);
+      return ok(historique.lire(moteur, session, ref, p.id, requete));
+    }],
     ['GET', 'data/:module/:entite/:id/:relation', ({ p, session, requete }) => {
       const ref = entiteDe(p);
       const { enr, acces } = moteur.visible(session, ref, p.id);
@@ -238,12 +246,14 @@ export function creerApi(moteur) {
       return ok({ id: ev.id }, 202);
     }), { anonyme: true }],
     ['POST', 'essai/observer', essai(({ corps }) => {
-      const { entity, id, paths = [] } = objet(corps);
+      const { entity, id, paths = [], history = false } = objet(corps);
       if (!modele.entities[entity]) introuvable(`entité inconnue : ${entity}`);
+      // history : le journal de l'enregistrement, sans contrôle de droits, même supprimé (constat history d'un scénario).
+      const journal = history ? { history: historique.observer(moteur, entity, id) } : {};
       const enr = moteur.magasin.lire(entity, id);
-      if (!enr || enr._deleted) return ok({ exists: false, values: {}, awaiting: [] });
+      if (!enr || enr._deleted) return ok({ exists: false, values: {}, awaiting: [], ...journal });
       const vue = moteur.vue(entity, enr);
-      return ok({ exists: true, values: Object.fromEntries(paths.map((c) => [c, observer(moteur, auChemin(vue, c))])), awaiting: flux.attendus(moteur, id) });
+      return ok({ exists: true, values: Object.fromEntries(paths.map((c) => [c, observer(moteur, auChemin(vue, c))])), awaiting: flux.attendus(moteur, id), ...journal });
     }), { anonyme: true }],
     ['GET', 'essai/evenements', essai(({ requete }) => depuis('_events', requete, ({ id, event, version, entity, record, payload, at }) => ({ id, event, version, entity, record, payload, at }))), { anonyme: true }],
     ['GET', 'essai/notifications', essai(({ requete }) => depuis('_notifications', requete, ({ _seq, read, ...n }) => n)), { anonyme: true }],

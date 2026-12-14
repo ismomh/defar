@@ -701,6 +701,13 @@ export function renommerDansEspace(espace, cible) {
               if (!visee || etape.emit !== undefined) return;
               reecrireValeurs(fichier, etape.with, visee, [...base, 'with']);
               reecrireValeurs(fichier, etape.expect?.values, visee, [...base, 'expect', 'values'], { chemins: true });
+              // Constat history : les valeurs gelées de chaque entrée attendue sont des membres de l'entité observée.
+              const historique = etape.expect?.history;
+              const entrees = Array.isArray(historique) ? historique : historique?.last;
+              const baseHistorique = Array.isArray(historique) ? [...base, 'expect', 'history'] : [...base, 'expect', 'history', 'last'];
+              (Array.isArray(entrees) ? entrees : []).forEach((entree, j) => {
+                reecrireValeurs(fichier, entree?.values, visee, [...baseHistorique, String(j), 'values'], { chemins: true });
+              });
               (etape.expect?.hidden ?? []).forEach((nom, j) => {
                 if (entiteCible(visee) && nom === cible.ancien) noter(fichier, [...base, 'expect', 'hidden', String(j)], nom, cible.nouveau);
               });

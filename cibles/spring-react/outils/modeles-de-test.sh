@@ -25,7 +25,8 @@ node bin/resoudre.js examples/gestion-salles -c examples/catalogue -o "$CIBLE/ap
 node bin/resoudre.js examples/suivi-achats -c examples/catalogue -o "$CIBLE/applications/suivi-achats/src/main/resources/defar"
 node bin/resoudre.js examples/conges -c examples/catalogue -o "$CIBLE/applications/conges/src/main/resources/defar"
 # Documents OpenAPI du moteur de référence (GET /api/openapi.json) par persona de gestion-salles :
-# le socle doit rendre les mêmes (EcartsDuContratTest).
+# le socle doit rendre les mêmes (EcartsDuContratTest), route …/{id}/_history et schéma EntreeHistorique compris
+# (historique des actes, chantier 18).
 node --input-type=module -e "
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { demarrer } from './src/execution/demarrage.js';

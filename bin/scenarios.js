@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Joue les scénarios d'un projet : npm run scenarios -- <dossier> [--catalogue <dossier>]
-//   [--seulement <id>]… [--url <http://hôte:port> | --cible <nom> [--ilot <fichier>]] [--json]
+//   [--seulement <id>]… [--url <http://hôte:port> [--sans-historique] | --cible <nom> [--ilot <fichier>]] [--json]
 // Sans --url ni --cible : contre le moteur de référence, dans ce processus. Avec --url : contre une
 // application fabriquée, en mode essai, par son API. Avec --cible : l'application de cette cible est
 // assemblée, construite et démarrée (dans un dossier temporaire), puis jouée par son API ; avec en plus
 // --ilot, seul ce fichier d'implémentation est construit (compilation), si la cible sait le faire.
+// --sans-historique : avec --url, les constats history ne sont pas rejoués (application d'une cible qui ne
+// sert pas encore GET …/_history) ; ils sont comptés dans le rapport. Avec --cible, la cible le déclare.
 import { parseArgs } from 'node:util';
 import { demarrer, ProjetInvalide } from '../src/execution/demarrage.js';
 import { jouerScenarios, rapportTexte, transportHttp, transportLocal } from '../src/execution/scenarios.js';
@@ -18,13 +20,14 @@ const { values, positionals } = parseArgs({
     catalogue: { type: 'string', short: 'c' },
     seulement: { type: 'string', multiple: true, short: 's' },
     url: { type: 'string' },
+    'sans-historique': { type: 'boolean' },
     cible: { type: 'string' },
     ilot: { type: 'string' },
     json: { type: 'boolean' },
   },
 });
 if (positionals.length !== 1) {
-  console.error('Usage : npm run scenarios -- <dossier-du-projet> [--catalogue <dossier>] [--seulement <id>]… [--url <adresse> | --cible <nom> [--ilot <fichier>]] [--json]');
+  console.error('Usage : npm run scenarios -- <dossier-du-projet> [--catalogue <dossier>] [--seulement <id>]… [--url <adresse> [--sans-historique] | --cible <nom> [--ilot <fichier>]] [--json]');
   process.exit(2);
 }
 const voulus = values.seulement ?? [];
@@ -54,7 +57,7 @@ try {
   const { modele, essai, api, absentes } = await demarrer(positionals[0], { catalogue: values.catalogue });
   const scenarios = essai.scenarios.filter(garder);
   const transport = values.url ? transportHttp(values.url) : transportLocal(api);
-  const bilan = await jouerScenarios({ modele, essai, transport, scenarios });
+  const bilan = await jouerScenarios({ modele, essai, transport, scenarios, historique: !(values.url && values['sans-historique']) });
   if (values.json) console.log(JSON.stringify({ ...bilan, absentes }, null, 2));
   else {
     console.log(rapportTexte(bilan));

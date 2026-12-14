@@ -263,7 +263,7 @@ describe('fabrication d\'une application à primitives', () => {
     assert.deepEqual(bon.cible.capacites, ['dataScope/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
     assert.deepEqual(bon.rangs[2].details.refusAvecAdresse, ['environnement']);
     assert.match(bon.rangs[2].resume, /refuse de démarrer avec l'adresse d'un service \(voie environnement\)/);
-    assert.deepEqual(Object.keys(bon.rangs[4].details.familles).sort(), ['anonyme', 'appels', 'droits', 'minuteurs', 'transitions', 'validation']);
+    assert.deepEqual(Object.keys(bon.rangs[4].details.familles).sort(), ['anonyme', 'appels', 'droits', 'historique', 'minuteurs', 'transitions', 'validation']);
 
     const [service] = bon.primitives.services;
     assert.equal(service.contrat, 'modules/fournitures/contracts/fournisseur.openapi.json');

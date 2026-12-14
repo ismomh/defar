@@ -16,6 +16,7 @@ import { Contenu } from '../rendu';
 import { ContexteEcran, type ContexteDEcran, type ListeExportable } from '../rendu/contexte';
 import { normaliserContenu, normaliserEcran, type Noeud } from '../rendu/noeuds';
 import { PanneauDApprobation } from './Approbation';
+import { PanneauDHistorique } from './Historique';
 import { PageDErreur, sorteDe } from './Erreurs';
 import { useFormulaire, type Formulaire } from './formulaire';
 
@@ -191,6 +192,9 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
 
   const audit = formulaire?.enregistrement?._audit;
   const approbation = formulaire?.enregistrement?._approval ?? null;
+  // Historique des actes du cycle de vie, sous le circuit, pour un enregistrement d'une entité qui en a un.
+  const enregistre = formulaire?.enregistrement ?? null;
+  const historique = enregistre && entite && meta.entities[entite]?.workflows?.length ? enregistre : null;
   // Le titre de l'écran d'abord, puis ce que la plateforme ajoute (erreurs, circuit), puis le reste.
   const fin = contenu.findIndex((n) => n.type === 'composant' && n.nom === 'heading') + 1;
   return (
@@ -215,6 +219,7 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
           />
         ) : null}
         {approbation ? <PanneauDApprobation approbation={approbation} /> : null}
+        {historique && entite ? <PanneauDHistorique entite={entite} id={historique.id} version={historique._version} /> : null}
         <Contenu noeuds={contenu.slice(fin)} bloc />
         {audit && (fiche || genere) ? (
           <p className="df-audit">

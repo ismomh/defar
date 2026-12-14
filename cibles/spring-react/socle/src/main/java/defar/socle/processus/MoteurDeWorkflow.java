@@ -54,13 +54,16 @@ final class MoteurDeWorkflow {
     private final Approbations approbations;
     private final Evenements evenements;
     private final Notifications notifications;
+    private final Historique historique;
 
-    MoteurDeWorkflow(Moteur moteur, Workflows workflows, Approbations approbations, Evenements evenements, Notifications notifications) {
+    MoteurDeWorkflow(Moteur moteur, Workflows workflows, Approbations approbations, Evenements evenements, Notifications notifications,
+            Historique historique) {
         this.moteur = moteur;
         this.workflows = workflows;
         this.approbations = approbations;
         this.evenements = evenements;
         this.notifications = notifications;
+        this.historique = historique;
     }
 
     /** Définitions d'un circuit enregistré : son workflow, sa transition, son circuit. */
@@ -490,14 +493,17 @@ final class MoteurDeWorkflow {
         if (circuit.parallele()) {
             for (int i = 0; i < a.etapes.size(); i++) {
                 if (Approbation.Etape.EN_ATTENTE.equals(a.etapes.get(i).statut)) {
-                    ouvrir(a, circuit, i, vue, nouvelles);
+                    ouvrir(a, circuit, i, vue, nouvelles, session);
                 }
             }
             List<Approbation.Etape> enAttente = a.etapes.stream().filter(s -> Approbation.Etape.OUVERTE.equals(s.statut)).toList();
             boolean unAccord = a.etapes.stream().anyMatch(s -> Approbation.Etape.APPROUVEE.equals(s.statut));
             complet = circuit.unSuffit() ? unAccord || enAttente.isEmpty() : enAttente.isEmpty();
             if (complet) {
-                enAttente.forEach(s -> s.statut = Approbation.Etape.PASSEE);
+                for (Approbation.Etape s : enAttente) {
+                    s.statut = Approbation.Etape.PASSEE;
+                    historique.etape(session, a, a.etapes.indexOf(s), Approbation.Etape.PASSEE, s.ouverteLe);
+                }
             }
         } else {
             while (a.etapes.stream().noneMatch(s -> Approbation.Etape.OUVERTE.equals(s.statut))) {
@@ -505,7 +511,7 @@ final class MoteurDeWorkflow {
                 if (i == -1) {
                     break;
                 }
-                ouvrir(a, circuit, i, vue, nouvelles);
+                ouvrir(a, circuit, i, vue, nouvelles, session);
             }
             complet = a.etapes.stream().allMatch(s -> Approbation.Etape.APPROUVEE.equals(s.statut) || Approbation.Etape.PASSEE.equals(s.statut));
         }
@@ -526,17 +532,20 @@ final class MoteurDeWorkflow {
         return -1;
     }
 
-    /** Ouvre une étape : passée si sa condition ne tient pas, ou faute d'approbateur quand le circuit le permet. */
-    private void ouvrir(Approbation a, Circuit circuit, int i, Vue vue, List<Approbation.Etape> nouvelles) {
+    /**
+     * Ouvre une étape : passée si sa condition ne tient pas, ou faute d'approbateur quand le circuit le permet. Une
+     * étape passée à son ouverture l'est à l'instant où elle est devenue attendue (historique : {@code openedAt}).
+     */
+    private void ouvrir(Approbation a, Circuit circuit, int i, Vue vue, List<Approbation.Etape> nouvelles, Session session) {
         Workflows.Etape definition = circuit.etapes().get(i);
         Approbation.Etape etape = a.etapes.get(i);
         if (definition.quand() != null && !Valeurs.estVrai(moteur.evaluer(definition.quand(), vue, Session.SYSTEME, null))) {
-            etape.statut = Approbation.Etape.PASSEE;
+            passer(a, i, session);
             return;
         }
         List<String> logins = approbateursDe(circuit, definition, a, vue);
         if (logins.isEmpty() && circuit.passerSansApprobateur()) {
-            etape.statut = Approbation.Etape.PASSEE;
+            passer(a, i, session);
             return;
         }
         etape.statut = Approbation.Etape.OUVERTE;
@@ -545,17 +554,25 @@ final class MoteurDeWorkflow {
         nouvelles.add(etape);
     }
 
+    private void passer(Approbation a, int i, Session session) {
+        a.etapes.get(i).statut = Approbation.Etape.PASSEE;
+        historique.etape(session, a, i, Approbation.Etape.PASSEE, moteur.instant());
+    }
+
     /** Accord d'un approbateur : son étape est approuvée (en parallèle, toutes les siennes), puis le circuit avance. */
     private void approuver(Session session, Entite e, Map<String, Object> enr, Workflow w, Transition t, Map<String, Object> valeurs) {
         Approbation a = approbations.ouvertes((String) enr.get(Magasin.ID), true).stream().filter(x -> x.transition.equals(t.id())).findFirst().orElseThrow();
         Circuit circuit = w.circuits().get(a.circuit);
-        List<Approbation.Etape> siennes = new ArrayList<>();
+        List<Integer> siennes = new ArrayList<>();
         for (int i = 0; i < a.etapes.size(); i++) {
             if (attend(session, a, i)) {
-                siennes.add(a.etapes.get(i));
+                siennes.add(i);
             }
         }
-        for (Approbation.Etape etape : circuit.parallele() ? siennes : siennes.subList(0, Math.min(1, siennes.size()))) {
+        // En séquence, une seule étape est en cours ; en parallèle, un accord vaut pour toutes les étapes de l'approbateur.
+        List<Integer> approuvees = circuit.parallele() ? siennes : siennes.subList(0, Math.min(1, siennes.size()));
+        for (int i : approuvees) {
+            Approbation.Etape etape = a.etapes.get(i);
             etape.statut = Approbation.Etape.APPROUVEE;
             etape.par = session.login();
             etape.le = moteur.instant();
@@ -564,6 +581,10 @@ final class MoteurDeWorkflow {
         if (!valeurs.isEmpty()) {
             Map<String, Object> courant = moteur.ecriture().ecrireParLeProcessus(session, e, enr, valeurs);
             evenements.cycleDeVie(e.ref(), "updated", enr, courant);
+        }
+        // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
+        for (int i : approuvees) {
+            historique.etape(session, a, i, Approbation.Etape.APPROUVEE, a.etapes.get(i).ouverteLe);
         }
         avancer(a.id, session, false, 0);
     }
@@ -574,8 +595,10 @@ final class MoteurDeWorkflow {
      * @param statut     issue imposée, ou {@code null} : franchie, la transition du circuit est approuvée ; sa
      *                   transition de refus, rejetée ; toute autre, annulée
      * @param transition transition franchie, ou {@code null}
+     * @param suppression la session de qui supprime l'enregistrement, ou {@code null} : l'historique dit alors
+     *                    {@code closedBy} « deleted », à son nom
      */
-    void fermerCircuits(String id, String statut, String transition, Session session) {
+    void fermerCircuits(String id, String statut, String transition, Session session, Session suppression) {
         String login = login(session);
         for (Approbation a : approbations.ouvertes(id, true)) {
             Circuit circuit = definition(a).circuit();
@@ -586,14 +609,20 @@ final class MoteurDeWorkflow {
             a.statut = issue;
             a.closePar = login;
             a.closeLe = maintenant;
+            List<Integer> decidees = new ArrayList<>(); // étapes passées ou rejetées à la clôture, pour l'historique
+            List<String> ouvertesLe = new ArrayList<>();
             for (int i = 0; i < a.etapes.size(); i++) {
                 Approbation.Etape s = a.etapes.get(i);
                 if (!s.enCours()) {
                     continue;
                 }
                 if (issue.equals(Approbation.Etape.APPROUVEE)) {
+                    decidees.add(i);
+                    ouvertesLe.add(s.ouverteLe);
                     s.statut = Approbation.Etape.PASSEE;
                 } else if (issue.equals(Approbation.Etape.REJETEE) && attend(session, a, i)) {
+                    decidees.add(i);
+                    ouvertesLe.add(s.ouverteLe);
                     s.statut = Approbation.Etape.REJETEE;
                     s.par = login;
                     s.le = maintenant;
@@ -602,6 +631,11 @@ final class MoteurDeWorkflow {
                 }
             }
             approbations.enregistrer(a);
+            // Historique : les étapes décidées à la clôture (refus, étapes passées), puis la clôture et ce qui l'a faite.
+            for (int k = 0; k < decidees.size(); k++) {
+                historique.etape(session, a, decidees.get(k), a.etapes.get(decidees.get(k)).statut, ouvertesLe.get(k));
+            }
+            historique.cloture(suppression != null ? suppression : session, a, issue, suppression != null ? Historique.SUPPRESSION : transition);
         }
     }
 
@@ -617,7 +651,9 @@ final class MoteurDeWorkflow {
         Map<String, Object> changements = new LinkedHashMap<>(valeurs);
         changements.put(w.champEtat(), t.vers());
         Map<String, Object> courant = moteur.ecriture().ecrireParLeProcessus(session, e, enr, changements);
-        fermerCircuits(id, null, t.id(), session);
+        // Historique : la transition (avec ses attributs exigés, dont le motif d'un refus), puis la clôture des circuits.
+        historique.transition(session, e, w, t, (String) enr.get(w.champEtat()), courant);
+        fermerCircuits(id, null, t.id(), session, null);
         for (Map<String, Object> action : t.aLaFin()) {
             if (action.get("set") instanceof Map<?, ?> set) {
                 Object valeur = moteur.evaluer(Expression.de(set.get("value")), moteur.vue(e, courant, session), session, null);

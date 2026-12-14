@@ -48,13 +48,14 @@ final class Workflows {
     /**
      * Étape d'un circuit.
      *
+     * @param nom          nom de l'étape ({@code name}, business-lifecycle 2.3.0), ou {@code null}
      * @param approbateur  {@code role}, {@code user} ou {@code rule} (avec {@code with}), tel que le modèle l'écrit
      * @param quand        condition d'application, ou {@code null}
      * @param delai        délai ISO 8601 ({@code timeout}), ou {@code null}
      * @param aEcheance    {@code remind} ou {@code escalate}, ou {@code null}
      * @param escaladeVers approbateurs ajoutés à l'escalade, ou {@code null}
      */
-    record Etape(String libelle, Map<String, Object> approbateur, Expression quand, String delai, String aEcheance,
+    record Etape(String nom, String libelle, Map<String, Object> approbateur, Expression quand, String delai, String aEcheance,
             Map<String, Object> escaladeVers) {
     }
 
@@ -94,7 +95,7 @@ final class Workflows {
 
     private static Circuit circuit(Map<String, Object> c) {
         List<Etape> etapes = liste(c.get("steps")).stream().map(Workflows::objet)
-                .map(e -> new Etape(texte(e.get("label")), objetOuNul(e.get("approver")), expression(e, "when"), texte(e.get("timeout")),
+                .map(e -> new Etape(texte(e.get("name")), texte(e.get("label")), objetOuNul(e.get("approver")), expression(e, "when"), texte(e.get("timeout")),
                         texte(e.get("onTimeout")), objetOuNul(e.get("escalateTo"))))
                 .toList();
         return new Circuit(texte(c.get("id")), texte(c.get("label")), "parallel".equals(c.get("mode")), "any".equals(c.get("quorum")),

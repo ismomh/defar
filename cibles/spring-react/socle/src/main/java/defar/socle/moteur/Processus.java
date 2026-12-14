@@ -56,8 +56,17 @@ public interface Processus {
     /** Ouvre les circuits des transitions soumises à approbation qui partent de l'état de l'enregistrement. */
     void ouvrirCircuits(String entite, String id, Session session, boolean chargement);
 
-    /** Ferme les circuits ouverts de l'enregistrement. */
-    void fermerCircuits(String entite, String id, String statut);
+    /**
+     * Ferme les circuits ouverts de l'enregistrement que {@code suppression} supprime : l'historique consigne leur
+     * clôture à son nom, {@code closedBy} « deleted ».
+     */
+    void fermerCircuits(String entite, String id, String statut, Session suppression);
+
+    /**
+     * Historique : création d'un enregistrement, dans la transaction de la création (rien pour une entité sans
+     * cycle de vie, ni pendant un chargement de données).
+     */
+    void consignerCreation(String entite, String id, Session session);
 
     /**
      * Déclenche une transition sur l'enregistrement qui vient d'être créé, dans la transaction de la
@@ -86,6 +95,18 @@ public interface Processus {
      * Rend les erreurs de validation (422) ; les autres refus remontent.
      */
     List<Map<String, Object>> verifierTransition(Session session, String entite, String id, String transition, Map<String, Object> corps);
+
+    /** L'entité a-t-elle un historique des actes, c'est-à-dire un cycle de vie ? */
+    boolean aUnHistorique(String entite);
+
+    /**
+     * Historique d'un enregistrement servi à l'utilisateur ({@code GET …/{id}/_history}) : {@code { items, page, size,
+     * total }}, permis à qui lit l'enregistrement ; {@code 404} pour une entité sans cycle de vie.
+     */
+    Map<String, Object> historique(Session session, String entite, String id, String page, String taille);
+
+    /** Mode essai : toutes les entrées de l'historique, sans contrôle de droits, même d'un enregistrement supprimé. */
+    List<Map<String, Object>> observerHistorique(String entite, String id);
 
     /** Étapes d'approbation qui attendent une décision de l'utilisateur, les plus anciennes d'abord. */
     List<Map<String, Object>> taches(Session session);

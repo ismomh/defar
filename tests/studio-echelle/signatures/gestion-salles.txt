@@ -255,7 +255,7 @@ body [class="studio-app"]
              td « — »
        p [class="studio-petit"] « Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). 2 notions acceptées sans effet dans l'application de référence : voir les informations du validateur. »
  noscript
-== besoin ded905d775696737 (355 éléments)
+== besoin 69295c6c2b535623 (365 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -377,7 +377,7 @@ body [class="studio-app"]
         div « Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas. »
          strong « Scénarios non joués »
       section [aria-labelledby="studio-scenarios" class="studio-section"]
-       h2 « Scénarios · 22 »
+       h2 « Scénarios · 23 »
        wf-table
         div [class="wf-table"]
          div [class="wf-table-scroll"]
@@ -536,6 +536,16 @@ body [class="studio-app"]
              td « — »
              td
               wf-button [data-action="scenario-jouer" data-scenario="reservations:grande-reunion"]
+               button [class="wf-btn wf-btn-ghost"]
+                svg [aria-hidden="true" class="wf-ico"]
+                span « Jouer »
+            tr
+             td « L'historique d'une réservation garde chaque acte : accord en deux étapes, étape du directeur passée »
+              span [class="studio-petit"] « reservations:historique-d-une-validation »
+             td « valider-reservation »
+             td « — »
+             td
+              wf-button [data-action="scenario-jouer" data-scenario="reservations:historique-d-une-validation"]
                button [class="wf-btn wf-btn-ghost"]
                 svg [aria-hidden="true" class="wf-ico"]
                 span « Jouer »

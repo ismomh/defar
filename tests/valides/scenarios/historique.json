@@ -1,0 +1,23 @@
+{
+  "scenarios": [
+    {
+      "id": "historique",
+      "label": "Le journal du cycle de vie garde chaque acte",
+      "steps": [
+        {
+          "as": "fatou", "transition": "valider", "on": "point-projet",
+          "expect": {
+            "history": [
+              { "kind": "created", "by": { "persona": "awa" }, "source": "engine" },
+              { "kind": "transition", "transition": "soumettre", "transitionLabel": "Soumettre", "from": "BROUILLON", "fromLabel": "Brouillon", "to": "SOUMISE", "toLabel": "Soumise" },
+              { "kind": "step", "circuit": "circuit-validation", "circuitLabel": "Validation", "step": "chef", "rank": 1, "stepLabel": "Chef de service", "openedAt": "2027-01-04T08:00:00Z", "outcome": "approved", "values": { "salle": "Baobab" }, "at": "2027-01-04T08:00:00Z", "by": { "persona": "moussa" } },
+              { "kind": "step", "rank": 3, "outcome": "skipped", "openedAt": null, "by": { "system": true } },
+              { "kind": "closed", "circuit": "circuit-validation", "outcome": "approved", "closedBy": "valider" }
+            ]
+          }
+        },
+        { "as": "awa", "read": "point-projet", "expect": { "history": { "last": [{ "kind": "closed", "outcome": "cancelled", "closedBy": "deleted" }] } } }
+      ]
+    }
+  ]
+}

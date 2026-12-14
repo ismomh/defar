@@ -223,6 +223,33 @@ export interface Approbation {
 }
 
 /**
+ * Entrée de l'historique d'un enregistrement (GET …/{id}/_history ; docs/contrat-api.md, « Historique ») :
+ * un acte du cycle de vie, avec la personne et les libellés figés au moment de l'acte.
+ */
+export interface EntreeDHistorique {
+  kind: 'created' | 'transition' | 'step' | 'closed';
+  transition?: string;
+  transitionLabel?: string;
+  from?: string;
+  fromLabel?: string;
+  to?: string;
+  toLabel?: string;
+  circuit?: string;
+  circuitLabel?: string;
+  run?: string;
+  step?: string;
+  rank?: number;
+  stepLabel?: string;
+  openedAt?: string | null;
+  outcome?: 'approved' | 'rejected' | 'skipped' | 'cancelled';
+  closedBy?: string;
+  values?: Valeurs;
+  at: string;
+  by: Acteur;
+  source: string;
+}
+
+/**
  * Motif pour lequel une transition n'est pas permise maintenant (_allowed.unavailable) :
  * état incompatible, approbation en cours par d'autres, droit manquant, ou garde fausse (condition).
  */

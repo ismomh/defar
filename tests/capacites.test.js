@@ -264,7 +264,7 @@ describe('relecture des étapes 1 à 3', () => {
       p.app.modules.catalog = p.app.modules.catalog.filter((d) => d.name !== 'business-lifecycle');
       p.modules.delete('business-lifecycle');
     }), { code: 'dependance-absente-du-manifeste', fichier: MODULE, chemin: '/dependsOn/1/module' });
-    assert.match(message, /^« business-lifecycle » n'est pas déclaré dans le manifeste du projet ; il vient de la capacité « Cycle de vie et approbations » \(business-lifecycle\), disponible au catalogue mais non activée : activez-la \(activerCapacite, capacité « business-lifecycle », version « \^2\.2 »\)$/);
+    assert.match(message, /^« business-lifecycle » n'est pas déclaré dans le manifeste du projet ; il vient de la capacité « Cycle de vie et approbations » \(business-lifecycle\), disponible au catalogue mais non activée : activez-la \(activerCapacite, capacité « business-lifecycle », version « \^2\.3 »\)$/);
   });
 
   test('conges sans integrations dans modules.catalog : une seule anomalie, qui nomme « Appels sortants »', () => {

@@ -728,6 +728,30 @@ class Verification {
         noterPrimitives(this, m, traduction.sortie, fichier);
       }
     }
+    this.verifierEtapesAmbigues(etat.workflows);
+  }
+
+  /**
+   * Étapes nommées (business-lifecycle 2.3.0) : une étape se désigne par <circuit>.<nom>, et les circuits sont
+   * rangés par workflow. Un nom de circuit porté par deux workflows de la même entité rend la désignation ambiguë
+   * dès qu'un de ces circuits nomme ses étapes (etape-ambigue ; docs/conception-documents.md, décision 3), que
+   * l'entité ait un document ou non : plus strict que la décision 3, le refus n'aura pas à être étendu à l'étape 4,
+   * sauf pour exiger le nom d'une étape citée par un document.
+   */
+  verifierEtapesAmbigues(workflows) {
+    const vus = new Map(); // « entité:circuit » → { fichier, nomme }
+    for (const { document: w, fichier } of workflows) {
+      for (const [id, circuit] of Object.entries(w.approvals ?? {})) {
+        const cle = `${w.entity}:${id}`;
+        const nomme = (circuit.steps ?? []).some((s) => s.name !== undefined);
+        const avant = vus.get(cle);
+        if (!avant) { vus.set(cle, { fichier, nomme }); continue; }
+        if (avant.fichier !== fichier && (nomme || avant.nomme)) {
+          this.erreur('etape-ambigue', fichier, pointeur('approvals', id),
+            `le circuit « ${id} » est aussi déclaré par un autre workflow de « ${w.entity} » (${avant.fichier}) : ses étapes nommées ne se désignent pas sans ambiguïté par « ${id}.<nom> »`);
+        }
+      }
+    }
   }
 
   /** Module qui fournit le type parmi les dépendances de m, ou null (erreur signalée si on peut conclure). */

@@ -102,6 +102,15 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 - Quitter une saisie en cours demande confirmation.
 - Un enregistrement en cours d'approbation montre son circuit (`_approval`) ; « Mes tâches » et son
   compteur mènent aux décisions attendues ; les états sont des pastilles colorées d'après le workflow.
+- **Historique** (`src/ecrans/Historique.tsx`) : sous le panneau d'approbation, un enregistrement d'une entité
+  qui a un workflow porte un panneau repliable « Historique ». Le journal (`GET …/{id}/_history`, 50 entrées
+  par page) est lu **à l'ouverture du panneau**, pas avec l'enregistrement, puis relu quand `_version` change
+  (transition, décision). Chaque acte s'y lit en une phrase avec les libellés figés (« « Soumettre » :
+  Brouillon → Soumise », « Étape « Chef de service » (Validation) rejetée », « Circuit « Validation » clos :
+  approuvé », le libellé du circuit étant celui que porte la clôture), la personne et l'instant, puis les
+  valeurs lisibles (motif d'un refus) ; un journal vide dit
+  que l'enregistrement a été chargé avec ses données. Le joueur Playwright vérifie le constat `history`
+  des scénarios en ouvrant ce panneau (sorte et issue de chaque acte, dans l'ordre).
 - Sans écran de formulaire pour une entité, un formulaire est généré depuis ses membres.
 - Transition dès la création : `GET …/defaults` sert `_allowed` (`create`, `transitions`) ; un bouton de
   transition qui part de l'état initial s'affiche donc sur un formulaire neuf (ou à la dernière étape d'un

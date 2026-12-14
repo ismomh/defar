@@ -155,6 +155,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helv
 .df-alerte-de-tete ul { margin: 4px 0 0; padding-left: 18px; }
 .df-approbation .ant-card-body { padding-top: 8px; }
 .df-approbation-depuis { margin: 0 0 12px; }
+.df-historique { margin-bottom: 16px; background: #fff; }
+.df-historique-liste { margin: 0; padding-left: 20px; }
+.df-historique-entree { margin: 0 0 6px; }
+.df-historique-entree[data-outcome="rejected"] .df-historique-phrase { color: #cf1322; }
+.df-historique-valeurs { margin: 2px 0 0; padding-left: 18px; }
 .df-erreur-de-page { background: #fff; border: 1px solid var(--df-bord); border-radius: 8px; }
 .df-retard { margin-left: 8px; }
 

@@ -113,12 +113,23 @@ Points ouverts :
 - Vérifié : `npm run build` sans erreur ; Vitest 20 fichiers, **261 tests** (244 avant : `modele/parametres.test.ts` 5, `coquille/Parametres.test.tsx` 12 ; 262 après la relecture de l'étape 6, avec le `409` du retour au défaut) ; Playwright : `e2e/parametres-conges.spec.ts` (5 parcours : DRH avec 422, journal et retour au défaut ; 409 ; agent en lecture seule ; 390 px sans débordement ; joueur sur un scénario écrit dans le test, `range` à l'écran et `version` imposée par l'API), `e2e/essai.spec.ts` + 1 (gestion-salles sans paramètre : ni entrée ni appel) ; parcours complet (les trois applications, client construit, serveur de référence) : **158 réussis, 0 échec**, en 17,2 min (152 avant).
 - Choix : bornes écrites au-dessus du champ, pas imposées par le composant ; pas de validation à blanc (le contrat n'en a pas pour un paramètre) ; fixer un paramètre à la valeur affichée n'est pas proposé (« Enregistrer » inactif tant que rien ne change).
 
+## Historique des actes (chantier 18, étape 1, 14 décembre 2026)
+
+Étape 1 de `docs/conception-documents.md` (section 12 ; note « Étape 1 réalisée », avec ses écarts) ; `docs/client-web.md`, « Historique ».
+
+- Panneau « Historique » (`ecrans/Historique.tsx`, sous le panneau d'approbation de `PageEcran.tsx`) : replié, présent pour tout enregistrement d'une entité qui a un workflow ; le journal (`GET …/{id}/_history`, `api.historique`, clé `cles.historique`) est lu **à l'ouverture**, relu quand `_version` change, paginé par 50 (`TAILLE_DE_L_HISTORIQUE`).
+- Une phrase par acte avec les libellés figés (« « Soumettre » : Brouillon → Soumise », « Étape « Chef de service » (Validation) rejetée », « Circuit « Visa » clos : rejeté »), la personne et l'instant, puis les valeurs lisibles (`valeursDeLEntree` : libellé du membre, lien par son affichage) ; le libellé d'une clôture est le sien (`circuitLabel`), à défaut celui des étapes du même tour de la page ; un journal vide dit que l'enregistrement a été chargé avec ses données.
+- Joueur : le constat `history` d'un scénario se fait en ouvrant le panneau ; il compare la sorte et l'issue de chaque acte, dans l'ordre (le contenu complet est vérifié par l'exécuteur des scénarios).
+- Vérifié : `npm run build` sans erreur ; Vitest **21 fichiers, 266 tests** (`ecrans/Historique.test.ts`, 4 : phrases, clôture nommée par son libellé, repli sur les étapes du même tour, valeurs) ; Playwright : parcours complet (les trois applications, client construit, serveur de référence), **159 parcours** (158 avant : le scénario `historique-d-une-validation` de gestion-salles).
+- Limite : le panneau n'est pas rejoué contre `spring-react` par Playwright (les parcours tournent sur le serveur de référence). Depuis l'étape 2 du chantier 18 (14 décembre 2026), le socle sert `…/_history` dans la forme de la référence (`api.HistoriqueTest`, OpenAPI égal), et la chaîne rejoue les constats `history` au rang 3.
+
 ## En cours
 
 - Rien.
 
 ## Reste à faire
 
+- Historique : rejouer le panneau contre le serveur Java (le socle sert `…/_history` depuis l'étape 2 du chantier 18 ; les parcours Playwright ne tournent que sur la référence).
 - Paramètres applicatifs : la page `/parametres` n'a pas été rejouée contre le serveur Java (même raison que ci-dessous) ; sa parité de contrat est gardée côté socle par `ParametresApplicatifsTest`.
 - Afficher les attributs calculés pendant une création (total d'un assistant) : demande que le serveur rende les valeurs calculées à la validation.
 - Calendrier : vue jour, glisser-déposer ; plus de 200 éléments sur une période.

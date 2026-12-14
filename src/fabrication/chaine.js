@@ -18,6 +18,7 @@ import { decrirePrimitives, variablesDuService } from './bon-primitives.js';
 import { decrireCapacites } from './bon-capacites.js';
 import { decrireParametres } from './bon-parametres.js';
 import { decrireCloisonnement } from './bon-cloisonnement.js';
+import { decrireHistorique } from './bon-historique.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
 import { chargerTableDesTypes } from '../operations-types.js';
@@ -220,7 +221,10 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   try {
     // Rang 3 — les mêmes scénarios, en boîte noire, par l'API de l'application.
     await rang(3, async () => {
-      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url) });
+      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url), historique: cible.historique === true });
+      if (bilanCible.historiqueNonRejoue) {
+        bon.reserves.push(`Historique : ${bilanCible.historiqueNonRejoue} constat(s) history des scénarios non rejoué(s) sur la cible « ${cible.nom} », qui ne déclare pas servir l'historique des actes du cycle de vie (contrat \`historique\` des cibles) ; ils sont vérifiés par la référence au rang 1.`);
+      }
       return { ok: bilanCible.ok, resume: `${bilanCible.reussis} scénario(s) sur ${bilanCible.total}`, echecs: echecsDeScenarios(bilanCible) };
     });
 
@@ -327,6 +331,9 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     if (cloisonnement.section) bon.cloisonnement = cloisonnement.section;
     bon.reserves.push(...cloisonnement.reserves);
     bon.horsChamp.push(...cloisonnement.horsChamp);
+    // Historique des actes (docs/conception-documents.md, section 10) : ligne fixe dès qu'une entité a un cycle de vie.
+    const historique = decrireHistorique({ modele });
+    if (historique.section) bon.historique = historique.section;
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }

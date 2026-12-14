@@ -4,6 +4,7 @@ import { primitivesEnMarkdown } from './bon-primitives.js';
 import { capacitesEnMarkdown } from './bon-capacites.js';
 import { parametresEnMarkdown } from './bon-parametres.js';
 import { cloisonnementEnMarkdown } from './bon-cloisonnement.js';
+import { historiqueEnMarkdown } from './bon-historique.js';
 
 const MARQUES = { réussi: '✔', échoué: '✘', 'non exécuté': '—' };
 const duree = (ms) => (ms === undefined ? '' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
@@ -81,6 +82,7 @@ export function bonEnMarkdown(bon) {
   if (bon.primitives) l.push(...primitivesEnMarkdown(bon.primitives));
   if (bon.parametres) l.push(...parametresEnMarkdown(bon.parametres));
   if (bon.cloisonnement) l.push(...cloisonnementEnMarkdown(bon.cloisonnement));
+  if (bon.historique) l.push(...historiqueEnMarkdown(bon.historique));
 
   if (bon.exigences) {
     l.push('## Exigences du besoin');

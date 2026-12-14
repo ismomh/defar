@@ -228,6 +228,9 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
               if (!visee) continue;
               valeurs(etape.with, visee);
               valeurs(etape.expect?.values, visee);
+              const historique = etape.expect?.history;
+              const entrees = Array.isArray(historique) ? historique : historique?.last;
+              for (const entree of Array.isArray(entrees) ? entrees : []) valeurs(entree?.values, visee);
             }
             break;
           }

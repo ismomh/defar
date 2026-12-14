@@ -93,6 +93,12 @@ public final class Moteur {
     private record ReferenceDeDesignation(Entite entite, Map<String, Object> enregistrement) {
     }
 
+    /**
+     * Chargement de données en cours sur ce fil (jeu d'essai, données de référence, {@code given}) : l'historique
+     * n'écrit rien (docs/execution.md, « Historique » ; {@code chargementEnCours} de la référence).
+     */
+    private final ThreadLocal<Boolean> chargementEnCours = ThreadLocal.withInitial(() -> false);
+
     private final Validation validation = new Validation(this);
     private final Ecriture ecriture = new Ecriture(this, validation);
     private final Lecture lecture = new Lecture(this);
@@ -176,6 +182,22 @@ public final class Moteur {
     /** Paramètres applicatifs : valeurs, écriture, journal. */
     public ParametresApplicatifs parametres() {
         return parametres;
+    }
+
+    /** Un chargement de données est-il en cours sur ce fil ? L'historique n'écrit alors rien. */
+    public boolean chargementEnCours() {
+        return chargementEnCours.get();
+    }
+
+    /** Exécute une action comme un chargement de données ({@link #chargementEnCours}). */
+    <T> T pendantUnChargement(Supplier<T> action) {
+        boolean avant = chargementEnCours.get();
+        chargementEnCours.set(true);
+        try {
+            return action.get();
+        } finally {
+            chargementEnCours.set(avant);
+        }
     }
 
     /** Exécute une action du moteur dans une transaction (une transaction déjà ouverte est poursuivie). */

@@ -1,0 +1,24 @@
+{
+  "type": "workflow",
+  "entity": "Demande",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["ACCEPTEE", "REFUSEE"],
+  "transitions": [
+    { "id": "soumettre", "from": "BROUILLON", "to": "SOUMISE" },
+    { "id": "accepter", "from": "SOUMISE", "to": "ACCEPTEE", "approval": "validation" },
+    { "id": "refuser", "from": "SOUMISE", "to": "REFUSEE", "requires": ["motif"] }
+  ],
+  "approvals": {
+    "validation": {
+      "label": "Validation",
+      "mode": "sequential",
+      "onReject": "refuser",
+      "steps": [
+        { "name": "chef", "label": "Chef de service", "approver": { "role": "chef" } },
+        { "name": "direction", "label": "Direction", "approver": { "role": "directeur" } },
+        { "label": "Contrôle, sans nom", "approver": { "role": "controleur" } }
+      ]
+    }
+  }
+}

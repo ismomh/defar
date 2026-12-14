@@ -188,6 +188,17 @@ function cheminsEntite(meta, ref, e) {
     };
   }
 
+  // Historique d'un enregistrement d'une entité qui a un cycle de vie (docs/contrat-api.md, « Historique »).
+  if (meta.workflows.some((x) => x.entity === ref)) {
+    chemins[`${base}/{id}/_history`] = {
+      parameters: [id],
+      get: operation(`historique.${n}`, `Historique : ${libelle}`, e.module, {
+        parameters: [PARAMETRE('page'), PARAMETRE('tailleHistorique')],
+        responses: { 200: reponse('Entrées du journal, la plus ancienne d\'abord', page(REF('EntreeHistorique'))), default: PROBLEME },
+      }),
+    };
+  }
+
   for (const w of meta.workflows.filter((x) => x.entity === ref)) {
     for (const t of w.transitions) {
       const corpsTransition = { content: json(REF('CorpsTransition')) };
@@ -327,6 +338,23 @@ const COMPOSANTS = {
       },
     },
   },
+  // Entrée de l'historique (docs/contrat-api.md, « Historique ») : les champs présents dépendent de kind.
+  EntreeHistorique: {
+    type: 'object',
+    required: ['kind', 'at', 'by', 'source'],
+    properties: {
+      kind: { type: 'string', enum: ['created', 'transition', 'step', 'closed'] },
+      transition: { type: 'string' }, transitionLabel: { type: 'string' },
+      from: { type: 'string' }, fromLabel: { type: 'string' }, to: { type: 'string' }, toLabel: { type: 'string' },
+      circuit: { type: 'string' }, circuitLabel: { type: 'string' }, run: { type: 'string' },
+      step: { type: 'string' }, rank: { type: 'integer', minimum: 1 }, stepLabel: { type: 'string' },
+      openedAt: { type: ['string', 'null'] },
+      outcome: { type: 'string', enum: ['approved', 'rejected', 'skipped', 'cancelled'] },
+      closedBy: { type: 'string' },
+      values: { type: 'object' },
+      at: { type: 'string' }, by: REF('Utilisateur'), source: { type: 'string', enum: ['engine', 'reconstitue'] },
+    },
+  },
   CorpsTransition: { type: 'object', properties: { values: { type: 'object' }, _version: { type: 'integer' } } },
   Tache: {
     type: 'object',
@@ -370,6 +398,7 @@ const PARAMETRES = {
   recordId: { name: 'recordId', in: 'path', required: true, schema: { type: 'string' }, description: "Identifiant de l'enregistrement" },
   page: { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 }, description: 'Page, à partir de 1' },
   size: { name: 'size', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200, default: 20 }, description: 'Taille de la page' },
+  tailleHistorique: { name: 'size', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200, default: 50 }, description: "Taille de la page de l'historique" },
   sort: { name: 'sort', in: 'query', schema: { type: 'string' }, description: 'Attributs séparés par des virgules, - devant pour décroissant' },
   q: { name: 'q', in: 'query', schema: { type: 'string' }, description: 'Recherche simple' },
   filter: { name: 'filter', in: 'query', schema: { type: 'string' }, description: 'Expression JSON Logic (sous-ensemble traduisible en requête)' },

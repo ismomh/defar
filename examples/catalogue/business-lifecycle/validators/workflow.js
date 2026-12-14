@@ -115,8 +115,13 @@ export default function verifierWorkflow(workflow, ctx) {
           `la transition de refus « ${circuit.onReject} » doit partir des mêmes états que les transitions soumises au circuit (${[...departs].join(', ')})`);
       }
     }
+    const noms = new Set(); // noms d'étape (2.3.0) : uniques dans le circuit, l'étape se désignant par <circuit>.<nom>
     circuit.steps.forEach((etape, i) => {
       const base = ['approvals', id, 'steps', i];
+      if (etape.name !== undefined) {
+        if (noms.has(etape.name)) ctx.erreur('etape-en-double', [...base, 'name'], `le circuit « ${id} » a déjà une étape nommée « ${etape.name} »`);
+        noms.add(etape.name);
+      }
       verifierApprobateur(etape.approver, [...base, 'approver']);
       if (etape.escalateTo) verifierApprobateur(etape.escalateTo, [...base, 'escalateTo']);
       if (etape.when !== undefined) ctx.verifierExpression(workflow.entity, etape.when, [...base, 'when']);

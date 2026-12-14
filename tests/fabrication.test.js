@@ -18,6 +18,7 @@ import { cibleDeReference } from '../src/fabrication/cibles.js';
 import { bonEnMarkdown } from '../src/fabrication/bon.js';
 import { jouerControles, rapportControles } from '../src/fabrication/controles.js';
 import { implementer, ordonnerParDependances } from '../src/fabrication/implementer.js';
+import { jouerSur } from '../src/fabrication/jouer.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const PROJET = join(racine, 'examples/gestion-salles');
@@ -59,7 +60,7 @@ describe('chaîne de fabrication', () => {
     assert.equal(bon.date, '2027-01-04T08:00:00.000Z');
     assert.equal(bon.application.name, 'gestion-salles');
     assert.match(bon.modele.empreinte, /^[0-9a-f]{64}$/);
-    assert.match(bon.rangs[3].resume, /^22 scénario\(s\) sur 22$/);
+    assert.match(bon.rangs[3].resume, /^23 scénario\(s\) sur 23$/);
     assert.ok(bon.rangs[4].details.familles.droits.total > 100);
 
     const parElement = Object.fromEntries(bon.ilots.map((i) => [i.element, i]));
@@ -70,6 +71,8 @@ describe('chaîne de fabrication', () => {
     assert.ok(bon.reserves.some((r) => r.includes('liberer-salles-agent-parti') && r.includes('tenu à l\'écart')));
     assert.ok(bon.reserves.some((r) => r.includes('Module du catalogue « rh-socle »') && r.includes('rh-socle:rules.managerOf')));
     assert.ok(bon.reserves.some((r) => r.includes('Cible « reference »')));
+    // La référence sert l'historique (contrat historique: true) : ses constats history sont rejoués, sans réserve.
+    assert.ok(!bon.reserves.some((r) => r.startsWith('Historique')), bon.reserves.join('\n'));
     // Sans requirements.json, le bon ne parle ni d'exigences ni d'hypothèses.
     assert.ok(!('exigences' in bon) && !('hypotheses' in bon));
 
@@ -135,6 +138,25 @@ describe('chaîne de fabrication', () => {
     const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue, cible, sortie: c.sortie, jusquA: 2 });
     assert.equal(bon.rangs[2].statut, 'réussi');
     assert.ok(bon.reserves.some((r) => r.includes('V2__version_0_2_0.sql') && r.includes(decision) && r.includes('À DÉCIDER')), bon.reserves.join('\n'));
+  });
+
+  test('une cible qui ne déclare pas historique : constats history non rejoués au rang 3, comptés et dits en réserve (chaîne et jouerSur)', async () => {
+    // gestion-salles porte 3 constats history (refus du chef de service, historique d'une validation).
+    const cible = { ...cibleDeReference, nom: 'sans-historique', historique: undefined };
+    const c = copie('sans-historique');
+    const bon = await fabriquer({ dossierProjet: c.projet, catalogue: c.catalogue, cible, sortie: c.sortie, jusquA: 3 });
+    assert.equal(bon.rangs[3].statut, 'réussi');
+    assert.match(bon.rangs[3].resume, /^23 scénario\(s\) sur 23$/);
+    assert.deepEqual(bon.reserves.filter((r) => r.startsWith('Historique')), [
+      'Historique : 3 constat(s) history des scénarios non rejoué(s) sur la cible « sans-historique », qui ne déclare pas servir l\'historique des actes du cycle de vie (contrat `historique` des cibles) ; ils sont vérifiés par la référence au rang 1.',
+    ]);
+    const bilan = await jouerSur({ cible, dossierProjet: c.projet, catalogue: c.catalogue });
+    assert.ok(bilan.ok);
+    assert.equal(bilan.historiqueNonRejoue, 3);
+    // La même cible qui déclare historique rejoue tout.
+    const complet = await jouerSur({ cible: { ...cible, historique: true }, dossierProjet: c.projet, catalogue: c.catalogue });
+    assert.ok(complet.ok);
+    assert.ok(!complet.historiqueNonRejoue);
   });
 
   test('une cible inconnue échoue au rang 2', async () => {
@@ -241,7 +263,7 @@ describe('contrôles dérivés du modèle', () => {
   test('l\'application conforme au modèle passe tous les contrôles', async () => {
     const bilan = await controler(() => {});
     assert.equal(bilan.ok, true, rapportControles(bilan));
-    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'calendriers', 'cloisonnement', 'droits', 'transitions', 'validation']);
+    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'calendriers', 'cloisonnement', 'droits', 'historique', 'transitions', 'validation']);
     assert.ok(bilan.total > 300);
   });
 

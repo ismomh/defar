@@ -1969,3 +1969,73 @@ des données par structure »). Ce qui change :
 - Tests : `MigrationTest` (39) : le cas « relation existante » attend la migration de remarques, et un nouveau
   cas (`DemandeAcces` cloisonnée par `demandeur.structure`) écrit V1 et V2, les fait appliquer par Flyway, puis
   passe le décompte tel quel. Sans la correction : 2 échecs sur 39.
+
+## Historique des actes (chantier 18, étape 2, 14 décembre 2026)
+
+Portage de l'historique des actes du cycle de vie de la référence (`src/execution/historique.js`,
+`docs/conception-documents.md`, section 4 et décision 13). Le contrat de la cible déclare `historique: true` : les
+constats `history` des scénarios sont rejoués au rang 3 et la réserve « Historique » du bon disparaît.
+
+### Fait et vérifié
+
+- **Table `defar_historique`** (tables du système **version 6**, `Schema.VERSION_SYSTEME`) : `id`, `rang`
+  (séquence `defar_ordre`), `entite`, `enregistrement` (uuid, indexé), `sorte`, `instant`, `par`, `par_libelle`,
+  `transition`, `circuit`, `circuit_ouvert`, `etape`, `etape_rang`, `issue`, `etat_depart`, `etat_arrivee`,
+  `etape_ouverte_le`, `libelles` (jsonb), `valeurs` (jsonb), `source`. Les trois colonnes `etat_depart`,
+  `etat_arrivee` et `etape_ouverte_le` s'ajoutent à la liste de la conception : `from`, `to` et `openedAt` d'une
+  entrée doivent être gardés. Jamais purgée.
+- **Écriture dans la transaction de l'acte** (`processus.Historique`, appelé par `Ecriture.creer` et `supprimer`,
+  `MoteurDeWorkflow.franchir`, `ouvrir`, `approuver`, `avancer`, `fermerCircuits`) : `created` après la
+  validation ; `transition` avec ses libellés (transition, état de départ, d'arrivée), `from`, `to` et les valeurs
+  exigées lues sur l'enregistrement ; `step` à chaque décision (valeurs exigées de la transition du circuit) et à
+  chaque étape passée, au nom du système, `openedAt` à l'instant du passage ; `closed` avec le libellé du circuit
+  et `closedBy` (la transition, ou `deleted` au nom de qui supprime). Ordre de la référence. Rien pendant un
+  chargement : `Moteur.pendantUnChargement` (drapeau par fil) enveloppe `Chargement.charger` et l'installation des
+  données de référence ; un acte refusé ou une validation à blanc annule la transaction, journal compris.
+- **Route** `GET /api/data/{module}/{entité}/{id}/_history` (`Routeur`, déclarée avant `:relation`) : `404` pour
+  une entité sans workflow (« « Salle » n'a pas de cycle de vie, donc pas d'historique »), règle de la fiche
+  (`Lecture.visible`), valeurs filtrées par le niveau de lecture et liens `{ id, _display }` (plusieurs-plusieurs :
+  cibles vivantes et visibles), ordre des clés de la référence, pagination 50/200. `POST /api/essai/observer`
+  avec `history: true` sert le journal sans droits (liens `{ id, key, _display }`).
+- **OpenAPI** : chemin `…/{id}/_history` (`historique.<n>`), schéma `EntreeHistorique` (`source` : `engine` ou
+  `reconstitue`), paramètre `tailleHistorique` ; égal au document de la référence pour les cinq personas
+  (`EcartsDuContratTest`, documents régénérés).
+- **Migration 5 → 6** (`migrations.ReconstitutionDesCircuits`, appelée par `Migration.suivante` quand la base est
+  en version 5 ou moins) : la table est créée, puis les circuits clos de `defar_approbation` sont reconstitués une
+  fois, après les renommages (les entités y ont déjà leur nouveau nom) : une entrée `step` par étape décidée ou
+  passée, une entrée `closed`, `source` « reconstitue », noms lus dans `defar_utilisateur` au moment de la
+  migration (login à défaut, « Système » pour une étape passée), libellé du circuit, nom d'étape et transition de
+  refus tirés du modèle migré ; ni création, ni transition, ni valeur. Remarque « À SAVOIR » avec la requête qui
+  compte les entrées reconstituées.
+- **Outils** : `outils/modeles-de-test.sh` se relance en entier (OpenAPI par persona et `parametres/` régénérés) ;
+  la raison `historique` de `outils/comparer-reference.mjs` est retirée ; `--sans-historique` n'est plus utile
+  contre le socle.
+
+### Tests
+
+- `api.HistoriqueTest` (8, base) : ordre d'un dernier accord (création, transition, deux accords, étape passée
+  par le système, transition, clôture) et forme des entrées (ordre des clés) ; refus (motif, étape rejetée,
+  clôture rejetée) ; acte refusé et validation à blanc sans écriture ; jeu d'essai sans journal ; suppression
+  (`closed cancelled deleted` au nom du système, `404` ensuite, l'essai observe encore) ; lecture égale à celle de
+  la fiche pour les cinq personas, ancien approbateur compris ; pagination ; entité sans cycle de vie (`404`,
+  route absente de l'OpenAPI).
+- `migrations.MigrationDeLHistoriqueTest` (2, base) : une base de version 5 avec des circuits approuvé (étape
+  passée sans `openedAt`), rejeté (login absent de l'annuaire), annulé et ouvert reçoit la table et exactement
+  huit entrées reconstituées, dans l'ordre, avec leurs instants, personnes, libellés et `closedBy` ; une base déjà
+  en version 6 ne reconstitue rien.
+- `MigrationTest` et `MigrationDesParametresTest` : la table `defar_historique` s'ajoute aux écarts attendus
+  d'une base de version 3 et 4.
+- Chaîne : famille de contrôles `historique` (`src/fabrication/controles/historique.js`) et constats `history`
+  rejoués au rang 3 sur les cinq projets fabriqués en CI.
+
+### À reporter sur `dotnet-react` (à sa reprise)
+
+Tout : la table (version 6 des tables du système de la cible), l'écriture dans la transaction de l'acte, la route
+et l'OpenAPI, la reconstitution des circuits clos à la migration, `historique: true` dans son contrat.
+
+### Non fait
+
+- Les entrées reconstituées n'ont pas de `closedBy` pour un circuit annulé (ni la transition ni la suppression ne
+  sont gardées dans `defar_approbation`), et l'`openedAt` d'une étape passée dès son ouverture est déduit.
+- Le panneau « Historique » du client n'est pas rejoué contre le socle par Playwright (les parcours tournent sur la
+  référence).

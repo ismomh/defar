@@ -28,6 +28,7 @@ export const cles = {
   notifications: (cle: string, page: number, nonLues: boolean) => [cle, 'donnees', 'notifications', page, nonLues] as const,
   nombreDeNotifications: (cle: string) => [cle, 'donnees', 'notifications', 'nombre'] as const,
   parametres: (cle: string) => [cle, 'donnees', 'parametres'] as const,
+  historique: (cle: string, entite: string, id: string, page: number) => [cle, 'donnees', 'historique', entite, id, page] as const,
   journalDuParametre: (cle: string, ref: string, page: number) => [cle, 'donnees', 'parametres', 'journal', ref, page] as const,
   fichier: (cle: string, id: string) => [cle, 'donnees', 'fichier', id] as const,
   essai: (sujet: string) => ['essai', sujet] as const,

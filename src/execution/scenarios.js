@@ -92,12 +92,15 @@ function memesElements(a, b) {
 
 /**
  * Joue des scénarios.
- * @param {{ modele: object, essai: object, transport: Function, scenarios?: object[] }} options
+ * @param {{ modele: object, essai: object, transport: Function, scenarios?: object[], historique?: boolean }} options
  *   modele, essai : résultat de resoudreProjet ; transport : (méthode, chemin, { requete, corps, persona }) → { status, corps } ;
- *   scenarios : ceux à jouer (par défaut, tous ceux du jeu d'essai).
- * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[] }>}
+ *   scenarios : ceux à jouer (par défaut, tous ceux du jeu d'essai) ; historique : faux pour une cible qui ne
+ *   sert pas encore l'historique (contrat des cibles, historique) : ses constats history ne sont pas rejoués,
+ *   et le bilan les compte (historiqueNonRejoue).
+ * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[], historiqueNonRejoue: number }>}
  */
-export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios }) {
+export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true }) {
+  let historiqueNonRejoue = 0;
   const fuseau = modele.app.locale?.timezone ?? 'UTC';
   const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
   // Le journal des appels n'est lu que pour un modèle qui déclare des services : une cible sans appels
@@ -166,6 +169,41 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         return heures[0] !== null && heures[0] === heures[1];
       }
       return (attendu ?? null) === (observe ?? null);
+    };
+
+    /**
+     * Constat history (docs/scenarios.md, « Historique ») : entrées attendues dans l'ordre, en même nombre
+     * (liste) ou en suffixe ({ last: [...] }) ; chaque entrée ne compare que les champs qu'elle cite. by s'écrit
+     * { persona } ou { system: true } ; une valeur qui désigne un enregistrement lié, par sa clé métier ou { ref }.
+     */
+    const comparerHistorique = (attendu, journal) => {
+      if (!Array.isArray(journal)) return ["history : l'application ne sert pas l'historique de l'instance"];
+      const suffixe = !Array.isArray(attendu);
+      const attendues = suffixe ? attendu.last : attendu;
+      const resume = (e) => [e.kind, e.transition ?? e.step ?? e.stepLabel ?? e.circuit, e.outcome].filter(Boolean).join(' ');
+      const lister = (l) => l.map(resume).join(', ') || 'aucune';
+      if (suffixe ? journal.length < attendues.length : journal.length !== attendues.length) {
+        return [`history : ${attendues.length} entrée(s) attendue(s)${suffixe ? ' en dernier' : ''}, ${journal.length} observée(s) : ${lister(journal)}`];
+      }
+      const observees = journal.slice(journal.length - attendues.length);
+      const erreursHistorique = [];
+      attendues.forEach((a, i) => {
+        const o = observees[i];
+        const rang = journal.length - attendues.length + i + 1;
+        for (const [champ, v] of Object.entries(a)) {
+          let egal;
+          let montre = o[champ];
+          if (champ === 'by') {
+            const persona = o.by?.login === null || o.by?.login === undefined ? null : personaDe.get(o.by.login) ?? o.by.login;
+            egal = v.system === true ? o.by?.login === null : persona === v.persona;
+            montre = persona === null ? { system: true } : { persona };
+          } else if (champ === 'values') {
+            egal = estObjet(o.values) && Object.entries(v).every(([nom, x]) => Object.hasOwn(o.values, nom) && conforme(x, o.values[nom]));
+          } else egal = conforme(v, o[champ]);
+          if (!egal) erreursHistorique.push(`history, entrée ${rang} (${resume(o)}) : ${champ} attendu ${ecrire(v)}, obtenu ${ecrire(montre ?? null)}`);
+        }
+      });
+      return erreursHistorique;
     };
 
     /**
@@ -429,6 +467,14 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           if (!memesElements(x.awaiting, attendent)) erreurs.push(`décision attendue de : ${x.awaiting.join(', ') || 'personne'} ; en réalité : ${attendent.join(', ') || 'personne'}`);
         }
       }
+      if (x.history !== undefined && !historique) historiqueNonRejoue += 1;
+      else if (x.history !== undefined) {
+        if (!observee) erreurs.push('history : aucune instance à observer');
+        else {
+          const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [], history: true } }, 'observation');
+          erreurs.push(...comparerHistorique(x.history, etat.history));
+        }
+      }
       if (x.can || x.cannot || x.hidden) {
         if (!estObjet(vu) || !estObjet(vu._allowed)) erreurs.push('can, cannot, hidden : le persona ne voit pas l\'instance');
         else {
@@ -501,7 +547,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
   const resultats = [];
   for (const scenario of scenarios) resultats.push(await jouer(scenario));
   const reussis = resultats.filter((r) => r.ok).length;
-  return { ok: reussis === resultats.length, total: resultats.length, reussis, resultats };
+  return { ok: reussis === resultats.length, total: resultats.length, reussis, resultats, historiqueNonRejoue };
 }
 
 const entete = (s) => ({ id: s.id, label: s.label, feature: s.feature, holdout: Boolean(s.holdout), covers: s.covers ?? [], steps: s.steps.length });
@@ -520,5 +566,6 @@ export function rapportTexte(bilan, { details = true } = {}) {
   }
   lignes.push('');
   lignes.push(`${bilan.total} scénario(s) : ${bilan.reussis} réussi(s), ${bilan.total - bilan.reussis} en échec`);
+  if (bilan.historiqueNonRejoue) lignes.push(`${bilan.historiqueNonRejoue} constat(s) history non rejoué(s) : l'application ne sert pas l'historique des actes du cycle de vie.`);
   return lignes.join('\n');
 }

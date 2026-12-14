@@ -100,6 +100,8 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `traduction-en-echec`, `traduction-instable`, `traduction-invalide` | élément | Le traducteur du type s'exécute sans exception ni modification de l'élément gelé, rend deux fois la même sortie, conforme à `schemas/primitives.schema.json`, avec les identifiants attendus (voir « Primitives d'exécution ») |
 | `transition-inconnue` | screens/*.json, feature.json, subscriptions.json | Une transition citée par un bouton, une API ou une réaction `transition` est déclarée par un workflow du module, pour la même entité (celle de l'événement écouté, pour une réaction) |
 | `transition-en-double` | élément | Une transition n'est déclarée que par un seul workflow |
+| `etape-en-double` | workflow.json (validateur du type, `business-lifecycle` 2.3.0) | Un nom d'étape (`name`) est unique dans son circuit |
+| `etape-ambigue` | workflow.json | Deux workflows d'une même entité ne déclarent pas le même identifiant de circuit si l'un d'eux nomme ses étapes : `<circuit>.<nom>` doit désigner une seule étape (chantier 18 ; [`conception-documents.md`](conception-documents.md), décision 3). Le refus vaut dès qu'un des circuits homonymes nomme ses étapes, que l'entité ait un document ou non : plus strict que la décision 3, qui ne le demande que pour l'entité d'un document, il n'aura pas à être étendu à l'étape 4, sauf pour exiger le nom d'une étape citée par un document |
 | `regle-non-exportee` | partout | Une règle `module:règle` est exportée par son module |
 | `regle-inconnue` | partout | Une règle appelée existe dans le module, la plateforme ou (préfixée) une dépendance |
 | `regle-en-double` | rules.json | Nom de règle unique dans le module |
@@ -272,8 +274,10 @@ Bloc `organization` de `module.json` ([`conception-cloisonnement.md`](conception
 | `reference-inconnue`, `valeur-manquante`, `valeur-invalide`, `instance-inconnue`, `cle-en-double` | trial.json | Données propres (`data`) : entité d'un module du projet, lignes complètes et cohérentes, clés uniques avec les jeux de données des modules |
 | `jeu-d-essai-absent` | scenarios.json | Des scénarios supposent un `trial.json` |
 | `scenario-en-double` | scenarios.json | Identifiant de scénario unique dans le module |
-| `persona-inconnu`, `persona-manquant` | scenarios.json | Chaque étape (hors `wait` et `emit`) dit quel persona agit ; personas de `as`, `awaiting` et `notified` connus |
+| `persona-inconnu`, `persona-manquant` | scenarios.json | Chaque étape (hors `wait` et `emit`) dit quel persona agit ; personas de `as`, `awaiting`, `notified` et `by` d'un constat `history` connus |
 | `cible-manquante` | scenarios.json | Une étape `transition` désigne son instance (`on`) |
+| `transition-inconnue`, `reference-inconnue` | scenarios.json | Dans un constat `history` sur une entité du module : `transition` et `closedBy` (hors `deleted`) sont des transitions de l'entité observée ; `circuit` est l'identifiant d'un circuit d'un de ses workflows ; `step`, avec `circuit`, est le `name` d'une étape de ce circuit (une étape sans nom ne se cite que par `rank` ou `stepLabel`) ; `from` et `to` sont des codes de l'énumération de son attribut d'état ; `values` ne cite que ses membres, avec des valeurs valides |
+| `historique-sans-cycle-de-vie` | scenarios.json | Un constat `history` porte sur une instance d'une entité du module qui a un cycle de vie (au moins un workflow) : sans lui, son historique serait toujours vide |
 | `composant-introuvable` | scenarios.json | L'écran et le composant d'une étape `aggregate` (forme écran) ou `calendar` existent, et le composant est agrégé (`measure`), ou un calendrier |
 | `etape-inconnue` | scenarios.json | Une étape `validate` désigne un écran `wizard` et un numéro d'étape de 1 à N ; une période `calendar` ne finit pas avant de commencer |
 | `a-implementer-sans-scenario` ⚠ | domain.json, roles.json, rules.json, subscriptions.json | Chaque partie à implémenter d'un module local est citée par le `covers` d'un scénario (quand le module a des scénarios) |

@@ -82,23 +82,33 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         remarques.addAll(donneesDeReference(ancien, nouveau, correspondance));
         ParametresEnMigration parametres = ParametresEnMigration.de(ancien, nouveau, correspondance);
         parametres.remarques().forEach(r -> remarques.add(new Remarque(r.texte(), r.sql())));
-        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, parametres.instructions(), entete);
+        List<String> reconstitution = List.of();
+        if (systemeAncien < 6) {
+            // Tables du système version 6 : l'historique des actes est créé et les circuits déjà clos y sont reconstitués (décision 13).
+            reconstitution = List.of(ReconstitutionDesCircuits.instruction(nouveau));
+            remarques.add(new Remarque(ReconstitutionDesCircuits.REMARQUE, ReconstitutionDesCircuits.COMPTE));
+        }
+        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, parametres.instructions(), reconstitution,
+                entete);
     }
 
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, String entete) {
-        return suivante(ancien, nouveau, correspondance, remarques, List.of(), entete);
+        return suivante(ancien, nouveau, correspondance, remarques, List.of(), List.of(), entete);
     }
 
-    /** {@code valeurs} : instructions sur les valeurs des paramètres applicatifs, écrites après celles du schéma. */
+    /**
+     * {@code valeurs} : instructions sur les valeurs des paramètres applicatifs, écrites après celles du schéma ;
+     * {@code reconstitution} : reconstitution des circuits clos dans l'historique des actes, écrite en dernier.
+     */
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, List<String> valeurs,
-            String entete) {
+            List<String> reconstitution, String entete) {
         Renommage renommage = new Renommage(ancien, correspondance);
         Comparaison comparaison = new Comparaison(renommage.schema, nouveau);
         comparaison.comparer();
         List<Remarque> toutes = new ArrayList<>(comparaison.remarques);
         toutes.addAll(remarques);
         List<String> aSavoir = toutes.stream().map(Remarque::texte).toList();
-        int automatiques = renommage.instructions.size() + comparaison.automatiques.size() + valeurs.size();
+        int automatiques = renommage.instructions.size() + comparaison.automatiques.size() + valeurs.size() + reconstitution.size();
         boolean aGarder = toutes.stream().anyMatch(Remarque::aGarder);
         if (automatiques == 0 && comparaison.decisions.isEmpty() && !aGarder) {
             return new Migration("", 0, List.of(), List.of(), aSavoir);
@@ -125,6 +135,10 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     .append("-- (journalisé « Système », voir « À SAVOIR »).\n");
             correspondance.appliques().stream().filter(r -> r.startsWith("paramètre applicatif ")).forEach(r -> sql.append("--   ").append(r).append('\n'));
             sql.append(SchemaSql.script(valeurs));
+        }
+        if (!reconstitution.isEmpty()) {
+            sql.append("\n-- Historique des actes (tables du système, version 6) : circuits déjà clos reconstitués, une fois (voir « À SAVOIR »).\n")
+                    .append(SchemaSql.script(reconstitution));
         }
         comparaison.commentaires.forEach(ligne -> sql.append(ligne).append('\n'));
         for (Remarque remarque : toutes) {

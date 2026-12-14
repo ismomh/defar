@@ -505,7 +505,7 @@ Ce relevé n'est pas exhaustif : il reprend les citations dont ce document se se
 | `created` | création, par une personne ou le système | — |
 | `transition` | transition franchie, y compris par le dernier accord ou par le système | `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `values` |
 | `step` | étape décidée ou passée | `circuit`, `circuitLabel`, `run`, `step` (nom, s'il existe), `rank` (à partir de 1), `stepLabel`, `openedAt` (instant où l'étape est devenue attendue : ouverture du circuit, ou décision de l'étape précédente en séquence), `outcome` (`approved`, `rejected`, `skipped`), `values` (valeurs d'un accord) |
-| `closed` | circuit clos | `circuit`, `run`, `outcome` (`approved`, `rejected`, `cancelled`), `closedBy` (transition, ou `deleted`) |
+| `closed` | circuit clos | `circuit`, `circuitLabel` (libellé figé, décision 1 : une clôture n'a pas toujours d'entrée d'étape du même tour), `run`, `outcome` (`approved`, `rejected`, `cancelled`), `closedBy` (transition, ou `deleted`) |
 
 Champs communs :
 
@@ -540,7 +540,7 @@ Cet ordre suit `approuver` puis `franchir` (`workflow.js`:379-398, 426-461). Les
   { "kind": "transition", "transition": "soumettre", "transitionLabel": "Soumettre", "from": "BROUILLON", "fromLabel": "Brouillon", "to": "SOUMISE", "toLabel": "Soumise", "at": "…", "by": { "login": "A001", "label": "Zoé Exemple" }, "source": "engine" },
   { "kind": "transition", "transition": "refuser", "transitionLabel": "Refuser", "from": "SOUMISE", "fromLabel": "Soumise", "to": "A_CORRIGER", "toLabel": "À corriger", "values": { "motifRefus": "Quantité à préciser" }, "at": "…", "by": { "login": "A002", "label": "Yann Fictif" }, "source": "engine" },
   { "kind": "step", "circuit": "validation", "circuitLabel": "Validation", "run": "…", "step": "chef", "rank": 1, "stepLabel": "Chef de service", "outcome": "rejected", "at": "…", "by": { "login": "A002", "label": "Yann Fictif" }, "source": "engine" },
-  { "kind": "closed", "circuit": "validation", "run": "…", "outcome": "rejected", "closedBy": "refuser", "at": "…", "by": { "login": "A002", "label": "Yann Fictif" }, "source": "engine" }
+  { "kind": "closed", "circuit": "validation", "circuitLabel": "Validation", "run": "…", "outcome": "rejected", "closedBy": "refuser", "at": "…", "by": { "login": "A002", "label": "Yann Fictif" }, "source": "engine" }
 ], "page": 0, "size": 50, "total": 5 }
 ```
 
@@ -1167,3 +1167,108 @@ Restent au second document :
 - **Conservation de l'historique** sans purge, avec les noms : elle relève du chantier 23 (analyse l. 170) ; le bon le dit (section 10).
 - **Reconstitution des circuits** : elle ne sert que si une application est en service avant l'étape 2. Sinon, la migration ne trouve rien à reconstituer.
 - **Numéro de version des tables** (6, 7, 8) : il suppose l'ordre de la section 12. Il glissera si les étapes s'intervertissent.
+
+## Notes de réalisation
+
+*Étape 1 réalisée le 14 décembre 2026 (historique dans la référence).*
+
+**Ce qui est fait.**
+
+- **`business-lifecycle` 2.3.0** (`examples/catalogue/business-lifecycle/`). Une étape d'approbation peut porter un `name` (même forme qu'un identifiant, `$defs/id`). Le validateur du type rend `etape-en-double` quand deux étapes d'un même circuit ont le même nom. Le noyau (`verifierEtapesAmbigues`, `src/validateur.js`) rend `etape-ambigue` sur `/approvals/<circuit>` quand deux fichiers déclarent le même circuit d'une même entité et que l'un d'eux nomme ses étapes. La résolution garde `name` (`src/resolution.js`).
+- **Journal `_history`** (`src/execution/historique.js`). Il est écrit en ajout seul, sous la transaction du magasin, par `creer`, `supprimer` (`src/execution/moteur.js`), `franchir`, `approuver`, `avancer` et `fermerCircuits` (`src/execution/workflow.js`). Il n'est jamais écrit par `charger` (drapeau `chargementEnCours`). Les quatre sortes `created`, `transition`, `step` et `closed` ont les champs de la section 4. Les libellés et les valeurs sont figés à l'acte, et `by` vaut `{ login: null, label: "Système" }` pour le système. Ordres d'écriture :
+  - au dernier accord : `step approved`, étapes passées, `transition`, `closed approved` ;
+  - au refus : `transition` avec son motif, `step rejected` (pour les seules étapes où l'auteur du refus était attendu), `closed rejected` ;
+  - à une autre transition qui sort de l'état du circuit : `transition`, `closed cancelled` ;
+  - à la suppression : `closed cancelled`, `closedBy: "deleted"`.
+
+  Une clôture fige le libellé de son circuit (`circuitLabel`), comme une entrée d'étape (décision 1).
+- **Route** `GET /api/data/{module}/{Entité}/{id}/_history` (`src/execution/api.js`).
+  - Elle suit la même règle de lecture que la fiche (`moteur.visible`, 404 sinon), et rend 404 pour une entité sans cycle de vie.
+  - Les valeurs sont filtrées par le niveau de lecture et `hidden` ; une relation vers un enregistrement est rendue `{ id, _display }`, comme dans la fiche, même vers une cible supprimée depuis ; une plusieurs-plusieurs ne garde que ses cibles vivantes et visibles du lecteur.
+  - Pagination `{ items, page, size, total }`, 50 par défaut, 200 au plus.
+  - L'OpenAPI la décrit (`historique.<n>`, schéma `EntreeHistorique`, paramètre `tailleHistorique`).
+  - `POST /api/essai/observer` accepte `history: true`, sans contrôle de droits, y compris pour une instance supprimée.
+- **Constat `history`** (`schemas/scenarios.schema.json`, `src/execution/scenarios.js`, `src/validateur-execution.js`).
+  - Il prend une liste exacte, ou `{ "last": [...] }` pour un suffixe.
+  - `by` s'écrit par persona ou `{ "system": true }`.
+  - Il est contrôlé au validateur : persona connu ; pour l'entité observée du module, un cycle de vie (`historique-sans-cycle-de-vie`), ses transitions, ses circuits, le nom d'une étape du circuit cité, les codes de son attribut d'état (`reference-inconnue`) et ses membres dans les valeurs.
+  - Le renommage d'un membre et l'index « où est utilisé » lisent ses `values` (`src/references.js`, `src/utilisations.js`).
+- **Contrat des cibles.** La propriété `historique: true` est déclarée par la référence ; sans elle, les constats `history` ne sont pas rejoués au rang 3 (`historiqueNonRejoue` du bilan) et le bon porte une réserve (`src/fabrication/chaine.js`). `jouerSur` suit le même contrat, et `npm run scenarios -- … --url … --sans-historique` fait de même à la main.
+- **Client web.** Le panneau « Historique » (`clients/web/src/ecrans/Historique.tsx`, sous le panneau d'approbation) lit le journal à l'ouverture et le pagine par 50 ; le joueur des parcours sait constater `history` (`e2e/joueur.ts`).
+- **Scénarios.**
+  - `suivi-achats` (scénario `refus`) : une étape de lecture a été ajoutée après le second refus. Son historique a neuf entrées : les deux tours du visa avec le motif de chaque refus, et le Contrôle budgétaire passé par le système à la nouvelle soumission.
+  - `gestion-salles` : le scénario `historique-d-une-validation` (accord en deux étapes, étape du directeur passée par le système, constat en suffixe puis complet) est nouveau, et `refus-du-chef-de-service` gagne un constat `history`. D'où 23 scénarios au lieu de 22.
+- **Spécification** : `metamodele.md`, `schemas.md`, `validateur.md`, `modele-resolu.md`, `execution.md` (« Historique »), `contrat-api.md`, `scenarios.md`, `client-web.md`, `fabrication.md` et `cibles/spring-react.md`.
+
+**Tests.**
+
+- `tests/execution-historique.test.js` (17).
+- Mutations `etape-en-double`, `etape-ambigue` et nom mal formé dans `tests/validateur.test.js`.
+- Huit mutations du constat dans `tests/validateur-execution.test.js` (persona, transition, valeur, circuit, étape, état, étape nommée citée par son nom, entité sans cycle de vie).
+- Contrat `historique` des cibles et réserve du bon : `tests/fabrication.test.js` (cible sans `historique`, chaîne et `jouerSur`).
+- Valeurs d'un constat `history` dans « où est utilisé » : `tests/utilisations-mise-a-jour.test.js`.
+- Cas de schéma valides (`tests/valides/scenarios/historique.json`, `tests/valides/workflow/etapes-nommees.json`) et invalides (quatre `historique-*` de scénario, `nom-d-etape-mal-forme`).
+- Phrases et valeurs du panneau : `clients/web/src/ecrans/Historique.test.ts` (4).
+- Signature du DOM de `gestion-salles` régénérée : un scénario de plus dans la vue Besoin, rien d'autre.
+
+**`spring-react`.** La cible ne déclare pas `historique` : ses constats `history` sont laissés au rang 1 et le bon le dit en réserve. Ses modèles embarqués sont régénérés par les lignes `bin/resoudre.js` de `outils/modeles-de-test.sh`, car ils doivent rester identiques octet pour octet à la résolution (le `name` d'étape y passerait). Les OpenAPI par persona d'`EcartsDuContratTest` et `modele-parametres.mjs` ne sont pas régénérés : la route `_history` y entrera à l'étape 2, avec `defar_historique`. Ce gel est écrit dans l'en-tête de `outils/modeles-de-test.sh` (ne le relancer que par ses lignes `bin/resoudre.js`), dans `docs/cibles/spring-react.md` et dans `cibles/spring-react/AVANCEMENT.md`. La comparaison différentielle (`outils/comparer-reference.mjs`) classe l'écart de l'OpenAPI sous une raison `historique` (chemins `…/_history`, schéma `EntreeHistorique`, paramètre `tailleHistorique`), à retirer à l'étape 2 ; l'OpenAPI de la référence moins ces trois éléments égale les documents figés pour les cinq personas.
+
+**Écarts de réalisation.**
+
+- **Lien dans les valeurs de la route.** Une relation est rendue `{ id, _display }`, comme dans la fiche, sans `key`. Seul l'observateur des scénarios rend `{ id, key, _display }`, pour comparer par clé métier.
+- **Pagination.** Elle part de la page 1, comme le reste de l'API. L'exemple de la section 4 montre `page: 0`.
+- **Panneau.** La section 4 le fait paraître « quand le journal n'est pas vide », ce qu'on ne sait pas sans le lire. Le panneau paraît donc, replié, pour toute entité à cycle de vie dont l'enregistrement existe. Il est lu à l'ouverture et dit « Aucun acte consigné » quand l'enregistrement a été chargé avec ses données.
+- **Étapes passées.** Une étape passée à l'ouverture du circuit (`when` faux, `onNoApprover: skip`, auto-approbation interdite) est écrite avec `by` Système et `openedAt` à l'instant du passage. Une étape encore attendue quand le circuit est clos par une autre transition ou une suppression ne reçoit pas d'entrée : seul le `closed cancelled` le dit.
+- **`etape-ambigue`** est refusé dès qu'un des circuits homonymes d'une même entité nomme ses étapes, que l'entité ait un document ou non. Plus strict que la décision 3, qui ne le demande que pour l'entité d'un document, il n'aura pas à être étendu à l'étape 4, sauf pour exiger le nom d'une étape citée par un document. Nommer des étapes ne sert qu'à les désigner ; une désignation ambiguë n'a pas lieu d'être admise en attendant qu'un document la cite.
+- **Projets d'exemple.** Ils ne nomment aucune étape et gardent `business-lifecycle` `^2.0`. Les nommer obligerait à relever la dépendance, et changerait des attendus de comparaison et de capacités sans rien vérifier de plus que les mutations.
+- **Parcours du client.** Le joueur `e2e` compare la sorte et l'issue de chaque entrée dans le panneau, pas tous les champs. Le contenu complet est vérifié par l'exécuteur des scénarios.
+- **À l'étape 2.** `spring-react` attend `defar_historique` et la route, la régénération de ses OpenAPI de test, la déclaration `historique: true`, et donc la fin de la réserve.
+
+**Relecture de l'étape 1 (14 décembre 2026).** Quatorze remarques, toutes retenues après vérification (plusieurs se recoupent) :
+
+- **Libellé du circuit d'une clôture.** `cloture` fige `circuitLabel` (décision 1) : une clôture n'a souvent aucune entrée d'étape du même tour (annulation, refus par qui n'était pas attendu, suppression, circuit sans étape décidée). Le tableau de la section 4 et son exemple, `execution.md`, `contrat-api.md` le disent ; l'OpenAPI et le schéma des scénarios l'admettaient déjà. Le panneau lit `circuitLabel` d'abord, les étapes du même tour à défaut (entrée reconstituée). L'ancien écart « `closed` sans `circuitLabel` » est retiré. À l'étape 2, `defar_historique.libelles` portera ce libellé.
+- **Noms et libellés figés.** Le test change, après les actes, le nom des personnes (enregistrement de `rh-socle:Agent` lu par `nomDe`), les libellés de la transition, de l'état, du circuit et de l'étape. Il vérifie que la fiche montre le nouveau nom (`_audit`) et que le journal n'a pas changé ; une clôture écrite ensuite prend les libellés du moment. Le moteur altéré « nom résolu à la lecture » est désormais pris.
+- **Valeurs filtrées et liens.** Nouveaux cas : un membre au niveau `none` pour le seul demandeur (omis pour lui, gardé pour le directeur) ; un lien `{ id, _display }` sur la route, identique à celui de la fiche, et `{ id, key, _display }` à l'observation ; un lien vers une cible supprimée depuis, servi comme par la fiche (`valeurServie` ne filtre plus `_deleted` pour une relation vers un enregistrement ; le filtre reste pour une plusieurs-plusieurs) ; une plusieurs-plusieurs dont une cible est invisible du lecteur (`epreuve-cloisonnement`, décision 9d).
+- **Enregistrement chargé.** Cas sur `suivi-achats` : son jeu d'essai ouvre des circuits dont une étape est passée au chargement ; rien n'est consigné, au démarrage comme par un `given` qui charge une demande soumise sous le seuil.
+- **Contrat `historique` des cibles.** Une cible sans `historique` joue les 23 scénarios de `gestion-salles` au rang 3, laisse ses 3 constats `history` et porte exactement la réserve attendue ; la référence n'en porte pas ; `jouerSur` suit le même contrat.
+- **Ordre dans le contrat.** `contrat-api.md` donne l'ordre complet d'`execution.md` : création, accord intermédiaire, dernier accord avec étapes passées, refus limité aux étapes où l'auteur était attendu, autre transition, suppression.
+- **Validateur du constat.** `circuit`, `step`, `from` et `to` sont contrôlés pour l'entité observée du module (`reference-inconnue`), et un constat sur une entité sans cycle de vie est refusé (`historique-sans-cycle-de-vie`, code nouveau) ; une mutation par cas, `validateur.md` complété.
+- **`etape-ambigue`** : la règle est gardée et l'écart réécrit (ci-dessus), ainsi que `validateur.md`.
+- **« Où est utilisé »** : un scénario qui ne cite un membre que dans les `values` d'un constat `history` figure dans ses utilisations.
+- **`spring-react`** : raison `historique` de la comparaison, gel des OpenAPI et de `parametres/` écrit dans le script, la documentation de la cible et son `AVANCEMENT.md`.
+- **Client** : entrée « Historique » dans `clients/web/AVANCEMENT.md`, avec ses comptes et sa limite (panneau non rejoué contre `spring-react` avant l'étape 2).
+
+Les mutants de la relecture (nom résolu à la lecture, filtre `none` retiré, lien brut, garde du chargement retirée, contrat de cible ignoré dans `chaine.js` et `jouer.js`, valeurs `history` oubliées par l'index) et ceux de la correction (clôture sans libellé, filtre `_deleted` remis, plusieurs-plusieurs sans visibilité) échouent désormais chacun à au moins un test.
+
+Vérifié après correction : `npm test` 3509 tests, 3506 réussis, 0 échec, 3 ignorés (CDN et navigateur non exigés) ; les six projets d'exemple valides et leurs scénarios (23, 45, 35, 11, 19 et 126) réussis ; client : Vitest 21 fichiers, 266 tests, Playwright 159 parcours ; job « Studio dans un navigateur » : 392 tests et banc à l'échelle 11 tests ; `spring-react` : `mvn install` (1375 + 2 tests, base comprise) et fabrication des cinq projets de la CI conformes avec réserves (rangs 3 et 4 entiers ; réserve « Historique » de 3 constats pour `gestion-salles`, 1 pour `suivi-achats`).
+
+*Étape 2 réalisée le 14 décembre 2026 (historique dans `spring-react`).*
+
+**Ce qui est fait.**
+
+- **Table `defar_historique`**, version **6** des tables du système (`Schema.VERSION_SYSTEME`), créée pour toute application, jamais purgée, indexée sur `enregistrement`. Colonnes de la section 4, plus `etat_depart`, `etat_arrivee` et `etape_ouverte_le` (voir les écarts).
+- **Écriture dans la transaction de l'acte** (`defar.socle.processus.Historique`) : `created` par `Ecriture.creer` après la validation ; `transition` par `MoteurDeWorkflow.franchir`, avant la fermeture des circuits ; `step` par `approuver` (valeurs exigées de la transition du circuit), par l'ouverture et l'avancée (étape passée au nom du système, `openedAt` à l'instant du passage) et par la fermeture ; `closed` par `fermerCircuits`, avec le libellé du circuit figé et `closedBy` (la transition, ou `deleted` au nom de qui supprime, `Ecriture.supprimer`). L'ordre est celui de la référence. Rien n'est écrit pendant un chargement : `Moteur.pendantUnChargement` enveloppe `Chargement.charger` (jeu d'essai, `given`) et l'installation des données de référence. Un acte refusé ou une validation à blanc annule la transaction, journal compris.
+- **Route** `GET …/{id}/_history` (`Routeur`, avant `:relation`), règle de la fiche (`Lecture.visible`), valeurs filtrées et liens `{ id, _display }`, ordre des clés de la référence, pagination 50/200 ; `POST /api/essai/observer` avec `history: true`. **OpenAPI** égal à celui de la référence pour les cinq personas (`EcartsDuContratTest`, documents régénérés par `outils/modeles-de-test.sh`, relancé en entier ; `parametres/` aussi).
+- **Migration 5 → 6** (`defar.socle.migrations.ReconstitutionDesCircuits`, appelée par `Migration.suivante` quand les tables de la base sont en version 5 ou moins), décision 13 : la table est créée, puis les circuits clos de `defar_approbation` sont reconstitués une fois, après les renommages, en une seule instruction SQL : une entrée `step` par étape décidée ou passée, dans l'ordre des étapes, et une entrée `closed`, `source` « reconstitue », noms lus dans `defar_utilisateur` au moment de la migration (login à défaut ; « Système » pour une étape passée), libellé du circuit, nom d'étape et transition de refus tirés du modèle migré, au même rang ; ni création, ni transition, ni valeur. « À SAVOIR » avec la requête qui compte les entrées reconstituées.
+- **Contrat de la cible** : `historique: true` (`cibles/spring-react/cible.js`). Les constats `history` sont rejoués au rang 3 ; la réserve « Historique » disparaît des bons. Son texte, pour une cible qui ne déclare pas `historique`, ne parle plus de l'étape 2. La raison `historique` de `outils/comparer-reference.mjs` est retirée, et le gel de `outils/modeles-de-test.sh` levé.
+- **Famille de contrôles `historique`** (`src/fabrication/controles/historique.js`, après `transitions` dans le registre) : route servie comme la fiche pour chaque persona et deux enregistrements au plus par état ; chaque transition annoncée jouée une fois, ses valeurs exigées remplies (texte, date, ou premier enregistrement visible de la cible d'une relation) ; après l'acte, une entrée à son nom (la transition, ou sa décision d'étape), nom de l'enregistrement de l'utilisateur, `source` et `at`, valeurs exigées copiées ; valeurs servies limitées aux membres que montre la fiche du lecteur, liens `{ id, _display }` ; ancien approbateur qui lit ; nom figé après un renommage par `PATCH` (une fois par jeu, quand un persona peut écrire l'affichage de l'entité des utilisateurs).
+- **Bon** : section « Historique des actes » (`src/fabrication/bon-historique.js`, rendue après « Cloisonnement par structure ») dès qu'une entité a un workflow, avec la ligne fixe : « L'historique garde les noms des personnes au moment de l'acte, sans purge ; sa conservation relève du chantier 23. »
+- **Spécification** : `fabrication.md` (rang 3, famille, section du bon, contrat), `execution.md` et `contrat-api.md` (`source: "reconstitue"`), `cibles/spring-react.md` (« Processus », tables du système, essai), `cibles/spring-react/AVANCEMENT.md`, `clients/web/AVANCEMENT.md`.
+
+**Tests ajoutés.**
+
+- `api.HistoriqueTest` (8, base) et `migrations.MigrationDeLHistoriqueTest` (2, base : base de version 5 avec un circuit approuvé, un rejeté, un annulé et un ouvert ; huit entrées reconstituées exactes ; rien à reconstituer sur une base déjà en version 6) ; attendus de `SchemaSqlTest`, `MigrationTest` et `MigrationDesParametresTest` complétés de la table nouvelle.
+- `tests/fabrication-documents.test.js` (9) : la famille passe sur la référence saine (`gestion-salles`, `suivi-achats`, et `gestion-salles` dont le refus exige aussi la salle et dont le demandeur ne lit pas le commentaire) ; six moteurs altérés la font échouer : nom résolu à la lecture, motif non copié, acte sans entrée, route sans la règle de la fiche, valeurs sans filtre ni mise en forme, ancien approbateur refusé ; section du bon et sa ligne.
+- Listes de familles attendues de `tests/fabrication.test.js` et `tests/fabrication-primitives.test.js` complétées.
+
+**Écarts.**
+
+- **Trois colonnes de plus.** `etat_depart`, `etat_arrivee` et `etape_ouverte_le` gardent `from`, `to` et `openedAt`, que la liste de colonnes de la section 4 ne nommait pas mais que l'entrée sert.
+- **Valeurs brutes.** `valeurs` garde les identifiants (un identifiant pour une relation vers un, une liste pour une plusieurs-plusieurs) ; le lien `{ id, _display }` se calcule à la lecture, comme la référence. L'ordre des clés de `values` suit `requires` (le `jsonb` ne le garde pas).
+- **Entrées reconstituées.** `closedBy` manque pour un circuit annulé : ni la transition qui l'a clos ni une suppression ne sont gardées dans `defar_approbation`. L'`openedAt` d'une étape sans `openedAt` gardé est déduit (ouverture du circuit en parallèle ; en séquence, la dernière décision d'une étape précédente, à défaut l'ouverture), et l'instant d'une étape passée qui en avait un est celui de la clôture. Les libellés du circuit, le nom des étapes et la transition de refus sont ceux du modèle migré, pas ceux du moment de l'acte. Les étapes déjà décidées d'un circuit encore ouvert n'ont pas d'entrée ; la remarque « À SAVOIR » le dit. Le contrat d'API et l'OpenAPI des deux moteurs admettent `source: "reconstitue"` ; le schéma des scénarios ne l'admet pas, car un scénario ne voit jamais d'entrée reconstituée.
+- **Section du bon.** La ligne fixe est portée par une section « Historique des actes » à elle, et non par la section « Documents » de la section 10, qui n'existe pas encore : elle y passera à l'étape 3 si cela se justifie.
+- **Famille `historique`.** Les attendus « une entrée à son nom » ne portent que sur les transitions annoncées et jouables sans connaître les données (une valeur exigée d'une autre sorte qu'un texte, une date ou une relation laisse la transition de côté). Le contrôle des liens ne se joue que si une transition jouable exige une relation : aucun des cinq projets fabriqués en CI n'en a, il est couvert par le cas altéré de `gestion-salles` dans `tests/fabrication-documents.test.js`. Le contrôle du nom figé demande un persona qui écrit l'affichage de l'entité des utilisateurs : il se joue sur `suivi-achats` et `epreuve-cloisonnement`, pas sur `gestion-salles`, `conges` ni `epreuve-primitives` (le mutant « nom résolu à la lecture » est pris sur `suivi-achats`).
+- **Panneau du client.** Il n'est pas rejoué contre `spring-react` par Playwright (les parcours tournent sur la référence) ; la forme servie est vérifiée par `HistoriqueTest`, l'OpenAPI et les constats `history` du rang 3.
+- **Comparaison différentielle complète** (`outils/comparer-avec-reference.sh`) non relancée : la raison `historique` y est seulement retirée.
+
+Vérifié : `npm test` 3518 tests, 3515 réussis, 0 échec, 3 ignorés (CDN et navigateur non exigés) ; les six projets d'exemple valides et leurs scénarios (23, 45, 35, 11, 19 et 126) réussis ; `spring-react` : `mvn install` (1385 + 2 tests, base comprise) et fabrication des cinq projets de la CI conformes avec réserves, rangs 0 à 5 réussis, rang 3 entier (23, 45, 35, 11 et 19 scénarios), famille `historique` au rang 4 (52, 74, 54, 12 et 126 contrôles), plus aucune réserve « Historique ». Job « Studio dans un navigateur » non rejoué : ni le studio ni le client n'ont changé.

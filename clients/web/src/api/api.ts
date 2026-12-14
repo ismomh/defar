@@ -1,7 +1,7 @@
 // Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
-  Agregat, ChangementDeParametre, Enregistrement, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page,
+  Agregat, ChangementDeParametre, Enregistrement, EntreeDHistorique, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page,
   Parametre, ParametresDeListe, ParametresDAgregat, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
 } from './types';
 
@@ -86,6 +86,11 @@ export class Api {
 
   lire(entite: Reference, id: string, signal?: AbortSignal): Promise<Enregistrement> {
     return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}`, undefined, signal);
+  }
+
+  /** Historique des actes du cycle de vie d'un enregistrement, le plus ancien d'abord (permis à qui lit l'enregistrement). */
+  historique(entite: Reference, id: string, parametres: { page?: number; size?: number } = {}, signal?: AbortSignal): Promise<Page<EntreeDHistorique>> {
+    return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}/_history`, parametres, signal);
   }
 
   /** Valeurs par défaut d'un nouvel enregistrement, et `_allowed` : ce qu'on peut faire d'un enregistrement neuf. */

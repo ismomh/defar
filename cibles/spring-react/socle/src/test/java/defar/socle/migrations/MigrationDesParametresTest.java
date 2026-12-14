@@ -87,7 +87,7 @@ class MigrationDesParametresTest {
     void uneBaseEnVersion4RecoitLesTablesDesParametresSansDecision() {
         Modele modele = Versions.de("gestion-salles").charger();
         jdbc.execute(Migration.initiale(Schema.de(modele, 4), "v1, socle des primitives").sql());
-        assertEquals(List.of("table « defar_parametre » absente", "table « defar_parametre_journal » absente"),
+        assertEquals(List.of("table « defar_parametre » absente", "table « defar_parametre_journal » absente", "table « defar_historique » absente"),
                 VerificationDeLaBase.verifier(jdbc, Schema.de(modele)).ecarts());
         Migration suivante = Migration.suivante(Schema.de(modele, 4), Schema.de(modele), "v1, socle des paramètres");
         assertEquals(List.of(), suivante.aDecider());

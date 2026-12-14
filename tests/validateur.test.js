@@ -356,6 +356,29 @@ describe('écrans', () => {
 
 describe('workflow (type d\'élément fourni par business-lifecycle)', () => {
   const circuit = (p) => wf(p).approvals['circuit-validation'];
+  // Étapes nommées (business-lifecycle 2.3.0) : un second workflow de la même entité qui déclare le même circuit.
+  const second = (nomme) => (p) => {
+    const F = 'modules/reservations/features/valider-reservation';
+    res(p).features.get('valider-reservation').elements.set('confirmation.json', {
+      fichier: `${F}/confirmation.json`,
+      document: {
+        type: 'workflow', label: 'Confirmation', entity: 'Reservation', stateField: 'statut', initial: 'BROUILLON', final: ['REJETEE', 'ANNULEE'],
+        transitions: [{ id: 'confirmer', label: 'Confirmer', from: 'SOUMISE', to: 'VALIDEE', approval: 'circuit-validation' }],
+        approvals: { 'circuit-validation': { label: 'Confirmation', steps: [{ ...(nomme ? { name: 'chef' } : {}), label: 'Chef', approver: { role: 'gestionnaire' } }] } },
+      },
+    });
+  };
+  test('même circuit dans deux workflows d\'une entité, étapes nommées : etape-ambigue', () => {
+    attendre(verifier(reference, second(true)), { code: 'etape-ambigue', fichier: 'modules/reservations/features/valider-reservation/confirmation.json', chemin: '/approvals/circuit-validation' });
+  });
+  test('même circuit dans deux workflows d\'une entité, sans nom d\'étape : pas d\'ambiguïté à signaler', () => {
+    const r = verifier(reference, second(false));
+    assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
+  });
+  test('des étapes nommées et distinctes dans un circuit : valide', () => {
+    const r = verifier(reference, (p) => { ['chef', 'gestionnaire', 'directeur'].forEach((n, i) => { circuit(p).steps[i].name = n; }); });
+    assert.equal(r.valide, true, formaterAnomalies(r.anomalies));
+  });
   const erreurs = [
     ['élément sans type', (p) => { delete wf(p).type; }, 'type-element-manquant', WORKFLOW, '/type'],
     ['type fourni par aucune dépendance', (p) => { wf(p).type = 'planning'; }, 'type-element-inconnu', WORKFLOW, '/type'],
@@ -383,6 +406,10 @@ describe('workflow (type d\'élément fourni par business-lifecycle)', () => {
       'reference-inconnue', WORKFLOW, '/transitions/1/approval'],
     ['variable inconnue dans une étape conditionnelle', (p) => { circuit(p).steps[1].when = { '>': [{ var: 'invites' }, 50] }; },
       'reference-inconnue', WORKFLOW, '/approvals/circuit-validation/steps/1/when/>/0/var'],
+    ['nom d\'étape répété dans un circuit (business-lifecycle 2.3.0)', (p) => { circuit(p).steps[0].name = 'chef'; circuit(p).steps[2].name = 'chef'; },
+      'etape-en-double', WORKFLOW, '/approvals/circuit-validation/steps/2/name'],
+    ['nom d\'étape qui n\'est pas un identifiant', (p) => { circuit(p).steps[0].name = 'Chef de service'; },
+      'schema', WORKFLOW, '/approvals/circuit-validation/steps/0/name'],
     ['règle d\'approbateur non exportée', (p) => { circuit(p).steps[0].approver.rule = 'rh-socle:chefDe'; },
       'regle-non-exportee', WORKFLOW, '/approvals/circuit-validation/steps/0/approver/rule'],
     ['règle d\'un module dont on ne dépend pas', (p) => { circuit(p).steps[0].approver.rule = 'paie:responsable'; },
