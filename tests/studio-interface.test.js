@@ -53,8 +53,10 @@ describe('menu latéral (wf-sidebar)', () => {
       '[message]Assistant@#/assistant{en cours}',
       '*[inbox]Propositions@#/propositions{!2}',
       '[git-branch]Brouillon@#/brouillon{2 étapes}',
-      '[plus]Saisir une proposition@#/nouvelle',
     ]);
+    // « Saisir une proposition » (du JSON) a quitté le menu au chantier 13 (décision 3), et la liste des propositions
+    // n'y mène plus non plus.
+    assert.ok(!json(S.itemsMenu({ projet: {}, vue: 'nouvelle' })).some((x) => x.includes('#/nouvelle')));
   });
 
   test('sans rien à signaler : pas de compteur inventé ; des erreurs passent en pastille d\'alerte', () => {

@@ -96,8 +96,8 @@ Les entrées ajoutées depuis au groupe « Modèle » prennent leur icône au re
 | PointATrancher | Ligne signalée (hypothèse, hors demande) à garder ou écarter. |
 | FicheAvantApres | Objet géré touché : seuls les champs qui changent, le reste résumé. |
 | Etiquette | Mot d'état coloré : Ajouté, Modifié, Hypothèse, Hors demande, Confirmée, Rejetée. |
-| Saisie | Zone de saisie de l'assistant avec mode et cible. |
-| Frise | Étapes d'un brouillon, retour à une étape. |
+| Saisie | Zone de saisie de l'assistant avec mode et cible (une propriété du modèle se saisit, elle, dans un Champ). |
+| Frise | Étapes d'un brouillon, retour à une étape ; une étape « Saisies directes » liste ses saisies (barrées une fois annulées) avec « Annuler la dernière saisie » et « Refaire ». |
 | Recherche | Champ de la barre du haut (touche « / ») qui cherche dans tout le modèle ; résultats groupés par sorte, six au plus par sorte avec « et N autres : les voir » (recherche restreinte à la sorte), parcourus aux flèches ; Entrée ouvre le premier résultat affiché. |
 | ListeGroupee | Colonne d'objet du groupe « Modèle » : éléments groupés par module, repliables avec leur nombre, filtre de la colonne, défilement dans son cadre. |
 | Arbre | Colonne d'objet de la vue « Structures » : une Liste groupée par racine, chaque structure sous son parent en retrait selon sa profondeur, la profondeur répétée en clair dans le détail. |
@@ -115,6 +115,8 @@ Les entrées ajoutées depuis au groupe « Modèle » prennent leur icône au re
 - Un champ a son libellé visible ; son erreur est liée par `aria-describedby`, avec `aria-invalid`. La ligne d'état d'une fiche est un `role="status"` : elle dit chaque enregistrement et chaque refus sans déplacer le focus.
 - Un menu d'actions est un `<details>` dont le bouton porte « Actions sur « … » » ; une confirmation est un `role="alertdialog"` qui prend le focus et le rend au menu.
 
+**Édition directe** (chantier 13, [`conception-edition-directe.md`](../../conception-edition-directe.md), décisions 3, 6 et 9). La fiche est le formulaire : pas de mode « édition » à quitter, pas de fenêtre. Un Champ simple s'enregistre à sa sortie, un FormulaireFiche par son bouton ; la ligne d'état de la fiche dit ce qui est écrit dans le brouillon, ses points d'attention, et mène à « Annuler » ; une suppression ou un renommage passe par une Confirmation. Pendant une conversation en mode Proposer, un bandeau (« L'assistant prépare des changements : vos saisies reprendront à la fin », avec « Arrêter ») met les Champs en lecture. Les quatre composants sont composés de wf 0.11.1, sans composant wf nouveau (le Menu d'actions est un `<details>` avec `wf-icon`, la Confirmation une zone de la fiche).
+
 ## À éviter
 
-Dégradés, émojis, cartes à bordure gauche colorée, capitales espacées, ombres portées larges, couleur d'état sans mot, chiffres décoratifs, plus d'une action `accent` par colonne.
+Dégradés, émojis, cartes à bordure gauche colorée, capitales espacées, ombres portées larges, couleur d'état sans mot, chiffres décoratifs, plus d'une action `accent` par colonne. Pour la saisie : du JSON, un nom technique comme seul libellé, une fenêtre modale pour un champ, un contour de champ sous 3:1, un refus qui parle le vocabulaire d'un schéma.

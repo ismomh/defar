@@ -13,6 +13,7 @@ import { cleFiche, lienElement } from './modele.js';
 import {
   bandeauGarde, boutonGeste, boutonSaisie, champ, confirmation, constructeurs, enLecture, formulaire, menuActions, remplir, statutSaisie,
 } from './saisie.js';
+import { zoneNouvelleRegle } from './surfaces-regles.js';
 
 const MOTIF_ID = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$';
 const MESSAGE_ID = 'Un nom technique s\'écrit en minuscules, mots séparés par des tirets, sans accent (ex. valider-demande).';
@@ -213,6 +214,7 @@ ${champ({ cle: `${k}:to`, type: 'choix', label: 'Vers l\'état', valeur: t.to ??
 ${t.system ? '<p class="studio-petit">Transition réservée au système : aucun rôle ne la déclenche.</p>' : cases('roles', (w.rolesModule ?? []).map((r) => ({ valeur: r.nom, libelle: r.label })), t.roles ?? [], 'Rôles qui la déclenchent (aucun : tout rôle qui peut modifier l\'objet)')}
 ${cases('requires', (w.membres ?? []).map((m) => ({ valeur: m.nom, libelle: m.label })), t.requires ?? [], 'Champs à remplir avant de la franchir')}
 ${champ({ cle: `${k}:when`, type: 'choix', label: 'Condition', valeur: cond.valeur, placeholder: 'Toujours possible', options: cond.options, saisie: op({ when: '$' }), aide: 'Une condition est une règle nommée du module (usage « condition »).' })}
+${zoneNouvelleRegle({ id: `regle:transition:${w.fonctionnalite}:${id}`, module: w.module, fonctionnalite: w.fonctionnalite, usage: 'condition', entite: w.entite ?? null, element, sujet: `la condition de « ${libelle} »`, suite: { op: 'modifierTransition', ...base, transition: id, changements: { when: { rule: '$nomRegle' } } } })}
 ${champ({ cle: `${k}:approval`, type: 'choix', label: 'Circuit d\'approbation', valeur: t.approval ?? null, placeholder: 'Sans approbation', options: circuits, saisie: op({ approval: '$' }) })}
 </div>
 </section>`;
@@ -244,7 +246,9 @@ function surfaceEtape(w, circuit, c, e, position) {
   <div class="studio-formulaire-champs">
   ${champ({ cle: `${k}:label`, label: 'Libellé de l\'étape', valeur: e.label, vide: 'refus', saisie: s({ changements: { label: '$' } }) })}
   ${champ({ cle: `${k}:approver`, type: 'choix', label: 'Approbateur', valeur: appro.valeur, options: appro.options, vide: 'refus', saisie: s({ changements: { approver: '$' } }) })}
+  ${zoneNouvelleRegle({ id: `regle:etape:${w.fonctionnalite}:${circuit}:${position}:approver`, module: w.module, fonctionnalite: w.fonctionnalite, usage: 'approver', entite: w.entite ?? null, element, sujet: `l'approbateur de ${sujet}`, suite: { construire: 'etape', args: { circuit, position, changements: { approver: { rule: '$nomRegle' } } } } })}
   ${champ({ cle: `${k}:when`, type: 'choix', label: 'Condition de l\'étape', valeur: cond.valeur, placeholder: 'Toujours', options: cond.options, saisie: s({ changements: { when: '$' } }) })}
+  ${zoneNouvelleRegle({ id: `regle:etape:${w.fonctionnalite}:${circuit}:${position}:when`, module: w.module, fonctionnalite: w.fonctionnalite, usage: 'condition', entite: w.entite ?? null, element, sujet: `la condition de ${sujet}`, suite: { construire: 'etape', args: { circuit, position, changements: { when: { rule: '$nomRegle' } } } } })}
   ${champ({ cle: `${k}:timeout`, type: 'nombre', label: 'Délai (en jours)', valeur: jours ? Number(jours[1]) : '', aide: e.timeout && !jours ? `Délai actuel : ${e.timeout}` : 'Vide : pas de délai.', saisie: s({ jours: true }) })}
   ${e.timeout ? champ({ cle: `${k}:onTimeout`, type: 'choix', label: 'Le délai passé', valeur: e.onTimeout ?? null, placeholder: 'Rien', options: optionsDe(A_EXPIRATION), saisie: s({ expiration: true }) }) : ''}
   ${escalade ? champ({ cle: `${k}:escalateTo`, type: 'choix', label: 'Escalader vers', valeur: escalade.valeur, placeholder: 'Choisir un rôle ou une règle', options: escalade.options, saisie: s({ changements: { escalateTo: '$' } }) }) : ''}
@@ -325,6 +329,9 @@ export function surfacesCycle(w, transition) {
  */
 export function surfaceCycleDeLaFonctionnalite(f) {
   if (f.cycle) return `<p data-cycle-fonctionnalite>Cycle de vie : ${lienElement({ sorte: 'cycle', module: f.module, fonctionnalite: f.nom, nom: f.cycle.nom }, f.cycle.label)}</p>`;
+  // Les cycles de vie sont un type d'élément d'une capacité (business-lifecycle) : sans elle, la surface ne l'offre
+  // pas (conception-capacites.md, décision 6, amendée par le chantier 13) ; l'assistant propose de l'activer.
+  if (etat.projet?.vues?.cycles === false) return '<p class="studio-petit" data-cycle-fonctionnalite>Pas de cycle de vie : les cycles de vie ne sont pas activés dans ce projet. Demandez à l\'assistant de les activer.</p>';
   const attributs = f.attributsEtat ?? [];
   if (!attributs.length) return '<p class="studio-petit" data-cycle-fonctionnalite>Pas de cycle de vie : il se crée sur un attribut de type liste d\'un objet du module (son état).</p>';
   const element = { sorte: 'fonctionnalite', module: f.module, nom: f.nom };

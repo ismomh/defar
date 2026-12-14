@@ -20,9 +20,14 @@ import { phraseContrainte } from './surfaces-objets.js';
 async function agirSurSaisie(action, element) {
   const r = route();
   const e = r.element;
+  // Un geste choisi dans un menu d'actions referme ce menu, quel qu'il soit (sans quoi la liste restait dépliée par-dessus
+  // la confirmation d'une suppression : le redessin garde les détails dépliés).
+  element.closest('details[data-menu-actions]')?.removeAttribute('open');
   if (action === 'panneau-ouvrir') {
     etat.panneau = element.dataset.panneau;
     etat.confirmation = null;
+    etat.valeursPanneau = null;
+    etat.panneauRegle = null;
     element.closest('details[data-menu-actions]')?.removeAttribute('open');
     // L'accès d'un rôle à un objet, ouvert sur la matrice d'un module : la fiche du rôle est lue d'abord.
     if (etat.panneau.startsWith('acces:') && route().vue === 'droits') await lireFiches(fichesDeLaRoute(route()), etat.index?.empreinte);
@@ -33,6 +38,26 @@ async function agirSurSaisie(action, element) {
   if (action === 'panneau-fermer') {
     etat.panneau = null;
     etat.regleContrainte = null;
+    etat.valeursPanneau = null;
+    etat.panneauRegle = null;
+    dessiner();
+    return true;
+  }
+  if (action === 'regle-ouvrir') {
+    // « Créer une règle… » près d'un champ de condition (étape 8) : le formulaire s'ouvre sur place, ses choix lus sur
+    // la fiche d'une fonctionnalité du module ; le panneau ouvert (accès d'un rôle, réglage d'un composant) le reste.
+    const p = JSON.parse(element.dataset.regle);
+    etat.panneauRegle = p;
+    etat.valeursPanneau = null;
+    etat.confirmation = null;
+    if (p.fonctionnalite) await lireFiches([{ sorte: 'fonctionnalite', module: p.module, nom: p.fonctionnalite }], etat.index?.empreinte);
+    dessiner();
+    document.querySelector(`[data-formulaire="${CSS.escape(p.id)}"] :is(input, select, textarea)`)?.focus();
+    return true;
+  }
+  if (action === 'regle-fermer') {
+    etat.panneauRegle = null;
+    etat.valeursPanneau = null;
     dessiner();
     return true;
   }

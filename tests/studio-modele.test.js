@@ -133,6 +133,25 @@ describe('élément visé (decrireElement)', () => {
     assert.equal(decrireElement(e, { sorte: 'role', module: 'reservations', nom: 'directeur' }).libelle, 'Rôle Directeur');
     assert.equal(decrireElement(e, { sorte: 'droits', module: 'reservations', nom: 'Salle' }).libelle, 'Droits sur Salle');
   });
+  test('« Proposer un changement » étendu (chantier 13, section 14) : fonctionnalité, règle, module, paramètre, rôle applicatif, éléments du catalogue', () => {
+    assert.deepEqual(decrireElement(e, { sorte: 'fonctionnalite', module: 'reservations', nom: 'reserver-salle' }).libelle, 'Fonctionnalité Réserver une salle');
+    const r = decrireElement(e, { sorte: 'regle', module: 'reservations', nom: 'capaciteMax' });
+    assert.deepEqual([r.libelle, r.fonctionnalite], ['Règle Capacité de la salle respectée', 'reserver-salle'], 'la fonctionnalité d\'une règle est retrouvée');
+    assert.match(r.texte, /rules\.json, règle capaciteMax\)$/);
+    assert.equal(decrireElement(e, { sorte: 'module', module: 'reservations' }).libelle, 'Module Réservations');
+    const c = ouvrirEspace(join(racine, 'examples/epreuve-cloisonnement'), { catalogue: CATALOGUE });
+    assert.match(decrireElement(c, { sorte: 'parametre', module: 'acces', nom: 'delaiPrevenance' }).texte, /^le paramètre applicatif « .+ » \(settings\.json du module « .+ », paramètre acces:delaiPrevenance\)$/);
+    assert.equal(decrireElement(c, { sorte: 'roleApplicatif', nom: 'agent' }).libelle, 'Rôle applicatif Agent');
+    // Une entité du catalogue ne se modifie pas, et aucun point d'extension ne s'y applique ; une fonctionnalité ou un
+    // écran du catalogue se masquent (hide).
+    const agent = decrireElement(e, { sorte: 'entite', module: 'rh-socle', nom: 'Agent' });
+    assert.match(agent.texte, /élément du module du catalogue « rh-socle » \(version \^1\.4\) : il ne se modifie pas, et aucun point d'extension ne s'applique à une entité ; seuls des éléments locaux qui la citent \(relation, entité associée\) sont possibles$/);
+    assert.match(decrireElement(e, { sorte: 'fonctionnalite', module: 'rh-socle', nom: 'consulter-agents' }).texte, /le seul point d'extension qui s'y applique est hide/);
+    assert.match(decrireElement(e, { sorte: 'ecran', module: 'rh-socle', fonctionnalite: 'consulter-agents', nom: 'agent-list' }).texte, /le seul point d'extension qui s'y applique est hide/);
+    for (const x of [{ sorte: 'entite', module: 'rh-socle', nom: 'Inconnue' }, { sorte: 'regle', module: 'reservations', nom: 'inconnue' }, { sorte: 'parametre', module: 'reservations', nom: 'x' }, { sorte: 'roleApplicatif', nom: 'inconnu' }]) {
+      assert.throws(() => decrireElement(e, x), ElementInconnu, JSON.stringify(x));
+    }
+  });
   test('un élément introuvable ou illisible est refusé, sans rien inventer', () => {
     for (const x of [
       null, [], { sorte: 'fichier', module: 'reservations', nom: 'x' }, { sorte: 'entite', module: 'reservations', nom: 'Inconnue' },

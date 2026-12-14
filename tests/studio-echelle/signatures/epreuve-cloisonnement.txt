@@ -1,4 +1,4 @@
-== accueil e07f1646cc9f1e07 (288 éléments)
+== accueil 73b4d1ed463080fa (284 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -89,10 +89,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -287,7 +283,7 @@ body [class="studio-app"]
              td « — »
        p [class="studio-petit"] « Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
  noscript
-== besoin 9c00056dd5d76f2f (327 éléments)
+== besoin 6a6fcded311b14fe (329 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -380,10 +376,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -400,11 +392,17 @@ body [class="studio-app"]
          button [class="wf-btn wf-btn-primary"]
           svg [aria-hidden="true" class="wf-ico"]
           span « Jouer tous les scénarios »
+      div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
       wf-alert
        div [class="wf-alert wf-alert-info" role="alert"]
         svg [aria-hidden="true" class="wf-ico"]
-        div « L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer. »
+        div « L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer. Vous pouvez aussi écrire la première exigence. »
          strong « Pas de besoin décrit »
+      div [class="studio-actions" data-ajout-exigence=""]
+       wf-button [data-action="panneau-ouvrir" data-panneau="exigence-nouvelle"]
+        button [class="wf-btn wf-btn-ghost"]
+         svg [aria-hidden="true" class="wf-ico"]
+         span « Ajouter une exigence »
       wf-alert
        div [class="wf-alert wf-alert-info" role="alert"]
         svg [aria-hidden="true" class="wf-ico"]
@@ -615,7 +613,7 @@ body [class="studio-app"]
                 span « Jouer »
        p [class="studio-petit"] « Y compris les scénarios tenus à l'écart de l'assistant. »
  noscript
-== anomalies 623d3855e15ccbb3 (136 éléments)
+== anomalies f9ae720fdab843c9 (132 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -708,10 +706,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -752,7 +746,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 3f285c4dbc390029 (232 éléments)
+== objets 78025a337ed1c270 (228 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -845,10 +839,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -985,7 +975,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 811fb7fbea939dd2 (173 éléments)
+== cycles 3e5318c66a81891d (169 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1078,10 +1068,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1159,7 +1145,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans e9fd735daeaa5bb2 (183 éléments)
+== ecrans 420492d9b0efd6a5 (179 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1252,10 +1238,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1343,7 +1325,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits c5d75a3d9b679512 (258 éléments)
+== droits 9f15297b3c9df8ed (280 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1436,10 +1418,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1532,6 +1510,32 @@ body [class="studio-app"]
           button [class="wf-btn wf-btn-ghost"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Créer un rôle applicatif »
+        div [aria-label="Proposer un changement à un rôle applicatif" class="studio-proposer-roles" data-proposer-roles="" role="group"]
+         span [class="studio-petit"] « Proposer un changement : »
+         button [aria-label="Proposer un changement : Rôle applicatif Agent" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"agent\",\"libelle\":\"Rôle applicatif Agent\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Agent »
+         button [aria-label="Proposer un changement : Rôle applicatif Chef sécurité" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"chef-securite\",\"libelle\":\"Rôle applicatif Chef sécurité\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Chef sécurité »
+         button [aria-label="Proposer un changement : Rôle applicatif Responsable de site" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"responsable-site\",\"libelle\":\"Rôle applicatif Responsable de site\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Responsable de site »
+         button [aria-label="Proposer un changement : Rôle applicatif Administrateur" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"administrateur\",\"libelle\":\"Rôle applicatif Administrateur\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Administrateur »
+         button [aria-label="Proposer un changement : Rôle applicatif Gestionnaire des moyens" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"gestionnaire-moyens\",\"libelle\":\"Rôle applicatif Gestionnaire des moyens\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Gestionnaire des moyens »
+         button [aria-label="Proposer un changement : Rôle applicatif Correspondant des moyens" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"correspondant-moyens\",\"libelle\":\"Rôle applicatif Correspondant des moyens\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Correspondant des moyens »
         p [class="studio-petit"] « Chaque case dit si le rôle applicatif ouvre la fonctionnalité, et par quel rôle de module. Dépliez un module pour lire ses fonctionnalités. »
         div [class="studio-matrice"]
          div [class="studio-matrice-module" data-deplie="" data-matrice-module="acces"]
@@ -1602,7 +1606,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 323fc016b23c639a (134 éléments)
+== automatismes 3a6deb3c8ccc91fe (130 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1695,10 +1699,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1737,7 +1737,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres c6a924e28f8b6e9f (155 éléments)
+== parametres 5ccaa41d34eb7521 (151 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1830,10 +1830,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1893,7 +1889,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures 83851d2ee874d3b6 (203 éléments)
+== structures b8cc783111b7898b (199 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1986,10 +1982,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2097,7 +2089,7 @@ body [class="studio-app"]
               a [href="#/modele/structures/ANT-SEC-N"] « Antenne sécurité du site Nord »
               a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
  noscript
-== assistant abcfcc34e51749e4 (136 éléments)
+== assistant b281972f7648afaa (132 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2190,10 +2182,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2234,7 +2222,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions adbb04541071351e (119 éléments)
+== propositions 840bda8404e4899f (115 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2327,10 +2315,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2347,14 +2331,14 @@ body [class="studio-app"]
         span [class="wf-empty-icon"]
          svg [aria-hidden="true" class="wf-ico"]
         strong [class="wf-empty-title"] « Aucune proposition »
-        div [class="wf-empty-text"] « Écrivez une demande à l'assistant, ou saisissez une proposition. »
+        div [class="wf-empty-text"] « Écrivez une demande à l'assistant ; un changement que vous faites vous-même sur une fiche du groupe « Modèle » va directement dans le brouillon. »
         div [class="wf-empty-actions"]
          wf-button [href="#/assistant"]
           a [class="wf-btn" href="#/assistant"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon fa68a6ff48322124 (119 éléments)
+== brouillon 2be281ab999fe1d4 (115 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2447,10 +2431,6 @@ body [class="studio-app"]
          a [aria-current="page" class="wf-sidebar-link is-active" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2474,7 +2454,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle d0727b5c0c105fdb (147 éléments)
+== nouvelle af118f852ecec530 (143 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2569,10 +2549,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [aria-current="page" class="wf-sidebar-link is-active" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2583,7 +2559,7 @@ body [class="studio-app"]
       header [class="studio-entete"]
        div
         h1 « Saisir une proposition »
-        p « Pour essayer le studio sans assistant : des opérations typées (docs/edition.md), chacune avec son « pourquoi ». »
+        p « Page de développement, hors du menu : des opérations typées (docs/edition.md), chacune avec son « pourquoi ». Pour modifier le modèle, utilisez les fiches du groupe « Modèle ». »
        div [class="studio-actions"]
         wf-button [data-action="exemple"]
          button [class="wf-btn wf-btn-ghost"]
@@ -2622,7 +2598,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi 3bae58abc0429d7a (281 éléments)
+== ecran-choisi 1145eff071fb900f (873 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2717,10 +2693,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2775,10 +2747,44 @@ body [class="studio-app"]
           h2 [data-titre-ecran="" data-titre-fiche=""] « Écran « Demande d'accès » »
           p [class="studio-petit"] « Demander un accès aux locaux · Fiche · objet »
            a [href="#/modele/objets/acces/DemandeAcces"] « Demande d'accès »
-         button [aria-label="Proposer un changement : Écran Demande d'accès" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\",\"libelle\":\"Écran Demande d'accès\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Proposer un changement »
+         div [class="studio-actions-fiche"]
+          details [class="studio-menu-actions" data-menu-actions="ecran:acces:demande-detail"]
+           summary [aria-label="Actions sur « Écran « Demande d'accès » »" class="studio-menu-bouton"]
+            wf-icon
+             svg [aria-hidden="true" class="wf-ico"]
+            span « Actions »
+           ul [aria-label="Actions sur « Écran « Demande d'accès » »" class="studio-menu-liste"]
+            li
+             button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="ecran:acces:demande-detail" data-panneau="composant::champ"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span
+            li
+             button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"ecran:demande-detail\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"op\":{\"op\":\"supprimerEcran\",\"module\":\"acces\",\"ecran\":\"demande-detail\"},\"cible\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"titre\":\"Supprimer l'écran « Demande d'accès » ?\",\"ouvrir\":{\"sorte\":\"module\",\"module\":\"acces\",\"vue\":\"ecrans\"}}" data-menu="ecran:acces:demande-detail"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span
+          button [aria-label="Proposer un changement : Écran Demande d'accès" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\",\"libelle\":\"Écran Demande d'accès\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+        div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+        details [class="studio-proprietes" data-proprietes-ecran=""]
+         summary « Propriétés de l'écran »
+         div [class="studio-formulaire-champs"]
+          wf-input [class="studio-champ" data-cle-champ="ecran:acces:demande-detail:title" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"op\":{\"op\":\"modifierEcran\",\"module\":\"acces\",\"ecran\":\"demande-detail\",\"changements\":{\"title\":\"$\"}}}" data-type-champ="texte" data-vide="refus"]
+           div [class="wf-field"]
+            label [class="wf-label"]
+            span [class="wf-input-wrap"]
+             input [class="wf-control"]
+          wf-input [class="studio-champ" data-cle-champ="ecran:acces:demande-detail:description" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"op\":{\"op\":\"modifierEcran\",\"module\":\"acces\",\"ecran\":\"demande-detail\",\"changements\":{\"description\":\"$\"}}}" data-type-champ="zone" data-vide="null"]
+           div [class="wf-field"]
+            label [class="wf-label"]
+            span [class="wf-input-wrap is-area"]
+             textarea [class="wf-control"]
+         p [class="studio-petit" data-editeur-wf=""]
+          code
+          code
         div [aria-live="polite" data-modele-apercu=""]
          div [class="studio-vu-par"]
           wf-input [class="studio-cherche-persona" data-cherche-persona=""]
@@ -2892,6 +2898,568 @@ body [class="studio-app"]
             span [class="studio-petit"] « (non affiché ici) »
           p [class="studio-petit" data-masques=""] « 3 composants ne sont pas affichés pour ce persona : 2 réservés à un autre rôle, 1 sous condition. »
          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+        section [aria-labelledby="composants-demande-detail" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
+         h3 « Composants de l'écran (15) »
+         p [class="studio-petit"] « Le rendu ci-dessus est une image figée : chaque composant se règle ici, par son menu « Actions ». »
+         ul [class="studio-arbre-composants"]
+          li [class="studio-composant" data-composant="/content/0"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"]
+             span [class="studio-petit"] « breadcrumb »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/0"]
+             summary [aria-label="Actions sur « breadcrumb »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « breadcrumb »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/0" data-panneau="composant:/content/0:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/0" data-panneau="composant:/content/0:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"breadcrumb\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"breadcrumb\",\"geste\":\"retirer\"},\"titre\":\"Retirer breadcrumb de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/0"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/1"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Demande d'accès »
+             span [class="studio-petit"] « En-tête »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/1"]
+             summary [aria-label="Actions sur « En-tête « Demande d'accès » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « En-tête « Demande d'accès » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/1" data-panneau="composant:/content/1:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/1" data-panneau="composant:/content/1:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/1" data-panneau="composant:/content/1:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"retirer\"},\"titre\":\"Retirer En-tête « Demande d'accès » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/1"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/1/heading/content/0"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Statut »
+             span [class="studio-petit"] « Champ »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/1/heading/content/0"]
+             summary [aria-label="Actions sur « Champ « Statut » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Champ « Statut » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/1/heading/content/0" data-panneau="composant:/content/1/heading/content/0:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/1/heading/content/0" data-panneau="composant:/content/1/heading/content/0:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/1/heading/content/0" data-panneau="composant:/content/1/heading/content/0:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/heading/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/heading/content/0\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Statut » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/1/heading/content/0"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/2"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Objet »
+             span [class="studio-petit"] « Champ »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/2"]
+             summary [aria-label="Actions sur « Champ « Objet » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Champ « Objet » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/2" data-panneau="composant:/content/2:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/2" data-panneau="composant:/content/2:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/2" data-panneau="composant:/content/2:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Objet » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/2"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/3"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"]
+             span [class="studio-petit"] « Rangée »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/3"]
+             summary [aria-label="Actions sur « Rangée »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Rangée »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3" data-panneau="composant:/content/3:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3" data-panneau="composant:/content/3:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3" data-panneau="composant:/content/3:champ"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/3" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3\",\"type\":\"row\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/3" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3\",\"type\":\"row\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/3\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3\",\"type\":\"row\",\"geste\":\"retirer\"},\"titre\":\"Retirer Rangée de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/3"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/3/row/content/0"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Zone »
+             span [class="studio-petit"] « Champ »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/3/row/content/0"]
+             summary [aria-label="Actions sur « Champ « Zone » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Champ « Zone » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/0" data-panneau="composant:/content/3/row/content/0:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/0" data-panneau="composant:/content/3/row/content/0:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/0" data-panneau="composant:/content/3/row/content/0:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/3/row/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3/row/content/0\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/3/row/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3/row/content/0\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Zone » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/3/row/content/0"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/3/row/content/1"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Date de l'accès »
+             span [class="studio-petit"] « Champ »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/3/row/content/1"]
+             summary [aria-label="Actions sur « Champ « Date de l'accès » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Champ « Date de l'accès » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/1" data-panneau="composant:/content/3/row/content/1:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/1" data-panneau="composant:/content/3/row/content/1:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/1" data-panneau="composant:/content/3/row/content/1:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/3/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3/row/content/1\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/3/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3/row/content/1\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/3/row/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3/row/content/1\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Date de l'accès » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/3/row/content/1"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/3/row/content/2"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Demandeur »
+             span [class="studio-petit"] « Champ »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/3/row/content/2"]
+             summary [aria-label="Actions sur « Champ « Demandeur » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Champ « Demandeur » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/2" data-panneau="composant:/content/3/row/content/2:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/2" data-panneau="composant:/content/3/row/content/2:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/3/row/content/2" data-panneau="composant:/content/3/row/content/2:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/3/row/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3/row/content/2\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/3/row/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/3/row/content/2\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Demandeur » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/3/row/content/2"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/4"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Consigne de contrôle »
+             span [class="studio-petit"] « Alerte »
+             span [class="studio-marque-composant"] « Si : Vue du chef sécurité du site Nord »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/4"]
+             summary [aria-label="Actions sur « Alerte « Consigne de contrôle » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Alerte « Consigne de contrôle » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/4" data-panneau="composant:/content/4:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/4" data-panneau="composant:/content/4:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/4" data-panneau="composant:/content/4:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/4" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/4\",\"type\":\"alert\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/4" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/4\",\"type\":\"alert\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/4\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/4\",\"type\":\"alert\",\"geste\":\"retirer\"},\"titre\":\"Retirer Alerte « Consigne de contrôle » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/4"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/5"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Clôture »
+             span [class="studio-petit"] « Alerte »
+             span [class="studio-marque-composant"] « Rôles : Responsable du site Nord »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/5"]
+             summary [aria-label="Actions sur « Alerte « Clôture » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Alerte « Clôture » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/5" data-panneau="composant:/content/5:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/5" data-panneau="composant:/content/5:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/5" data-panneau="composant:/content/5:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/5" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/5\",\"type\":\"alert\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/5" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/5\",\"type\":\"alert\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/5\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/5\",\"type\":\"alert\",\"geste\":\"retirer\"},\"titre\":\"Retirer Alerte « Clôture » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/5"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/6"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"]
+             span [class="studio-petit"] « Rangée »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/6"]
+             summary [aria-label="Actions sur « Rangée »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Rangée »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6" data-panneau="composant:/content/6:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6" data-panneau="composant:/content/6:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6" data-panneau="composant:/content/6:champ"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/6" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6\",\"type\":\"row\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/6\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6\",\"type\":\"row\",\"geste\":\"retirer\"},\"titre\":\"Retirer Rangée de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/6"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/6/row/content/0"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Supprimer »
+             span [class="studio-petit"] « Bouton »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/6/row/content/0"]
+             summary [aria-label="Actions sur « Bouton « Supprimer » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Bouton « Supprimer » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/0" data-panneau="composant:/content/6/row/content/0:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/0" data-panneau="composant:/content/6/row/content/0:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/0" data-panneau="composant:/content/6/row/content/0:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/6/row/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/0\",\"type\":\"button\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/6/row/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/0\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Supprimer » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/6/row/content/0"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/6/row/content/1"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Enregistrer »
+             span [class="studio-petit"] « Bouton »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/6/row/content/1"]
+             summary [aria-label="Actions sur « Bouton « Enregistrer » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Bouton « Enregistrer » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/1" data-panneau="composant:/content/6/row/content/1:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/1" data-panneau="composant:/content/6/row/content/1:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/1" data-panneau="composant:/content/6/row/content/1:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/6/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/1\",\"type\":\"button\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/6/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/1\",\"type\":\"button\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/6/row/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/1\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Enregistrer » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/6/row/content/1"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/6/row/content/2"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Soumettre »
+             span [class="studio-petit"] « Bouton »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/6/row/content/2"]
+             summary [aria-label="Actions sur « Bouton « Soumettre » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Bouton « Soumettre » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/2" data-panneau="composant:/content/6/row/content/2:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/2" data-panneau="composant:/content/6/row/content/2:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/2" data-panneau="composant:/content/6/row/content/2:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/6/row/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/2\",\"type\":\"button\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/6/row/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/2\",\"type\":\"button\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/6/row/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/2\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Soumettre » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/6/row/content/2"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/6/row/content/3"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Clore »
+             span [class="studio-petit"] « Bouton »
+             span [class="studio-marque-composant"] « Rôles : Responsable du site Nord »
+            details [class="studio-menu-actions" data-menu-actions="composant:demande-detail:/content/6/row/content/3"]
+             summary [aria-label="Actions sur « Bouton « Clore » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Bouton « Clore » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/3" data-panneau="composant:/content/6/row/content/3:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/3" data-panneau="composant:/content/6/row/content/3:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-detail:/content/6/row/content/3" data-panneau="composant:/content/6/row/content/3:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-detail:/content/6/row/content/3" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/3\",\"type\":\"button\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/6/row/content/3\",\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/6/row/content/3\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Clore » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-detail:/content/6/row/content/3"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par (2) »
          div [class="studio-utilise-groupe" data-utilise-sorte="ecran"]
@@ -2904,7 +3472,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/acces/demander-acces/demande-list"] « Demandes d'accès »
             span [class="studio-petit"] « par lien vers l'écran · Accès aux locaux »
  noscript
-== propositions-en-attente c740160b0a7baf2b (139 éléments)
+== propositions-en-attente faa1e286a9cb497c (130 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2998,10 +3566,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3013,11 +3577,6 @@ body [class="studio-app"]
        div
         h1 « Propositions »
         p « 1 proposition »
-       div [class="studio-actions"]
-        wf-button [href="#/nouvelle"]
-         a [class="wf-btn" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span « Saisir une proposition »
       wf-table
        div [class="wf-table"]
         div [class="wf-table-scroll"]
@@ -3044,7 +3603,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 2d5f33b5466db103 (232 éléments)
+== revue 3fa923b7e28deca1 (228 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3143,10 +3702,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3200,10 +3755,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après acceptation des lignes retenues »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-54-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-54-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-58-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-58-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-54-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-58-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3273,11 +3828,11 @@ body [class="studio-app"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à valider. »
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-54-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-58-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert 6f4fa4a353171ee2 (178 éléments)
+== brouillon-ouvert 787314fc53e34183 (174 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3371,10 +3926,6 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3456,7 +4007,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 96c62ebe266ea26b (241 éléments)
+== relecture-brouillon b5b8448a0542baf0 (237 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3555,10 +4106,6 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3621,10 +4168,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après publication du brouillon, par rapport au projet »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-67-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-67-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-71-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-71-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-67-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-71-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3694,7 +4241,7 @@ body [class="studio-app"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à valider. »
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-67-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-71-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

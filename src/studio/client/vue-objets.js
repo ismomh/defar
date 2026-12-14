@@ -116,7 +116,7 @@ export function ficheEntite(f, membre) {
   const cycles = (f.cycles ?? []).map((c) => ({ element: { sorte: 'cycle', module: f.module, fonctionnalite: c.fonctionnalite, nom: c.nom }, titre: c.label }));
   const acces = (f.acces ?? []).map((a) => ({ element: { sorte: 'role', module: f.module, nom: a.role }, titre: a.label, detail: a.acces }));
   return `<div class="studio-fiche" data-modele-entite="${echapper(`${f.module}:${f.nom}`)}">
-${enteteFiche(f.label, echapper(sousTitre), f.catalogue ? '' : `<div class="studio-actions-fiche">${s?.menu ?? ''}${boutonProposer(element)}</div>`)}
+${enteteFiche(f.label, echapper(sousTitre), `<div class="studio-actions-fiche">${f.catalogue ? '' : s?.menu ?? ''}${boutonProposer(element)}</div>`)}
 ${noms}
 ${s ? `${s.tete}${s.membre}${s.proprietes}` : ''}
 <h3>Attributs</h3>

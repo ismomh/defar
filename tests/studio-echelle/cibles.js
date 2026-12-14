@@ -17,8 +17,8 @@
 
 /** Dernière étape réalisée du chantier 14 (étape 9, documents : le chantier est réalisé). */
 export const ETAPE = 9;
-/** Dernière étape réalisée du chantier 13 (étape 7 : cycles, circuits, droits, paramètres ; aucune cible nouvelle, section 4 ; docs/conception-edition-directe.md, section 17). */
-export const ETAPE_13 = 7;
+/** Dernière étape réalisée du chantier 13 (étape 9, documents : le chantier est réalisé ; aucune cible nouvelle, section 4 ; docs/conception-edition-directe.md, section 17). */
+export const ETAPE_13 = 9;
 /** Étape courante de chaque chantier : celle contre laquelle se jugent ses cibles. */
 export const ETAPES = Object.freeze({ 14: ETAPE, 13: ETAPE_13 });
 

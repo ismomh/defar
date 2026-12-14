@@ -12,7 +12,7 @@ Les numéros de ligne sont ceux du 8 décembre 2026. Plusieurs fichiers (`src/va
 | 0 | **Clore le chantier 7** : le constat est fait ci-dessous, et ses trous passent au chantier 8 | maintenant (ce document) | — |
 | 1 | **Chantier 1, primitives** : étapes 3 à 8 de la section 19 | fait (8 décembre 2026) | conceptions de 15, 5 et 4 (des documents seulement) ; projet d'épreuve du 14 (des données seulement) |
 | 2 | **Chantier 15, capacités** | fait (8 décembre 2026 : conception validée, étapes 1 à 7 réalisées, [`conception-capacites.md`](conception-capacites.md)) | — |
-| 3 | **Chantier 14, studio à l'échelle**, puis **chantier 13, édition directe** | après l'étape 8 ; le 14 est fait (conception validée et étapes 1 à 9 réalisées le 9 décembre 2026, [`conception-studio-echelle.md`](conception-studio-echelle.md)) | 5 et 4, avec un coût de fusion sur l'outillage |
+| 3 | **Chantier 14, studio à l'échelle**, puis **chantier 13, édition directe** | après l'étape 8 ; le 14 est fait (conception validée et étapes 1 à 9 réalisées le 9 décembre 2026, [`conception-studio-echelle.md`](conception-studio-echelle.md)) ; le 13 aussi (conception retenue par délégation le 9 décembre 2026, à revoir par Ismaël, étapes 1 à 9 réalisées le 14 décembre 2026, [`conception-edition-directe.md`](conception-edition-directe.md)) | 5 et 4, avec un coût de fusion sur l'outillage |
 | 4 | **Préalable technique** : découper `src/fabrication/controles.js` en un module par famille | fait (8 décembre 2026, `src/fabrication/controles/`) | — |
 | 5 | **Chantier 5, paramètres** | fait (conception validée le 8 décembre 2026, étapes 1 à 6 réalisées les 8 et 9 décembre 2026, [`conception-parametres.md`](conception-parametres.md) ; vue du studio faite au 14, le 9 décembre 2026) | — |
 | 6 | **Chantier 4, cloisonnement**, avec la condition de rattachement d'un rôle (`for`) et le site comme niveau de la hiérarchie (second pilote, décisions 6 et 12) | fait (conception validée le 9 décembre 2026, étapes 1 à 8 réalisées le 9 décembre 2026, [`conception-cloisonnement.md`](conception-cloisonnement.md) ; les étapes 1 à 3, organisation et `for`, ne dépendaient pas du 5, les étapes 4 à 6, `dataScope`, l'ont suivi, décision 13) | — |
@@ -210,13 +210,13 @@ Verdicts : **V** vrai, **F** faux, **PF** partiellement faux, **?** invérifiabl
 
 | Constat | Verdict | Preuve |
 |---|---|---|
-| Modèle en lecture, bouton « Proposer un changement » | V | `src/studio/serveur.js`:372-373 ; six sortes seulement (`modele.js`:13). *Au 9 décembre 2026 : `decrireElement`, `serveur.js`:406, et sept sortes ; le chantier 14 donne une adresse et une fiche à toutes les sortes, que le 13 reprendra* |
-| Seule saisie sans IA : « Saisir une proposition » | PF | la page Besoin écrit aussi (confirmer ou rejeter, motif) : `serveur.js`:453-458 |
-| Parcours 2 absent de l'ordre de réalisation | V | `docs/studio.md`:493-498 ; le parcours 4 aussi |
-| Liste des opérations typées | PF | il manque `modifierEntite`, `modifierRelation`, les suppressions d'état ou de transition, le retrait de rôle et les valeurs d'énumération (`src/edition.js`) |
-| Exigences : seulement confirmer et rejeter | V | `src/edition.js`:669-689 |
-| Hypothèse confirmée = proposition « analyste » acceptée | V | `serveur.js`:319-320 ; elle va dans le projet s'il n'y a pas de brouillon |
-| Cas de péremption | V | empreinte changée (`outils.js`:405, 556-559) ; rien ne recalcule une proposition périmée |
+| Modèle en lecture, bouton « Proposer un changement » | V | `src/studio/serveur.js`:372-373 ; six sortes seulement (`modele.js`:13). *Au 9 décembre 2026 : `decrireElement`, `serveur.js`:406, et sept sortes ; le chantier 14 donne une adresse et une fiche à toutes les sortes, que le 13 reprendra. Fait au chantier 13 (14 décembre 2026) : les fiches ont leurs surfaces de saisie, et « Proposer un changement » vaut aussi pour les paramètres, rôles applicatifs, fonctionnalités, règles, modules et entités du catalogue* |
+| Seule saisie sans IA : « Saisir une proposition » | PF | la page Besoin écrit aussi (confirmer ou rejeter, motif) : `serveur.js`:453-458. *Fait au chantier 13 : `POST /api/saisies` et les surfaces des fiches ; « Saisir une proposition » (du JSON) quitte le menu* |
+| Parcours 2 absent de l'ordre de réalisation | V | `docs/studio.md`:493-498 ; le parcours 4 aussi. *Le chantier 13 réalise les surfaces du parcours 2 et la validation à la saisie du parcours 4 (`studio.md`, parcours amendés le 14 décembre 2026)* |
+| Liste des opérations typées | PF | il manque `modifierEntite`, `modifierRelation`, les suppressions d'état ou de transition, le retrait de rôle et les valeurs d'énumération (`src/edition.js`). *Fait au chantier 13 : 29 opérations de plus, liste fermée (`conception-edition-directe.md`, section 8)* |
+| Exigences : seulement confirmer et rejeter | V | `src/edition.js`:669-689. *Fait au chantier 13 : `ajouterExigence`, `modifierExigence`, `lierExigence`, `delierExigence`, `ajouterHypothese`, saisis dans la page Besoin* |
+| Hypothèse confirmée = proposition « analyste » acceptée | V | `serveur.js`:319-320 ; elle va dans le projet s'il n'y a pas de brouillon. *Gardé par le chantier 13 (décision 1), sans plus périmer les propositions du modèle* |
+| Cas de péremption | V | empreinte changée (`outils.js`:405, 556-559) ; rien ne recalcule une proposition périmée. *Fait au chantier 13 : péremption par fichiers écrits avec rejeu, « Recalculer sur l'état actuel » sans IA sous le même numéro, acceptation sur la seule version relue* |
 
 ### 14. Studio à l'échelle
 

@@ -7,7 +7,7 @@
 import { echapper, pluriel } from './commun.js';
 import { route } from './etat.js';
 import {
-  blocUtilisePar, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens, moduleIndex,
+  blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens, moduleIndex,
   modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
 import { surfaceModuleParametres, surfacesParametre } from './surfaces-droits.js';
@@ -57,7 +57,7 @@ function ficheParametre(p) {
   const bornes = [p.min !== undefined && `minimum ${p.min}`, p.max !== undefined && `maximum ${p.max}`, p.unite && `unité ${p.unite}`].filter(Boolean).join(', ');
   const roles = (p.modifiablePar ?? []).map((x) => ({ element: { sorte: 'role', module: p.module, nom: x.role }, titre: x.label }));
   return `<div class="studio-fiche" data-modele-parametre="${echapper(`${p.module}:${p.nom}`)}">
-${enteteFiche(p.label, echapper(`${p.module}:${p.nom} · ${libelleModule(p.module)}`), s ? `<div class="studio-actions-fiche">${s.menu}</div>` : '')}
+${enteteFiche(p.label, echapper(`${p.module}:${p.nom} · ${libelleModule(p.module)}`), `<div class="studio-actions-fiche">${s?.menu ?? ''}${boutonProposer({ sorte: 'parametre', module: p.module, nom: p.nom, libelle: `Paramètre ${p.label}` })}</div>`)}
 ${s?.tete ?? ''}
 ${p.description ? `<p class="studio-phrase">${echapper(p.description)}</p>` : ''}
 <dl class="studio-definitions">

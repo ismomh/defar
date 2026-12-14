@@ -95,7 +95,8 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
     entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
     entree('brouillon', 'Brouillon', '#/brouillon', f ? pluriel(f.etapes ?? 0, 'étape') : ''),
-    entree('nouvelle', 'Saisir une proposition', '#/nouvelle'),
+    // « Saisir une proposition » (opérations en JSON) a quitté le menu au chantier 13 (conception-edition-directe.md,
+    // décision 3) : les fiches ont leurs surfaces de saisie. La page reste à son adresse (#/nouvelle), hors menu.
   ];
 }
 

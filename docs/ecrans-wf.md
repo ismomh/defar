@@ -76,6 +76,15 @@ Ce qui ne vient pas de wf n'est jamais touché : `id`, `template`, `entity`, `de
 
 **Aucune perte** : export puis import sans modification n'écrit aucun fichier (test sur `gestion-salles` et `suivi-achats`, application relue depuis son texte et clés réordonnées).
 
+## Studio et éditeur de wf
+
+Depuis le chantier 13 ([`conception-edition-directe.md`](conception-edition-directe.md), décision 5, section 7 ; étape 8), le partage est le suivant :
+
+- **Dans le studio**, sur la fiche d'un écran (groupe « Modèle », vue « Écrans ») : les **retouches** d'un composant par les opérations typées de composant, chacune avec le composant attendu (`attendu`, `parentAttendu` : un composant changé depuis la lecture est refusé, `position-perimee`) ; libellé, rôles qui le voient, condition (une règle nommée, qu'on peut créer sur place), monter ou descendre dans son conteneur, retirer, et ajouter un champ lié à un attribut de l'objet de l'écran, au plus à travers une relation (`salle.nom`) ; le titre et la description de l'écran ; sa suppression, confirmée avec « Utilisé par ». Chaque retouche est une saisie directe, écrite dans le brouillon ; une erreur qu'elle introduit est écrite et montrée (principe 5 du studio).
+- **Dans l'éditeur de wf** : la **mise en page** (onglets, colonnes, blocs nouveaux, déplacement d'un conteneur à un autre, composants autres qu'un champ). La fiche de l'écran donne les deux commandes, `npm run ecrans-wf -- <projet>` puis `npm run ecrans-wf -- --importer <app.json>` ; le studio ne lance pas l'éditeur.
+
+Les deux chemins gardent chacun leur règle d'erreur : l'import **refuse** toute erreur introduite (elle naît d'une mise en page que seul l'éditeur corrige, et la session de wf est encore ouverte), une saisie du studio l'**écrit** dans le brouillon, où la publication l'arrêtera. L'import clôt l'étape « Saisies directes » en cours : il devient une étape à lui (« Éditeur de wireframes »), et les saisies suivantes en ouvrent une autre.
+
 ## Tests
 
 `tests/ecrans-wf.test.js` : contenu exporté identique aux fichiers, lookup, alignement du vocabulaire sur le validateur, aller-retour sans perte, import d'une modification (dans le brouillon ouvert d'office, une étape de l'éditeur de wireframes, seul le fichier de l'écran change, copie valide), import refusé (état rendu invalide, rien d'écrit, brouillon ouvert ou non), écran inconnu et changements de menu. Si un clone de wf est présent (`../wf`, ou `DEFAR_WF`), les applications exportées des deux exemples passent `validateApp` de wf (`scripts/extensions.mjs`) et `generateApp` ne donne aucun avertissement ; le test est ignoré sinon.
@@ -85,7 +94,7 @@ Ce qui ne vient pas de wf n'est jamais touché : `id`, `template`, `entity`, `de
 - Les pages générées par wf depuis l'export sont des écrans vides de données : le rendu d'un `field` suit le lookup (libellé, obligation, lecture seule, options), pas les droits d'un persona ni les conditions `when` (voir les maquettes pour cela).
 - Le lookup d'un écran est indexé par chemin : deux composants liés à des entités différentes (tableau de bord) qui emploient le même chemin partagent l'entrée de la première entité rencontrée (celle de l'écran en priorité).
 - Le lookup est calculé à l'export : un `bind` ajouté dans l'éditeur vers un membre d'une autre entité que celle de l'écran n'a pas de libellé tant qu'on n'a pas réexporté (wf dérive alors le libellé du chemin).
-- Pas de création, de suppression ni de déplacement d'écran depuis wf ; pas de modification du menu.
+- Pas de création, de suppression ni de déplacement d'écran depuis wf ; pas de modification du menu. Un écran se supprime depuis sa fiche dans le studio ; il se crée par l'assistant (`ajouterEcran`).
 - Un composant de projet (`app-…`) d'un écran n'a pas de définition dans l'application wf : le générateur de wf le signale.
 - Les libellés insérés par un gabarit (`{bind|label}`) ne sont pas échappés : un libellé du modèle contenant `|` couperait l'en-tête d'un tableau en deux.
 - Le gabarit de wf ne sait pas concaténer deux listes : sans `columns` explicite, un tableau agrégé ne montre dans l'éditeur que les en-têtes de ses regroupements, pas ceux de ses mesures.

@@ -58,6 +58,15 @@ export const etat = {
   // Écritures faites par cette page (identifiants rendus par les routes des saisies directes) : les événements du flux
   // qui les portent sont ignorés, la page s'étant déjà mise à jour depuis la réponse (décision 16 du chantier 13).
   ecritures: new Set(),
+  // Saisie directe (chantier 13) : panneau ouvert par un menu d'actions, confirmation en cours, ligne d'état de la
+  // fiche ; valeurs d'un formulaire redessiné quand un champ « recharger » change ({ id, valeurs }) ; formulaire de
+  // création d'une règle ouvert près d'un champ de condition ({ id, module, fonctionnalite } : la fonctionnalité dont
+  // la page lit la fiche pour ses choix), à part du panneau (étape 8).
+  panneau: null,
+  confirmation: null,
+  statutSaisie: null,
+  valeursPanneau: null,
+  panneauRegle: null,
 };
 
 /**

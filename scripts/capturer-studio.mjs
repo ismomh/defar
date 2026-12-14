@@ -196,6 +196,38 @@ try {
   await attendre();
   await pleinePage('19-assistant-discuter.png');
 
+  // 23-25 : édition directe (chantier 13), sur gestion-salles : une saisie sur la fiche d'un objet (ligne d'état et
+  // formulaire « Ajouter un attribut » ouvert), la confirmation d'une suppression avec « Utilisé par », puis l'étape
+  // « Saisies directes » de la page Brouillon.
+  const studio8 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-saisie'), { catalogue, wf, moteur: 'simule' });
+  ouverts.push(studio8);
+  await page.goto(`${studio8.adresse}#/modele/objets/reservations/Salle`);
+  await page.locator('[data-proprietes-entite]').waitFor({ timeout: 15000 });
+  const description = page.locator('[data-cle-champ="entite:reservations:Salle:description"] textarea, [data-cle-champ="entite:reservations:Salle:description"] input').first();
+  await description.fill('Salle de réunion réservable par les agents.');
+  await description.press('Tab');
+  await page.locator('[data-statut-saisie].est-succes').waitFor({ timeout: 15000 });
+  await page.locator('[data-modele-entite] [data-menu-actions] summary').first().click();
+  await page.locator('button[data-panneau="attribut:Salle"]').click();
+  await page.locator('[data-cle-champ="attribut:Salle:nom"] input').fill('etage');
+  await page.locator('[data-cle-champ="attribut:Salle:label"] input').fill('Étage');
+  await attendre();
+  await pleinePage('23-saisie-fiche-objet.png');
+  await page.locator('[data-formulaire="attribut:Salle"] wf-button[data-action="formulaire-enregistrer"]').click();
+  await page.locator('[data-surface-membre]').waitFor({ timeout: 15000 });
+  await page.goto(`${studio8.adresse}#/modele/objets/reservations/Salle`);
+  await page.locator('[data-proprietes-entite]').waitFor({ timeout: 15000 });
+  await page.locator('[data-modele-entite] [data-menu-actions] summary').first().click();
+  await page.locator('button[data-action="supprimer-entite"]').click();
+  await page.locator('[data-confirmation-utilise]').waitFor({ timeout: 15000 });
+  await attendre();
+  await page.locator('[data-confirmation]').screenshot({ path: capture('24-confirmation-suppression.png') });
+  await page.keyboard.press('Escape');
+  await page.goto(`${studio8.adresse}#/brouillon`);
+  await page.locator('[data-saisies-etape]').first().waitFor({ timeout: 15000 });
+  await attendre();
+  await page.locator('[data-etapes]').screenshot({ path: capture('25-brouillon-saisies.png') });
+
   // 21-22 : « Demander une revue » : la revue notée dans le studio avec le retour du relecteur, puis la page
   // exportée (autonome, lue sans JavaScript).
   const dossier6 = copie('gestion-salles', 'gestion-salles-revue');

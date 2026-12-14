@@ -9,6 +9,7 @@ import { echapper } from './commun.js';
 import { etat } from './etat.js';
 import { cleFiche, ficheDe } from './modele.js';
 import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, enLecture, formulaire, menuActions, statutSaisie } from './saisie.js';
+import { zoneNouvelleRegle } from './surfaces-regles.js';
 
 const MOTIF_ROLE = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$';
 const MESSAGE_ROLE = 'Un nom technique de rôle s\'écrit en minuscules, mots séparés par des tirets, sans accent (ex. chef-de-service).';
@@ -93,7 +94,8 @@ ${champ({ cle: `${k}:create`, type: 'case', label: 'Créer', valeur: d.create !=
 ${champ({ cle: `${k}:update`, type: 'case', label: 'Modifier', valeur: d.update !== false, saisie: op({ modification: '$' }) })}
 ${champ({ cle: `${k}:delete`, type: 'case', label: 'Supprimer', valeur: d.delete !== false, saisie: op({ suppression: '$' }) })}
 </fieldset>` : ''}
-${d.access ? champ({ cle: `${k}:filter`, type: 'choix', label: 'Données visibles', valeur: filtre, placeholder: 'Toutes les fiches', options: filtres, saisie: op({ filtre: '$' }), aide: filtres.length ? 'Un filtre est une règle nommée du module (usage « filtre »).' : 'Aucune règle de filtre dans le module : elle se crée par l\'assistant.' }) : ''}
+${d.access ? champ({ cle: `${k}:filter`, type: 'choix', label: 'Données visibles', valeur: filtre, placeholder: 'Toutes les fiches', options: filtres, saisie: op({ filtre: '$' }), aide: filtres.length ? 'Un filtre est une règle nommée du module (usage « filtre »).' : 'Aucune règle de filtre dans le module : créez-en une ci-dessous.' }) : ''}
+${d.access ? zoneNouvelleRegle({ id: `regle:acces:${role}:${entite.nom}`, module, usage: 'filter', entite: entite.nom, element, sujet: `les données que voit « ${roleLabel} »`, suite: { op: 'modifierDroits', module, role, entite: entite.nom, filtre: { rule: '$nomRegle' } } }) : ''}
 </div>
 ${d.access && champs ? `<details class="studio-proprietes" data-exceptions-acces${exceptions ? ' open' : ''}><summary>${echapper(`Exceptions par champ (${exceptions})`)}</summary><div class="studio-formulaire-champs">${champs}</div></details>` : ''}
 </section>`;

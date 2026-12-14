@@ -15,9 +15,8 @@ function badgesAbreges(x) {
 // ---- Liste des propositions ---------------------------------------------------------------------
 
 export function vuePropositions() {
-  const saisir = '<wf-button icon="plus" href="#/nouvelle">Saisir une proposition</wf-button>';
-  if (!etat.propositions.length) return page(`${entete('Propositions', 'Les changements préparés par l\'assistant, à relire ligne par ligne')}<wf-empty title="Aucune proposition" icon="inbox">Écrivez une demande à l'assistant, ou saisissez une proposition.<wf-button slot="actions" icon="message" href="#/assistant">Écrire à l'assistant</wf-button></wf-empty>`);
-  return page(`${entete('Propositions', pluriel(etat.propositions.length, 'proposition'), saisir)}
+  if (!etat.propositions.length) return page(`${entete('Propositions', 'Les changements préparés par l\'assistant, à relire ligne par ligne')}<wf-empty title="Aucune proposition" icon="inbox">Écrivez une demande à l'assistant ; un changement que vous faites vous-même sur une fiche du groupe « Modèle » va directement dans le brouillon.<wf-button slot="actions" icon="message" href="#/assistant">Écrire à l'assistant</wf-button></wf-empty>`);
+  return page(`${entete('Propositions', pluriel(etat.propositions.length, 'proposition'))}
 <wf-table columns="Proposition|Demande|Origine|Date|Statut|Lignes|Signalements" link="1">
 ${etat.propositions.map((x) => `  ${cellule(x.id)}@#/propositions/${x.id} | ${cellule(x.demande ?? '—')} | ${cellule(x.source ? libelleOrigine(x.source) : '—')} | ${cellule(date(x.date))} | ${badgeStatut(x.statut)}${x.revue && x.statut === 'en attente' ? ' <wf-badge variant="info">en revue</wf-badge>' : ''}${x.aRevoir ? ' <wf-badge variant="info">à revoir</wf-badge>' : ''} | ${x.lignes} | ${badgesAbreges(x) || '—'}`).join('\n')}
 </wf-table>`);

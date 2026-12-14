@@ -12,6 +12,7 @@ import {
 import * as S from '../interface.js';
 import { champRecherchePersona, libellePersona, panneauPersonne } from './personne.js';
 import { moduleCourant } from './vue-objets.js';
+import { surfacesEcran } from './surfaces-ecrans.js';
 
 const aDesEcrans = (m) => fonctionnalitesAvec(m, 'ecrans').length > 0;
 
@@ -55,9 +56,13 @@ function detailEcrans(r, f) {
 function detailEcranModele(el, e) {
   const element = { sorte: 'ecran', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.nom, libelle: `Écran ${e.label}` };
   const objet = e.entite ? ` · objet ${lienElement({ sorte: 'entite', ...entiteDe(e.entite, e.module) }, libelleEntite(e.module, e.entite))}` : '';
+  // Saisies (chantier 13, étape 8, section 7) : titre et description, composants sous le rendu, supprimer l'écran.
+  const s = surfacesEcran(e);
   return `<div class="studio-fiche" data-modele-ecran-fiche="${echapper(`${e.module}:${e.fonctionnalite}:${e.nom}`)}">
-<div class="studio-detail-modele-tete"><div><h2 tabindex="-1" data-titre-fiche data-titre-ecran>${echapper(`Écran « ${e.label} »`)}</h2><p class="studio-petit">${echapper([e.fonctionnaliteLabel ?? e.fonctionnalite, MODELES_ECRAN[e.modele] ?? e.modele].filter(Boolean).join(' · '))}${objet}</p></div>${boutonProposer(element)}</div>
+<div class="studio-detail-modele-tete"><div><h2 tabindex="-1" data-titre-fiche data-titre-ecran>${echapper(`Écran « ${e.label} »`)}</h2><p class="studio-petit">${echapper([e.fonctionnaliteLabel ?? e.fonctionnalite, MODELES_ECRAN[e.modele] ?? e.modele].filter(Boolean).join(' · '))}${objet}</p></div><div class="studio-actions-fiche">${s?.menu ?? ''}${boutonProposer(element)}</div></div>
+${s ? `${s.tete}${s.proprietes}` : ''}
 <div data-modele-apercu aria-live="polite">${zoneApercuModele(el, e)}</div>
+${s?.composants ?? ''}
 ${blocUtilisePar(e.utilisePar)}
 </div>`;
 }

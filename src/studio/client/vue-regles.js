@@ -7,11 +7,11 @@
 import { echapper, pluriel } from './commun.js';
 import { route } from './etat.js';
 import {
-  blocUtilisePar, cleFiche, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens,
+  blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens,
   moduleIndex, modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
-import { bandeauGarde, statutSaisie } from './saisie.js';
 import { surfaceCycleDeLaFonctionnalite } from './surfaces-cycles.js';
+import { surfaceNouvelleFonctionnalite, surfacesFonctionnalite, surfacesRegle } from './surfaces-regles.js';
 import { moduleCourant } from './vue-objets.js';
 
 /** Usage d'une règle (rules.schema.json), dit à l'analyste. */
@@ -57,16 +57,21 @@ function detailRegles(r) {
   if (f.sorte === 'fonctionnalite') return selonFiche(f, ficheFonctionnalite);
   const m = moduleIndex(f.module);
   const items = (m?.fonctionnalites ?? []).map((x) => ({ element: { sorte: 'fonctionnalite', module: f.module, nom: x.nom }, titre: x.label, detail: pluriel((x.ecrans ?? []).length, 'écran') }));
-  return resumeModule(f.module, ficheDe(f), items.length ? `<h3>Fonctionnalités du module</h3>${listeLiens(items, 'data-fonctionnalites-module')}` : '<p class="studio-petit">Ce module ne décrit aucune fonctionnalité.</p>');
+  const proposer = `<div class="studio-actions">${boutonProposer({ sorte: 'module', module: f.module, libelle: `Module ${m?.label ?? f.module}` })}</div>`;
+  return resumeModule(f.module, ficheDe(f), `${proposer}${items.length ? `<h3>Fonctionnalités du module</h3>${listeLiens(items, 'data-fonctionnalites-module')}` : '<p class="studio-petit">Ce module ne décrit aucune fonctionnalité.</p>'}${surfaceNouvelleFonctionnalite(f.module)}`);
 }
 
 function ficheFonctionnalite(f) {
   const regles = (f.regles ?? []).map((x) => ({ element: { sorte: 'regle', module: f.module, fonctionnalite: f.nom, nom: x.nom }, titre: x.label, detail: USAGES_REGLE[x.usage] ?? x.usage ?? '' }));
   const ecrans = (f.ecrans ?? []).map((x) => ({ element: { sorte: 'ecran', module: f.module, fonctionnalite: f.nom, nom: x.nom }, titre: x.label }));
+  // Saisies (chantier 13, étape 8) : libellé et description, créer une règle ; « Proposer un changement » (section 14).
+  const s = surfacesFonctionnalite(f);
+  const proposer = boutonProposer({ sorte: 'fonctionnalite', module: f.module, nom: f.nom, libelle: `Fonctionnalité ${f.label}` });
   return `<div class="studio-fiche" data-modele-fonctionnalite="${echapper(`${f.module}:${f.nom}`)}">
-${enteteFiche(f.label, echapper(`fonctionnalité ${f.nom} · ${libelleModule(f.module)}${f.incomplet ? ` · ${f.incomplet}` : ''}`))}
+${enteteFiche(f.label, echapper(`fonctionnalité ${f.nom} · ${libelleModule(f.module)}${f.incomplet ? ` · ${f.incomplet}` : ''}`), `<div class="studio-actions-fiche">${s.menu}${proposer}</div>`)}
 ${f.description ? `<p class="studio-phrase">${echapper(f.description)}</p>` : ''}
-${bandeauGarde()}${statutSaisie(cleFiche({ sorte: 'fonctionnalite', module: f.module, nom: f.nom }))}
+${s.tete}
+${s.proprietes}
 ${surfaceCycleDeLaFonctionnalite(f)}
 <h3>${echapper(`Règles (${regles.length})`)}</h3>
 ${regles.length ? listeLiens(regles, 'data-regles-fonctionnalite') : '<p class="studio-petit">Cette fonctionnalité ne nomme aucune règle.</p>'}
@@ -79,9 +84,13 @@ ${blocUtilisePar(f.utilisePar)}
 function ficheRegle(x, fct) {
   const fonctionnalite = x.fonctionnalite ? lienElement({ sorte: 'fonctionnalite', module: x.module, nom: x.fonctionnalite }, x.fonctionnaliteLabel ?? fct?.label ?? x.fonctionnalite) : '';
   const objet = x.cible ? lienElement({ sorte: 'entite', module: x.cible.module, nom: x.cible.entite }, x.cible.label) : '';
+  // Saisies (chantier 13, étape 8) : libellé, description ou texte, message, paramètres, phrase guidée, supprimer.
+  const s = surfacesRegle(x);
+  const proposer = boutonProposer({ sorte: 'regle', module: x.module, fonctionnalite: x.fonctionnalite, nom: x.nom, libelle: `Règle ${x.label}` });
   return `<div class="studio-fiche" data-modele-regle="${echapper(`${x.module}:${x.nom}`)}">
-${enteteFiche(x.label, `${fonctionnalite ? `règle de ${fonctionnalite}` : 'règle'} · ${echapper(libelleModule(x.module))}${x.label !== x.nom ? ` · ${echapper(x.nom)}` : ''}`)}
-${x.description ? `<p class="studio-phrase">${echapper(x.description)}</p>` : ''}
+${enteteFiche(x.label, `${fonctionnalite ? `règle de ${fonctionnalite}` : 'règle'} · ${echapper(libelleModule(x.module))}${x.label !== x.nom ? ` · ${echapper(x.nom)}` : ''}`, `<div class="studio-actions-fiche">${s?.menu ?? ''}${proposer}</div>`)}
+${s ? '' : x.description ? `<p class="studio-phrase">${echapper(x.description)}</p>` : ''}
+${s ? `${s.tete}${s.proprietes}` : ''}
 <dl class="studio-definitions">
   <dt>Usage</dt><dd>${echapper(USAGES_REGLE[x.usage] ?? x.usage ?? '—')}</dd>
   ${objet ? `<dt>Objet</dt><dd>${objet}</dd>` : ''}

@@ -1,4 +1,6 @@
-// Studio, client : saisie d'une proposition en opérations typées (docs/edition.md), sans assistant.
+// Studio, client : saisie d'une proposition en opérations typées (docs/edition.md), sans assistant. Hors du menu
+// depuis le chantier 13 (conception-edition-directe.md, décision 3) : l'analyste saisit sur les fiches ; la page reste
+// à son adresse #/nouvelle pour essayer le studio sans IA et pour les opérations des types d'éléments.
 import { cellule, echapper, entete, page } from './commun.js';
 import { etat } from './etat.js';
 
@@ -6,7 +8,7 @@ import { etat } from './etat.js';
 
 export function vueNouvelle() {
   const f = etat.formulaire;
-  return page(`${entete('Saisir une proposition', 'Pour essayer le studio sans assistant : des opérations typées (docs/edition.md), chacune avec son « pourquoi ».', '<wf-button ghost data-action="exemple">Remplir avec un exemple</wf-button>')}
+  return page(`${entete('Saisir une proposition', 'Page de développement, hors du menu : des opérations typées (docs/edition.md), chacune avec son « pourquoi ». Pour modifier le modèle, utilisez les fiches du groupe « Modèle ».', '<wf-button ghost data-action="exemple">Remplir avec un exemple</wf-button>')}
 <wf-card>
   <wf-input data-champ="demande" label="Demande de l'analyste" value="${echapper(f.demande)}" placeholder="Quand on rejette une réservation, on doit choisir un motif…"></wf-input>
   <wf-input data-champ="perimetre" label="Périmètre (JSON)" rows="3" value="${echapper(f.perimetre)}" placeholder='[{ "module": "reservations", "entite": "Reservation" }]' hint="Liste de { module } ou { module, entite | fonctionnalite | role | regle | enumeration }"></wf-input>

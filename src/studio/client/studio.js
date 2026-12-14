@@ -14,7 +14,8 @@ import { ouvrirFlux, saisieEnCours } from './flux.js';
 import { filtrerColonne } from './modele.js';
 import { choisirPremierePersona, filtrerPersonas } from './personne.js';
 import { fermerRecherche } from './recherche.js';
-import { filtrerChoix, lireChamp, saisirChamp } from './saisie.js';
+import { filtrerChoix, lireChamp, rechargerFormulaire, saisirChamp } from './saisie.js';
+import { chercherALier } from './surfaces-besoin.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
 import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
@@ -108,6 +109,10 @@ document.addEventListener('change', (ev) => {
     document.querySelector('[data-formulaire-contrainte] [data-nom="regle"] select')?.focus();
     return;
   }
+  // Un champ qui change les autres champs de son formulaire (sorte d'une règle, objet, champ comparé) : le formulaire
+  // est redessiné, ses valeurs gardées.
+  const recharge = ev.target.closest('[data-formulaire] [data-recharger][data-cle-champ]');
+  if (recharge) { rechargerFormulaire(recharge); return; }
   const champSaisi = ev.target.closest('[data-saisie][data-cle-champ]');
   if (champSaisi) { saisirChamp(champSaisi); return; }
   const filtreAnomalies = ev.target.closest('wf-select[data-filtre-anomalies]');
@@ -177,6 +182,8 @@ document.addEventListener('input', (ev) => {
   if (filtre) filtrerColonne(filtre.dataset.filtreColonne, ev.target.value);
   const chercheChoix = ev.target.closest('wf-input[data-chercher-choix]');
   if (chercheChoix) filtrerChoix(chercheChoix, ev.target.value);
+  const lier = ev.target.closest('wf-input[data-lier-recherche]');
+  if (lier) chercherALier(lier, ev.target.value);
 });
 window.addEventListener('hashchange', () => {
   const garderMessage = etat.garderMessage;
@@ -190,6 +197,8 @@ window.addEventListener('hashchange', () => {
   etat.confirmation = null;
   etat.regleContrainte = null;
   etat.statutSaisie = null;
+  etat.valeursPanneau = null;
+  etat.panneauRegle = null;
   fermerRecherche({ vider: true });
   charger({ garderMessage }).catch(afficherErreur);
 });

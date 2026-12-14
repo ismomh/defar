@@ -3,6 +3,7 @@ import * as S from '../interface.js';
 import { cellule, date, echapper, entete, page } from './commun.js';
 import { contenuPerime } from './dessin.js';
 import { etat } from './etat.js';
+import { ajoutExigence, ajoutHypothese, surfacesExigence, teteBesoin } from './surfaces-besoin.js';
 
 // ---- Besoin et hypothèses -----------------------------------------------------------------------
 
@@ -84,24 +85,32 @@ ${b.scenarios.map((s) => `    ${cellule(s.label)} <span class="studio-petit">${c
 <p class="studio-petit">Y compris les scénarios tenus à l'écart de l'assistant.</p>`;
   if (!b.present) {
     return page(`${entete('Besoin', 'Ce projet ne décrit pas encore son besoin (exigences et hypothèses)', actions)}
-<wf-alert variant="info" title="Pas de besoin décrit">L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer.</wf-alert>
+${teteBesoin()}
+<wf-alert variant="info" title="Pas de besoin décrit">L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer. Vous pouvez aussi écrire la première exigence.</wf-alert>
+${ajoutExigence(b)}
 ${jeu}
 <section class="studio-section" aria-labelledby="studio-scenarios"><h2 id="studio-scenarios">${echapper(`Scénarios · ${b.scenarios.length}`)}</h2>${scenarios}</section>`);
   }
   const k = b.compteurs;
   // Les sept premières exigences, puis « Voir les N autres » en pied de liste (Besoin.dc.html), sur place.
-  const ligneExigence = (e) => `<div class="studio-exigence" data-exigence="${echapper(e.id)}">
-  <div class="studio-exigence-tete"><span class="studio-id">${echapper(e.id)}</span><span class="studio-exigence-texte"><span>${echapper(e.texte)}</span>${ligneTrace(e, Boolean(j?.valide && !j.erreurs.length))}${e.note ? `<span class="studio-petit">${echapper(`Note : ${e.note}`)}</span>` : ''}</span><span class="studio-statut ${VERDICTS_CLASSES[e.verdict] ?? ''}">${echapper(e.verdict)}</span></div>
+  // Saisies (chantier 13, étape 8) : le menu d'actions de chaque exigence, et son panneau ouvert sous elle.
+  const ligneExigence = (e) => {
+    const s = surfacesExigence(b, e);
+    return `<div class="studio-exigence" data-exigence="${echapper(e.id)}">
+  <div class="studio-exigence-tete"><span class="studio-id">${echapper(e.id)}</span><span class="studio-exigence-texte"><span>${echapper(e.texte)}</span>${ligneTrace(e, Boolean(j?.valide && !j.erreurs.length))}${e.note ? `<span class="studio-petit">${echapper(`Note : ${e.note}`)}</span>` : ''}</span><span class="studio-statut ${VERDICTS_CLASSES[e.verdict] ?? ''}">${echapper(e.verdict)}</span>${s.menu}</div>
+  ${s.panneau}
 </div>`;
+  };
   const liste = S.listeExigences(b.exigences.length);
   const suiteOuverte = liste.autres > 0 && etat.listesDepliees.has('exigences');
   const suite = liste.autres ? `<div id="studio-exigences-suite" class="studio-liste-suite"${suiteOuverte ? '' : ' hidden'}>${b.exigences.slice(liste.visibles).map(ligneExigence).join('')}</div>
 <div class="studio-liste-pied"><button type="button" class="studio-voir-autres" data-deplier="liste" data-cle="exigences" data-voir="${echapper(liste.voir)}" data-masquer="${echapper(liste.masquer)}" data-nom-voir="${echapper(liste.nomVoir)}" aria-expanded="${suiteOuverte}" aria-controls="studio-exigences-suite" aria-label="${echapper(suiteOuverte ? liste.masquer : liste.nomVoir)}">${echapper(suiteOuverte ? liste.masquer : liste.voir)}</button></div>` : '';
-  const exigences = `<div class="studio-liste" data-liste-exigences>${b.exigences.slice(0, liste.visibles).map(ligneExigence).join('')}${suite}</div>`;
-  const hypotheses = b.hypotheses.length ? `<div class="studio-liste">${b.hypotheses.map(ligneHypothese).join('')}</div>` : '<p class="studio-petit">Aucune hypothèse.</p>';
+  const exigences = `<div class="studio-liste" data-liste-exigences>${b.exigences.slice(0, liste.visibles).map(ligneExigence).join('')}${suite}</div>${ajoutExigence(b)}`;
+  const hypotheses = `${b.hypotheses.length ? `<div class="studio-liste">${b.hypotheses.map(ligneHypothese).join('')}</div>` : '<p class="studio-petit">Aucune hypothèse.</p>'}${ajoutHypothese(b)}`;
   const tuile = (nombre, titre) => `<div class="studio-tuile"><span class="studio-nombre">${nombre}</span><span class="studio-petit">${echapper(titre)}</span></div>`;
   const ouvert = etat.onglets.besoin ?? 0;
   return page(`${entete('Besoin', 'Ce que l\'application doit faire, ce qui le vérifie, et ce que l\'assistant a supposé pour y arriver', actions)}
+${teteBesoin()}
 <p>${echapper(b.enonce ?? '')}</p>
 <div class="studio-tuiles">
   ${tuile(`${k.couvertes}/${k.exigences}`, 'Exigences couvertes')}

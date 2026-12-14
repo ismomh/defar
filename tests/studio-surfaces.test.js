@@ -280,6 +280,8 @@ test('navigateur : surfaces d\'un objet sur guichet-epreuve (libellé, case, att
       await confirmation.waitFor();
       assert.equal(await confirmation.getAttribute('role'), 'alertdialog');
       assert.match(await page.locator('[data-confirmation-utilise]').textContent(), /Utilisé par \d+ /);
+      // Le menu d'actions s'est refermé : sa liste ne recouvre pas la confirmation (étape 9 : défaut vu sur une capture).
+      assert.equal(await page.locator('[data-modele-entite] details[data-menu-actions][open]').count(), 0, 'menu d\'actions refermé');
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('[data-confirmation]'));
       assert.ok(domaine().entities.ZoneDemandee, 'rien n\'est supprimé');

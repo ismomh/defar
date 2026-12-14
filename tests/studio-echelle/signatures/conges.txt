@@ -1,4 +1,4 @@
-== accueil d0aa90f665f4de14 (280 éléments)
+== accueil 08786985ec5a765c (276 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -91,10 +91,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -279,7 +275,7 @@ body [class="studio-app"]
              td « 1 usage »
        p [class="studio-petit"] « Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
  noscript
-== besoin 036bff42e0492c36 (1411 éléments)
+== besoin 9e04da47f6940a94 (1912 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -374,10 +370,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -394,6 +386,7 @@ body [class="studio-app"]
          button [class="wf-btn wf-btn-primary"]
           svg [aria-hidden="true" class="wf-ico"]
           span « Jouer tous les scénarios »
+      div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
       p « Une direction veut gérer les demandes de congés de ses agents. Un agent saisit une demande (type : congé annuel, maladie, exceptionnel ; dates de début et de fin ; motif facultatif). Le nombre de jours ouvrés est calculé. Le solde de congé annuel de l'agent ne peut pas devenir négatif. Le chef de service valide ou refuse (motif obligatoire en cas de refus) ; au-delà de 10 jours, la DRH valide aussi. Une demande validée peut être annulée par l'agent avant son début. Les agents voient leurs demandes ; le chef de service voit celles de son service ; la DRH voit tout et tient les soldes. Un tableau de bord montre les absences du mois par service. »
       div [class="studio-tuiles"]
        div [class="studio-tuile"]
@@ -445,6 +438,32 @@ body [class="studio-app"]
                 li
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
+             details [class="studio-menu-actions" data-menu-actions="exigence:E1"]
+              summary [aria-label="Actions sur « Exigence E1 »" class="studio-menu-bouton"]
+               wf-icon
+                svg [aria-hidden="true" class="wf-ico"]
+               span « Actions »
+              ul [aria-label="Actions sur « Exigence E1 »" class="studio-menu-liste"]
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E1" data-panneau="exigence:E1:texte"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E1" data-panneau="exigence:E1:element"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E1" data-panneau="exigence:E1:scenario"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E1" data-panneau="exigence:E1:liens"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
            div [class="studio-exigence" data-exigence="E2"]
             div [class="studio-exigence-tete"]
              span [class="studio-id"] « E2 »
@@ -470,6 +489,32 @@ body [class="studio-app"]
                 li
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
+             details [class="studio-menu-actions" data-menu-actions="exigence:E2"]
+              summary [aria-label="Actions sur « Exigence E2 »" class="studio-menu-bouton"]
+               wf-icon
+                svg [aria-hidden="true" class="wf-ico"]
+               span « Actions »
+              ul [aria-label="Actions sur « Exigence E2 »" class="studio-menu-liste"]
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E2" data-panneau="exigence:E2:texte"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E2" data-panneau="exigence:E2:element"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E2" data-panneau="exigence:E2:scenario"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E2" data-panneau="exigence:E2:liens"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
            div [class="studio-exigence" data-exigence="E3"]
             div [class="studio-exigence-tete"]
              span [class="studio-id"] « E3 »
@@ -494,6 +539,32 @@ body [class="studio-app"]
                 li
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
+             details [class="studio-menu-actions" data-menu-actions="exigence:E3"]
+              summary [aria-label="Actions sur « Exigence E3 »" class="studio-menu-bouton"]
+               wf-icon
+                svg [aria-hidden="true" class="wf-ico"]
+               span « Actions »
+              ul [aria-label="Actions sur « Exigence E3 »" class="studio-menu-liste"]
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E3" data-panneau="exigence:E3:texte"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E3" data-panneau="exigence:E3:element"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E3" data-panneau="exigence:E3:scenario"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E3" data-panneau="exigence:E3:liens"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
            div [class="studio-exigence" data-exigence="E4"]
             div [class="studio-exigence-tete"]
              span [class="studio-id"] « E4 »
@@ -519,6 +590,32 @@ body [class="studio-app"]
                 li
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
+             details [class="studio-menu-actions" data-menu-actions="exigence:E4"]
+              summary [aria-label="Actions sur « Exigence E4 »" class="studio-menu-bouton"]
+               wf-icon
+                svg [aria-hidden="true" class="wf-ico"]
+               span « Actions »
+              ul [aria-label="Actions sur « Exigence E4 »" class="studio-menu-liste"]
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E4" data-panneau="exigence:E4:texte"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E4" data-panneau="exigence:E4:element"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E4" data-panneau="exigence:E4:scenario"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E4" data-panneau="exigence:E4:liens"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
            div [class="studio-exigence" data-exigence="E5"]
             div [class="studio-exigence-tete"]
              span [class="studio-id"] « E5 »
@@ -549,6 +646,32 @@ body [class="studio-app"]
                  span [class="studio-trace-etat est-non-joue"]
               span [class="studio-petit"] « Note : Deux opérations peuvent casser l'invariant : une demande (règle soldeSuffisant, refaite à chaque transition) et une baisse des droits par la DRH (contrainte « solde ≥ 0 » sur SoldeConge, ajoutée à la relecture critique). »
              span [class="studio-statut est-non-jouee"] « non jouée »
+             details [class="studio-menu-actions" data-menu-actions="exigence:E5"]
+              summary [aria-label="Actions sur « Exigence E5 »" class="studio-menu-bouton"]
+               wf-icon
+                svg [aria-hidden="true" class="wf-ico"]
+               span « Actions »
+              ul [aria-label="Actions sur « Exigence E5 »" class="studio-menu-liste"]
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E5" data-panneau="exigence:E5:texte"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E5" data-panneau="exigence:E5:element"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E5" data-panneau="exigence:E5:scenario"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E5" data-panneau="exigence:E5:liens"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
            div [class="studio-exigence" data-exigence="E6"]
             div [class="studio-exigence-tete"]
              span [class="studio-id"] « E6 »
@@ -582,6 +705,32 @@ body [class="studio-app"]
                 li
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
+             details [class="studio-menu-actions" data-menu-actions="exigence:E6"]
+              summary [aria-label="Actions sur « Exigence E6 »" class="studio-menu-bouton"]
+               wf-icon
+                svg [aria-hidden="true" class="wf-ico"]
+               span « Actions »
+              ul [aria-label="Actions sur « Exigence E6 »" class="studio-menu-liste"]
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E6" data-panneau="exigence:E6:texte"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E6" data-panneau="exigence:E6:element"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E6" data-panneau="exigence:E6:scenario"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E6" data-panneau="exigence:E6:liens"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
            div [class="studio-exigence" data-exigence="E7"]
             div [class="studio-exigence-tete"]
              span [class="studio-id"] « E7 »
@@ -604,6 +753,32 @@ body [class="studio-app"]
                 li
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
+             details [class="studio-menu-actions" data-menu-actions="exigence:E7"]
+              summary [aria-label="Actions sur « Exigence E7 »" class="studio-menu-bouton"]
+               wf-icon
+                svg [aria-hidden="true" class="wf-ico"]
+               span « Actions »
+              ul [aria-label="Actions sur « Exigence E7 »" class="studio-menu-liste"]
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E7" data-panneau="exigence:E7:texte"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E7" data-panneau="exigence:E7:element"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E7" data-panneau="exigence:E7:scenario"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
+               li
+                button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E7" data-panneau="exigence:E7:liens"]
+                 wf-icon
+                  svg [aria-hidden="true" class="wf-ico"]
+                 span
            div [class="studio-liste-suite"]
             div [class="studio-exigence" data-exigence="E8"]
              div [class="studio-exigence-tete"]
@@ -631,6 +806,32 @@ body [class="studio-app"]
                  li
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E8"]
+               summary [aria-label="Actions sur « Exigence E8 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E8 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E8" data-panneau="exigence:E8:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E8" data-panneau="exigence:E8:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E8" data-panneau="exigence:E8:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E8" data-panneau="exigence:E8:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E9"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -653,6 +854,32 @@ body [class="studio-app"]
                  li
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E9"]
+               summary [aria-label="Actions sur « Exigence E9 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E9 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E9" data-panneau="exigence:E9:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E9" data-panneau="exigence:E9:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E9" data-panneau="exigence:E9:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E9" data-panneau="exigence:E9:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E10"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -674,6 +901,32 @@ body [class="studio-app"]
                  li
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E10"]
+               summary [aria-label="Actions sur « Exigence E10 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E10 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E10" data-panneau="exigence:E10:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E10" data-panneau="exigence:E10:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E10" data-panneau="exigence:E10:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E10" data-panneau="exigence:E10:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E11"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -698,6 +951,32 @@ body [class="studio-app"]
                  li
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E11"]
+               summary [aria-label="Actions sur « Exigence E11 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E11 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E11" data-panneau="exigence:E11:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E11" data-panneau="exigence:E11:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E11" data-panneau="exigence:E11:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E11" data-panneau="exigence:E11:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E12"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -718,6 +997,32 @@ body [class="studio-app"]
                  li
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E12"]
+               summary [aria-label="Actions sur « Exigence E12 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E12 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E12" data-panneau="exigence:E12:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E12" data-panneau="exigence:E12:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E12" data-panneau="exigence:E12:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E12" data-panneau="exigence:E12:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E13"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -741,6 +1046,32 @@ body [class="studio-app"]
                  li
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E13"]
+               summary [aria-label="Actions sur « Exigence E13 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E13 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E13" data-panneau="exigence:E13:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E13" data-panneau="exigence:E13:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E13" data-panneau="exigence:E13:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E13" data-panneau="exigence:E13:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E14"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -774,6 +1105,32 @@ body [class="studio-app"]
                  li
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E14"]
+               summary [aria-label="Actions sur « Exigence E14 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E14 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E14" data-panneau="exigence:E14:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E14" data-panneau="exigence:E14:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E14" data-panneau="exigence:E14:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E14" data-panneau="exigence:E14:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E15"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -797,6 +1154,32 @@ body [class="studio-app"]
                  li
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E15"]
+               summary [aria-label="Actions sur « Exigence E15 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E15 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E15" data-panneau="exigence:E15:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E15" data-panneau="exigence:E15:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E15" data-panneau="exigence:E15:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E15" data-panneau="exigence:E15:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E16"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -822,6 +1205,32 @@ body [class="studio-app"]
                   span [class="studio-trace-etat est-non-joue"]
                span [class="studio-petit"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E16"]
+               summary [aria-label="Actions sur « Exigence E16 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E16 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E16" data-panneau="exigence:E16:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E16" data-panneau="exigence:E16:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E16" data-panneau="exigence:E16:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E16" data-panneau="exigence:E16:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E17"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -852,6 +1261,32 @@ body [class="studio-app"]
                   span [class="studio-trace-etat est-non-joue"]
                span [class="studio-petit"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E17"]
+               summary [aria-label="Actions sur « Exigence E17 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E17 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E17" data-panneau="exigence:E17:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E17" data-panneau="exigence:E17:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E17" data-panneau="exigence:E17:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E17" data-panneau="exigence:E17:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E18"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -876,6 +1311,32 @@ body [class="studio-app"]
                   span [class="studio-trace-etat est-non-joue"]
                span [class="studio-petit"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E18"]
+               summary [aria-label="Actions sur « Exigence E18 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E18 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E18" data-panneau="exigence:E18:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E18" data-panneau="exigence:E18:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E18" data-panneau="exigence:E18:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E18" data-panneau="exigence:E18:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
             div [class="studio-exigence" data-exigence="E19"]
              div [class="studio-exigence-tete"]
               span [class="studio-id"]
@@ -900,8 +1361,39 @@ body [class="studio-app"]
                   span [class="studio-trace-etat est-non-joue"]
                span [class="studio-petit"]
               span [class="studio-statut est-non-jouee"]
+              details [class="studio-menu-actions" data-menu-actions="exigence:E19"]
+               summary [aria-label="Actions sur « Exigence E19 »" class="studio-menu-bouton"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+               ul [aria-label="Actions sur « Exigence E19 »" class="studio-menu-liste"]
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E19" data-panneau="exigence:E19:texte"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E19" data-panneau="exigence:E19:element"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E19" data-panneau="exigence:E19:scenario"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
+                li
+                 button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="exigence:E19" data-panneau="exigence:E19:liens"]
+                  wf-icon
+                   svg [aria-hidden="true" class="wf-ico"]
+                  span
            div [class="studio-liste-pied"]
             button [aria-controls="studio-exigences-suite" aria-expanded="false" aria-label="Voir les 12 autres exigences" class="studio-voir-autres" data-cle="exigences" data-deplier="liste" data-masquer="Masquer" data-nom-voir="Voir les 12 autres exigences" data-voir="Voir les 12 autres"] « Voir les 12 autres »
+          div [class="studio-actions" data-ajout-exigence=""]
+           wf-button [data-action="panneau-ouvrir" data-panneau="exigence-nouvelle"]
+            button [class="wf-btn wf-btn-ghost"]
+             svg [aria-hidden="true" class="wf-ico"]
+             span « Ajouter une exigence »
         wf-tab [aria-labelledby="wf-3-t1" class="wf-is-hidden" role="tabpanel"]
          div [class="wf-tab-panel"]
           p [class="studio-petit"]
@@ -1326,6 +1818,11 @@ body [class="studio-app"]
              wf-button [data-action="hypothese-rejet-saisir" data-hypothese="H23"]
               button [class="wf-btn"]
                span
+          div [class="studio-actions" data-ajout-hypothese=""]
+           wf-button [data-action="panneau-ouvrir" data-panneau="hypothese-nouvelle"]
+            button [class="wf-btn wf-btn-ghost"]
+             svg [aria-hidden="true" class="wf-ico"]
+             span
         wf-tab [aria-labelledby="wf-3-t2" class="wf-is-hidden" role="tabpanel"]
          div [class="wf-tab-panel"]
           wf-table
@@ -1691,7 +2188,7 @@ body [class="studio-app"]
                    span
           p [class="studio-petit"]
  noscript
-== anomalies a93502a043d0345b (138 éléments)
+== anomalies cc5cf0192b624769 (134 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1786,10 +2283,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1830,7 +2323,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 3aee5fad8dd691ca (228 éléments)
+== objets 2ad4293dfd58cfba (224 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1925,10 +2418,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2059,7 +2548,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 23bd1ef5660e0b2f (156 éléments)
+== cycles 93d4a6b7c3f6721f (152 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2154,10 +2643,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2216,7 +2701,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans e7d4b7db5662bd11 (195 éléments)
+== ecrans 3aba98219492c308 (191 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2311,10 +2796,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2412,7 +2893,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits c92cb739b2940d36 (210 éléments)
+== droits 80b37dac07c4b09d (220 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2507,10 +2988,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2576,6 +3053,20 @@ body [class="studio-app"]
           button [class="wf-btn wf-btn-ghost"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Créer un rôle applicatif »
+        div [aria-label="Proposer un changement à un rôle applicatif" class="studio-proposer-roles" data-proposer-roles="" role="group"]
+         span [class="studio-petit"] « Proposer un changement : »
+         button [aria-label="Proposer un changement : Rôle applicatif Agent" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"agent\",\"libelle\":\"Rôle applicatif Agent\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Agent »
+         button [aria-label="Proposer un changement : Rôle applicatif Chef de service" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"chef-service\",\"libelle\":\"Rôle applicatif Chef de service\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « Chef de service »
+         button [aria-label="Proposer un changement : Rôle applicatif DRH" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"drh\",\"libelle\":\"Rôle applicatif DRH\"}"]
+          wf-icon
+           svg [aria-hidden="true" class="wf-ico"]
+          span « DRH »
         p [class="studio-petit"] « Chaque case dit si le rôle applicatif ouvre la fonctionnalité, et par quel rôle de module. Dépliez un module pour lire ses fonctionnalités. »
         div [class="studio-matrice"]
          div [class="studio-matrice-module" data-deplie="" data-matrice-module="conges"]
@@ -2623,7 +3114,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes d5759480abc6c849 (164 éléments)
+== automatismes 556f923fd30ff5f6 (160 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2718,10 +3209,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2788,7 +3275,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 62f17cd762d0dff8 (158 éléments)
+== parametres 81dce8cc91729348 (154 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2883,10 +3370,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2947,7 +3430,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures 38b883e0380c287d (123 éléments)
+== structures f084aac4cc4e74d6 (119 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3042,10 +3525,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3071,7 +3550,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 79400ba7c8f48257 (138 éléments)
+== assistant e2f3288f77c781ec (134 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3166,10 +3645,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3210,7 +3685,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions c0a86db39b3ba4f2 (121 éléments)
+== propositions a0cb753437857d67 (117 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3305,10 +3780,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3325,14 +3796,14 @@ body [class="studio-app"]
         span [class="wf-empty-icon"]
          svg [aria-hidden="true" class="wf-ico"]
         strong [class="wf-empty-title"] « Aucune proposition »
-        div [class="wf-empty-text"] « Écrivez une demande à l'assistant, ou saisissez une proposition. »
+        div [class="wf-empty-text"] « Écrivez une demande à l'assistant ; un changement que vous faites vous-même sur une fiche du groupe « Modèle » va directement dans le brouillon. »
         div [class="wf-empty-actions"]
          wf-button [href="#/assistant"]
           a [class="wf-btn" href="#/assistant"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon 4e6c34e323b124c3 (121 éléments)
+== brouillon 337e1c8c43e8c7e1 (117 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3427,10 +3898,6 @@ body [class="studio-app"]
          a [aria-current="page" class="wf-sidebar-link is-active" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3454,7 +3921,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle 6ad80cfce6738111 (177 éléments)
+== nouvelle ed2047bc327517c3 (173 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3551,10 +4018,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [aria-current="page" class="wf-sidebar-link is-active" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3565,7 +4028,7 @@ body [class="studio-app"]
       header [class="studio-entete"]
        div
         h1 « Saisir une proposition »
-        p « Pour essayer le studio sans assistant : des opérations typées (docs/edition.md), chacune avec son « pourquoi ». »
+        p « Page de développement, hors du menu : des opérations typées (docs/edition.md), chacune avec son « pourquoi ». Pour modifier le modèle, utilisez les fiches du groupe « Modèle ». »
        div [class="studio-actions"]
         wf-button [data-action="exemple"]
          button [class="wf-btn wf-btn-ghost"]
@@ -3632,7 +4095,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi 16db35d0ce5ab0dc (219 éléments)
+== ecran-choisi 5ce5b19db03a8d27 (503 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3729,10 +4192,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3793,10 +4252,44 @@ body [class="studio-app"]
           h2 [data-titre-ecran="" data-titre-fiche=""] « Écran « Jour férié » »
           p [class="studio-petit"] « Gérer les soldes · Fiche · objet »
            a [href="#/modele/objets/conges/JourFerie"] « Jour férié »
-         button [aria-label="Proposer un changement : Écran Jour férié" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\",\"libelle\":\"Écran Jour férié\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Proposer un changement »
+         div [class="studio-actions-fiche"]
+          details [class="studio-menu-actions" data-menu-actions="ecran:conges:jour-ferie-detail"]
+           summary [aria-label="Actions sur « Écran « Jour férié » »" class="studio-menu-bouton"]
+            wf-icon
+             svg [aria-hidden="true" class="wf-ico"]
+            span « Actions »
+           ul [aria-label="Actions sur « Écran « Jour férié » »" class="studio-menu-liste"]
+            li
+             button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="ecran:conges:jour-ferie-detail" data-panneau="composant::champ"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span
+            li
+             button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"ecran:jour-ferie-detail\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"op\":{\"op\":\"supprimerEcran\",\"module\":\"conges\",\"ecran\":\"jour-ferie-detail\"},\"cible\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"titre\":\"Supprimer l'écran « Jour férié » ?\",\"ouvrir\":{\"sorte\":\"module\",\"module\":\"conges\",\"vue\":\"ecrans\"}}" data-menu="ecran:conges:jour-ferie-detail"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span
+          button [aria-label="Proposer un changement : Écran Jour férié" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\",\"libelle\":\"Écran Jour férié\"}"]
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span « Proposer un changement »
+        div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+        details [class="studio-proprietes" data-proprietes-ecran=""]
+         summary « Propriétés de l'écran »
+         div [class="studio-formulaire-champs"]
+          wf-input [class="studio-champ" data-cle-champ="ecran:conges:jour-ferie-detail:title" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"op\":{\"op\":\"modifierEcran\",\"module\":\"conges\",\"ecran\":\"jour-ferie-detail\",\"changements\":{\"title\":\"$\"}}}" data-type-champ="texte" data-vide="refus"]
+           div [class="wf-field"]
+            label [class="wf-label"]
+            span [class="wf-input-wrap"]
+             input [class="wf-control"]
+          wf-input [class="studio-champ" data-cle-champ="ecran:conges:jour-ferie-detail:description" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"op\":{\"op\":\"modifierEcran\",\"module\":\"conges\",\"ecran\":\"jour-ferie-detail\",\"changements\":{\"description\":\"$\"}}}" data-type-champ="zone" data-vide="null"]
+           div [class="wf-field"]
+            label [class="wf-label"]
+            span [class="wf-input-wrap is-area"]
+             textarea [class="wf-control"]
+         p [class="studio-petit" data-editeur-wf=""]
+          code
+          code
         div [aria-live="polite" data-modele-apercu=""]
          div [class="studio-vu-par"]
           wf-select [data-persona-modele=""]
@@ -3843,6 +4336,260 @@ body [class="studio-app"]
                button [class="wf-btn wf-btn-primary"]
                 span « Enregistrer »
          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+        section [aria-labelledby="composants-jour-ferie-detail" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
+         h3 « Composants de l'écran (7) »
+         p [class="studio-petit"] « Le rendu ci-dessus est une image figée : chaque composant se règle ici, par son menu « Actions ». »
+         ul [class="studio-arbre-composants"]
+          li [class="studio-composant" data-composant="/content/0"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Jour férié »
+             span [class="studio-petit"] « En-tête »
+            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/0"]
+             summary [aria-label="Actions sur « En-tête « Jour férié » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « En-tête « Jour férié » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/0" data-panneau="composant:/content/0:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/0" data-panneau="composant:/content/0:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/0" data-panneau="composant:/content/0:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"retirer\"},\"titre\":\"Retirer En-tête « Jour férié » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/0"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/1"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"]
+             span [class="studio-petit"] « Rangée »
+            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/1"]
+             summary [aria-label="Actions sur « Rangée »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Rangée »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1" data-panneau="composant:/content/1:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1" data-panneau="composant:/content/1:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1" data-panneau="composant:/content/1:champ"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"row\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"row\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"row\",\"geste\":\"retirer\"},\"titre\":\"Retirer Rangée de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/1"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/1/row/content/0"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Date »
+             span [class="studio-petit"] « Champ »
+            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/1/row/content/0"]
+             summary [aria-label="Actions sur « Champ « Date » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Champ « Date » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/0" data-panneau="composant:/content/1/row/content/0:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/0" data-panneau="composant:/content/1/row/content/0:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/0" data-panneau="composant:/content/1/row/content/0:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/1/row/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/row/content/0\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/row/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/row/content/0\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Date » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/1/row/content/0"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/1/row/content/1"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Libellé »
+             span [class="studio-petit"] « Champ »
+            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/1/row/content/1"]
+             summary [aria-label="Actions sur « Champ « Libellé » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Champ « Libellé » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/1" data-panneau="composant:/content/1/row/content/1:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/1" data-panneau="composant:/content/1/row/content/1:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/1" data-panneau="composant:/content/1/row/content/1:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/1/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/row/content/1\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/row/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/row/content/1\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Libellé » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/1/row/content/1"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/2"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"]
+             span [class="studio-petit"] « Rangée »
+            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/2"]
+             summary [aria-label="Actions sur « Rangée »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Rangée »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2" data-panneau="composant:/content/2:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2" data-panneau="composant:/content/2:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2" data-panneau="composant:/content/2:champ"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"row\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"row\",\"geste\":\"retirer\"},\"titre\":\"Retirer Rangée de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/2"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/2/row/content/0"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Supprimer »
+             span [class="studio-petit"] « Bouton »
+            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/2/row/content/0"]
+             summary [aria-label="Actions sur « Bouton « Supprimer » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Bouton « Supprimer » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/2/row/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/0\",\"type\":\"button\",\"geste\":\"descendre\"}}"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2/row/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/0\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Supprimer » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/2/row/content/0"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+          li [class="studio-composant" data-composant="/content/2/row/content/1"]
+           div [class="studio-composant-tete"]
+            span [class="studio-composant-nom"] « Enregistrer »
+             span [class="studio-petit"] « Bouton »
+            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/2/row/content/1"]
+             summary [aria-label="Actions sur « Bouton « Enregistrer » »" class="studio-menu-bouton"]
+              wf-icon
+               svg [aria-hidden="true" class="wf-ico"]
+              span « Actions »
+             ul [aria-label="Actions sur « Bouton « Enregistrer » »" class="studio-menu-liste"]
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:libelle"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:roles"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:when"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/2/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/1\",\"type\":\"button\",\"geste\":\"monter\"}}" data-sens="monter"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
+              li
+               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2/row/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/1\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Enregistrer » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/2/row/content/1"]
+                wf-icon
+                 svg [aria-hidden="true" class="wf-ico"]
+                span
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par (1) »
          div [class="studio-utilise-groupe" data-utilise-sorte="ecran"]
@@ -3852,7 +4599,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/conges/gerer-soldes/jour-ferie-list"] « Jours fériés »
             span [class="studio-petit"] « par lien vers l'écran · Congés »
  noscript
-== propositions-en-attente 1731b17ac4b3a50f (141 éléments)
+== propositions-en-attente 78dcb610b8790406 (132 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3948,10 +4695,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3963,11 +4706,6 @@ body [class="studio-app"]
        div
         h1 « Propositions »
         p « 1 proposition »
-       div [class="studio-actions"]
-        wf-button [href="#/nouvelle"]
-         a [class="wf-btn" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span « Saisir une proposition »
       wf-table
        div [class="wf-table"]
         div [class="wf-table-scroll"]
@@ -3994,7 +4732,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 1ec780756764284a (200 éléments)
+== revue bdf7b6fb7cace2cc (196 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4095,10 +4833,6 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -4152,10 +4886,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après acceptation des lignes retenues »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-46-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-46-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-50-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-50-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-46-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-50-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -4191,11 +4925,11 @@ body [class="studio-app"]
                  span [class="studio-petit"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-46-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-50-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert 36cf83219b67fda2 (180 éléments)
+== brouillon-ouvert 0c029759b3a07b85 (176 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4291,10 +5025,6 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -4376,7 +5106,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 5de0a63647554821 (209 éléments)
+== relecture-brouillon f6bd208c546a3e38 (205 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4477,10 +5207,6 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
-        li
-         a [class="wf-sidebar-link" href="#/nouvelle"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Saisir une proposition »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -4543,10 +5269,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après publication du brouillon, par rapport au projet »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-56-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-56-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-60-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-60-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-56-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-60-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -4582,7 +5308,7 @@ body [class="studio-app"]
                  span [class="studio-petit"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-56-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-60-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

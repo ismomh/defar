@@ -34,7 +34,15 @@ const VUES = {
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
 const FICHES = { objets: fichesObjets, cycles: fichesCycles, ecrans: fichesEcrans, droits: fichesDroitsALire, automatismes: fichesAutomatismes, parametres: fichesParametres, structures: () => [], regles: fichesRegles };
-export const fichesDeLaRoute = (r) => (FICHES[r.vue] ? FICHES[r.vue](r) : []);
+/**
+ * Fiches que lit la vue de la route ; plus, quand un formulaire de création de règle est ouvert près d'un champ de
+ * condition (etat.panneauRegle, chantier 13, étape 8), la fiche de la fonctionnalité qui porte ses choix.
+ */
+export const fichesDeLaRoute = (r) => {
+  const fiches = FICHES[r.vue] ? FICHES[r.vue](r) : [];
+  const p = etat.panneauRegle;
+  return p?.fonctionnalite ? [...fiches, { sorte: 'fonctionnalite', module: p.module, nom: p.fonctionnalite }] : fiches;
+};
 
 // Zones dessinées : texte de chacune et cadre où elles sont (null avant le premier dessin, ou si la page a perdu
 // son cadre : erreur affichée à la place).

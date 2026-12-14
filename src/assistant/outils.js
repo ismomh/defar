@@ -698,7 +698,7 @@ const OPERATIONS_ROLES_APPLICATIFS = new Set(['ajouterRoleApplication', 'modifie
  * L'opération d'une saisie porte-t-elle sur l'élément gardé (section 5 : la garde If-Match ne vaut que pour lui) ?
  * Même module ; puis, selon la sorte : même entité (entité, membre ; une énumération ou une règle créée depuis un champ
  * s'y admettent), même énumération, même fonctionnalité (fonctionnalité, cycle, transition, automatisme, écran), même
- * écran, même rôle, même paramètre, même règle ; le besoin n'admet que les exigences et hypothèses, les rôles
+ * écran, même rôle (une règle créée depuis son accès à un objet s'y admet), même paramètre, même règle ; le besoin n'admet que les exigences et hypothèses, les rôles
  * applicatifs que les opérations du manifeste sur eux. La fiche d'un module admet tout ce qui est dans le module, et
  * la version d'un module du catalogue (section 6).
  */
@@ -724,7 +724,8 @@ export function operationDansElement(op, element, espace = null) {
     case 'cycle': case 'automatisme': return c.fonctionnalite === element.fonctionnalite || regleCreee;
     case 'transition': return (c.fonctionnalite === element.fonctionnalite && (typeof op.transition !== 'string' || op.transition === element.nom)) || regleCreee;
     case 'ecran': return c.fonctionnalite === element.fonctionnalite && (!OPERATIONS_ECRAN.has(op.op) || op.ecran === element.nom);
-    case 'role': return c.role === element.nom;
+    // Le filtre d'un accès se crée depuis la fiche du rôle (étape 8) : la règle, puis le droit qui l'appelle.
+    case 'role': return c.role === element.nom || regleCreee;
     case 'parametre': return (op.op === 'renommer' ? op.ancien : op.parametre) === element.nom;
     case 'regle': return c.regle === element.nom;
     default: return false;

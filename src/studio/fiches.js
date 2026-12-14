@@ -17,6 +17,7 @@ import { matriceDesRolesApplicatifs, vuesDroits } from './vues-droits.js';
 import { adresseDe } from './adresses.js';
 import { ElementInconnu } from './modele.js';
 import { capaciteActive } from '../capacites.js';
+import { bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
@@ -230,6 +231,9 @@ function calculerFiche(espace, element, { index, modele = null }) {
         // Saisie (chantier 13, étape 7, section 6) : son cycle de vie, ou, s'il n'en a pas, les attributs de type liste
         // des objets du module qui peuvent en porter l'état (création du cycle depuis la fonctionnalité).
         ...cycleDeLaFonctionnalite(espace, module, nom),
+        // Saisie (chantier 13, étape 8) : de quoi créer une règle (objets du module et leurs champs, règles de la
+        // bibliothèque, rôles du module).
+        ...choixDesRegles(espace, module),
         utilisePar: utilisePar(),
       };
     }
@@ -283,7 +287,22 @@ function calculerFiche(espace, element, { index, modele = null }) {
       const fichier = `modules/${module}/features/${fonctionnalite}/screens/${nom}.json`;
       const [e] = rendusEcrans(espace, espace, [], { tout: true, filtre: (f) => f === fichier });
       const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, composants, proprietes, ...reste } = e;
-      return { ...entete(titre), ...reste, html: apres, utilisePar: utilisePar() };
+      // Surfaces de saisie (chantier 13, étape 8, section 7) : titre et description écrits, composants (pointeur,
+      // composant attendu, libellé, rôles, condition), chemins qu'un champ peut lier, rôles et règles de condition du
+      // module, et de quoi créer une règle depuis la condition d'un composant.
+      const ent = typeof contenu.entity === 'string' ? resoudre(contenu.entity, module) : null;
+      return {
+        ...entete(titre), ...reste, html: apres,
+        titreEcrit: typeof contenu.title === 'string' ? contenu.title : null,
+        description: typeof contenu.description === 'string' ? contenu.description : null,
+        composants: composantsDeLEcran(espace, module, contenu),
+        chemins: cheminsDeLEcran(espace, module, contenu.entity),
+        rolesModule: rolesDuModule(espace, module),
+        reglesCondition: reglesDuModule(espace, module).filter((r) => r.usage === 'condition'),
+        // Créer une règle depuis la condition d'un composant : ses choix se lisent sur la fiche de la fonctionnalité.
+        ...(ent && ent.module === module ? { entiteLocale: ent.nom } : {}),
+        utilisePar: utilisePar(),
+      };
     }
     case 'role': {
       const lc = lecteurAvecCatalogue(espace);
@@ -398,6 +417,12 @@ function calculerFiche(espace, element, { index, modele = null }) {
         niveau: contenu.toImplement ? 'à implémenter' : contenu.rule ? 'prédéfinie' : 'expression',
         // Ce que dit l'expression, en phrase (lireExpression sur le modèle résolu ; repli s'il ne se résout pas).
         ...(contenu.expr !== undefined ? { phrase: modele ? lireExpression(contenu.expr, { modele, entite: ent ? `${ent.module}:${ent.nom}` : null, module, repli: REPLI_EXPRESSION }) : REPLI_EXPRESSION } : {}),
+        // Surfaces de saisie (chantier 13, étape 8) : la définition, la règle de bibliothèque appelée et ses paramètres,
+        // les champs de son objet (paramètres, phrase guidée) et les rôles du module (paramètre « rôle »).
+        definition: contenu,
+        ...(typeof contenu.rule === 'string' ? { appelee: regleAppelee(espace, module, contenu.rule) } : {}),
+        membres: ent && ent.module === module ? membresDeLEntite(espace, module, ent.nom) : [],
+        rolesModule: rolesDuModule(espace, module),
         utilisePar: utilisePar(),
       };
     }
@@ -629,6 +654,20 @@ function choixDesDroits(espace, module) {
     reglesFiltre: reglesDuModule(espace, module).filter((r) => r.usage === 'filter'),
     organisation: organisationPourSaisie(espace),
   };
+}
+
+/** Objets d'un module local et leurs champs, avec leur type : [{ nom, label, membres: [{ nom, label, type, valeurs? }] }]. */
+function entitesDuModule(espace, module, domaine = espace.fichiers.get(`modules/${module}/domain.json`)) {
+  return Object.entries(domaine?.entities ?? {}).map(([nom, d]) => ({ nom, label: d?.label?.singular ?? nom, membres: membresDeLEntite(espace, module, nom) }));
+}
+
+/**
+ * Choix pour créer une règle (étape 8) : objets du module et leurs champs typés, bibliothèque, rôles. Seule la fiche
+ * d'une fonctionnalité les porte : une règle créée depuis une condition (cycle, composant d'écran, accès d'un rôle)
+ * va dans une fonctionnalité, dont la page lit la fiche à l'ouverture du formulaire (taille des autres fiches).
+ */
+function choixDesRegles(espace, module) {
+  return { entitesModule: entitesDuModule(espace, module), bibliotheque: bibliothequeDuModule(espace, module), rolesModule: rolesDuModule(espace, module) };
 }
 
 /**

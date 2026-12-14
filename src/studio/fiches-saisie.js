@@ -1,0 +1,172 @@
+// Choix des surfaces de saisie de l'étape 8 du chantier 13 (docs/conception-edition-directe.md, sections 6, 7 et 14) :
+// composants d'un écran (arbre aplati, avec leur pointeur et le composant attendu de chacun), chemins qu'un champ
+// peut lier (y compris à travers une relation), membres d'un objet avec leur type (phrase guidée), règles de la
+// bibliothèque qu'un module peut appeler avec leurs paramètres (plateforme, puis modules dont il dépend). Rien n'est
+// inventé : ce qui ne se lit pas est omis ; les fiches (fiches.js) portent ces choix, jamais montrés tels quels.
+import { libelles } from '../lieux.js';
+import { libelleParDefaut } from '../resolution.js';
+import { resoudre } from '../references.js';
+import { REGLES_PLATEFORME } from '../regles.js';
+import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
+import { decomposer } from '../maquettes/ecran.js';
+import { readFileSync } from 'node:fs';
+
+const REGISTRE = JSON.parse(readFileSync(new URL('../wf-registre.json', import.meta.url), 'utf8'));
+
+/** Libellés des règles de la plateforme, dans les mots de l'analyste. */
+const LIBELLES_PLATEFORME = { currentUser: 'L\'utilisateur connecté', roleMembers: 'Les membres d\'un rôle' };
+
+const valeursDeListe = (d) => (Array.isArray(d) ? d.map((c) => ({ code: String(c), label: String(c) })) : (d?.values ?? []).map((v) => ({ code: v?.code, label: v?.label ?? v?.code })));
+
+/**
+ * Membres d'un objet (attributs puis relations) avec leur type, et les valeurs d'une liste : [{ nom, label, type,
+ * valeurs? }]. `ref` : nom de l'entité dans le module, ou « module:Entité ». Vide si l'entité ne se lit pas.
+ */
+export function membresDeLEntite(espace, module, ref) {
+  if (typeof ref !== 'string' || !ref) return [];
+  const lc = lecteurAvecCatalogue(espace);
+  const e = resoudre(ref, module);
+  const def = lc(`modules/${e.module}/domain.json`)?.entities?.[e.nom];
+  if (!def) return [];
+  const attributs = Object.entries(def.attributes ?? {}).map(([nom, d]) => {
+    const liste = d?.type === 'enum' && typeof d.enum === 'string' ? resoudre(d.enum, e.module) : null;
+    const valeurs = liste ? valeursDeListe(lc(`modules/${liste.module}/domain.json`)?.enums?.[liste.nom]) : null;
+    return { nom, label: d?.label ?? libelleParDefaut(nom), type: d?.type ?? null, ...(valeurs?.length ? { valeurs } : {}) };
+  });
+  const relations = Object.entries(def.relations ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? libelleParDefaut(nom), type: 'relation' }));
+  return [...attributs, ...relations];
+}
+
+/**
+ * Chemins qu'un champ d'écran peut lier (section 7) : les attributs de l'objet de l'écran, ses relations vers un seul
+ * élément, et les attributs de l'objet qu'elles visent (`salle.nom`) : [{ chemin, label }].
+ */
+export function cheminsDeLEcran(espace, module, ref) {
+  if (typeof ref !== 'string' || !ref) return [];
+  const lc = lecteurAvecCatalogue(espace);
+  const L = libelles(lc);
+  const e = resoudre(ref, module);
+  const def = lc(`modules/${e.module}/domain.json`)?.entities?.[e.nom];
+  if (!def) return [];
+  const sortie = Object.entries(def.attributes ?? {}).map(([nom, d]) => ({ chemin: nom, label: d?.label ?? libelleParDefaut(nom) }));
+  for (const [nom, d] of Object.entries(def.relations ?? {})) {
+    if (d?.kind !== 'manyToOne' && d?.kind !== 'oneToOne') continue;
+    const label = d.label ?? libelleParDefaut(nom);
+    sortie.push({ chemin: nom, label });
+    if (typeof d.target !== 'string') continue;
+    const t = resoudre(d.target, e.module);
+    const cible = lc(`modules/${t.module}/domain.json`)?.entities?.[t.nom];
+    for (const [a, x] of Object.entries(cible?.attributes ?? {})) sortie.push({ chemin: `${nom}.${a}`, label: `${label} › ${x?.label ?? libelleParDefaut(a)}`, via: L.entite(t.module, t.nom) });
+  }
+  return sortie;
+}
+
+/** Paramètres d'une règle en champs : [{ nom, description, requis, champ }]. */
+const parametresDe = (params) => Object.entries(params ?? {}).map(([nom, p]) => ({ nom, description: p?.description ?? null, requis: p?.required === true, champ: p?.field === true }));
+
+/**
+ * Règles de la bibliothèque qu'un module peut appeler (section 6, « Règle ») : celles de la plateforme, puis celles
+ * qu'exportent les modules dont il dépend (rh-socle:managerOf, business-lifecycle:awaitingDecision), avec leur usage
+ * et leurs paramètres : [{ ref, label, usage, source, description, params }].
+ */
+export function bibliothequeDuModule(espace, module) {
+  const lc = lecteurAvecCatalogue(espace);
+  const sortie = Object.entries(REGLES_PLATEFORME).map(([nom, d]) => ({ ref: nom, label: LIBELLES_PLATEFORME[nom] ?? nom, usage: d.usage, source: null, description: d.description ?? null, params: parametresDe(d.params) }));
+  const vus = new Set();
+  for (const dep of lc(`modules/${module}/module.json`)?.dependsOn ?? []) {
+    const m = dep?.module;
+    if (typeof m !== 'string' || vus.has(m)) continue;
+    vus.add(m);
+    const desc = lc(`modules/${m}/module.json`);
+    for (const r of desc?.exports?.rules ?? []) {
+      const def = (desc.features ?? []).map((f) => lc(`modules/${m}/features/${f}/rules.json`)?.rules?.[r]).find(Boolean);
+      if (def) sortie.push({ ref: `${m}:${r}`, label: def.label ?? r, usage: def.usage ?? null, source: m, description: def.description ?? null, params: parametresDe(def.params) });
+    }
+  }
+  return sortie;
+}
+
+/** Règle appelée par une règle de bibliothèque : l'entrée de la bibliothèque, ou celle d'une règle du module. */
+export function regleAppelee(espace, module, ref) {
+  if (typeof ref !== 'string') return null;
+  const b = bibliothequeDuModule(espace, module).find((x) => x.ref === ref);
+  if (b) return b;
+  const lc = lecteurAvecCatalogue(espace);
+  const r = resoudre(ref, module);
+  const desc = lc(`modules/${r.module}/module.json`);
+  const def = (desc?.features ?? []).map((f) => lc(`modules/${r.module}/features/${f}/rules.json`)?.rules?.[r.nom]).find(Boolean);
+  return def ? { ref, label: def.label ?? r.nom, usage: def.usage ?? null, source: r.module === module ? null : r.module, description: def.description ?? null, params: parametresDe(def.params) } : null;
+}
+
+// ---- Composants d'un écran (section 7) ----------------------------------------------------------------------------
+
+/** Conteneurs où un champ peut s'ajouter (leur contenu est une liste de composants). */
+const CONTENEURS = new Set(['card', 'col', 'row', 'tab', 'accordion', 'modal', 'drawer', 'step', 'stack', 'section', 'form']);
+
+/** Propriété qui porte le libellé d'un composant (field : label ; sinon title, label, ou le texte d'un bouton). */
+function cleLibelle(type, corps) {
+  if (type === 'field') return 'label';
+  const attrs = REGISTRE.composants[`wf-${type}`]?.attributs ?? [];
+  if (attrs.includes('title')) return 'title';
+  if (attrs.includes('label')) return 'label';
+  if ((type === 'button' || type === 'badge') && (corps.content === undefined || typeof corps.content === 'string')) return 'content';
+  return null;
+}
+
+/** Composant attendu (décision 14) : même type et mêmes propriétés propres, ses enfants exceptés (formeDuComposant). */
+function formeDuComposant(type, corps) {
+  const { slots: _s, ...p } = corps;
+  if (Array.isArray(p.content)) delete p.content;
+  return { [type]: structuredClone(p) };
+}
+
+/**
+ * Composants d'un écran, en profondeur d'abord : [{ pointeur, freres, attendu, cleLibelle?, libelleDomaine?,
+ * conteneur? }]. `pointeur` désigne le composant (« /content/1/card/content/0 ») ; son dernier segment est sa place
+ * parmi `freres` éléments de la même liste, et ce qui le précède (« /content/1 », ou « /content/1/card/slots/footer »)
+ * son conteneur et son emplacement. `attendu` est le composant sans ses enfants (décision 14) : type, libellé écrit
+ * (`cleLibelle`), rôles, condition et lien s'y lisent.
+ */
+export function composantsDeLEcran(espace, module, doc) {
+  const lc = lecteurAvecCatalogue(espace);
+  const entite = typeof doc?.entity === 'string' ? doc.entity : null;
+  const libelleChemin = (chemin) => {
+    if (!entite || typeof chemin !== 'string') return null;
+    let e = resoudre(entite, module);
+    const morceaux = [];
+    for (const seg of chemin.split('.')) {
+      const def = lc(`modules/${e.module}/domain.json`)?.entities?.[e.nom];
+      const m = def?.attributes?.[seg] ?? def?.relations?.[seg];
+      if (!m) return chemin;
+      morceaux.push(m.label ?? libelleParDefaut(seg));
+      if (def?.relations?.[seg] && typeof m.target === 'string') e = resoudre(m.target, e.module);
+    }
+    return morceaux.join(' › ');
+  };
+  const sortie = [];
+  const parcourir = (liste, base) => {
+    if (!Array.isArray(liste)) return;
+    liste.forEach((n, index) => {
+      const d = typeof n === 'object' && n !== null && !Array.isArray(n) ? decomposer(n) : null;
+      if (!d) return;
+      const [type, corpsBrut] = d;
+      const corps = corpsBrut && typeof corpsBrut === 'object' && !Array.isArray(corpsBrut) ? corpsBrut : {};
+      const pointeur = `${base}/${index}`;
+      const cle = cleLibelle(type, corps);
+      const binds = [].concat(corps.bind ?? []).filter((b) => typeof b === 'string');
+      // Le type, le libellé écrit, les rôles, la condition et le lien se lisent dans `attendu` (rien n'est dit deux fois :
+      // cible de 22 Ko d'une fiche) ; le conteneur, la place et la profondeur, dans le pointeur.
+      sortie.push({
+        pointeur, freres: liste.length,
+        attendu: formeDuComposant(type, corps),
+        ...(cle ? { cleLibelle: cle } : {}),
+        ...(type === 'field' && binds[0] ? { libelleDomaine: libelleChemin(binds[0]) } : {}),
+        ...(CONTENEURS.has(type) && (corps.content === undefined || Array.isArray(corps.content)) ? { conteneur: true } : {}),
+      });
+      parcourir(corps.content, `${pointeur}/${type}/content`);
+      for (const [s, v] of Object.entries(corps.slots && typeof corps.slots === 'object' ? corps.slots : {})) parcourir(v, `${pointeur}/${type}/slots/${s}`);
+    });
+  };
+  parcourir(Array.isArray(doc?.content) ? doc.content : [], '/content');
+  return sortie;
+}

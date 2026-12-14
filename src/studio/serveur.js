@@ -1015,7 +1015,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     // ---- Besoin, hypothèses, scénarios
     if (methode === 'GET' && chemin === '/api/besoin') {
       const espace = session.actualiser();
-      return etatDuBesoin(espace, jeu && jeu.empreinte === empreinteDuJeu(espace) ? jeu : null);
+      // L'empreinte du besoin garde les saisies de la page Besoin (POST /api/saisies, élément « besoin »).
+      return { ...etatDuBesoin(espace, jeu && jeu.empreinte === empreinteDuJeu(espace) ? jeu : null), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
     if (methode === 'POST' && chemin === '/api/scenarios/jouer') {
       const corps = await lireCorps(req);
@@ -1025,7 +1026,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       // Un seul scénario rejoué complète les résultats précédents du même état du modèle.
       const resultats = corps.scenario && jeu?.empreinte === empreinte ? new Map([...jeu.resultats, ...r.resultats]) : r.resultats;
       jeu = { ...r, resultats, empreinte, date: new Date().toISOString() };
-      return etatDuBesoin(espace, jeu);
+      return { ...etatDuBesoin(espace, jeu), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
     m = /^\/api\/hypotheses\/([A-Za-z][A-Za-z0-9-]*)\/(confirmer|rejeter)$/.exec(chemin);
     if (methode === 'POST' && m) {

@@ -123,7 +123,7 @@ test('table des cibles du chantier 13 : étapes de la section 4, jugées contre 
     'relecture.brouillon150.noeuds': [6, 1423, null], 'relecture.brouillon150.hauteur': [6, 4148, null],
     'ecriture.concurrente.pertes': [2, 0, null], 'ecriture.interrompue.incoherences': [2, 0, null],
   });
-  assert.equal(ETAPE_13, 7, 'étape 7 du chantier 13 : cycles, circuits, droits, paramètres (aucune cible nouvelle)');
+  assert.equal(ETAPE_13, 9, 'étape 9 du chantier 13 : documents, le chantier est réalisé (aucune cible nouvelle)');
   assert.deepEqual(ETAPES, { 14: ETAPE, 13: ETAPE_13 });
   // Une cible du 13 se juge contre l'étape du 13, pas contre celle du 14 (déjà à 9) : à l'étape 1, rien ne bloque ;
   // à l'étape 2, l'écriture commune ; à l'étape 5, la saisie (un temps, au-delà de son plafond seulement) ; à
@@ -151,7 +151,11 @@ test('table des cibles du chantier 13 : étapes de la section 4, jugées contre 
     ['annuler.ms', 'ecriture.concurrente.pertes', 'relecture.brouillon150.noeuds', 'saisie.page.ms', 'saisie.premiere.ms']);
   // Étape 7 : aucune cible nouvelle (section 4) ; les mêmes bloquent qu'à l'étape 6.
   assert.deepEqual(bloquants({ 13: 7 }), bloquants({ 13: 6 }));
-  assert.match(tableauCibles(evaluerCibles(valeurs, ETAPES), ETAPES), /étape 7 du chantier 13/);
+  // Étape 8 : aucune cible nouvelle (section 4) ; les mêmes bloquent qu'à l'étape 7.
+  assert.deepEqual(bloquants({ 13: 8 }), bloquants({ 13: 7 }));
+  // Étape 9 (documents) : aucune cible nouvelle ; les mêmes bloquent qu'à l'étape 8.
+  assert.deepEqual(bloquants({ 13: 9 }), bloquants({ 13: 8 }));
+  assert.match(tableauCibles(evaluerCibles(valeurs, ETAPES), ETAPES), /étape 9 du chantier 13/);
 });
 
 test(`mesures sans navigateur sur ${EPREUVE} : API du studio et parcours de l'assistant`, async (t) => {

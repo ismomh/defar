@@ -40,9 +40,11 @@ export const SEUIL_RECHERCHE = 20;
  * - options : [{ valeur, libelle }] pour un choix ; placeholder : option vide (valeur null) ;
  * - requis, motif (expression régulière) et messageMotif : contrôles locaux, rien n'est envoyé s'ils échouent ;
  * - defaut : pour une case, la valeur par défaut (la case remise au défaut envoie null : retour au défaut) ;
- * - vide : « null » (un champ vidé retire la propriété) ou « refus » (un champ vidé est refusé).
+ * - vide : « null » (un champ vidé retire la propriété) ou « refus » (un champ vidé est refusé) ;
+ * - recharger : champ d'un formulaire dont la valeur change les autres champs (sorte d'une règle, objet…) : à son
+ *   changement, les valeurs du formulaire sont gardées (etat.valeursPanneau) et le formulaire est redessiné.
  */
-export function champ({ cle, type = 'texte', label, valeur, aide, requis = false, motif, messageMotif, options = [], placeholder, saisie, nom, defaut, vide = 'null', lecture = enLecture(), erreur, cache = false }) {
+export function champ({ cle, type = 'texte', label, valeur, aide, requis = false, motif, messageMotif, options = [], placeholder, saisie, nom, defaut, vide = 'null', lecture = enLecture(), erreur, cache = false, recharger = false }) {
   const donnees = [
     `data-cle-champ="${echapper(cle)}"`,
     `data-type-champ="${type}"`,
@@ -53,6 +55,7 @@ export function champ({ cle, type = 'texte', label, valeur, aide, requis = false
     messageMotif ? `data-message-motif="${echapper(messageMotif)}"` : '',
     defaut !== undefined ? `data-defaut="${attr(defaut)}"` : '',
     `data-vide="${vide}"`,
+    recharger ? 'data-recharger' : '',
   ].filter(Boolean).join(' ');
   const erreurAttr = erreur ? ` error="${echapper(erreur)}"` : '';
   const aideAttr = aide ? ` hint="${echapper(aide)}"` : '';
@@ -141,19 +144,51 @@ export function filtrerChoix(recherche, texte) {
 // ---- Composants « Formulaire de fiche », « Menu d'actions », « Confirmation » ------------------------------------
 
 /**
+ * Valeur gardée d'un champ d'un formulaire redessiné après le changement d'un champ « recharger » (etat.valeursPanneau),
+ * ou `defaut`. Les valeurs ne valent que pour le formulaire `id`.
+ */
+export function valeurDuPanneau(id, nom, defaut = undefined) {
+  const v = etat.valeursPanneau;
+  return v?.id === id && Object.hasOwn(v.valeurs, nom) ? v.valeurs[nom] : defaut;
+}
+
+/** Garde les valeurs d'un formulaire (sans contrôle) et le redessine : un champ « recharger » a changé. */
+export function rechargerFormulaire(hote) {
+  const conteneur = hote.closest('[data-formulaire]');
+  if (!conteneur) return;
+  const valeurs = {};
+  for (const h of conteneur.querySelectorAll('[data-nom]')) {
+    const lu = lireChamp(h);
+    if (!lu.erreur) valeurs[h.dataset.nom] = lu.valeur;
+    else if (h.dataset.typeChamp !== 'choix') valeurs[h.dataset.nom] = h.querySelector('input, textarea')?.value ?? null;
+  }
+  etat.valeursPanneau = { id: conteneur.dataset.formulaire, valeurs };
+  const cle = hote.dataset.cleChamp;
+  dessiner();
+  racine.querySelector(`[data-cle-champ="${CSS.escape(cle)}"] :is(select, input, textarea)`)?.focus();
+}
+
+/**
+ * Valeurs dérivées d'un formulaire par une surface (étape 8) : chaque fonction reçoit les valeurs lues, l'élément de
+ * la fiche et le `contexte` du formulaire (ce que la surface sait sans champ : usage et objet d'une règle), et rend les
+ * valeurs à ajouter (ex. la définition d'une règle construite par sa sorte et ses paramètres), ou { erreurDerivee }.
+ */
+export const derivations = [];
+
+/**
  * Formulaire de fiche : une saisie composée (ajouter un attribut, créer un objet…), enregistrée par son bouton. Ses
  * champs portent `nom` ; le bouton porte l'opération, où « $nom » est remplacé par la valeur du champ de ce nom.
  * `id` : clé du formulaire (panneau ouvert par le menu d'actions, etat.panneau).
  */
-export function formulaire({ id, titre, champs, element, op, bouton = 'Enregistrer', aide, suite }) {
+export function formulaire({ id, titre, champs, element, op, bouton = 'Enregistrer', aide, suite, suiteSi, imbrique = false, rester = false, contexte }) {
   return `<div class="studio-formulaire" role="group" aria-labelledby="titre-${echapper(id)}" data-formulaire="${echapper(id)}">
   <h4 id="titre-${echapper(id)}">${echapper(titre)}</h4>
   ${aide ? `<p class="studio-petit">${echapper(aide)}</p>` : ''}
   <div class="studio-formulaire-champs">${champs.join('\n')}</div>
   <p class="studio-petit studio-formulaire-statut" role="status" data-statut-formulaire></p>
   <div class="studio-actions">
-    <wf-button primary icon="check" data-action="formulaire-enregistrer" data-formulaire-cible="${echapper(id)}" data-saisie="${attr({ element, op, ...(suite ? { suite } : {}) })}"${enLecture() ? ' disabled' : ''}>${echapper(bouton)}</wf-button>
-    <wf-button ghost icon="x" data-action="panneau-fermer">Annuler</wf-button>
+    <wf-button primary icon="check" data-action="formulaire-enregistrer" data-formulaire-cible="${echapper(id)}" data-saisie="${attr({ element, op, ...(suite ? { suite } : {}), ...(suiteSi ? { suiteSi } : {}), ...(imbrique ? { imbrique } : {}), ...(rester ? { rester } : {}), ...(contexte ? { contexte } : {}) })}"${enLecture() ? ' disabled' : ''}>${echapper(bouton)}</wf-button>
+    <wf-button ghost icon="x" data-action="${imbrique ? 'regle-fermer' : 'panneau-fermer'}">Annuler</wf-button>
   </div>
 </div>`;
 }
@@ -296,7 +331,8 @@ export function envoyer({ element, operation: operationDonnee, hote = null, aBla
       return null;
     }
     // L'empreinte de la fiche telle que la page la garde : rendue par la saisie précédente, ou relue par le flux.
-    const empreinteElement = ficheDe(elementFiche)?.empreinteElement ?? null;
+    // Le besoin n'a pas de fiche : son empreinte vient de la page Besoin (GET /api/besoin), puis de chaque réponse.
+    const empreinteElement = elementFiche.sorte === 'besoin' ? etat.besoin?.empreinteElement ?? null : ficheDe(elementFiche)?.empreinteElement ?? null;
     let r;
     try {
       r = await ecrireSaisie('/api/saisies', { element: elementFiche, empreinteElement, operation, ...(aBlanc ? { aBlanc: true, ...(cible ? { cible } : {}) } : {}) }, etat.ecritures);
@@ -330,6 +366,7 @@ export function envoyer({ element, operation: operationDonnee, hote = null, aBla
     // Redessin depuis la réponse (décision 16) : la fiche à jour et son empreinte, puis l'état du projet et l'index
     // du seul module touché ; les événements du flux qui portent cette écriture sont ignorés (etat.ecritures).
     if (r.fiche) etat.fiches.set(cle, { empreinte: r.empreinte, fiche: r.fiche });
+    if (elementFiche.sorte === 'besoin' && etat.besoin) etat.besoin.empreinteElement = r.empreinteElement ?? null;
     if (hote?.dataset?.cleChamp) marquerChamp(hote, null);
     etat.statutSaisie = statutDe(r, cle, elementFiche);
     majStatut(cle);
@@ -395,10 +432,16 @@ export async function enregistrerFormulaire(bouton) {
     conteneur.querySelector('[aria-invalid="true"]')?.focus();
     return;
   }
-  const { element, op, suite, suiteSi } = JSON.parse(bouton.dataset.saisie);
+  const { element, op, suite, suiteSi, imbrique, rester, contexte } = JSON.parse(bouton.dataset.saisie);
   // Un champ laissé vide n'écrit rien (la propriété est omise) ; les valeurs dérivées s'ajoutent.
   const lues = Object.fromEntries(Object.entries(valeurs).map(([k, v]) => [k, v === null ? undefined : v]));
   const avec = { ...lues, ...deriver(lues, element) };
+  for (const d of derivations) Object.assign(avec, d(lues, element, contexte) ?? {});
+  if (avec.erreurDerivee) {
+    const statut = conteneur.querySelector('[data-statut-formulaire]');
+    if (statut) statut.textContent = avec.erreurDerivee;
+    return;
+  }
   // « Ajouter une contrainte » : la contrainte est construite par sa sorte et sa phrase guidée (surfaces-objets.js).
   if (lues.regle && element.sorte === 'entite') avec.contrainte = contrainteDesValeurs(lues, ficheDe(element)?.definition ?? {});
   if (suite?.geste) {
@@ -408,17 +451,33 @@ export async function enregistrerFormulaire(bouton) {
     await demanderConfirmation({ ...suite.geste, element, operation, ouvrir: elementCree(op, avec, element) });
     return;
   }
-  const r = await envoyer({ element, operation: remplir(op, avec), hote: conteneur });
+  const r = await envoyer({ element, operation: operationDuFormulaire(op, avec), hote: conteneur });
   // `suiteSi` : la seconde opération ne part que si ce champ a été rempli (ex. la transition qui demande le circuit créé).
-  if (r && !r.sansEffet && suite && (!suiteSi || avec[suiteSi] !== undefined)) await envoyer({ element, operation: remplir(suite, avec), hote: conteneur });
+  if (r && !r.sansEffet && suite && (!suiteSi || avec[suiteSi] !== undefined)) await envoyer({ element, operation: operationDuFormulaire(suite, avec), hote: conteneur });
   if (r && !r.sansEffet) {
+    etat.valeursPanneau = null;
+    // Un formulaire imbriqué (créer une règle depuis un champ de condition) referme le seul formulaire de la règle.
+    if (imbrique) { etat.panneauRegle = null; if (!saisieEnCours()) dessiner(); return; }
     etat.panneau = null;
+    if (rester) { if (!saisieEnCours()) dessiner(); return; }
     if (r.fiche === null && element.sorte !== 'module') return;
     // Une création ouvre ce qu'elle crée quand il a une adresse (membre, liste) ; sinon la fiche se redessine.
     const cree = elementCree(op, avec, element);
     if (cree && adresseDe(cree) && adresseDe(cree) !== location.hash) { etat.focusFiche = true; location.hash = adresseDe(cree); return; }
     if (!saisieEnCours()) dessiner();
   }
+}
+
+/**
+ * Opération d'un formulaire : son modèle rempli par les valeurs, ou construite dans la file (`construire`, `args` et
+ * `valeur` remplis par les valeurs) sur la fiche que la page tient quand elle part (composant d'un écran, étape).
+ */
+function operationDuFormulaire(modele, avec) {
+  if (!modele?.construire) return remplir(modele, avec);
+  const f = constructeurs[modele.construire];
+  const args = remplir(modele.args ?? {}, avec);
+  const valeur = remplir(modele.valeur, avec);
+  return (fiche) => (f ? f(fiche, args, valeur) : { erreur: `saisie inconnue : ${modele.construire}` });
 }
 
 /**
@@ -459,6 +518,8 @@ function elementCree(op, v, element = null) {
   if (o.op === 'renommer' && o.genre === 'role') return { sorte: 'role', module: o.module, nom: o.nouveau };
   if (o.op === 'ajouterRoleApplication') return { sorte: 'roleApplicatif', nom: o.role };
   if (o.op === 'ajouterParametre') return { sorte: 'parametre', module: o.module, nom: o.parametre };
+  if (o.op === 'ajouterRegle') return { sorte: 'regle', module: o.module, fonctionnalite: o.fonctionnalite, nom: o.regle };
+  if (o.op === 'ajouterFonctionnalite') return { sorte: 'fonctionnalite', module: o.module, nom: o.fonctionnalite };
   if (o.op === 'ajouterAttribut' || o.op === 'ajouterRelation') return { sorte: 'membre', module: o.module, entite: o.entite, nom: o.attribut ?? o.relation };
   if (o.op === 'ajouterEntite') return { sorte: 'entite', module: o.module, nom: o.entite };
   if (o.op === 'renommer' && o.genre === 'membre') return { sorte: 'membre', module: o.module, entite: o.entite, nom: o.nouveau };
